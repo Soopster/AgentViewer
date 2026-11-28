@@ -3,7 +3,7 @@ import type { ProviderSelection, Session } from '@/lib/types'
 import { sessionIdentityKey, type SessionIdentity } from '@/lib/sessionIdentity'
 import type { SessionMetadataPatch } from '@/components/session-catalog/actions'
 import { initialViewerNavigation, selectedViewerSession, viewerNavigationReducer, viewerSessionKey,
-  RUN_DASHBOARD_KEY, type DashboardTab, type ProjectSelection, type ViewerNavigationAction } from './model'
+  RUN_DASHBOARD_KEY, type DashboardTab, type ProjectSelection, type ViewerLocation, type ViewerNavigationAction } from './model'
 
 export function useViewerNavigation({ sessions, provider, scope }: {
   sessions: Session[]; provider: ProviderSelection; scope: 'all' | 'project'
@@ -24,7 +24,7 @@ export function useViewerNavigation({ sessions, provider, scope }: {
   const send = useCallback((action: ViewerNavigationAction) => {
     if (!mountedRef.current) return
     const location = intentRef.current.location
-    const navigates = ['session', 'project', 'dashboard', 'dashboard-tab', 'clear'].includes(action.type)
+    const navigates = ['session', 'project', 'dashboard', 'dashboard-tab', 'clear', 'restore'].includes(action.type)
       || (action.type === 'close-tab' && location.kind === 'session' && location.key === action.key)
       || (action.type === 'remove' && location.kind === 'session' && location.key === viewerSessionKey(action.target))
     if (navigates) intentVersionRef.current++
@@ -52,6 +52,7 @@ export function useViewerNavigation({ sessions, provider, scope }: {
       return { wasActive, adjacent: wasActive ? selectedViewerSession(intentRef.current, catalogRef.current) : null }
     },
     clear: () => send({ type: 'clear' }),
+    restore: (tabs: Session[], pinned: string[], location: ViewerLocation) => send({ type: 'restore', tabs, pinned, location }),
     isEmpty: () => intentRef.current.location.kind === 'empty',
     currentProjectDir: () => {
       if (!mountedRef.current) return null
@@ -88,5 +89,7 @@ export function useViewerNavigation({ sessions, provider, scope }: {
     dashboardTab: state.location.kind === 'dashboard' ? state.location.tab : 'sessions' as DashboardTab,
     sessionListScrollRequest: state.scrollRequest,
     empty: state.location.kind === 'empty',
+    /** The reducer's state, for saving it with the workspace. */
+    navigationState: state,
   }
 }

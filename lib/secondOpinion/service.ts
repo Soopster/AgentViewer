@@ -3,7 +3,8 @@
 // next one in the same worktree — or to the working tree, for the newest turn,
 // whose review goes stale once the working tree moves on.
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { withFileLock } from '../fileLock'
 import path from 'node:path'
 import { diffSinceCheckpoint, listTurnCheckpoints, type TurnCheckpoint } from '../checkpoints'
 import { findRepoRoot } from '../worktreeTasks'
@@ -40,26 +41,6 @@ async function load(root: string): Promise<StoreFile> {
     const settings = { ...defaultSettings(), ...parsed.settings, models: { ...defaultSettings().models, ...parsed.settings?.models } }
     return { version: 1, settings, reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [] }
   } catch { return { version: 1, settings: defaultSettings(), reviews: [] } }
-}
-
-const LOCK_STALE_MS = 10_000
-/** A lock file beside the store: a daemon and a TUI can both write one repository's reviews. */
-async function withFileLock<T>(target: string, work: () => Promise<T>): Promise<T> {
-  const lock = `${target}.lock`
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const handle = await open(lock, 'wx', 0o600)
-      await handle.close()
-      break
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      // A holder that died leaves its lock; one older than any write could take is taken over.
-      const age = await stat(lock).then(info => Date.now() - info.mtimeMs).catch(() => 0)
-      if (age > LOCK_STALE_MS || attempt > 200) await unlink(lock).catch(() => {})
-      else await new Promise(resolve => setTimeout(resolve, 15))
-    }
-  }
-  try { return await work() } finally { await unlink(lock).catch(() => {}) }
 }
 
 /** Read-modify-write under the lock, serialized per repository within this process, written temp-and-rename. */

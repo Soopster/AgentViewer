@@ -31,6 +31,13 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'web-spaces', title: 'Spaces and workspaces on the Web', added: '2026-11-29', area: 'Workspace', command: 'spaces-switcher',
+    summary: 'The Web now has the terminal app\'s Spaces and workspaces: one Space per project, each with numbered workspaces that keep their own tabs. The list is shared, so a space made in either app appears in both.',
+    tui: ['Palette → "Spaces and workspaces" (or ⌃B S); Shift+←/→ steps through workspaces.', 'A space or workspace made on the Web shows up within a second.'],
+    web: ['The SPACES section at the top of the sidebar: click a space to show it, + to add one, ⋯ for the manager.', 'The workspace bar above the session tabs: click to switch, + for a new one, × to close.', 'Ctrl+Shift+S opens the manager (search, ↑↓, Enter, Ctrl+N workspace, Ctrl+A space, Ctrl+R rename, Ctrl+X close, Ctrl+←/→ reorder); Alt+Shift+←/→ steps through workspaces.'],
+    notes: ['Which space is showing is kept per app: switching on the Web never moves the terminal, and the reverse.', 'Each app keeps its own tabs in a workspace; reloading the page restores the Web\'s.', 'With nothing selected, the active space\'s folder is the project for "This project" and Git.'],
+  },
+  {
     id: 'open-transcripts-filter', title: 'Show only open transcripts', added: '2026-11-29', area: 'Workspace',
     notes: ['An eye marks a row that is open here; an outward arrow (terminal) one that is open only in another workspace. Without an icon set the terminal shows ▣ and ▢.'],
     summary: 'The session rail can narrow to the transcripts you have open, whatever project they belong to.',

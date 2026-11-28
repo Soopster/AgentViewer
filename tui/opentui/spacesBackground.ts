@@ -96,5 +96,7 @@ export function startSpacesBackground(controller: SpacesController): () => void 
   }
   void poll()
   const timer = setInterval(() => { void poll() }, 5000)
-  return () => { disposed = true; clearInterval(timer) }
+  // The Web writes the same file: a space made there shows here within a second.
+  const disk = setInterval(() => { try { controller.checkDisk?.() } catch { /* the next save merges */ } }, 1000)
+  return () => { disposed = true; clearInterval(timer); clearInterval(disk) }
 }

@@ -1636,6 +1636,32 @@ presentation, and that difference is preserved as `agentCards: 'none'`).
   lifted groups. An override is dropped only when the list delivers a newer inbox, so a row that remounts
   into PINNED keeps it.
 
+#### Spaces are shared by the TUI and the Web, and both write the file (load-bearing)
+
+`.agent-viewer-data/spaces.json` is one list for both apps: the TUI's `SpacesController`
+(`tui/opentui/spacesStore.ts`) and the Web's `/api/spaces` (`app/api/spaces/route.ts`, UI in
+`components/spaces/`). The pure half — types, validation, operations, the merge — is
+`lib/spaces/state.ts`; labels and close warnings both apps draw are `lib/spaces/labels.ts`.
+
+- **Every write is a read-merge-write under `withFileLock` (`lib/fileLock.ts`).** A running TUI
+  holds the whole state in memory; writing it over the file dropped every Web change. Its saves
+  now read the file first and `mergeSpacesState` it three-way against `lastDisk` (what it last
+  read or wrote): a field one side left alone takes the other's value, removals on either side
+  win, additions from both are kept. `checkDisk` (1s stat poll in `spacesBackground.ts`) picks up a
+  Web change between saves. A synchronous flush during our own timed save skips the lock — that
+  save is awaiting on this thread and is stopped by the generation bump instead.
+- **Which space is active is per app.** The file's `activeSpaceId` is the TUI's; the Web keeps its
+  own in `localStorage` (`agentViewer:activeSpace`) and never writes it, so switching in one app
+  never moves the other.
+- **Each app keeps its own per-workspace state in `values`**; the Web's keys start with `web:`
+  (tabs, pins, location, scope — `lib/spaces/web.ts`) and the route refuses any other key.
+- A workspace the Web closes while it is active in a TUI moves that TUI to its neighbour and stops
+  the workspace's terminals.
+
+`npm run spaces:smoke`: `scripts/spacesSharedSmoke.ts` (a real controller and the route on one
+directory; dropping either merge, the value merge, or `checkDisk` was verified to fail it) and
+`scripts/webSpacesBrowserSmoke.ts` (Chrome over the real route; dropping the restore fails it).
+
 #### SCROLLBACK view: scrolled text, no card cursor (load-bearing)
 
 `v` → SCROLLBACK is STREAM's rows read the way a terminal scrollback is (Claude

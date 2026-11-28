@@ -8,7 +8,7 @@ import { MESSAGE_SEARCH_RESULT_LIMIT, sessionTabKey, getSessionTitle, getSession
 import { providerStyle, providerIconLabel, messageTypeLabel, formatMessageMatchTime } from './command-palette/presentation'
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { BarChart3, Bot, Database, FolderOpen, Fullscreen, Layers3, ListTodo, Maximize2, Minimize2, PanelLeftOpen, PanelRight, PanelRightOpen, Plug, Puzzle, Radio, RefreshCw, Search, SlidersHorizontal, SquareTerminal, UsersRound } from 'lucide-react'
+import { BarChart3, Bot, Database, FolderOpen, LayoutGrid, Fullscreen, Layers3, ListTodo, Maximize2, Minimize2, PanelLeftOpen, PanelRight, PanelRightOpen, Plug, Puzzle, Radio, RefreshCw, Search, SlidersHorizontal, SquareTerminal, UsersRound } from 'lucide-react'
 
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { SidebarGlyph, useSidebar } from '@/components/ui/sidebar'
@@ -82,6 +82,7 @@ export default function CommandPalette({
   onToggleMessageViewMaximized,
   onEnterMessageViewFullscreen,
   onOpenPlugins,
+  spacesCommands,
 }: CommandPaletteProps) {
   const disabledPlugins = useDisabledPlugins()
   const { state: sidebarState, toggleSidebar } = useSidebar()
@@ -262,6 +263,18 @@ export default function CommandPalette({
         score: 0,
         run: onOpenPlugins,
       },
+      ...(spacesCommands ? [
+        { id: 'spaces-switcher', label: 'Spaces and workspaces', description: 'Switch, add, rename, reorder or close spaces and workspaces', shortcut: 'Ctrl+Shift+S',
+          keywords: ['spaces', 'workspaces', 'switch', 'manager', 'projects'], run: spacesCommands.openManager },
+        { id: 'workspace-new', label: 'New workspace', description: 'Add a workspace to the current space',
+          keywords: ['workspace', 'new', 'add', 'tab'], run: spacesCommands.newWorkspace },
+        { id: 'space-new', label: 'New space', description: 'Add a space for a project directory',
+          keywords: ['space', 'new', 'add', 'project', 'folder'], run: spacesCommands.newSpace },
+        { id: 'workspace-next', label: 'Next workspace', description: 'Show the next workspace in this space', shortcut: 'Alt+Shift+→',
+          keywords: ['workspace', 'next', 'switch'], run: () => spacesCommands.stepWorkspace(1) },
+        { id: 'workspace-previous', label: 'Previous workspace', description: 'Show the previous workspace in this space', shortcut: 'Alt+Shift+←',
+          keywords: ['workspace', 'previous', 'switch'], run: () => spacesCommands.stepWorkspace(-1) },
+      ].map((item): PaletteItem => ({ ...item, icon: <LayoutGrid size={16} />, group: 'actions', score: 0 })) : []),
       {
         id: 'scope-all',
         label: 'Show all projects',
@@ -329,7 +342,7 @@ export default function CommandPalette({
     }
 
     return items
-  }, [rightPanelOpen, rightPanelAvailability, onToggleRightPanel, onOpenRightPanelSurface, canMaximizeMessageView, canOpenGit, includeWorktrees, indexRebuild.message, indexRebuild.status, messagePaneCollapsed, messageViewFullscreen, messageViewMaximized, onChangeProvider, onChangeScope, onEnterMessageViewFullscreen, onOpenPlugins, disabledPlugins, onToggleMessagePane, onToggleMessageViewMaximized, onToggleWorktrees, provider, providerInstanceId, providerInstances, rebuildSearchIndex, scopeMode, scopeProjectName, selectedProject, selectedSession, sidebarAction, toggleSidebar])
+  }, [rightPanelOpen, rightPanelAvailability, onToggleRightPanel, onOpenRightPanelSurface, canMaximizeMessageView, canOpenGit, includeWorktrees, indexRebuild.message, indexRebuild.status, messagePaneCollapsed, messageViewFullscreen, messageViewMaximized, onChangeProvider, onChangeScope, onEnterMessageViewFullscreen, onOpenPlugins, spacesCommands, disabledPlugins, onToggleMessagePane, onToggleMessageViewMaximized, onToggleWorktrees, provider, providerInstanceId, providerInstances, rebuildSearchIndex, scopeMode, scopeProjectName, selectedProject, selectedSession, sidebarAction, toggleSidebar])
 
   const projectItems = useMemo(() => {
     const groups = new Map<string, {

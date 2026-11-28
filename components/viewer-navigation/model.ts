@@ -91,6 +91,8 @@ export type ViewerNavigationAction =
   | { type: 'patch'; target: SessionIdentity; patch: SessionMetadataPatch }
   | { type: 'remove'; target: SessionIdentity }
   | { type: 'materialize'; source: SessionIdentity; session: Session }
+  /** Replaces tabs, pins and location: switching to another workspace. */
+  | { type: 'restore'; tabs: Session[]; pinned: string[]; location: ViewerLocation }
 
 export function viewerNavigationReducer(state: ViewerNavigationState, action: ViewerNavigationAction): ViewerNavigationState {
   switch (action.type) {
@@ -101,6 +103,11 @@ export function viewerNavigationReducer(state: ViewerNavigationState, action: Vi
       ? { ...state, location: { ...state.location, tab: action.tab } } : state
     case 'add-tab': return { ...state, tabs: openTab(state.tabs, action.session) }
     case 'clear': return { ...state, location: { kind: 'empty' }, scrollRequest: null }
+    case 'restore': {
+      const keys = new Set(action.tabs.map(tab => viewerSessionKey(tab)))
+      const location = action.location.kind === 'session' && !keys.has(action.location.key) ? { kind: 'empty' as const } : action.location
+      return { tabs: action.tabs, pinned: action.pinned.filter(key => keys.has(key)), location, scrollRequest: null }
+    }
     case 'scroll': return { ...state, scrollRequest: { sessionKey: action.sessionKey, requestId: action.requestId } }
     case 'pin-tab': {
       const index = state.tabs.findIndex(tab => viewerSessionKey(tab) === action.key)

@@ -79,6 +79,7 @@ function SessionListInner({
   onNewSession,
   onNewScratchSession,
   creatingSession = false,
+  spacesSlot,
 }: SessionListProps) {
   const pluginDashboards = usePluginDashboards()
   const { state: sidebarState, width: sidebarWidth, setWidth: setSidebarWidth, applyWidth, setOpen } = useSidebar()
@@ -1224,6 +1225,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
       {!collapsed && (
         <SidebarContent>
           <SidebarRowsContext.Provider value={sidebarRows}>
+          {spacesSlot}
           <div role="tablist" aria-label="Sidebar" style={{ display: 'flex', gap: 2, padding: '6px 12px', borderBottom: '1px solid var(--border)' }}>
             {(['sessions', 'coordinator'] as const).map((tab) => (
               <button key={tab} type="button" role="tab" aria-selected={sidebarTab === tab} data-testid={`sidebar-tab-${tab}`} onClick={() => setSidebarTab(tab)}

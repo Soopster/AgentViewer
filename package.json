@@ -59,6 +59,7 @@
     "tui": "bun run ./tui/opentui/main.tsx",
     "tui:dev": "bun --watch ./tui/opentui/main.tsx",
     "tui:spaces:smoke": "bun run ./tui/opentui/spacesSmoke.ts && bun run ./tui/opentui/spacesBackgroundSmoke.ts && bun run ./tui/opentui/spacesRenderSmoke.tsx && bun run ./tui/opentui/spacesFloatSmoke.tsx",
+    "spaces:smoke": "bun run ./scripts/spacesSharedSmoke.ts && bun run ./scripts/webSpacesBrowserSmoke.ts",
     "tui:check": "tsc -p tsconfig.opentui.json --noEmit",
     "goals:smoke": "bun run ./scripts/sessionGoalRouteSmoke.ts",
     "tui:navperf": "bun run ./tui/opentui/navPerf.tsx",

@@ -7,6 +7,7 @@ import path from 'node:path'
 import { TextAttributes } from '@opentui/core'
 import type { TuiThemePalette } from '../theme'
 import type { SpacesController, Workspace } from './spacesStore'
+import { SPACES_MANAGER_HINT, spaceLabels, workspaceCloseWarnings } from '../../lib/spaces/labels'
 import { closeWorkspaceResources, subscribeWorkspaceResources, workspaceResources, workspaceResourceVersion } from './workspaceResources'
 import { useWorkspaceContext } from './workspaceContext'
 import { MODAL_CONTENT_Z_INDEX, NAVIGATION_Z_INDEX } from './layers'
@@ -100,24 +101,7 @@ function badgeColor(badge: string, theme: TuiThemePalette): string {
   return badge === '!' ? theme.amber : badge === '●' ? theme.green : sidebarQuietColor(theme)
 }
 
-/**
- * What the rail calls each space. A name alone, or `name · folder` when the two differ; when two spaces would read
- * the same, the one thing that tells them apart is added — the parent folder when they are different checkouts,
- * else a number in the order they were made, since two spaces on one folder differ only by being two.
- */
-export function spaceLabels(spaces: readonly { id: string; name: string; cwd: string }[]): Map<string, string> {
-  const base = (space: { name: string; cwd: string }) => space.name === path.basename(space.cwd) ? space.name : `${space.name} · ${path.basename(space.cwd)}`
-  const groups = new Map<string, typeof spaces[number][]>()
-  for (const space of spaces) groups.set(base(space), [...(groups.get(base(space)) ?? []), space])
-  const labels = new Map<string, string>()
-  for (const [label, group] of groups) {
-    if (group.length === 1) { labels.set(group[0]!.id, label); continue }
-    const parents = group.map(space => path.basename(path.dirname(space.cwd)))
-    const parentsDiffer = new Set(parents).size === group.length
-    group.forEach((space, index) => labels.set(space.id, parentsDiffer ? `${label} · ${parents[index]}/` : `${label} ${index + 1}`))
-  }
-  return labels
-}
+export { spaceLabels }
 
 // `under` drops the bar beneath the layer while a full-screen popover covers the
 // screen: above it, the bar painted over the popover's own top border.
@@ -220,12 +204,7 @@ export function SpacesManager({ controller, theme, width, height, initialId: req
     const workspaces = controller.workspacesFor(id)
     for (const workspace of workspaces) controller.runtime(workspace).flushers.forEach(flush => flush())
     const lines = workspaceResources(workspaces.map(workspace => workspace.id)).filter(resource => resource.running).map(resource => `Stop terminal/process: ${resource.label}`)
-    for (const workspace of workspaces) {
-      const values = controller.runtime(workspace).snapshot()
-      if (String(values.composerDraft ?? '').trim() || Object.keys(values).some(key => key.startsWith('draft:') && String(values[key] ?? '').trim()) || Object.keys(values).some(key => key.endsWith(':draft') && String(values[key] ?? '').trim())) lines.push(`Discard drafts: ${workspace.name}`)
-      if (Array.isArray(values.queuedComposerSends) && values.queuedComposerSends.length) lines.push(`Discard queued prompts: ${workspace.name}`)
-      if (Object.entries(values).some(([key, value]) => key.startsWith('editor:') && key.endsWith(':tabs') && Array.isArray(value) && value.some(tab => tab.content !== tab.savedContent))) lines.push(`Discard unsaved editor buffers: ${workspace.name}`)
-    }
+    for (const workspace of workspaces) lines.push(...workspaceCloseWarnings(workspace.name, controller.runtime(workspace).snapshot()))
     if (lines.length) setConfirm({ id, lines }); else closeItem(id)
   }
   useEffect(() => { if (closeId) requestClose(closeId) }, [])
@@ -274,6 +253,6 @@ export function SpacesManager({ controller, theme, width, height, initialId: req
       onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); onBrowseFolder(edit.text) } }}>
       <text fg={theme.cyan} wrapMode="none" selectable={false}>→ Browse folders…</text>
     </box> : null}
-    <text fg={theme.dim} wrapMode="word">{confirm ? 'Enter/y close · Escape/n cancel' : edit ? edit.kind === 'space' && onBrowseFolder ? 'Enter add · Tab browse folders · Escape cancel' : 'Enter save · Escape cancel' : '↑↓ select · Enter open · Ctrl+N workspace · Ctrl+A space · Ctrl+R rename · Ctrl+X close · Ctrl+←/→ reorder · Esc'}</text>
+    <text fg={theme.dim} wrapMode="word">{confirm ? 'Enter/y close · Escape/n cancel' : edit ? edit.kind === 'space' && onBrowseFolder ? 'Enter add · Tab browse folders · Escape cancel' : 'Enter save · Escape cancel' : SPACES_MANAGER_HINT}</text>
   </box>
 }

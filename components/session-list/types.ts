@@ -38,6 +38,8 @@ export type SessionListProps = {
   onNewSession?: () => void
   onNewScratchSession?: () => void
   creatingSession?: boolean
+  /** The SPACES section, drawn at the top of the rail's content (shared with the terminal app). */
+  spacesSlot?: import('react').ReactNode
 }
 
 export type CollapsedPanel = 'sessions' | 'provider' | 'search' | 'project' | 'filters' | 'overview'

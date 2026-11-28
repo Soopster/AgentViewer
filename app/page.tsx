@@ -1,5 +1,8 @@
 'use client'
 
+import { useSpaces } from '@/components/spaces/useSpaces'
+import { useWorkspaceNavigation } from '@/components/spaces/useWorkspaceNavigation'
+import { NEW_SPACE_ID, SidebarSpaces, SpacesManager, WorkspaceBar, useLiveSessionStates, useSpacesShortcuts, workspaceBadges, type SpacesManagerRequest } from '@/components/spaces/SpacesUi'
 import { LEGACY_SESSION_PROVIDER } from '@/lib/extensions/providers/catalog'
 import { usePluginDashboards, usePluginDashboardCommands } from '@/components/shell/usePluginDashboards'
 import type { PluginDashboardId } from '@/lib/plugins/dashboard'
@@ -85,6 +88,7 @@ export default function Home() {
     clear: clearNavigation, updateProjectSessions, patch: patchNavigation, remove: removeNavigation,
     materialize: materializeNavigation, addTab: addNavigationTab, pinTab, moveTab, pinnedTabKeys,
     isActiveTab, isCurrentSession, isDashboardContext, isEmpty: navigationIsEmpty, currentProjectDir, currentSession, captureIntent, invalidateIntent,
+    restore: restoreNavigation, navigationState,
   } = useViewerNavigation({ sessions, provider, scope: sessionScope })
   const [includeWorktrees, setIncludeWorktrees] = useState(true)
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
@@ -106,6 +110,27 @@ export default function Home() {
     return () => window.removeEventListener(WEB_VIEW_PANELS_EVENT, enter)
   }, [openPanelSurface, collapsePanel])
   const documentVisible = useDocumentVisible()
+  // Spaces and workspaces, shared with the terminal app: each workspace keeps its own tabs and selection.
+  const spaces = useSpaces(documentVisible)
+  useWorkspaceNavigation({ spaces, navigation: navigationState, restore: restoreNavigation, scope: sessionScope, setScope: setSessionScope })
+  const [spacesManager, setSpacesManager] = useState<SpacesManagerRequest | null>(null)
+  const openSpacesManager = useCallback((request: SpacesManagerRequest) => setSpacesManager(request), [])
+  useSpacesShortcuts(spaces, openSpacesManager)
+  const liveSessionStates = useLiveSessionStates(documentVisible)
+  const workspaceBadgeMarks = useMemo(() => workspaceBadges(spaces.spaces, spaces.activeWorkspace?.id ?? null, openTabSessions, liveSessionStates),
+    [spaces.spaces, spaces.activeWorkspace?.id, openTabSessions, liveSessionStates])
+  const spaceProjectDirs = useMemo(() => [...new Set(sessions.map(session => session.cwd).filter((cwd): cwd is string => !!cwd))].sort(), [sessions])
+  const spacesCommands = useMemo(() => ({
+    openManager: () => setSpacesManager({}),
+    newSpace: () => setSpacesManager({ initialId: NEW_SPACE_ID }),
+    newWorkspace: () => { if (spaces.activeSpace) void spaces.addWorkspace(spaces.activeSpace.id).catch(() => {}) },
+    stepWorkspace: (delta: -1 | 1) => {
+      const space = spaces.activeSpace
+      if (!space || space.workspaces.length < 2) return
+      const at = space.workspaces.findIndex(workspace => workspace.id === spaces.activeWorkspace?.id)
+      spaces.activate(space.id, space.workspaces[(at + delta + space.workspaces.length) % space.workspaces.length]!.id)
+    },
+  }), [spaces])
   const {
     messages: sessionMessages, loading: loadingSessionMessages,
     externalWriter: codexExternalWriter, todos: openCodeTodosForView, plan: codexPlanForView,
@@ -124,7 +149,8 @@ export default function Home() {
     clearSessionTranscript()
     clearProjectTranscript()
   }, [clearSessionTranscript, clearProjectTranscript])
-  const activeProjectDir = selectedProject?.dir ?? selectedSession?.cwd ?? null
+  // With nothing selected, the active space is the project.
+  const activeProjectDir = selectedProject?.dir ?? selectedSession?.cwd ?? spaces.activeSpace?.cwd ?? null
   const activeProjectName = selectedProject?.key ?? (pathBasename(activeProjectDir) || null)
   const dashboardSelected = selectedTabKey === RUN_DASHBOARD_KEY && !selectedProject
   const messageAreaKey = dashboardSelected ? RUN_DASHBOARD_KEY : 'reader'
@@ -464,6 +490,7 @@ export default function Home() {
             onNewSession={handleNewSession}
             onNewScratchSession={handleNewScratchSession}
             creatingSession={creatingNewSession}
+            spacesSlot={<SidebarSpaces spaces={spaces} badges={workspaceBadgeMarks} onManage={openSpacesManager} />}
           />
         </Sidebar>}
         {rightPanel.open && rightPanel.expanded && !isMessageViewMaximized ? null : messagePaneCollapsed && !isMessageViewMaximized ? (
@@ -471,6 +498,7 @@ export default function Home() {
         ) : (
           <ReaderPane>
               {!isMessageViewMaximized && <ReaderPaneCollapseButton onClick={toggleMessagePane} />}
+              {!isMessageViewMaximized && <WorkspaceBar spaces={spaces} badges={workspaceBadgeMarks} onManage={openSpacesManager} />}
               {!isMessageViewMaximized && <WebTopBar {...shellActions} />}
               <ViewTransition key={messageAreaKey} enter="fade-in" exit="fade-out" default="none">
                 {dashboardSelected ? (
@@ -510,6 +538,7 @@ export default function Home() {
                   />
                 )}
               </ViewTransition>
+              {spacesManager ? <SpacesManager spaces={spaces} request={spacesManager} projectDirs={spaceProjectDirs} onClose={() => setSpacesManager(null)} /> : null}
               {commandPaletteOpen ? (
                 <CommandPalette
                   open={commandPaletteOpen}
@@ -541,6 +570,7 @@ export default function Home() {
                   onToggleMessageViewMaximized={toggleMessageViewMaximized}
                   onEnterMessageViewFullscreen={enterMessageViewFullscreen}
                   onOpenPlugins={() => setPluginManagerOpen(true)}
+                  spacesCommands={spacesCommands}
                 />
               ) : null}
           </ReaderPane>

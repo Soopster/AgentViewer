@@ -105,6 +105,7 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/matt-skills': { GET: 'read' },
   '/api/chief-of-staff': { GET: 'read', POST: 'write' },
   '/api/sidebar-preferences': { GET: 'read', PATCH: 'write' },
+  '/api/spaces': { GET: 'read', POST: 'write' },
   '/api/provider/instances': { GET: 'read' },
 
   // --- Files and source control ------------------------------------------

@@ -38,6 +38,13 @@ export type CommandPaletteProps = {
   onToggleMessageViewMaximized: () => void
   onEnterMessageViewFullscreen: () => void
   onOpenPlugins: () => void
+  /** Spaces and workspaces, shared with the terminal app. */
+  spacesCommands?: {
+    openManager: () => void
+    newWorkspace: () => void
+    newSpace: () => void
+    stepWorkspace: (delta: -1 | 1) => void
+  }
 }
 
 export type PaletteItem = {
