@@ -4,6 +4,7 @@ import { useWorkspaceContext, useWorkspaceState } from '../../workspaceContext'
 import { useStableEvent } from '../../useStableEvent'
 import { sessionKey } from '../sessionList'
 import type { SidebarActivity } from '../SidebarFilters'
+import { isSidebarActivity } from '../../../../lib/sessionSidebarModel'
 
 export type SessionSidebarPreferences = { pinned: string[]; activity: SidebarActivity }
 type LegacySidebarPreferences = { pinned?: string[]; activity?: SidebarActivity; filter?: string }
@@ -13,7 +14,7 @@ export function migrateSessionSidebarPreferences(legacy: LegacySidebarPreference
   const savedActivity = activity !== undefined ? activity : legacy.activity ?? legacy.filter
   return {
     pinned: Array.isArray(legacy.pinned) ? legacy.pinned.filter(key => typeof key === 'string') : [],
-    activity: savedActivity === 'running' || savedActivity === 'attention' || savedActivity === 'pinned' || savedActivity === 'settled' ? savedActivity : null,
+    activity: isSidebarActivity(savedActivity) ? savedActivity : null,
   }
 }
 

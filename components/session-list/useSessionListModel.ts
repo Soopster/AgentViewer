@@ -6,6 +6,7 @@ import { isSessionPinned, useSessionInboxVersion } from './useSessionInbox'
 import { createSessionListIndexer, matchesIndexedSessionSearch, groupByProject, buildSessionTimeEntries, type IndexedSession } from '@/lib/sessionListModel'
 import {
   COORDINATOR_RUNS_LABEL, filterSessionsByActivity, hideScratchSessions, hideSettledSessions, isCoordinatorRunProject, isInboxPinned,
+  isSidebarActivity, openTranscriptSessions,
   liftSidebarActivity, liveStateKey, liveStatesFromRegistry, type SidebarLiftedGroup,
   type SharedSidebarPreferences, type SidebarActivity, type SidebarLiveState,
 } from '@/lib/sessionSidebarModel'
@@ -22,7 +23,7 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
   return debounced
 }
 
-export function useSessionListModel(sessions: Session[], selectedKey?: string | null, keyOf?: (session: Session) => string) {
+export function useSessionListModel(sessions: Session[], selectedKey?: string | null, keyOf?: (session: Session) => string, openSessions: readonly Session[] = []) {
   const [searchText, setSearchText] = useState('')
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [sortMode, setSortMode] = useState<'project' | 'time'>('project')
@@ -47,7 +48,7 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(ACTIVITY_KEY)
-      if (stored === 'running' || stored === 'attention' || stored === 'pinned' || stored === 'settled') setActivityState(stored)
+      if (isSidebarActivity(stored)) setActivityState(stored)
     } catch { /* ignore storage failures */ }
     void fetch('/api/sidebar-preferences').then(async (response) => {
       if (!response.ok) return
@@ -89,6 +90,8 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
   // everything (scratch and settled included); the selected and live sessions
   // are never hidden.
   const restingFilter = useMemo(() => {
+    // Open transcripts are shown whatever the resting filters say; a search looks among them.
+    if (activity === 'open') return { sessions: openTranscriptSessions(openSessions, sessions, keyOf ?? liveStateKey), hiddenScratch: 0, hiddenSettled: 0 }
     if (normalizedSearch) return { sessions, hiddenScratch: 0, hiddenSettled: 0 }
     const keep = (session: Session) => (selectedKey != null && keyOf?.(session) === selectedKey) || liveStates.has(liveStateKey(session))
     const scratch = hideScratch && activity !== 'settled' ? hideScratchSessions(sessions, keep) : { sessions, hidden: 0 }
@@ -96,7 +99,7 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
     const narrowed = filterSessionsByActivity(settled.sessions, activity, (session) => liveStates.get(liveStateKey(session)), isSessionPinned)
     return { sessions: narrowed, hiddenScratch: scratch.hidden, hiddenSettled: settled.hidden }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activity, hideScratch, keyOf, liveStates, normalizedSearch, selectedKey, sessions, showSettled, inboxVersion])
+  }, [activity, hideScratch, keyOf, liveStates, normalizedSearch, openSessions, selectedKey, sessions, showSettled, inboxVersion])
   const indexedSessions = useMemo(() => indexSessions(restingFilter.sessions), [indexSessions, restingFilter.sessions])
   const filteredSessions = useMemo(
     () => indexedSessions.filter((session) => matchesIndexedSessionSearch(session, normalizedSearch, activeTag)),

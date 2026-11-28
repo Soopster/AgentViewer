@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react'
 
 /** Everything the bar can show, in its default order. `commands` is not here: it is the bar's way back to everything else, so it is always last and always on. */
 export const OMNI_ITEMS = [
+  { id: 'history', label: 'Back and forward between sessions', glyph: '↔', on: false },
+  { id: 'search-box', label: 'Inline session search box', glyph: '⌕', on: false },
   { id: 'repository', label: 'Repository and Git status', glyph: '⎇', on: true },
   { id: 'session', label: 'Selected session and activity', glyph: '◈', on: true },
   { id: 'new-session', label: 'New session', glyph: '+', on: true },
@@ -16,7 +18,7 @@ export const OMNI_ITEMS = [
   { id: 'attention', label: 'Running and needs-input counts', glyph: '▲', on: true },
 ] as const
 /** Glyphs outside the items: the command palette and this settings view. All BMP, so Windows terminals keep them. */
-const EXTRA_GLYPHS: Record<string, string> = { commands: '⌘', 'omni-bar-settings': '⚙' }
+const EXTRA_GLYPHS: Record<string, string> = { back: '←', forward: '→', search: '⌕', commands: '⌘', 'omni-bar-settings': '⚙' }
 export const omniGlyph = (id: string): string => OMNI_ITEMS.find(item => item.id === id)?.glyph ?? EXTRA_GLYPHS[id] ?? '·'
 
 export type OmniItemId = typeof OMNI_ITEMS[number]['id']
@@ -27,7 +29,10 @@ export const DEFAULT_OMNI_LAYOUT: OmniLayout = OMNI_ITEMS.map(item => ({ id: ite
 const KNOWN = new Set<string>(OMNI_ITEMS.map(item => item.id))
 export const omniItemLabel = (id: OmniItemId) => OMNI_ITEMS.find(item => item.id === id)!.label
 
-/** Stored layouts outlive the code: unknown and repeated ids are dropped, and an item added since is appended with its default. */
+/** Items that belong at the start of the bar, including in a layout saved before they existed. */
+const LEADING: ReadonlySet<string> = new Set<OmniItemId>(['history', 'search-box'])
+
+/** Stored layouts outlive the code: unknown and repeated ids are dropped, and an item added since gets its default. */
 export function normalizeLayout(raw: unknown): OmniLayout {
   const seen = new Set<string>()
   const kept: OmniLayoutItem[] = []
@@ -39,7 +44,8 @@ export function normalizeLayout(raw: unknown): OmniLayout {
       kept.push({ id: id as OmniItemId, enabled: (entry as { enabled?: unknown }).enabled !== false })
     }
   }
-  return [...kept, ...DEFAULT_OMNI_LAYOUT.filter(item => !seen.has(item.id))]
+  const added = DEFAULT_OMNI_LAYOUT.filter(item => !seen.has(item.id))
+  return [...added.filter(item => LEADING.has(item.id)), ...kept, ...added.filter(item => !LEADING.has(item.id))]
 }
 
 export function toggleLayoutItem(layout: OmniLayout, index: number): OmniLayout {

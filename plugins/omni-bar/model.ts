@@ -1,4 +1,5 @@
 import { DEFAULT_OMNI_LAYOUT, omniGlyph, type OmniItemId, type OmniLayout } from './layout'
+import { stepSessionTrail } from './navigation'
 import type { GitSummary } from '../../lib/gitProvider'
 import type { PluginShellOverview, ShellOverviewAction, ShellOverviewSnapshot } from '../../lib/plugins/shellOverview'
 
@@ -17,8 +18,12 @@ export type OmniCommandId = typeof OMNI_COMMAND_SHORTCUTS[number]['id']
 const COMMAND_IDS: readonly string[] = [...OMNI_COMMAND_SHORTCUTS.map(shortcut => shortcut.id), 'omni-bar-settings']
 const isCommandAction = (action: OmniAction): action is OmniCommandId | 'omni-bar-settings' => COMMAND_IDS.includes(action)
 
-export type OmniAction = ShellOverviewAction | OmniCommandId | 'omni-bar-settings'
+type OmniNavAction = 'back' | 'forward' | 'search'
+export type OmniAction = ShellOverviewAction | OmniCommandId | OmniNavAction | 'omni-bar-settings'
 export const OMNI_ACTIONS: readonly { id: OmniAction; label: string }[] = [
+  { id: 'back', label: 'Back to the previous session' },
+  { id: 'forward', label: 'Forward to the next session' },
+  { id: 'search', label: 'Search sessions' },
   { id: 'repository', label: 'Open Git status' },
   { id: 'session', label: 'Focus selected transcript' },
   { id: 'attention', label: 'Open attention inbox' },
@@ -30,13 +35,18 @@ export const OMNI_ACTIONS: readonly { id: OmniAction; label: string }[] = [
 
 export function availableActions(overview: PluginShellOverview) {
   return OMNI_ACTIONS.filter(action => {
+    if (action.id === 'back' || action.id === 'forward') return Boolean(overview.openSession)
+    if (action.id === 'search') return Boolean(overview.openSession) && Boolean(overview.commands?.ids.includes('omni-bar-search'))
     if (action.id === 'session') return Boolean(overview.snapshot.sessionKey)
     return !isCommandAction(action.id) || overview.commands?.ids.includes(action.id)
   })
 }
 
 export function runOmniAction(overview: PluginShellOverview, action: OmniAction) {
-  if (isCommandAction(action)) {
+  if (action === 'back' || action === 'forward') stepSessionTrail(overview, action === 'back' ? -1 : 1)
+  else if (action === 'search') {
+    if (overview.commands?.ids.includes('omni-bar-search')) overview.commands.run('omni-bar-search')
+  } else if (isCommandAction(action)) {
     if (overview.commands?.ids.includes(action)) overview.commands.run(action)
   } else overview.run(action)
 }
@@ -48,8 +58,9 @@ export function elapsedLabel(startedAt: number | null, now: number): string {
   return minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`
 }
 
-export type OmniSegment = { action: OmniAction; text: string }
-export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummary | null, width: number, now: number, commands: readonly string[] = [], layout: OmniLayout = DEFAULT_OMNI_LAYOUT, glyph: (id: OmniItemId | 'commands') => string = omniGlyph): OmniSegment[] {
+export type OmniSegment = { action: OmniAction; text: string; disabled?: boolean }
+export type OmniNavState = { readonly back: boolean; readonly forward: boolean }
+export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummary | null, width: number, now: number, commands: readonly string[] = [], layout: OmniLayout = DEFAULT_OMNI_LAYOUT, glyph: (id: OmniItemId | 'commands') => string = omniGlyph, nav: OmniNavState = { back: false, forward: false }): OmniSegment[] {
   const project = snapshot.cwd.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) || snapshot.cwd || 'Workspace'
   const enabled = layout.filter(item => item.enabled).map(item => item.id)
   // "0 running · 0 needs input" under a warning icon asks for attention nothing needs.
@@ -60,7 +71,11 @@ export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummar
   }
   // Command access is the way back to everything else: always present, always last.
   const commandsSegment: OmniSegment = { action: 'commands', text: `${glyph('commands')} ${width < 40 ? 'Cmds' : 'Commands…'}` }
-  if (width < 60) return [...(!quiet && enabled.includes('attention') ? [attention] : []), commandsSegment]
+  const history: OmniSegment[] = [
+    { action: 'back', text: omniGlyph('back'), disabled: !nav.back },
+    { action: 'forward', text: omniGlyph('forward'), disabled: !nav.forward },
+  ]
+  if (width < 60) return [...(width >= 30 && enabled.includes('history') ? history : []), ...(!quiet && enabled.includes('attention') ? [attention] : []), commandsSegment]
   const changes = git ? git.modified + git.untracked : 0
   const repository = width >= 100 && git
     ? `${project} / ${git.branch} · ${changes ? `${changes} changed` : 'clean'}${git.stashes ? ` · ${git.stashes} stashed` : ''}`
@@ -68,6 +83,8 @@ export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummar
   const elapsed = snapshot.running ? elapsedLabel(snapshot.startedAt, now) : ''
   const label = (id: OmniCommandId) => OMNI_COMMAND_SHORTCUTS.find(shortcut => shortcut.id === id)!.text
   const candidate = (id: OmniItemId): OmniSegment | null => {
+    if (id === 'history') return null
+    if (id === 'search-box') return { action: 'search', text: `${glyph(id)} ${snapshot.sessionTitle ? `${snapshot.sessionTitle} — ${project}` : `Search sessions — ${project}`}` }
     if (id === 'repository') return { action: 'repository', text: `${glyph('repository')} ${repository}` }
     if (id === 'session') return width >= 100 ? { action: 'session', text: `${glyph('session')} ` + [snapshot.provider, snapshot.sessionTitle, `${snapshot.running ? '● ' : ''}${snapshot.activity}`, elapsed].filter(Boolean).join(' · ') } : null
     if (id === 'attention') return quiet ? null : attention
@@ -75,12 +92,13 @@ export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummar
     return commands.includes(id) ? { action: id, text: `${glyph(id)} ${label(id)}` } : null
   }
   // Repository, activity, attention and commands are kept; shortcuts take what is left after those, in the user's order.
-  let budget = width - (quiet ? 0 : attention.text.length) - commandsSegment.text.length - 4 - 90
+  let budget = width - (quiet ? 0 : attention.text.length) - commandsSegment.text.length - 4 - 90 - (enabled.includes('history') ? 6 : 0)
   const out: OmniSegment[] = []
   for (const id of enabled) {
+    if (id === 'history') { out.push(...history); continue }
     const segment = candidate(id)
     if (!segment) continue
-    if (id !== 'repository' && id !== 'session' && id !== 'attention') {
+    if (id !== 'repository' && id !== 'session' && id !== 'attention' && id !== 'search-box') {
       const cells = segment.text.length + 2
       if (budget < cells) continue
       budget -= cells

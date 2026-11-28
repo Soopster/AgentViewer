@@ -59,7 +59,7 @@ import { useActivityControl } from './app/slices/activityControl'
 import { PluginWidgetHost, TopBarWidgetHost } from './shell/PluginWidgetHost'
 import { usePluginWidgets } from '../../lib/plugins/usePluginWidgets'
 import { tuiPluginWidgets } from './shell/widgetPlugins'
-import type { PluginShellOverview, ShellOverviewAction } from '../../lib/plugins/shellOverview'
+import type { PluginShellOverview, ShellOverviewAction, ShellOverviewSession } from '../../lib/plugins/shellOverview'
 import { toast } from './toastStore'
 import { toBmpSafe } from './bmp'
 import { loadBridgeMessagesForSession, addBridgeMessage, channelBridgeFileOutboxStorage } from '../../lib/bridgeMessages'
@@ -361,6 +361,7 @@ import { SIDEBAR_ACTIVITY_OPTIONS, filterSessionsByActivity, isDateBucketCollaps
 import { parseSessionTagInput, parseStoredSessionTags, serializeSessionTags } from '../../lib/sessionTags'
 const NO_WORKTREES: readonly string[] = []
 const NO_PROVIDERS: ProviderSelection[] = []
+const NO_SESSIONS: Session[] = []
 import { viewMenuItems as buildViewMenuItems, viewMenuItemKey, type ViewMenuItem } from './app/overlays/TranscriptViewMenuOverlay'
 import { VIEW_STUDIO_WIDTH } from './app/viewStudioLayout'
 import { CUSTOM_VIEW_NAME_MAX, VIEW_SPEC_BASES, builtinDraftId, isPluginViewId, newCustomViewId, registerViewSidePanelSurfaces, viewTabDisplay, type CustomView } from '../viewSpec'
@@ -490,6 +491,16 @@ startTuiMetricsLogger()
 
 if (PERF_LOG) {
   try { mkdirSync(dirname(PERF_LOG_PATH), { recursive: true }) } catch { /* logging is best-effort */ }
+}
+
+/** A session the Omni bar is reopening in the workspace it was seen in; that workspace takes it once shown. */
+let pendingOverviewOpen: { workspaceId: string; session: Session } | null = null
+
+/** What a workspace has open: its tabs and the transcript it shows. A visited one's runtime is newer than what was saved of it. */
+function workspaceOpenSessions(runtime: ReturnType<SpacesController['runtime']>): Session[] {
+  const tabs = runtime.get<Session[]>('openTabSessions', [], true)
+  const shown = runtime.values.get('readerSession') as Session | null | undefined
+  return (shown && sessionKey(shown) === runtime.values.get('selectedSessionKey') ? [...tabs, shown] : tabs).filter(session => !session.isPending)
 }
 
 export default function OpenTuiApp() {
@@ -678,6 +689,18 @@ function OpenTuiWorkspace() {
     }
     return keys
   }, [legacySidebarPinnedKeys, sessions, liftAcrossSpaces, workspacesEnabled, spacesState.spaces])
+  // What the other Spaces (and workspaces) have open: their tabs and the transcript each shows.
+  const otherWorkspaceOpenSessions = useMemo(() => {
+    const controller = workspaceContext?.controller
+    if (!workspacesEnabled || !controller) return NO_SESSIONS
+    const found = new Map<string, Session>()
+    for (const space of spacesState.spaces) for (const workspace of space.workspaces) {
+      if (workspace.id === workspaceId) continue
+      for (const session of workspaceOpenSessions(controller.runtime(workspace))) found.set(sessionKey(session), session)
+    }
+    return found.size ? [...found.values()] : NO_SESSIONS
+  }, [workspacesEnabled, spacesState.spaces, workspaceId, workspaceContext?.controller])
+  const otherSpaceOpenSessions = liftAcrossSpaces ? otherWorkspaceOpenSessions : NO_SESSIONS
   // Each Space has its own provider; lifting another Space's pinned and running sessions means reading its provider too.
   const otherSpaceProviders = useMemo(() => {
     if (!liftAcrossSpaces || !workspacesEnabled) return NO_PROVIDERS
@@ -1044,11 +1067,12 @@ function OpenTuiWorkspace() {
       selectedSessionKey,
       selectedIndex,
       sessions,
-      workspaceReaderSession && sessionKey(workspaceReaderSession) === selectedSessionKey ? [...openTabSessions, workspaceReaderSession] : openTabSessions,
+      // A row lifted from another Space may be in neither the list nor this workspace's tabs.
+      [...openTabSessions, ...(workspaceReaderSession && sessionKey(workspaceReaderSession) === selectedSessionKey ? [workspaceReaderSession] : []), ...otherSpaceOpenSessions],
       sessionKey,
       (session) => Boolean(session.isPending),
     ),
-    [openTabSessions, selectedIndex, selectedSessionKey, sessions, workspaceHasSession, workspaceReaderSession],
+    [openTabSessions, otherSpaceOpenSessions, selectedIndex, selectedSessionKey, sessions, workspaceHasSession, workspaceReaderSession],
   )
   useEffect(() => { if (selectedSession && selectedSession !== workspaceReaderSession) setWorkspaceReaderSession(selectedSession) }, [selectedSession])
   // Every session is shown in a window, and the selected session is whichever
@@ -1454,9 +1478,27 @@ function OpenTuiWorkspace() {
     setWorkspaceHasSession, setSelectedSessionKey, setError,
   }, session))
 
+  // A transcript another workspace has open is shown there rather than opened a second time here.
+  // A tab, floating window or window tab here wins; a preview left by browsing the rail does not.
+  const revealInOtherWorkspace = useStableEvent((session: Session): boolean => {
+    const controller = workspaceContext?.controller
+    const key = sessionKey(session)
+    if (!workspacesEnabled || !controller || openTabSessions.some(tab => sessionKey(tab) === key) || floatingKey === key || windowStackFor(key)) return false
+    // This Space's workspaces first.
+    const spaces = [...controller.getSnapshot().spaces].sort((a, b) => Number(b.id === workspaceContext.space.id) - Number(a.id === workspaceContext.space.id))
+    for (const space of spaces) for (const workspace of space.workspaces) {
+      if (workspace.id === workspaceId || !workspaceOpenSessions(controller.runtime(workspace)).some(open => sessionKey(open) === key)) continue
+      pendingOverviewOpen = { workspaceId: workspace.id, session }
+      controller.activate(space.id, workspace.id)
+      return true
+    }
+    return false
+  })
+  const openRailSession = useStableEvent((session: Session) => { if (!revealInOtherWorkspace(session)) selectSidebarSession(session) })
+
   const toggleLiftAcrossSpaces = useCallback(() => {
     if (!workspacesEnabled) { showNotice('info', 'Enable workspaces with Ctrl+B, Shift+W'); return }
-    showToggleOutcome('Other Spaces\' pinned/running/needs-you:', liftAcrossSpaces ? 'hidden' : 'shown')
+    showToggleOutcome('Other Spaces\' pinned/running/open/needs-you:', liftAcrossSpaces ? 'hidden' : 'shown')
     setLiftAcrossSpaces(!liftAcrossSpaces)
   }, [workspacesEnabled, liftAcrossSpaces])
   // The list was read without (or with) the other Spaces' providers: read it again once that set changes.
@@ -1486,6 +1528,8 @@ function OpenTuiWorkspace() {
   useEffect(() => {
     void readTuiShowSettledSessions().then(setShowSettled).catch(() => {})
   }, [])
+  // "Open transcripts": this workspace's tabs and the transcript on screen, and every Space's when they are lifted.
+  const openOnlySessions = useMemo(() => sidebarActivity === 'open' ? [...otherSpaceOpenSessions, ...openTabSessions, ...(selectedSession ? [selectedSession] : [])] : null, [sidebarActivity, otherSpaceOpenSessions, openTabSessions, selectedSession])
   const {
     toggleSidebarSort, resolvedExpandedKeys, normalizedSearchQuery, deferredSearchQuery,
     searchMatches, readCursorIndex, unreadBoundaryIndex, readerTitle, readerModel, gitRepoCwd,
@@ -1499,9 +1543,9 @@ function OpenTuiWorkspace() {
     expandedCardKeys, collapsedCardKeys, searchQuery, followTail, readTranscriptCursorKey,
     transcriptIndexByKey, unreadBoundaryKey, sessionDetail, selectedSession,
     focusedSplitPaneSession, workspaceCwd, sessions, composerSendState, composerLiveText, theme,
-    renderer, sessionSearchQuery, allProjects, worktreePaths: includeWorktrees ? worktreePaths : NO_WORKTREES, sidebarTag, hideScratch: sidebarActivity === 'settled' ? false : hideScratch, selectedSessionKey,
+    renderer, sessionSearchQuery, allProjects, worktreePaths: includeWorktrees ? worktreePaths : NO_WORKTREES, sidebarTag, hideScratch: sidebarActivity === 'settled' || sidebarActivity === 'open' ? false : hideScratch, openOnly: openOnlySessions, otherSpaceOpenSessions, selectedSessionKey,
     liftAcrossSpaces: liftAcrossSpaces && workspacesEnabled, sidebarPinnedKeys,
-    sidebarSessionActivity, recentlyWrittenSessions, teamAttention, showSettled: showSettled || sidebarActivity === 'settled',
+    sidebarSessionActivity, recentlyWrittenSessions, teamAttention, showSettled: showSettled || sidebarActivity === 'settled' || sidebarActivity === 'open',
   })
   useEffect(() => runProviderSubagentSummariesEffect({
     selectedSessionTarget, subagentSummariesReadRef, setProviderSubagentSummaries,
@@ -3787,13 +3831,21 @@ function OpenTuiWorkspace() {
     const ids = sessions.flatMap(session => parseCoordinatorSessionTitle(session.customTitle ?? session.summary ?? '')?.runId ?? [])
     if (ids.length > 0) void requestCoordinatorRunGoals([...new Set(ids)])
   }, [sessions])
+  // Which rail rows are open: in a tab in this workspace, or only in another.
+  // The cursor row is on screen and marks itself, so browsing the rail does not rebuild every row.
+  const openSessionMarks = useMemo(() => {
+    const marks = new Map<string, 'here' | 'elsewhere'>()
+    for (const session of otherWorkspaceOpenSessions) marks.set(sessionKey(session), 'elsewhere')
+    for (const session of openTabSessions) marks.set(sessionKey(session), 'here')
+    return marks
+  }, [otherWorkspaceOpenSessions, openTabSessions])
   const buildSidebarRow = useCallback((entry: typeof sidebarEntries[number], selected: boolean) => runBuildSidebarRow({
     pinnedSessionKeys: sidebarPinnedKeys, toggleSessionPin: toggleSidebarPin, sessionInsightsOn, toggleDateGroup, coordinatorRunGoals, sidebarEntries, sidebarInnerWidth, firstSidebarEntryKey, theme: railTheme, iconSet: railIconSet, sidebarSessionActivity,
-    showProviderInSessionRows, selectSidebarSession, setSidebarSubagentCursor, isLiftedFromOtherSpace,
+    openSessionMarks, showProviderInSessionRows, selectSidebarSession: openRailSession, setSidebarSubagentCursor, isLiftedFromOtherSpace,
     setSubagentTranscriptSelection, setPluginOverlay, recentlyWrittenKeys, teamAttention, density,
     renameSessionKey, childrenByParentId, splitPaneActions, sessionDragHandlers, renameDraft,
     setRenameDraft, commitRename, toggleSidebarSubagents, collapsedSubagentSet,
-  }, entry, selected), [sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, selectSidebarSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, sessionDragHandlers, splitPaneActions])
+  }, entry, selected), [openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, openRailSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, sessionDragHandlers, splitPaneActions])
 
 
   // Per-row element cache. Moving the selection highlight only changes TWO rows
@@ -4821,7 +4873,7 @@ function OpenTuiWorkspace() {
     const title = fitText(formatSessionTitle(session), 34).trimEnd()
     const items: ContextMenuItem[] = []
     items.push(
-      { label: 'Open session', run: () => (source === 'tab' ? selectTabSession(session) : selectSidebarSession(session)) },
+      { label: 'Open session', run: () => (source === 'tab' ? selectTabSession(session) : openRailSession(session)) },
       { label: 'Open as a pane on the right', run: () => dropSessionInWindow(session, 'right', null) },
       { label: 'Open as a pane below', run: () => dropSessionInWindow(session, 'bottom', null) },
     )
@@ -5350,6 +5402,35 @@ function OpenTuiWorkspace() {
     }
   })
   const readOverviewGit = useStableEvent((cwd: string) => readGitSummaryCached(cwd))
+  const overviewEntry = (session: Session, seenIn?: string): ShellOverviewSession => ({
+    key: sessionKey(session), title: formatSessionTitle(session), provider: session.provider,
+    project: session.cwd?.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) ?? '',
+    target: session, workspaceId: seenIn,
+  })
+  const listOverviewSessions = useStableEvent(() => sessions.map(session => overviewEntry(session)))
+  const readOverviewSession = useStableEvent(() => selectedSession ? overviewEntry(selectedSession, workspaceId) : null)
+  const showOverviewSession = useStableEvent((session: Session) => {
+    // It may be in no list here: another workspace, project or provider.
+    setOpenTabSessions(tabs => tabs.some(tab => sessionKey(tab) === sessionKey(session)) ? tabs : [...tabs, session])
+    selectTabSession(session)
+    setFocusedPane('messages')
+  })
+  const openOverviewSession = useStableEvent((entry: ShellOverviewSession) => {
+    const session = entry.target as Session | undefined
+    if (!session) return
+    const space = entry.workspaceId && entry.workspaceId !== workspaceId
+      ? workspaceContext?.controller.getSnapshot().spaces.find(candidate => candidate.workspaces.some(item => item.id === entry.workspaceId)) : undefined
+    if (space && entry.workspaceId) {
+      pendingOverviewOpen = { workspaceId: entry.workspaceId, session }
+      workspaceContext!.controller.activate(space.id, entry.workspaceId)
+    } else if (entry.workspaceId || !revealInOtherWorkspace(session)) showOverviewSession(session)
+  })
+  useEffect(() => {
+    if (!pendingOverviewOpen || pendingOverviewOpen.workspaceId !== workspaceId) return
+    const { session } = pendingOverviewOpen
+    pendingOverviewOpen = null
+    showOverviewSession(session)
+  }, [workspaceId, showOverviewSession])
   const overviewRunning = Boolean(selectedSessionKey && runningSessions.some(session => sessionKey(session) === selectedSessionKey))
   const overviewNeedsInput = attentionItems.some(item => item.sessionKey === selectedSessionKey && attentionItemNeedsInput(item))
   const toolbarIconSet = viewSpec.toolbarIconSet ?? viewSpec.iconSet
@@ -5371,13 +5452,16 @@ function OpenTuiWorkspace() {
     },
     readGit: readOverviewGit,
     run: runShellOverviewAction,
+    listSessions: listOverviewSessions,
+    currentSession: selectedSession ? readOverviewSession : undefined,
+    openSession: openOverviewSession,
     commands: {
       ids: listPluginCommands('tui').filter(command => !disabledPlugins.has(command.pluginId)
         && (command.requires !== 'session' || selectedSession)
         && (command.requires !== 'repository' || gitRepoCwd || workspaceCwd)).map(command => command.id),
       run: runPluginCommandId,
     },
-  }), [toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, visibleLiveToolActivities, composerActivityVisible, composerSendStartedAt, runningSessions.length, attentionNeedsInputCount, readOverviewGit, runShellOverviewAction, runPluginCommandId, disabledPlugins])
+  }), [toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, visibleLiveToolActivities, composerActivityVisible, composerSendStartedAt, runningSessions.length, attentionNeedsInputCount, readOverviewGit, runShellOverviewAction, runPluginCommandId, disabledPlugins, selectedSession, sessions])
   const pluginServices = useMemo((): TuiProvidedPluginServices => ({
     ...(subagentTranscriptSelection ? { 'subagent-transcript': {
       label: subagentTranscriptSelection.agent.taskDescription || subagentTranscriptSelection.agent.agentId,
@@ -6796,7 +6880,7 @@ function OpenTuiWorkspace() {
       effectiveFocus, sequence, handled, jumpToBookmark, showRail, resizeSidebar, key,
       workspaceContext, sidebarView, selectedSession, childrenByParentId,
       setCollapsedSubagentParents, sidebarEntries, selectedSidebarEntryIndex,
-      setSubagentTranscriptSelection, setPluginOverlay, promotePreviewToTab, setFocusedPane,
+      setSubagentTranscriptSelection, setPluginOverlay, promotePreviewToTab, revealInOtherWorkspace, setFocusedPane,
       showTabs, selectStripIndex, activeStripIndex, tabStripLength, shownPopoverTab,
       closePopoverTab, closeWindowSessionTab, sidebarSubagentCursor, toggleSidebarGroup: toggleDateGroup,
     })) return

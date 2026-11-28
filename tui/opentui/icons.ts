@@ -18,6 +18,9 @@ export const NERD_FONT_ICONS = {
   waiting: '\uf252',
   updated: '\uf021',
   success: '\uf00c',
+  // The session rail's open marks: on screen here (eye), open in another workspace (the way out to it).
+  'open-here': '\uf06e',
+  'open-elsewhere': '\uf08e',
   error: '\uf00d',
   system: '\uf05a',
   prompt: '\uf054',

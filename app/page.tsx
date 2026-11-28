@@ -433,6 +433,7 @@ export default function Home() {
       <div suppressHydrationWarning style={{ display: 'flex', height: '100vh' }}>
         {!isMessageViewMaximized && <Sidebar variant="inset">
           <SessionList
+            openSessions={openTabSessions}
             sessions={sessions}
             loading={loadingSessions}
             error={sessionsError ?? providerError ?? catalogError}

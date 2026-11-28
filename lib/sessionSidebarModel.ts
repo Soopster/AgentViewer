@@ -7,12 +7,27 @@ import { parseStoredSessionTags } from './sessionTags'
 // ── activity ────────────────────────────────────────────────────────────────
 
 /** The rail's activity filter: one kind of session, or every one (null). */
-export type SidebarActivity = 'running' | 'attention' | 'pinned' | 'settled' | null
+export type SidebarActivity = 'open' | 'running' | 'attention' | 'pinned' | 'settled' | null
 export const SIDEBAR_ACTIVITY_OPTIONS: ReadonlyArray<readonly [Exclude<SidebarActivity, null> | 'all', string]> = [
-  ['all', 'All sessions'], ['running', 'Running'], ['attention', 'Needs input'], ['pinned', 'Pinned'], ['settled', 'Settled'],
+  ['all', 'All sessions'], ['open', 'Open transcripts'], ['running', 'Running'], ['attention', 'Needs input'], ['pinned', 'Pinned'], ['settled', 'Settled'],
 ]
 /** What a session is doing now, as the live-turn registry reports it. */
 export type SidebarLiveState = 'running' | 'needs-input' | 'waiting'
+
+/** A stored filter, if it is still one the rail offers. */
+export function isSidebarActivity(value: unknown): value is Exclude<SidebarActivity, null> {
+  return SIDEBAR_ACTIVITY_OPTIONS.some(([option]) => option !== 'all' && option === value)
+}
+
+/**
+ * The rows "Open transcripts" starts from: what is open, whether or not the rail's
+ * list (its project, provider or page) holds it, as the list's fresher record where it does.
+ */
+export function openTranscriptSessions(open: readonly Session[], listed: readonly Session[], keyOf: (session: Session) => string): Session[] {
+  const fresh = new Map(listed.map((session) => [keyOf(session), session]))
+  const rows = new Map(open.map((session) => [keyOf(session), fresh.get(keyOf(session)) ?? session]))
+  return [...rows.values()].sort((a, b) => (b.lastModified ?? 0) - (a.lastModified ?? 0))
+}
 
 export function filterSessionsByActivity(
   sessions: Session[],
@@ -20,7 +35,8 @@ export function filterSessionsByActivity(
   live: (session: Session) => SidebarLiveState | undefined,
   pinned: (session: Session) => boolean,
 ): Session[] {
-  if (!activity) return sessions
+  // "Open" is not a test of a session: the rail starts from openTranscriptSessions instead.
+  if (!activity || activity === 'open') return sessions
   return sessions.filter((session) => activity === 'settled' ? Boolean(session.inbox?.settledAt)
     : activity === 'pinned' ? pinned(session)
     : live(session) === (activity === 'attention' ? 'needs-input' : 'running'))

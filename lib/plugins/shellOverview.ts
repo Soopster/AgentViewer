@@ -14,7 +14,21 @@ export type ShellOverviewSnapshot = {
   readonly runningCount: number
   readonly attentionCount: number
 }
+export type ShellOverviewSession = {
+  readonly key: string
+  readonly title: string
+  readonly project: string
+  readonly provider?: string
+  /** The host's own handle for reopening it, even once no list holds it. */
+  readonly target?: unknown
+  /** The host workspace it was seen in, where the host has them. */
+  readonly workspaceId?: string
+}
 export type PluginShellOverview = {
+  /** Sessions the host lists now, newest first; read only when asked. */
+  readonly listSessions?: () => readonly ShellOverviewSession[]
+  readonly currentSession?: () => ShellOverviewSession | null
+  readonly openSession?: (session: ShellOverviewSession) => void
   readonly snapshot: ShellOverviewSnapshot
   /** Icon preference of the active OpenTUI view, including Studio drafts. */
   readonly terminalIconSet?: ViewIconSet

@@ -30,7 +30,7 @@ export function SidebarFilters({ idPrefix, theme, iconSet, query, searchFocused,
   /** Project scope takes in the project's other worktrees (the web's "worktrees" box). */
   includeWorktrees?: boolean
   onIncludeWorktrees?: (value: boolean) => void
-  /** Pinned, running and needs-input sessions of every Space join this rail's lifted groups. */
+  /** Every Space's pinned, running and needs-input sessions join this rail's lifted groups, and its open transcripts the list. */
   liftAcrossSpaces?: boolean
   onLiftAcrossSpaces?: (value: boolean) => void
   /** What is narrowing the list ("1 settled hidden · Running"); a click clears the tag and activity filters. */
@@ -55,7 +55,7 @@ export function SidebarFilters({ idPrefix, theme, iconSet, query, searchFocused,
             id: `${idPrefix}-scope:worktrees`, label: `${includeWorktrees ? '☑' : '☐'} Include worktrees`, run: () => onIncludeWorktrees(!includeWorktrees),
           }] : []),
           ...(onLiftAcrossSpaces ? [{
-            id: `${idPrefix}-scope:spaces`, label: `${liftAcrossSpaces ? '☑' : '☐'} Pinned · running · needs you from all Spaces`, run: () => onLiftAcrossSpaces(!liftAcrossSpaces),
+            id: `${idPrefix}-scope:spaces`, label: `${liftAcrossSpaces ? '☑' : '☐'} Pinned · running · open · needs you from all Spaces`, run: () => onLiftAcrossSpaces(!liftAcrossSpaces),
           }] : []),
         ] })
       }}>{chip(scope === 'repo' ? 'This project' : 'All projects', scope !== 'repo')}</box>

@@ -17,9 +17,11 @@ export const TeamAttentionContext = createContext<Record<string, SessionTeamAtte
 /** The rail's row behaviour, provided once: compact one-row entries, and the right-click session menu. */
 export type SidebarRowsValue = {
   compact: boolean
+  /** Sessions open in a reader tab, by tab key. */
+  openKeys: ReadonlySet<string>
   openMenu: (session: import('@/lib/types').Session, point: { x: number; y: number }) => void
   /** A session whose title should open for renaming (the menu's Rename), or null. */
   renameKey: string | null
   clearRename: () => void
 }
-export const SidebarRowsContext = createContext<SidebarRowsValue>({ compact: false, openMenu: () => {}, renameKey: null, clearRename: () => {} })
+export const SidebarRowsContext = createContext<SidebarRowsValue>({ compact: false, openKeys: new Set(), openMenu: () => {}, renameKey: null, clearRename: () => {} })

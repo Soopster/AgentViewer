@@ -11,6 +11,7 @@ import { DARK_THEME } from '../theme'
 import { OmniActions, OmniBar } from '../../plugins/omni-bar/tui'
 import type { TuiPluginKeyHandler } from './shell/pluginTypes'
 import { availableActions, overviewSegments } from '../../plugins/omni-bar/model'
+import { searchSessions, sessionTrail } from '../../plugins/omni-bar/navigation'
 import { DEFAULT_OMNI_LAYOUT, moveLayoutItem, normalizeLayout, toggleLayoutItem } from '../../plugins/omni-bar/layout'
 import { omniLayoutStore } from '../../plugins/omni-bar/tui/storage'
 import type { PluginShellOverview, ShellOverviewAction } from '../../lib/plugins/shellOverview'
@@ -157,13 +158,31 @@ try {
   await act(async () => { menuKey?.({ name: 'return', sequence: '', ctrl: false, shift: false }) })
   assert.equal(commands.at(-1), 'files', 'keyboard action did not dispatch the selected plugin command')
   // Layout: normalise, reorder, disable; the bar follows, and Commands stays last.
-  const reordered = moveLayoutItem(toggleLayoutItem(DEFAULT_OMNI_LAYOUT, DEFAULT_OMNI_LAYOUT.findIndex(item => item.id === 'files')), 2, -2)
+  const reordered = moveLayoutItem(toggleLayoutItem(DEFAULT_OMNI_LAYOUT, DEFAULT_OMNI_LAYOUT.findIndex(item => item.id === 'files')), 4, -4)
   assert.equal(reordered[0]!.id, 'new-session')
   const ids = (layout: typeof reordered) => overviewSegments({ ...snapshot, runningCount: 1 }, null, 220, 0, ['files', 'editor'], layout).map(segment => segment.action)
   assert.deepEqual(ids(reordered), ['new-session', 'repository', 'session', 'attention', 'commands'], 'disabled or reordered items did not follow the layout')
-  assert.deepEqual(normalizeLayout([{ id: 'editor' }, { id: 'nope' }, { id: 'editor' }]).slice(0, 2).map(item => item.id), ['editor', 'repository'])
+  assert.deepEqual(normalizeLayout([{ id: 'editor' }, { id: 'nope' }, { id: 'editor' }]).slice(0, 4).map(item => item.id), ['history', 'search-box', 'editor', 'repository'])
   assert.equal(normalizeLayout('garbage').length, DEFAULT_OMNI_LAYOUT.length)
   omniLayoutStore.set(reordered)
+  // One history across workspaces and lists: a step reopens what was seen, listed or not.
+  const entry = (key: string, workspaceId: string) => ({ key, title: `Title ${key}`, project: key === 'c' ? 'other' : 'repo', workspaceId })
+  sessionTrail.reset()
+  sessionTrail.visit(entry('a', 'w1'))
+  sessionTrail.visit(entry('b', 'w2'))
+  assert(sessionTrail.can(-1, 'b') && !sessionTrail.can(1, 'b'))
+  assert.equal(sessionTrail.step(-1, entry('b', 'w2'))?.workspaceId, 'w1')
+  assert.equal(sessionTrail.step(1, entry('a', 'w1'))?.key, 'b')
+  // An unsettled selection is recorded on the way back, and drops what was ahead.
+  assert.equal(sessionTrail.step(-1, entry('c', 'w3'))?.key, 'b')
+  assert.equal(sessionTrail.step(1, entry('b', 'w2'))?.key, 'c')
+  assert.deepEqual(sessionTrail.recent().map(item => item.key), ['c', 'b', 'a'])
+  assert.deepEqual(searchSessions([entry('a', 'w1')], 'other', sessionTrail.recent()).map(item => item.key), ['c'], 'a recent session outside the list was not found')
+  assert.equal(searchSessions([entry('a', 'w1'), entry('b', 'w1')], '', sessionTrail.recent(), 'c')[0]!.key, 'b')
+  const navigation = DEFAULT_OMNI_LAYOUT.map(item => ['history', 'search-box'].includes(item.id) ? { ...item, enabled: true } : item)
+  const bar = overviewSegments(snapshot, null, 220, 0, [], navigation, undefined, { back: true, forward: false })
+  assert.deepEqual(bar.slice(0, 3).map(segment => [segment.action, Boolean(segment.disabled)]), [['back', false], ['forward', true], ['search', false]])
+  assert(!overviewSegments(snapshot, null, 220, 0).some(segment => ['back', 'search'].includes(segment.action)), 'an opt-in item was on by default')
   assert.equal(omniLayoutStore.get()[0]!.id, 'new-session')
   console.log('Omni bar: one row, narrow widths, mouse actions, stale Git isolation, non-Git context and polling cleanup passed')
 } finally { await act(async () => { setup.renderer.destroy() }) }

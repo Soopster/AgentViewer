@@ -16,6 +16,8 @@ export type SessionListProps = {
   selectedProject: string | null
   selectedDashboard?: DashboardTab | null
   /** Teammate attention per `provider:sessionId`, from /api/agent-protocol/attention. */
+  /** The reader's open tabs, for the "Open transcripts" filter. */
+  openSessions?: readonly Session[]
   teamAttention?: Record<string, SessionTeamAttention>
   scrollToSessionRequest?: { sessionKey: string; requestId: number } | null
   onSelect: (session: Session) => void

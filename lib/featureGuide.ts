@@ -31,6 +31,13 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'open-transcripts-filter', title: 'Show only open transcripts', added: '2026-11-29', area: 'Workspace',
+    notes: ['An eye marks a row that is open here; an outward arrow (terminal) one that is open only in another workspace. Without an icon set the terminal shows ▣ and ▢.'],
+    summary: 'The session rail can narrow to the transcripts you have open, whatever project they belong to.',
+    tui: ['Click the activity chip ("All ▾") under the rail\'s search box and choose "Open transcripts".', 'It lists this workspace\'s tabs and the transcript on screen; search narrows within them.', 'In the scope menu, "Pinned · running · open · needs you from all Spaces" adds every Space\'s open transcripts.', 'Clicking one that is open only in another workspace takes you there instead of opening it twice.'],
+    web: ['In the sidebar\'s session filter choose "Open transcripts".'],
+  },
+  {
     id: 'project-memory', title: 'Agents remember the project', added: '2026-11-28', area: 'Agents', plugin: 'project-memory', command: 'project-memory',
     summary: 'Agents keep their own notes per repository — decisions, conventions, gotchas — and recall them in later sessions, whichever provider you use.',
     tui: ['Open the palette (?) and choose "Shared Project Memory" to read, edit or delete notes.', 'Press m in the panel to turn agent memory off for this project.'],
@@ -182,7 +189,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'omni-bar', title: 'Omni bar', added: '2026-11-14', area: 'Workspace', plugin: 'omni-bar', command: 'omni-bar-actions',
     summary: 'A bar above the workspace with the project, session, what needs you, a turn clock, and shortcuts to files, terminal, search and new sessions.',
-    tui: ['Click an item to use it; right-click the bar (or palette → "Customize omni bar") to choose what it shows.'],
+    tui: ['Click an item to use it; right-click the bar (or palette → "Customize omni bar") to choose what it shows.', 'Customize also offers session Back/Forward arrows and an inline session search box (both off by default).'],
     web: ['Same bar at the top of the Web app.'],
   },
   {

@@ -6,6 +6,7 @@ import { useSessionRowEditing } from './useSessionRowEditing'
 import { SessionAttentionBadge } from './SessionAttentionBadge'
 import { SessionRowMetadata } from './SessionRowMetadata'
 
+import { Eye } from 'lucide-react'
 import { memo, useState, useMemo, useContext, useEffect } from 'react'
 import { SidebarRowsContext } from './contexts'
 
@@ -129,6 +130,9 @@ export const SessionRow = memo(function SessionRow({
           </span>
         )}
         </div>
+        {rows.openKeys.has(sessionTabKey(session)) && (
+          <span title="Open in a tab" aria-label="Open in a tab" role="img" data-testid="session-open-mark" style={{ alignSelf: 'center', display: 'flex', color: 'var(--cyan)', flexShrink: 0 }}><Eye size={12} aria-hidden /></span>
+        )}
         <SessionAttentionBadge sessionKey={sessionTabKey(session)} />
         {editing !== 'title' && activityTime != null && (
           <span

@@ -40,6 +40,8 @@ export type BuildSidebarRowContext = {
   iconSet?: ViewIconSet
   sidebarSessionActivity: Map<string, 'needs-input' | 'running' | 'waiting'>
   showProviderInSessionRows: boolean
+  /** Sessions open in a tab here, or only in another workspace. */
+  openSessionMarks: ReadonlyMap<string, 'here' | 'elsewhere'>
   /** A pinned/running/needs-input session lifted in from another Space: its row says which project. */
   isLiftedFromOtherSpace: (session: Session) => boolean
   selectSidebarSession: (session: Session) => void
@@ -205,12 +207,18 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   const showPin = Boolean(ctx.toggleSessionPin && (selected || pinned))
   const pinWidth = showPin ? 3 : 0
   const pr = ctx.sessionInsightsOn ? pullRequestMark(entry.session) : null
+  // A Nerd Font glyph is drawn wider than its cell, so it takes a spare one before whatever follows.
+  const glyphGap = iconSet && iconSet !== 'standard' ? ' ' : ''
+  // The cursor row is the transcript on screen.
+  const openMark = selected ? 'here' : ctx.openSessionMarks.get(sessionKey(entry.session))
+  const openGlyph = openMark === 'here' ? tuiIcon(iconSet, 'open-here', '▣') : openMark === 'elsewhere' ? tuiIcon(iconSet, 'open-elsewhere', '▢') : null
+  const openMarkText = openGlyph ? <text id={`sidebar-open:${openMark}:${sessionKey(entry.session)}`} fg={openMark === 'here' ? theme.cyan : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{` ${openGlyph}${glyphGap}`}</text> : null
   const rowTitleWidth = Math.max(
-    innerWidth - 3 - subagentDisclosureWidth - pinWidth - (rowMeta ? rowMeta.length + 1 : 0) - teamMark.length - (rowGlyph ? 2 : 0) - (pr ? 2 : 0),
+    innerWidth - 3 - subagentDisclosureWidth - pinWidth - (rowMeta ? rowMeta.length + 1 : 0) - teamMark.length - (rowGlyph ? 2 + glyphGap.length : 0) - (openGlyph ? 2 + glyphGap.length : 0) - (pr ? 2 : 0),
     4,
   )
 
-  const metaWidth = innerWidth - 3 - (activityGlyph ? 2 : 0) - teamMark.length
+  const metaWidth = innerWidth - 3 - (activityGlyph ? 2 + glyphGap.length : 0) - (openGlyph ? 2 + glyphGap.length : 0) - teamMark.length
   return (
     <SidebarSessionRow preview={{ key: entry.key, title: retitleCoordinatorSession(formatSessionTitle(entry.session), ctx.coordinatorRunGoals), width: singleRow ? rowTitleWidth : innerWidth - 3 - subagentDisclosureWidth - pinWidth }} selected={selected}
       key={entry.key}
@@ -268,9 +276,10 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
             onMouseUp={event => event.stopPropagation()}>{` ${pinned ? tuiIcon(iconSet, 'pin', '★') : tuiIcon(iconSet, 'pin-outline', '☆')} `}</text> : null}
           {singleRow ? (
             <>
+              {openMarkText}
               {teamMark ? <text fg={team!.waiting > 0 ? theme.amber : theme.green} wrapMode="none" selectable={false}>{teamMark}</text> : null}
               {pr ? <text fg={pullRequestColor(pr.state, theme)} wrapMode="none" selectable={false}>{` ${PR_STATE_GLYPH}`}</text> : null}
-              {rowGlyph ? <text fg={activity ? activityColor : snoozed ? theme.dim : theme.green} wrapMode="none" selectable={false}>{` ${rowGlyph}`}</text> : null}
+              {rowGlyph ? <text fg={activity ? activityColor : snoozed ? theme.dim : theme.green} wrapMode="none" selectable={false}>{` ${rowGlyph}${glyphGap}`}</text> : null}
               {rowMeta ? <text fg={activity === 'needs-input' ? theme.amber : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{` ${rowMeta}`}</text> : null}
             </>
           ) : null}
@@ -289,7 +298,8 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
         </text>
         {teamMark ? <text fg={team!.waiting > 0 ? theme.amber : theme.green} wrapMode="none" selectable={false}>{teamMark}</text> : null}
         {pr ? <text fg={pullRequestColor(pr.state, theme)} wrapMode="none" selectable={false}>{` ${PR_STATE_GLYPH}`}</text> : null}
-        {activityGlyph ? <text fg={activityColor} wrapMode="none" selectable={false}>{` ${activityGlyph}`}</text> : null}
+        {activityGlyph ? <text fg={activityColor} wrapMode="none" selectable={false}>{` ${activityGlyph}${glyphGap}`}</text> : null}
+        {openMarkText}
       </box>
       )}
       {ctx.sessionInsightsOn && selected && sessionKey(entry.session) !== renameSessionKey

@@ -7,8 +7,9 @@
 // same contract from its root.
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { modAppStore } from '../../lib/plugins/modApp'
+import type { PluginSessionRef } from '../../lib/plugins/bookmarks'
 import type { GitSummary } from '../../lib/gitProvider'
-import type { PluginShellOverview, ShellOverviewAction } from '../../lib/plugins/shellOverview'
+import type { PluginShellOverview, ShellOverviewAction, ShellOverviewSession } from '../../lib/plugins/shellOverview'
 
 /** What only the page can do: open its palette and start a session. */
 export type WebShellActions = { readonly openPalette: () => void; readonly newSession: () => void }
@@ -36,7 +37,14 @@ export function useWebShellOverview(actions: WebShellActions): PluginShellOvervi
       else if (action === 'attention') host?.runCommand('attention')
     }
   }, [actions])
+  const openSession = useCallback((entry: ShellOverviewSession) => {
+    if (entry.target) void modAppStore.host()?.openSession?.(entry.target as PluginSessionRef)
+  }, [])
   return useMemo(() => {
+    const toEntry = (session: (typeof app.sessions)[number]): ShellOverviewSession => ({
+      key: session.key, title: session.title, provider: session.target.provider, target: session.target,
+      project: session.cwd?.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) ?? '',
+    })
     const selected = app.sessions.find(session => session.key === app.selectedKey) ?? null
     const available = app.commands.filter(command => command.available).map(command => command.id)
     return {
@@ -53,7 +61,10 @@ export function useWebShellOverview(actions: WebShellActions): PluginShellOvervi
       },
       readGit,
       run,
+      listSessions: () => app.sessions.map(toEntry),
+      currentSession: selected ? () => toEntry(selected) : undefined,
+      openSession,
       commands: { ids: available, run: (id: string) => { modAppStore.host()?.runCommand(id) } },
     }
-  }, [app, run])
+  }, [app, run, openSession])
 }

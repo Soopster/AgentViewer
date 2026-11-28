@@ -1,11 +1,15 @@
 /** @jsxImportSource @opentui/react */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import type { GitSummary } from '../../../lib/gitProvider'
 import { fitText, MODAL_CONTENT_Z_INDEX, iconSetSegmentCaps, tuiIcon, type TuiPluginView, type TuiPluginViewProps, type TuiPluginWidget, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
 import { availableActions, overviewSegments, runOmniAction } from '../model'
 import { moveLayoutItem, omniGlyph, omniItemLabel, toggleLayoutItem, useOmniLayout } from '../layout'
 import { omniLayoutStore } from './storage'
+import { searchSessions, sessionTrail } from '../navigation'
+import { useSessionTrail } from '../useSessionTrail'
+
+const SEARCH_ROWS = 8
 
 export function OmniBar({ services, theme, width }: TuiPluginWidgetProps) {
   const overview = services?.['shell-overview']
@@ -36,20 +40,21 @@ export function OmniBar({ services, theme, width }: TuiPluginWidgetProps) {
     const timer = setInterval(() => setNow(Date.now()), 1_000)
     return () => clearInterval(timer)
   }, [running, startedAt])
+  const nav = useSessionTrail(overview, layout)
   if (!overview) return null
   const caps = iconSetSegmentCaps(overview.terminalIconSet)
   const powerline = caps !== null
   const segments = overviewSegments(overview.snapshot, gitState?.cwd === cwd ? gitState.summary : null, width, now, overview.commands?.ids, layout,
-    id => tuiIcon(overview.terminalIconSet, id, omniGlyph(id)))
+    id => tuiIcon(overview.terminalIconSet, id === 'search-box' || id === 'history' ? 'index-search' : id, omniGlyph(id)), nav)
   // Keep attention and command access intact; the repository/activity share the rest.
   // Attention, commands and the shortcuts keep their own width; the repository and activity share the rest.
-  const flexible = (segment: { action: string }) => segment.action === 'repository' || segment.action === 'session'
+  const flexible = (segment: { action: string }) => segment.action === 'repository' || segment.action === 'session' || segment.action === 'search'
   const fixedWidth = segments.filter(segment => !flexible(segment)).reduce((sum, item) => sum + item.text.length + 2, 0)
   const contextWidth = Math.max(0, width - fixedWidth)
   const flexibleCount = segments.filter(flexible).length
   let flexibleIndex = 0
   const backgrounds = segments.map((segment, index) =>
-    hovered === segment.action || (powerline && index % 2 === 0) ? theme.surface3 : theme.surface2)
+    (hovered === segment.action && !segment.disabled) || (powerline && index % 2 === 0) ? theme.surface3 : segment.action === 'search' ? theme.bg : theme.surface2)
   // A right click anywhere on the bar (segments let it bubble) opens its customization.
   const customize = () => { if (overview.commands?.ids.includes('omni-bar-settings')) overview.commands.run('omni-bar-settings') }
   return <box id="omni-bar" width={width} height={1} flexShrink={0} flexDirection="row" backgroundColor={theme.surface2} overflow="hidden"
@@ -61,8 +66,8 @@ export function OmniBar({ services, theme, width }: TuiPluginWidgetProps) {
       return <box key={segment.action} id={`omni-bar:${segment.action}`} width={cells} height={1} flexShrink={0}
         backgroundColor={backgrounds[index]}
         onMouseOver={() => setHovered(segment.action)} onMouseOut={() => setHovered(current => current === segment.action ? null : current)}
-        onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); runOmniAction(overview, segment.action) } }}>
-        <text fg={segment.action === 'attention' && overview.snapshot.attentionCount ? theme.amber : segment.action === 'commands' || hovered === segment.action ? theme.cyan : theme.text} wrapMode="none" selectable={false}>
+        onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); if (!segment.disabled) runOmniAction(overview, segment.action) } }}>
+        <text fg={segment.disabled ? theme.dim : segment.action === 'search' && hovered !== 'search' ? theme.muted : segment.action === 'attention' && overview.snapshot.attentionCount ? theme.amber : segment.action === 'commands' || hovered === segment.action ? theme.cyan : theme.text} wrapMode="none" selectable={false}>
           {cells > 1 && powerline && backgrounds[index] !== (backgrounds[index + 1] ?? theme.surface2)
             ? <>{fitText(` ${segment.text}`, cells - 1)}<span fg={backgrounds[index]} bg={backgrounds[index + 1] ?? theme.surface2}>{caps?.right ?? ' '}</span></>
             : fitText(` ${segment.text} `, cells)}
@@ -105,6 +110,51 @@ export function OmniActions({ services, theme, width, height, registerKeys, clos
       <text fg={selected === index ? theme.cyan : theme.text} wrapMode="none" selectable={false}>{fitText(` ${selected === index ? '›' : ' '} ${omniGlyph(action.id)} ${action.label}`, popWidth - 2)}</text>
       </box>
     })}
+    <text fg={theme.dim} wrapMode="none">{fitText(' ↑↓ select · Enter open · Esc close', popWidth - 2)}</text>
+  </box>
+}
+
+export function OmniSearch({ services, theme, width, height, registerKeys, close }: TuiPluginViewProps) {
+  const overview = services['shell-overview']
+  const [query, setQuery] = useState('')
+  const [cursor, setCursor] = useState(0)
+  useSyncExternalStore(sessionTrail.subscribe, sessionTrail.version, sessionTrail.version)
+  const popWidth = Math.max(1, Math.min(width - 4, 90))
+  const popHeight = Math.max(4, Math.min(height, SEARCH_ROWS + 4))
+  const results = searchSessions(overview?.listSessions?.() ?? [], query, sessionTrail.recent(), overview?.snapshot.sessionKey ?? null, popHeight - 4)
+  const selected = Math.max(0, Math.min(cursor, results.length - 1))
+  const activate = (index: number) => {
+    const result = results[index]
+    if (!result) return
+    // The session being left is a visit even if it had not settled yet.
+    sessionTrail.visit(overview?.currentSession?.() ?? null)
+    close()
+    overview?.openSession?.(result)
+  }
+  useEffect(() => {
+    registerKeys(key => {
+      if (key.name === 'escape') close()
+      else if (key.name === 'down' || (key.ctrl && key.name === 'n')) setCursor(results.length ? (selected + 1) % results.length : 0)
+      else if (key.name === 'up' || (key.ctrl && key.name === 'p')) setCursor(results.length ? (selected + results.length - 1) % results.length : 0)
+      else if (key.name === 'return') activate(selected)
+      else if (key.name === 'backspace') { setQuery(value => Array.from(value).slice(0, -1).join('')); setCursor(0) }
+      else if (key.ctrl && key.name === 'u') { setQuery(''); setCursor(0) }
+      else if (!key.ctrl && key.sequence && !/[\u0000-\u001f\u007f]/.test(key.sequence)) { setQuery(value => value + key.sequence); setCursor(0) }
+      return true
+    })
+    return () => registerKeys(null)
+  })
+  const detailWidth = Math.min(28, Math.floor(popWidth / 3))
+  return <box id="omni-bar-search" position="absolute" top={0} left={Math.max(0, Math.floor((width - popWidth) / 2))}
+    width={popWidth} height={popHeight} zIndex={MODAL_CONTENT_Z_INDEX} border borderStyle="single" borderColor={theme.cyan} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title=" Search sessions ">
+    <text fg={theme.text} wrapMode="none" selectable={false}>{fitText(` ⌕ ${query}▏${query ? '' : 'Type a title or project'}`, popWidth - 2)}</text>
+    {results.length === 0 ? <text fg={theme.muted} wrapMode="none">{fitText('   No sessions match', popWidth - 2)}</text> : results.map((result, index) =>
+      <box key={result.key} id={`omni-bar-search:result:${index}`} height={1} flexShrink={0} flexDirection="row" backgroundColor={selected === index ? theme.surface2 : theme.surface}
+        onMouseOver={() => setCursor(index)}
+        onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); activate(index) } }}>
+        <box width={popWidth - 2 - detailWidth} flexShrink={0}><text fg={selected === index ? theme.cyan : theme.text} wrapMode="none" selectable={false}>{fitText(` ${selected === index ? '›' : ' '} ${result.title}`, popWidth - 2 - detailWidth)}</text></box>
+        <text fg={theme.muted} wrapMode="none" selectable={false}>{fitText(` ${[result.project, result.provider].filter(Boolean).join(' · ')}`, detailWidth)}</text>
+      </box>)}
     <text fg={theme.dim} wrapMode="none">{fitText(' ↑↓ select · Enter open · Esc close', popWidth - 2)}</text>
   </box>
 }
@@ -155,5 +205,5 @@ export const widgets: PluginWidgetModule<TuiPluginWidget> = {
   apiVersion: PLUGIN_API_VERSION, pluginId: 'omni-bar', widgets: { overview: OmniBar },
 }
 export const module: PluginViewModule<TuiPluginView> = {
-  apiVersion: PLUGIN_API_VERSION, pluginId: 'omni-bar', views: { 'omni-bar-actions': OmniActions, 'omni-bar-settings': OmniSettings },
+  apiVersion: PLUGIN_API_VERSION, pluginId: 'omni-bar', views: { 'omni-bar-actions': OmniActions, 'omni-bar-settings': OmniSettings, 'omni-bar-search': OmniSearch },
 }

@@ -16,7 +16,7 @@ export function handleWindowAndTabKeys({
   effectiveFocus, sequence, handled, jumpToBookmark, showRail, resizeSidebar, key,
   workspaceContext, sidebarView, selectedSession, childrenByParentId, setCollapsedSubagentParents,
   sidebarEntries, selectedSidebarEntryIndex, setSubagentTranscriptSelection, setPluginOverlay,
-  promotePreviewToTab, setFocusedPane, showTabs, selectStripIndex, activeStripIndex,
+  promotePreviewToTab, revealInOtherWorkspace, setFocusedPane, showTabs, selectStripIndex, activeStripIndex,
   tabStripLength, shownPopoverTab, closePopoverTab, closeWindowSessionTab, sidebarSubagentCursor, toggleSidebarGroup,
 }: {
   sidebarSubagentCursor: string | null
@@ -38,6 +38,7 @@ export function handleWindowAndTabKeys({
   setSubagentTranscriptSelection: React.Dispatch<React.SetStateAction<{ parent: Session; agent: SubagentSummary; } | null>>
   setPluginOverlay: React.Dispatch<React.SetStateAction<PluginSurfaceId | null>>
   promotePreviewToTab: () => void
+  revealInOtherWorkspace: (session: import('../../../../lib/types').Session) => boolean
   setFocusedPane: React.Dispatch<React.SetStateAction<PaneFocus>>
   showTabs: boolean
   selectStripIndex: (index: number) => void
@@ -113,6 +114,7 @@ export function handleWindowAndTabKeys({
           setPluginOverlay('subagents')
           return
         }
+        if (entry?.type === 'session' && revealInOtherWorkspace(entry.session)) return
         promotePreviewToTab()
         setFocusedPane('messages')
       })

@@ -16,8 +16,16 @@ export const manifest = {
     id: 'omni-bar-settings', title: 'Customize omni bar', pin: null, single: true,
     windowLabel: 'Omni bar settings',
     keys: 'capture', placements: ['overlay'], services: [],
+  }, {
+    id: 'omni-bar-search', title: 'Search sessions', pin: null, single: true,
+    windowLabel: 'Session search',
+    keys: 'capture', placements: ['overlay'], services: ['shell-overview'],
   }],
   commands: [{
+    id: 'omni-bar-search', label: 'Search sessions by title', category: 'View',
+    scope: 'application', requires: null, opens: 'omni-bar-search',
+    renderers: ['web', 'tui'], keywords: ['omni', 'find', 'jump', 'session', 'quick open'],
+  }, {
     id: 'omni-bar-actions', label: 'Omni bar actions', category: 'View',
     scope: 'application', requires: null, opens: 'omni-bar-actions',
     renderers: ['web', 'tui'], keywords: ['omni', 'workspace', 'attention', 'activity', 'files', 'terminal', 'search', 'new'],

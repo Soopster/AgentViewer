@@ -59,6 +59,7 @@ function SessionListInner({
   selectedProject,
   selectedDashboard = null,
   teamAttention,
+  openSessions,
   scrollToSessionRequest,
   onSelect,
   onSelectProject,
@@ -138,7 +139,7 @@ function SessionListInner({
     searchText, setSearchText, activeTag, setActiveTag, sortMode, setSortMode, filteredSessions, groups, childrenByParentId,
     showProviderPerRow, timeEntries, popularTags, hideScratch, setHideScratch, showSettled, setShowSettled, activity, setActivity,
     hiddenScratch, hiddenSettled, liftedGroups,
-  } = useSessionListModel(sessions, selectedId, sessionTabKey)
+  } = useSessionListModel(sessions, selectedId, sessionTabKey, openSessions)
   // The TUI rail's Sessions / Coordinator tabs, compact one-row entries and
   // right-click session menu.
   const [sidebarTab, setSidebarTabState] = useState<'sessions' | 'coordinator'>('sessions')
@@ -169,10 +170,11 @@ function SessionListInner({
   }
   const sidebarRows = useMemo(() => ({
     compact: compactRows,
+    openKeys: new Set((openSessions ?? []).map(sessionTabKey)),
     openMenu: (session: Session, point: { x: number; y: number }) => setSessionMenu({ session, ...point }),
     renameKey,
     clearRename: () => setRenameKey(null),
-  }), [compactRows, renameKey])
+  }), [compactRows, openSessions, renameKey])
 
   useEffect(() => {
     if (previousProviderRef.current === provider) return

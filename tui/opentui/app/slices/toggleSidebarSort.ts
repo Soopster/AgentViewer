@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { hideSettledSessions, sessionHasTag, sessionInProjectScope } from '../../../../lib/sessionSidebarModel'
+import { hideSettledSessions, openTranscriptSessions, sessionHasTag, sessionInProjectScope } from '../../../../lib/sessionSidebarModel'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { TranscriptIndexLookup } from '../transcriptIndex'
@@ -49,6 +49,10 @@ export type UseToggleSidebarSortGroupContext = {
   /** The rail's tag chip, or null for any tag. */
   sidebarTag: string | null
   hideScratch: boolean
+  /** Set while the rail shows only open transcripts: it starts from these instead of the listed sessions. */
+  openOnly: readonly Session[] | null
+  /** Transcripts open in other Spaces, while those are lifted into this rail. */
+  otherSpaceOpenSessions: readonly Session[]
   /** Pinned, running and needs-input sessions of every Space join this rail's lifted groups. */
   liftAcrossSpaces: boolean
   sidebarPinnedKeys: ReadonlySet<string>
@@ -65,7 +69,7 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
     expandedCardKeys, collapsedCardKeys, searchQuery, followTail, readTranscriptCursorKey,
     transcriptIndexByKey, unreadBoundaryKey, sessionDetail, selectedSession,
     focusedSplitPaneSession, workspaceCwd, sessions, composerSendState, composerLiveText, theme,
-    renderer, sessionSearchQuery, allProjects, worktreePaths, sidebarTag, hideScratch, selectedSessionKey,
+    renderer, sessionSearchQuery, allProjects, worktreePaths, sidebarTag, hideScratch, openOnly, otherSpaceOpenSessions, selectedSessionKey,
     liftAcrossSpaces, sidebarPinnedKeys,
     sidebarSessionActivity, recentlyWrittenSessions, teamAttention, showSettled,
   } = ctx
@@ -172,18 +176,24 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
       return sessionInProjectScope(cwd, project, worktrees)
     }
   }, [workspaceCwd, worktreePaths])
-  // Another Space's pinned, running and needs-input sessions stay reachable from here.
+  const otherSpaceOpenKeys = useMemo(() => new Set(otherSpaceOpenSessions.map(sessionKey)), [otherSpaceOpenSessions])
+  // Another Space's pinned, running, open and needs-input sessions stay reachable from here.
   const isLiftedFromOtherSpace = useCallback((session: Session) => {
     if (!liftAcrossSpaces || allProjects) return false
     const key = sessionKey(session)
     const activity = sidebarSessionActivity.get(key)
-    return (sidebarPinnedKeys.has(key) || activity === 'running' || activity === 'needs-input') && !projectScope(session)
-  }, [liftAcrossSpaces, allProjects, sidebarPinnedKeys, sidebarSessionActivity, projectScope])
+    return (sidebarPinnedKeys.has(key) || otherSpaceOpenKeys.has(key) || activity === 'running' || activity === 'needs-input') && !projectScope(session)
+  }, [liftAcrossSpaces, allProjects, sidebarPinnedKeys, otherSpaceOpenKeys, sidebarSessionActivity, projectScope])
   const spaceSessions = useMemo(() => {
-    const tagged = sidebarTag ? sessions.filter(session => sessionHasTag(session, sidebarTag)) : sessions
-    if (allProjects) return tagged
+    // Another Space's open transcript may be in no list here (its own provider or page).
+    const listed = new Set(otherSpaceOpenSessions.length ? sessions.map(sessionKey) : [])
+    const unlisted = otherSpaceOpenSessions.filter(session => !listed.has(sessionKey(session)))
+    const source = openOnly ? openTranscriptSessions(openOnly, sessions, sessionKey) : unlisted.length ? [...sessions, ...unlisted] : sessions
+    const tagged = sidebarTag ? source.filter(session => sessionHasTag(session, sidebarTag)) : source
+    // What is open stays listed whichever project it belongs to.
+    if (allProjects || openOnly) return tagged
     return tagged.filter(session => projectScope(session) || isLiftedFromOtherSpace(session))
-  }, [sessions, allProjects, sidebarTag, projectScope, isLiftedFromOtherSpace])
+  }, [openOnly, otherSpaceOpenSessions, sessions, allProjects, sidebarTag, projectScope, isLiftedFromOtherSpace])
   const searchSidebarSessions = useMemo(() => createSidebarSessionSearch(spaceSessions), [spaceSessions])
   const searchedSessionsForSidebar = useMemo(
     () => searchSidebarSessions(normalizedSessionQuery),
