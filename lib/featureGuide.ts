@@ -38,6 +38,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     notes: ['Which space is showing is kept per app: switching on the Web never moves the terminal, and the reverse.', 'Each app keeps its own tabs in a workspace; reloading the page restores the Web\'s.', 'With nothing selected, the active space\'s folder is the project for "This project" and Git.'],
   },
   {
+    id: 'explorer-rail', title: 'A sessions rail like an editor\'s explorer', added: '2026-11-29', area: 'Customize',
+    summary: 'Draw the session rail as a file explorer: your open tabs on top, projects as folders, and one row per session, badged CC, CX and so on when providers are mixed.',
+    tui: ['Open View Studio (v, then e) → Panels → "Rail style" → explorer.', 'Click a folder to fold it; under "Open Sessions" click a row to show it or × to close its tab.'],
+    web: ['Not in the Web app yet.'],
+    notes: ['The terminal only. Pair it with the VS Code Dark theme.'],
+  },
+  {
     id: 'open-transcripts-filter', title: 'Show only open transcripts', added: '2026-11-29', area: 'Workspace',
     notes: ['An eye marks a row that is open here; an outward arrow (terminal) one that is open only in another workspace. Without an icon set the terminal shows ▣ and ▢.'],
     summary: 'The session rail can narrow to the transcripts you have open, whatever project they belong to.',

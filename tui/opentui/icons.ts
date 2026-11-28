@@ -33,6 +33,7 @@ export const NERD_FONT_ICONS = {
   detach: '\uf08e',
   dock: '\uf2d2',
   dropdown: '\uf0d7',
+  'chevron-down': '\uf078',
   pin: '\uf08d',
   'pin-outline': '\uf006',
   'more': '\uf141',

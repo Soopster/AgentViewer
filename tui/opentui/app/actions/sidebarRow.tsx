@@ -25,6 +25,8 @@ import { SidebarSessionRow } from '../SidebarTitlePreview'
 import { SidebarGroupHeading } from '../SidebarChrome'
 import type { ViewIconSet } from '../../../viewSpec'
 import { tuiIcon } from '../../icons'
+import { ExplorerHeading, explorerBadge, explorerChevron, explorerGuideColor, type ExplorerFolder } from '../ExplorerRail'
+import { PINNED_SESSIONS_KEY, RUNNING_SESSIONS_KEY, NEEDS_YOU_KEY, COORDINATOR_RUNS_KEY } from '../sessionList'
 
 export type BuildSidebarRowContext = {
   /** The Session insights plugin is on: PR glyph and the selected row's branch/PR detail. */
@@ -40,6 +42,10 @@ export type BuildSidebarRowContext = {
   iconSet?: ViewIconSet
   sidebarSessionActivity: Map<string, 'needs-input' | 'running' | 'waiting'>
   showProviderInSessionRows: boolean
+  /** Set while the rail is drawn as an explorer: each project heading's own name and whether anything in it is busy. */
+  explorer?: ReadonlyMap<string, ExplorerFolder>
+  /** The explorer's rows come from more than one provider, so each says which. */
+  explorerBadges?: boolean
   /** Sessions open in a tab here, or only in another workspace. */
   openSessionMarks: ReadonlyMap<string, 'here' | 'elsewhere'>
   /** A pinned/running/needs-input session lifted in from another Space: its row says which project. */
@@ -70,6 +76,14 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
     renameSessionKey, childrenByParentId, splitPaneActions, sessionDragHandlers, renameDraft,
     setRenameDraft, commitRename, toggleSidebarSubagents, collapsedSubagentSet,
   } = ctx
+  const explorer = ctx.explorer
+  if (entry.type === 'project' && explorer) {
+    const section = [PINNED_SESSIONS_KEY, RUNNING_SESSIONS_KEY, NEEDS_YOU_KEY, COORDINATOR_RUNS_KEY].includes(entry.key)
+    return <ExplorerHeading key={entry.key} id={`sidebar:${entry.key}`} label={entry.projectName}
+      kind={entry.dateGroup ? 'date' : section ? 'section' : 'folder'} collapsed={Boolean(entry.collapsed)} folder={explorer.get(entry.key)}
+      width={sidebarInnerWidth} selected={selected} theme={theme} iconSet={iconSet}
+      onPress={entry.dateGroup || entry.collapsible ? () => ctx.toggleDateGroup(entry.key) : undefined} />
+  }
   if (entry.type === 'project') {
     return <SidebarGroupHeading key={entry.key} id={`sidebar:${entry.key}`} label={entry.projectName} count={entry.count}
       width={sidebarInnerWidth} dateGroup={entry.dateGroup} disclosure={entry.dateGroup || entry.collapsible ? entry.collapsed ? `${tuiIcon(iconSet, 'prompt', '▸')} ` : `${tuiIcon(iconSet, 'dropdown', '▾')} ` : '◆ '}
@@ -142,8 +156,12 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
     )
   }
 
+  // In the explorer a session is a file: indent guides for its folders, then its provider where the file type goes.
+  const depth = entry.indented ? 2 : 1
+  const guide = explorer ? '│ '.repeat(depth) : ''
   // Sessions under a date header sit one column in from it.
-  const innerWidth = sidebarInnerWidth - (entry.indented ? 1 : 0)
+  const badge = explorer && ctx.explorerBadges ? `${explorerBadge(entry.session.provider)} ` : ''
+  const innerWidth = sidebarInnerWidth - (explorer ? guide.length + badge.length - 1 : entry.indented ? 1 : 0)
   const sessionAccent = getProviderAccent(entry.session.provider ?? 'claude')
   const activityTime = entry.session.lastModified ?? entry.session.createdAt
   const recentlyTouched = isSessionRecentlyTouched(entry.session)
@@ -166,7 +184,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   // The selected row is tinted with its provider's accent across the full
   // rail width; surface3 alone sits too close to the rail's own surface in
   // most themes to find at a glance.
-  const selectedRowBg = mixHexColor(sessionAccent, theme.surface, 0.22) ?? theme.surface3
+  const selectedRowBg = explorer ? theme.surface3 : mixHexColor(sessionAccent, theme.surface, 0.22) ?? theme.surface3
   const rowBg = selected ? selectedRowBg : theme.surface
 
   const title = formatSessionTitle(entry.session)
@@ -189,12 +207,13 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   const teamMark = team ? (team.waiting > 0 ? ` !${team.waiting}` : ` ✓${team.finished}`) : ''
   // Comfortable keeps a separate metadata row; balanced and dense align
   // activity and age alongside the title to fit more sessions.
-  const singleRow = density !== 'comfortable' && sessionKey(entry.session) !== renameSessionKey
+  const singleRow = (Boolean(explorer) || density !== 'comfortable') && sessionKey(entry.session) !== renameSessionKey
   const otherSpaceLabel = isLiftedFromOtherSpace(entry.session) ? `↗ ${path.basename(entry.session.cwd ?? '')}` : null
   const rowMeta = joinMeta([
     otherSpaceLabel,
-    showProviderInSessionRows ? sessionProviderLabel(entry.session) : null,
-    ago,
+    showProviderInSessionRows && !explorer ? sessionProviderLabel(entry.session) : null,
+    // In the explorer the ages keep one width, so the marks before them stand in a column.
+    explorer ? ago.padStart(3) : ago,
   ])
   // "Recently touched" is the age itself on this row; only a turn's state
   // earns a glyph. Marks sit before the age so the ages stay one flush column.
@@ -224,9 +243,9 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
       key={entry.key}
       id={`sidebar:${entry.key}`}
       flexDirection="column"
-      paddingLeft={entry.indented ? 1 : 0}
+      paddingLeft={entry.indented && !explorer ? 1 : 0}
       backgroundColor={rowBg}
-      marginBottom={density === 'comfortable' ? 1 : 0}
+      marginBottom={density === 'comfortable' && !explorer ? 1 : 0}
       flexShrink={0}
       // Its text is not selectable: a press on selectable text starts a text
       // selection, which takes the drag away from the row.
@@ -262,13 +281,17 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
         </box>
       ) : (
         <box paddingX={1} flexDirection="row">
-          <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? '▎' : ' '}</text>
+          {explorer ? <>
+            <text fg={explorerGuideColor(theme)} wrapMode="none" selectable={false}>{guide}</text>
+            {badge ? <text fg={sessionAccent} attributes={TextAttributes.BOLD} wrapMode="none" selectable={false}>{badge}</text> : null}
+          </> : <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? '▎' : ' '}</text>}
           {(childrenByParentId.get(sessionKey(entry.session))?.length ?? 0) > 0 ? <text
             id={`sidebar-subagents-toggle:${sessionKey(entry.session)}`} fg={sessionAccent} selectable={false}
             onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); toggleSidebarSubagents(entry.session) } }}
-          >{collapsedSubagentSet.has(sessionKey(entry.session)) ? `${tuiIcon(iconSet, 'prompt', '▸')} ` : `${tuiIcon(iconSet, 'dropdown', '▾')} `}</text> : null}
+          >{explorer ? `${explorerChevron(iconSet, collapsedSubagentSet.has(sessionKey(entry.session)))} ` : collapsedSubagentSet.has(sessionKey(entry.session)) ? `${tuiIcon(iconSet, 'prompt', '▸')} ` : `${tuiIcon(iconSet, 'dropdown', '▾')} `}</text> : null}
           {/* Keep the title readable; provider identity belongs to the rail. */}
-          <text fg={settled && !activity ? theme.muted : theme.text} attributes={selected ? TextAttributes.BOLD : undefined} wrapMode="none" selectable={false}>
+          {/* An explorer colours a file's name by its state, as it does a changed or ignored one. */}
+          <text fg={explorer && activity ? (activity === 'needs-input' ? theme.amber : theme.green) : settled && !activity ? theme.muted : theme.text} attributes={selected && !explorer ? TextAttributes.BOLD : undefined} wrapMode="none" selectable={false}>
             {fitText(retitleCoordinatorSession(formatSessionTitle(entry.session), ctx.coordinatorRunGoals), singleRow ? rowTitleWidth : innerWidth - 3 - subagentDisclosureWidth - pinWidth)}
           </text>
           {showPin ? <text id={`sidebar-pin:${sessionKey(entry.session)}`} width={3} fg={pinned ? sessionAccent : sidebarQuietColor(theme)} wrapMode="none" selectable={false}
@@ -302,11 +325,11 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
         {openMarkText}
       </box>
       )}
-      {ctx.sessionInsightsOn && selected && sessionKey(entry.session) !== renameSessionKey
+      {ctx.sessionInsightsOn && !explorer && selected && sessionKey(entry.session) !== renameSessionKey
         ? <SessionRailDetail session={entry.session} theme={theme} width={innerWidth} rowBg={rowBg} accent={sessionAccent} />
         : null}
       {/* Comfortable density retains the session recap below its compact row. */}
-      {density !== 'comfortable' || !entry.session.recap ? null : (
+      {explorer || density !== 'comfortable' || !entry.session.recap ? null : (
         <box paddingX={1} flexDirection="row">
           <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? '▎' : ' '}</text>
           <text fg={theme.muted} wrapMode="none" selectable={false}>{fitText(entry.session.recap.text, innerWidth - 3)}</text>

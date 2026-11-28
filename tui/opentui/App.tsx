@@ -344,6 +344,7 @@ import { ChordHelpOverlay } from './app/overlays/ChordHelpOverlay'
 import { TranscriptViewMenuOverlay } from './app/overlays/TranscriptViewMenuOverlay'
 import { SelectMenusOverlay } from './app/overlays/SelectMenusOverlay'
 import { SessionRail } from './app/overlays/SessionRail'
+import { ExplorerOpenSessions, hasMixedProviders } from './app/ExplorerRail'
 import { TaskSidePanelFrame } from './app/overlays/TaskSidePanelFrame'
 import { cycleDensityValue, currentProjectName } from './app/viewHelpers'
 import { TUI_HANDOFF_COMMAND, CODEX_LIVE_ASSISTANT_UUID, CLAUDE_LIVE_ASSISTANT_UUID_PREFIX, TUI_SLASH_HINTS } from './app/composerConstants'
@@ -1601,7 +1602,8 @@ function OpenTuiWorkspace() {
   const collapsedDateGroups = useMemo(() => new Set(collapsedDateGroupKeys), [collapsedDateGroupKeys])
   const toggleDateGroup = useCallback((key: string) => setCollapsedDateGroupKeys(previous => previous.includes(key) ? previous.filter(value => value !== key) : [...previous, key]), [setCollapsedDateGroupKeys])
   const sidebarEntries = useMemo(() => {
-    const builtEntries = buildSidebarEntries(sidebarFilteredSessions, sidebarSort, childrenByParentId, collapsedSubagentSet)
+    // A tree shows each folder once, so the explorer is always grouped by project (folders ordered by their latest session).
+    const builtEntries = buildSidebarEntries(sidebarFilteredSessions, viewSpec.railStyle === 'explorer' ? 'project' : sidebarSort, childrenByParentId, collapsedSubagentSet)
     // Sessions waiting on the user lead the rail; a search shows results in place.
     const pinnedEntries = liftSidebarGroup(builtEntries, session => sidebarPinnedKeys.has(sessionKey(session)), PINNED_SESSIONS_KEY, 'PINNED')
     const runningEntries = liftSidebarGroup(pinnedEntries, session => sidebarSessionActivity.get(sessionKey(session)) === 'running', RUNNING_SESSIONS_KEY, 'RUNNING')
@@ -1623,7 +1625,7 @@ function OpenTuiWorkspace() {
       const idx = originalIndex.get(sessionKey(entry.session))
       return idx === undefined ? entry : { ...entry, absoluteIndex: idx }
     })
-  }, [sidebarFilteredSessions, filteredSessionsForSidebar, sessions, sidebarSort, childrenByParentId, collapsedSubagentSet, normalizedSessionQuery, collapsedDateGroups, sidebarSessionActivity, sidebarPinnedKeys])
+  }, [sidebarFilteredSessions, filteredSessionsForSidebar, sessions, sidebarSort, childrenByParentId, collapsedSubagentSet, normalizedSessionQuery, collapsedDateGroups, sidebarSessionActivity, sidebarPinnedKeys, viewSpec.railStyle])
   // Keep keyboard navigation and neighbour prefetch on the same flattened
   // session order as the rendered sidebar. Rebuilding this array inside every
   // j/k handler was needlessly allocating one wrapper array per keypress.
@@ -3839,13 +3841,31 @@ function OpenTuiWorkspace() {
     for (const session of openTabSessions) marks.set(sessionKey(session), 'here')
     return marks
   }, [otherWorkspaceOpenSessions, openTabSessions])
+  const railExplorer = viewSpec.railStyle === 'explorer'
+  // Each project heading's name as its directory spells it, and whether anything in it (folded or not) is busy.
+  const explorerFolders = useMemo(() => {
+    if (!railExplorer) return undefined
+    const folders = new Map<string, { name: string | null; active: boolean }>()
+    for (const session of sidebarFilteredSessions) {
+      const key = sidebarFolderBySessionRef.current.get(`session:${sessionKey(session)}`)
+      if (!key) continue
+      const activity = sidebarSessionActivity.get(sessionKey(session))
+      const folder = folders.get(key) ?? { name: formatSessionProject(session), active: false }
+      if (activity === 'running' || activity === 'needs-input') folder.active = true
+      folders.set(key, folder)
+    }
+    return folders
+  }, [railExplorer, sidebarEntries, sidebarFilteredSessions, sidebarSessionActivity])
+  // Judged over everything listed (folded rows and open tabs too), so folding never changes how rows read.
+  const explorerBadges = railExplorer && hasMixedProviders([...sidebarFilteredSessions, ...openTabSessions])
+  const [explorerOpenCollapsed, setExplorerOpenCollapsed] = useWorkspaceState('explorerOpenSessionsCollapsed', false)
   const buildSidebarRow = useCallback((entry: typeof sidebarEntries[number], selected: boolean) => runBuildSidebarRow({
     pinnedSessionKeys: sidebarPinnedKeys, toggleSessionPin: toggleSidebarPin, sessionInsightsOn, toggleDateGroup, coordinatorRunGoals, sidebarEntries, sidebarInnerWidth, firstSidebarEntryKey, theme: railTheme, iconSet: railIconSet, sidebarSessionActivity,
-    openSessionMarks, showProviderInSessionRows, selectSidebarSession: openRailSession, setSidebarSubagentCursor, isLiftedFromOtherSpace,
+    explorer: explorerFolders, explorerBadges, openSessionMarks, showProviderInSessionRows, selectSidebarSession: openRailSession, setSidebarSubagentCursor, isLiftedFromOtherSpace,
     setSubagentTranscriptSelection, setPluginOverlay, recentlyWrittenKeys, teamAttention, density,
     renameSessionKey, childrenByParentId, splitPaneActions, sessionDragHandlers, renameDraft,
     setRenameDraft, commitRename, toggleSidebarSubagents, collapsedSubagentSet,
-  }, entry, selected), [openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, openRailSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, sessionDragHandlers, splitPaneActions])
+  }, entry, selected), [explorerBadges, explorerFolders, openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, openRailSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, sessionDragHandlers, splitPaneActions])
 
 
   // Per-row element cache. Moving the selection highlight only changes TWO rows
@@ -7254,6 +7274,10 @@ function OpenTuiWorkspace() {
           />}
         coordinatorControls={<CoordinatorFilters theme={railTheme} iconSet={railIconSet} searchFocused={sessionSearchMode} onOpenMenu={setContextMenu}
           onSearchFocus={() => { setComposerActive(false); setFocusedPane('sessions'); setSessionSearchMode(true) }} onSubmit={() => setSessionSearchMode(false)} />}
+        sidebarOpenSessions={railExplorer ? <ExplorerOpenSessions sessions={openTabSessions} selectedKey={selectedSessionKey} titleOf={formatSessionTitle}
+          collapsed={explorerOpenCollapsed} onToggle={() => setExplorerOpenCollapsed(value => !value)} width={sidebarInnerWidth} theme={railTheme} iconSet={railIconSet} badges={explorerBadges}
+          onSelect={session => { selectTabSession(session); setFocusedPane('messages') }} onClose={closeSessionTab} /> : null}
+        sidebarSortFixed={railExplorer}
         sidebarStatus={<SidebarStatus theme={railTheme} iconSet={railIconSet} count={sidebarCountLabel} note={sidebarFilterNote} onClearNote={() => { setSidebarTag(null); setSidebarActivity(null) }} />}
         onNewSession={openNewSessionModal}
         onOpenTabManager={tabManagerPluginOn ? openTabManagerFromStrip : undefined}
@@ -7368,6 +7392,7 @@ function OpenTuiWorkspace() {
         surfacePanelElement={surfacePanelElement}
         themeMode={themeMode}
         providerMenuOpen={providerMenuOpen}
+        closeProviderMenu={closeProviderMenu}
         presentationFocusMode={presentationFocusMode}
         providerOptions={providerOptions}
         providerMenuIndex={providerMenuIndex}

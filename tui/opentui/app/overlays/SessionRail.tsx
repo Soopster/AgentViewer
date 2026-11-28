@@ -19,11 +19,15 @@ import { SidebarHeading, SidebarNewSession, SidebarSortToggle, sidebarQuietColor
 
 const SIDEBAR_VIEWS = ['sessions', 'coordinator'] as const
 
-export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainContentHeight, sidebarView, effectiveFocus, theme, coordinatorSidebarHeader, sidebarHeaderBaseText, toggleSidebarSort, showToggleOutcome, sidebarSort, sidebarHeaderPrefixWidth, sidebarProviderBadgeText, sidebarProviderAccent, workspacesEnabled, openSpaces, fullScreenPopoverOpen, setAllProjects, allProjects, sidebarInnerWidth, sidebarRowBudget, density, sidebarScrollbarOptions, loadingSessions, sessions, sidebarEntries, sidebarScrollRef, sidebarRowElements, onNewSession, onProviderPress, iconSet, onViewChange, onFocus, controls, coordinatorControls, status, previewEnabled = effectiveFocus === 'sessions' }: {
+export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainContentHeight, sidebarView, effectiveFocus, theme, coordinatorSidebarHeader, sidebarHeaderBaseText, toggleSidebarSort, showToggleOutcome, sidebarSort, sidebarHeaderPrefixWidth, sidebarProviderBadgeText, sidebarProviderAccent, workspacesEnabled, openSpaces, fullScreenPopoverOpen, setAllProjects, allProjects, sidebarInnerWidth, sidebarRowBudget, density, sidebarScrollbarOptions, loadingSessions, sessions, sidebarEntries, sidebarScrollRef, sidebarRowElements, onNewSession, onProviderPress, iconSet, onViewChange, onFocus, controls, openSessions, sortFixed = false, coordinatorControls, status, previewEnabled = effectiveFocus === 'sessions' }: {
   onViewChange: (view: 'sessions' | 'coordinator') => void
   onFocus?: () => void
   previewEnabled?: boolean
   controls?: React.ReactNode
+  /** The explorer style's open tabs, above the list. */
+  openSessions?: React.ReactNode
+  /** The view decides the grouping, so the sort is neither offered nor toggled from the rail. */
+  sortFixed?: boolean
   status?: React.ReactNode
   coordinatorControls?: React.ReactNode
   onNewSession: () => void
@@ -96,13 +100,14 @@ export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainCont
             </box>
             {sidebarView === 'sessions' ? <>
               <SidebarHeading theme={theme} width={sidebarWidth} text={sidebarHeaderBaseText} prefixWidth={sidebarHeaderPrefixWidth} badge={sidebarProviderBadgeText} accent={sidebarProviderAccent} onBadgePress={onProviderPress}
-                onPress={() => { toggleSidebarSort(); showToggleOutcome('Sidebar sort:', sidebarSort === 'project' ? 'time' : 'project') }} />
-              <SidebarSortToggle theme={theme} width={sidebarWidth} sort={sidebarSort} iconSet={iconSet}
-                onPress={() => { toggleSidebarSort(); showToggleOutcome('Sidebar sort:', sidebarSort === 'project' ? 'time' : 'project') }} />
+                onPress={sortFixed ? undefined : () => { toggleSidebarSort(); showToggleOutcome('Sidebar sort:', sidebarSort === 'project' ? 'time' : 'project') }} />
+              {sortFixed ? null : <SidebarSortToggle theme={theme} width={sidebarWidth} sort={sidebarSort} iconSet={iconSet}
+                onPress={() => { toggleSidebarSort(); showToggleOutcome('Sidebar sort:', sidebarSort === 'project' ? 'time' : 'project') }} />}
               {status}
             </> : null}
             {workspacesEnabled ? <SpacesRail iconSet={iconSet} theme={theme} width={sidebarWidth} onManage={openSpaces} under={fullScreenPopoverOpen} /> : null}
             {sidebarView === 'sessions' && controls ? controls : sidebarView === 'coordinator' && coordinatorControls ? coordinatorControls : <box id="sidebar-project-scope" height={1} flexShrink={0} paddingX={1} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); setAllProjects(value => !value) } }}><text fg={theme.muted} wrapMode="none" selectable={false}>{allProjects ? 'All projects ▾' : 'This project ▾'}</text></box>}
+            {sidebarView === 'sessions' ? openSessions : null}
             {/* The list is clipped here, never on the frame: the heading, sort and count are painted
                 over its borders, and a clipping frame does not paint them. */}
             <box flexGrow={1} minHeight={0} paddingX={1} flexDirection="column" overflow="hidden">

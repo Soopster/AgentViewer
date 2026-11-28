@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import type { TuiThemePalette } from '../../../theme'
-import React from 'react'
-import { type SelectOption } from '@opentui/core'
+import React, { useRef } from 'react'
+import { type SelectOption, type SelectRenderable } from '@opentui/core'
 import { getThemePalette, type TuiThemeMode } from '../../../theme'
 import { type ProviderSelection, type Session } from '../../../../lib/types'
 import { fitText } from '../../textLayout'
@@ -10,10 +10,11 @@ import { isLightThemeMode } from '../themes'
 import { useRenderer } from '@opentui/react'
 import { MODAL_CONTENT_Z_INDEX } from '../../layers'
 
-export function SelectMenusOverlay({ themeMode, theme, providerMenuOpen, presentationFocusMode, providerOptions, providerMenuIndex, setProviderMenuIndex, chooseProvider, modelPickerOpen, width, height, composerAccentColor, modelPickerTarget, modelPickerPermissionLabel, modelPickerOptions, modelPickerIndex, composerCopilotContextTier, modelPickerFocus, filteredModelPickerOptions, modelPickerLoading, modelPickerError, modelPickerQuery, setModelPickerQuery, setModelPickerIndex, applyModelPickerOption, compactModelPickerEffortOptions, modelPickerEffortIndex, setModelPickerEffortIndex, applyModelPickerEffort, compactModelPickerPermissionOptions, modelPickerPermissionIndex, setModelPickerPermissionIndex, applyModelPickerPermission, modelPickerFocusedLabel, modelPickerFocusedOption, modelPickerFocusedDescription }: {
+export function SelectMenusOverlay({ themeMode, theme, providerMenuOpen, closeProviderMenu, presentationFocusMode, providerOptions, providerMenuIndex, setProviderMenuIndex, chooseProvider, modelPickerOpen, width, height, composerAccentColor, modelPickerTarget, modelPickerPermissionLabel, modelPickerOptions, modelPickerIndex, composerCopilotContextTier, modelPickerFocus, filteredModelPickerOptions, modelPickerLoading, modelPickerError, modelPickerQuery, setModelPickerQuery, setModelPickerIndex, applyModelPickerOption, compactModelPickerEffortOptions, modelPickerEffortIndex, setModelPickerEffortIndex, applyModelPickerEffort, compactModelPickerPermissionOptions, modelPickerPermissionIndex, setModelPickerPermissionIndex, applyModelPickerPermission, modelPickerFocusedLabel, modelPickerFocusedOption, modelPickerFocusedDescription }: {
   themeMode: TuiThemeMode
   theme: TuiThemePalette
   providerMenuOpen: boolean
+  closeProviderMenu: () => void
   presentationFocusMode: boolean
   providerOptions: SelectOption[]
   providerMenuIndex: number
@@ -56,12 +57,31 @@ export function SelectMenusOverlay({ themeMode, theme, providerMenuOpen, present
   const providerMenuPlacement = chip && rail
     ? { top: chip.y - rail.y + 1, left: Math.max(0, Math.min(chip.x, width - 34)) }
     : { top: presentationFocusMode ? 1 : 3, right: 2 }
+  const pickProvider = (option: SelectOption | undefined) => {
+    const [nextProvider, nextInstanceId] = String(option?.value ?? '').split('|') as [ProviderSelection | '', string | undefined]
+    if (nextProvider) void chooseProvider(nextProvider, null, nextInstanceId ?? null)
+  }
+  // OpenTUI's select takes keys only, so the mouse is read here: which option's lines were pressed, from how far it has scrolled.
+  const providerListRef = useRef<SelectRenderable | null>(null)
+  const pickProviderAt = (screenY: number) => {
+    const list = providerListRef.current as unknown as { y: number; height: number; scrollOffset: number; linesPerItem: number } | null
+    if (!list) return
+    const line = screenY - list.y
+    if (line < 0 || line >= list.height) return
+    const index = list.scrollOffset + Math.floor(line / list.linesPerItem)
+    if (!providerOptions[index]) return
+    setProviderMenuIndex(index)
+    pickProvider(providerOptions[index])
+  }
   return (
     (() => {
           // All floating select overlays share this palette so light-themed
           // backgrounds never wash out the overlay text.
           const ot = isLightThemeMode(themeMode) ? getThemePalette('dark') : theme
           return (<>
+            {/* A press anywhere else closes the menu. Same layer as the menu: one lower would be under the scrim. */}
+            {providerMenuOpen ? <box id="provider-picker-backdrop" position="absolute" top={0} left={0} width="100%" height="100%" zIndex={MODAL_CONTENT_Z_INDEX}
+              onMouseDown={event => { event.stopPropagation(); closeProviderMenu() }} /> : null}
             {providerMenuOpen ? (
               <box
                 id="provider-picker"
@@ -79,8 +99,16 @@ export function SelectMenusOverlay({ themeMode, theme, providerMenuOpen, present
                 <box paddingX={1} paddingTop={1}>
                   <text fg={ot.text}>PROVIDERS</text>
                 </box>
-                <box flexGrow={1} paddingX={1} paddingBottom={1}>
+                <box flexGrow={1} paddingX={1} paddingBottom={1}
+                  onMouseDown={event => { event.stopPropagation(); if (event.button === 0) pickProviderAt(event.y) }}
+                  onMouseScroll={event => {
+                    event.stopPropagation()
+                    const direction = event.scroll?.direction
+                    if (direction === 'up' || direction === 'down') setProviderMenuIndex(index => Math.max(0, Math.min(providerOptions.length - 1, index + (direction === 'up' ? -1 : 1))))
+                  }}>
                   <select
+                    ref={providerListRef}
+                    id="provider-picker-list"
                     style={{ height: 10 }}
                     focused
                     options={providerOptions}
@@ -95,10 +123,7 @@ export function SelectMenusOverlay({ themeMode, theme, providerMenuOpen, present
                     showScrollIndicator={false}
                     itemSpacing={0}
                     onChange={(index) => setProviderMenuIndex(index)}
-                    onSelect={(_, option) => {
-                      const [nextProvider, nextInstanceId] = String(option?.value ?? '').split('|') as [ProviderSelection | '', string | undefined]
-                      if (nextProvider) void chooseProvider(nextProvider, null, nextInstanceId ?? null)
-                    }}
+                    onSelect={(_, option) => pickProvider(option ?? undefined)}
                   />
                 </box>
               </box>
