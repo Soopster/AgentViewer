@@ -237,6 +237,7 @@ Options:
 
 Pairing a phone:
   agent-viewer pair                       # against a daemon on port 3000
+  agent-viewer lsp [--url <url|port>]     # agent blame as a language server for any editor
   agent-viewer pair --attach 4000 --scope read-only
 
 Watching another machine's teams (the Coordinator rail lists them):
@@ -665,6 +666,13 @@ if (command === '-h' || command === '--help' || command === 'help') {
   const entrypoint = fileURLToPath(new URL('./agent-viewer-inspect.mjs', import.meta.url))
   const child = spawn(process.execPath, [entrypoint, ...args], { stdio: 'inherit' })
   child.on('error', error => { throw error })
+  forwardSignals(child)
+  trackExit(child)
+} else if (command === 'lsp') {
+  // Agent blame for any editor: a stdio language server over a running daemon.
+  const entrypoint = fileURLToPath(new URL('./agent-viewer-lsp.mjs', import.meta.url))
+  const child = spawn(process.execPath, [entrypoint, ...args.slice(1)], { stdio: 'inherit' })
+  child.on('error', (error) => { throw error })
   forwardSignals(child)
   trackExit(child)
 } else if (command === 'session' && (args[1] === undefined || args[1] === '--help' || SESSION_CLI_VERBS.includes(args[1]))) {

@@ -26,6 +26,7 @@ export const webPluginViews = createPluginViewRegistry<WebPluginView>('web', {
   'daily-summary': async () => (await import('@/plugins/daily-summary/web')).module,
   'line-cost': async () => (await import('@/plugins/line-cost/web')).module,
   comprehension: async () => (await import('@/plugins/comprehension/web')).module,
+  'agent-blame': async () => (await import('@/plugins/agent-blame/web')).module,
   'whats-new': async () => (await import('@/plugins/whats-new/web')).module,
   'feature-guide': async () => (await import('@/plugins/feature-guide/web')).module,
   handoff: async () => (await import('@/plugins/handoff/web')).module,

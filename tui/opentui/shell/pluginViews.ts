@@ -47,6 +47,7 @@ export const tuiPluginViews = createPluginViewRegistry<TuiPluginView>('tui', {
   'daily-summary': async () => (await import('../../../plugins/daily-summary/tui')).module,
   'line-cost': async () => (await import('../../../plugins/line-cost/tui')).module,
   comprehension: async () => (await import('../../../plugins/comprehension/tui')).module,
+  'agent-blame': async () => (await import('../../../plugins/agent-blame/tui')).module,
   'whats-new': async () => (await import('../../../plugins/whats-new/tui')).module,
   'feature-guide': async () => (await import('../../../plugins/feature-guide/tui')).module,
   handoff: async () => (await import('../../../plugins/handoff/tui')).module,

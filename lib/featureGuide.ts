@@ -31,6 +31,14 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'agent-blame', title: 'Agent blame in your own editor', added: '2026-11-29', area: 'Review', plugin: 'agent-blame',
+    summary: 'Hover a line in Neovim, Helix, Sublime Text or a JetBrains IDE to see which agent session wrote it, the prompt behind it and what the file cost. Code lenses mark each run of agent-written lines. It is a language server, `agent-viewer lsp`, reading from the running Agent Viewer.',
+    tui: ['Palette (⌃P) → "Agent blame in your editor" lists each editor\'s setup; j/k picks one, c copies it.'],
+    web: ['Palette → "Agent blame in your editor": the same setups with a Copy button.'],
+    notes: ['Agent Viewer must be running (agent-viewer --daemon, or the web app).', 'VS Code, Cursor and Windsurf need an extension, which is not shipped yet.'],
+    command: 'open-agent-blame',
+  },
+  {
     id: 'comprehension', title: 'Comprehension debt: which agent-written code no person has read', added: '2026-11-29', area: 'Review', plugin: 'comprehension',
     summary: 'Every line agents wrote is tracked as read or unread. A line counts as read once it has stayed on screen in the editor or in an open edit card, or when you mark its file read. The view ranks files by unread agent code and opens the next one at the unread lines.',
     tui: ['Palette (⌃P) → "Comprehension debt". ⏎ opens a file at its longest unread run, r twice marks a file read, d groups by directory.', 'Reading in the editor counts by itself: keep a view still for a moment.'],

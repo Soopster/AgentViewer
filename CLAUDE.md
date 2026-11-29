@@ -2992,6 +2992,24 @@ re-indenting a line keeps it seen, and rewriting it makes it unseen again.
 `npm run comprehension:smoke` (a real index, a second process writing the store; seven mutations verified, plus
 the TUI view). Not verified: a person's real reading over a day, and the web view in a browser.
 
+### Agent blame language server (`bin/agent-viewer-lsp.mjs`, `plugins/agent-blame`)
+
+`agent-viewer lsp` is a dependency-free stdio language server. Editors spawn it directly, so it is plain Node.
+It answers hovers (session, model, prompt, the file's cost, and the `agent-viewer session read` command) and code
+lenses (one per run of agent-written lines) from a running daemon's `/api/provenance/blame` and `/api/line-cost`.
+It computes nothing itself.
+
+- **The daemon is found** from `--url`, then `AGENT_VIEWER_URL` / `AGENT_VIEWER_ATTACH`, then the daemon records,
+  then port 3000. Only a listener whose `/api/version` names `agent-viewer` counts. If nothing answers, the editor
+  is told once (`window/showMessage`) and every answer is empty. It never errors per keystroke.
+- **Blame is cached per file for 10s and dropped on save.** It is read from disk, so unsaved edits shift lines
+  until the file is saved.
+- Prompt excerpts drop harness markup (`<local-command-stdout>`). The plugin is the per-editor setup guide
+  (`lib/agentBlame/setups.ts`). VS Code-family editors need an extension, which is not shipped, and the guide says so.
+
+`npm run agentblame:smoke`: the real launcher against a stand-in daemon (three mutations verified). It was also
+checked live against the dev server, and was not tried inside a real editor.
+
 ### Opening a transcript card's file
 
 `⌃E` on a TUI transcript card that names a file opens the editor at that file. A card names files through its
