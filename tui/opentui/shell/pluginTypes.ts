@@ -30,6 +30,7 @@ export type TuiPluginServices = {
   'daily-summary'?: import('../../../lib/plugins/dailySummary').PluginDailySummaryService
   'line-cost'?: import('../../../lib/plugins/lineCost').PluginLineCostService
   comprehension?: import('../../../lib/plugins/comprehension').PluginComprehensionService
+  multiplayer?: import('../../../lib/plugins/multiplayer').PluginMultiplayerService
   'whats-new'?: import('../../../lib/plugins/whatsNew').PluginWhatsNewService
   handoff?: import('../../../lib/plugins/handoff').PluginHandoffService
   bookmarks?: import('../../../lib/plugins/bookmarks').PluginBookmarksService

@@ -333,6 +333,7 @@ import { tuiMattSkills } from './shell/mattSkillsService'
 import { tuiProvenance } from './shell/provenanceService'
 import { tuiLineCost } from './shell/lineCostService'
 import { tuiComprehension } from './shell/comprehensionService'
+import { tuiMultiplayer } from './shell/multiplayerService'
 import { tuiCheckpoints } from './shell/checkpointsService'
 import { tuiSessionInsights } from './shell/sessionInsightsService'
 import { tuiRemoteAccess } from './shell/remoteAccessService'
@@ -5614,6 +5615,7 @@ function OpenTuiWorkspace() {
     provenance: tuiProvenance,
     'line-cost': tuiLineCost,
     comprehension: tuiComprehension,
+    multiplayer: tuiMultiplayer,
     checkpoints: tuiCheckpoints,
     'session-insights': tuiSessionInsights,
     'remote-access': tuiRemoteAccess,

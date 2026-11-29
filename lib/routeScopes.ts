@@ -78,6 +78,9 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/provenance/blame': { GET: 'read' },
   '/api/line-cost': { GET: 'read' },
   '/api/comprehension': { GET: 'read', POST: 'write' },
+  // Being present is part of reading a session; commenting is writing.
+  '/api/multiplayer/presence': { GET: 'read', POST: 'read' },
+  '/api/multiplayer/comments': { GET: 'read', POST: 'write' },
 
   // --- Providers ---------------------------------------------------------
   // What turning a team off would leave behind (git status per checkout).

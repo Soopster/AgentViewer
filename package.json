@@ -149,6 +149,7 @@
     "skillpicker:smoke": "bun run ./scripts/skillPickerSmoke.ts",
     "chiefofstaff:smoke": "bun run ./scripts/chiefOfStaffSmoke.ts",
     "fence:smoke": "bun run ./scripts/chestertonsFenceSmoke.ts",
+    "multiplayer:smoke": "bun run ./scripts/multiplayerSmoke.ts && bun tui/opentui/multiplayerViewSmoke.tsx",
     "agentblame:smoke": "node scripts/agentBlameLspSmoke.mjs && bun tui/opentui/agentBlameViewSmoke.tsx",
     "comprehension:smoke": "bun run ./scripts/comprehensionSmoke.ts && bun run ./scripts/cardFilesSmoke.ts && bun tui/opentui/comprehensionViewSmoke.tsx",
     "linecost:smoke": "bun run ./scripts/lineCostSmoke.ts && bun tui/opentui/lineCostViewSmoke.tsx",

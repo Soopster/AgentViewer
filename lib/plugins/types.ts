@@ -362,6 +362,8 @@ export type PluginServiceId =
   | 'line-cost'
   /** How much of the agents' code a person has read, and marking a file read. */
   | 'comprehension'
+  /** Who else has a session open, and its comments. */
+  | 'multiplayer'
   /** The daemon's remote-access pairing state and actions. */
   | 'remote-access'
   /** The target session's transcript, read for the target, not the selection. */

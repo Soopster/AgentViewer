@@ -31,6 +31,14 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'multiplayer', title: 'Pair on a session: see who else is here, and comment', added: '2026-11-30', area: 'Agents', plugin: 'multiplayer',
+    summary: 'Everyone with a session open — in a terminal, a browser or a paired phone — is shown on it, and anyone can leave comments on the session. You get a notice when someone opens the session you are on or comments on it. Turns and approvals were already shared, so anyone here can steer or answer.',
+    tui: ['Palette (⌃P) → "Pair on this session". c writes a comment (⏎ sends), n sets the name others see.'],
+    web: ['Palette → "Pair on this session": who is here, the thread, a comment box, and your name.'],
+    notes: ['A paired device is named by its pairing, not by what it says about itself.', 'Presence lapses 30 seconds after a client stops checking in.'],
+    command: 'open-multiplayer',
+  },
+  {
     id: 'agent-blame', title: 'Agent blame in your own editor', added: '2026-11-29', area: 'Review', plugin: 'agent-blame',
     summary: 'Hover a line in Neovim, Helix, Sublime Text or a JetBrains IDE to see which agent session wrote it, the prompt behind it and what the file cost. Code lenses mark each run of agent-written lines. It is a language server, `agent-viewer lsp`, reading from the running Agent Viewer.',
     tui: ['Palette (⌃P) → "Agent blame in your editor" lists each editor\'s setup; j/k picks one, c copies it.'],

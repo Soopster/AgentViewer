@@ -7,4 +7,5 @@ export const tuiApplicationPlugins: PluginApplicationLoaders = {
   'focus-mode': async () => (await import('../../../plugins/focus-mode/application')).application,
   'open-in-ide': async () => (await import('../../../plugins/open-in-ide/application')).tuiApplication,
   comprehension: async () => (await import('../../../plugins/comprehension/application.tui')).tuiApplication,
+  multiplayer: async () => (await import('../../../plugins/multiplayer/application.tui')).tuiApplication,
 }
