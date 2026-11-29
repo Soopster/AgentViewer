@@ -12,7 +12,7 @@ export function SidebarSessionFilters({ hideScratch, onHideScratch, showSettled,
   hiddenSettled: number
   /** One-row entries (the TUI's outside comfortable density). */
   compact: boolean
-  onCompact: (value: boolean) => void
+  onCompact?: (value: boolean) => void
 }) {
   const hidden = [hiddenScratch ? `${hiddenScratch} scratch` : '', hiddenSettled ? `${hiddenSettled} settled` : ''].filter(Boolean).join(' · ')
   return (
@@ -24,9 +24,9 @@ export function SidebarSessionFilters({ hideScratch, onHideScratch, showSettled,
         <label style={label} className={checkboxLabel} title="Show settled sessions in the list (a search always finds them).">
           <input type="checkbox" checked={showSettled} onChange={(event) => onShowSettled(event.target.checked)} /> Show settled
         </label>
-        <label style={label} className={checkboxLabel} title="One line per session: title and age.">
+        {onCompact && <label style={label} className={checkboxLabel} title="One line per session: title and age.">
           <input type="checkbox" checked={compact} onChange={(event) => onCompact(event.target.checked)} /> Compact
-        </label>
+        </label>}
       </div>
       {hidden ? <div style={label}>{hidden} hidden</div> : null}
     </div>

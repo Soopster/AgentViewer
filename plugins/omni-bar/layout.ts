@@ -6,6 +6,7 @@ export const OMNI_ITEMS = [
   { id: 'search-box', label: 'Inline session search box', glyph: '⌕', on: false },
   { id: 'repository', label: 'Repository and Git status', glyph: '⎇', on: true },
   { id: 'session', label: 'Selected session and activity', glyph: '◈', on: true },
+  { id: 'spaces', label: 'Spaces and workspaces', glyph: '⊞', on: false },
   { id: 'new-session', label: 'New session', glyph: '+', on: true },
   { id: 'files', label: 'Files', glyph: '▤', on: true },
   { id: 'processes', label: 'Terminal', glyph: '❯', on: true },

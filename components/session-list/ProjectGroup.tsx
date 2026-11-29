@@ -5,6 +5,8 @@ import type { SessionMetadataCallbacks } from '@/components/session-catalog/acti
 import { memo, useState, useEffect, useMemo } from 'react'
 
 import { sameProjectPath } from '@/lib/projectPaths'
+import { sessionIdentityKey } from '@/lib/sessionIdentity'
+import { Folder, FolderOpen } from 'lucide-react'
 import { sessionActivityMs } from '@/lib/sessionListModel'
 import { isDateBucketCollapsedByDefault, splitSidebarDates } from '@/lib/sessionSidebarModel'
 import type { Session } from '@/lib/types'
@@ -30,6 +32,7 @@ export const ProjectGroup = memo(function ProjectGroup({
   onTag,
   defaultCollapsed = false,
   dateGroups = false,
+  explorer = false,
   tone,
 }: {
   name: string
@@ -49,6 +52,7 @@ export const ProjectGroup = memo(function ProjectGroup({
   defaultCollapsed?: boolean
   /** Split the sessions into Today / Yesterday / Older when they span more than one. */
   dateGroups?: boolean
+  explorer?: boolean
   /** The header's colour (the lifted groups'). */
   tone?: string
 }) {
@@ -86,12 +90,18 @@ export const ProjectGroup = memo(function ProjectGroup({
         }}
       >
         {/* Chevron: collapses/expands */}
-        <span
+        {explorer ? (
+          <button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${name}`} aria-expanded={!collapsed}
+            onClick={() => setCollapsed((value) => !value)}
+            className="av-hover-control grid size-5 shrink-0 place-items-center rounded text-[var(--text-3)]">
+            {collapsed ? <Folder size={14} aria-hidden="true" /> : <FolderOpen size={14} aria-hidden="true" />}
+          </button>
+        ) : <span
           onClick={() => setCollapsed(v => !v)}
           style={{ color: 'var(--text-3)', fontSize: 10, flexShrink: 0, cursor: 'pointer', padding: '2px 4px 2px 0' }}
         >
           {collapsed ? '▶' : '▼'}
-        </span>
+        </span>}
         {/* Name: loads project consolidated view */}
         <span
           onClick={() => onSelectProject ? onSelectProject(projectKey, name, sessions) : setCollapsed(v => !v)}
@@ -147,7 +157,7 @@ export const ProjectGroup = memo(function ProjectGroup({
                 selected={sessionTabKey(session) === selectedId}
                 selectedId={selectedId}
                 hydrated={hydrated}
-                knownChildren={childrenByParentId?.get(session.sessionId) ?? EMPTY_SESSIONS}
+                knownChildren={childrenByParentId?.get(sessionIdentityKey(session)) ?? EMPTY_SESSIONS}
                 onSelect={onSelect}
                 onRename={onRename}
                 onTag={onTag}
@@ -163,7 +173,7 @@ export const ProjectGroup = memo(function ProjectGroup({
           selected={sessionTabKey(session) === selectedId}
           selectedId={selectedId}
           hydrated={hydrated}
-          knownChildren={childrenByParentId?.get(session.sessionId) ?? EMPTY_SESSIONS}
+          knownChildren={childrenByParentId?.get(sessionIdentityKey(session)) ?? EMPTY_SESSIONS}
           onSelect={onSelect}
           onRename={onRename}
           onTag={onTag}

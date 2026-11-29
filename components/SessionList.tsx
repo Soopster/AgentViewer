@@ -1,6 +1,6 @@
 'use client'
 
-import { WEB_VIEW_PANELS_EVENT, type WebViewPanelsDetail } from './message-view/webViewStyle'
+import { WEB_VIEW_PANELS_EVENT, useWebViewStyle, type WebViewPanelsDetail } from './message-view/webViewStyle'
 import { usePluginDashboards } from './shell/usePluginDashboards'
 import { DashboardIcon } from './shell/dashboardIcons'
 import { dispatchPluginCommand } from '@/lib/plugins/commandBus'
@@ -13,6 +13,9 @@ import { SessionContextMenu, type SessionMenuState } from './session-list/Sessio
 import { SidebarCoordinatorRuns } from './session-list/SidebarCoordinatorRuns'
 import { type SessionListProps, type CollapsedPanel } from './session-list/types'
 import { SessionRow } from './session-list/SessionRow'
+import { SessionRowGroup } from './session-list/SessionRowGroup'
+import { useSidebarSubagents } from './session-list/useSidebarSubagents'
+import { sessionIdentityKey } from '@/lib/sessionIdentity'
 
 import { ProjectGroup } from './session-list/ProjectGroup'
 
@@ -31,8 +34,9 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption, nativeSelectBaseClassName } from '@/components/ui/native-select'
-import { SIDEBAR_ACTIVITY_OPTIONS, type SidebarActivity } from '@/lib/sessionSidebarModel'
+import { SIDEBAR_ACTIVITY_OPTIONS, liveStateKey, openTranscriptSessions, type RailSection, type SidebarActivity } from '@/lib/sessionSidebarModel'
 import { SidebarSessionFilters } from './session-list/SidebarSessionFilters'
+import { SidebarActivityBar } from './session-list/SidebarActivityBar'
 import {
   SidebarContent,
   SidebarFooter,
@@ -46,6 +50,8 @@ import { cn } from '@/lib/utils'
 import { BookOpen, Bot, Command, GitBranch, LayoutDashboard, ListTree, Search, SlidersHorizontal, X } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import { useSessionListModel } from './session-list/useSessionListModel'
+
+const EMPTY_SESSIONS: Session[] = []
 
 function SessionListInner({
   sessions,
@@ -136,14 +142,39 @@ function SessionListInner({
   useEffect(() => {
     setHydrated(true)
   }, [])
+  const viewStyle = useWebViewStyle()
+  const explorer = viewStyle.railStyle === 'explorer'
+  const railEdge = viewStyle.railSections
+  const sectionsEnabled = railEdge === 'top' || railEdge === 'bottom'
+  const [sidebarTab, setSidebarTabState] = useState<'sessions' | 'coordinator'>('sessions')
+  const [railSection, setRailSection] = useState<Exclude<RailSection, 'coordinator'>>('sessions')
+  const section = sidebarTab === 'coordinator' ? 'coordinator'
+    : railSection === 'spaces' && !spacesSlot ? 'sessions' : railSection
+  const searchEnabled = !sectionsEnabled || section === 'search'
+  const fixedSection = sectionsEnabled && (section === 'open' || section === 'active' || section === 'spaces')
   const {
     searchText, setSearchText, activeTag, setActiveTag, sortMode, setSortMode, filteredSessions, groups, childrenByParentId,
     showProviderPerRow, timeEntries, popularTags, hideScratch, setHideScratch, showSettled, setShowSettled, activity, setActivity,
-    hiddenScratch, hiddenSettled, liftedGroups,
-  } = useSessionListModel(sessions, selectedId, sessionTabKey, openSessions)
+    hiddenScratch, hiddenSettled, liftedGroups, liveStates,
+  } = useSessionListModel(sessions, selectedId, sessionTabKey, openSessions, { explorer, searchEnabled })
+  const openRows = useMemo(() => explorer || sectionsEnabled
+    ? openTranscriptSessions(openSessions ?? [], sessions, sessionTabKey) : [], [explorer, sectionsEnabled, openSessions, sessions])
+  const activeRows = useMemo(() => sectionsEnabled
+    ? [...new Map([...openRows, ...sessions].map((session) => [sessionTabKey(session), session])).values()].filter((session) => {
+        const state = liveStates.get(liveStateKey(session))
+        return state === 'needs-input' || state === 'running'
+      })
+    : [], [sectionsEnabled, openRows, sessions, liveStates])
+  const sectionRows = section === 'active' ? activeRows : openRows
+  const selectedRailSession = explorer && selectedId != null
+    ? sessions.find((session) => sessionTabKey(session) === selectedId) ?? openRows.find((session) => sessionTabKey(session) === selectedId)
+    : undefined
+  const subagentSummaries = useSidebarSubagents(selectedRailSession, explorer)
+  const sectionProviders = new Set(sectionRows.map((session) => session.provider ?? 'claude'))
+  const mixedProviders = fixedSection ? sectionProviders.size > 1 : showProviderPerRow
+    || (explorer && !sectionsEnabled && openRows.some((session) => (session.provider ?? 'claude') !== (filteredSessions[0]?.session.provider ?? openRows[0]?.provider ?? 'claude')))
   // The TUI rail's Sessions / Coordinator tabs, compact one-row entries and
   // right-click session menu.
-  const [sidebarTab, setSidebarTabState] = useState<'sessions' | 'coordinator'>('sessions')
   const [compactRows, setCompactRowsState] = useState(false)
   const [sessionMenu, setSessionMenu] = useState<SessionMenuState | null>(null)
   const [renameKey, setRenameKey] = useState<string | null>(null)
@@ -157,6 +188,7 @@ function SessionListInner({
     const enter = (event: Event) => {
       const tab = (event as CustomEvent<WebViewPanelsDetail>).detail.sidebarView
       if (tab) setSidebarTabState(tab)
+      if (tab === 'sessions') setRailSection('sessions')
     }
     window.addEventListener(WEB_VIEW_PANELS_EVENT, enter)
     return () => window.removeEventListener(WEB_VIEW_PANELS_EVENT, enter)
@@ -165,17 +197,32 @@ function SessionListInner({
     setSidebarTabState(tab)
     try { window.localStorage.setItem('agentViewer:sidebarTab', tab) } catch { /* ignore */ }
   }
+  const selectSection = (next: RailSection) => {
+    setSidebarTab(next === 'coordinator' ? 'coordinator' : 'sessions')
+    if (next !== 'coordinator') setRailSection(next)
+    const content = rootRef.current?.querySelector<HTMLElement>('[data-slot="sidebar-content"]')
+    if (content) content.scrollTop = 0
+    if (next === 'search') requestAnimationFrame(() => searchInputRef.current?.focus())
+  }
+  useEffect(() => {
+    if (scrollToSessionRequest && sectionsEnabled) {
+      setRailSection('sessions')
+      setSidebarTabState('sessions')
+    }
+  }, [scrollToSessionRequest, sectionsEnabled])
   const setCompactRows = (value: boolean) => {
     setCompactRowsState(value)
     try { window.localStorage.setItem('agentViewer:sidebarCompact', value ? '1' : '0') } catch { /* ignore */ }
   }
   const sidebarRows = useMemo(() => ({
-    compact: compactRows,
+    compact: compactRows || explorer,
+    explorer,
+    subagentSummaries,
     openKeys: new Set((openSessions ?? []).map(sessionTabKey)),
     openMenu: (session: Session, point: { x: number; y: number }) => setSessionMenu({ session, ...point }),
     renameKey,
     clearRename: () => setRenameKey(null),
-  }), [compactRows, openSessions, renameKey])
+  }), [compactRows, explorer, openSessions, renameKey, subagentSummaries])
 
   useEffect(() => {
     if (previousProviderRef.current === provider) return
@@ -227,6 +274,7 @@ function SessionListInner({
     filteredSessions,
     loading,
     scrollToSessionRequest,
+    section,
     sortMode,
   ])
   const summaryText = loading
@@ -844,9 +892,26 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
     )
   }
 
+  const activityBar = sectionsEnabled ? (
+    <SidebarActivityBar section={section} edge={railEdge} showSpaces={Boolean(spacesSlot)} onSelect={selectSection}
+      badges={{
+        open: { count: openRows.length },
+        active: { count: activeRows.length, urgent: activeRows.some((session) => liveStates.get(liveStateKey(session)) === 'needs-input') },
+        coordinator: { count: Object.values(teamAttention ?? EMPTY_TEAM_ATTENTION).reduce((count, team) => count + team.waiting, 0), urgent: true },
+      }} />
+  ) : null
+  const renderSessionRow = (session: Session) => explorer ? (
+    <SessionRowGroup key={sessionTabKey(session)} session={session} selected={sessionTabKey(session) === selectedId}
+      selectedId={selectedId} hydrated={hydrated} knownChildren={childrenByParentId.get(sessionIdentityKey(session)) ?? EMPTY_SESSIONS}
+      onSelect={onSelect} onRename={onRename} onTag={onTag} />
+  ) : (
+    <SessionRow key={sessionTabKey(session)} session={session} selected={sessionTabKey(session) === selectedId}
+      hydrated={hydrated} onSelect={onSelect} onRename={onRename} onTag={onTag} />
+  )
+
   return (
     <TeamAttentionContext.Provider value={teamAttention ?? EMPTY_TEAM_ATTENTION}>
-    <ShowProviderContext.Provider value={showProviderPerRow}>
+    <ShowProviderContext.Provider value={mixedProviders}>
     <div
       ref={rootRef}
       style={{
@@ -962,8 +1027,9 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
             </div>
           </div>
         </div>
-        <div role="group" aria-label="Session filters" className="grid gap-1.5 px-3 py-2">
-          <div className="relative">
+        {railEdge === 'top' && activityBar}
+        {!fixedSection && <div role="group" aria-label="Session filters" className="grid gap-1.5 px-3 py-2">
+          {searchEnabled && <div className="relative">
             <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-3)]" />
             <Input
               ref={searchInputRef}
@@ -989,7 +1055,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 <X size={14} />
               </Button>
             )}
-          </div>
+          </div>}
           <div className="grid grid-cols-2 gap-1.5">
             <NativeSelect
               ref={providerSelectRef}
@@ -1015,11 +1081,11 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 {SIDEBAR_ACTIVITY_OPTIONS.map(([value, label]) => <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>)}
               </NativeSelect>
             )}
-            <NativeSelect aria-label="Sort sessions" value={sortMode} className={sidebarFilterSelectClassName}
+            {!explorer && <NativeSelect aria-label="Sort sessions" value={sortMode} className={sidebarFilterSelectClassName}
               onChange={(event) => setSortMode(event.target.value === 'project' ? 'project' : 'time')}>
               <NativeSelectOption value="project">By project</NativeSelectOption>
               <NativeSelectOption value="time">By time</NativeSelectOption>
-            </NativeSelect>
+            </NativeSelect>}
             <NativeSelect aria-label="Session scope" value={scopeMode} className={sidebarFilterSelectClassName}
               title={canScopeToProject ? undefined : 'Select a session or project to use This project'}
               onChange={(event) => onChangeScope(event.target.value === 'project' ? 'project' : 'all')}>
@@ -1047,7 +1113,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
           {sidebarTab === 'sessions' && (
             <SidebarSessionFilters hideScratch={hideScratch} onHideScratch={setHideScratch}
               showSettled={showSettled} onShowSettled={setShowSettled} hiddenScratch={hiddenScratch} hiddenSettled={hiddenSettled}
-              compact={compactRows} onCompact={setCompactRows} />
+              compact={compactRows || explorer} onCompact={explorer ? undefined : setCompactRows} />
           )}
           {popularTags.length > 0 && (
             <div className="flex flex-wrap gap-1">
@@ -1069,13 +1135,13 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
               })}
             </div>
           )}
-        </div>
+        </div>}
       </SidebarHeader>
       {!collapsed && (
         <SidebarContent className="mr-1.5 scroll-pt-10 overflow-x-hidden">
           <SidebarRowsContext.Provider value={sidebarRows}>
-          {spacesSlot}
-          <div role="tablist" aria-label="Sidebar" className="sticky top-0 z-10 flex gap-1 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
+          {(!sectionsEnabled || section === 'spaces') && spacesSlot}
+          {!sectionsEnabled && <div role="tablist" aria-label="Sidebar" className="sticky top-0 z-10 flex gap-1 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
             {(['sessions', 'coordinator'] as const).map((tab) => (
               <button key={tab} type="button" role="tab" aria-selected={sidebarTab === tab} data-testid={`sidebar-tab-${tab}`} onClick={() => setSidebarTab(tab)}
                 style={{ flex: 1, padding: '3px 8px', fontSize: 12, borderRadius: 6, cursor: 'pointer', border: '1px solid transparent',
@@ -1083,8 +1149,24 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 {tab === 'sessions' ? 'Sessions' : 'Coordinator'}
               </button>
             ))}
-          </div>
-          {sidebarTab === 'coordinator' ? <SidebarCoordinatorRuns onOpenRun={() => onOpenCoordinator()} /> : <>
+          </div>}
+          {sidebarTab === 'coordinator' ? <SidebarCoordinatorRuns onOpenRun={() => onOpenCoordinator()} />
+            : fixedSection ? section !== 'spaces' && (
+              <section aria-label={section === 'active' ? 'Needs you · running' : 'Open sessions'}>
+                <h2 className="border-b border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-2)]">
+                  {section === 'active' ? 'Needs you · running' : 'Open sessions'}
+                </h2>
+                {sectionRows.length ? sectionRows.map(renderSessionRow) : (
+                  <p className="px-3 py-4 text-xs text-[var(--text-3)]">{section === 'active' ? 'No sessions need input or are running.' : 'No open sessions.'}</p>
+                )}
+              </section>
+            ) : <>
+          {explorer && !sectionsEnabled && openRows.length > 0 && (
+            <section aria-label="Open sessions" className="border-b border-[var(--border)]">
+              <h2 className="px-3 py-1.5 text-xs font-medium text-[var(--text-2)]">Open sessions</h2>
+              {openRows.map(renderSessionRow)}
+            </section>
+          )}
           {error && (
             <div
               style={{
@@ -1132,7 +1214,8 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 onRename={onRename}
                 onTag={onTag}
                 defaultCollapsed={projectDir === 'coordinator-runs'}
-                dateGroups
+                explorer={explorer}
+                dateGroups={!explorer}
               />
             ))}
             {!loading && !error && sortMode === 'time' && timeEntries.map((entry) => {
@@ -1218,6 +1301,8 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
       )}
       {!collapsed && (
         <SidebarFooter>
+          {railEdge === 'bottom' && activityBar}
+          {!fixedSection && (
           <div
             style={{
               padding: '7px 12px',
@@ -1243,6 +1328,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
               <span>{summaryText}</span>
             </div>
           </div>
+          )}
         </SidebarFooter>
       )}
     </div>

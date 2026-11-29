@@ -47,10 +47,9 @@ export function transcriptThemeFor(theme: TuiThemePalette, fill: TabDisplay['tab
   return filled
 }
 
-/** An inactive tab under the pointer: most of the way from the strip to the active tab's surface, never a coloured tint. */
-export function tabHoverColor(theme: TuiThemePalette, strip: string): string {
-  if (strip === theme.surface) return mixHexColor(theme.surface2, strip, 0.7) ?? theme.surface2
-  return mixHexColor(theme.surface, strip, 0.6) ?? theme.surface2
+/** Move the resting fill toward the label color so the tint reads on light and dark palettes. */
+export function tabHoverColor(theme: TuiThemePalette, fill: string): string {
+  return mixHexColor(theme.text, fill, 0.13) ?? theme.surface2
 }
 
 function isLightThemeColor(hex: string): boolean {

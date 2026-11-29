@@ -286,6 +286,11 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
     : tabCloseHit(x)
   // Windows Terminal's active tab is the window's own colour.
   const windowsTabFill = theme.surface
+  const alternateTabFill = mixHexColor(theme.surface, stripFill, 0.45) ?? stripFill
+  const segmentFill = mixHexColor(tabAccent, stripFill, 0.14) ?? theme.surface2
+  const activePillFill = mixHexColor(tabAccent, stripFill, 0.32) ?? theme.surface3
+  const hoverBase = segmentedTabs || tabDisplay.tabStyle === 'pills' ? segmentFill : windowsStyle ? alternateTabFill : stripFill
+  const hoverFill = (bubblesStyle ? mixHexColor(activePillFill, segmentFill, 0.55) : null) ?? tabHoverColor(theme, hoverBase)
   const tabInitialColors = tabDisplay.tabAccent === 'all' && tabDisplay.tabIcons === 'provider'
     ? new Map(visibleTabSessions.flatMap((session) => session.provider ? [[sessionKey(session), getProviderAccent(session.provider)] as const] : []))
     : null
@@ -523,11 +528,11 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
             ownerKey={selectedSessionKey} enabled={paintTabs}
             foreground={tabAccent} background={theme.surface}
             inactiveForeground={theme.border} inactiveBackground={stripFill}
-            hoverForeground={theme.text} hoverBackground={tabHoverColor(theme, stripFill)}
-            bubbleHoverBackground={mixHexColor(tabAccent, stripFill, 0.22) ?? theme.surface2} bubbleClose={bubbleClose}
-            pillForeground={theme.text} pillBackground={mixHexColor(tabAccent, stripFill, 0.32) ?? theme.surface3}
-            highlightSelected={!activeInPinnedRow} segmentBackground={mixHexColor(tabAccent, stripFill, 0.14) ?? theme.surface2}
-            windowsBackground={windowsTabFill} windowsInactiveBackground={mixHexColor(theme.surface, stripFill, 0.45) ?? stripFill} inactiveLabel={theme.muted} initialColors={tabInitialColors}
+            hoverForeground={theme.text} hoverBackground={hoverFill}
+            alternateHoverBackground={tabHoverColor(theme, alternateTabFill)} bubbleClose={bubbleClose}
+            pillForeground={theme.text} pillBackground={activePillFill}
+            highlightSelected={!activeInPinnedRow} segmentBackground={segmentFill}
+            windowsBackground={windowsTabFill} windowsInactiveBackground={alternateTabFill} inactiveLabel={theme.muted} initialColors={tabInitialColors}
             tabStyle={tabDisplay.tabStyle} separators={tabDisplay.tabSeparators} hover={tabDisplay.tabHover} />
 
           </box>

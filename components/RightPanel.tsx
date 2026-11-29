@@ -251,7 +251,6 @@ function TabStrip(props: RightPanelProps) {
                     padding: '6px 12px',
                     background: 'transparent',
                     border: 0,
-                    cursor: available ? 'pointer' : 'default',
                     opacity: available ? 1 : 0.4,
                     color: 'var(--text-2)',
                     fontFamily: "'IBM Plex Mono', monospace",

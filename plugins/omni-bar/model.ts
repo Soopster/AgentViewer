@@ -26,6 +26,7 @@ export const OMNI_ACTIONS: readonly { id: OmniAction; label: string }[] = [
   { id: 'search', label: 'Search sessions' },
   { id: 'repository', label: 'Open Git status' },
   { id: 'session', label: 'Focus selected transcript' },
+  { id: 'spaces', label: 'Open Spaces and workspaces' },
   { id: 'attention', label: 'Open attention inbox' },
   { id: 'commands', label: 'Open command palette' },
   { id: 'new-session', label: 'New session' },
@@ -38,6 +39,7 @@ export function availableActions(overview: PluginShellOverview) {
     if (action.id === 'back' || action.id === 'forward') return Boolean(overview.openSession)
     if (action.id === 'search') return Boolean(overview.openSession) && Boolean(overview.commands?.ids.includes('omni-bar-search'))
     if (action.id === 'session') return Boolean(overview.snapshot.sessionKey)
+    if (action.id === 'spaces') return Boolean(overview.snapshot.spaces)
     return !isCommandAction(action.id) || overview.commands?.ids.includes(action.id)
   })
 }
@@ -75,7 +77,16 @@ export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummar
     { action: 'back', text: omniGlyph('back'), disabled: !nav.back },
     { action: 'forward', text: omniGlyph('forward'), disabled: !nav.forward },
   ]
-  if (width < 60) return [...(width >= 30 && enabled.includes('history') ? history : []), ...(!quiet && enabled.includes('attention') ? [attention] : []), commandsSegment]
+  const spaceName = [snapshot.spaces?.name, snapshot.spaces?.workspace].filter(Boolean).join(' / ')
+  const spaceLabel = width < 100 || !spaceName ? 'Spaces' : spaceName.length > 36 ? `${spaceName.slice(0, 35)}…` : spaceName
+  const spaces: OmniSegment | null = snapshot.spaces && enabled.includes('spaces')
+    ? { action: 'spaces', text: `${glyph('spaces')} ${spaceLabel}` } : null
+  if (width < 60) return [
+    ...(width >= 30 && enabled.includes('history') ? history : []),
+    ...(width >= 40 && spaces ? [spaces] : []),
+    ...(!quiet && enabled.includes('attention') ? [attention] : []),
+    commandsSegment,
+  ]
   const changes = git ? git.modified + git.untracked : 0
   const repository = width >= 100 && git
     ? `${project} / ${git.branch} · ${changes ? `${changes} changed` : 'clean'}${git.stashes ? ` · ${git.stashes} stashed` : ''}`
@@ -87,18 +98,20 @@ export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummar
     if (id === 'search-box') return { action: 'search', text: `${glyph(id)} ${snapshot.sessionTitle ? `${snapshot.sessionTitle} — ${project}` : `Search sessions — ${project}`}` }
     if (id === 'repository') return { action: 'repository', text: `${glyph('repository')} ${repository}` }
     if (id === 'session') return width >= 100 ? { action: 'session', text: `${glyph('session')} ` + [snapshot.provider, snapshot.sessionTitle, `${snapshot.running ? '● ' : ''}${snapshot.activity}`, elapsed].filter(Boolean).join(' · ') } : null
+    if (id === 'spaces') return spaces
     if (id === 'attention') return quiet ? null : attention
     if (id === 'new-session') return { action: 'new-session', text: `${glyph(id)} New` }
     return commands.includes(id) ? { action: id, text: `${glyph(id)} ${label(id)}` } : null
   }
   // Repository, activity, attention and commands are kept; shortcuts take what is left after those, in the user's order.
-  let budget = width - (quiet ? 0 : attention.text.length) - commandsSegment.text.length - 4 - 90 - (enabled.includes('history') ? 6 : 0)
+  let budget = width - (quiet ? 0 : attention.text.length) - commandsSegment.text.length - 4 - 90
+    - (enabled.includes('history') ? 6 : 0) - (spaces ? spaces.text.length + 2 : 0)
   const out: OmniSegment[] = []
   for (const id of enabled) {
     if (id === 'history') { out.push(...history); continue }
     const segment = candidate(id)
     if (!segment) continue
-    if (id !== 'repository' && id !== 'session' && id !== 'attention' && id !== 'search-box') {
+    if (isCommandAction(segment.action) || segment.action === 'new-session') {
       const cells = segment.text.length + 2
       if (budget < cells) continue
       budget -= cells

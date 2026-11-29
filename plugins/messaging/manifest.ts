@@ -9,7 +9,7 @@ export const manifest = {
   description: 'Send a message from one session to another, steering a live turn or starting one.',
   renderers: ['web', 'tui'],
   stateVersion: 1,
-  dashboards: [{ id: 'messaging', title: 'Messaging', glyph: '✉', launcherLabel: 'Open cross-session messaging', command: 'open-cross-session-messaging', surface: 'messaging' }],
+  dashboards: [{ id: 'messaging', title: 'Messaging', glyph: '✉', icon: 'mail', launcherLabel: 'Open cross-session messaging', command: 'open-cross-session-messaging', surface: 'messaging' }],
   surfaces: [{
     id: 'messaging',
     title: '✉ Messaging',

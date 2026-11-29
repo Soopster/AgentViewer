@@ -2,7 +2,7 @@ import type { GitSummary } from '../gitProvider'
 import type { ViewIconSet } from '../../tui/viewSpec'
 
 /** Read-only shell context; actions stay with the host that owns focus and navigation. */
-export type ShellOverviewAction = 'repository' | 'session' | 'attention' | 'commands' | 'new-session'
+export type ShellOverviewAction = 'repository' | 'session' | 'spaces' | 'attention' | 'commands' | 'new-session'
 export type ShellOverviewSnapshot = {
   readonly cwd: string
   readonly sessionKey: string | null
@@ -13,6 +13,8 @@ export type ShellOverviewSnapshot = {
   readonly startedAt: number | null
   readonly runningCount: number
   readonly attentionCount: number
+  /** Present when the host can open the Spaces manager, including before the first Space is created. */
+  readonly spaces?: { readonly name?: string; readonly workspace?: string }
 }
 export type ShellOverviewSession = {
   readonly key: string

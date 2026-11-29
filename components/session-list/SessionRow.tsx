@@ -6,15 +6,15 @@ import { useSessionRowEditing } from './useSessionRowEditing'
 import { SessionAttentionBadge } from './SessionAttentionBadge'
 import { SessionRowMetadata } from './SessionRowMetadata'
 
-import { Eye } from 'lucide-react'
-import { memo, useState, useMemo, useContext, useEffect } from 'react'
-import { SidebarRowsContext } from './contexts'
+import { Eye, FileText } from 'lucide-react'
+import { memo, useState, useMemo, useContext, useEffect, type ReactNode } from 'react'
+import { ShowProviderContext, SidebarRowsContext } from './contexts'
 
 import type { Session } from '@/lib/types'
 
 import { Input } from '@/components/ui/input'
 
-import { timeAgo, formatTimestamp, formatStableTimestamp, formatStableTimeLabel, getSessionTitle, getSessionPreview, sessionTabKey } from './presentation'
+import { timeAgo, formatTimestamp, formatStableTimestamp, formatStableTimeLabel, getSessionTitle, getSessionPreview, providerLabel, sessionTabKey } from './presentation'
 
 export const SessionRow = memo(function SessionRow({
   session,
@@ -23,6 +23,7 @@ export const SessionRow = memo(function SessionRow({
   onSelect,
   onRename,
   onTag,
+  disclosure,
 }: {
   session: Session
   selected: boolean
@@ -30,6 +31,7 @@ export const SessionRow = memo(function SessionRow({
   onSelect: (session: Session) => void
   onRename: SessionMetadataCallbacks['onRename']
   onTag: SessionMetadataCallbacks['onTag']
+  disclosure?: ReactNode
 }) {
   const [hovered, setHovered] = useState(false)
   const editor = useSessionRowEditing(session, { onRename, onTag })
@@ -39,6 +41,7 @@ export const SessionRow = memo(function SessionRow({
   const sessionPreview = useMemo(() => getSessionPreview(session, sessionTitle), [session, sessionTitle])
   
   const rows = useContext(SidebarRowsContext)
+  const showProvider = useContext(ShowProviderContext)
   // The menu's Rename opens this row's title editor.
   useEffect(() => {
     if (rows.renameKey !== sessionTabKey(session)) return
@@ -65,14 +68,18 @@ export const SessionRow = memo(function SessionRow({
       data-session-key={sessionTabKey(session)}
       style={{
         // Compact rows are one line, the TUI's outside comfortable density.
-        padding: rows.compact ? '4px 12px 4px 24px' : '6px 12px 6px 24px',
+        padding: rows.explorer ? '4px 12px 4px 8px' : rows.compact ? '4px 12px 4px 24px' : '6px 12px 6px 24px',
         contentVisibility: 'auto',
         // Keep the measured height after the row scrolls out of view.
         containIntrinsicSize: rows.compact ? 'auto 26px' : 'auto 58px',
       }}
     >
       {/* Title + id */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: rows.explorer ? 'center' : 'baseline', gap: 8 }}>
+        {rows.explorer && <>
+          <span className="grid size-4 shrink-0 place-items-center">{disclosure}</span>
+          <FileText size={12} aria-hidden="true" className="shrink-0 text-[var(--text-3)]" />
+        </>}
         <div style={{ flex: 1, minWidth: 0 }}>
         {editing === 'title' ? (
           <Input
@@ -103,7 +110,6 @@ export const SessionRow = memo(function SessionRow({
             style={{
               fontSize: 13,
               fontWeight: 600,
-              cursor: 'text',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
@@ -119,7 +125,6 @@ export const SessionRow = memo(function SessionRow({
             style={{
               fontSize: 13,
               color: 'var(--text-3)',
-              cursor: 'text',
               opacity: hovered ? 1 : 0.6,
             }}
           >
@@ -127,6 +132,9 @@ export const SessionRow = memo(function SessionRow({
           </span>
         )}
         </div>
+        {rows.explorer && showProvider && session.provider && (
+          <span className="shrink-0 text-[10px] text-[var(--text-3)]">{providerLabel(session.provider)}</span>
+        )}
         {rows.openKeys.has(sessionTabKey(session)) && (
           <span title="Open in a tab" aria-label="Open in a tab" role="img" data-testid="session-open-mark" style={{ alignSelf: 'center', display: 'flex', color: 'var(--cyan)', flexShrink: 0 }}><Eye size={12} aria-hidden /></span>
         )}

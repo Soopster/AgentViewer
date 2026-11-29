@@ -1,7 +1,6 @@
 # Omni bar
 
-A bundled OpenTUI plugin that adds one row above the workspace. Existing session
-tabs and the reader's pinned prompt remain below it.
+A bundled Web and OpenTUI plugin that adds one row above the reader or workspace.
 
 - Click the repository for Git status, activity to focus the transcript, attention
   counts for the inbox, or **Commands…** for the command palette.
@@ -47,6 +46,9 @@ app closes and is recorded while the bar is shown.
 **Customize omni bar** (command palette, or the actions menu) lists every item with a
 checkbox and an order: Space toggles, ⇧↑/⇧↓ move (the Web has checkboxes and ↑/↓
 buttons), `r` resets. Opt-in items (Editor, PRs, GitHub, Checkpoints, Analytics) start off.
+Enable **Spaces and workspaces** to show the active Space and workspace in the
+bar. Select the item to open the Spaces manager. The standalone Spaces and
+workspace controls are available with or without the Omni bar.
 The layout is per renderer — the TUI in `.agent-viewer-data/omni-bar.json`, the Web in
 localStorage — and unknown or newly added items are reconciled on read (`normalizeLayout`).
 **Commands…** cannot be disabled or moved: it is the way back to everything else.

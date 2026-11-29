@@ -5460,6 +5460,7 @@ function OpenTuiWorkspace() {
         if (selectedSession) { focusReaderFromSplit(); setComposerActive(false); setFocusedPane('messages') }
         break
       case 'attention': setAttentionOpen(true); break
+      case 'spaces': openSpaces(); break
       case 'commands': setCommandPaletteQuery(''); setCommandPaletteIndex(0); setCommandPaletteOpen(true); break
       case 'new-session': openNewSessionModal(); break
     }
@@ -5498,6 +5499,9 @@ function OpenTuiWorkspace() {
   const overviewNeedsInput = attentionItems.some(item => item.sessionKey === selectedSessionKey && attentionItemNeedsInput(item))
   const toolbarIconSet = viewSpec.toolbarIconSet ?? viewSpec.iconSet
   const popupIconSet = viewSpec.popupIconSet ?? viewSpec.iconSet
+  const overviewSpace = workspaceContext?.space
+  const overviewWorkspaceName = workspacesEnabled
+    ? overviewSpace?.workspaces.find((workspace) => workspace.id === workspaceId)?.name : undefined
   const shellOverview = useMemo((): PluginShellOverview => ({
     terminalIconSet: toolbarIconSet,
     snapshot: {
@@ -5512,6 +5516,7 @@ function OpenTuiWorkspace() {
       startedAt: overviewRunning && composerActivityVisible && composerSendStartedAt !== null && composerSendStartedAt > 0 ? composerSendStartedAt : null,
       runningCount: runningSessions.length,
       attentionCount: attentionNeedsInputCount,
+      spaces: overviewSpace ? { name: overviewSpace.name, workspace: overviewWorkspaceName } : undefined,
     },
     readGit: readOverviewGit,
     run: runShellOverviewAction,
@@ -5524,7 +5529,7 @@ function OpenTuiWorkspace() {
         && (command.requires !== 'repository' || gitRepoCwd || workspaceCwd)).map(command => command.id),
       run: runPluginCommandId,
     },
-  }), [toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, visibleLiveToolActivities, composerActivityVisible, composerSendStartedAt, runningSessions.length, attentionNeedsInputCount, readOverviewGit, runShellOverviewAction, runPluginCommandId, disabledPlugins, selectedSession, sessions])
+  }), [toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, visibleLiveToolActivities, composerActivityVisible, composerSendStartedAt, runningSessions.length, attentionNeedsInputCount, overviewSpace, overviewWorkspaceName, readOverviewGit, runShellOverviewAction, runPluginCommandId, disabledPlugins, sessions])
   const pluginServices = useMemo((): TuiProvidedPluginServices => ({
     ...(subagentTranscriptSelection ? { 'subagent-transcript': {
       label: subagentTranscriptSelection.agent.taskDescription || subagentTranscriptSelection.agent.agentId,

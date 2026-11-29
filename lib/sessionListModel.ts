@@ -2,6 +2,7 @@ import type { Session } from './types'
 import { normalizeProjectPath, pathBasename, pickCanonicalProjectPath } from './projectPaths'
 import { parseStoredSessionTags } from './sessionTags'
 import { isScratchDir, scratchGroupDir, SCRATCH_PROJECT_LABEL } from './scratchPaths'
+import { sessionIdentityKey } from './sessionIdentity'
 
 type ProjectGroupEntry = {
   projectDir: string
@@ -90,14 +91,15 @@ export function groupByProject(sessions: IndexedSession[]): { groups: ProjectGro
   // Only nest a child under its parent if the parent is actually present in
   // this list — otherwise (parent filtered out by search/tags, or deleted)
   // fall through to the flat "↪ child of …" badge so the row isn't hidden.
-  const presentIds = new Set(sessions.map((s) => s.session.sessionId))
+  const presentIds = new Set(sessions.map(({ session }) => sessionIdentityKey(session)))
 
   for (const indexed of sessions) {
     const { session, normalizedProjectDir, projectName } = indexed
-    if (session.parentSessionId && presentIds.has(session.parentSessionId)) {
-      const siblings = childrenByParentId.get(session.parentSessionId)
+    const parentKey = session.parentSessionId && sessionIdentityKey({ ...session, sessionId: session.parentSessionId })
+    if (parentKey && presentIds.has(parentKey)) {
+      const siblings = childrenByParentId.get(parentKey)
       if (siblings) siblings.push(session)
-      else childrenByParentId.set(session.parentSessionId, [session])
+      else childrenByParentId.set(parentKey, [session])
       continue
     }
 

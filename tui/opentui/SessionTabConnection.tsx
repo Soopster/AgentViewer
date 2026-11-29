@@ -99,10 +99,10 @@ export function SessionTabConnection(props: {
   background: string
   inactiveForeground: string
   inactiveBackground: string
-  /** An inactive tab under the pointer: Chrome draws it as a tinted pill. */
   hoverForeground: string
   hoverBackground: string
-  bubbleHoverBackground?: string
+  /** Hover fill for the alternate segment in joined styles. */
+  alternateHoverBackground?: string
   bubbleClose?: { icon: string; hoverColor: string }
   /** The active tab in the `pills` style. */
   pillForeground?: string
@@ -130,7 +130,7 @@ export function SessionTabConnection(props: {
     foreground: parseColor(props.foreground), background: parseColor(props.background),
     inactiveForeground: parseColor(props.inactiveForeground), inactiveBackground: parseColor(props.inactiveBackground),
     hoverForeground: parseColor(props.hoverForeground), hoverBackground: parseColor(props.hoverBackground),
-    bubbleHoverBackground: parseColor(props.bubbleHoverBackground ?? props.hoverBackground),
+    alternateHoverBackground: parseColor(props.alternateHoverBackground ?? props.hoverBackground),
     closeHoverColor: parseColor(props.bubbleClose?.hoverColor ?? props.hoverForeground),
     pillForeground: parseColor(props.pillForeground ?? props.hoverForeground), pillBackground: parseColor(props.pillBackground ?? props.hoverBackground),
     windowsBackground: parseColor(props.windowsBackground ?? props.pillBackground ?? props.hoverBackground),
@@ -138,7 +138,7 @@ export function SessionTabConnection(props: {
     segmentBackground: parseColor(props.segmentBackground ?? props.hoverBackground),
     inactiveLabel: parseColor(props.inactiveLabel ?? props.hoverForeground),
     initials: new Map([...(props.initialColors ?? new Map<string, string>())].map(([key, color]) => [key, parseColor(color)] as const)),
-  }), [props.foreground, props.background, props.inactiveForeground, props.inactiveBackground, props.hoverForeground, props.hoverBackground, props.bubbleHoverBackground, props.bubbleClose?.hoverColor, props.pillForeground, props.pillBackground, props.windowsBackground, props.windowsInactiveBackground, props.segmentBackground, props.inactiveLabel, props.initialColors])
+  }), [props.foreground, props.background, props.inactiveForeground, props.inactiveBackground, props.hoverForeground, props.hoverBackground, props.alternateHoverBackground, props.bubbleClose?.hoverColor, props.pillForeground, props.pillBackground, props.windowsBackground, props.windowsInactiveBackground, props.segmentBackground, props.inactiveLabel, props.initialColors])
   const palette = useRef(colors)
   useLayoutEffect(() => { latest.current = props; palette.current = colors })
   useEffect(() => {
@@ -162,7 +162,7 @@ export function SessionTabConnection(props: {
       const drawText = (text: string, x: number, y: number, fg: RGBA, bg: RGBA, attributes = 0) => {
         for (const [from, to] of paintRanges(x, text.length, y)) buffer.drawText(text.slice(from - x, to - x), from, y, fg, bg, attributes)
       }
-      const { foreground, background, inactiveForeground, inactiveBackground, hoverForeground, hoverBackground, bubbleHoverBackground, closeHoverColor, pillForeground, pillBackground, windowsBackground, windowsInactiveBackground, inactiveLabel, initials } = palette.current
+      const { foreground, background, inactiveForeground, inactiveBackground, hoverForeground, hoverBackground, alternateHoverBackground, closeHoverColor, pillForeground, pillBackground, windowsBackground, windowsInactiveBackground, inactiveLabel, initials } = palette.current
       const hoverStyle = current.hover ?? 'tint'
       const style = current.tabStyle ?? 'chrome'
       const tabWidth = tabs.getTabWidth()
@@ -174,17 +174,19 @@ export function SessionTabConnection(props: {
       const hovered = hoveredTabIndex(tabs)
       const active = current.highlightSelected === false ? -1 : selected
       const lifted = hovered !== null && hovered !== active && hoverStyle !== 'none' ? hovered : null
+      const fillsHover = hoverStyle === 'tint' || hoverStyle === 'pill' || hoverStyle === 'raise'
       const caps = tabSegmentCaps(style)
       if (caps) {
         if (tabs.x < 0 || tabs.y < 0 || tabs.y >= buffer.height || tabs.x + tabs.width > buffer.width) return
         const end = Math.min(tabs.options.length, offset + visibleTabCount(tabs))
         const bubbles = style === 'bubbles'
-        const hoverPill = hoverStyle === 'pill' ? lifted : null
+        // Separate a pill from joined segments. Bubbles already have rounded caps.
+        const hoverPill = caps.joined && hoverStyle === 'pill' ? lifted : null
         const fill = (index: number) => {
           if (index === active) return pillBackground
-          if (index === lifted && (hoverStyle === 'tint' || hoverStyle === 'pill' || hoverStyle === 'raise')) return bubbles ? bubbleHoverBackground : hoverBackground
-          if (caps.joined && index % 2 !== 0) return windowsInactiveBackground
-          return palette.current.segmentBackground
+          const alternate = caps.joined && index % 2 !== 0
+          if (index === lifted && fillsHover) return alternate ? alternateHoverBackground : hoverBackground
+          return alternate ? windowsInactiveBackground : palette.current.segmentBackground
         }
         for (let index = offset; index < end; index++) {
           const x = tabs.x + (index - offset) * tabWidth
@@ -274,13 +276,14 @@ export function SessionTabConnection(props: {
           if (index === selected) continue
           const tab = tabConnectionGeometry(tabs, frame, index, offset, tabWidth)
           if (!tab || tab.right - tab.left < 2) continue
-          const filled = index === lifted && (hoverStyle === 'tint' || hoverStyle === 'pill' || hoverStyle === 'raise')
+          const filled = index === lifted && hoverStyle === 'tint'
           const fill = filled ? hoverBackground : windowsInactiveBackground
           drawText(' '.repeat(tab.right - tab.left), tab.left, tab.tabY, inactiveForeground, fill)
           drawText((tabs.options[index]?.name ?? '').slice(0, tab.right - tab.left - 1), tab.left + 1, tab.tabY, filled ? hoverForeground : inactiveLabel, fill)
         }
       }
-      if (hover && lifted !== null && hover.right - hover.left >= 2 && !(style === 'windows' && (hoverStyle === 'tint' || hoverStyle === 'pill' || hoverStyle === 'raise'))) {
+      if (hover && hover.right - hover.left >= 2 && !(style === 'windows' && hoverStyle === 'tint')) {
+        const labelBackground = style === 'windows' ? windowsInactiveBackground : inactiveBackground
         if ((style === 'pills' && hoverStyle === 'tint') || hoverStyle === 'pill') {
           // A pill like the active one, its caps on the strip's own colour so the ends stay clean.
           drawText('▐', hover.left, hover.tabY, hoverBackground, inactiveBackground)
@@ -303,10 +306,10 @@ export function SessionTabConnection(props: {
           drawText('│', hover.right, hover.tabY, inactiveForeground, inactiveBackground)
         } else if (hoverStyle === 'text' || hoverStyle === 'accent') {
           // Only the label changes: brighter and bold, or in the accent colour.
-          drawText(hoverName, hover.left + 1, hover.tabY, hoverStyle === 'accent' ? foreground : hoverForeground, inactiveBackground, hoverStyle === 'text' ? TextAttributes.BOLD : 0)
+          drawText(hoverName, hover.left + 1, hover.tabY, hoverStyle === 'accent' ? foreground : hoverForeground, labelBackground, hoverStyle === 'text' ? TextAttributes.BOLD : 0)
         } else if (hoverStyle === 'underline') {
           drawText('━'.repeat(hover.right - hover.left + 1), hover.left, hover.borderY, inactiveForeground, background)
-          drawText(hoverName, hover.left + 1, hover.tabY, hoverForeground, inactiveBackground)
+          drawText(hoverName, hover.left + 1, hover.tabY, hoverForeground, labelBackground)
         }
       }
       // Provider initials in their provider's colour (`tabAccent: 'all'`). The
@@ -325,7 +328,7 @@ export function SessionTabConnection(props: {
           if (!tab) continue
           const column = tab.left + 1 + match.index + (match[0].length - 2)
           if (column >= tab.right) continue
-          const cellBackground = index === lifted && (hoverStyle === 'tint' || hoverStyle === 'pill' || hoverStyle === 'raise') ? hoverBackground : style === 'windows' ? windowsInactiveBackground : inactiveBackground
+          const cellBackground = index === lifted && fillsHover ? hoverBackground : style === 'windows' ? windowsInactiveBackground : inactiveBackground
           drawText(match[1]!, column, tab.tabY, color, cellBackground)
         }
       }

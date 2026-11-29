@@ -9,8 +9,9 @@ import { tuiIcon, type NERD_FONT_ICONS } from '../icons'
 import { fitText } from '../textLayout'
 import { SidebarNewSession, sidebarQuietColor } from './SidebarChrome'
 import { mixHexColor } from './transcriptStyle'
+import type { RailSection } from '../../../lib/sessionSidebarModel'
 
-export type RailSection = 'sessions' | 'search' | 'open' | 'active' | 'spaces' | 'coordinator'
+export type { RailSection } from '../../../lib/sessionSidebarModel'
 
 const SECTIONS: ReadonlyArray<{ id: RailSection; title: string; icon: keyof typeof NERD_FONT_ICONS; glyph: string }> = [
   { id: 'sessions', title: 'Sessions', icon: 'files', glyph: '▤' },

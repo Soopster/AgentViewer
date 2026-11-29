@@ -26,7 +26,9 @@ export default function CodeThemeToggle() {
     <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
       <Button
         onClick={() => setOpen(v => !v)}
-        title="Code syntax theme"
+        title={`Code syntax theme: ${current.label}`}
+        aria-label={`Code syntax theme: ${current.label}`}
+        aria-expanded={open}
         variant="outline"
         size="sm"
         className="av-hover-control"
@@ -34,6 +36,7 @@ export default function CodeThemeToggle() {
           display: 'flex',
           alignItems: 'center',
           gap: 5,
+          height: 26,
           background: open ? 'var(--surface-3)' : 'transparent',
           border: '1px solid transparent',
           borderRadius: 6,
@@ -48,9 +51,8 @@ export default function CodeThemeToggle() {
         onMouseEnter={e => { e.currentTarget.style.background = 'var(--surface-3)' }}
         onMouseLeave={e => { if (!open) e.currentTarget.style.background = 'transparent' }}
       >
-        <span style={{ fontSize: 11, lineHeight: 1 }}>{'</>'}</span>
-        <span>{current.label}</span>
-        <span style={{ fontSize: 11, color: 'var(--text-3)', marginLeft: 1 }}>{open ? '▲' : '▼'}</span>
+        <span aria-hidden="true" style={{ fontSize: 11, lineHeight: 1 }}>{'</>'}</span>
+        <span aria-hidden="true" style={{ fontSize: 11, color: 'var(--text-3)', marginLeft: 1 }}>{open ? '▲' : '▼'}</span>
       </Button>
 
       {open && (

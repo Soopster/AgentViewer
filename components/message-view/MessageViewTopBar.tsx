@@ -10,7 +10,7 @@ import { type ContextUsage, type SessionInfo } from '@/lib/types'
 import { type ThreadedMessage } from '@/lib/threading'
 import { Button } from '@/components/ui/button'
 import { dispatchPluginCommand } from '@/lib/plugins/commandBus'
-import { ChartNetwork, FileCode2, Fullscreen, Maximize2, PanelRight, Terminal } from 'lucide-react'
+import { ChartNetwork, FileCode2, Fullscreen, GitBranch, Maximize2, PanelRight, Terminal } from 'lucide-react'
 import { type MessageDensity, type WebViewMode } from '../MessageItem'
 import { type PierreDiffStyle } from '../PierreDiffView'
 import { type DiffOptions } from '../messageItemShared'
@@ -25,6 +25,7 @@ import { WEB_VIEW_PANELS_EVENT, publishWebViewStyle, webViewStyleOf } from './we
 import { useWebViews } from './useWebViews'
 import { WebViewStudio } from './WebViewStudio'
 import type { ActiveTranscriptFilter } from './types'
+import { pathBasename } from '@/lib/projectPaths'
 
 type MessageViewTopBarProps = {
   maximized: boolean
@@ -127,23 +128,20 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
   return (
     <>
     {viewStudioOpen ? <WebViewStudio library={viewLibrary} apply={applyView} onClose={() => setViewStudioOpen(false)} /> : null}
-    {!maximized && <div
+    {!maximized && <div className="av-reader-toolbar" aria-label="Transcript controls" role="group"
         style={{
-          padding: '0 28px',
-          height: 52,
           borderBottom: '1px solid var(--border)',
-          flexShrink: 0,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 14,
           background: colorTreatment === 'flat' ? 'var(--surface)' : 'linear-gradient(to right, rgba(139,128,240,0.05) 0%, var(--surface) 40%)',
         }}
       >
+        <div className="av-reader-toolbar-context">
         {/* Project / session name (project view only — single-session view shows the full cwd instead) */}
         {isProject && (
           <span
+            className="av-reader-toolbar-location"
+            title={dirName}
             style={{
-              fontSize: 14,
+              fontSize: 12,
               fontWeight: 600,
               color: 'var(--text)',
             }}
@@ -190,27 +188,19 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
 
         {/* Single-session path + git branch */}
         {!isProject && session?.cwd && (
-          <span
-            style={{
-              fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-              fontSize: 11,
-              color: 'var(--text-3)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              flex: 1,
-            }}
-          >
-            {session.cwd}
-            {sessionInfo?.gitBranch && (
-              <span style={{ color: 'var(--violet)', marginLeft: 8 }}>
-                ⎇ {sessionInfo.gitBranch}
-              </span>
-            )}
+          <span className="av-reader-toolbar-location" title={session.cwd}>{pathBasename(session.cwd) || session.cwd}</span>
+        )}
+        {!isProject && sessionInfo?.gitBranch && (
+          <span className="av-reader-toolbar-branch" title={sessionInfo.gitBranch}>
+            <GitBranch size={12} aria-hidden="true" />
+            <span>{sessionInfo.gitBranch}</span>
           </span>
         )}
-
-        <span style={{ flex: 1 }} />
+        {!loading && (
+          <span className="av-reader-toolbar-stats" title={isProject ? undefined : `${messages.length} events`}>
+            {isProject ? `${projectView!.sessionCount} sessions · ` : ''}{threaded.length} turns
+          </span>
+        )}
 
         {/* Context usage bar */}
         {!isProject && contextUsage && (
@@ -231,7 +221,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               {Math.round(contextUsage.percentage)}%
             </span>
             <div style={{
-              width: 56,
+              width: 36,
               height: 4,
               borderRadius: 2,
               background: 'var(--border-2)',
@@ -251,7 +241,10 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
             </div>
           </div>
         )}
+        </div>
 
+        <div className="av-reader-toolbar-controls">
+        <div className="av-reader-toolbar-group" role="group" aria-label="Tools">
         {/* All-session analytics */}
         <Link
           href="/analytics"
@@ -325,20 +318,15 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
           </Button>
         ))}
 
-        {/* Stats */}
-        {!loading && (
-          <span style={{ fontFamily: "'IBM Plex Sans', system-ui, sans-serif", fontSize: 11, color: 'var(--text-3)', flexShrink: 0 }}>
-            {isProject
-              ? `${projectView!.sessionCount} sessions · ${threaded.length} turns`
-              : `${threaded.length} turns · ${messages.length} events`}
-          </span>
-        )}
+        </div>
 
+        <div className="av-reader-toolbar-group" role="group" aria-label="View settings">
         {/* VIEW dropdown — display settings */}
         <div ref={viewDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
           <button
             type="button"
             onClick={() => { setViewDropdownOpen(v => !v); setActionsDropdownOpen(false) }}
+            aria-expanded={viewDropdownOpen}
             className="av-hover-control av-ghost"
             style={{
               height: 26, padding: '0 10px', borderRadius: 5, cursor: 'pointer',
@@ -494,7 +482,9 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
         {/* Code theme — standalone so its sub-popover isn't clipped by the VIEW dropdown */}
         <RenderFontToggle />
         <CodeThemeToggle />
+        </div>
 
+        <div className="av-reader-toolbar-group" role="group" aria-label="Transcript actions">
         {!isProject && onToggleMaximized ? (
           <Button
             type="button"
@@ -577,6 +567,8 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
             <button
               type="button"
               onClick={() => { setActionsDropdownOpen(v => !v); setViewDropdownOpen(false) }}
+              aria-label="Session actions"
+              aria-expanded={actionsDropdownOpen}
               className="av-hover-control av-ghost"
               style={{
                 height: 26, padding: '0 10px', borderRadius: 5, cursor: 'pointer',
@@ -679,6 +671,8 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
           />
           {autoFollow ? 'Live' : 'Paused'}
         </Button>
+        </div>
+        </div>
         </div>}
     </>
   )

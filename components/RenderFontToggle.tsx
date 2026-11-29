@@ -37,7 +37,8 @@ export default function RenderFontToggle() {
       <Button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        title="Rendered text font"
+        title={`Rendered text font: ${current.label}`}
+        aria-label={`Rendered text font: ${current.label}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         variant="outline"
@@ -47,6 +48,7 @@ export default function RenderFontToggle() {
           display: 'flex',
           alignItems: 'center',
           gap: 5,
+          height: 26,
           background: open ? 'var(--surface-3)' : 'transparent',
           border: '1px solid transparent',
           borderRadius: 6,
@@ -60,7 +62,6 @@ export default function RenderFontToggle() {
         }}
       >
         <span aria-hidden="true" style={{ fontFamily: current.family, fontSize: 12, lineHeight: 1 }}>Aa</span>
-        <span>{current.label}</span>
         <span aria-hidden="true" style={{ fontSize: 12, color: 'var(--text-3)', marginLeft: 1 }}>{open ? '▲' : '▼'}</span>
       </Button>
 

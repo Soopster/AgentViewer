@@ -425,7 +425,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'title', label: 'title' }, { value: 'folder', label: 'folder' }, { value: 'folder-title', label: 'folder · title' }] },
   { key: 'tabStripFill', section: 'Tabs', label: 'Strip fill', help: 'Behind inactive tabs: a step down from the window, the window\'s surface, the app background, a step above the window, a wash of the accent, or darker than the background.',
     options: [{ value: 'blend', label: 'blend' }, { value: 'surface', label: 'surface' }, { value: 'bg', label: 'background' }, { value: 'raised', label: 'raised' }, { value: 'tinted', label: 'tinted' }, { value: 'deep', label: 'deep' }] },
-  { key: 'tabHover', section: 'Tabs', label: 'Hover', help: 'An inactive tab under the pointer: a flat tint, a rounded pill, a muted outline, a rule under it, a bold label, the label in the accent, or nothing.',
+  { key: 'tabHover', section: 'Tabs', label: 'Hover', help: 'An inactive tab under the pointer: a tint in the tab’s shape, a rounded pill, a muted outline, a rule under it, a bold label, the label in the accent, or nothing.',
     options: [{ value: 'tint', label: 'tint' }, { value: 'pill', label: 'pill' }, { value: 'raise', label: 'raise' }, { value: 'underline', label: 'underline' }, { value: 'text', label: 'bold label' }, { value: 'accent', label: 'accent label' }, { value: 'none', label: 'none' }] },
   { key: 'tabAccent', section: 'Tabs', label: 'Provider colour', help: 'The active tab in its provider\'s colour, and with "all tabs" every tab\'s provider initial too.',
     options: [{ value: 'off', label: 'off' }, { value: 'active', label: 'active tab' }, { value: 'all', label: 'all tabs' }] },
@@ -708,7 +708,7 @@ export const WEB_VIEW_FIELDS: ReadonlySet<ViewSpecKey> = new Set<ViewSpecKey>([
   'showThinking', 'showSubagents', 'turnBoundaries', 'thinking',
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate',
-  'railFill', 'transcriptFill', 'composerFill',
+  'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',
   'messageLayout', 'promptTimestamps', 'replyTimestamps', 'turnFooter', 'completedTurnHint', 'liveReasoning', 'scrollbar',
   'tabIcons', 'borders', 'borderTheme', 'showToolCalls', 'sidebarView', 'sidePanel',
 ])

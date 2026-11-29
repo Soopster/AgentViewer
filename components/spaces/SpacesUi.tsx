@@ -95,26 +95,26 @@ export function WorkspaceBar({ spaces, badges, onManage }: { spaces: SpacesModel
   const space = spaces.activeSpace
   if (!spaces.loaded || !space || !spaces.workspacesEnabled) return null
   return (
-    <div role="tablist" aria-label="Workspaces" data-testid="workspace-bar" className="scrollbar-none"
+    <div role="tablist" aria-label="Workspaces" data-testid="workspace-bar" className="av-workspace-bar scrollbar-none"
       style={{ display: 'flex', alignItems: 'stretch', height: 26, flexShrink: 0, overflowX: 'auto', background: 'var(--surface)', borderBottom: '1px solid var(--border)', fontFamily: MONO, fontSize: 12 }}>
       {space.workspaces.map(workspace => {
         const active = workspace.id === spaces.activeWorkspace?.id
         const badge = badges.get(workspace.id) ?? ''
         return (
-          <div key={workspace.id} role="tab" aria-selected={active} data-testid={`workspace-tab:${workspace.id}`} title={workspace.name}
+          <div key={workspace.id} role="tab" aria-selected={active} data-testid={`workspace-tab:${workspace.id}`} title={workspace.name} className="av-hover-control"
             onClick={() => spaces.activate(space.id, workspace.id)}
             onContextMenu={event => { event.preventDefault(); onManage({ initialId: workspace.id }) }}
             style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 72, maxWidth: 160, padding: '0 4px 0 10px', cursor: 'pointer', borderRight: '1px solid var(--border)',
               background: active ? 'var(--surface-3)' : 'transparent', color: active ? 'var(--cyan)' : 'var(--text-3)', boxShadow: active ? 'inset 0 -2px 0 var(--cyan)' : undefined }}>
             {badge ? <span data-workspace-badge={badge} style={{ color: badgeColor(badge), fontSize: 10 }}>{badge}</span> : null}
             <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{workspace.name}</span>
-            <button type="button" aria-label={`Close workspace ${workspace.name}`} data-testid={`workspace-close:${workspace.id}`} style={{ ...iconButton, width: 16, height: 16, fontSize: 13 }}
+            <button type="button" aria-label={`Close workspace ${workspace.name}`} data-testid={`workspace-close:${workspace.id}`} className="av-hover-control av-ghost" style={{ ...iconButton, width: 16, height: 16, fontSize: 13 }}
               onClick={event => { event.stopPropagation(); onManage({ closeId: workspace.id }) }}>×</button>
           </div>
         )
       })}
-      <button type="button" aria-label="New workspace" title="New workspace" data-testid="workspace-add" style={{ ...iconButton, width: 26, height: 'auto' }} onClick={() => { void spaces.addWorkspace(space.id).catch(() => {}) }}><Plus size={13} /></button>
-      <button type="button" data-testid="workspace-menu" onClick={() => onManage({})} style={{ ...iconButton, width: 'auto', height: 'auto', padding: '0 10px', gap: 4, fontFamily: MONO, fontSize: 12 }}><LayoutGrid size={12} /> menu</button>
+      <button type="button" aria-label="New workspace" title="New workspace" data-testid="workspace-add" className="av-hover-control" style={{ ...iconButton, width: 26, height: 'auto' }} onClick={() => { void spaces.addWorkspace(space.id).catch(() => {}) }}><Plus size={13} /></button>
+      <button type="button" data-testid="workspace-menu" className="av-hover-control" onClick={() => onManage({})} style={{ ...iconButton, width: 'auto', height: 'auto', padding: '0 10px', gap: 4, fontFamily: MONO, fontSize: 12 }}><LayoutGrid size={12} /> menu</button>
     </div>
   )
 }

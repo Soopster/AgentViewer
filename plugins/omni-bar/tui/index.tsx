@@ -45,7 +45,7 @@ export function OmniBar({ services, theme, width }: TuiPluginWidgetProps) {
   const caps = iconSetSegmentCaps(overview.terminalIconSet)
   const powerline = caps !== null
   const segments = overviewSegments(overview.snapshot, gitState?.cwd === cwd ? gitState.summary : null, width, now, overview.commands?.ids, layout,
-    id => tuiIcon(overview.terminalIconSet, id === 'search-box' || id === 'history' ? 'index-search' : id, omniGlyph(id)), nav)
+    id => tuiIcon(overview.terminalIconSet, id === 'search-box' || id === 'history' ? 'index-search' : id === 'spaces' ? 'layout' : id, omniGlyph(id)), nav)
   // Keep attention and command access intact; the repository/activity share the rest.
   // Attention, commands and the shortcuts keep their own width; the repository and activity share the rest.
   const flexible = (segment: { action: string }) => segment.action === 'repository' || segment.action === 'session' || segment.action === 'search'

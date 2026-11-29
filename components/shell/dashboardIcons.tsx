@@ -4,10 +4,11 @@
 // manifest stays metadata-only, so it names an icon rather than importing one;
 // an unknown name falls back to the dashboard's glyph.
 import type { ReactNode } from 'react'
-import { LayoutDashboard, UsersRound } from 'lucide-react'
+import { LayoutDashboard, Mail, UsersRound } from 'lucide-react'
 
 const ICONS: Record<string, (size: number) => ReactNode> = {
   'layout-dashboard': size => <LayoutDashboard size={size} strokeWidth={2.2} aria-hidden="true" />,
+  mail: size => <Mail size={size} strokeWidth={2.2} aria-hidden="true" />,
   'users-round': size => <UsersRound size={size} strokeWidth={2.2} aria-hidden="true" />,
 }
 

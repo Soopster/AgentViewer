@@ -4,7 +4,7 @@
 // project and branch, the selected session and what it is doing, shortcuts,
 // who is running and who needs you — from the same model, over the Web's
 // `shell-overview` service. And its actions list, as an overlay.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '@/lib/plugins/types'
 import type { WebPluginView, WebPluginViewProps, WebPluginWidget, WebPluginWidgetProps } from '@/components/shell/pluginTypes'
 import type { GitSummary } from '@/lib/gitProvider'
@@ -14,15 +14,18 @@ import { omniLayoutStore } from './storage'
 import { OmniSearchOverlay, OmniSearchBox } from './search'
 import { useSessionTrail } from '../useSessionTrail'
 
-/** The bar's width in the model's units (characters), from the window. */
-function useColumns(): number {
-  const measure = () => (typeof window === 'undefined' ? 160 : Math.floor(window.innerWidth / 7.5))
-  const [columns, setColumns] = useState(measure)
+/** The model budgets shortcuts against the actual reader width, in characters. */
+function useColumns(bar: RefObject<HTMLElement | null>, visible: boolean): number {
+  const [columns, setColumns] = useState(160)
   useEffect(() => {
-    const onResize = () => setColumns(measure())
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
+    const node = bar.current
+    if (!visible || !node) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setColumns(Math.floor(entry.contentRect.width / 7.5))
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [bar, visible])
   return columns
 }
 
@@ -31,7 +34,8 @@ function OmniBar({ services }: WebPluginWidgetProps) {
   const layout = useOmniLayout(omniLayoutStore)
   const cwd = overview?.snapshot.cwd ?? ''
   const readGit = overview?.readGit
-  const columns = useColumns()
+  const bar = useRef<HTMLElement>(null)
+  const columns = useColumns(bar, Boolean(overview))
   const [git, setGit] = useState<{ cwd: string; summary: GitSummary | null } | null>(null)
   useEffect(() => {
     if (!cwd || !readGit) return undefined
@@ -60,17 +64,18 @@ function OmniBar({ services }: WebPluginWidgetProps) {
   if (!overview) return null
   const segments = overviewSegments(overview.snapshot, git?.cwd === cwd ? git.summary : null, columns, now, overview.commands?.ids, layout, omniGlyph, history)
   return (
-    <nav id="omni-bar" aria-label="Omni bar" title="Right-click to customize"
+    <nav ref={bar} id="omni-bar" aria-label="Omni bar" title="Right-click to customize"
       onContextMenu={event => { event.preventDefault(); if (overview.commands?.ids.includes('omni-bar-settings')) overview.commands.run('omni-bar-settings') }} style={{ display: 'flex', alignItems: 'center', gap: 2, height: 28, padding: '0 8px', background: 'var(--surface-2)', borderBottom: '1px solid var(--border)', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden' }}>
       {segments.map(segment => {
-        if (segment.action === 'search') return <OmniSearchBox key="search" overview={overview} text={segment.text} />
+        if (segment.action === 'search') return <OmniSearchBox key="search" overview={overview} />
         const context = segment.action === 'repository' || segment.action === 'session'
         const tone = segment.action === 'attention' && overview.snapshot.attentionCount ? 'var(--amber, #d29922)' : segment.action === 'commands' ? 'var(--cyan, #39c5cf)' : context ? 'var(--text)' : 'var(--text-2)'
         return (
           <button key={segment.action} type="button" data-omni-segment={segment.action} disabled={segment.disabled}
-            aria-label={segment.action === 'back' ? 'Back to the previous session' : segment.action === 'forward' ? 'Forward to the next session' : undefined} onClick={() => runOmniAction(overview, segment.action)}
+            aria-label={segment.action === 'back' ? 'Back to the previous session' : segment.action === 'forward' ? 'Forward to the next session' : segment.action === 'spaces' ? 'Open Spaces and workspaces' : undefined} onClick={() => runOmniAction(overview, segment.action)}
+            title={segment.action === 'spaces' ? [overview.snapshot.spaces?.name, overview.snapshot.spaces?.workspace].filter(Boolean).join(' / ') || 'Spaces and workspaces' : context ? segment.text : undefined}
             className="av-hover-control"
-            style={{ flex: context ? '1 1 0' : '0 0 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left', border: 'none', background: 'transparent', color: tone, padding: '3px 8px', borderRadius: 4, cursor: segment.disabled ? 'default' : 'pointer', opacity: segment.disabled ? 0.4 : 1, fontSize: 12 }}>
+            style={{ flex: context ? '1 1 0' : '0 0 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left', border: 'none', background: 'transparent', color: tone, padding: '3px 8px', borderRadius: 4, opacity: segment.disabled ? 0.4 : 1, fontSize: 12 }}>
             {segment.text}
           </button>
         )

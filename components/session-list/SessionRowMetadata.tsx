@@ -109,7 +109,6 @@ export function SessionRowMetadata({ session, selected, hovered, editor }: {
                   borderRadius: 3,
                   border: '1px solid rgba(139,128,240,0.22)',
                   letterSpacing: '0.03em',
-                  cursor: 'text',
                 }}
               >
                 #{tag}
@@ -126,7 +125,6 @@ export function SessionRowMetadata({ session, selected, hovered, editor }: {
               fontSize: 11,
               color: 'var(--text-3)',
               padding: '1px 0',
-              cursor: 'text',
             }}
           >
             + tags

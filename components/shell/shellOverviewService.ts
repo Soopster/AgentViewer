@@ -9,10 +9,15 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { modAppStore } from '../../lib/plugins/modApp'
 import type { PluginSessionRef } from '../../lib/plugins/bookmarks'
 import type { GitSummary } from '../../lib/gitProvider'
-import type { PluginShellOverview, ShellOverviewAction, ShellOverviewSession } from '../../lib/plugins/shellOverview'
+import type { PluginShellOverview, ShellOverviewAction, ShellOverviewSession, ShellOverviewSnapshot } from '../../lib/plugins/shellOverview'
 
-/** What only the page can do: open its palette and start a session. */
-export type WebShellActions = { readonly openPalette: () => void; readonly newSession: () => void }
+/** Page-owned navigation and workspace context. */
+export type WebShellActions = {
+  readonly openPalette: () => void
+  readonly newSession: () => void
+  readonly openSpaces?: () => void
+  readonly spaces?: ShellOverviewSnapshot['spaces']
+}
 
 export async function readGit(cwd: string): Promise<GitSummary | null> {
   const response = await fetch(`/api/git?${new URLSearchParams({ cwd, action: 'summary' })}`)
@@ -28,6 +33,7 @@ export function useWebShellOverview(actions: WebShellActions): PluginShellOvervi
     const current = modAppStore.getSnapshot()
     if (action === 'commands') actions.openPalette()
     else if (action === 'new-session') actions.newSession()
+    else if (action === 'spaces') actions.openSpaces?.()
     else if (action === 'repository') host?.runCommand('git')
     else if (action === 'session' || action === 'attention') {
       const target = action === 'attention'
@@ -58,6 +64,7 @@ export function useWebShellOverview(actions: WebShellActions): PluginShellOvervi
         startedAt: selected?.activity === 'running' ? selected.startedAt ?? null : null,
         runningCount: app.sessions.filter(session => session.activity === 'running').length,
         attentionCount: app.sessions.filter(session => session.activity === 'needs-input').length,
+        spaces: actions.spaces,
       },
       readGit,
       run,
@@ -66,5 +73,5 @@ export function useWebShellOverview(actions: WebShellActions): PluginShellOvervi
       openSession,
       commands: { ids: available, run: (id: string) => { modAppStore.host()?.runCommand(id) } },
     }
-  }, [app, run, openSession])
+  }, [app, run, openSession, actions.spaces])
 }

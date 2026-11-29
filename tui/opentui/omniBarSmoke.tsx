@@ -38,7 +38,7 @@ function Harness() {
   update = (cwd, width, visible = true, iconSet = 'standard') => setState({ cwd, width, visible, iconSet })
   const overview: PluginShellOverview = {
     terminalIconSet: state.iconSet,
-    snapshot: { cwd: state.cwd, sessionKey: 'codex:instance:session', sessionTitle: 'Test', provider: 'codex', activity: 'Editing reader', running: true, startedAt: Date.now() - 124_000, runningCount: 3, attentionCount: 1 },
+    snapshot: { cwd: state.cwd, sessionKey: 'codex:instance:session', sessionTitle: 'Test', provider: 'codex', activity: 'Editing reader', running: true, startedAt: Date.now() - 124_000, runningCount: 3, attentionCount: 1, spaces: { name: 'Client project', workspace: 'Review' } },
     readGit, run: action => actions.push(action),
     commands: { ids: ['files', 'processes', 'index-search', 'editor', 'github', 'analytics', 'omni-bar-settings'], run: id => commands.push(id) },
   }
@@ -65,6 +65,7 @@ try {
   await settle()
   assert(!screen().includes('stale-branch'), 'a late result from the previous repository replaced the current context')
   assert(!screen().includes('Editor'), 'an opt-in shortcut was shown by default')
+  assert(!setup.renderer.root.findDescendantById('omni-bar:spaces'), 'Spaces was shown before enabling it')
   await act(async () => { omniLayoutStore.set(DEFAULT_OMNI_LAYOUT.map(item => ['editor', 'github', 'analytics', 'pull-requests', 'checkpoints'].includes(item.id) ? { ...item, enabled: true } : item)) })
   await act(async () => { update('/new-project', 220) })
   await settle()
@@ -95,8 +96,15 @@ try {
   const newSession = setup.renderer.root.findDescendantById('omni-bar:new-session')!
   await act(async () => { await setup.mockMouse.click(newSession.x + 1, newSession.y) })
   assert.equal(actions.at(-1), 'new-session')
+  await act(async () => { omniLayoutStore.set(omniLayoutStore.get().map(item => item.id === 'spaces' ? { ...item, enabled: true } : item)) })
+  await settle()
+  assert(screen().includes('Client project / Review'), 'the Spaces item should name the active workspace')
+  const spaceItem = setup.renderer.root.findDescendantById('omni-bar:spaces')!
+  await act(async () => { await setup.mockMouse.click(spaceItem.x + 1, spaceItem.y) })
+  assert.equal(actions.at(-1), 'spaces')
+  await act(async () => { omniLayoutStore.set(omniLayoutStore.get().map(item => item.id === 'spaces' ? { ...item, enabled: false } : item)) })
   const snapshot = { cwd: '/repo', sessionKey: null, sessionTitle: null, activity: 'Idle', running: false, startedAt: null, runningCount: 0, attentionCount: 0 }
-  assert(!availableActions({ snapshot, readGit, run: () => {} }).some(action => ['files', 'processes', 'index-search', 'editor', 'github', 'session'].includes(action.id)), 'unavailable actions were offered')
+  assert(!availableActions({ snapshot, readGit, run: () => {} }).some(action => ['files', 'processes', 'index-search', 'editor', 'github', 'session', 'spaces'].includes(action.id)), 'unavailable actions were offered')
   const clean = overviewSegments(snapshot, { branch: 'main', modified: 0, untracked: 0, stashes: 2 }, 220, Date.now())
   assert(clean[0]!.text.includes('clean · 2 stashed'))
   assert(!overviewSegments(snapshot, null, 220, 0).some(segment => segment.action === 'attention'), 'zero counters still asked for attention')
@@ -158,7 +166,8 @@ try {
   await act(async () => { menuKey?.({ name: 'return', sequence: '', ctrl: false, shift: false }) })
   assert.equal(commands.at(-1), 'files', 'keyboard action did not dispatch the selected plugin command')
   // Layout: normalise, reorder, disable; the bar follows, and Commands stays last.
-  const reordered = moveLayoutItem(toggleLayoutItem(DEFAULT_OMNI_LAYOUT, DEFAULT_OMNI_LAYOUT.findIndex(item => item.id === 'files')), 4, -4)
+  const newIndex = DEFAULT_OMNI_LAYOUT.findIndex(item => item.id === 'new-session')
+  const reordered = moveLayoutItem(toggleLayoutItem(DEFAULT_OMNI_LAYOUT, DEFAULT_OMNI_LAYOUT.findIndex(item => item.id === 'files')), newIndex, -newIndex)
   assert.equal(reordered[0]!.id, 'new-session')
   const ids = (layout: typeof reordered) => overviewSegments({ ...snapshot, runningCount: 1 }, null, 220, 0, ['files', 'editor'], layout).map(segment => segment.action)
   assert.deepEqual(ids(reordered), ['new-session', 'repository', 'session', 'attention', 'commands'], 'disabled or reordered items did not follow the layout')

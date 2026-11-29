@@ -8,6 +8,7 @@ import { parseStoredSessionTags } from './sessionTags'
 
 /** The rail's activity filter: one kind of session, or every one (null). */
 export type SidebarActivity = 'open' | 'running' | 'attention' | 'pinned' | 'settled' | null
+export type RailSection = 'sessions' | 'search' | 'open' | 'active' | 'spaces' | 'coordinator'
 export const SIDEBAR_ACTIVITY_OPTIONS: ReadonlyArray<readonly [Exclude<SidebarActivity, null> | 'all', string]> = [
   ['all', 'All sessions'], ['open', 'Open transcripts'], ['running', 'Running'], ['attention', 'Needs input'], ['pinned', 'Pinned'], ['settled', 'Settled'],
 ]

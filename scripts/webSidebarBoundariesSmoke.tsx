@@ -3,9 +3,12 @@ import { createHash } from 'node:crypto'
 import { renderToStaticMarkup } from 'react-dom/server'
 import SessionList from '../components/SessionList'
 import { SidebarProvider } from '../components/ui/sidebar'
-import type { Session } from '../lib/types'
+import type { Session, SubagentSummary } from '../lib/types'
 import { bestScore, highlightedSnippetParts, highlightTermsForQuery, sessionTabKey } from '../components/command-palette/searchModel'
 import { sessionAttentionPresentation } from '../components/session-list/presentation'
+import { SidebarRowsContext } from '../components/session-list/contexts'
+import { SessionRowGroup } from '../components/session-list/SessionRowGroup'
+import { groupByProject, indexSession } from '../lib/sessionListModel'
 
 const sessions: Session[] = [
   { sessionId: 'shared', provider: 'claude', summary: 'Review sidebar', firstPrompt: 'Separate filtering from presentation', cwd: '/src/alpha', tag: 'review, work', lastModified: Date.parse('2026-10-29T00:00:00Z') },
@@ -35,7 +38,8 @@ assert.ok(html[0]!.includes('Review sidebar'))
 assert.ok(html[4]!.includes('Expand sidebar'))
 const digest = createHash('sha256').update(JSON.stringify(html)).digest('hex')
 assert.ok(html[0]!.includes('aria-label="Open cross-session messaging"'))
-assert.ok(html[0]!.includes('✉'))
+assert.match(html[0]!, /aria-label="Open cross-session messaging"[^>]*><svg[^>]*width="15"[^>]*height="15"[^>]*lucide-mail/,
+  'the messaging launcher matches the adjacent shortcut icons')
 // The run dashboard and Agent Operations launchers are plugin dashboards too, in metadata order.
 const launchers = [...html[0]!.matchAll(/aria-label="(Open (?:run dashboard|Agent Operations dashboard|cross-session messaging))"/g)].map(match => match[1])
 assert.deepEqual(launchers, ['Open run dashboard', 'Open Agent Operations dashboard', 'Open cross-session messaging'])
@@ -43,7 +47,23 @@ assert.ok(html[4]!.includes('aria-label="Open run dashboard"') && html[4]!.inclu
 for (const label of ['Search sessions', 'Provider', 'Show sessions', 'Sort sessions', 'Session scope']) {
   assert.ok(html[0]!.includes(`aria-label="${label}"`), `missing sidebar control ${label}`)
 }
-assert.equal(digest, '3c105f2048ce5df303d2361b785b8e775b0fa018fe4cd59e7308df716a3ae310')
+assert.equal(digest, '59e49f7ed94c813ee5e235df77bc01a4b29d78055533baa98fbd1083a21e56b5')
+const explorerRow = (session: Session, knownChildren: Session[] = [], subagentSummaries?: ReadonlyMap<string, SubagentSummary[]>) => renderToStaticMarkup(
+  <SidebarRowsContext.Provider value={{ compact: true, explorer: true, subagentSummaries, openKeys: new Set(), openMenu: noop, renameKey: null, clearRename: noop }}>
+    <SessionRowGroup session={session} selected={false} selectedId={null} hydrated={false}
+      knownChildren={knownChildren} onSelect={noop} onRename={noop} onTag={noop} />
+  </SidebarRowsContext.Provider>,
+)
+const summary: SubagentSummary = { agentId: 'agent', provider: 'claude', messageCount: 1, usage: { inputTokens: 1, outputTokens: 0, cacheReadTokens: 0 } }
+assert.match(explorerRow(sessions[0]!, [], new Map([['claude:shared', [summary]]])),
+  /data-session-key="claude:shared"[^>]*><div[^>]*><span[^>]*><button[^>]*aria-label="Expand subagents"/,
+  'Explorer places the disclosure inside the row with confirmed Claude subagents')
+assert.doesNotMatch(explorerRow(sessions[0]!), /aria-label="Expand subagents"/, 'Claude alone does not imply subagents')
+assert.doesNotMatch(explorerRow(sessions[1]!), /aria-label="Expand subagents"/, 'a session without subagents keeps an empty gutter')
+const child: Session = { sessionId: 'child', provider: 'codex', providerInstanceId: 'codex-work', parentSessionId: 'shared' }
+const { childrenByParentId } = groupByProject([...sessions, child].map(indexSession))
+assert.deepEqual([...childrenByParentId], [['codex@codex-work:shared', [child]]], 'a child belongs to its qualified parent only')
+assert.match(explorerRow(sessions[1]!, [child]), /aria-label="Expand subagents"/, 'a catalog child also enables the disclosure')
 assert.equal(sessionTabKey(sessions[1]!), 'codex-work:shared')
 assert.notEqual(sessionTabKey(sessions[0]!), sessionTabKey(sessions[1]!))
 assert.ok(bestScore(['alpha'], 'alpha') > bestScore(['alpha task'], 'alpha'))

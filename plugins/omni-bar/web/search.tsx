@@ -4,6 +4,7 @@
 // The palette's "Search sessions by title" opens the same field as an overlay.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { Search } from 'lucide-react'
 import type { PluginShellOverview, ShellOverviewSession } from '@/lib/plugins/shellOverview'
 import type { WebPluginViewProps } from '@/components/shell/pluginTypes'
 import { searchSessions, sessionTrail } from '../navigation'
@@ -59,14 +60,15 @@ function SearchField({ overview, onDone }: FieldProps) {
   )
 }
 
-export function OmniSearchBox({ overview, text }: { overview: PluginShellOverview; text: string }) {
+export function OmniSearchBox({ overview }: { overview: PluginShellOverview }) {
   const [editing, setEditing] = useState(false)
   return (
-    <div data-omni-segment="search" style={{ flex: '2 1 0', minWidth: 160 }}>
+    <div data-omni-segment="search" style={{ flex: '1 1 220px', minWidth: 120, maxWidth: 420 }}>
       {editing ? <SearchField overview={overview} onDone={() => setEditing(false)} /> : (
-        <button type="button" title="Search sessions" onClick={() => setEditing(true)}
-          style={{ display: 'block', width: '100%', height: 22, overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left', padding: '0 8px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text-2)', cursor: 'text', fontSize: 12 }}>
-          {text}
+        <button type="button" title="Search sessions" onClick={() => setEditing(true)} className="av-hover-control"
+          style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', height: 22, textAlign: 'left', padding: '0 8px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text-2)', fontSize: 12 }}>
+          <Search size={12} aria-hidden="true" />
+          Search sessions
         </button>
       )}
     </div>

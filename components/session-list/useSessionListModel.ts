@@ -23,7 +23,7 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
   return debounced
 }
 
-export function useSessionListModel(sessions: Session[], selectedKey?: string | null, keyOf?: (session: Session) => string, openSessions: readonly Session[] = []) {
+export function useSessionListModel(sessions: Session[], selectedKey?: string | null, keyOf?: (session: Session) => string, openSessions: readonly Session[] = [], { explorer = false, searchEnabled = true } = {}) {
   const [searchText, setSearchText] = useState('')
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [sortMode, setSortMode] = useState<'project' | 'time'>('project')
@@ -84,7 +84,7 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
   const inboxVersion = useSessionInboxVersion()
   const debouncedSearchText = useDebouncedValue(searchText, 120)
   const deferredSearchText = useDeferredValue(debouncedSearchText)
-  const normalizedSearch = deferredSearchText.trim().toLowerCase()
+  const normalizedSearch = searchEnabled ? deferredSearchText.trim().toLowerCase() : ''
   const indexSessions = useMemo(() => createSessionListIndexer(), [])
   // The rail's resting filters, as the TUI applies them: a search shows
   // everything (scratch and settled included); the selected and live sessions
@@ -127,9 +127,10 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
     () => new Set(filteredSessions.map((entry) => entry.session.provider ?? 'claude')).size > 1,
     [filteredSessions],
   )
+  const effectiveSort = explorer ? 'project' : sortMode
   const timeEntries = useMemo(
-    () => sortMode === 'time' ? buildSessionTimeEntries(rest) : [],
-    [rest, sortMode],
+    () => effectiveSort === 'time' ? buildSessionTimeEntries(rest) : [],
+    [rest, effectiveSort],
   )
   const tagCounts = useMemo(() => {
     const map = new Map<string, number>()
@@ -152,7 +153,7 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
   }, [activeTag, tagCounts])
 
   return {
-    searchText, setSearchText, activeTag, setActiveTag, sortMode, setSortMode: setSort, filteredSessions, groups, childrenByParentId,
+    searchText, setSearchText, activeTag, setActiveTag, sortMode: effectiveSort, setSortMode: setSort, filteredSessions, groups, childrenByParentId,
     showProviderPerRow, timeEntries, popularTags, hideScratch, setHideScratch, showSettled, setShowSettled, activity, setActivity,
     liveStates, liftedGroups, hiddenScratch: restingFilter.hiddenScratch, hiddenSettled: restingFilter.hiddenSettled,
   }

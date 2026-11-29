@@ -44,7 +44,7 @@ for (const { style, hover, closeEnabled } of segmentCases) {
     <text>Transcript border</text>
     <SessionTabConnection tabs={tabs} readWindow={() => null} ownerKey={null} enabled tabStyle={style} hover={hover}
       foreground="#00aaff" background="#101010" inactiveForeground="#555555" inactiveBackground="#101010"
-      hoverForeground="#eeeeee" hoverBackground="#414141" bubbleHoverBackground="#303a45"
+      hoverForeground="#eeeeee" hoverBackground="#414141" alternateHoverBackground="#303a45"
       bubbleClose={closeEnabled ? { icon: '×', hoverColor: '#ff4444' } : undefined}
       inactiveLabel="#888888" segmentBackground="#222222" windowsInactiveBackground="#161616"
       pillForeground="#ffffff" pillBackground="#234567" />
@@ -83,10 +83,20 @@ for (const { style, hover, closeEnabled } of segmentCases) {
     await setup.flush()
     const hoverFill = hover === 'tint' || hover === 'pill' || hover === 'raise'
     const restingFill = caps.joined ? '#161616' : '#222222'
-    assert.deepEqual(at(11).bg, parseColor(hoverFill ? (bubbles ? '#303a45' : '#414141') : restingFill))
+    assert.deepEqual(at(11).bg, parseColor(hoverFill ? (caps.joined ? '#303a45' : '#414141') : restingFill))
+    assert.equal(rows()[y][10], caps.joined ? ' ' : leading)
+    if (bubbles) {
+      assert.ok(rows()[y].trimEnd().endsWith(`${trailing}›`), 'hover keeps the trailing cap beside the scroll arrow')
+      assert.deepEqual(at(10).fg, at(11).bg, 'the leading cap matches the hover fill')
+      assert.deepEqual(at(18).fg, at(11).bg, 'the trailing cap matches the hover fill')
+      assert.deepEqual(at(10).bg, parseColor('#101010'), 'the strip shows through the rounded cap')
+    }
+    if (hover === 'tint' && caps.joined) {
+      assert.deepEqual(at(9).bg, parseColor('#303a45'), 'the divider matches the hovered segment')
+      assert.deepEqual(at(1).bg, parseColor('#234567'), 'the selected tab keeps its fill')
+    }
     assert.deepEqual(at(11).fg, parseColor(hover === 'none' ? '#888888' : '#eeeeee'))
     assert.equal(at(11).attributes & TextAttributes.BOLD, hover === 'text' ? TextAttributes.BOLD : 0)
-    if (hover === 'pill') assert.equal(at(10).text, '▐', 'pill hover uses half-block caps')
     if (hover === 'raise') assert.ok(rows()[y - 1].includes('╭───────╮'), 'raise draws an outline above the bubble')
     if (bubbles && closeEnabled) {
       assert.ok(at(17).text.endsWith('×'), 'the close glyph fits after a wide title')
@@ -270,7 +280,8 @@ for (const tabStyle of ['underline', 'pills', 'boxed', 'minimal', 'windows'] as 
     <box height={2} paddingTop={1} paddingRight={1} backgroundColor="#101010">
       <tab-select ref={tabs} options={options} width={76} height={1} tabWidth={24}
         backgroundColor="#101010" focusedBackgroundColor="#101010" textColor="#aaaaaa"
-        selectedBackgroundColor="#101010" selectedTextColor="#00aaff" showDescription={false} showUnderline={false} />
+        selectedBackgroundColor="#101010" selectedTextColor="#00aaff" showDescription={false} showUnderline={false}
+        onMouseMove={event => noteTabStripHover(tabs.current, event.x)} />
     </box>
     <box ref={frame} width={100} height={4} border borderStyle="rounded" borderColor="#00aaff" backgroundColor="#202020" />
     <SessionTabConnection tabs={tabs} readWindow={() => frame.current} ownerKey="tab:1" enabled
@@ -317,6 +328,11 @@ for (const tabStyle of ['underline', 'pills', 'boxed', 'minimal', 'windows'] as 
       assert.deepEqual(fgAt(1, 1), parseColor('#aaaaaa'), 'inactive labels keep the strip\'s text colour, not the border\'s')
       assert.equal(rows[0].slice(0, 24).trim() + rows[0].slice(48).trim(), '', 'only the active tab is outlined')
       assert.equal(rows[1][23] + rows[1][48], '  ', 'no separators')
+      await act(async () => { await setup.mockMouse.moveTo(2, 1) })
+      await setup.flush()
+      assert.equal(setup.captureCharFrame().split('\n')[1][23], ' ', 'Windows tint preserves the gap')
+      const hovered = setup.captureSpans().lines[1].spans.find(span => span.text.includes('Alpha'))
+      assert.deepEqual(hovered?.bg, parseColor('#181818'), 'Windows tint highlights only the hovered block')
     } else {
       assert.equal(rows[0].trim(), '', 'minimal draws no outline')
       assert.ok(!rows[2].slice(24, 48).includes('━') && !rows[1].includes('▐'), 'minimal draws no marks')
@@ -353,7 +369,9 @@ for (const tabStyle of ['underline', 'pills', 'boxed', 'minimal', 'windows'] as 
   }
 }
 // Hover styles and provider initials, hovering the last tab with the first selected.
-for (const hover of ['raise', 'underline', 'pill', 'text', 'accent', 'none'] as const) {
+const connectedHoverCases = (['chrome', 'windows'] as const).flatMap(tabStyle =>
+  (['raise', 'underline', 'pill', 'text', 'accent', 'none'] as const).map(hover => ({ tabStyle, hover })))
+for (const { tabStyle, hover } of connectedHoverCases) {
   const tabs = createRef<TabSelectRenderable>()
   const frame = createRef<BoxRenderable>()
   const options = ['C Alpha', 'X Bravo', 'O Charlie'].map((label, index) => ({ name: tabStripName(label, 24, '', index === 0), value: `tab:${index}`, description: '' }))
@@ -367,7 +385,8 @@ for (const hover of ['raise', 'underline', 'pill', 'text', 'accent', 'none'] as 
     <box ref={frame} width={100} height={4} border borderStyle="rounded" borderColor="#00aaff" backgroundColor="#202020" />
     <SessionTabConnection tabs={tabs} readWindow={() => frame.current} ownerKey="tab:0" enabled
       foreground="#00aaff" background="#202020" inactiveForeground="#555555" inactiveBackground="#101010"
-      hoverForeground="#eeeeee" hoverBackground="#181818" hover={hover}
+      hoverForeground="#eeeeee" hoverBackground="#181818" hover={hover} tabStyle={tabStyle}
+      windowsBackground="#202020" windowsInactiveBackground="#151515" pillForeground="#00aaff"
       initialColors={new Map([['tab:1', '#ff8800'], ['tab:2', '#00ff88']])} />
   </box>, { width: 100, height: 6 })
   try {
@@ -377,6 +396,7 @@ for (const hover of ['raise', 'underline', 'pill', 'text', 'accent', 'none'] as 
     const rows = setup.captureCharFrame().split('\n')
     const spans = setup.captureSpans()
     const at = (x: number, y: number) => { let column = 0; for (const span of spans.lines[y].spans) { if (x < column + span.width) return span; column += span.width } throw new Error(`Missing cell ${x},${y}`) }
+    const restingFill = tabStyle === 'windows' ? '#151515' : '#101010'
     if (hover === 'raise') {
       assert.equal(rows[0].slice(48, 72), `╭${'─'.repeat(22)}╮`, 'raise outlines the hovered tab')
       assert.deepEqual(at(48, 0).fg, parseColor('#555555'), 'in the muted colour')
@@ -384,15 +404,16 @@ for (const hover of ['raise', 'underline', 'pill', 'text', 'accent', 'none'] as 
     } else if (hover === 'underline') {
       assert.equal(rows[2].slice(48, 72), '━'.repeat(24), 'underline rules the border under the hovered tab')
       assert.equal(rows[0].slice(48, 72).trim(), '', 'and raises nothing')
+      assert.deepEqual(at(50, 1).bg, parseColor(restingFill), 'underlining retains the label fill')
     } else if (hover === 'pill') {
       assert.equal(rows[1][48] + rows[1][71], '▐▌', 'the pill has rounded ends')
       assert.deepEqual(at(48, 1).bg, parseColor('#101010'), 'its caps sit on the strip colour')
       assert.deepEqual(at(50, 1).bg, parseColor('#181818'))
     } else if (hover === 'text' || hover === 'accent') {
-      assert.deepEqual(at(50, 1).bg, parseColor('#101010'), 'a label hover adds no fill')
+      assert.deepEqual(at(50, 1).bg, parseColor(restingFill), 'a label hover retains the resting fill')
       assert.deepEqual(at(52, 1).fg, parseColor(hover === 'accent' ? '#00aaff' : '#eeeeee'), 'the label changes colour')
     } else {
-      assert.deepEqual(at(50, 1).bg, parseColor('#101010'), 'no hover mark at all')
+      assert.deepEqual(at(50, 1).bg, parseColor(restingFill), 'no hover mark at all')
       assert.equal(rows[0].slice(48, 72).trim(), '')
     }
     // Initials: inactive tabs' provider letter in its colour; the active label keeps its own.

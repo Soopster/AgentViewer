@@ -385,7 +385,14 @@ export default function Home() {
   const handleNewSession = useCallback(() => startNewSession(false), [startNewSession])
   const handleNewScratchSession = useCallback(() => startNewSession(true), [startNewSession])
   // The page's own actions, for the Omni bar's `shell-overview` service.
-  const shellActions = useMemo(() => ({ openPalette: openCommandPalette, newSession: () => { void handleNewSession() } }), [openCommandPalette, handleNewSession])
+  const activeSpaceName = spaces.activeSpace?.name
+  const activeWorkspaceName = spaces.workspacesEnabled ? spaces.activeWorkspace?.name : undefined
+  const shellActions = useMemo(() => ({
+    openPalette: openCommandPalette,
+    newSession: () => { void handleNewSession() },
+    openSpaces: () => openSpacesManager({}),
+    spaces: spaces.loaded ? { name: activeSpaceName, workspace: activeWorkspaceName } : undefined,
+  }), [openCommandPalette, handleNewSession, openSpacesManager, spaces.loaded, activeSpaceName, activeWorkspaceName])
 
   const handleChangeProvider = useCallback(async (
     nextProvider: ProviderSelection,
@@ -490,7 +497,7 @@ export default function Home() {
             onNewSession={handleNewSession}
             onNewScratchSession={handleNewScratchSession}
             creatingSession={creatingNewSession}
-            spacesSlot={<SidebarSpaces spaces={spaces} badges={workspaceBadgeMarks} onManage={openSpacesManager} />}
+            spacesSlot={spaces.loaded ? <SidebarSpaces spaces={spaces} badges={workspaceBadgeMarks} onManage={openSpacesManager} /> : null}
           />
         </Sidebar>}
         {rightPanel.open && rightPanel.expanded && !isMessageViewMaximized ? null : messagePaneCollapsed && !isMessageViewMaximized ? (

@@ -2,13 +2,16 @@
 
 import type { SessionMetadataCallbacks } from '@/components/session-catalog/actions'
 
-import { memo, useState, useEffect } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { memo, useState, useContext, type MouseEvent } from 'react'
 
 import type { Session, SubagentSummary } from '@/lib/types'
 
 import { sessionTabKey, formatCompactTokens } from './presentation'
 
 import { SessionRow } from './SessionRow'
+import { SidebarRowsContext } from './contexts'
+import { useExpandedClaudeSubagents } from './useSidebarSubagents'
 
 const SubagentSidebarRow = memo(function SubagentSidebarRow({
   summary,
@@ -55,6 +58,28 @@ const SubagentSidebarRow = memo(function SubagentSidebarRow({
   )
 })
 
+function SubagentDisclosure({ explorer, expanded, onToggle }: {
+  explorer: boolean
+  expanded: boolean
+  onToggle: (event: MouseEvent) => void
+}) {
+  const label = expanded ? 'Collapse subagents' : 'Expand subagents'
+  if (explorer) return (
+    <button type="button" aria-label={label} aria-expanded={expanded} title={label} onClick={onToggle}
+      className="av-hover-control grid size-4 place-items-center rounded text-[var(--text-3)]">
+      <ChevronRight size={12} aria-hidden="true" className={expanded ? 'rotate-90' : undefined} />
+    </button>
+  )
+  return (
+    <span onClick={onToggle} title={label} style={{
+      position: 'absolute', left: 8, top: 12, fontSize: 11,
+      color: 'var(--text-3)', cursor: 'pointer', zIndex: 1, padding: 4,
+    }}>
+      {expanded ? '▾' : '▸'}
+    </span>
+  )
+}
+
 export const SessionRowGroup = memo(function SessionRowGroup({
   session,
   selected,
@@ -75,53 +100,21 @@ export const SessionRowGroup = memo(function SessionRowGroup({
   onTag: SessionMetadataCallbacks['onTag']
 }) {
   const [expanded, setExpanded] = useState(false)
-  const [claudeSubagents, setClaudeSubagents] = useState<SubagentSummary[] | null>(null)
-  const [loadingSubagents, setLoadingSubagents] = useState(false)
-  const canHaveClaudeSubagents = !session.provider || session.provider === 'claude'
-  const hasKnownChildren = knownChildren.length > 0
-  const showDisclosure = hasKnownChildren || canHaveClaudeSubagents
-
-  useEffect(() => {
-    if (!expanded || !canHaveClaudeSubagents || claudeSubagents !== null || loadingSubagents) return
-    let cancelled = false
-    setLoadingSubagents(true)
-    fetch(`/api/sessions/${encodeURIComponent(session.sessionId)}/subagents?${new URLSearchParams({ ...(session.provider ? { provider: session.provider } : {}), ...(session.providerInstanceId ? { providerInstanceId: session.providerInstanceId } : {}) })}`)
-      .then((res) => (res.ok ? res.json() : { subagents: [] }))
-      .then((data: { subagents?: SubagentSummary[] }) => {
-        if (!cancelled) setClaudeSubagents(data.subagents ?? [])
-      })
-      .catch(() => {
-        if (!cancelled) setClaudeSubagents([])
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingSubagents(false)
-      })
-    return () => { cancelled = true }
-  }, [expanded, canHaveClaudeSubagents, claudeSubagents, loadingSubagents, session.sessionId, session.provider, session.providerInstanceId])
-
-  const subagentCount = (claudeSubagents?.length ?? 0) + knownChildren.length
+  const { explorer, subagentSummaries } = useContext(SidebarRowsContext)
+  const canHaveClaudeSubagents = (session.provider ?? 'claude') === 'claude'
+  const { subagents: claudeSubagents, loading: loadingSubagents } = useExpandedClaudeSubagents(session, !explorer && expanded && canHaveClaudeSubagents)
+  const summaries = explorer ? subagentSummaries?.get(sessionTabKey(session)) : claudeSubagents
+  const subagentCount = (summaries?.length ?? 0) + knownChildren.length
+  const showDisclosure = subagentCount > 0 || (!explorer && canHaveClaudeSubagents)
+  const disclosure = showDisclosure ? (
+    <SubagentDisclosure explorer={explorer} expanded={expanded}
+      onToggle={(event) => { event.stopPropagation(); setExpanded((value) => !value) }} />
+  ) : null
 
   return (
     <div>
       <div style={{ position: 'relative' }}>
-        {showDisclosure && (
-          <span
-            onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v) }}
-            title={expanded ? 'Collapse subagents' : 'Expand subagents'}
-            style={{
-              position: 'absolute',
-              left: 8,
-              top: 12,
-              fontSize: 11,
-              color: 'var(--text-3)',
-              cursor: 'pointer',
-              zIndex: 1,
-              padding: 4,
-            }}
-          >
-            {expanded ? '▾' : '▸'}
-          </span>
-        )}
+        {!explorer && disclosure}
         <SessionRow
           session={session}
           selected={selected}
@@ -129,11 +122,12 @@ export const SessionRowGroup = memo(function SessionRowGroup({
           onSelect={onSelect}
           onRename={onRename}
           onTag={onTag}
+          disclosure={explorer && disclosure}
         />
       </div>
-      {expanded && (
+      {expanded && showDisclosure && (
         <div>
-          {(hasKnownChildren || subagentCount > 0) && (
+          {subagentCount > 0 && (
             <div
               style={{
                 padding: '4px 16px 4px 32px',
@@ -141,7 +135,7 @@ export const SessionRowGroup = memo(function SessionRowGroup({
                 color: 'var(--text-3)',
               }}
             >
-              Subagents {subagentCount > 0 ? `(${subagentCount})` : ''}
+              Subagents ({subagentCount})
             </div>
           )}
           {knownChildren.map((child) => (
@@ -161,7 +155,7 @@ export const SessionRowGroup = memo(function SessionRowGroup({
               Loading…
             </div>
           )}
-          {claudeSubagents?.map((summary) => (
+          {summaries?.map((summary) => (
             <SubagentSidebarRow key={summary.agentId} summary={summary} session={session} onSelect={onSelect} />
           ))}
         </div>

@@ -2,6 +2,7 @@
 
 import { createContext } from 'react'
 import type { SessionTeamAttention } from './types'
+import type { SubagentSummary } from '@/lib/types'
 
 // The provider label repeats on every row, which is pure noise when the list
 // holds a single provider — the common case. Provided once per list rather than
@@ -17,6 +18,8 @@ export const TeamAttentionContext = createContext<Record<string, SessionTeamAtte
 /** The rail's row behaviour, provided once: compact one-row entries, and the right-click session menu. */
 export type SidebarRowsValue = {
   compact: boolean
+  explorer: boolean
+  subagentSummaries?: ReadonlyMap<string, SubagentSummary[]>
   /** Sessions open in a reader tab, by tab key. */
   openKeys: ReadonlySet<string>
   openMenu: (session: import('@/lib/types').Session, point: { x: number; y: number }) => void
@@ -24,4 +27,4 @@ export type SidebarRowsValue = {
   renameKey: string | null
   clearRename: () => void
 }
-export const SidebarRowsContext = createContext<SidebarRowsValue>({ compact: false, openKeys: new Set(), openMenu: () => {}, renameKey: null, clearRename: () => {} })
+export const SidebarRowsContext = createContext<SidebarRowsValue>({ compact: false, explorer: false, openKeys: new Set(), openMenu: () => {}, renameKey: null, clearRename: () => {} })
