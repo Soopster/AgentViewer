@@ -34,6 +34,7 @@ import { WorkspaceViewContext, useWorkspaceContext } from '../workspaceContext'
 import { workspacePluginState } from '../windowViewState'
 import { tuiPluginViews } from './pluginViews'
 import { PopoverDetachButton } from '../dockedPopover'
+import { dispatchRootKey, KeyDispatchProvider, KeyHints, type SyntheticKey } from '../mouseKeys'
 import { AUTO_DETACH_BUTTON_ID, readOverlayDetachAnchor, type DetachAnchor } from './overlayDetach'
 
 type KeyHandler = TuiPluginKeyHandler
@@ -132,7 +133,7 @@ function DisabledPluginSurface({ surfaceId, theme, onClose, onKeyHandlerReady }:
   return (
     <box id={`plugin-disabled:${surfaceId}`} flexDirection="column" paddingX={1}>
       <text fg={theme.muted}>{surface.title.slice(2)} is turned off.</text>
-      <text fg={theme.dim}>Turn it on from Plugins in the ⌃K palette · <span fg={theme.cyan}>esc</span> close</text>
+      <box flexDirection="row"><text fg={theme.dim} wrapMode="none">{"Turn it on from Plugins in the ⌃K palette · "}</text><KeyHints hint="esc close" theme={theme} /></box>
     </box>
   )
 }
@@ -203,17 +204,21 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
   const retry = useCallback(() => { setFailure(null); setView(null); setAttempt(value => value + 1) }, [])
   const failed = useRef(false)
   useLayoutEffect(() => { failed.current = failure !== null }, [failure])
-  useEffect(() => {
-    onKeyHandlerReady((key) => {
-      if (failed.current) {
-        if (key.name === 'escape' || key.sequence === 'q') onClose()
-        else if (key.sequence === 'r') retry()
-        return true
-      }
-      if (key.name === 'escape' && !viewKeys.current) { onClose(); return true }
-      return viewKeys.current?.(key)
-    })
-  }, [onKeyHandlerReady, onClose, retry])
+  const hostKeys = useCallback((key: Parameters<KeyHandler>[0]) => {
+    if (failed.current) {
+      if (key.name === 'escape' || key.sequence === 'q') onClose()
+      else if (key.sequence === 'r') retry()
+      return true
+    }
+    if (key.name === 'escape' && !viewKeys.current) { onClose(); return true }
+    return viewKeys.current?.(key)
+  }, [onClose, retry])
+  useEffect(() => { onKeyHandlerReady(hostKeys) }, [onKeyHandlerReady, hostKeys])
+  // A click on a hint or tab in this view is that view's keystroke, even in an unfocused window.
+  const dispatchKey = useCallback((key: SyntheticKey) => {
+    // A key the view declines is the host's, as a typed one would be (only a window's reaches the root).
+    if (hostKeys(key as Parameters<KeyHandler>[0]) === false && placement !== 'overlay') dispatchRootKey(key)
+  }, [hostKeys, placement])
   // A failed or unmounted view holds no input.
   const { onCaptureChange } = props
   const setCapture = useCallback((capture: TuiPluginCapture) => { onCaptureChange?.(capture) }, [onCaptureChange])
@@ -268,7 +273,7 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
           backgroundColor={theme.bg}
         >
           <text fg={theme.red} wrapMode="word">{surface.title.slice(2)} stopped: {failure.message}</text>
-          <text fg={theme.muted}><span fg={theme.cyan}>r</span> retry · <span fg={theme.cyan}>esc</span> close</text>
+          <KeyHints hint="r retry · esc close" theme={theme} fg={theme.muted} onKey={dispatchKey} />
         </box>
       </>
     )
@@ -291,11 +296,11 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
         ? (
           // Same origin and layer as before; only here so the view's frame can be measured.
           <box ref={frame as never} id={`plugin-overlay-frame:${surfaceId}`} position="absolute" top={0} left={0} width={width} height={height} zIndex={zIndex}>
-            <PluginErrorBoundary key={attempt} onError={setFailure}><Component {...viewProps} /></PluginErrorBoundary>
+            <KeyDispatchProvider dispatch={dispatchKey}><PluginErrorBoundary key={attempt} onError={setFailure}><Component {...viewProps} /></PluginErrorBoundary></KeyDispatchProvider>
             {detach}
           </box>
         )
-        : <PluginErrorBoundary key={attempt} onError={setFailure}><Component {...viewProps} /></PluginErrorBoundary>}
+        : <KeyDispatchProvider dispatch={dispatchKey}><PluginErrorBoundary key={attempt} onError={setFailure}><Component {...viewProps} /></PluginErrorBoundary></KeyDispatchProvider>}
     </>
   )
 }

@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useState } from 'react'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { secondOpinionGlyph, secondOpinionLabel, latestReviewFor, type SecondOpinionFinding, type SecondOpinionRecord } from '../../../lib/plugins/secondOpinion'
 import { popoverRootProps, PopoverDetachButton, fitText, type TuiPluginView, type TuiPluginViewProps, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
@@ -67,6 +68,7 @@ function useKeys(state: SecondOpinionViewState, pane: Pane, setPane: (pane: Pane
 }
 
 function TurnList({ state, theme, width, rows, focused }: { state: SecondOpinionViewState; theme: TuiThemePalette; width: number; rows: number; focused: boolean }) {
+  const icons = useTuiIcons()
   const turns = state.turns ?? []
   return <scrollbox height={rows} width={width}>
     {!state.turns ? <text fg={theme.muted}>Loading turns…</text> : null}
@@ -76,7 +78,7 @@ function TurnList({ state, theme, width, rows, focused }: { state: SecondOpinion
     {turns.map(turn => {
       const record = latestReviewFor(state.snapshot, turn.sha)
       const selected = turn.sha === state.turn?.sha
-      const status = record ? (record.status === 'running' ? '◌' : record.status === 'done' ? (record.stale ? '◇' : '◆') : '✖') : ' '
+      const status = record ? icons.g(record.status === 'running' ? '◌' : record.status === 'done' ? (record.stale ? '◇' : '◆') : '✖') : ' '
       return <text key={turn.sha} wrapMode="none" onMouseDown={() => state.selectTurn(turn.sha)}
         fg={selected ? (focused ? theme.cyan : theme.text) : theme.text}>
         <span fg={selected ? theme.cyan : theme.dim}>{selected ? '›' : ' '}</span>

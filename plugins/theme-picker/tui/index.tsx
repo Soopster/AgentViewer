@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // TUI entry for the theme picker: loaded the first time the menu opens.
 import { useEffect, useRef, useState } from 'react'
+import { useTuiIcons, selectMouse } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { TuiPluginView, TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
 import {
@@ -11,6 +12,7 @@ import {
 const groupOf = (mode: string): ThemeMenuGroup => (isLightThemeMode(mode) ? 'light' : OMZ_MODES.includes(mode) ? 'omz' : 'dark')
 
 function ThemePicker({ services, height, registerKeys }: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const themes = services.themes!
   const origin = themes.origin
   const [group, setGroup] = useState<ThemeMenuGroup>(() => groupOf(origin ?? themes.mode))
@@ -69,7 +71,7 @@ function ThemePicker({ services, height, registerKeys }: TuiPluginViewProps) {
   const allInGroup = themeGroupModes(group)
   const inGroup = filterThemeModes(allInGroup, query)
   const localIndex = Math.max(inGroup.includes(themes.mode) ? inGroup.indexOf(themes.mode) : 0, 0)
-  const options = inGroup.map((mode) => ({ name: THEME_LABELS[mode] + (mode === origin ? ' ✓' : ''), description: THEME_DESCRIPTIONS[mode], value: mode }))
+  const options = inGroup.map((mode) => ({ name: THEME_LABELS[mode] + (mode === origin ? ` ${icons.g('✓')}` : ''), description: THEME_DESCRIPTIONS[mode], value: mode }))
   return (
     <SectionFrame
       theme={overlayTheme}
@@ -118,6 +120,7 @@ function ThemePicker({ services, height, registerKeys }: TuiPluginViewProps) {
           <text fg={overlayTheme.dim} wrapMode="none">No matching themes</text>
         ) : (
           <select
+            {...selectMouse()}
             style={{ height: menuHeight - 10 }}
             focused={false}
             options={options}
@@ -139,10 +142,10 @@ function ThemePicker({ services, height, registerKeys }: TuiPluginViewProps) {
       </box>
       <box height={1} paddingX={2} flexDirection="row">
         <text fg={overlayTheme.cyan} wrapMode="none">tab </text>
-        <text fg={themes.following ? overlayTheme.text : overlayTheme.muted} wrapMode="none">{themes.following ? '● terminal' : '○ terminal'}</text>
+        <text fg={themes.following ? overlayTheme.text : overlayTheme.muted} wrapMode="none">{themes.following ? `${icons.g('●')} terminal` : `${icons.g('○')} terminal`}</text>
         <box flexDirection="row" onMouseDown={(event) => { if (event.button === 0) { event.stopPropagation(); themes.toggleBorders() } }}>
           <text fg={overlayTheme.cyan} wrapMode="none"> · ⌃B </text>
-          <text fg={themes.showBorders ? overlayTheme.text : overlayTheme.muted} wrapMode="none">{themes.showBorders ? 'borders ✓' : 'borders'}</text>
+          <text fg={themes.showBorders ? overlayTheme.text : overlayTheme.muted} wrapMode="none">{themes.showBorders ? `borders ${icons.g('✓')}` : 'borders'}</text>
         </box>
       </box>
     </SectionFrame>

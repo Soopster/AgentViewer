@@ -3,7 +3,8 @@
 // repository — the prompts, files, commits and pull requests, and what is still
 // waiting on the user. It renders the same markdown it copies, so what is on
 // screen is exactly what lands in a standup or a chat.
-import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
+import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import {
@@ -60,6 +61,7 @@ export function DailySummaryPopover({
   docked = false,
   onDetach,
 }: Props) {
+  const icons = useTuiIcons()
   const [range, setRange] = useState<DailySummaryRange>(initialRange)
   const [summary, setSummary] = useState<DailySummary | null>(null)
   const [loading, setLoading] = useState(true)
@@ -165,7 +167,7 @@ export function DailySummaryPopover({
         <text wrapMode="none">
           {DAILY_SUMMARY_RANGES.map((entry, index) => (
             <span key={entry} fg={entry === range ? accentColor : theme.dim}>
-              {`${index > 0 ? '   ' : ''}${entry === range ? '● ' : '○ '}${RANGE_LABELS[entry]}`}
+              {`${index > 0 ? '   ' : ''}${entry === range ? `${icons.g('●')} ` : `${icons.g('○')} `}${RANGE_LABELS[entry]}`}
             </span>
           ))}
           <span fg={theme.dim}>{loading ? '   reading…' : ''}</span>
@@ -200,7 +202,7 @@ export function DailySummaryPopover({
       </scrollbox>
 
       <box height={footerH} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
-        <text fg={theme.dim} wrapMode="none">{fit(footer, innerW)}</text>
+        <KeyHints hint={footer} theme={theme} width={innerW} />
       </box>
     </box>
   )

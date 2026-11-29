@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiPluginKeyEvent, type TuiThemePalette } from '../../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiPluginKeyEvent, type TuiThemePalette, KeyHints, rowMouse } from '../../../../tui/opentui/shell/sdk'
 import type { TuiTranscriptCard } from '../../../../tui/format'
 import type { PluginSessionInsightsService } from '../../../../lib/plugins/sessionInsights'
 import type { Session } from '../../../../lib/types'
@@ -96,19 +96,19 @@ export function ChangedFilesPopover({ theme, width, height, cards, session, insi
       <text fg={theme.muted} wrapMode="none">
         {clip((loading && !cards) || (indexed === null && !cards) ? 'Reading…' : rows.length === 0 ? 'No files edited in this session' : `${distinct} file${distinct === 1 ? '' : 's'} · +${totalAdded} −${totalRemoved} · ${turns.length} turn${turns.length === 1 ? '' : 's'}`)}
       </text>
-      <box flexDirection="column" height={listRows}>
+      <box flexDirection="column" height={listRows} onMouseScroll={(event: { scroll?: { direction?: string } }) => move(event.scroll?.direction === 'up' ? -1 : 1)}>
         {visible.map((row) => row.kind === 'turn' ? (
           <text key={row.key} fg={theme.cyan} wrapMode="none">
             {clip(`${row.title}  ·  ${row.fileCount} file${row.fileCount === 1 ? '' : 's'}  +${row.added} −${row.removed}`)}
           </text>
         ) : (
-          <text key={row.key} fg={row === selectedRow ? theme.text : theme.muted} bg={row === selectedRow ? theme.surface3 : undefined} wrapMode="none">
+          <text key={row.key} fg={row === selectedRow ? theme.text : theme.muted} bg={row === selectedRow ? theme.surface3 : undefined} wrapMode="none" {...rowMouse({ index: fileIndexes.indexOf(rows.indexOf(row)), selected: row === selectedRow, select: setCursor, activate: () => { if (onOpenFile) { onOpenFile(row.path); onClose() } } })}>
             {clip(`${row === selectedRow ? '▎' : ' '} +${String(row.added).padEnd(4)} ${fromIndex ? kept(row) : `−${String(row.removed).padEnd(4)} `}${relativeTo(cwd, row.path)}`)}
           </text>
         ))}
       </box>
       <box flexGrow={1} />
-      <text fg={theme.dim} wrapMode="none">{clip(`j/k move · g/G ends · enter open in editor · esc close`)}</text>
+      <KeyHints hint={`j/k move · g/G ends · enter open in editor · esc close`} theme={theme} fg={theme.dim} />
     </box>
   )
 }

@@ -1730,6 +1730,15 @@ second renderer; TRANSCRIPT is the opencode-styled sibling and keeps its cursor.
 
 `turnOverviewSmoke.tsx` (logic) and `turnOverviewAppSmoke.tsx` (the strip, clicks, outline keys, divider).
 
+#### Every key hint is a button (load-bearing)
+
+`tui/opentui/mouseKeys.tsx` (exported through `shell/sdk`) makes the TUI mouse-drivable without a second action table: `KeyHints` draws a hint line ("r refresh · esc close") whose keys press themselves, `KeyPrompt` a "y/n" question, `ClickableTabs` a numbered tab strip, `rowMouse`/`wheelKeys` list rows (a click selects, a click on the selected row is ⏎), `menuRowMouse`/`pickByArrows` the ↑/↓ menus (composer /, @, history, stash, rewind; question cards), `selectMouse` OpenTUI's `<select>`, which has no mouse of its own. Status-bar segments carry `press` (`inlineSegmentPressProps`).
+
+- **A click is a keystroke, routed as a typed one is.** Inside a plugin surface the host's `KeyDispatchProvider` sends it to that view's handler (so an unfocused window's hint works; a key a window declines goes on to the root). Anywhere else `dispatchRootKey` runs the root handler and then, unless handled, the focused renderable — which is what makes a clicked "⏎ send" reach the composer's textarea. Registered in `App.tsx`; `mouseDrivenSmoke.tsx` fails without it (verified).
+- **Menus moved by arrows are picked by pressing the arrows**, a frame apart: they read their index from the render, so a burst of presses in one tick all see the old index.
+- **Write a hint so its first word is the key.** `parseKeyHints` splits on ` · ` and double spaces; `j/k`, `1/2/3` and `↑↓` give each alternative its own button, and "Delete it? y yes" keeps the question as text. Capitalised `Delete`/`End`/`Home` are prose, not keys. Don't feed arbitrary text (git output, notices) through `KeyHints`: a leading single letter becomes a button.
+- In a row of `<text>`s OpenTUI drops a text's leading space, so pieces keep their spaces at the end.
+
 #### Clickable transcript targets (load-bearing)
 
 OpenTUI's `renderer.getLinkAt(x, y)` (0.5.11 and 0.6) reads a link id back out of the

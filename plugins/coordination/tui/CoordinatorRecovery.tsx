@@ -6,7 +6,7 @@ import { recoveryOverview, type RecoveryInspection } from '../../../lib/coordina
 import { inspectTuiCoordinatorRecovery } from '../../../lib/tui/service'
 import { runInteractiveCoordinatorAction } from '../../../tui/opentui/shell/sdkCoordination'
 import type { TuiThemePalette } from '../../../tui/theme'
-import { MODAL_CONTENT_Z_INDEX } from '../../../tui/opentui/shell/sdk'
+import { MODAL_CONTENT_Z_INDEX, KeyHints } from '../../../tui/opentui/shell/sdk'
 
 function wrapRecoveryLine(value: string, width: number): string[] {
   const lines: string[] = []
@@ -71,6 +71,6 @@ export function CoordinatorRecovery({ state, sessionId, provider, pendingRequest
   return <box position="absolute" left={2} top={2} width={width - 4} height={height - 4} border borderStyle="single" borderColor={theme.border2} backgroundColor={theme.surface} zIndex={MODAL_CONTENT_Z_INDEX} flexDirection="column" title=" Team recovery ">
     <box height={bodyRows} paddingX={1} flexDirection="column">{lines.slice(top, top + bodyRows).map((line, index) => <text key={top + index} fg={theme.text} wrapMode="none">{line}</text>)}</box>
     <text fg={theme.red} wrapMode="word">{error}</text>
-    <text fg={theme.dim} wrapMode="word">{busy ? 'Checking saved identities…' : confirm ? row.canReconcile ? 'Acknowledge result without a turn? y yes · Esc back' : 'Resume saved task after inspection? y yes · Esc back' : `Tab item ${selected + 1}/${rows.length} · j/k scroll · u check · Enter inspect${row.canResume && !disabled ? ' · r resume' : row.canReconcile && !disabled ? ' · a acknowledge' : ''} · Esc back`}</text>
+    <KeyHints hint={busy ? 'Checking saved identities…' : confirm ? row.canReconcile ? 'Acknowledge result without a turn? y yes · Esc back' : 'Resume saved task after inspection? y yes · Esc back' : `Tab item ${selected + 1}/${rows.length} · j/k scroll · u check · Enter inspect${row.canResume && !disabled ? ' · r resume' : row.canReconcile && !disabled ? ' · a acknowledge' : ''} · Esc back`} theme={theme} fg={theme.dim} wrap />
   </box>
 }

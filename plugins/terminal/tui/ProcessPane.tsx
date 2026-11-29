@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useWindowSnapshot } from '../../../tui/opentui/shell/sdkTerminal'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useWorkspaceContext, useWorkspaceState, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 // The surface panel's Terminal tab: long-running processes (a dev server, a
 // watcher, `docker compose logs -f`) and their output, and interactive shells.
@@ -103,6 +104,7 @@ export function ProcessPane({
   initialSelectedId = null,
   onSelectedChange,
 }: Props) {
+  const icons = useTuiIcons()
   const workspace = useWorkspaceContext()
   const ownerId = workspace?.runtime.workspace.id
   const renderer = useRenderer()
@@ -425,7 +427,7 @@ export function ProcessPane({
             ...shells.map((entry) => {
               // A recognised agent in the tab shows its state: ● working, ▲ needs you, ○ idle.
               const agent = shellAgentStates.get(entry.id)
-              const glyph = agent?.state === 'working' ? '●' : agent?.state === 'blocked' ? '▲' : agent?.state === 'idle' ? '○' : '❯'
+              const glyph = icons.g(agent?.state === 'working' ? '●' : agent?.state === 'blocked' ? '▲' : agent?.state === 'idle' ? '○' : '❯')
               const color = agent?.state === 'working' ? theme.amber : agent?.state === 'blocked' ? theme.red : entry.status === 'running' ? theme.green : entry.status === 'failed' ? theme.red : theme.dim
               return { id: entry.id, glyph, color, name: agent ? `${entry.name} · ${agent.agent}` : entry.name }
             }),

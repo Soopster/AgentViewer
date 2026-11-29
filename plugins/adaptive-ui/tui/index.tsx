@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { BoxRenderable, ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { cardBlockLines } from '../../../lib/plugins/cardBlocks'
@@ -45,6 +46,7 @@ function sampleToneColor(theme: Theme, tone: SampleTone): string { return tone =
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
 
 function AdaptiveUi(props: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const { services, theme, width, height, placement, focused, detach, registerKeys, setCapture, useState: scoped } = props
   const state = useAdaptiveView(services['adaptive-ui']!, services.composer?.insertPrompt)
   const [filter, setFilter] = scoped<AdaptiveFilter>('filter', 'all')
@@ -186,8 +188,8 @@ function AdaptiveUi(props: TuiPluginViewProps) {
       })
       const warnings = coverageWarnings(rule)
       const pastWarnings = state.snapshot?.knowledge.ruleWarnings[rule.id] ?? []
-      if (pastWarnings.length) out.push({ text: 'Check against past sessions', tone: 'warn' }, ...pastWarnings.map(warning => ({ text: `  ⚠ ${warning}`, tone: 'warn' as const })), { text: '' })
-      if (warnings.length) out.push({ text: 'Check against its samples', tone: 'warn' }, ...warnings.map(warning => ({ text: `  ⚠ ${warning}`, tone: 'warn' as const })))
+      if (pastWarnings.length) out.push({ text: 'Check against past sessions', tone: 'warn' }, ...pastWarnings.map(warning => ({ text: `  ${icons.g('⚠')} ${warning}`, tone: 'warn' as const })), { text: '' })
+      if (warnings.length) out.push({ text: 'Check against its samples', tone: 'warn' }, ...warnings.map(warning => ({ text: `  ${icons.g('⚠')} ${warning}`, tone: 'warn' as const })))
       else if (cards.length) out.push({ text: `Reads everything it reads in ${cards.length} sample${cards.length === 1 ? '' : 's'}.`, tone: 'dim' })
       return out
     }
@@ -218,7 +220,7 @@ function AdaptiveUi(props: TuiPluginViewProps) {
   return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={overlay ? ' Adaptive UI ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
     <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>
-      <text fg={theme.cyan} wrapMode="none">{fitText(`Cards for tool calls · ${ruleCount} card${ruleCount === 1 ? '' : 's'} · ${genericCount} drawn generically${counts('suggested') ? ` · ★ ${counts('suggested')}` : ''}`, Math.max(1, inner - 62))}</text>
+      <text fg={theme.cyan} wrapMode="none">{fitText(`Cards for tool calls · ${ruleCount} card${ruleCount === 1 ? '' : 's'} · ${genericCount} drawn generically${counts('suggested') ? ` · ${icons.g('★')} ${counts('suggested')}` : ''}`, Math.max(1, inner - 62))}</text>
       {button(`[u] auto-draft: ${state.snapshot?.settings.autoDraft ? 'on' : 'off'}`, () => void state.setAutoDraft(!state.snapshot?.settings.autoDraft))}
       {button('[l] learn from history', () => void state.learn())}
       {button('[?] help', () => setHelp(true))}
@@ -264,7 +266,7 @@ function AdaptiveUi(props: TuiPluginViewProps) {
               : <text key={index} fg={toneColor(theme, line.tone ?? 'text')} wrapMode="word">{line.text || ' '}</text>)}
           </scrollbox>
           {changing ? <box flexShrink={0} flexDirection="column" backgroundColor={theme.surface2} paddingX={1}>
-            <text fg={theme.cyan} wrapMode="none">{fitText('Change this card: say what you want · Enter applies as a draft · Esc cancels', Math.max(1, detailWidth - 2))}</text>
+            <KeyHints hint={'Change this card: say what you want · Enter applies as a draft · Esc cancels'} theme={theme} fg={theme.cyan} width={Math.max(1, detailWidth - 2)} />
             <box height={3} flexShrink={0}><textarea ref={changeInput} initialValue="" focused={focused} width="100%" /></box>
           </box> : null}
           <box flexShrink={0} flexDirection="row" flexWrap="wrap" backgroundColor={theme.surface2}>
@@ -278,7 +280,7 @@ function AdaptiveUi(props: TuiPluginViewProps) {
         </box>}
       </box> : null}
     </box>
-    <box height={1} flexShrink={0} paddingX={1}><text fg={state.busy ? theme.amber : theme.dim} wrapMode="none">{fitText(state.busy ? 'Working…' : changing ? 'Enter apply · Esc cancel' : wide ? 'Tab pane · ←/→ tabs · j/k move · [ ] filter · ? help · Esc close' : region === 'list' ? 'Enter open · [ ] filter · ? help · Esc close' : '← list · ←/→ tabs · j/k scroll · ? help', inner - 2)}</text></box>
+    <box height={1} flexShrink={0} paddingX={1}><KeyHints hint={state.busy ? 'Working…' : changing ? 'Enter apply · Esc cancel' : wide ? 'Tab pane · ←/→ tabs · j/k move · [ ] filter · ? help · Esc close' : region === 'list' ? 'Enter open · [ ] filter · ? help · Esc close' : '← list · ←/→ tabs · j/k scroll · ? help'} theme={theme} fg={state.busy ? theme.amber : theme.dim} width={inner - 2} /></box>
     {help ? <ShortcutHelp title="Adaptive UI shortcuts" groups={HELP} theme={theme} width={inner} height={h - (overlay ? 2 : 0)} scrollRef={helpScroll} onClose={() => setHelp(false)} /> : null}
   </box>
 }

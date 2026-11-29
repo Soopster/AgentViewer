@@ -4,7 +4,7 @@ import type { AgentProvider } from '../../../lib/types'
 import type { TuiThemePalette } from '../../../tui/theme'
 import { readTuiCoordinatorResult } from '../../../lib/tui/service'
 import { coordinatorResultLines, type CoordinatorResultReview as ResultReview } from '../../../lib/coordinatorResultReview'
-import { MODAL_CONTENT_Z_INDEX } from '../../../tui/opentui/shell/sdk'
+import { MODAL_CONTENT_Z_INDEX, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { runInteractiveCoordinatorAction } from '../../../tui/opentui/shell/sdkCoordination'
 
 type Key = { name: string; ctrl: boolean; shift: boolean; sequence: string }
@@ -62,6 +62,6 @@ export function CoordinatorResultReview({ sessionId, provider, taskId, theme, wi
     <box height={rows} flexDirection="column">{lines.slice(top, top + rows).map((line, index) => <text key={index} fg={theme.text} wrapMode="none">{line || ' '}</text>)}</box>
     {error ? <text fg={theme.red} wrapMode="word">{error}</text> : null}
     <text fg={theme.amber} wrapMode="word">{confirm ? 'Commit teammate edits, then squash-stage the ENTIRE branch in the target checkout? y confirm · other key cancel' : busy ? 'Working…' : `${top + 1}-${Math.min(top + rows, lines.length)} / ${lines.length} · j/k scroll · PgUp/PgDn`}</text>
-    <text fg={theme.cyan} wrapMode="word">r refresh · d tracked diff{review?.checkout && !review.integrationBlockers.length ? ' · m stage in target…' : ''} · esc back</text>
+    <KeyHints hint={`r refresh · d tracked diff${review?.checkout && !review.integrationBlockers.length ? ' · m stage in target…' : ''} · esc back`} theme={theme} fg={theme.cyan} wrap />
   </box>
 }

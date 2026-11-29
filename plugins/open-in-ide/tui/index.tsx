@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useState } from 'react'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { IdeId } from '../../../lib/ideCatalog'
 import { effectiveIde } from '../../../lib/plugins/openInIde'
@@ -9,6 +10,7 @@ import { ideController, useIde } from '../store'
 type Row = { id: IdeId; label: string; detail: string; available: boolean }
 
 function Picker({ services, theme, width, height, placement, registerKeys, close, focused }: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const controller = ideController(services['open-in-ide']!)
   const { state, error } = useIde(controller)
   const [cursor, setCursor] = useState(0)
@@ -52,13 +54,13 @@ function Picker({ services, theme, width, height, placement, registerKeys, close
       const selected = index === cursor
       return <text key={row.id} wrapMode="none" fg={!row.available ? theme.dim : selected ? theme.cyan : theme.text} onMouseDown={() => { setCursor(index); pick(row) }}>
         <span fg={selected ? theme.cyan : theme.dim}>{selected ? '› ' : '  '}</span>
-        <span fg={row.id === current ? theme.green : theme.dim}>{row.id === current ? '✓ ' : '  '}</span>
+        <span fg={row.id === current ? theme.green : theme.dim}>{row.id === current ? `${icons.g('✓')} ` : '  '}</span>
         {fitText(row.label, 20).padEnd(20)}<span fg={theme.muted}>{fitText(`  ${row.detail}`, Math.max(1, inner - 24))}</span>
       </text>
     })}
     {extra ? <text fg={theme.muted} wrapMode="word">No GUI editor found on PATH. In VS Code: ⇧⌘P “Shell Command: Install ‘code’ command”; Cursor and Windsurf have the same.</text> : null}
     {message ? <text fg={error ? theme.red : theme.muted} wrapMode="none">{fitText(message, inner)}</text> : null}
-    <text fg={theme.dim} wrapMode="none">{fitText('j/k move · ⏎ choose · Esc close', inner)}</text>
+    <KeyHints hint={'j/k move · ⏎ choose · Esc close'} theme={theme} fg={theme.dim} width={inner} />
   </box>
 }
 

@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TuiThemePalette } from '../../../tui/theme'
-import { fitText } from '../../../tui/opentui/shell/sdk'
+import { fitText, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { AgentProvider } from '../../../lib/types'
 import type { CoordinatorCapabilities } from '../../../lib/coordinatorCapabilities'
 import { readTuiCoordinatorCapabilities } from '../../../lib/tui/service'
@@ -73,6 +73,6 @@ export function CoordinatorDelegationOptions({ value, session, targetProvider, t
     {fields.map((text, row) => <text key={row} fg={index === row ? theme.cyan : theme.text} wrapMode="none">{fitText(`${index === row ? '›' : ' '} ${row === 0 ? 'Model ID' : row === 1 ? 'Effort' : 'Instance ID'}: ${text || 'team default'}${editing && index === row ? '▏' : ''}`, inner)}</text>)}
     <text fg={theme.muted} wrapMode="word">{catalogStatus}</text>
     <box flexGrow={1} />
-    <text fg={theme.dim} wrapMode="word">{editing ? 'Type · ctrl+u clear · Enter finish' : 'Tab field · Enter edit · s save · Esc cancel'}</text>
+    <KeyHints hint={editing ? 'Type · ctrl+u clear · Enter finish' : 'Tab field · Enter edit · s save · Esc cancel'} theme={theme} fg={theme.dim} wrap />
   </box>
 }

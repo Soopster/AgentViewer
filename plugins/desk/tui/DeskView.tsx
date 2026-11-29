@@ -16,6 +16,7 @@
 // What renders here is cheap to re-render and isolated from the root: the clock
 // and the tape own their timers, so neither ticks the root or the panels; the
 // panels repaint on a 30s `now` and on their inputs.
+import { keyFromLabel } from '../../../tui/opentui/shell/sdk'
 import { popoverRootProps } from '../../../tui/opentui/shell/sdk'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TextAttributes } from '@opentui/core'
@@ -261,14 +262,21 @@ type PanelProps = {
   input: DeskTableInput
 }
 
-const DeskPanel = memo(function DeskPanel({ index, rect, fn, focused, cursor, table, input }: PanelProps) {
+type DeskPress = (panel: number, row: number | null) => void
+type DeskWheel = (panel: number, delta: number) => void
+const mousePanel = (index: number, onPress?: DeskPress, onWheel?: DeskWheel) => ({
+  onMouseDown: (event: { button: number }) => { if (event.button === 0) onPress?.(index, null) },
+  onMouseScroll: (event: { scroll?: { direction?: string }; stopPropagation?: () => void }) => { event.stopPropagation?.(); onWheel?.(index, event.scroll?.direction === 'up' ? -1 : 1) },
+})
+
+const DeskPanel = memo(function DeskPanel({ index, rect, fn, focused, cursor, table, input, onPress, onWheel }: PanelProps & { onPress?: DeskPress; onWheel?: DeskWheel }) {
   const innerWidth = Math.max(rect.width - 2, 1)
   const innerHeight = Math.max(rect.height - 2, 1)
   const borderColor = focused ? DESK_COLORS.focusBorder : DESK_COLORS.border
 
   if (fn === 'GP') {
     return (
-      <box position="absolute" left={rect.left} top={rect.top} width={rect.width} height={rect.height} border borderStyle="single" borderColor={borderColor} backgroundColor={DESK_COLORS.panel} flexDirection="column">
+      <box position="absolute" left={rect.left} top={rect.top} width={rect.width} height={rect.height} border borderStyle="single" borderColor={borderColor} backgroundColor={DESK_COLORS.panel} flexDirection="column" {...mousePanel(index, onPress, onWheel)}>
         <PanelTitle index={index} fn={fn} width={innerWidth} focused={focused} right={input.loaded ? deskTicker(input.loaded) : 'ALL SESSIONS 24H'} />
         <DeskChartBody input={input} width={innerWidth} height={innerHeight - 1} />
       </box>
@@ -286,7 +294,7 @@ const DeskPanel = memo(function DeskPanel({ index, rect, fn, focused, cursor, ta
   const position = rows.length ? `${clampedCursor + 1}/${rows.length}` : ''
 
   return (
-    <box position="absolute" left={rect.left} top={rect.top} width={rect.width} height={rect.height} border borderStyle="single" borderColor={borderColor} backgroundColor={DESK_COLORS.panel} flexDirection="column">
+    <box position="absolute" left={rect.left} top={rect.top} width={rect.width} height={rect.height} border borderStyle="single" borderColor={borderColor} backgroundColor={DESK_COLORS.panel} flexDirection="column" {...mousePanel(index, onPress, onWheel)}>
       <PanelTitle index={index} fn={fn} width={innerWidth} focused={focused} right={position} />
       {table?.summary ? <SummaryLine cells={table.summary} width={innerWidth} /> : null}
       {table ? (
@@ -304,7 +312,9 @@ const DeskPanel = memo(function DeskPanel({ index, rect, fn, focused, cursor, ta
         const rowIndex = start + offset
         const selected = rowIndex === clampedCursor
         const bg = selected ? (focused ? DESK_COLORS.amber : '#3a2a14') : rowIndex % 2 === 1 ? DESK_COLORS.stripe : DESK_COLORS.panel
-        return <CellsLine key={row.key} cells={row.cells} widths={widths} aligns={aligns} bg={bg} selected={selected && focused} />
+        return <box key={row.key} height={1} onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); onPress?.(index, rowIndex) }}>
+          <CellsLine cells={row.cells} widths={widths} aligns={aligns} bg={bg} selected={selected && focused} />
+        </box>
       })}
     </box>
   )
@@ -604,6 +614,25 @@ export function DeskView({
   }, [applySuggestion, clampedSuggestion, command, focusIndex, layout, moveCursor, onClose, pageRows, panelCount, panels, runCommand, say, setPanelFunction, suggestionIndex, suggestions])
 
   useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  // The mouse: a click on a panel focuses it, on a row selects it (loads it),
+  // and on the row already selected in the focused panel opens it, as ⏎ does.
+  const mouseRef = useRef({ handleKey, activateRow, moveCursor, focusIndex, panels })
+  mouseRef.current = { handleKey, activateRow, moveCursor, focusIndex, panels }
+  const onPanelPress = useCallback<DeskPress>((panel, row) => {
+    const live = mouseRef.current
+    if (panel !== live.focusIndex) setFocus(panel)
+    if (row === null) return
+    const selected = (live.panels[panel]?.cursor ?? 0) === row
+    if (panel === live.focusIndex && selected) { live.activateRow(row); return }
+    const rows = tablesRef.current[panel]?.rows ?? []
+    setPanels((current) => current.map((entry, entryIndex) => entryIndex === panel ? { ...entry, cursor: row } : entry))
+    scheduleLoad(rows[row]?.sessionKey)
+  }, [scheduleLoad])
+  const onPanelWheel = useCallback<DeskWheel>((panel, delta) => {
+    if (panel !== mouseRef.current.focusIndex) { setFocus(panel); return }
+    mouseRef.current.moveCursor(delta)
+  }, [])
+  const onStripKey = useCallback((key: DeskKeyEvent) => mouseRef.current.handleKey(key), [])
 
   const tape = useMemo(() => deskTapeEntries(sessions, activity, upticks, now), [sessions, activity, upticks, now])
   const panelTop = 3
@@ -665,11 +694,13 @@ export function DeskView({
             cursor={panels[index]?.cursor ?? 0}
             table={tables[index] ?? null}
             input={input}
+            onPress={onPanelPress}
+            onWheel={onPanelWheel}
           />
         ))}
       </box>
 
-      <DeskKeyStrip width={width} layout={layout} needsYou={needsYou} themeActive={themeActive} tapeRunning={tapeRunning} />
+      <DeskKeyStrip width={width} layout={layout} needsYou={needsYou} themeActive={themeActive} tapeRunning={tapeRunning} onKey={onStripKey} />
 
       {command && suggestions.length > 0 ? (
         <box
@@ -691,7 +722,7 @@ export function DeskView({
             const label = suggestion.kind === 'function' ? deskFit(suggestion.label, 6) : deskFit(suggestion.label, 11)
             const kind = suggestion.kind === 'function' ? 'FUNC ' : 'EQUITY '
             return (
-              <text key={`${suggestion.kind}:${suggestion.label}:${index}`} wrapMode="none" bg={active ? DESK_COLORS.amber : DESK_COLORS.chrome}>
+              <text key={`${suggestion.kind}:${suggestion.label}:${index}`} wrapMode="none" bg={active ? DESK_COLORS.amber : DESK_COLORS.chrome} onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); applySuggestion(suggestion) }}>
                 <span fg={active ? '#000000' : DESK_COLORS.amber} attributes={BOLD}>{` ${label} `}</span>
                 <span fg={active ? '#000000' : DESK_COLORS.text}>{deskFit(suggestion.detail, Math.max(0, innerWidth - label.length - kind.length - 3))}</span>
                 <span fg={active ? '#000000' : DESK_COLORS.dim}>{kind}</span>
@@ -704,16 +735,18 @@ export function DeskView({
   )
 }
 
-function KeyChip({ label, caption, bg, fg = '#000000' }: { label: string; caption: string; bg: string; fg?: string }) {
+function KeyChip({ label, caption, bg, fg = '#000000', onKey }: { label: string; caption: string; bg: string; fg?: string; onKey?: (key: DeskKeyEvent) => void }) {
+  const press = keyFromLabel(label)
   return (
-    <>
-      <span fg={fg} bg={bg} attributes={BOLD}>{` ${label} `}</span>
-      <span fg={DESK_COLORS.flat} bg={DESK_COLORS.bg}>{` ${caption}  `}</span>
-    </>
+    <box flexDirection="row" flexShrink={0} onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0 || !press || !onKey) return; event.stopPropagation?.(); onKey(press as DeskKeyEvent) }}>
+      <box paddingX={1} backgroundColor={bg}><text fg={fg} attributes={BOLD} wrapMode="none" selectable={false}>{label}</text></box>
+      <text fg={DESK_COLORS.flat} wrapMode="none" selectable={false} marginLeft={1}>{`${caption}  `}</text>
+    </box>
   )
 }
 
-const DeskKeyStrip = memo(function DeskKeyStrip({ width, layout, needsYou, themeActive, tapeRunning }: {
+const DeskKeyStrip = memo(function DeskKeyStrip({ width, layout, needsYou, themeActive, tapeRunning, onKey }: {
+  onKey?: (key: DeskKeyEvent) => void
   width: number
   layout: DeskLayoutId
   needsYou: number
@@ -724,16 +757,16 @@ const DeskKeyStrip = memo(function DeskKeyStrip({ width, layout, needsYou, theme
   const compact = width < 110
   return (
     <box height={1} width={width} flexDirection="row" backgroundColor={DESK_COLORS.bg}>
-      <text wrapMode="none">
-        <KeyChip label="ESC" caption="CANCEL" bg={DESK_COLORS.cancelRed} fg={DESK_COLORS.white} />
-        <KeyChip label="⏎" caption="GO" bg={DESK_COLORS.goGreen} fg={DESK_COLORS.white} />
-        <KeyChip label="F1" caption="HELP" bg={DESK_COLORS.goGreen} fg={DESK_COLORS.white} />
-        <KeyChip label="⌫" caption="MENU" bg={DESK_COLORS.goGreen} fg={DESK_COLORS.white} />
-        <KeyChip label="TAB" caption="PANEL" bg={DESK_COLORS.yellow} />
-        {compact ? null : <KeyChip label="^L" caption="LAYOUT" bg={DESK_COLORS.yellow} />}
-        {compact ? null : <KeyChip label="^O" caption="OPEN" bg={DESK_COLORS.yellow} />}
-        {compact ? null : <KeyChip label="^T" caption="TAPE" bg={DESK_COLORS.yellow} />}
-      </text>
+      <box flexDirection="row">
+        <KeyChip label="ESC" caption="CANCEL" bg={DESK_COLORS.cancelRed} fg={DESK_COLORS.white} onKey={onKey} />
+        <KeyChip label="⏎" caption="GO" bg={DESK_COLORS.goGreen} fg={DESK_COLORS.white} onKey={onKey} />
+        <KeyChip label="F1" caption="HELP" bg={DESK_COLORS.goGreen} fg={DESK_COLORS.white} onKey={onKey} />
+        <KeyChip label="⌫" caption="MENU" bg={DESK_COLORS.goGreen} fg={DESK_COLORS.white} onKey={onKey} />
+        <KeyChip label="TAB" caption="PANEL" bg={DESK_COLORS.yellow} onKey={onKey} />
+        {compact ? null : <KeyChip label="^L" caption="LAYOUT" bg={DESK_COLORS.yellow} onKey={onKey} />}
+        {compact ? null : <KeyChip label="^O" caption="OPEN" bg={DESK_COLORS.yellow} onKey={onKey} />}
+        {compact ? null : <KeyChip label="^T" caption="TAPE" bg={DESK_COLORS.yellow} onKey={onKey} />}
+      </box>
       <box flexGrow={1} />
       <text wrapMode="none" fg={needsYou > 0 ? DESK_COLORS.yellow : DESK_COLORS.dim}>{right}</text>
     </box>

@@ -5,7 +5,7 @@ import {
   SESSION_GOAL_STATUS_LABEL,
   type SessionGoal,
 } from '../../../lib/sessionGoals'
-import { fitText } from '../../../tui/opentui/shell/sdk'
+import { fitText, KeyHints } from '../../../tui/opentui/shell/sdk'
 
 export type SessionGoalFocus = 'objective' | 'budget'
 
@@ -90,7 +90,7 @@ export function SessionGoalOverlay({
           </text>
         </box>
         <box marginTop={1}>
-          <text fg={busy ? theme.amber : theme.dim} wrapMode="none">{fitText(footer, inner)}</text>
+          <KeyHints hint={footer} theme={theme} fg={busy ? theme.amber : theme.dim} width={inner} />
         </box>
       </box>
     </box>

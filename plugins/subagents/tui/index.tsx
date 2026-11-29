@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
-import { createPluginResourceScope, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
+import { createPluginResourceScope, type TuiPluginView, type TuiPluginViewProps, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { TuiTranscriptCard } from '../../../tui/format'
 
 const PAGE_SIZE = 40
@@ -46,7 +46,7 @@ function SubagentTranscript({ services, theme, width, height, zIndex, registerKe
         {(expanded ? card.expandedLines : card.lines).map((line, index) => <text key={index} fg={theme.text}>{line.text}</text>)}
       </box>)}
     </scrollbox>
-    <text fg={theme.dim}>j/k scroll · n/p next/previous page · e expand/collapse tools · esc close</text>
+    <KeyHints hint={`j/k scroll · n/p next/previous page · e expand/collapse tools · esc close`} theme={theme} fg={theme.dim} />
   </box>
 }
 export const module: PluginViewModule<TuiPluginView> = { apiVersion: PLUGIN_API_VERSION, pluginId: 'subagents', views: { subagents: SubagentTranscript } }

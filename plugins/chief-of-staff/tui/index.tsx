@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { ChiefOfStaffState } from '../../../lib/chiefOfStaff/service'
-import { fitText, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
+import { fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse, useKeyDispatch, keyFromLabel } from '../../../tui/opentui/shell/sdk'
 import { subscribeChiefOfStaffRequest, takeChiefOfStaffRequest } from '../seed'
 import type { CosRule } from '../../../lib/chiefOfStaff/rules'
 import { formatRuleLine, panelSections, parseRuleLine } from '../model'
@@ -21,6 +21,7 @@ function ChiefOfStaffSurface({ services, theme, width, height, placement, zIndex
   // Tab moves between the request line and the rules list; an edit line replaces the request line while it is open.
   const [focus, setFocus] = useState<'request' | 'rules'>('request')
   const [ruleIndex, setRuleIndex] = useState(0)
+  const keyDispatch = useKeyDispatch()
   const [editing, setEditing] = useState<{ index: number; text: string } | null>(null)
   const [armed, setArmed] = useState<number | null>(null)
 
@@ -138,17 +139,17 @@ function ChiefOfStaffSurface({ services, theme, width, height, placement, zIndex
         <text fg={theme.cyan}>{fitText(`☗ CHIEF OF STAFF · ${state ? (session ? 'running' : 'not started') : 'loading…'}`, totalW - 4)}</text>
       </box>
       <box paddingX={1}>
-        <text fg={editing ? theme.amber : theme.text}>{fitText(editing ? `${editing.index < 0 ? 'new rule' : `rule ${editing.index + 1}`} › ${editing.text}▏` : `${focus === 'request' ? '›' : ' '} ${draft}${focus === 'request' ? '▏' : ''}`, totalW - 4)}</text>
+        <text fg={editing ? theme.amber : theme.text} onMouseDown={() => { if (!editing) setFocus('request') }}>{fitText(editing ? `${editing.index < 0 ? 'new rule' : `rule ${editing.index + 1}`} › ${editing.text}▏` : `${focus === 'request' ? '›' : ' '} ${draft}${focus === 'request' ? '▏' : ''}`, totalW - 4)}</text>
       </box>
       <box paddingX={1} flexDirection="column" flexGrow={1}>
         {lines.slice(start, start + room).map((line, index) => {
           const on = focus === 'rules' && line.rule !== undefined && line.rule === Math.min(ruleIndex, Math.max(ruleList.length - 1, 0))
-          return <text key={start + index} fg={on ? theme.cyan : tone(line.tone)} wrapMode="none">{fitText(`${line.rule !== undefined ? (on ? (armed === line.rule ? '✗ ' : '› ') : '  ') : ''}${line.text}`, totalW - 4)}</text>
+          return <text key={start + index} fg={on ? theme.cyan : tone(line.tone)} wrapMode="none" {...(line.rule !== undefined ? rowMouse({ index: line.rule, selected: on, select: rule => { setFocus('rules'); setArmed(null); setRuleIndex(rule) }, activate: () => keyDispatch(keyFromLabel('e')!) }) : {})}>{fitText(`${line.rule !== undefined ? (on ? (armed === line.rule ? '✗ ' : '› ') : '  ') : ''}${line.text}`, totalW - 4)}</text>
         })}
         {lines.length > start + room ? <text fg={theme.dim}>{fitText(`+${lines.length - start - room} more`, totalW - 4)}</text> : null}
       </box>
       <box paddingX={1} backgroundColor={theme.surface2}>
-        <text fg={theme.dim}>{fitText(busy ? 'working…' : editing ? 'match | provider[:instance] | model | effort | role | no-worktree · ⏎ save · esc cancel' : focus === 'rules' ? (armed !== null ? 'x again deletes · any key keeps' : '↑↓ select · a add · e edit · x delete · tab back · esc back') : '⏎ send request (empty: open chat) · tab rules · esc close', totalW - 4)}</text>
+        <KeyHints hint={busy ? 'working…' : editing ? 'match | provider[:instance] | model | effort | role | no-worktree · ⏎ save · esc cancel' : focus === 'rules' ? (armed !== null ? 'x again deletes · any key keeps' : '↑↓ select · a add · e edit · x delete · tab back · esc back') : '⏎ send request (empty: open chat) · tab rules · esc close'} theme={theme} fg={theme.dim} width={totalW - 4} />
       </box>
     </box>
   )

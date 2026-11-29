@@ -30,7 +30,7 @@ export type UseComposerKeysTargetTurnGroupContext = {
   questionFocusIndex: number
   questionOptionIndex: number
   height: number
-  workspacesEnabled: boolean
+  workspaceSwitcherVisible: boolean
   searchMode: boolean
   sessionSearchMode: boolean
   composerDockHeight: number
@@ -86,7 +86,7 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
   const {
     visibleComposerSending, reattachedRunning, visibleComposerError, visibleAwaitingPersistedTurn,
     embeddedComposer, activeQueuedComposerSends, visibleComposerLiveText, steeredSendNotice,
-    pendingPermissions, questionFocusIndex, questionOptionIndex, height, workspacesEnabled,
+    pendingPermissions, questionFocusIndex, questionOptionIndex, height, workspaceSwitcherVisible,
     searchMode, sessionSearchMode, composerDockHeight, composerPopoverHeight,
     presentationHidesComposer, composerTurnStatusInBorder, composerActivityVisible,
     hasSubagentTail, visibleLiveToolActivities, visibleRunningToolCount, livePromptSuggestion,
@@ -149,7 +149,7 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
   const questionPickerPlan = useMemo(() => runQuestionPickerPlan({
     accessoryRows: ctx.accessoryRows,
     pendingPermissions, questionFocusIndex, questionOptionIndex, questionPreviewLines, height,
-    workspacesEnabled, searchMode, sessionSearchMode, embeddedComposer, composerDockHeight,
+    workspacesEnabled: workspaceSwitcherVisible, searchMode, sessionSearchMode, embeddedComposer, composerDockHeight,
     composerPopoverHeight,
   }), [
     ctx.accessoryRows,
@@ -160,6 +160,7 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
     questionFocusIndex,
     questionOptionIndex,
     questionPreviewLines,
+    workspaceSwitcherVisible,
     searchMode,
     sessionSearchMode,
     embeddedComposer,
@@ -185,7 +186,7 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
   const surfacePanelOnRight = surfacePanelVisible && surfacePanelPlacement === 'right'
   const surfacePanelAtBottom = surfacePanelVisible && surfacePanelPlacement === 'bottom'
   const fullContentHeight = Math.max(
-    height - (workspacesEnabled && !fullscreenMode ? 1 : 0)
+    height - (workspaceSwitcherVisible ? 1 : 0)
     - (fullscreenMode ? 0 : 2)
     - (searchMode || sessionSearchMode ? 4 : fullscreenMode || statusBarInDock ? 0 : 1)
     - (embeddedComposer ? 0 : composerDockHeight)

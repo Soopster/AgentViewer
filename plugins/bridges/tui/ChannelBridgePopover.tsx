@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, KeyHints } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
@@ -90,6 +91,7 @@ export function ChannelBridgePopover({
   docked = false,
   onDetach,
 }: Props) {
+  const icons = useTuiIcons()
   const config = useMemo(readBridgeConfigFromEnv, [])
   const [status, setStatus] = useState<ChannelBridgeStatus>('idle')
   const [entries, setEntries] = useState<LogEntry[]>([])
@@ -239,14 +241,14 @@ export function ChannelBridgePopover({
           <text fg={statusColor(status, theme)} wrapMode="none">{statusLabel(status)}</text>
           <text fg={theme.dim} wrapMode="none">{'  '}{config.baseUrl.replace(/^https?:\/\//, '')}</text>
           <box flexGrow={1} />
-          <text fg={theme.dim} wrapMode="none">enter send · ^Y allow · ^N deny · esc close</text>
+          <KeyHints hint={`enter send · ^Y allow · ^N deny · esc close`} theme={theme} fg={theme.dim} />
         </box>
         <box flexDirection="row" alignItems="center">
           <text fg={routeComposer ? accentColor : theme.dim} wrapMode="none">
-            {routeComposer ? '● composer → bridge' : '○ composer → provider'}
+            {routeComposer ? `${icons.g('●')} composer → bridge` : `${icons.g('○')} composer → provider`}
           </text>
           <box flexGrow={1} />
-          <text fg={theme.dim} wrapMode="none">^R toggle composer routing</text>
+          <KeyHints hint="^R toggle composer routing" theme={theme} />
         </box>
       </box>
 

@@ -5,6 +5,7 @@
 // session while the selection moves: a diagnostics read can activate a session
 // (Copilot), so following the selection would do that on every keystroke.
 import { createPluginResourceScope } from '../../../lib/plugins/lifecycle'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import type { Session, SessionDiagnosticSection } from '../../../lib/types'
@@ -16,6 +17,7 @@ import { DiagnosticsTable, diagnosticRuns } from './DiagnosticsTable'
 type McpPolicy = 'default' | 'auto'
 
 export function DiagnosticsView({ services, theme, width, height, placement, target, zIndex, useState, registerKeys, close }: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const diagnostics = services['session-diagnostics']!
   const offered = services.session?.session ?? null
   const [session, setSession] = useState<Session | null>('session', null)
@@ -321,9 +323,9 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
                 const serverName = item.split(' · ')[0]?.trim() ?? ''
                 const policy = mcpPolicies[`${session?.sessionId ?? ''}:${serverName}`]
                 return (
-                  <box key={idx} flexShrink={0} height={1}>
+                  <box key={idx} flexShrink={0} height={1} onMouseDown={(event: { button: number }) => { if (event.button === 0) setMcpIndex(idx) }}>
                     <text fg={selected ? theme.cyan : (status === 'disabled' ? theme.dim : theme.text)} wrapMode="none">
-                      {fitText(`  ${selected ? '▶' : ' '} ${item} · ${policy ? `applied ${policy}` : 'policy —'}`, overlayWidth - 4)}
+                      {fitText(`  ${selected ? icons.g('▶') : ' '} ${item} · ${policy ? `applied ${policy}` : 'policy —'}`, overlayWidth - 4)}
                     </text>
                   </box>
                 )
@@ -349,14 +351,9 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
         ))}
       </scrollbox>
       <box paddingX={1} paddingBottom={1}>
-        <text fg={theme.dim} wrapMode="none">
-          {fitText(
-            controls
+        <KeyHints width={overlayWidth - 4} hint={controls
               ? `${mcpRows.length > 0 ? '↑↓ MCP · r reconnect · t toggle · o policy · d remove · ' : ''}⌃u/⌃d scroll · a set MCP JSON · f filter hooks · p/s/g reload · Esc close`
-              : '⌃u/⌃d scroll · Esc close',
-            overlayWidth - 4,
-          )}
-        </text>
+              : '⌃u/⌃d scroll · Esc close'} theme={theme} fg={theme.dim} />
       </box>
     </box>
   )

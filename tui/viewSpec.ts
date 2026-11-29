@@ -21,6 +21,7 @@ export type ViewMessageLayout = 'markers' | 'continuous'
 export const VIEW_BORDER_THEMES = ['square', 'rounded', 'heavy', 'double', 'mixed', 'dashed', 'heavy-dashed', 'dotted', 'ascii'] as const
 export type ViewBorderTheme = typeof VIEW_BORDER_THEMES[number]
 export type ViewIconSet = 'standard' | 'nerd-font' | 'powerline' | 'diamond' | 'slant' | 'pixel' | 'flame'
+export type ViewScrollbarStyle = 'solid' | 'thin' | 'pill' | 'dotted'
 export type ViewPromptMarker = '❯' | '›' | '>' | '▸' | '$'
 /** `tone` picks the glyph from the reply's first line (● result, × error, ▲ system, • text) and lights the cursor card ❯. */
 export type ViewReplyMarker = 'tone' | '•' | '●' | '◦' | '·' | '▹'
@@ -51,6 +52,7 @@ export type ViewSpec = {
   promptNavigation: boolean
   /** The transcript's scrollbar: with the prompt/error/result markers, plain, or none. */
   scrollbar: 'markers' | 'plain' | 'hidden'
+  scrollbarStyle: ViewScrollbarStyle
   /** The scrollbar's prompt markers jump to their card when clicked. */
   scrollMarkerJump: boolean
   // Content
@@ -69,6 +71,7 @@ export type ViewSpec = {
   iconSet: ViewIconSet
   toolbarIconSet: ViewIconSet | null
   transcriptIconSet: ViewIconSet | null
+  scrollbarIconSet: ViewIconSet | null
   windowIconSet: ViewIconSet | null
   popupIconSet: ViewIconSet | null
   workspaceIconSet: ViewIconSet | null
@@ -128,6 +131,7 @@ export type ViewSpec = {
   stripHints: boolean
   // Tabs: how the session tab strip draws.
   tabStyle: ViewTabStyle
+  workspaceSwitcher: boolean
   workspaceTabStyle: 'standard' | 'powerline' | 'bubbles' | 'slant' | 'pixel' | 'flame' | null
   tabIconSet: ViewIconSet | null
   tabWidth: ViewTabWidth
@@ -197,6 +201,7 @@ export type ViewCardStyle = Pick<ViewSpec, 'iconSet' | 'messageLayout' | 'prompt
 const CARDS: ViewSpec = {
   flow: 'cards', cursor: 'card', readerHeader: true, composer: 'docked', idleTicker: true, liveReasoning: true,
   completedTurnHint: false, appTabs: false, contextSidebar: false, promptNavigation: false, scrollMarkerJump: false, scrollbar: 'markers',
+  scrollbarStyle: 'solid',
   liveText: true, composerTitle: true, composerStatus: 'rail', composerBorder: 'rounded', composerSize: 'auto', composerWidth: 'full',
   stripBadge: 'filled', stripSeparator: '·', stripColor: 'default', stripLabels: 'full', stripContextStyle: 'default', stripOrder: 'settings', stripFolderStyle: 'name', stripModel: true, stripEffort: true, stripContext: true, stripCost: true,
   stripFolder: true, stripGit: 'full', stripHints: true,
@@ -205,12 +210,12 @@ const CARDS: ViewSpec = {
   turnBoundaries: 'rules', turnFooter: false, showThinking: true, showSubagents: true, timeMarkers: true,
   iconSet: 'standard', messageLayout: 'markers', promptMarker: '❯', replyMarker: 'tone', markerColor: 'role', promptBand: 'stream', promptRule: true,
   userBold: true, thinking: 'tone', toolRows: 'default', promptTimestamps: false, replyTimestamps: false, diffPreview: true, textWidth: 'measure',
-  tabStyle: 'chrome', workspaceTabStyle: null, tabWidth: 'fill', tabClose: 'active', tabNumbers: false, tabIcons: 'status', tabSeparators: true, tabTitle: 'title',
+  tabStyle: 'chrome', workspaceSwitcher: true, workspaceTabStyle: null, tabWidth: 'fill', tabClose: 'active', tabNumbers: false, tabIcons: 'status', tabSeparators: true, tabTitle: 'title',
   tabStripFill: 'blend', tabHover: 'tint', tabAccent: 'off', tabActivity: 'spinner', tabOverflow: 'scroll', tabTruncate: 'end',
   sessionRail: null, sidebarView: null, railStyle: 'standard', railSections: 'off', railFill: 'surface', transcriptFill: 'surface', composerFill: 'surface', tabs: null, tabOrientation: null, focusMode: null, borders: null, borderTheme: 'square',
   fleetStrip: null, taskPanel: null, sidePanel: null, sidePanelPlacement: null,
   density: null, transcriptWidth: null, showToolCalls: null, diffLayout: null, lightweight: null, stickyHeaders: null,
-  toolbarIconSet: null, transcriptIconSet: null, windowIconSet: null, popupIconSet: null, workspaceIconSet: null,
+  toolbarIconSet: null, transcriptIconSet: null, scrollbarIconSet: 'standard', windowIconSet: null, popupIconSet: null, workspaceIconSet: null,
   composerIconSet: null, tabIconSet: null, railIconSet: null,
 }
 const STREAM: ViewSpec = {
@@ -318,6 +323,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'promptNavigation', section: 'Layout', label: 'Prompt navigation', help: 'A bar above the transcript naming the turn on screen, with the prompts before and after it (in place of the sticky prompt).', options: ON_OFF },
   { key: 'scrollbar', section: 'Layout', label: 'Scrollbar', help: 'The scrollbar with its prompt, result and error markers, a plain scrollbar, or none.',
     options: [{ value: 'markers', label: 'with markers' }, { value: 'plain', label: 'plain' }, { value: 'hidden', label: 'hidden' }] },
+  { key: 'scrollbarStyle', section: 'Layout', label: 'Scrollbar style', help: 'Shape of the transcript scrollbar thumb, with or without markers.',
+    options: [{ value: 'solid', label: 'Solid' }, { value: 'thin', label: 'Thin' }, { value: 'pill', label: 'Pill' }, { value: 'dotted', label: 'Dotted' }] },
   { key: 'scrollMarkerJump', section: 'Layout', label: 'Clickable markers', help: 'Click a prompt marker on the scrollbar to jump to it.', options: ON_OFF },
   { key: 'appTabs', section: 'Layout', label: 'App tabs', help: 'A Current / Sessions tab row above the transcript.', options: ON_OFF },
   { key: 'contextSidebar', section: 'Layout', label: 'Context sidebar', help: 'Reserve a column for session context beside a single window.', options: ON_OFF },
@@ -435,7 +442,9 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'scroll', label: 'scroll' }, { value: 'more', label: '+N button' }] },
   { key: 'tabTruncate', section: 'Tabs', label: 'Truncate', help: 'Cut a long title at its end, or in the middle so its last words stay.',
     options: [{ value: 'end', label: 'end' }, { value: 'middle', label: 'middle' }] },
-  { key: 'workspaceTabStyle', section: 'Tabs', label: 'Workspace switcher', help: 'Use brackets, angled joins, rounded tabs, or follow the session strip’s Powerline or Bubbles style.',
+  { key: 'workspaceSwitcher', section: 'Tabs', label: 'Show workspace switcher', help: 'Show or hide the standalone workspace tabs for this view. The Spaces manager and Omni Bar option are still available.',
+    options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
+  { key: 'workspaceTabStyle', section: 'Tabs', label: 'Workspace switcher style', help: 'Use brackets, angled joins, rounded tabs, or follow the session strip’s Powerline or Bubbles style.',
     options: [{ value: null, label: 'follow tabs' }, { value: 'standard', label: 'brackets' }, ...SEGMENT_TAB_STYLES] },
   // Panels
   { key: 'sessionRail', section: 'Panels', label: 'Session rail', help: 'Pin the sessions rail shown or hidden while this view is on.',
@@ -474,6 +483,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'tabIconSet', section: 'Icons', label: 'Tab icons', help: 'Choose the glyphs used for session-tab status and controls.', options: AREA_ICONS },
   { key: 'railIconSet', section: 'Icons', label: 'Rail icons', help: 'Choose icons for the session rail’s search and new-session controls.', options: AREA_ICONS },
   { key: 'transcriptIconSet', section: 'Icons', label: 'Transcript icons', help: 'Choose icons for automatic transcript markers.', options: AREA_ICONS },
+  { key: 'scrollbarIconSet', section: 'Icons', label: 'Scrollbar icons', help: 'Choose icons for prompt, result and error markers when the scrollbar is set to with markers.', options: AREA_ICONS },
   { key: 'composerIconSet', section: 'Icons', label: 'Composer icons', help: 'Choose icons for the prompt and composer status labels.', options: AREA_ICONS },
   { key: 'windowIconSet', section: 'Icons', label: 'Window icons', help: 'Choose icons for shared window controls such as layout, expand and close.', options: AREA_ICONS },
   { key: 'popupIconSet', section: 'Icons', label: 'Popup icons', help: 'Choose icons for popup controls and menu selection.', options: AREA_ICONS },
@@ -707,7 +717,7 @@ export const WEB_VIEW_FIELDS: ReadonlySet<ViewSpecKey> = new Set<ViewSpecKey>([
   'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripRows', 'stripModel', 'stripEffort', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints',
   'showThinking', 'showSubagents', 'turnBoundaries', 'thinking',
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
-  'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate',
+  'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
   'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',
   'messageLayout', 'promptTimestamps', 'replyTimestamps', 'turnFooter', 'completedTurnHint', 'liveReasoning', 'scrollbar',
   'tabIcons', 'borders', 'borderTheme', 'showToolCalls', 'sidebarView', 'sidePanel',

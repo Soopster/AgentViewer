@@ -18,6 +18,10 @@ import type { PluginShellOverview, ShellOverviewAction } from '../../lib/plugins
 import type { GitSummary } from '../../lib/gitProvider'
 import type { ViewIconSet } from '../viewSpec'
 import { NERD_FONT_ICONS } from './icons'
+import { SpacesManager } from './SpacesNavigation'
+import { SpacesController } from './spacesStore'
+import { WorkspaceContext } from './workspaceContext'
+import { useWorkspaceContextGroup } from './app/slices/workspaceContext'
 
 let update: (cwd: string, width: number, visible?: boolean, iconSet?: ViewIconSet) => void
 let setMenu: (open: boolean) => void
@@ -25,6 +29,11 @@ let menuKey: TuiPluginKeyHandler | null = null
 const actions: ShellOverviewAction[] = []
 const reads: string[] = []
 const commands: string[] = []
+const spaces = new SpacesController()
+const firstSpace = spaces.activeSpace()!
+const reviewSpace = spaces.addSpace(mkdtempSync(path.join(tmpdir(), 'omni-bar-review-')), 'Review project')
+spaces.activate(firstSpace.id)
+let spaceKey: ((key: { name: string; sequence: string; ctrl: boolean; shift: boolean }) => boolean) | null = null
 let resolveOld: (summary: GitSummary) => void
 const oldRead = new Promise<GitSummary>(resolve => { resolveOld = resolve })
 const readGit = async (cwd: string) => {
@@ -34,17 +43,23 @@ const readGit = async (cwd: string) => {
 function Harness() {
   const [state, setState] = useState({ cwd: '/old-project', width: 160, visible: true, iconSet: 'standard' as ViewIconSet })
   const [menu, updateMenu] = useState(false)
+  const { openSpaces, spacesMenuOpen, spacesQuickSwitch, setSpacesMenuOpen } = useWorkspaceContextGroup()
   setMenu = updateMenu
   update = (cwd, width, visible = true, iconSet = 'standard') => setState({ cwd, width, visible, iconSet })
   const overview: PluginShellOverview = {
     terminalIconSet: state.iconSet,
     snapshot: { cwd: state.cwd, sessionKey: 'codex:instance:session', sessionTitle: 'Test', provider: 'codex', activity: 'Editing reader', running: true, startedAt: Date.now() - 124_000, runningCount: 3, attentionCount: 1, spaces: { name: 'Client project', workspace: 'Review' } },
-    readGit, run: action => actions.push(action),
+    readGit, run: action => {
+      actions.push(action)
+      if (action === 'spaces') openSpaces(undefined, false, true)
+    },
     commands: { ids: ['files', 'processes', 'index-search', 'editor', 'github', 'analytics', 'omni-bar-settings'], run: id => commands.push(id) },
   }
   return <box flexDirection="column">
     {state.visible ? <OmniBar slot="top-bar" theme={DARK_THEME} width={state.width} height={1} services={{ 'shell-overview': overview }} /> : null}
     <text>Existing pinned prompt</text>
+    {spacesMenuOpen ? <SpacesManager controller={spaces} theme={DARK_THEME} width={state.width} height={18} quickSwitch={spacesQuickSwitch}
+      onClose={() => setSpacesMenuOpen(false)} onKeyHandlerReady={handler => { spaceKey = handler }} /> : null}
     {menu ? <OmniActions pluginId="omni-bar" surfaceId="omni-bar-actions" instanceId="test" placement="overlay"
       target={{ sessionKey: overview.snapshot.sessionKey, cwd: state.cwd }} services={{ 'shell-overview': overview }}
       theme={DARK_THEME} accent={DARK_THEME.cyan} syntaxStyle={null} width={state.width} height={8} focused zIndex={100}
@@ -52,7 +67,12 @@ function Harness() {
       registerKeys={handler => { menuKey = handler }} close={() => updateMenu(false)} /> : null}
   </box>
 }
-const setup = await testRender(<Harness />, { width: 220, height: 8 })
+const setup = await testRender(
+  <WorkspaceContext.Provider value={{ controller: spaces, runtime: spaces.runtime(spaces.activeWorkspace()!), space: firstSpace }}>
+    <Harness />
+  </WorkspaceContext.Provider>,
+  { width: 220, height: 8 },
+)
 const settle = async (ms = 80) => { await act(async () => { await new Promise(resolve => setTimeout(resolve, ms)); await setup.flush() }) }
 const screen = () => setup.captureCharFrame()
 try {
@@ -97,11 +117,21 @@ try {
   await act(async () => { await setup.mockMouse.click(newSession.x + 1, newSession.y) })
   assert.equal(actions.at(-1), 'new-session')
   await act(async () => { omniLayoutStore.set(omniLayoutStore.get().map(item => item.id === 'spaces' ? { ...item, enabled: true } : item)) })
+  await act(async () => { spaces.setWorkspacesEnabled(false) })
   await settle()
   assert(screen().includes('Client project / Review'), 'the Spaces item should name the active workspace')
   const spaceItem = setup.renderer.root.findDescendantById('omni-bar:spaces')!
   await act(async () => { await setup.mockMouse.click(spaceItem.x + 1, spaceItem.y) })
   assert.equal(actions.at(-1), 'spaces')
+  await settle()
+  assert(screen().includes('Switch Space'), 'the Spaces item opens the quick picker with workspaces hidden')
+  await act(async () => { spaceKey?.({ name: 'down', sequence: '', ctrl: false, shift: false }) })
+  await settle()
+  await act(async () => { spaceKey?.({ name: 'return', sequence: '', ctrl: false, shift: false }) })
+  assert.equal(spaces.activeSpace()?.id, reviewSpace.id, 'a single arrow key reaches the next Space')
+  assert.equal(spaces.workspacesEnabled, false, 'switching does not re-enable the standalone workspace controls')
+  await settle()
+  assert(!setup.renderer.root.findDescendantById('spaces-manager'), 'switching closes the picker')
   await act(async () => { omniLayoutStore.set(omniLayoutStore.get().map(item => item.id === 'spaces' ? { ...item, enabled: false } : item)) })
   const snapshot = { cwd: '/repo', sessionKey: null, sessionTitle: null, activity: 'Idle', running: false, startedAt: null, runningCount: 0, attentionCount: 0 }
   assert(!availableActions({ snapshot, readGit, run: () => {} }).some(action => ['files', 'processes', 'index-search', 'editor', 'github', 'session', 'spaces'].includes(action.id)), 'unavailable actions were offered')

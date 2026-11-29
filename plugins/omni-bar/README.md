@@ -47,8 +47,9 @@ app closes and is recorded while the bar is shown.
 checkbox and an order: Space toggles, ⇧↑/⇧↓ move (the Web has checkboxes and ↑/↓
 buttons), `r` resets. Opt-in items (Editor, PRs, GitHub, Checkpoints, Analytics) start off.
 Enable **Spaces and workspaces** to show the active Space and workspace in the
-bar. Select the item to open the Spaces manager. The standalone Spaces and
-workspace controls are available with or without the Omni bar.
+bar. Select it to search and switch Spaces. **Manage Spaces** in the switcher
+opens the full manager. In View Studio, **Tabs → Show workspace switcher**
+controls the standalone workspace tab row independently of the Omni bar.
 The layout is per renderer — the TUI in `.agent-viewer-data/omni-bar.json`, the Web in
 localStorage — and unknown or newly added items are reconciled on read (`normalizeLayout`).
 **Commands…** cannot be disabled or moved: it is the way back to everything else.

@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { ViewIconSet } from '../viewSpec'
-import { tuiFileIcon, tuiGitStatusIcon, tuiGlyph, tuiIcon, tuiTreeMarker, type NERD_FONT_ICONS, type TuiIconName } from './icons'
+import { tuiFileIcon, tuiGitStatusIcon, tuiGlyph, tuiLeadingGlyph, tuiIcon, tuiTreeMarker, type NERD_FONT_ICONS, type TuiIconName } from './icons'
 
 export const TuiIconSetContext = createContext<ViewIconSet>('standard')
 export const TuiPopupIconSetContext = createContext<ViewIconSet>('standard')
@@ -34,6 +34,8 @@ export type TuiIcons = {
   /** A file or folder icon followed by a space, or `''` in Standard. */
   file: (name: string, kind?: 'file' | 'dir', open?: boolean) => string
   status: (letter: string) => string
+  /** A plain-text row's leading status glyph converted (`  ✓ name` → its icon). */
+  lead: (line: string) => string
 }
 const iconsCache = new Map<ViewIconSet, TuiIcons>()
 export function tuiIcons(set: ViewIconSet): TuiIcons {
@@ -45,6 +47,7 @@ export function tuiIcons(set: ViewIconSet): TuiIcons {
     tree: open => tuiTreeMarker(set, open),
     file: (name, kind = 'file', open = false) => { const glyph = tuiFileIcon(set, name, kind, open); return glyph ? `${glyph} ` : '' },
     status: letter => tuiGitStatusIcon(set, letter),
+    lead: line => tuiLeadingGlyph(set, line),
   })
   return icons
 }

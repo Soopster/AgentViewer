@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps } from '../../../tui/opentui/shell/sdk'
+import { KeyHints } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useMemo } from 'react'
 import type { AgentProtocolEvent, ProtocolAgent, ProtocolRun, ProtocolRunSnapshot, ProtocolTask } from '../../../lib/agentProtocol'
 import type { WorktreeTask } from '../../../lib/tui/service'
@@ -293,6 +294,7 @@ export function CoordinationControlCenter({
   onScrollSection,
   onActivateSelection,
 }: Props) {
+  const icons = useTuiIcons()
   const frame = popoverFrameCells(docked)
   const popW = docked ? width : Math.max(width - 2, 1)
   const popH = docked ? height : Math.max(height - 2, 1)
@@ -487,7 +489,7 @@ export function CoordinationControlCenter({
     const outbound = message.fromAgentId === inspectedAgent?.id
     const counterpartyId = outbound ? message.toAgentId : message.fromAgentId
     const counterparty = agentsById.get(counterpartyId)?.name ?? counterpartyId
-    const marker = message.replyRequired ? (message.resolvedAt ? ' ✓' : ' ?') : ''
+    const marker = message.replyRequired ? (message.resolvedAt ? ` ${icons.g('✓')}` : ` ${icons.g('?')}`) : ''
     return `${outbound ? '→' : '←'} ${counterparty}  ${message.kind}${marker}`
   })() : null
   // Report where agents ACTUALLY work, not just the run flag: a run created
@@ -563,7 +565,7 @@ export function CoordinationControlCenter({
   const metricWidth = Math.max(14, Math.floor((innerW - 4) / 5))
   const attentionCount = hasRunAttention ? Math.max(1, fleet.attention) : fleet.attention
   const metrics = [
-    { icon: '◇', label: 'WORKFLOWS', value: runs.length, tone: theme.cyan },
+    { icon: icons.nerd ? icons.icon('tasks', '◇') : '◇', label: 'WORKFLOWS', value: runs.length, tone: theme.cyan },
     { icon: '♧', label: 'AGENTS', value: fleet.agents, tone: theme.violet },
     { icon: '∿', label: 'WORKING', value: fleet.working, tone: theme.green },
     { icon: '◷', label: 'QUEUED', value: fleet.queued, tone: theme.amber },
@@ -594,7 +596,7 @@ export function CoordinationControlCenter({
           {showProviderHealth ? providerSummary.map(({ provider, count }) => (
             <box key={provider} marginLeft={1} height={1} flexDirection="row">
               <text fg={getProviderAccent(provider)} wrapMode="none">{`[${provider.toUpperCase()} `}</text>
-              <text fg={count > 0 ? theme.green : theme.dim} wrapMode="none">{count > 0 ? '● OK' : '● —'}</text>
+              <text fg={count > 0 ? theme.green : theme.dim} wrapMode="none">{count > 0 ? `${icons.g('●')} OK` : `${icons.g('●')} —`}</text>
               <text fg={getProviderAccent(provider)} wrapMode="none">{']'}</text>
             </box>
           )) : null}
@@ -654,7 +656,7 @@ export function CoordinationControlCenter({
                     onMouseUp={() => { onFocusSection?.('overview'); onSelectRun?.(entry.id) }}
                   >
                     <box height={1} flexDirection="row">
-                      <text fg={selected && section === 'overview' ? theme.surface : workflowTone(entry, theme)} wrapMode="none">{selected ? '▶ ' : '● '}</text>
+                      <text fg={selected && section === 'overview' ? theme.surface : workflowTone(entry, theme)} wrapMode="none">{selected ? `${icons.g('▶')} ` : `${icons.g('●')} `}</text>
                       <text fg={selected && section === 'overview' ? theme.surface : theme.muted} wrapMode="none">{fit(runTitle(entry), Math.max(leftW - 14, 8))}</text>
                       <box flexGrow={1} />
                       <text fg={selected && section === 'overview' ? theme.surface : theme.dim} wrapMode="none">{`${entryDone}/${entryTasks.length || '—'} ${age(entry.updatedAt, now)}`}</text>
@@ -836,7 +838,7 @@ export function CoordinationControlCenter({
                   const mail = agentMailCounts.get(agent.id) ?? { sent: 0, received: 0 }
                   const dependencies = agentTask?.blockedBy ?? []
                   const dependents = agentTask ? taskDependentsById.get(agentTask.id) ?? [] : []
-                  const branchGlyph = agent.role === 'lead' ? '◆' : index === visible.length - 1 ? '└─' : '├─'
+                  const branchGlyph = agent.role === 'lead' ? (icons.nerd ? icons.icon('agent', '◆') : '◆') : index === visible.length - 1 ? '└─' : '├─'
                   const edge = agentTask
                     ? `${agentTask.id}${dependencies.length > 0 ? ` ←${dependencies.join(',')}` : ''}${dependents.length > 0 ? ` →${dependents.join(',')}` : ''}`
                     : agent.role === 'lead' ? run ? runTitle(run) : 'workflow' : 'unassigned'
@@ -844,7 +846,7 @@ export function CoordinationControlCenter({
                     <box key={agent.id} height={1} flexShrink={0} flexDirection="row" overflow="hidden"
                       onMouseUp={() => { onFocusSection?.('team'); if (agent.id === inspectedAgent.id && section === 'team') onActivateSelection?.('team'); else onSelectAgent?.(agent.id) }}
                     >
-                      <text fg={agent.id === inspectedAgent.id ? theme.cyan : theme.dim} wrapMode="none">{`${agent.id === inspectedAgent.id ? '▶' : ' '} ${branchGlyph} `}</text>
+                      <text fg={agent.id === inspectedAgent.id ? theme.cyan : theme.dim} wrapMode="none">{`${agent.id === inspectedAgent.id ? icons.g('▶') : ' '} ${branchGlyph} `}</text>
                       <box width={10} flexShrink={0} overflow="hidden"><text fg={getProviderAccent(agent.provider)} wrapMode="none">{fit(agent.name, 10)}</text></box>
                       <text fg={agent.status === 'blocked' || agent.status === 'failed' ? theme.amber : agent.turnActive || agent.status === 'working' ? theme.green : theme.dim} wrapMode="none">{` ${agent.turnActive || agent.status === 'working' ? '●' : '○'} `}</text>
                       {/* Mail sent and received. */}
@@ -911,7 +913,7 @@ export function CoordinationControlCenter({
                 const who = pair
                 // The reply marker outranks the kind: truncate the kind to keep
                 // "!?" (unanswered) visible, never `request…` which hides it.
-                const activityMarker = message?.replyRequired ? message.unanswered ? ' ?' : ' ✓' : ''
+                const activityMarker = message?.replyRequired ? message.unanswered ? ` ${icons.g('?')}` : ` ${icons.g('✓')}` : ''
                 const activityKind = message ? message.kind : event.type
                 const activityWidth = showActivityColumns ? 14 : 8
                 const activityType = message?.unanswered
@@ -938,7 +940,7 @@ export function CoordinationControlCenter({
                   >
                     {/* "● HH:MM:SS" is ten cells. Given nine, every row lost the last digit
                         of its seconds. */}
-                    <box width={showActivityColumns ? 10 : 7} flexShrink={0} overflow="hidden"><text fg={message ? theme.cyan : eventTone(event, theme)} wrapMode="none">{`● ${showActivityColumns ? clock(event.timestamp) : clock(event.timestamp).slice(3)}`}</text></box>
+                    <box width={showActivityColumns ? 10 : 7} flexShrink={0} overflow="hidden"><text fg={message ? theme.cyan : eventTone(event, theme)} wrapMode="none">{`${icons.g('●')} ${showActivityColumns ? clock(event.timestamp) : clock(event.timestamp).slice(3)}`}</text></box>
                     <box width={showActivityColumns ? 15 : 10} paddingLeft={1} overflow="hidden"><text fg={message ? theme.violet : eventTone(event, theme)} wrapMode="none">{fit(who, showActivityColumns ? 14 : 9)}</text></box>
                     {/* paddingLeft must stay on both widths: without it a full-width
                         pair ("lead→nova") butts straight against the kind column
@@ -965,7 +967,7 @@ export function CoordinationControlCenter({
               ) : <text fg={theme.dim} wrapMode="none">Select an event to inspect its full detail</text>}
             </box>
             <box height={activityFooterH} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
-              <text fg={theme.dim} wrapMode="none">{activityFooterText}</text>
+              <KeyHints hint={activityFooterText.replace(/  ·  /g, " · ")} theme={theme} />
               <box flexGrow={1} />
               <text fg={theme.dim} wrapMode="none">{`${Math.max(selectedEventIndex + 1, 0)}/${filteredEvents.length}`}</text>
             </box>
@@ -984,14 +986,18 @@ export function CoordinationControlCenter({
         ) : (
           <>
             <text fg={theme.cyan} wrapMode="none">{'>'}</text>
-            <text fg={pendingLabel ? theme.amber : theme.muted} wrapMode="none">{` ${fit(pendingLabel ?? promptHint, innerW - 4)}`}</text>
+            <text fg={theme.muted} wrapMode="none">{' '}</text>
+            {pendingLabel ? <KeyHints hint={pendingLabel} theme={theme} width={innerW - 4} fg={theme.amber} /> : <text fg={theme.muted} wrapMode="none">{fit(promptHint, innerW - 4)}</text>}
             <text fg={theme.cyan} wrapMode="none">{' ▌'}</text>
           </>
         )}
       </box>
 
       <box height={footerH} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border} alignItems="center" justifyContent="center" overflow="hidden">
-        <text fg={theme.dim} wrapMode="none">{fit(`[${paneNumber(section)} ${section.toUpperCase()}]  ${footerText}`, innerW - 2)}</text>
+        <box flexDirection="row" height={1}>
+          <text fg={theme.dim} wrapMode="none">{`[${paneNumber(section)} ${section.toUpperCase()}]  `}</text>
+          <KeyHints hint={footerText.replace('  │  ', ' · ')} theme={theme} width={Math.max(10, innerW - 2 - section.length - 6)} />
+        </box>
       </box>
     </box>
   )

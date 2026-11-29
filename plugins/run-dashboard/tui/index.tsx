@@ -4,6 +4,7 @@
 // over the same `session-fleet` service the Web dashboard reads. Keys: j/k or
 // ↑↓ move, ⏎ opens the run, f cycles the filter, Esc closes. Rows are clickable.
 import { useEffect, useMemo, useState } from 'react'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { Session } from '../../../lib/types'
 import { fitText, getProviderAccent, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, sessionIdentityKey, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
@@ -30,6 +31,7 @@ export function runStatus(state: 'needs-input' | 'running' | 'waiting' | undefin
 }
 
 function RunDashboard({ services, theme, accent, width, height, placement, registerKeys, close }: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const fleet = services['session-fleet']!
   const docked = placement !== 'overlay'
   const [filter, setFilter] = useState<Filter>('all')
@@ -73,10 +75,10 @@ function RunDashboard({ services, theme, accent, width, height, placement, regis
   const bodyRows = Math.max(popH - frame - 3, 3)
   const start = Math.max(0, Math.min(selected - Math.floor(bodyRows / 2), rows.length - bodyRows))
   const statusStyle: Record<RunStatus, { glyph: string; color: string; label: string }> = {
-    'needs-you': { glyph: '▲', color: theme.amber, label: 'needs you' },
-    active: { glyph: '●', color: theme.green, label: 'active' },
+    'needs-you': { glyph: icons.g('▲'), color: theme.amber, label: 'needs you' },
+    active: { glyph: icons.g('●'), color: theme.green, label: 'active' },
     waiting: { glyph: '◐', color: theme.cyan, label: 'waiting' },
-    recent: { glyph: '○', color: theme.muted, label: 'recent' },
+    recent: { glyph: icons.g('○'), color: theme.muted, label: 'recent' },
     paused: { glyph: '·', color: theme.dim, label: 'paused' },
   }
   // Fixed columns: cursor 1, status 12, provider 9, project 15, age 5, alerts 4.
@@ -118,7 +120,7 @@ function RunDashboard({ services, theme, accent, width, height, placement, regis
           })}
       </box>
       <box paddingX={1} backgroundColor={theme.surface2}>
-        <text fg={theme.dim} wrapMode="none">{fitText('j/k move · ⏎ open · f filter · esc close', innerW)}</text>
+        <KeyHints hint={'j/k move · ⏎ open · f filter · esc close'} theme={theme} fg={theme.dim} width={innerW} />
       </box>
     </box>
   )

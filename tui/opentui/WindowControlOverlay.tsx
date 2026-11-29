@@ -4,6 +4,7 @@ import type { TuiThemePalette } from '../theme'
 import { MODAL_SCRIM_Z_INDEX } from './layers'
 import { fitText } from './textLayout'
 import { WINDOW_MANAGEMENT_ACTION_HINT, WINDOW_MANAGEMENT_HINT, type ControlWindow } from './windowControls'
+import { KeyHints } from './mouseKeys'
 
 export function WindowControlOverlay({ mode, theme, width, height, readWindows, onPick, onMenu }: {
   mode: 'identify' | 'manage'; theme: TuiThemePalette; width: number; height: number
@@ -41,7 +42,7 @@ export function WindowControlOverlay({ mode, theme, width, height, readWindows, 
     })}
     <box id="window-control-guide" position="absolute" left={0} top={Math.max(0, height - (mode === 'manage' ? 4 : 1))}
       width={width} height={Math.min(height, mode === 'manage' ? 4 : 1)} backgroundColor={theme.surface3} zIndex={MODAL_SCRIM_Z_INDEX - 1} flexDirection="column">
-      <text fg={theme.amber} wrapMode="none" selectable={false}>{fitText(mode === 'manage' ? 'MANAGE WINDOWS · Esc / Enter finish' : 'IDENTIFY WINDOWS · 1–9 / click focus · Esc cancel', width)}</text>
+      <KeyHints hint={mode === 'manage' ? 'MANAGE WINDOWS · Esc / Enter finish' : 'IDENTIFY WINDOWS · 1–9 / click focus · Esc cancel'} theme={theme} fg={theme.amber} width={width} />
       {mode === 'manage' ? <>
         <text fg={theme.text} wrapMode="none" selectable={false}>{fitText(WINDOW_MANAGEMENT_HINT, width)}</text>
         <text fg={theme.muted} wrapMode="none" selectable={false}>{fitText(WINDOW_MANAGEMENT_ACTION_HINT, width)}</text>

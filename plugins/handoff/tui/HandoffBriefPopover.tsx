@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { displayHighlightClient } from '../../../tui/opentui/shell/sdkHighlight'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable, SyntaxStyle } from '@opentui/core'
@@ -144,9 +144,7 @@ export function HandoffBriefPopover({
             {title}
           </text>
           <box flexGrow={1} />
-          <text fg={theme.dim} wrapMode="none">
-            {gitLoading ? 'loading git…' : gitError ? 'git unavailable' : 'c copy · esc close'}
-          </text>
+          <KeyHints hint={gitLoading ? 'loading git…' : gitError ? 'git unavailable' : 'c copy · esc close'} theme={theme} fg={theme.dim} />
         </box>
         <text fg={theme.dim} wrapMode="none">
           {sessionLine}
@@ -174,9 +172,7 @@ export function HandoffBriefPopover({
       </scrollbox>
 
       <box height={footerH} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
-        <text fg={theme.dim} wrapMode="none">
-          {gitError ? `git unavailable: ${gitError}` : 'j/k scroll · d/u page · c copy · esc close'}
-        </text>
+        <KeyHints hint={gitError ? `git unavailable: ${gitError}` : 'j/k scroll · d/u page · c copy · esc close'} theme={theme} fg={theme.dim} />
       </box>
     </box>
   )

@@ -4,6 +4,7 @@ import type { MouseEvent } from '@opentui/core'
 import type { TuiThemePalette } from '../../theme'
 import type { TuiPierreDiffRow, TuiRenderSpan } from '../pierreDiffView'
 import { DiffCodeText } from '../DiffCodeText'
+import { useTuiIcons } from '../iconContext'
 import { diffRowBackground, diffRowColor, diffRowIndicator, fitDiffCell, formatDiffLineNumber, isDiffCodeRow } from './rowStyle'
 
 type MouseHandler = (event: MouseEvent) => void
@@ -38,6 +39,7 @@ export const DiffStackRow = React.memo(function DiffStackRow({
   trailing?: ReactNode
   onMouseDown?: MouseHandler; onMouseDrag?: MouseHandler; onMouseOver?: MouseHandler; onMouseMove?: MouseHandler; onMouseUp?: MouseHandler
 }) {
+  const icons = useTuiIcons()
   const fg = diffRowColor(row, theme)
   const code = isDiffCodeRow(row)
   const indicator = diffRowIndicator(row)
@@ -48,7 +50,7 @@ export const DiffStackRow = React.memo(function DiffStackRow({
       <text fg={theme.dim} wrapMode="none"> </text>
       <text fg={theme.dim} wrapMode="none">{fitDiffCell(formatDiffLineNumber(row.newLine, gutterDigits), gutterDigits)}</text>
     </> : null}
-    <text fg={cursor ? theme.cyan : fg} wrapMode="none">{fitDiffCell(cursor ? `▶${indicator} ` : ` ${indicator} `, 3)}</text>
+    <text fg={cursor ? theme.cyan : fg} wrapMode="none">{fitDiffCell(cursor ? `${icons.g('▶')}${indicator} ` : ` ${indicator} `, 3)}</text>
     <DiffCodeText text={row.text || ' '} spans={spans ?? row.spans} searchQuery={code ? searchQuery : ''} searchFg={theme.bg} searchBg={theme.amber}
       columns={textColumns} tabWidth={tabWidth} wrap={wrap && code} offset={code ? offset : 0} fg={fg} />
     {trailing}
@@ -61,8 +63,9 @@ export const DiffContextGapRow = React.memo(function DiffContextGapRow({ row, th
   /** Shift-click collapses an expansion instead of growing it. */
   onPress?: (collapse: boolean) => void
 }) {
+  const icons = useTuiIcons()
   return <box height={1} flexShrink={0} width={width} backgroundColor={cursor ? theme.surface3 : theme.surface2}
     onMouseUp={event => { if (event.button !== 0 || !onPress) return; event.stopPropagation(); onPress(event.modifiers.shift) }}>
-    <text fg={theme.cyan} wrapMode="none">{fitDiffCell(`${cursor ? '▶ ' : '  '}${row.text ?? ''}`, width - 1)}</text>
+    <text fg={theme.cyan} wrapMode="none">{fitDiffCell(`${cursor ? `${icons.g('▶')} ` : '  '}${row.text ?? ''}`, width - 1)}</text>
   </box>
 })

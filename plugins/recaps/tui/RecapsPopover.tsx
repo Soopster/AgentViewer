@@ -2,6 +2,7 @@
 // The switch for idle recaps, and the open session's own recap. Off by default:
 // a recap sends recent transcript text to a model.
 import { useCallback, useEffect, useState } from 'react'
+import { useTuiIcons, KeyHints, rowMouse, useKeyDispatch } from '../../../tui/opentui/shell/sdk'
 import { popoverFrameCells, popoverRootProps, type TuiPluginKeyEvent, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import { readTuiSessionRecapsEnabled, setTuiSessionRecapsEnabled } from '../../../lib/tui/service'
 import type { SessionRecap } from '../../../lib/sessionRecap'
@@ -18,6 +19,7 @@ type Props = {
 }
 
 export function RecapsPopover({ theme, width, height, recap, onClose, onNotice, onKeyHandlerReady, docked = false }: Props) {
+  const icons = useTuiIcons()
   const [enabled, setEnabled] = useState<boolean | null>(null)
 
   useEffect(() => {
@@ -50,6 +52,7 @@ export function RecapsPopover({ theme, width, height, recap, onClose, onNotice, 
   const innerW = Math.max(popW - frame - 2, 20)
   const clip = (text: string) => (text.length > innerW ? `${text.slice(0, innerW - 1)}…` : text)
 
+  const keyDispatch = useKeyDispatch()
   return (
     <box
       {...popoverRootProps(docked, { top: popTop, left: popLeft, width: popW, height: popH }, 50)}
@@ -60,8 +63,8 @@ export function RecapsPopover({ theme, width, height, recap, onClose, onNotice, 
       titleAlignment="left"
       paddingX={1}
     >
-      <text fg={enabled ? theme.green : theme.muted} wrapMode="none">
-        {enabled === null ? 'Reading setting…' : enabled ? '● On' : '○ Off'}
+      <text fg={enabled ? theme.green : theme.muted} wrapMode="none" {...rowMouse({ index: 0, selected: true, select: () => {}, dispatch: keyDispatch })}>
+        {enabled === null ? 'Reading setting…' : enabled ? `${icons.g('●')} On` : `${icons.g('○')} Off`}
       </text>
       <text fg={theme.text} wrapMode="none">{clip('A minute after a session goes quiet, a small model writes a one-line')}</text>
       <text fg={theme.text} wrapMode="none">{clip('recap and, when obvious, a next message (Tab in an empty composer).')}</text>
@@ -71,7 +74,7 @@ export function RecapsPopover({ theme, width, height, recap, onClose, onNotice, 
       <text fg={recap ? theme.text : theme.dim} wrapMode="none">{clip(recap?.text ?? 'no recap yet')}</text>
       {recap?.suggestion ? <text fg={theme.muted} wrapMode="none">{clip(`→ ${recap.suggestion.replace(/\s+/g, ' ')}`)}</text> : null}
       <box flexGrow={1} />
-      <text fg={theme.dim} wrapMode="none">{clip('enter toggle · esc close')}</text>
+      <KeyHints hint={'enter toggle · esc close'} theme={theme} fg={theme.dim} />
     </box>
   )
 }

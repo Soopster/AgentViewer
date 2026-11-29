@@ -386,11 +386,11 @@ export default function Home() {
   const handleNewScratchSession = useCallback(() => startNewSession(true), [startNewSession])
   // The page's own actions, for the Omni bar's `shell-overview` service.
   const activeSpaceName = spaces.activeSpace?.name
-  const activeWorkspaceName = spaces.workspacesEnabled ? spaces.activeWorkspace?.name : undefined
+  const activeWorkspaceName = spaces.activeWorkspace?.name
   const shellActions = useMemo(() => ({
     openPalette: openCommandPalette,
     newSession: () => { void handleNewSession() },
-    openSpaces: () => openSpacesManager({}),
+    openSpaces: () => openSpacesManager({ quickSwitch: true }),
     spaces: spaces.loaded ? { name: activeSpaceName, workspace: activeWorkspaceName } : undefined,
   }), [openCommandPalette, handleNewSession, openSpacesManager, spaces.loaded, activeSpaceName, activeWorkspaceName])
 

@@ -5,7 +5,7 @@ import type { GitKeyEvent, GitPopoverProps } from './GitPopover'
 import { GitReviewPopover } from './GitPopover'
 import { GitWorkspace } from './GitWorkspace'
 import { GitWorkflowMenu } from './GitWorkflowMenu'
-import { PopoverDetachButton, popoverRootProps, popoverFrameCells, useTuiIcons, type TuiIconName } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverRootProps, popoverFrameCells, useTuiIcons, type TuiIconName, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { git } from '../../../lib/git/command'
 import { useGitWorkspace } from '../../../lib/git/useGitWorkspace'
 import { localWorkspaceTransport } from '../../../lib/git/workspaceService'
@@ -330,7 +330,7 @@ function RepositoryBrowser(props: GitPopoverProps & { active: boolean; switchRoo
         </box>
       </box>
     </box>
-    <box height={1} flexShrink={0}><text fg={error || workspace.error ? theme.red : workspace.busy ? theme.amber : theme.dim} wrapMode="none">{error || workspace.error || (workspace.busy ? 'Git operation running…' : workspace.output || `Ctrl+N navigation · Ctrl+H history · Tab regions · : actions · Ctrl+R refresh · Esc back/close`)}</text></box>
+    <box height={1} flexShrink={0}>{error || workspace.error || workspace.busy || workspace.output ? <text fg={error || workspace.error ? theme.red : workspace.busy ? theme.amber : theme.dim} wrapMode="none">{error || workspace.error || (workspace.busy ? 'Git operation running…' : workspace.output)}</text> : <KeyHints hint={`Ctrl+N navigation · Ctrl+H history · Tab regions · : actions · Ctrl+R refresh · Esc back/close`} theme={theme} />}</box>
     {sidebarOverlay && navigationOpen ? <box position="absolute" top={1} left={0} zIndex={10}>{navigationPanel}</box> : null}
     {menu ? <GitWorkflowMenu focused={active && props.focused !== false} snapshot={menu.snapshot} context={menu.context} path={null} theme={theme} width={popW} height={popH} busy={workspace.busy} error={workspace.error} onRun={async (action, revision) => { const result = await workspace.workflow(action, revision); if (result) setRefresh(v => v + 1); return result }} onClose={() => setMenu(null)} onKeyHandlerReady={handler => { menuKey.current = handler }} /> : null}
   </box>

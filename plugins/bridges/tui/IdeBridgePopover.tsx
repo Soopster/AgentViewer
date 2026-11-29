@@ -6,7 +6,8 @@
 // requests (^Y / ^N), and pushes @file mentions into the session. Mirrors
 // ChannelBridgePopover; uses lib/ideBridge.ts. The protocol streams no prose
 // back, so this is a tool-activity feed rather than a chat thread.
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, KeyHints } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
@@ -168,6 +169,7 @@ export function IdeBridgePopover({
   docked = false,
   onDetach,
 }: Props) {
+  const icons = useTuiIcons()
   const config = useMemo(readIdeBridgeConfigFromEnv, [])
   const [status, setStatus] = useState<IdeBridgeStatus>('idle')
   const [claudeConnected, setClaudeConnected] = useState(false)
@@ -318,18 +320,16 @@ export function IdeBridgePopover({
           <text fg={statusColor(status, claudeConnected, theme)} wrapMode="none">{statusLabel(status, claudeConnected)}</text>
           <text fg={theme.dim} wrapMode="none">{'  '}{config.baseUrl.replace(/^https?:\/\//, '')}</text>
           <box flexGrow={1} />
-          <text fg={theme.dim} wrapMode="none">
-            {hasPendingDiff
+          <KeyHints theme={theme} hint={hasPendingDiff
               ? `^Y accept · ^N reject${onSendComment ? ' · ^S comment' : ''} · esc close`
-              : 'enter @mention · esc close'}
-          </text>
+              : 'enter @mention · esc close'} />
         </box>
         <box flexDirection="row" alignItems="center">
           <text fg={routeComposer ? accentColor : theme.dim} wrapMode="none">
-            {routeComposer ? '● composer → IDE @mentions' : '○ composer → provider'}
+            {routeComposer ? `${icons.g('●')} composer → IDE @mentions` : `${icons.g('○')} composer → provider`}
           </text>
           <box flexGrow={1} />
-          <text fg={theme.dim} wrapMode="none">^R toggle composer routing</text>
+          <KeyHints hint="^R toggle composer routing" theme={theme} />
         </box>
       </box>
 

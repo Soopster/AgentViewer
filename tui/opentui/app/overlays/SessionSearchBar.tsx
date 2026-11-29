@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyHints } from '../../mouseKeys'
 import type { TuiThemePalette } from '../../../theme'
 import React from 'react'
 import { type Session } from '../../../../lib/types'
@@ -32,12 +33,10 @@ export function SessionSearchBar({ sessionSearchMode, width, theme, filteredSess
             flexDirection="column"
           >
             <box paddingX={1} height={1}>
-              <text fg={theme.dim}>
-                {fitText(
-                  `SESSION SEARCH  ${filteredSessionsForSidebar.length}/${sessions.length} matches  enter select  esc clear`,
-                  width - 6,
-                )}
-              </text>
+              <box flexDirection="row" height={1}>
+                <text fg={theme.dim} wrapMode="none">{`SESSION SEARCH  ${filteredSessionsForSidebar.length}/${sessions.length} matches  `}</text>
+                <KeyHints theme={theme} hint="enter select · esc clear" />
+              </box>
             </box>
             <box paddingX={1} height={1}>
               <input

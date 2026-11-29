@@ -9,11 +9,11 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BoxRenderable, MouseEvent } from '@opentui/core'
 import { TextAttributes } from '@opentui/core'
 import {
-  BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, EMPTY_EXPANDED_KEYS, IDLE_TICKER_PHRASES, TRANSCRIPT_VIEW_LABELS, TranscriptCard, VIEW_SPEC_BASES,
+  BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, EMPTY_EXPANDED_KEYS, IDLE_TICKER_PHRASES, ScrollbarThumb, TRANSCRIPT_VIEW_LABELS, TranscriptCard, VIEW_SPEC_BASES,
   VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, WindowButton, buildThreadedMessages, computeAllLandmarks, customViewSpec, cycleViewSpecValue, densityConfig,
   formatTranscriptCards, railFillColor, registerTabPaintOccluder, renderedBodyLines, streamCompletedTurnHint, streamLandmarkText, transcriptAccent,
-  mixHexColor, tabSegmentCaps, tuiIcon, iconSetSegmentCaps, usesAgentCardPresentation, viewCardStyle, viewQuietTurns, viewSpecField, viewSpecValueLabel, visibleCardsForTranscriptView,
-  type CustomView, type SessionMessage, type TabPaintOccluder, type TranscriptCardProps, type TuiDensity, type TuiThemePalette,
+  mixHexColor, scrollMarkerGlyph, tabSegmentCaps, tuiIcon, iconSetSegmentCaps, usesAgentCardPresentation, viewCardStyle, viewQuietTurns, viewSpecField, viewSpecValueLabel, visibleCardsForTranscriptView,
+  type CustomView, type ScrollMarkerKind, type SessionMessage, type TabPaintOccluder, type TranscriptCardProps, type TuiDensity, type TuiThemePalette,
   type ViewSpec, type ViewSpecField, type ViewSpecKey,
 } from '../../../tui/opentui/shell/sdkViews'
 
@@ -310,9 +310,10 @@ type MockRegion = 'icons' | 'popup' | 'window' | 'workspace' | 'tabs' | 'header'
 const FIELD_REGION: Partial<Record<ViewSpecKey, MockRegion>> = {
   iconSet: 'icons',
   toolbarIconSet: 'icons', railIconSet: 'rail', composerIconSet: 'composer', tabIconSet: 'tabstrip',
-  popupIconSet: 'popup', windowIconSet: 'window', workspaceIconSet: 'workspace', workspaceTabStyle: 'workspace',
+  popupIconSet: 'popup', windowIconSet: 'window', workspaceIconSet: 'workspace', workspaceTabStyle: 'workspace', workspaceSwitcher: 'workspace',
   appTabs: 'tabs', readerHeader: 'header', completedTurnHint: 'hint', liveReasoning: 'reasoning', idleTicker: 'ticker',
   composer: 'composer', contextSidebar: 'sidebar', scrollbar: 'scrollbar', scrollMarkerJump: 'scrollbar',
+  scrollbarStyle: 'scrollbar', scrollbarIconSet: 'scrollbar',
   liveText: 'livetext', composerStatus: 'status',
   stripBadge: 'strip', stripSeparator: 'strip', stripColor: 'strip', stripLabels: 'strip', stripContextStyle: 'strip', stripOrder: 'strip', stripFolderStyle: 'strip', stripLimits: 'strip', stripPr: 'strip', stripTokens: 'strip', stripCache: 'strip', stripLines: 'strip', stripDuration: 'strip', stripRows: 'strip', stripModel: 'strip', stripEffort: 'strip', stripContext: 'strip',
   stripCost: 'strip', stripFolder: 'strip', stripGit: 'strip', stripHints: 'strip', composerTitle: 'composer', composerBorder: 'composer', composerSize: 'composer', composerWidth: 'composer', composerFill: 'composer', cursor: 'keys', stickyHeaders: 'header',
@@ -339,6 +340,8 @@ function Placeholder({ theme, text }: { theme: TuiThemePalette; text: string }) 
   return <MockRow theme={theme} marked><text fg={theme.dim} wrapMode="none">{`┄ ${text}`}</text></MockRow>
 }
 
+const SCROLLBAR_SAMPLE_MARKERS = { 0: 'prompt', 1: 'edit', 3: 'error', 5: 'prompt' } as const satisfies Record<number, ScrollMarkerKind>
+
 function ViewMockup({ spec, theme, width, name, focus, density }: {
   spec: ViewSpec; theme: TuiThemePalette; width: number; name: string; focus: ViewSpecKey | null; density: TuiDensity
 }) {
@@ -356,7 +359,9 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
   const verticalTabsWidth = sideTabs ? 7 : 0
   const rightWidth = (panelBeside || taskPanel ? 12 : 0) + (spec.contextSidebar ? 12 : 0)
   // Frame border 2 and a row's marker column 1.
-  const scrollbarWidth = spec.scrollbar === 'hidden' ? 0 : 1
+  const scrollbarOn = spec.scrollbar !== 'hidden' || focus === 'scrollbarIconSet'
+  const scrollbarMarkersOn = spec.scrollbar === 'markers' || focus === 'scrollbarIconSet'
+  const scrollbarWidth = scrollbarOn ? (scrollbarMarkersOn ? 2 : 1) : 0
   const columnWidth = Math.max(width - railWidth - verticalTabsWidth - rightWidth - 3 - scrollbarWidth, 16)
   const hint = useMemo(() => spec.completedTurnHint ? streamCompletedTurnHint(visibleCardsForTranscriptView(specimenSource(), spec)) : null, [spec])
   const sideLabel = sidePanel ? (viewSpecField('sidePanel')?.options.find((option) => option.value === sidePanel)?.label ?? sidePanel) : ''
@@ -387,9 +392,9 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
         </text>
       </MockRow> : null}
       {marked('strip') ? <MockRow theme={theme} marked><MockStrip spec={spec} theme={theme} width={width - 1} /></MockRow> : null}
-      {marked('workspace') ? <MockRow theme={theme} marked>
+      {marked('workspace') && spec.workspaceSwitcher ? <MockRow theme={theme} marked>
         <WorkspaceSwitcherSample spec={spec} theme={theme} />
-      </MockRow> : null}
+      </MockRow> : marked('workspace') ? <Placeholder theme={theme} text="workspace switcher hidden" /> : null}
       {spec.fleetStrip
         ? <MockRow theme={theme} marked={marked('fleet')}><text fg={theme.green} wrapMode="none">● 2 running <span fg={theme.dim}>· build · docs</span></text></MockRow>
         : marked('fleet') ? <Placeholder theme={theme} text={spec.fleetStrip === false ? 'fleet strip hidden' : 'fleet strip: global'} /> : null}
@@ -453,12 +458,22 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
                   </MockRow>
                 : null}
             </box>
-            {scrollbarWidth ? (
-              <box flexDirection="column" width={1} backgroundColor={marked('scrollbar') ? theme.amber : theme.surface2}>
-                {(spec.scrollbar === 'markers' ? [['·', theme.cyan], ['▪', theme.green], ['', ''], ['▪', theme.red], ['·', theme.cyan], ['█', theme.muted], ['█', theme.muted]] : [['', ''], ['', ''], ['', ''], ['', ''], ['', ''], ['█', theme.muted], ['█', theme.muted]])
-                  .map(([glyph, color], index) => <text key={index} fg={color || theme.dim} wrapMode="none">{glyph || ' '}</text>)}
+            {scrollbarOn ? <>
+              <box width={1} flexShrink={0} backgroundColor={theme.surface2}>
+                <ScrollbarThumb id="view-studio-scrollbar-thumb" top={4} size={3} style={spec.scrollbarStyle} color={marked('scrollbar') ? theme.amber : theme.cyan} />
               </box>
-            ) : null}
+              {scrollbarMarkersOn ? (
+                <box width={1} flexShrink={0}>
+                  {Object.entries(SCROLLBAR_SAMPLE_MARKERS).map(([row, kind]) => (
+                    <box key={row} position="absolute" top={Number(row)} width={1} height={1}>
+                      <text fg={kind === 'prompt' ? theme.cyan : kind === 'edit' ? theme.green : theme.red} wrapMode="none">
+                        {scrollMarkerGlyph(kind, spec.scrollbarIconSet ?? spec.iconSet)}
+                      </text>
+                    </box>
+                  ))}
+                </box>
+              ) : null}
+            </> : null}
             {spec.contextSidebar ? column('CONTEXT', ['12% used', '2 files'], 'sidebar', 12) : null}
           </box>
           {sidePanel && !panelBeside ? (
@@ -471,6 +486,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
           : taskPanel ? column('TASKS', ['▢ fix cache', '▣ profile'], 'taskpanel', 12) : null}
       </box>
       {!showRail && marked('rail') ? <Placeholder theme={theme} text={focusMode ? 'focus mode hides the rail' : 'session rail hidden'} /> : null}
+      {!scrollbarOn && marked('scrollbar') ? <Placeholder theme={theme} text="scrollbar hidden" /> : null}
       {marked('sidepanel') && !sidePanel ? <Placeholder theme={theme} text={spec.sidePanel === 'closed' ? 'side panel closed on entering' : 'side panel left as is'} /> : null}
       {marked('taskpanel') && !taskPanel ? <Placeholder theme={theme} text={spec.taskPanel === 'closed' ? 'task panel closed on entering' : 'task panel left as is'} /> : null}
       {spec.liveText

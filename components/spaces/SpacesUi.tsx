@@ -12,10 +12,11 @@ import { liveStateKey, liveStatesFromRegistry, type SidebarLiveState } from '@/l
 import { SPACES_MANAGER_HINT, spaceLabels } from '@/lib/spaces/labels'
 import type { WebSpace, WebWorkspace } from '@/lib/spaces/web'
 import type { SpacesModel } from './useSpaces'
+import { useWebViewStyle } from '../message-view/webViewStyle'
 
 /** Passed as the manager's `initialId` to open it straight on "New space" (the rail's `+`). */
 export const NEW_SPACE_ID = 'new-space'
-export type SpacesManagerRequest = { initialId?: string; closeId?: string }
+export type SpacesManagerRequest = { initialId?: string; closeId?: string; quickSwitch?: boolean }
 
 const MONO = "'IBM Plex Mono', ui-monospace, monospace"
 const LIVE_POLL_MS = 4000
@@ -93,7 +94,8 @@ export function SidebarSpaces({ spaces, badges, onManage }: { spaces: SpacesMode
 
 export function WorkspaceBar({ spaces, badges, onManage }: { spaces: SpacesModel; badges: Map<string, string>; onManage: (request: SpacesManagerRequest) => void }) {
   const space = spaces.activeSpace
-  if (!spaces.loaded || !space || !spaces.workspacesEnabled) return null
+  const { workspaceSwitcher } = useWebViewStyle()
+  if (!spaces.loaded || !space || !spaces.workspacesEnabled || workspaceSwitcher === false) return null
   return (
     <div role="tablist" aria-label="Workspaces" data-testid="workspace-bar" className="av-workspace-bar scrollbar-none"
       style={{ display: 'flex', alignItems: 'stretch', height: 26, flexShrink: 0, overflowX: 'auto', background: 'var(--surface)', borderBottom: '1px solid var(--border)', fontFamily: MONO, fontSize: 12 }}>
@@ -125,19 +127,25 @@ type Edit = { kind: 'space' | 'rename'; id?: string; text: string }
 export function SpacesManager({ spaces, request, projectDirs, onClose }: { spaces: SpacesModel; request: SpacesManagerRequest; projectDirs: string[]; onClose: () => void }) {
   const startAdding = request.initialId === NEW_SPACE_ID
   const initialId = startAdding ? undefined : request.initialId
-  const rows = useMemo<Row[]>(() => spaces.spaces.flatMap(space => [{ id: space.id, label: space.name, space, workspace: null }, ...space.workspaces.map(workspace => ({ id: workspace.id, label: `  ${workspace.name}`, space, workspace }))]), [spaces.spaces])
+  const [switchOnly, setSwitchOnly] = useState(Boolean(request.quickSwitch && spaces.spaces.length && !startAdding && !request.closeId))
+  const rows = useMemo<Row[]>(() => spaces.spaces.flatMap(space => {
+    const row = { id: space.id, label: space.name, space, workspace: null }
+    return switchOnly ? [row] : [row, ...space.workspaces.map(workspace => ({ id: workspace.id, label: `  ${workspace.name}`, space, workspace }))]
+  }), [spaces.spaces, switchOnly])
   const [query, setQuery] = useState('')
-  const [heldId, setHeldId] = useState<string | null>(initialId ?? spaces.activeWorkspace?.id ?? null)
+  const [heldId, setHeldId] = useState<string | null>(initialId ?? (switchOnly ? spaces.activeSpace?.id : spaces.activeWorkspace?.id) ?? null)
   const [cursor, setCursor] = useState(0)
   const [edit, setEdit] = useState<Edit | null>(startAdding || !spaces.spaces.length ? { kind: 'space', text: spaces.activeSpace?.cwd ?? '' } : null)
   const [confirm, setConfirm] = useState<{ id: string; lines: string[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const selectedRowRef = useRef<HTMLDivElement>(null)
   const filtered = rows.filter(row => `${row.label} ${row.space.cwd}`.toLowerCase().includes(query.toLowerCase()))
   const heldIndex = heldId ? filtered.findIndex(row => row.id === heldId) : -1
   const index = heldIndex >= 0 ? heldIndex : Math.min(cursor, Math.max(0, filtered.length - 1))
   const selected = filtered[index]
   useEffect(() => { inputRef.current?.focus() }, [edit?.kind, confirm])
+  useEffect(() => { if (switchOnly) selectedRowRef.current?.scrollIntoView({ block: 'nearest' }) }, [switchOnly, selected?.id])
 
   const run = useCallback((work: () => Promise<unknown>, close = false) => {
     setError(null)
@@ -159,6 +167,13 @@ export function SpacesManager({ spaces, request, projectDirs, onClose }: { space
     else run(() => spaces.addSpace(edit.text.trim()), true)
   }
   const activate = (row: Row) => { spaces.activate(row.space.id, row.workspace?.id); onClose() }
+  const manageSpaces = () => {
+    setSwitchOnly(false)
+    setQuery('')
+    setCursor(0)
+    setHeldId(spaces.activeWorkspace?.id ?? null)
+    inputRef.current?.focus()
+  }
   const onKeyDown = (event: ReactKeyboardEvent) => {
     const key = event.key
     const handled = () => { event.preventDefault(); event.stopPropagation() }
@@ -177,6 +192,9 @@ export function SpacesManager({ spaces, request, projectDirs, onClose }: { space
     else if (key === 'ArrowDown' && !ctrl) { handled(); setHeldId(null); setCursor(Math.min(index + 1, filtered.length - 1)) }
     else if (key === 'ArrowUp' && !ctrl) { handled(); setHeldId(null); setCursor(Math.max(0, index - 1)) }
     else if (key === 'Enter' && selected) { handled(); activate(selected) }
+    else if (switchOnly) {
+      if (ctrl && key.toLowerCase() === 'g') { handled(); manageSpaces() }
+    }
     else if (ctrl && key.toLowerCase() === 'n') { handled(); if (selected) run(() => spaces.addWorkspace(selected.space.id), true) }
     else if (ctrl && key.toLowerCase() === 'a') { handled(); setEdit({ kind: 'space', text: spaces.activeSpace?.cwd ?? '' }) }
     else if (ctrl && key.toLowerCase() === 'r' && selected) { handled(); setEdit({ kind: 'rename', id: selected.id, text: selected.workspace?.name ?? selected.space.name }) }
@@ -184,16 +202,21 @@ export function SpacesManager({ spaces, request, projectDirs, onClose }: { space
     else if (ctrl && (key === 'ArrowLeft' || key === 'ArrowRight') && selected) { handled(); setHeldId(selected.id); run(() => spaces.move(selected.id, key === 'ArrowLeft' ? -1 : 1)) }
   }
 
-  const title = confirm ? 'Close workspace / space' : edit ? edit.kind === 'space' ? 'New space · project directory' : 'Rename' : 'Spaces and workspaces'
-  const hint = confirm ? 'Enter/y close · Escape/n cancel' : edit ? 'Enter save · Escape cancel' : SPACES_MANAGER_HINT
+  const title = confirm ? 'Close workspace / space' : edit ? edit.kind === 'space' ? 'New space · project directory' : 'Rename' : switchOnly ? 'Switch Space' : 'Spaces and workspaces'
+  const hint = confirm ? 'Enter/y close · Escape/n cancel' : edit ? 'Enter save · Escape cancel' : switchOnly ? '↑↓ select · Enter switch · Esc close' : SPACES_MANAGER_HINT
   const inputStyle: CSSProperties = { width: '100%', border: 'none', outline: 'none', background: 'transparent', color: 'var(--text)', fontFamily: MONO, fontSize: 13, padding: '4px 0' }
   return (
     <div data-testid="spaces-manager-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}
-      style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'color-mix(in srgb, var(--bg, #000) 45%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'color-mix(in srgb, var(--bg, #000) 45%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div role="dialog" aria-label={title} data-testid="spaces-manager" onKeyDown={onKeyDown}
-        style={{ width: 'min(720px, calc(100vw - 32px))', height: 'min(520px, calc(100vh - 32px))', display: 'flex', flexDirection: 'column', gap: 2, padding: '10px 14px',
+        style={{ width: switchOnly ? 'min(520px, calc(100vw - 32px))' : 'min(720px, calc(100vw - 32px))',
+          height: switchOnly ? 'auto' : 'min(520px, calc(100vh - 32px))', maxHeight: 'min(520px, calc(100vh - 32px))', display: 'flex', flexDirection: 'column', gap: 2, padding: '10px 14px',
           background: 'var(--surface)', border: '1px solid var(--cyan)', borderRadius: 8, boxShadow: '0 20px 60px rgba(0,0,0,0.45)', fontFamily: MONO, fontSize: 13 }}>
-        <div style={{ color: 'var(--cyan)', display: 'flex', alignItems: 'center', gap: 6 }}><LayoutGrid size={14} /> {title}</div>
+        <div style={{ color: 'var(--cyan)', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <LayoutGrid size={14} /> {title}
+          {switchOnly && <button type="button" className="av-hover-control av-hover-fill" onClick={manageSpaces}
+            style={{ marginLeft: 'auto', color: 'var(--text-2)', borderRadius: 4, padding: '2px 6px' }}>Manage Spaces</button>}
+        </div>
         {edit ? <>
           <input ref={inputRef} data-testid="spaces-manager-edit" value={edit.text} onChange={event => setEdit({ ...edit, text: event.target.value })} list={edit.kind === 'space' ? 'spaces-manager-dirs' : undefined} style={inputStyle} />
           {edit.kind === 'space' ? <datalist id="spaces-manager-dirs">{projectDirs.map(dir => <option key={dir} value={dir} />)}</datalist> : null}
@@ -203,14 +226,16 @@ export function SpacesManager({ spaces, request, projectDirs, onClose }: { space
           <div style={{ color: 'var(--text-3)' }}>Agent sessions will continue running.</div>
           <input ref={inputRef} aria-label="Confirm" readOnly value="" style={{ ...inputStyle, opacity: 0, height: 1 }} />
         </div> : <>
-          <input ref={inputRef} data-testid="spaces-manager-search" value={query} placeholder="Search spaces or workspaces…" onChange={event => { setQuery(event.target.value); setHeldId(null); setCursor(0) }} style={inputStyle} />
-          <div role="listbox" style={{ flex: 1, overflow: 'auto' }}>
+          <input ref={inputRef} data-testid="spaces-manager-search" value={query} aria-label={switchOnly ? 'Search Spaces' : 'Search spaces or workspaces'}
+            placeholder={switchOnly ? 'Search Spaces…' : 'Search spaces or workspaces…'} onChange={event => { setQuery(event.target.value); setHeldId(null); setCursor(0) }} style={inputStyle} />
+          <div role="listbox" style={{ flex: switchOnly ? '0 1 auto' : 1, minHeight: 0, overflow: 'auto' }}>
+            {switchOnly && filtered.length === 0 && <div style={{ color: 'var(--text-3)', padding: '2px 6px' }}>No matching Spaces</div>}
             {filtered.map((row, position) => (
-              <div key={row.id} role="option" aria-selected={position === index} data-testid={`spaces-manager-row:${row.id}`}
+              <div key={row.id} ref={position === index ? selectedRowRef : undefined} role="option" aria-selected={position === index} data-testid={`spaces-manager-row:${row.id}`}
                 onMouseDown={event => { if (event.button === 0) { event.preventDefault(); activate(row) } }}
                 style={{ padding: '1px 6px', cursor: 'pointer', whiteSpace: 'pre', overflow: 'hidden', textOverflow: 'ellipsis', borderRadius: 3,
                   background: position === index ? 'var(--surface-3)' : 'transparent', color: row.workspace ? 'var(--text)' : 'var(--cyan)' }}>
-                {`${row.label} · ${row.space.cwd}`}
+                {switchOnly && row.id === spaces.activeSpace?.id ? '✓ ' : ''}{`${row.label} · ${row.space.cwd}`}
               </div>
             ))}
           </div>

@@ -4,6 +4,7 @@ import type { TuiThemePalette } from '../theme'
 import { MODAL_CONTENT_Z_INDEX } from './layers'
 import { filterWindowTargets, type WindowTarget } from './windowTargets'
 import { fitText } from './textLayout'
+import { KeyHints } from './mouseKeys'
 
 type Key = { name: string; ctrl: boolean; shift: boolean; sequence: string }
 
@@ -49,7 +50,7 @@ export function WindowSwitcherPopover({ targets, theme, width, height, onPick, o
           </box>
         ))}
       </box>
-      <text fg={theme.dim} wrapMode="none">{`${matches.length} windows · ↑↓ choose · enter focus · esc close`}</text>
+      <KeyHints hint={`${matches.length} windows · ↑↓ choose · enter focus · esc close`} theme={theme} fg={theme.dim} />
     </box>
   )
 }

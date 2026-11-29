@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, KeyHints, rowMouse, useKeyDispatch } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { open } from 'node:fs/promises'
 import type { ScrollBoxRenderable } from '@opentui/core'
@@ -207,6 +208,7 @@ export function TaskPanelPopover({
   docked = false,
   onDetach,
 }: Props) {
+  const icons = useTuiIcons()
   const registry = useMemo(() => providedRegistry ?? buildTaskRegistry(messages), [providedRegistry, messages])
   const completedIds = useMemo(() => {
     const set = new Set<string>()
@@ -260,6 +262,7 @@ export function TaskPanelPopover({
   }, [detailId, detailTask?.outputFile, detailTask?.id, detailTask?.taskType, detailTask?.status, onReadTaskOutput])
 
   const [selectedTaskIdx, setSelectedTaskIdx] = useState(0)
+  const keyDispatch = useKeyDispatch()
   const clampedSelected = Math.min(Math.max(selectedTaskIdx, 0), Math.max(taskRowIndexes.length - 1, 0))
 
   // Reset selection if the row count shrinks past the cursor.
@@ -384,7 +387,7 @@ export function TaskPanelPopover({
           <text fg={theme.amber}>{`  x stop #${highlightedTask.id}`}</text>
         ) : null}
         <box flexGrow={1} />
-        <text fg={theme.dim}>{detailTask ? '← back · Esc/Enter/Space close · x stop · d/u scroll' : 'j/k navigate · enter details/latest · c create · esc close'}</text>
+        <KeyHints hint={detailTask ? '← back · Esc/Enter/Space close · x stop · d/u scroll' : 'j/k navigate · enter details/latest · c create · esc close'} theme={theme} fg={theme.dim} />
       </box>
 
       <scrollbox
@@ -436,10 +439,11 @@ export function TaskPanelPopover({
               flexDirection="column"
               paddingX={1}
               backgroundColor={bg}
+              {...rowMouse({ index: taskRowIndexes.indexOf(i), selected: isSelected, select: setSelectedTaskIdx, dispatch: keyDispatch })}
             >
               <box id={taskAnchorId(task.id)} flexDirection="row">
                 <text fg={statusColor(task.status, theme)} wrapMode="none">
-                  {`${STATUS_ICON[task.status]} `}
+                  {`${icons.g(STATUS_ICON[task.status])} `}
                 </text>
                 <box width={subjectW}>
                   <text fg={baseFg} wrapMode="word">
@@ -484,7 +488,7 @@ export function TaskPanelPopover({
                       <box flexDirection="row">
                         <box width={2}>
                           <text fg={eventColor(event, theme)} wrapMode="none">
-                            {eventIndex === task.events.length - 1 ? '◉' : '●'}
+                            {icons.g(eventIndex === task.events.length - 1 ? '◉' : '●')}
                           </text>
                         </box>
                         <text fg={theme.dim} wrapMode="none">

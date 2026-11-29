@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { ClickableTabs, dispatchRootKey, KeyHints, keyFromLabel } from './mouseKeys'
 import { useMemo } from 'react'
 import type { TuiThemePalette } from '../theme'
 import { SectionFrame } from './app/borders'
@@ -315,13 +316,18 @@ export function TaskSidePanel({
 
       {/* Tab selector row */}
       <box paddingX={1} flexDirection="row">
-        <text fg={tab === 'tasks' ? theme.cyan : theme.dim} wrapMode="none">tasks</text>
-        <text fg={theme.dim} wrapMode="none"> · </text>
-        <text fg={tab === 'agents' ? theme.cyan : theme.dim} wrapMode="none">agents</text>
-        <text fg={theme.dim} wrapMode="none">  ⇧T cycle</text>
+        <ClickableTabs tabs={['tasks', 'agents']} numbered={false} gap={1} active={tab === 'tasks' ? 0 : 1} theme={theme} inactiveFg={theme.dim}
+          onSelect={index => {
+            // ⇧T cycles closed → tasks → agents → closed: agents is one press from tasks, tasks two from agents.
+            const target = index === 0 ? 'tasks' : 'agents'
+            if (target === tab) return
+            dispatchRootKey(keyFromLabel('⇧T')!)
+            if (target === 'tasks') setTimeout(() => dispatchRootKey(keyFromLabel('⇧T')!), 16)
+          }} />
+        <box marginLeft={1}><KeyHints hint="⇧T cycle" theme={theme} /></box>
       </box>
       <box paddingX={1}>
-        <text fg={theme.dim} wrapMode="none">+/- width · = expand</text>
+        <KeyHints hint="+/- width · = expand" theme={theme} />
       </box>
       {/* Content */}
       <box height={Math.max(height - 7, 1)} flexDirection="column" paddingX={1} overflow="hidden">

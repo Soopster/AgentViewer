@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyHints, menuRowMouse } from '../../mouseKeys'
 import type { AgentProvider } from '../../../../lib/types'
 import type { TuiThemePalette } from '../../../theme'
 import type { ProviderComposerConfig } from '../../../../lib/providerComposer'
@@ -54,9 +55,7 @@ export function runRenderComposerSlashPanel(ctx: RenderComposerSlashPanelContext
       borderColor={theme.border2}
       flexDirection="column"
     >
-      <text fg={composerAccentColor} wrapMode="none">
-        {fitText(`${composerConfig.label} commands · ↑↓ select · tab insert · esc cancel  (${composerSlashIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`, rowWidth)}
-      </text>
+      <KeyHints theme={theme} fg={composerAccentColor} keyFg={theme.text} width={rowWidth} hint={`${composerConfig.label} commands · ↑↓ select · tab insert · esc cancel  (${composerSlashIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`} />
       {composerSlashCommands.slice(start, end).map((entry, offset) => {
         const index = start + offset
         const active = index === composerSlashIndex
@@ -64,7 +63,7 @@ export function runRenderComposerSlashPanel(ctx: RenderComposerSlashPanelContext
           ? fitText(`${entry.command} ${entry.argumentHint}`, commandWidth)
           : fitText(entry.command, commandWidth)
         return (
-          <box key={entry.command} flexDirection="row" height={1} width={rowWidth}>
+          <box key={entry.command} flexDirection="row" height={1} width={rowWidth} {...menuRowMouse(composerSlashIndex, index, 'tab')}>
             <text fg={active ? composerAccentColor : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
             <text fg={active ? composerAccentColor : theme.text} wrapMode="none">{commandText}</text>
             <text fg={theme.dim} wrapMode="none">  </text>
@@ -113,9 +112,7 @@ export function runRenderComposerHistoryPanel(ctx: RenderComposerHistoryPanelCon
       borderColor={theme.border2}
       flexDirection="column"
     >
-      <text fg={composerAccentColor} wrapMode="none">
-        {fitText(`history: ${composerHistoryScopeLabel} · ⌃P older · ⌃N newer · tab/enter use · esc cancel  (${composerHistoryIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`, rowWidth)}
-      </text>
+      <KeyHints theme={theme} fg={composerAccentColor} keyFg={theme.text} width={rowWidth} hint={`history: ${composerHistoryScopeLabel} · ⌃P older · ⌃N newer · tab/enter use · esc cancel  (${composerHistoryIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`} />
       {sentHistory.slice().reverse().slice(start, end).map((entry, offset) => {
         const index = start + offset
         const active = index === composerHistoryIndex
@@ -125,7 +122,7 @@ export function runRenderComposerHistoryPanel(ctx: RenderComposerHistoryPanelCon
         const attachmentLabel = attachmentCountLabel(entry.attachments)
         const meta = `${lineCount} line${lineCount === 1 ? '' : 's'} · ${text.length} chars${attachmentLabel ? ` · ${attachmentLabel}` : ''}`
         return (
-          <box key={`history:${total - 1 - index}:${text.length}:${offset}`} flexDirection="row" height={1} width={rowWidth}>
+          <box key={`history:${total - 1 - index}:${text.length}:${offset}`} flexDirection="row" height={1} width={rowWidth} {...menuRowMouse(composerHistoryIndex, index, 'tab')}>
             <text fg={active ? composerAccentColor : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
             <text fg={active ? composerAccentColor : theme.text} wrapMode="none">{fitText(compact, textWidth)}</text>
             <text fg={theme.dim} wrapMode="none">  </text>
@@ -172,9 +169,7 @@ export function runRenderComposerStashPanel(ctx: RenderComposerStashPanelContext
       borderColor={theme.border2}
       flexDirection="column"
     >
-      <text fg={composerAccentColor} wrapMode="none">
-        {fitText(`stash · ⌃P older · ⌃N newer · tab/enter restore · esc close  (${composerStashIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`, rowWidth)}
-      </text>
+      <KeyHints theme={theme} fg={composerAccentColor} keyFg={theme.text} width={rowWidth} hint={`stash · ⌃P older · ⌃N newer · tab/enter restore · esc close  (${composerStashIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`} />
       {composerStash.slice().reverse().slice(start, end).map((entry, offset) => {
         const index = start + offset
         const active = index === composerStashIndex
@@ -184,7 +179,7 @@ export function runRenderComposerStashPanel(ctx: RenderComposerStashPanelContext
         const attachmentLabel = attachmentCountLabel(entry.attachments)
         const meta = `${lineCount} line${lineCount === 1 ? '' : 's'} · ${text.length} chars${attachmentLabel ? ` · ${attachmentLabel}` : ''}`
         return (
-          <box key={`stash:${total - 1 - index}:${text.length}:${offset}`} flexDirection="row" height={1} width={rowWidth}>
+          <box key={`stash:${total - 1 - index}:${text.length}:${offset}`} flexDirection="row" height={1} width={rowWidth} {...menuRowMouse(composerStashIndex, index, 'tab')}>
             <text fg={active ? composerAccentColor : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
             <text fg={active ? composerAccentColor : theme.text} wrapMode="none">{fitText(compact, textWidth)}</text>
             <text fg={theme.dim} wrapMode="none">  </text>
@@ -232,9 +227,7 @@ export function runRenderComposerMentionPanel(ctx: RenderComposerMentionPanelCon
       borderColor={theme.border2}
       flexDirection="column"
     >
-      <text fg={composerAccentColor} wrapMode="none">
-        {fitText(`${composerConfig.label} ${composerProvider === 'opencode' ? 'files/agents' : 'files'} · ↑↓ select · tab insert · esc cancel  (${composerMentionIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`, rowWidth)}
-      </text>
+      <KeyHints theme={theme} fg={composerAccentColor} keyFg={theme.text} width={rowWidth} hint={`${composerConfig.label} ${composerProvider === 'opencode' ? 'files/agents' : 'files'} · ↑↓ select · tab insert · esc cancel  (${composerMentionIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`} />
       {composerMentionResults.slice(start, end).map((entry, offset) => {
         const index = start + offset
         const active = index === composerMentionIndex
@@ -245,7 +238,7 @@ export function runRenderComposerMentionPanel(ctx: RenderComposerMentionPanelCon
           : entry.kind === 'plugin' ? [entry.provider, entry.detail ?? entry.name].join(' · ')
           : entry.path
         return (
-          <box key={entry.kind === 'agent' ? `agent:${entry.name}` : entry.kind === 'terminal' ? `terminal:${entry.handle}` : entry.kind === 'plugin' ? `plugin:${entry.provider}:${entry.insert}` : `file:${entry.path}`} flexDirection="row" height={1} width={rowWidth}>
+          <box key={entry.kind === 'agent' ? `agent:${entry.name}` : entry.kind === 'terminal' ? `terminal:${entry.handle}` : entry.kind === 'plugin' ? `plugin:${entry.provider}:${entry.insert}` : `file:${entry.path}`} flexDirection="row" height={1} width={rowWidth} {...menuRowMouse(composerMentionIndex, index, 'tab')}>
             <text fg={active ? composerAccentColor : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
             <text fg={active ? composerAccentColor : theme.text} wrapMode="none">{fitText(label, basenameWidth)}</text>
             <text fg={theme.dim} wrapMode="none">  </text>
@@ -283,9 +276,7 @@ export function runRenderComposerQueuePanel(ctx: RenderComposerQueuePanelContext
       borderColor={composerQueueDurable ? (theme.amber ?? theme.border2) : theme.red}
       flexDirection="column"
     >
-      <text fg={composerQueueDurable ? (theme.amber ?? composerAccentColor) : theme.red} wrapMode="none">
-        {fitText(`${composerQueueDurable ? '' : 'memory only · '}queued (${activeQueuedComposerSends.length}) · sends in order after this turn · ⌃Y edit newest · ⇧⌃Y clear`, rowWidth)}
-      </text>
+      <KeyHints theme={theme} fg={composerQueueDurable ? (theme.amber ?? composerAccentColor) : theme.red} keyFg={theme.text} width={rowWidth} hint={`${composerQueueDurable ? '' : 'memory only · '}queued (${activeQueuedComposerSends.length}) · sends in order after this turn · ⌃Y edit newest · ⇧⌃Y clear`} />
       {activeQueuedComposerSends.slice(0, visible).map((entry, index) => {
         const compact = compactComposerEntryText(entry.text)
         const attachmentLabel = attachmentCountLabel(entry.attachments)
@@ -334,13 +325,11 @@ export function runRenderComposerRewindPanel(ctx: RenderComposerRewindPanelConte
       borderColor={theme.border2}
       flexDirection="column"
     >
-      <text fg={composerAccentColor} wrapMode="none">
-        {fitText(`rewind to before · ↑↓ choose · enter rewind · tab rewind + files · esc cancel  (${composerRewindIndex + 1}/${total})${start > 0 ? ' ↑' : ''}${end < total ? ' ↓' : ''}`, rowWidth)}
-      </text>
+      <KeyHints theme={theme} fg={composerAccentColor} keyFg={theme.text} width={rowWidth} hint={`rewind to before · ↑↓ choose · enter rewind · tab rewind + files · esc cancel  (${composerRewindIndex + 1}/${total})${start > 0 ? ' ↑' : ''}${end < total ? ' ↓' : ''}`} />
       {composerRewindItems.slice(start, end).map((entry, offset) => {
         const active = start + offset === composerRewindIndex
         return (
-          <box key={`rewind:${entry.uuid}`} flexDirection="row" height={1} width={rowWidth}>
+          <box key={`rewind:${entry.uuid}`} flexDirection="row" height={1} width={rowWidth} {...menuRowMouse(composerRewindIndex, start + offset, 'enter')}>
             <text fg={active ? composerAccentColor : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
             <text fg={active ? composerAccentColor : theme.text} wrapMode="none">{fitText(compactComposerEntryText(entry.text), Math.max(rowWidth - 2, 8))}</text>
           </box>

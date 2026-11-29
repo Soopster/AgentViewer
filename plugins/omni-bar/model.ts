@@ -26,7 +26,7 @@ export const OMNI_ACTIONS: readonly { id: OmniAction; label: string }[] = [
   { id: 'search', label: 'Search sessions' },
   { id: 'repository', label: 'Open Git status' },
   { id: 'session', label: 'Focus selected transcript' },
-  { id: 'spaces', label: 'Open Spaces and workspaces' },
+  { id: 'spaces', label: 'Switch Space' },
   { id: 'attention', label: 'Open attention inbox' },
   { id: 'commands', label: 'Open command palette' },
   { id: 'new-session', label: 'New session' },

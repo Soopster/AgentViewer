@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { tuiActivityFeed } from '../../../lib/plugins/activityFeed'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { piStartupActivity } from '../../../lib/plugins/piStartupActivity'
 import { useActivitySource } from '../../../lib/plugins/useActivityFeed'
 import { useSyncExternalStore } from 'react'
@@ -8,6 +9,7 @@ import type { TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
 
 /** Pi's package/extension loading progress, while it runs or has failed. */
 export function PiActivityWidget({ theme, width, height }: TuiPluginWidgetProps) {
+  const icons = useTuiIcons()
   const snapshot = useSyncExternalStore(subscribeToPiActivity, getPiActivitySnapshot, getPiActivitySnapshot)
   const island = useActivitySource(tuiActivityFeed, 'pi-startup', piStartupActivity(snapshot))
   if (island) return null
@@ -31,7 +33,7 @@ export function PiActivityWidget({ theme, width, height }: TuiPluginWidgetProps)
       titleColor={snapshot.stage === 'error' ? theme.red : theme.cyan}
     >
       <text fg={snapshot.stage === 'error' ? theme.red : theme.text} wrapMode="none">
-        {snapshot.active ? `● ${snapshot.headline}` : snapshot.headline}
+        {snapshot.active ? `${icons.g('●')} ${snapshot.headline}` : snapshot.headline}
       </text>
       <text fg={theme.dim} wrapMode="none">Pi may run npm with --legacy-peer-deps</text>
       {events.map((event) => (

@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useRef, useState } from 'react'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { BoxRenderable, ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { captureMemoryReply, type ProjectMemoryNote } from '../../../lib/plugins/projectMemory'
@@ -17,6 +18,7 @@ const HELP: readonly ShortcutHelpGroup[] = [
   { title: 'Recall and source', rows: [['r', 'Toggle automatic recall for this project'], ['m', 'Toggle agents keeping their own memory'], ['o', 'Open source conversation']] },
 ]
 function ProjectMemory(props: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const { services, theme, width, height, focused, placement, detach, registerKeys, setCapture, useState: scoped } = props
   const state = useMemoryView(services['project-memory']!, services.repository!.cwd, scoped)
   const [editing, setEditing] = scoped<'title' | 'body' | 'search' | null>('editing', null)
@@ -106,7 +108,7 @@ function ProjectMemory(props: TuiPluginViewProps) {
   return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={overlay ? ' Shared Project Memory ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
     <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>
-      {action(full ? showFilters ? '[◀]' : '[▶]' : '[≡]', toggleSidebar)}
+      {action(`[${icons.g(full ? showFilters ? '◀' : '▶' : '≡')}]`, toggleSidebar)}
       <box flexGrow={1} minWidth={0}><text fg={theme.cyan} wrapMode="none">{fitText(`[Repo] ${services.repository!.cwd.split('/').pop()} · ${all.length} ${all.length === 1 ? 'note' : 'notes'}`, Math.max(1, inner - 40))}</text></box>
       {action(state.agentMemory ? '[m] Agents on' : '[m] Agents off', () => { void state.toggleAgentMemory() }, Boolean(state.snapshot))}
       {action(state.snapshot?.autoRecall ? '[r] Recall on' : '[r] Recall off', () => { void state.recall() }, Boolean(state.snapshot))}
@@ -155,7 +157,7 @@ function ProjectMemory(props: TuiPluginViewProps) {
           <box height={1} flexShrink={0} paddingX={1}><text fg={theme.text} wrapMode="none">{fitText(state.draft.title || 'Untitled draft', detailWidth - 2)}</text></box>
           <box height={1} flexShrink={0} paddingX={1}><text fg={state.dirty ? theme.amber : state.note?.reviewed ? theme.green : theme.dim} wrapMode="none">{fitText(`${state.draft.kind} · ${status}${state.draft.pinned ? ' · pinned' : ''}`, detailWidth - 2)}</text></box>
           {editing && editing !== 'search' ? <box flexGrow={1} minHeight={2} flexDirection="column" paddingX={1}>
-            <text fg={theme.cyan} wrapMode="word">{`Edit ${editing} · Ctrl+S save${editing === 'title' ? ' · Enter text' : ''} · Esc keep draft`}</text>
+            <KeyHints hint={`Edit ${editing} · Ctrl+S save${editing === 'title' ? ' · Enter text' : ''} · Esc keep draft`} theme={theme} fg={theme.cyan} wrap />
             <textarea key={`${state.draft.id}:${editing}`} ref={editor} initialValue={state.draft[editing]} focused={focused} flexGrow={1} width="100%" onContentChange={() => state.edit({ [editing]: editor.current?.plainText ?? '' })} />
           </box> : tab === 'Source' ? <scrollbox ref={content} flexGrow={1} minHeight={1} padding={1}>
             {state.draft.source ? <><text fg={theme.cyan}>Captured from a session</text><text fg={theme.text} wrapMode="word">{`${state.draft.source.provider}@${state.draft.source.providerInstanceId ?? 'default'}\nSession: ${state.draft.source.sessionId}\nMessage: ${state.draft.source.messageUuid ?? 'not recorded'}`}</text>{action('[o] Open conversation', () => { services['session-navigation']?.open(state.draft.source!, state.draft.source!.messageUuid) }, Boolean(services['session-navigation']))}</> : <text fg={theme.dim} wrapMode="word">Manually written note. Capture a session reply to keep a link to its source.</text>}
@@ -167,7 +169,7 @@ function ProjectMemory(props: TuiPluginViewProps) {
         </>}
       </box> : null}
     </box>
-    <box height={1} flexShrink={0} paddingX={1}><text fg={state.busy ? theme.amber : theme.dim} wrapMode="none">{fitText(help ? '' : state.busy ? 'Saving…' : editing === 'search' ? 'Search memory · Enter done · Esc back' : editing ? 'Ctrl+S save draft · Esc keep draft' : 'Tab focus · ←/→ tabs · / search · ? help · Esc back/close', inner - 2)}</text></box>
+    <box height={1} flexShrink={0} paddingX={1}><KeyHints hint={help ? '' : state.busy ? 'Saving…' : editing === 'search' ? 'Search memory · Enter done · Esc back' : editing ? 'Ctrl+S save draft · Esc keep draft' : 'Tab focus · ←/→ tabs · / search · ? help · Esc back/close'} theme={theme} fg={state.busy ? theme.amber : theme.dim} width={inner - 2} /></box>
     {help ? <ShortcutHelp title="Memory shortcuts" groups={HELP} theme={theme} width={inner} height={h - (overlay ? 2 : 0)} scrollRef={helpScroll} onClose={() => { if (focused) setHelp(false) }} /> : null}
   </box>
 }

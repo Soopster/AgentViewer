@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { NEW_SESSION_PROVIDER_IDS, getProviderManifest } from '../../../lib/extensions/providers/catalog'
+import { useTuiIcons, KeyHints, rowMouse, useKeyDispatch, keyFromLabel } from '../../../tui/opentui/shell/sdk'
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
@@ -105,10 +106,12 @@ export function PromptLibraryPopover({
   useState: usePluginState,
   focused,
 }: Props) {
+  const icons = useTuiIcons()
   const [mode, setMode] = usePluginState<PromptLibraryMode>('mode', 'browse')
   const [prompts, setPrompts] = usePluginState<PromptSummary[]>('prompts', [])
   const [loading, setLoading] = useState(true)
   const [selectedIndex, setSelectedIndex] = usePluginState('selectedIndex', 0)
+  const keyDispatch = useKeyDispatch()
   const [filterActive, setFilterActive] = usePluginState('filterActive', false)
   const [filterQuery, setFilterQuery] = usePluginState('filterQuery', '')
   const [confirmDeleteSlug, setConfirmDeleteSlug] = usePluginState<string | null>('confirmDeleteSlug', null)
@@ -460,9 +463,10 @@ export function PromptLibraryPopover({
               flexDirection="column"
               paddingX={1}
               backgroundColor={active ? theme.surface2 : undefined}
+              {...rowMouse({ index, selected: active, select: setSelectedIndex, dispatch: keyDispatch })}
             >
               <box flexDirection="row" height={1} width={innerW}>
-                <text fg={active ? accentColor : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
+                <text fg={active ? accentColor : theme.dim} wrapMode="none">{active ? `${icons.g('▸')} ` : '  '}</text>
                 <text fg={active ? accentColor : theme.text} wrapMode="none">{truncate(entry.title, Math.max(innerW - 2, 8))}</text>
               </box>
               <box flexDirection="row" height={1} width={innerW}>
@@ -488,8 +492,8 @@ export function PromptLibraryPopover({
           const active = index === editorField
           const labelColor = active ? accentColor : theme.dim
           return (
-            <box key={field} flexDirection="column">
-              <text fg={labelColor} wrapMode="none">{`${active ? '▸ ' : '  '}${EDITOR_FIELD_LABEL[field]}`}</text>
+            <box key={field} flexDirection="column" onMouseDown={(event: { button: number }) => { if (event.button === 0) setEditorField(index) }}>
+              <text fg={labelColor} wrapMode="none">{`${active ? `${icons.g('▸')} ` : '  '}${EDITOR_FIELD_LABEL[field]}`}</text>
               {field === 'providers' ? (
                 <box flexDirection="row" paddingLeft={2} gap={1}>
                   {PROVIDER_ORDER.map((provider, providerIndex) => {
@@ -499,8 +503,9 @@ export function PromptLibraryPopover({
                         key={provider}
                         fg={enabled ? accentColor : theme.dim}
                         wrapMode="none"
+                        onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); setEditorField(index); setTimeout(() => keyDispatch(keyFromLabel(String(providerIndex + 1))!), 16) }}
                       >
-                        {`${enabled ? '◉' : '○'} ${providerIndex + 1}:${getProviderManifest(provider).displayName}`}
+                        {`${icons.g(enabled ? '◉' : '○')} ${providerIndex + 1}:${getProviderManifest(provider).displayName}`}
                       </text>
                     )
                   })}
@@ -545,7 +550,7 @@ export function PromptLibraryPopover({
             const value = fillValues[name] ?? ''
             return (
               <box key={name} flexDirection="row" height={1}>
-                <text fg={active ? accentColor : theme.dim} wrapMode="none">{`${active ? '▸ ' : '  '}{{${name}}}: `}</text>
+                <text fg={active ? accentColor : theme.dim} wrapMode="none">{`${active ? `${icons.g('▸')} ` : '  '}{{${name}}}: `}</text>
                 <text fg={theme.text} wrapMode="none">{withCursor(value, active) || (active ? '▏' : '')}</text>
               </box>
             )
@@ -594,16 +599,14 @@ export function PromptLibraryPopover({
         {filterActive ? (
           <text fg={theme.text} wrapMode="none">{`/ ${filterQuery}▏`}</text>
         ) : (
-          <text fg={theme.dim} wrapMode="none">{truncate(headerHint, Math.max(popW - 4, 8))}</text>
+          <KeyHints hint={headerHint} theme={theme} width={Math.max(popW - 4, 8)} />
         )}
       </box>
 
       {mode === 'browse' ? renderBrowseBody() : mode === 'editor' ? renderEditorBody() : renderFillBody()}
 
       <box height={footerH} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
-        <text fg={theme.dim} wrapMode="none">
-          {truncate(headerHint, Math.max(popW - 4, 8))}
-        </text>
+        <KeyHints hint={headerHint} theme={theme} width={Math.max(popW - 4, 8)} />
       </box>
     </box>
   )

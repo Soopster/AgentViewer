@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // TUI entry for the Skill picker: loaded on first open, never at boot.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTuiIcons, KeyHints, rowMouse, wheelKeys, useKeyDispatch } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { SkillsSnapshot } from '../../../lib/plugins/skillsManager'
 import { composerSkillsFromSnapshot } from '../../../lib/skillPicker/list'
@@ -45,12 +46,13 @@ function SkillPickerFooter({ mode, provider, theme, width }: { mode: Mode; provi
     : 'type to search · ↑/↓ or ⌃N/⌃P move · enter add · esc clear/close'
   return (
     <box paddingX={1} backgroundColor={theme.surface2}>
-      <text fg={mode.kind === 'browse' ? theme.dim : theme.amber}>{fitText(footer, width - 4)}</text>
+      <KeyHints hint={footer} theme={theme} fg={mode.kind === 'browse' ? theme.dim : theme.amber} width={width - 4} />
     </box>
   )
 }
 
 function SkillPickerSurface({ services, theme, width, height, placement, zIndex, registerKeys, close }: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const manager = services['skills-manager']!
   const composer = services.composer
   const cwd = services.repository!.cwd
@@ -58,6 +60,7 @@ function SkillPickerSurface({ services, theme, width, height, placement, zIndex,
   const [snapshot, setSnapshot] = useState<SkillsSnapshot | null>(null)
   const [query, setQuery] = useState(() => takeSkillQuery() ?? '')
   const [index, setIndex] = useState(0)
+  const keyDispatch = useKeyDispatch()
   const [mode, setMode] = useState<Mode>({ kind: 'browse' })
   const [previews, setPreviews] = useState<Record<string, string[]>>({})
   const requested = useRef(new Set<string>())
@@ -189,14 +192,14 @@ function SkillPickerSurface({ services, theme, width, height, placement, zIndex,
         <text fg={theme.text}>{fitText(`› ${query}▏`, totalW - 4)}</text>
       </box>
       <box flexDirection="row" paddingX={1} flexGrow={1}>
-        <box width={leftW} flexDirection="column">
+        <box width={leftW} flexDirection="column" {...wheelKeys(keyDispatch)}>
           {snapshot && rows.length === 0 ? <text fg={theme.dim}>{fitText(query ? 'No skill matches that.' : 'No skills installed.', leftW)}</text> : null}
           {visible.map((row, i) => {
             if (row.kind === 'header') return <text key={`h${row.label}${top + i}`} fg={theme.amber}>{fitText(row.label, leftW)}</text>
             const on = row === selectedRow
-            const tag = row.skill.nativeForProvider ? '●' : '○'
+            const tag = icons.g(row.skill.nativeForProvider ? '●' : '○')
             return (
-              <box key={row.skill.key} backgroundColor={on ? theme.surface3 : theme.surface} flexDirection="row">
+              <box key={row.skill.key} backgroundColor={on ? theme.surface3 : theme.surface} flexDirection="row" {...rowMouse({ index: selectable.indexOf(top + i), selected: on, select: setIndex, dispatch: keyDispatch })}>
                 <text fg={row.skill.nativeForProvider ? theme.green : theme.dim} wrapMode="none">{`${on ? '›' : ' '}${tag} `}</text>
                 <text fg={on ? theme.text : theme.muted} wrapMode="none">{fitText(row.skill.name, leftW - 4)}</text>
               </box>

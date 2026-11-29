@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTuiIcons, KeyHints, rowMouse, wheelKeys, useKeyDispatch, keyFromLabel } from '../../../../tui/opentui/shell/sdk'
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiPluginKeyEvent, type TuiThemePalette } from '../../../../tui/opentui/shell/sdk'
 import type { PluginSessionInsightsService } from '../../../../lib/plugins/sessionInsights'
 import type { PersistedSearchResult } from '../../../../lib/session-index/types'
@@ -23,8 +24,10 @@ const DEBOUNCE_MS = 200
 const baseName = (cwd: string | undefined) => (cwd ? cwd.split('/').filter(Boolean).pop() ?? cwd : '')
 
 export function SessionSearchPopover({ theme, width, height, sessions, insights, onOpenSession, onClose, onDetach, onKeyHandlerReady, docked = false }: Props) {
+  const icons = useTuiIcons()
   const [facets, setFacets] = useState<SearchFacets>(EMPTY_FACETS)
   const [field, setField] = useState<SearchField>('query')
+  const keyDispatch = useKeyDispatch()
   const [results, setResults] = useState<PersistedSearchResult[]>([])
   const [status, setStatus] = useState<'idle' | 'searching' | 'error'>('idle')
   const [error, setError] = useState('')
@@ -125,28 +128,28 @@ export function SessionSearchPopover({ theme, width, height, sessions, insights,
       paddingX={1}
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
-      <text fg={mark('query')} wrapMode="none">{clip(`⌕ ${facets.query}${caret('query')}${facets.query || field === 'query' ? '' : '…'}`)}</text>
+      <text fg={mark('query')} wrapMode="none" onMouseDown={(event: { button: number }) => { if (event.button !== 0) return; setField('query') }}>{clip(`${icons.g('⌕')} ${facets.query}${caret('query')}${facets.query || field === 'query' ? '' : '…'}`)}</text>
       <box flexDirection="row">
-        <text fg={mark('provider')} wrapMode="none">{`provider: ${facets.provider}   `}</text>
-        <text fg={mark('date')} wrapMode="none">{`date: ${dateLabel}   `}</text>
-        <text fg={mark('errors')} wrapMode="none">{`errors: ${facets.hasError ? 'only' : 'any'}   `}</text>
-        <text fg={mark('file')} wrapMode="none">{`file: ${facets.touchedFile}${caret('file')}${facets.touchedFile || field === 'file' ? '' : '—'}`}</text>
+        <text fg={mark('provider')} wrapMode="none" onMouseDown={(event: { button: number }) => { if (event.button !== 0) return; if (field === 'provider') keyDispatch(keyFromLabel('→')!); setField('provider') }}>{`provider: ${facets.provider}   `}</text>
+        <text fg={mark('date')} wrapMode="none" onMouseDown={(event: { button: number }) => { if (event.button !== 0) return; if (field === 'date') keyDispatch(keyFromLabel('→')!); setField('date') }}>{`date: ${dateLabel}   `}</text>
+        <text fg={mark('errors')} wrapMode="none" onMouseDown={(event: { button: number }) => { if (event.button !== 0) return; if (field === 'errors') keyDispatch(keyFromLabel('→')!); setField('errors') }}>{`errors: ${facets.hasError ? 'only' : 'any'}   `}</text>
+        <text fg={mark('file')} wrapMode="none" onMouseDown={(event: { button: number }) => { if (event.button !== 0) return; setField('file') }}>{`file: ${facets.touchedFile}${caret('file')}${facets.touchedFile || field === 'file' ? '' : '—'}`}</text>
       </box>
       <text fg={status === 'error' ? theme.red : theme.dim} wrapMode="none">{clip(summary)}</text>
-      <box flexDirection="column" height={listRows}>
+      <box flexDirection="column" height={listRows} {...wheelKeys(keyDispatch)}>
         {results.slice(top, top + listRows).map((result, index) => {
           const selected = top + index === cursor
           const snippet = (result.matches[0]?.snippet ?? result.nativeSnippet)?.replace(/\s+/g, ' ') ?? ''
           const where = [result.session.provider, baseName(result.session.cwd)].filter(Boolean).join(' · ')
           return (
-            <text key={result.session.key} fg={selected ? theme.text : theme.muted} bg={selected ? theme.surface3 : undefined} wrapMode="none">
+            <text key={result.session.key} fg={selected ? theme.text : theme.muted} bg={selected ? theme.surface3 : undefined} wrapMode="none" {...rowMouse({ index: top + index, selected, select: setCursor, dispatch: keyDispatch })}>
               {clip(`${selected ? '▎' : ' '} ${result.session.title}  ·  ${where}${snippet ? `  —  ${snippet}` : ''}`)}
             </text>
           )
         })}
       </box>
       <box flexGrow={1} />
-      <text fg={theme.dim} wrapMode="none">{clip('tab field · ←/→ change · ↑/↓ results · enter open · esc close')}</text>
+      <KeyHints hint={'tab field · ←/→ change · ↑/↓ results · enter open · esc close'} theme={theme} fg={theme.dim} />
     </box>
   )
 }

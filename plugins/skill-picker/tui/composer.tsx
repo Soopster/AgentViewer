@@ -2,12 +2,14 @@
 // The skills added to the prompt, as one row of chips above the composer. Loaded when a composer
 // mounts, so it stays free of the picker's own imports.
 import { useEffect, useSyncExternalStore, type ComponentType } from 'react'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION } from '../../../lib/plugins/types'
 import type { PluginComposerModule } from '../../../lib/plugins/composer'
 import { fitText, type TuiComposerAccessoryProps } from '../../../tui/opentui/shell/sdk'
 import { draftWithoutSkill, removeSkillChip, skillChipsFor, subscribeSkillChips, visibleSkillChips } from '../chips'
 
 function SkillChips(props: TuiComposerAccessoryProps) {
+  const icons = useTuiIcons()
   const sessionId = props.session.sessionId
   const all = useSyncExternalStore(subscribeSkillChips, () => skillChipsFor(sessionId))
   const chips = visibleSkillChips(all, props.draft)
@@ -26,7 +28,7 @@ function SkillChips(props: TuiComposerAccessoryProps) {
       {chips.map(chip => (
         <box key={chip.id} flexDirection="row" marginRight={1} onMouseDown={() => remove(chip.id, chip.text)}>
           <text fg={props.theme.amber} wrapMode="none">{label(chip.name)}</text>
-          <text fg={props.theme.dim} wrapMode="none">{'× '}</text>
+          <text fg={props.theme.dim} wrapMode="none">{`${icons.g('×')} `}</text>
         </box>
       ))}
     </box>

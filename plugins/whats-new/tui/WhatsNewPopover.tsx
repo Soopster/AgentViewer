@@ -4,6 +4,7 @@
 // the selected one is the detail, with the files it changed. Narrow panels show
 // one pane at a time with a way back.
 import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, ShortcutHelp, popoverFrameCells, popoverRootProps, type ShortcutHelpGroup, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import type { WhatsNew, WhatsNewKind } from '../../../lib/whatsNew'
@@ -43,6 +44,7 @@ function fit(text: string, width: number): string {
 }
 
 export function WhatsNewPopover({ theme, accentColor, width, height, read, onClose, onNotice, onKeyHandlerReady, onCopy, docked = false, onDetach }: Props) {
+  const icons = useTuiIcons()
   const [limit, setLimit] = useState(PAGE)
   const [summary, setSummary] = useState<WhatsNew | null>(null)
   const [loading, setLoading] = useState(true)
@@ -198,7 +200,7 @@ export function WhatsNewPopover({ theme, accentColor, width, height, read, onClo
                   <span key={lineIndex}>
                     <span fg={selected ? accentColor : theme.dim}>{lineIndex === 0 ? (selected ? '▌' : ' ') : (selected ? '▌' : ' ')}</span>
                     {row.type === 'highlight'
-                      ? <span fg={kindColor(row.kind)}>{lineIndex === 0 ? `  ${KIND_GLYPH[row.kind ?? 'chore']} ` : '    '}</span>
+                      ? <span fg={kindColor(row.kind)}>{lineIndex === 0 ? `  ${icons.g(KIND_GLYPH[row.kind ?? 'chore'])} ` : '    '}</span>
                       : <span fg={theme.dim}>{' '}</span>}
                     {line}
                     {lineIndex < layout.lines.length - 1 ? '\n' : ''}

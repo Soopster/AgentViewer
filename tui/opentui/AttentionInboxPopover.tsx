@@ -10,6 +10,7 @@ import type { TuiThemePalette } from '../theme'
 import { getProviderAccent } from '../theme'
 import type { AgentProvider } from '../../lib/types'
 import type { PendingPermission } from '../../lib/permissions'
+import { KeyHints, keyFromLabel, rowMouse } from './mouseKeys'
 
 export type AttentionItemKind = 'permission' | 'question' | 'plan' | 'waiting' | 'viewer-note' | 'turn-done'
 
@@ -225,6 +226,7 @@ export function AttentionInboxPopover({
                   flexDirection="column"
                   paddingX={1}
                   backgroundColor={isSelected ? theme.surface3 : theme.surface}
+                  {...rowMouse({ index: itemIndex, selected: isSelected, select: setIndex, activate: () => handleKey(keyFromLabel('enter')! as never) })}
                 >
                   <box flexDirection="row" alignItems="center">
                     <text fg={isSelected ? accent : theme.dim} wrapMode="none">{isSelected ? '▸ ' : '  '}</text>
@@ -253,7 +255,7 @@ export function AttentionInboxPopover({
       </scrollbox>
 
       <box height={footerH} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
-        <text fg={theme.dim} wrapMode="none">{footerHint}</text>
+        <KeyHints hint={footerHint} theme={theme} onKey={handleKey as never} />
       </box>
     </box>
   )

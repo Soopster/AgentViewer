@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { dispatchRootKey, keyFromLabel, KeyHints, pickByArrows } from '../../mouseKeys'
 import type { TuiThemePalette } from '../../../theme'
 import type { QuestionPickerPlan } from '../derived/questionPicker'
 import { openExternalUrl } from '../../terminalBrowser'
@@ -39,6 +40,12 @@ export function QuestionPickerOverlay({ pendingPermissions, width, questionPicke
           ? Math.min(Math.max(questionFocusIndex, 0), submitIndex)
           : Math.min(questionFocusIndex, questions.length - 1))
         const submitTab = tabbed && focusIndex === submitIndex
+        // A click on an option of another question moves to that question first; on the
+        // focused question's option it moves the cursor there and selects it, as space does.
+        const pickQuestionOption = (qi: number, oi: number, cursor: number) => {
+          if (qi !== focusIndex) { pickByArrows(focusIndex, qi, null, undefined, 16, 'horizontal'); return }
+          pickByArrows(cursor, oi, 'space')
+        }
         const focusedQuestion = questions[focusIndex]
         const focusedTotalOptions = (focusedQuestion?.options.length ?? 0) + (focusedQuestion?.allowFreeform ? 1 : 0)
         const answerValues = (qi: number) => {
@@ -99,12 +106,12 @@ export function QuestionPickerOverlay({ pendingPermissions, width, questionPicke
                     const answered = answerValues(qi).length > 0
                     const label = q.header?.trim() || `Q${qi + 1}`
                     return (
-                      <text key={`tab:${qi}`} fg={active ? (theme.violet ?? theme.cyan) : answered ? theme.green : theme.dim} wrapMode="none">
+                      <text key={`tab:${qi}`} fg={active ? (theme.violet ?? theme.cyan) : answered ? theme.green : theme.dim} wrapMode="none" onMouseDown={(event: { button: number }) => { if (event.button === 0) pickByArrows(focusIndex, qi, null, undefined, 16, 'horizontal') }}>
                         {`${active ? '▶' : ' '}[${label}]`}
                       </text>
                     )
                   })}
-                  <text fg={focusIndex === submitIndex ? (theme.violet ?? theme.cyan) : theme.dim} wrapMode="none">
+                  <text fg={focusIndex === submitIndex ? (theme.violet ?? theme.cyan) : theme.dim} wrapMode="none" onMouseDown={(event: { button: number }) => { if (event.button === 0) pickByArrows(focusIndex, submitIndex, focusIndex === submitIndex ? 'enter' : null, undefined, 16, 'horizontal') }}>
                     {`${focusIndex === submitIndex ? '▶' : ' '}[Submit]`}
                   </text>
                 </box>
@@ -150,7 +157,7 @@ export function QuestionPickerOverlay({ pendingPermissions, width, questionPicke
                       const marker = isSelected ? (q.multiSelect ? '☑' : '●') : (q.multiSelect ? '☐' : '○')
                       const color = isCursor ? (theme.violet ?? theme.cyan) : isSelected ? theme.green : theme.dim
                       return (
-                        <text key={`q:${qi}:o:${oi}`} fg={color} wrapMode="none">
+                        <text key={`q:${qi}:o:${oi}`} fg={color} wrapMode="none" onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); pickQuestionOption(qi, oi, cursorIndex) }}>
                           {fitText(`  ${isCursor ? '▶' : ' '} ${marker} [${oi + 1}] ${opt.label}`, innerWidth)}
                         </text>
                       )
@@ -164,7 +171,7 @@ export function QuestionPickerOverlay({ pendingPermissions, width, questionPicke
                       const isCursor = focused && oi === cursorIndex
                       const isEditing = focused && isCursor && questionFreeformEditing
                       return (
-                        <text key={`q:${qi}:other`} fg={isEditing ? theme.green : isCursor ? (theme.violet ?? theme.cyan) : value ? theme.green : theme.dim} wrapMode="none">
+                        <text key={`q:${qi}:other`} onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); pickQuestionOption(qi, oi, cursorIndex) }} fg={isEditing ? theme.green : isCursor ? (theme.violet ?? theme.cyan) : value ? theme.green : theme.dim} wrapMode="none">
                           {fitText(`  ${isCursor ? '▶' : ' '} ${value ? '●' : '○'} [${oi + 1}] Other${displayValue ? `: ${displayValue}` : ''}${isEditing ? ' █' : ''}`, innerWidth)}
                         </text>
                       )
@@ -188,9 +195,7 @@ export function QuestionPickerOverlay({ pendingPermissions, width, questionPicke
                   </box>
                 )
               })}
-              <text fg={theme.dim} wrapMode="none">
-                {hint}
-              </text>
+              <KeyHints hint={hint} theme={theme} />
             </box>
           </box>
         )
@@ -222,15 +227,13 @@ export function QuestionPickerOverlay({ pendingPermissions, width, questionPicke
                   const selected = index === idx
                   const color = option.decision === 'reject' ? theme.amber : theme.green
                   return (
-                    <text key={option.decision} fg={selected ? color : theme.dim} wrapMode="none">
+                    <text key={option.decision} fg={selected ? color : theme.dim} wrapMode="none" onMouseDown={(event: { button: number }) => { if (event.button === 0 && !permissionActionLoading) dispatchRootKey(keyFromLabel(String(index + 1))!) }}>
                       {`${selected ? '▶' : ' '} [${index + 1}] ${option.label}`}
                     </text>
                   )
                 })}
               </box>
-              <text fg={theme.dim} wrapMode="none">
-                {fitText(permissionActionLoading ? 'responding…' : '←/→ select · enter confirm · 1/2/3 quick · esc keep planning', innerWidth)}
-              </text>
+              <KeyHints hint={permissionActionLoading ? 'responding…' : '←/→ select · enter confirm · 1/2/3 quick · esc keep planning'} theme={theme} width={innerWidth} />
             </box>
           </box>
         )
@@ -279,15 +282,13 @@ export function QuestionPickerOverlay({ pendingPermissions, width, questionPicke
                   const selected = index === selectedIndex
                   const color = option.response === 'reject' ? theme.red : theme.green
                   return (
-                    <text key={option.response} fg={selected ? color : theme.dim} wrapMode="none">
+                    <text key={option.response} fg={selected ? color : theme.dim} wrapMode="none" onMouseDown={(event: { button: number }) => { if (event.button === 0 && !permissionActionLoading) { if (index < 9) dispatchRootKey(keyFromLabel(String(index + 1))!); else pickByArrows(selectedIndex, index, 'enter', undefined, 16, 'horizontal') } }}>
                       {`${selected ? '▶' : ' '} [${index + 1}] ${option.label}`}
                     </text>
                   )
                 })}
               </box>
-              <text fg={theme.dim} wrapMode="none">
-                {fitText(permissionActionLoading ? 'responding…' : '←/→ select · enter confirm · 1/2/3 quick', innerWidth)}
-              </text>
+              <KeyHints hint={permissionActionLoading ? 'responding…' : '←/→ select · enter confirm · 1/2/3 quick'} theme={theme} width={innerWidth} />
             </box>
           </box>
         )

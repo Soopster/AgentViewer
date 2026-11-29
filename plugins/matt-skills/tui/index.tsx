@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // TUI panel: repository setup, the skills (⏎ puts one in the composer) and the playbook. Loaded on first open.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { installWorkflowPack } from '../../../lib/plugins/workflowPacks'
@@ -10,6 +11,7 @@ import { fitText, type TuiPluginView, type TuiPluginViewProps } from '../../../t
 import { FLOW_LINE, mattPrompt, SETUP_PROMPT, setupSummary, skillGroups, USAGE_LINE } from '../model'
 
 function MattSkillsSurface({ services, theme, width, height, placement, zIndex, registerKeys, close }: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const service = services['matt-skills']!
   const cwd = services.repository!.cwd
   const [state, setState] = useState<MattSkillsState | null>(null)
@@ -81,7 +83,7 @@ function MattSkillsSurface({ services, theme, width, height, placement, zIndex, 
         <text fg={theme.dim} wrapMode="none">{fitText(USAGE_LINE, inner)}</text>
         <text fg={theme.dim} wrapMode="none">{fitText(FLOW_LINE, inner)}</text>
         <text fg={state?.setup.configured ? theme.text : theme.amber} wrapMode="none">{fitText(state ? `${setupSummary(state.setup)}${state.setup.configured ? '' : ' Press s.'}` : ' ', inner)}</text>
-        <text fg={theme.muted} wrapMode="none">{fitText(state ? state.setup.files.map(file => `${file.exists ? '✓' : '·'} ${file.path.split('/').pop()}`).join('  ') : ' ', inner)}</text>
+        <text fg={theme.muted} wrapMode="none">{fitText(state ? state.setup.files.map(file => `${file.exists ? icons.g('✓') : '·'} ${file.path.split('/').pop()}`).join('  ') : ' ', inner)}</text>
       </box>
       <scrollbox ref={list} flexGrow={1} minHeight={1} paddingX={1}>
         {groups.map(group => (
@@ -97,7 +99,7 @@ function MattSkillsSurface({ services, theme, width, height, placement, zIndex, 
       </scrollbox>
       <box paddingX={1} height={2} flexShrink={0} overflow="hidden"><text fg={notice ? theme.amber : theme.muted} wrapMode="word">{notice || selected?.description || ''}</text></box>
       <box paddingX={1} height={1} flexShrink={0} backgroundColor={theme.surface2}>
-        <text fg={theme.dim} wrapMode="none">{fitText('↑↓ skill · ⏎ to composer · s set up repo · i install review playbook · esc close', inner)}</text>
+        <KeyHints hint={'↑↓ skill · ⏎ to composer · s set up repo · i install review playbook · esc close'} theme={theme} fg={theme.dim} width={inner} />
       </box>
     </box>
   )

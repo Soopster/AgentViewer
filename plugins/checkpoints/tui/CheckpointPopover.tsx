@@ -6,7 +6,8 @@
 //  REVIEW tab: the current working diff as individually rejectable hunks
 //    (plus untracked files), then commit everything and open a PR — without
 //    leaving the terminal.
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette, KeyHints, rowMouse, useKeyDispatch } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import { checkpointForPrompt } from '../../../lib/rewindCheckpoint'
@@ -87,6 +88,7 @@ export function CheckpointPopover({
   onDetach,
   secondOpinion,
 }: Props) {
+  const icons = useTuiIcons()
   const [tab, setTab] = useState<'turns' | 'review'>('turns')
   const [checkpoints, setCheckpoints] = useState<TurnCheckpoint[]>([])
   const [expandedSha, setExpandedSha] = useState<string | null>(null)
@@ -94,6 +96,7 @@ export function CheckpointPopover({
   const [hunks, setHunks] = useState<WorkingDiffHunk[]>([])
   const [untracked, setUntracked] = useState<string[]>([])
   const [cursor, setCursor] = useState(0)
+  const keyDispatch = useKeyDispatch()
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState<PendingAction | null>(null)
@@ -507,9 +510,9 @@ export function CheckpointPopover({
                 if (row.kind === 'checkpoint') {
                   const expanded = row.checkpoint.sha === expandedSha
                   return (
-                    <box key={row.checkpoint.ref} flexDirection="row" backgroundColor={selected ? theme.surface3 : theme.surface} paddingX={1}>
-                      <text fg={selected ? accentColor : theme.dim} wrapMode="none">{selected ? '▸ ' : '  '}</text>
-                      <text fg={theme.cyan} wrapMode="none">{expanded ? '▾ ' : '▸ '}</text>
+                    <box key={row.checkpoint.ref} flexDirection="row" backgroundColor={selected ? theme.surface3 : theme.surface} {...rowMouse({ index, selected, select: setCursor, dispatch: keyDispatch })} paddingX={1}>
+                      <text fg={selected ? accentColor : theme.dim} wrapMode="none">{selected ? `${icons.g('▸')} ` : '  '}</text>
+                      <text fg={theme.cyan} wrapMode="none">{icons.nerd ? `${icons.tree(expanded)} ` : expanded ? '▾ ' : '▸ '}</text>
                       <text fg={selected ? theme.text : theme.muted} wrapMode="none">
                         {row.checkpoint.label.slice(0, Math.max(innerW - 26, 12)) || '(no message)'}
                       </text>
@@ -529,8 +532,8 @@ export function CheckpointPopover({
                   )
                 }
                 return (
-                  <box key={`${row.sha}:${row.change.path}`} flexDirection="row" backgroundColor={selected ? theme.surface3 : theme.surface} paddingX={1}>
-                    <text fg={selected ? accentColor : theme.dim} wrapMode="none">{selected ? '▸ ' : '  '}</text>
+                  <box key={`${row.sha}:${row.change.path}`} flexDirection="row" backgroundColor={selected ? theme.surface3 : theme.surface} {...rowMouse({ index, selected, select: setCursor, dispatch: keyDispatch })} paddingX={1}>
+                    <text fg={selected ? accentColor : theme.dim} wrapMode="none">{selected ? `${icons.g('▸')} ` : '  '}</text>
                     <text fg={theme.dim} wrapMode="none">{'    '}</text>
                     <text fg={statusColor(row.change.status, theme)} wrapMode="none">{`${row.change.status} `}</text>
                     <text fg={selected ? theme.text : theme.muted} wrapMode="none">
@@ -552,9 +555,9 @@ export function CheckpointPopover({
               const selected = index === clampedCursor
               if (row.kind === 'untracked') {
                 return (
-                  <box key={`untracked:${row.path}`} flexDirection="column" backgroundColor={selected ? theme.surface3 : theme.surface} paddingX={1}>
+                  <box key={`untracked:${row.path}`} flexDirection="column" backgroundColor={selected ? theme.surface3 : theme.surface} {...rowMouse({ index, selected, select: setCursor, dispatch: keyDispatch })} paddingX={1}>
                     <box flexDirection="row">
-                      <text fg={selected ? accentColor : theme.dim} wrapMode="none">{selected ? '▸ ' : '  '}</text>
+                      <text fg={selected ? accentColor : theme.dim} wrapMode="none">{selected ? `${icons.g('▸')} ` : '  '}</text>
                       <text fg={theme.green} wrapMode="none">{'A '}</text>
                       <text fg={selected ? theme.text : theme.muted} wrapMode="none">{row.path.slice(0, innerW - 14)}</text>
                       <box flexGrow={1} />
@@ -567,9 +570,9 @@ export function CheckpointPopover({
                 )
               }
               return (
-                <box key={`hunk:${index}:${row.hunk.file}:${row.hunk.header}`} flexDirection="column" backgroundColor={selected ? theme.surface3 : theme.surface} paddingX={1}>
+                <box key={`hunk:${index}:${row.hunk.file}:${row.hunk.header}`} flexDirection="column" backgroundColor={selected ? theme.surface3 : theme.surface} {...rowMouse({ index, selected, select: setCursor, dispatch: keyDispatch })} paddingX={1}>
                   <box flexDirection="row">
-                    <text fg={selected ? accentColor : theme.dim} wrapMode="none">{selected ? '▸ ' : '  '}</text>
+                    <text fg={selected ? accentColor : theme.dim} wrapMode="none">{selected ? `${icons.g('▸')} ` : '  '}</text>
                     <text fg={selected ? theme.text : theme.muted} wrapMode="none">{row.hunk.file.slice(0, Math.max(innerW - 24, 12))}</text>
                     <box flexGrow={1} />
                     <text fg={theme.cyan} wrapMode="none">{row.hunk.header.split(' @@')[0]?.slice(0, 20) ?? ''}{' @@'}</text>
@@ -610,9 +613,7 @@ export function CheckpointPopover({
             </box>
           </box>
         ) : (
-          <text fg={pendingLabel ? theme.amber : theme.dim} wrapMode="none">
-            {(busy ? 'Working… ' : '') + (pendingLabel ?? footerHint)}
-          </text>
+          <KeyHints hint={(busy ? 'Working… · ' : '') + (pendingLabel ?? footerHint)} theme={theme} fg={pendingLabel ? theme.amber : theme.dim} />
         )}
       </box>
     </box>

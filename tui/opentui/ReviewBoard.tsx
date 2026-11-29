@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyHints, keyFromLabel, rowMouse, type SyntheticKey } from './mouseKeys'
 import { useEffect, useState, type MutableRefObject } from 'react'
 import type { ReviewController } from '../../lib/review/useReview'
 import type { ReviewTarget } from '../../lib/review/types'
@@ -58,15 +59,16 @@ export function ReviewBoard({ review, theme, width, height, keyRef, onClose, onN
     return () => { keyRef.current = () => {} }
   }, [draft, entries, index, keyRef, mutate, onClose, onNavigate, selected, state])
   const rows = Math.max(2, height - 13)
+  const press = (key: SyntheticKey) => keyRef.current?.(key as never)
   const start = Math.max(0, index - rows + 1)
   const detail = selected?.kind === 'note'
     ? `${selected.note.author}: ${selected.note.text}\n${selected.note.replies.map(reply => `${reply.author}: ${reply.text}`).join('\n')}`
     : selected ? state.decisions.find(item => item.hunkId === selected.hunk.id)?.rationale ?? selected.hunk.header : 'No review hunks'
   return <box position="absolute" top={0} left={0} width={width} height={height} zIndex={200} backgroundColor={theme.bg} border borderColor={theme.violet} flexDirection="column" paddingX={1}>
     <text fg={theme.violet}>Review · {state.decisions.filter(item => item.status === 'approved').length}/{state.document.hunks.length} approved · {state.notes.length} notes</text>
-    <text fg={theme.dim}>j/k move · enter show · a approve · i investigate · b block · u clear · n next unresolved</text>
-    <text fg={theme.dim}>r rationale/reply · x resolve/reopen note · esc close</text>
-    {entries.slice(start, start + rows).map((entry, offset) => <text key={entry.kind === 'hunk' ? entry.hunk.id : entry.note.id} fg={start + offset === index ? theme.cyan : theme.text} wrapMode="none">
+    <KeyHints hint="j/k move · enter show · a approve · i investigate · b block · u clear · n next unresolved" theme={theme} onKey={press} />
+    <KeyHints hint="r rationale/reply · x resolve/reopen note · esc close" theme={theme} onKey={press} />
+    {entries.slice(start, start + rows).map((entry, offset) => <text key={entry.kind === 'hunk' ? entry.hunk.id : entry.note.id} fg={start + offset === index ? theme.cyan : theme.text} wrapMode="none" {...rowMouse({ index: start + offset, selected: start + offset === index, select: setCursor, activate: () => press(keyFromLabel('enter')!) })}>
       {start + offset === index ? '> ' : '  '}{entry.kind === 'hunk'
         ? `${state.decisions.find(item => item.hunkId === entry.hunk.id)?.status ?? 'unreviewed'} · ${entry.hunk.filePath} hunk ${entry.hunk.index + 1}`
         : `${entry.note.resolution}${entry.note.resolved ? '/resolved' : ''} · ${entry.note.author} · ${entry.note.filePath}: ${entry.note.text}`}

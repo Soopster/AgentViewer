@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import {
   SESSION_GOAL_STATUS_LABEL,
   SESSION_GOAL_STATUS_TONE,
@@ -31,9 +32,10 @@ export function SessionGoalStrip({ goal, theme, width, marginLeft = 0 }: {
   width: number
   marginLeft?: number
 }) {
+  const icons = useTuiIcons()
   if (!goal) return null
   const tone = theme[TONE_COLOR[SESSION_GOAL_STATUS_TONE[goal.status]]]
-  const head = `● ${SESSION_GOAL_STATUS_LABEL[goal.status].toUpperCase()}`
+  const head = `${icons.g('●')} ${SESSION_GOAL_STATUS_LABEL[goal.status].toUpperCase()}`
   const meta = ` ${goal.continuations}/${goal.maxContinuations} · ${formatTokens(goal.tokensUsed)}${goal.tokenBudget ? `/${formatTokens(goal.tokenBudget)}` : ''} tok · ⇧D `
   const objectiveWidth = Math.max(width - head.length - meta.length - 6, 8)
   const objective = goal.error ?? goal.lastNote ?? goal.objective

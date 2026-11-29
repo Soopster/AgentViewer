@@ -3,10 +3,10 @@ import type { AgentProvider } from '../../../lib/types'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import React from 'react'
 import { type TextareaRenderable } from '@opentui/core'
-import { getProviderAccent } from '../../../tui/opentui/shell/sdk'
+import { getProviderAccent, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { type PlaybookSummary, type ProtocolAutonomy } from '../../../lib/agentProtocol'
 import { type ProviderSelection, type Session } from '../../../lib/types'
-import { fitText, PopoverDetachButton, popoverRootProps } from '../../../tui/opentui/shell/sdk'
+import { fitText, PopoverDetachButton, popoverRootProps, useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { basename, join } from 'node:path'
 import { composerKeyBindings } from '../../../tui/opentui/shell/sdk'
 import { renderInlineTextSegments } from '../../../tui/opentui/shell/sdk'
@@ -61,6 +61,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
   coordRequireReview: boolean
   coordBusy: boolean
 }) {
+  const icons = useTuiIcons()
   return (
     coordModalOpen ? (() => {
         const overlayWidth = docked ? width : Math.max(20, Math.min(Math.max(width - 2, 20), Math.max(92, Math.min(160, Math.floor(width * 0.96)))))
@@ -377,7 +378,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
               )}
               <box height={1} flexDirection="row" backgroundColor={focusBackground('launch')}>
                 <text fg={launchReady ? (coordModalFocus === 'launch' ? theme.surface : theme.green) : theme.dim} bg={launchReady && coordModalFocus === 'launch' ? theme.green : undefined} wrapMode="none">
-                  {coordBusy ? ' ◇ LAUNCHING WORKFLOW… ' : ' ▶ LAUNCH WORKFLOW '}
+                  {coordBusy ? ` ${icons.g('◇')} LAUNCHING WORKFLOW… ` : ` ${icons.g('▶')} LAUNCH WORKFLOW `}
                 </text>
                 <box flexGrow={1} />
                 {!splitLayout ? <text fg={theme.dim} wrapMode="none">{launchReady ? 'lead · task board · live activity' : selectedPlaybook?.expectsArgs && !playbookArgsReady ? 'playbook args required' : 'brief or playbook required'}</text> : null}
@@ -408,9 +409,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
                   : `${promptLineCount} line${promptLineCount === 1 ? '' : 's'} · ${coordDraft.length} chars`}
               </text>
               <box flexGrow={1} />
-              <text fg={theme.dim} wrapMode="none">
-                {fitText('Tab/Shift+Tab focus · arrows adjust · Enter activate · Ctrl+T agents · Ctrl+P plan · Esc close', Math.max(contentWidth - 24, 20))}
-              </text>
+              <KeyHints hint="Tab/Shift+Tab focus · arrows adjust · Enter activate · Ctrl+T agents · Ctrl+P plan · Esc close" theme={theme} width={Math.max(contentWidth - 24, 20)} />
             </box>
           </box>
         )

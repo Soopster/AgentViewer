@@ -10,6 +10,7 @@ import type { TuiThemePalette } from '../theme'
 import { MODAL_CONTENT_Z_INDEX } from './layers'
 import { WindowButton } from './WindowButton'
 import { fitText } from './textLayout'
+import { KeyHints } from './mouseKeys'
 
 export type WindowLayoutAction =
   | 'reader-left' | 'reader-right' | 'reader-top' | 'reader-bottom'
@@ -304,7 +305,7 @@ export function WindowLayoutPicker({
       ), () => onSave()) : null}
       {editing ? (
         <box height={2} flexShrink={0} flexDirection="column">
-          <text fg={theme.cyan} wrapMode="none">{editing.id ? 'Rename layout · enter saves · esc cancels' : 'Name this layout · enter saves · esc cancels'}</text>
+          <KeyHints hint={editing.id ? 'Rename layout · enter saves · esc cancels' : 'Name this layout · enter saves · esc cancels'} theme={theme} fg={theme.cyan} />
           <input id="window-layout:name" focused value={editing.draft} maxLength={60} placeholder="Review, Debugging…"
             onInput={(draft: string) => setEditing((current) => current ? { ...current, draft } : null)} />
         </box>

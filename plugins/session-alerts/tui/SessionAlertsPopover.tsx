@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // The switch for session alerts. The mode lives in the host (tui.json); this only shows and cycles it.
 import { useCallback, useEffect } from 'react'
+import { useTuiIcons, KeyHints, rowMouse, useKeyDispatch } from '../../../tui/opentui/shell/sdk'
 import { cycleSessionAlertMode, useSessionAlertMode } from './modeStore'
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiPluginKeyEvent, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 
@@ -21,6 +22,7 @@ const MODE_TEXT = {
 } as const
 
 export function SessionAlertsPopover({ theme, width, height, onClose, onDetach, onKeyHandlerReady, docked = false }: Props) {
+  const icons = useTuiIcons()
   const mode = useSessionAlertMode()
   const handleKey = useCallback((key: TuiPluginKeyEvent) => {
     if (key.name === 'escape') { onClose(); return }
@@ -36,6 +38,7 @@ export function SessionAlertsPopover({ theme, width, height, onClose, onDetach, 
   const innerW = Math.max(popW - frame - 2, 20)
   const clip = (text: string) => (text.length > innerW ? `${text.slice(0, innerW - 1)}…` : text)
 
+  const keyDispatch = useKeyDispatch()
   return (
     <box
       {...popoverRootProps(docked, { top: popTop, left: popLeft, width: popW, height: popH }, 50)}
@@ -47,13 +50,13 @@ export function SessionAlertsPopover({ theme, width, height, onClose, onDetach, 
       paddingX={1}
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
-      <text fg={mode === 'off' ? theme.muted : theme.green} wrapMode="none">{clip(mode === 'off' ? '○ Off' : `● ${mode === 'desktop' ? 'Desktop' : 'In-app'}`)}</text>
+      <text fg={mode === 'off' ? theme.muted : theme.green} wrapMode="none" {...rowMouse({ index: 0, selected: true, select: () => {}, dispatch: keyDispatch })}>{clip(mode === 'off' ? `${icons.g('○')} Off` : `${icons.g('●')} ${mode === 'desktop' ? 'Desktop' : 'In-app'}`)}</text>
       <text fg={theme.text} wrapMode="none">{clip(MODE_TEXT[mode])}</text>
       <text fg={theme.dim} wrapMode="none">{' '}</text>
       <text fg={theme.text} wrapMode="none">{clip('You are told when a session needs your answer or approval, and when a turn')}</text>
       <text fg={theme.text} wrapMode="none">{clip('that ran 15 seconds or more finishes. Turns already running at launch are not replayed.')}</text>
       <box flexGrow={1} />
-      <text fg={theme.dim} wrapMode="none">{clip('enter cycle desktop / in-app / off · esc close')}</text>
+      <KeyHints hint={'enter cycle desktop / in-app / off · esc close'} theme={theme} fg={theme.dim} />
     </box>
   )
 }

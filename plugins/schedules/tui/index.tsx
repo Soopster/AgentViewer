@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { ScheduleListing } from '../../../lib/schedules/service'
 import { describeSchedule, formatCountdown, outcomeGlyph } from '../../../lib/schedules/describe'
-import { fitText, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
+import { fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse } from '../../../tui/opentui/shell/sdk'
 
 const REFRESH_MS = 5000
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
@@ -97,7 +97,7 @@ function SchedulesSurface({ services, theme, width, height, placement, zIndex, r
         const glyphColor = last?.outcome === 'failed' ? theme.red : last?.outcome === 'ok' ? theme.green : theme.dim
         const next = row.enabled ? formatCountdown(row.nextRunAt, now) : 'paused'
         return (
-          <box key={row.id} paddingX={1} backgroundColor={selected ? theme.surface3 : theme.surface} flexDirection="column">
+          <box key={row.id} paddingX={1} backgroundColor={selected ? theme.surface3 : theme.surface} flexDirection="column" {...rowMouse({ index: startIdx + i, selected, select: setIndex, activate: () => {} })}>
             <box flexDirection="row">
               <text fg={glyphColor} wrapMode="none">{`${selected ? '>' : ' '} ${outcomeGlyph(last)} `}</text>
               <text fg={selected ? theme.text : theme.muted} wrapMode="none">{fitText(row.name, rowW - next.length - 5)}</text>
@@ -111,7 +111,7 @@ function SchedulesSurface({ services, theme, width, height, placement, zIndex, r
         )
       })}
       <box paddingX={1} backgroundColor={theme.surface2}>
-        <text fg={armed ? theme.amber : theme.dim}>{fitText(footer, rowW)}</text>
+        <KeyHints hint={footer} theme={theme} fg={armed ? theme.amber : theme.dim} width={rowW} />
       </box>
     </box>
   )

@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react'
+import { useTuiIcons } from '../shell/sdk'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import type { TuiThemePalette } from '../../theme'
 import type { TuiTranscriptCard } from '../../format'
@@ -55,6 +56,7 @@ type Props = {
 const INSPECTOR_CHROME_ROWS = 5
 
 export function EngineeringChanges(props: Props) {
+  const icons = useTuiIcons()
   const { files, theme, width, selectedPath } = props
   const [comment, setComment] = useWorkspaceState(`engineering:comment:${props.root ?? ''}`, '', false)
   const [hunk, setHunk] = useWorkspaceState<{ path: string | null; index: number; revision: number }>(`engineering:hunk:${props.root ?? ''}`, { path: null, index: 0, revision: 0 }, false)
@@ -179,7 +181,7 @@ export function EngineeringChanges(props: Props) {
   const total = props.totalFiles ?? files.length
   const summary = props.scope === 'session'
     ? ` Mine · ${files.length} of ${total} changed files`
-    : ` ${total} changed file${total === 1 ? '' : 's'}${sessionCount ? ` · ● ${sessionCount} mine` : ''}`
+    : ` ${total} changed file${total === 1 ? '' : 's'}${sessionCount ? ` · ${icons.g('●')} ${sessionCount} mine` : ''}`
   const jumpRow = hunk.revision > 0 && cursorRow != null ? model.rows[cursorRow] : undefined
   return <box flexGrow={1} minHeight={0} flexDirection="column">
     <box height={1} flexShrink={0} flexDirection="row">
@@ -196,7 +198,7 @@ export function EngineeringChanges(props: Props) {
         const file = node.kind === 'file' ? filesByPath.get(node.path)!.file : null
         const status = file?.status.trim() || '??'
         const color = !file ? theme.muted : status === '??' || status.includes('D') ? theme.red : status.includes('A') ? theme.green : theme.amber
-        const label = !file ? `${indent}${node.kind === 'dir' && node.expanded ? '▼' : '▶'} ${node.name}` : `${indent}${status === '??' ? '?' : status} ${node.name}${props.sessionFiles?.has(node.path) ? ' ●' : ''}`
+        const label = !file ? `${indent}${icons.tree(node.kind === 'dir' && node.expanded)} ${icons.file(node.name, 'dir', node.kind === 'dir' && node.expanded)}${node.name}` : `${indent}${icons.status(status === '??' ? '?' : status)} ${icons.file(node.name)}${node.name}${props.sessionFiles?.has(node.path) ? ' ●' : ''}`
         return <box key={nodeKey(node)} id={`engineering-tree:${nodeKey(node)}`} height={1} flexShrink={0} flexDirection="row" backgroundColor={selected ? theme.surface3 : undefined}
           onMouseDown={event => { if (event.button !== 0) return; event.stopPropagation(); props.onTreeFocus?.(); chooseNode(node); if (node.kind === 'dir') toggleDirectory(node) }}>
           <text width={2} fg={selected ? theme.cyan : theme.dim} wrapMode="none">{selected ? '▎ ' : '  '}</text>

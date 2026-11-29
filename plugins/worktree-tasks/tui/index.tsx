@@ -2,7 +2,7 @@
 // TUI entry for the worktree task dialogs: loaded the first time one opens.
 import { useEffect } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
-import { fitText, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
+import { fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints } from '../../../tui/opentui/shell/sdk'
 
 const NEW_TASK_Z_INDEX = 70
 
@@ -43,7 +43,7 @@ function NewWorktreeTask({ services, theme, width, height, registerKeys }: TuiPl
         <input focused value={worktrees.draft} maxLength={60} onInput={(value: string) => worktrees.setDraft(value)} onSubmit={() => { void worktrees.submit() }} />
       </box>
       <box paddingX={1} marginTop={1}>
-        <text fg={worktrees.busy ? theme.amber : theme.dim} wrapMode="none">{fitText(worktrees.busy ? 'Creating worktree…' : '⏎ create · Esc cancel', overlayWidth - 4)}</text>
+        <KeyHints hint={worktrees.busy ? 'Creating worktree…' : '⏎ create · Esc cancel'} theme={theme} fg={worktrees.busy ? theme.amber : theme.dim} width={overlayWidth - 4} />
       </box>
     </box>
   )
@@ -84,7 +84,7 @@ function ConfirmWorktreeTask({ services, theme, width, height, registerKeys }: T
     >
       <box paddingX={1} paddingTop={1}><text fg={theme.text}>{isMerge ? 'MERGE WORKTREE TASK?' : 'DISCARD WORKTREE TASK?'}</text></box>
       <box paddingX={1} marginTop={1}><text fg={theme.dim} wrapMode="word" width={overlayWidth - 4}>{body}</text></box>
-      <box paddingX={1} marginTop={1}><text fg={isMerge ? theme.green : theme.red} wrapMode="none">{fitText('Enter/Y confirm  ·  Esc/N cancel', overlayWidth - 4)}</text></box>
+      <box paddingX={1} marginTop={1}><KeyHints hint="Enter/Y confirm · Esc/N cancel" theme={theme} fg={isMerge ? theme.green : theme.red} width={overlayWidth - 4} /></box>
     </box>
   )
 }

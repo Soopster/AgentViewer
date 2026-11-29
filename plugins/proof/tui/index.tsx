@@ -6,7 +6,7 @@ import { proofFreshness, proofSummary, proofRunLabel, type ProofCheck } from '..
 import { useProof } from '../../../lib/plugins/useProof'
 import { proofKeyAction, type ProofKeyAction } from '../keys'
 import { useProofView, type ProofViewState } from '../useProofView'
-import { popoverRootProps, PopoverDetachButton, fitText, type TuiPluginView, type TuiPluginViewProps, type TuiPluginWidget, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
+import { popoverRootProps, PopoverDetachButton, fitText, type TuiPluginView, type TuiPluginViewProps, type TuiPluginWidget, type TuiPluginWidgetProps, KeyHints } from '../../../tui/opentui/shell/sdk'
 const when = (enabled: boolean, action: () => unknown) => () => { if (enabled) void action() }
 
 function useProofConfiguration(state: ProofViewState, cwd: string, scopedState: TuiPluginViewProps['useState']) {
@@ -90,7 +90,7 @@ function Proof({ services, theme, width, height, placement, registerKeys, close,
     border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" paddingX={1} title={overlay ? ' Proof ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
     <ProofHeader state={state} cwd={cwd} theme={theme} textWidth={textWidth} configError={configError} />
-    {picking ? <ScriptPicker config={config} focused={focused} theme={theme} textWidth={textWidth} /> : editing ? <ConfigurationEditor config={config} focused={focused} cwd={cwd} /> : <Evidence state={state} checks={checks} cursor={cursor} setCursor={setCursor} theme={theme} textWidth={textWidth} />}
+    {picking ? <ScriptPicker config={config} focused={focused} theme={theme} textWidth={textWidth} /> : editing ? <ConfigurationEditor config={config} focused={focused} cwd={cwd} theme={theme} /> : <Evidence state={state} checks={checks} cursor={cursor} setCursor={setCursor} theme={theme} textWidth={textWidth} />}
   </box>
 }
 
@@ -99,7 +99,7 @@ function Proof({ services, theme, width, height, placement, registerKeys, close,
 function ProofHeader({ state, cwd, theme, textWidth, configError }: { state: ProofViewState; cwd: string; theme: TuiPluginViewProps['theme']; textWidth: number; configError: string }) {
   return <>
     <text fg={theme.text} wrapMode="none">{fitText(`Proof · ${state.snapshot ? proofSummary(state.snapshot) : 'loading'} · ${cwd}`, textWidth)}</text>
-    <text fg={theme.dim} wrapMode="none">{fitText('s scripts · e configure · Space select · r run · c cancel · g refresh · Esc close', textWidth)}</text>
+    <KeyHints hint={'s scripts · e configure · Space select · r run · c cancel · g refresh · Esc close'} theme={theme} fg={theme.dim} width={textWidth} />
     {configError ? <text fg={theme.red}>{configError}</text> : null}
     {state.error || state.notice ? <text fg={state.error ? theme.red : theme.amber} wrapMode="word">{state.error ?? state.notice}</text> : null}
   </>
@@ -108,16 +108,16 @@ function ProofHeader({ state, cwd, theme, textWidth, configError }: { state: Pro
 function ScriptPicker({ config, focused, theme, textWidth }: { config: ReturnType<typeof useProofConfiguration>; focused: boolean; theme: TuiPluginViewProps['theme']; textWidth: number }) {
   const { suggestions, cursor, setCursor, picked, setPicked } = config
   return <scrollbox flexGrow={1}>
-      <text fg={theme.dim}>Choose scripts · Space select · Enter save · Esc discard</text>
+      <KeyHints hint={'Choose scripts · Space select · Enter save · Esc discard'} theme={theme} fg={theme.dim} />
       {!suggestions.length ? <text fg={theme.dim}>No package scripts found. Press Esc, then e to define a command.</text> : null}
       {suggestions.map((check, index) => <text key={check.id} fg={index === cursor ? theme.cyan : theme.text} onMouseDown={() => { if (focused) { setCursor(index); setPicked(value => value.includes(check.id) ? value.filter(id => id !== check.id) : [...value, check.id]) } }}>{fitText(`${index === cursor ? '›' : ' '} [${picked.includes(check.id) ? 'x' : ' '}] ${check.label}`, textWidth)}</text>)}
     </scrollbox>
 }
 
-function ConfigurationEditor({ config, focused, cwd }: { config: ReturnType<typeof useProofConfiguration>; focused: boolean; cwd: string }) {
+function ConfigurationEditor({ config, focused, cwd, theme }: { config: ReturnType<typeof useProofConfiguration>; focused: boolean; cwd: string; theme: TuiPluginViewProps['theme'] }) {
   const { draft, setDraft, editor } = config
   return <box flexDirection="column" flexGrow={1} minHeight={3}>
-      <text >Check definitions (JSON array) · Ctrl+S save · Esc discard</text>
+      <KeyHints hint={'Check definitions (JSON array) · Ctrl+S save · Esc discard'} theme={theme} fg={theme.text} />
       <text >id, label, executable, args[], cwd, timeoutMs</text>
       <textarea key={cwd} initialValue={draft} focused={focused} ref={editor} width="100%" flexGrow={1} onContentChange={() => setDraft(editor.current?.plainText ?? '')} />
     </box>

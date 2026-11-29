@@ -5,6 +5,7 @@ import type { SpacesController } from './spacesStore'
 import { overviewRows, workspaceOverview, subscribeWorkspaceOverview, type OverviewNode } from './workspaceOverviewData'
 import { MODAL_CONTENT_Z_INDEX } from './layers'
 import { fitText } from './textLayout'
+import { KeyHints } from './mouseKeys'
 
 type Key = { name: string; sequence: string; ctrl: boolean; shift: boolean }
 const overviewSelectionKey = (node: OverviewNode) => `${node.workspaceId ?? ''}\u0000${node.target ?? ''}`
@@ -176,9 +177,9 @@ export function WorkspaceOverview({ controller, theme, width, height, onClose, o
         <text fg={theme.text} wrapMode="word">{`Preview: ${chosenAction === 'float' ? `float 1 of ${selectedNodes.length} selected windows` : `${selectedNodes.length} windows · ${chosenAction}`}${chosenAction === 'move' ? ` to ${destinations.find(item => item.workspaceId === destinationWorkspaceId)?.title ?? 'workspace'}` : ''}`}</text>
         {(chosenAction === 'float' ? selectedNodes.slice(0, 1) : selectedNodes).slice(0, Math.max(1, capacity - 5)).map(node => <text key={node.target} fg={theme.dim} wrapMode="none">{`  · ${node.title}`}</text>)}
         {chosenAction === 'float' && selectedNodes.length > 1 ? <text fg={theme.dim}>Other selected windows stay in place.</text> : null}
-        {!sameWorkspace ? <text fg={theme.red}>Select windows from one workspace to continue.</text> : <text fg={theme.amber}>Enter apply · Esc back</text>}
+        {!sameWorkspace ? <text fg={theme.red}>Select windows from one workspace to continue.</text> : <KeyHints hint={'Enter apply · Esc back'} theme={theme} fg={theme.amber} />}
       </> : null}
     </box>}
-    <text fg={theme.dim} wrapMode="none">{fitText(menuStep === 'closed' ? '↑↓ select · Space mark · A actions · S shelf · U restore · / search · Enter open · Ctrl+W move · Esc close' : '↑↓ choose · Enter preview/apply · Esc back', popWidth - 4)}</text>
+    <KeyHints hint={menuStep === 'closed' ? '↑↓ select · Space mark · A actions · S shelf · U restore · / search · Enter open · Ctrl+W move · Esc close' : '↑↓ choose · Enter preview/apply · Esc back'} theme={theme} fg={theme.dim} width={popWidth - 4} />
   </box>
 }

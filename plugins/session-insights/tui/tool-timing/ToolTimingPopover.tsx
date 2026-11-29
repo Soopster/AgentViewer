@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiPluginKeyEvent, type TuiThemePalette } from '../../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiPluginKeyEvent, type TuiThemePalette, KeyHints } from '../../../../tui/opentui/shell/sdk'
 import { formatDurationMs, SLOW_TOOL_MS, type TuiTranscriptCard } from '../../../../tui/format'
 import { durationBar, timedTurns } from './model'
 
@@ -76,7 +76,7 @@ export function ToolTimingPopover({ theme, width, height, cards, loading, onClos
         ))}
       </box>
       <box flexGrow={1} />
-      <text fg={theme.dim} wrapMode="none">{clip('j/k scroll · g/G ends · amber = 30s or more · esc close')}</text>
+      <KeyHints hint={'j/k scroll · g/G ends · amber = 30s or more · esc close'} theme={theme} fg={theme.dim} />
     </box>
   )
 }

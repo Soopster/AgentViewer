@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, popoverRootProps, useTuiIcons } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverRootProps, useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { useWorkspaceContext, useWorkspaceState } from '../../../tui/opentui/shell/sdk'
 import { buildEditorFileTree as buildTree, compareEditorPaths, type TreeNode } from './editorFileTree'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -5406,7 +5406,7 @@ export function EditorPopover({
           </scrollbox>
           {renderListScrollbar(projectSearchWindowStart, 12, projectSearchResults.length)}
           </box>
-          <text fg={theme.dim}> Enter open · ↑↓ select · Ctrl+U clear · Esc close</text>
+          <KeyHints hint={'Enter open · ↑↓ select · Ctrl+U clear · Esc close'} theme={theme} fg={theme.dim} />
         </box>
       ) : null}
 
@@ -5461,7 +5461,7 @@ export function EditorPopover({
           flexDirection="column"
           title={` Problems ${problemCursor + 1}/${diagnostics.length}${counts.errors > 0 ? ` · ${counts.errors} error${counts.errors === 1 ? '' : 's'}` : ''}${counts.warnings > 0 ? ` · ${counts.warnings} warning${counts.warnings === 1 ? '' : 's'}` : ''} `}
         >
-          <text fg={theme.dim}> Enter jump · ↑↓ select · F8 next · Esc close</text>
+          <KeyHints hint={'Enter jump · ↑↓ select · F8 next · Esc close'} theme={theme} fg={theme.dim} />
           <box flexGrow={1} flexDirection="row">
             <scrollbox flexGrow={1} scrollAcceleration={scrollAcceleration}>
               {diagnostics.slice(problemWindowStart, problemWindowStart + PROBLEM_VISIBLE_ROWS).map((diagnostic, visibleIndex) => {
@@ -5511,7 +5511,7 @@ export function EditorPopover({
           flexDirection="column"
           title={` ${symbolNavigationKind} ${symbolNavigationCursor + 1}/${symbolNavigationResults.length} `}
         >
-          <text fg={theme.dim}> Enter open · ↑↓ select · Esc close</text>
+          <KeyHints hint={'Enter open · ↑↓ select · Esc close'} theme={theme} fg={theme.dim} />
           <box flexGrow={1} flexDirection="row">
           <scrollbox flexGrow={1} scrollAcceleration={scrollAcceleration}>
             {symbolNavigationResults.slice(symbolWindowStart, symbolWindowStart + SYMBOL_VISIBLE_ROWS).map((result, visibleIndex) => {
@@ -5559,7 +5559,7 @@ export function EditorPopover({
           <box height={1} paddingX={1} backgroundColor={theme.surface2}>
             <text fg={theme.text} wrapMode="none">{`› ${renameQuery || 'new symbol name…'}`}</text>
           </box>
-          <text fg={theme.dim}> Enter rename across workspace · Esc cancel</text>
+          <KeyHints hint={'Enter rename across workspace · Esc cancel'} theme={theme} fg={theme.dim} />
         </box>
       ) : null}
 
@@ -5584,7 +5584,7 @@ export function EditorPopover({
               <text fg={theme.red}>This permanently deletes the file from disk:</text>
               <text fg={theme.text} wrapMode="none">{fitText(filePrompt.source ?? '', Math.max(30, Math.floor(width * 0.52)))}</text>
               <box flexGrow={1} />
-              <text fg={theme.dim}>Enter confirm delete · Esc cancel</text>
+              <KeyHints hint={'Enter confirm delete · Esc cancel'} theme={theme} fg={theme.dim} />
             </>
           ) : (
             <>
@@ -5592,7 +5592,7 @@ export function EditorPopover({
                 <text fg={theme.text} wrapMode="none">{`› ${filePrompt.value || 'workspace/path…'}`}</text>
               </box>
               <box flexGrow={1} />
-              <text fg={theme.dim}>Workspace-relative path · Enter confirm · Esc cancel</text>
+              <KeyHints hint={'Workspace-relative path · Enter confirm · Esc cancel'} theme={theme} fg={theme.dim} />
             </>
           )}
         </box>
@@ -5631,7 +5631,7 @@ export function EditorPopover({
               </box>
             ))}
           </scrollbox>
-          <text fg={theme.dim}> Enter load recovered copy · d discard selected · D discard all · Esc keep</text>
+          <KeyHints hint={'Enter load recovered copy · d discard selected · D discard all · Esc keep'} theme={theme} fg={theme.dim} />
         </box>
       ) : null}
 
@@ -5665,7 +5665,7 @@ export function EditorPopover({
             ))}
           </scrollbox>
           <box height={1} paddingX={1} backgroundColor={theme.surface2}>
-            <text fg={theme.dim} wrapMode="none">↑↓ scroll · Esc closes</text>
+            <KeyHints hint={'↑↓ scroll · Esc closes'} theme={theme} fg={theme.dim} />
           </box>
         </box>
       ) : null}
@@ -5685,7 +5685,7 @@ export function EditorPopover({
           flexDirection="column"
           title={` Code actions ${codeActionCursor + 1}/${codeActions.length} `}
         >
-          <text fg={theme.dim}> Enter apply · ↑↓ select · Esc close</text>
+          <KeyHints hint={'Enter apply · ↑↓ select · Esc close'} theme={theme} fg={theme.dim} />
           <scrollbox flexGrow={1} scrollAcceleration={scrollAcceleration}>
             {codeActions.map((action, index) => (
               <box
@@ -5822,7 +5822,7 @@ export function EditorPopover({
           {dirtyTabs.slice(0, 6).map((tab) => <text key={tab.path} fg={theme.text}>• {fitText(tab.path, Math.max(20, width - 18))}</text>)}
           {dirtyTabs.length > 6 ? <text fg={theme.dim}>{`…and ${dirtyTabs.length - 6} more`}</text> : null}
           <box flexGrow={1} />
-          <text fg={theme.dim}>Ctrl+Q discard and exit · Esc cancel · Ctrl+S save current</text>
+          <KeyHints hint={'Ctrl+Q discard and exit · Esc cancel · Ctrl+S save current'} theme={theme} fg={theme.dim} />
         </box>
       ) : null}
 

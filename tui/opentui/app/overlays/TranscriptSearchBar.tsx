@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyHints } from '../../mouseKeys'
 import type { TuiThemePalette } from '../../../theme'
 import React from 'react'
 import { fitText } from '../../textLayout'
@@ -28,12 +29,10 @@ export function TranscriptSearchBar({ searchMode, width, theme, searchMatches, s
             flexDirection="column"
           >
             <box paddingX={1} height={1}>
-              <text fg={theme.dim}>
-                {fitText(
-                  `SEARCH  ${searchMatches.length === 0 ? 'no matches' : `${searchMatchIndex + 1}/${searchMatches.length} matches`}  enter jump  esc close`,
-                  width - 6,
-                )}
-              </text>
+              <box flexDirection="row" height={1}>
+                <text fg={theme.dim} wrapMode="none">{`SEARCH  ${searchMatches.length === 0 ? 'no matches' : `${searchMatchIndex + 1}/${searchMatches.length} matches`}  `}</text>
+                <KeyHints theme={theme} hint="enter jump · esc close" />
+              </box>
             </box>
             <box paddingX={1} height={1}>
               <input

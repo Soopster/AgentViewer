@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyHints, keyFromLabel, rowMouse } from './mouseKeys'
 import { useTuiPopupTitle } from './iconContext'
 import { isProviderEnabled } from '../../lib/plugins/providerPlugins'
 import { NEW_SESSION_PROVIDER_IDS } from '../../lib/extensions/providers/catalog'
@@ -115,7 +116,8 @@ export function NewSessionModal({
   const renderRow = (which: Row, label: string, value: string, hint: string) => {
     const active = row === which
     return (
-      <box height={1} flexDirection="row" paddingX={1} backgroundColor={active ? theme.surface3 : undefined}>
+      <box height={1} flexDirection="row" paddingX={1} backgroundColor={active ? theme.surface3 : undefined}
+        {...rowMouse({ index: ROWS.indexOf(which), selected: active, select: () => setRow(which), activate: () => handleKey(keyFromLabel(which === 'folder' ? 'b' : which === 'provider' ? '→' : 'space')! as never) })}>
         <text wrapMode="none">
           <span fg={active ? theme.cyan : theme.dim}>{`${active ? '›' : ' '} `}</span>
           <span fg={active ? theme.text : theme.muted}>{label.padEnd(labelW)}</span>
@@ -124,7 +126,7 @@ export function NewSessionModal({
           <span fg={active ? theme.cyan : theme.text}>{fitText(value, Math.max(8, valueW - (active ? hint.length + 1 : 0)))}</span>
         </text>
         <box flexGrow={1} />
-        <text fg={theme.dim} wrapMode="none">{active ? hint : ''}</text>
+        {active ? <KeyHints hint={hint} theme={theme} onKey={handleKey as never} /> : null}
       </box>
     )
   }
@@ -154,8 +156,9 @@ export function NewSessionModal({
         <text wrapMode="none">
           {busy
             ? <span fg={theme.amber}>{`${NEW_SESSION_LOADING_FRAMES[loadingFrame]} Creating and loading session…`}</span>
-            : <span fg={theme.muted}>{'↑↓ move · enter create · esc cancel'}</span>}
+            : null}
         </text>
+        {busy ? null : <KeyHints hint="↑/↓ move · enter create · esc cancel" theme={theme} fg={theme.muted} onKey={handleKey as never} />}
       </box>
     </box>
   )

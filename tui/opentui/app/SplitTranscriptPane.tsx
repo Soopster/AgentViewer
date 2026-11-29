@@ -1011,11 +1011,10 @@ export function SplitTranscriptPaneInner({
   // The view may hide the scrollbar (and with it the markers drawn on its track).
   const scrollbarVisible = viewSpec.scrollbar !== 'hidden'
   const scrollbarOptions = useMemo(
-    // `visible` only to hide: passing true forces the bar on where it would auto-hide.
-    // The thumb takes the frame's border colour (lit when focused), as the session rail's does.
+    // Clear the visibility override when the view allows the bar to follow overflow again.
     // Its thumb is painted in the track's colour: the scrollbox measures only the mounted card window,
     // so TranscriptScrollbar draws the thumb over the gutter on the whole transcript's scale instead.
-    () => ({ ...(scrollbarVisible ? {} : { visible: false }), trackOptions: { foregroundColor: theme.surface2, backgroundColor: theme.surface2 } }),
+    () => ({ visible: scrollbarVisible ? undefined : false, trackOptions: { foregroundColor: theme.surface2, backgroundColor: theme.surface2 } }),
     [theme.surface2, scrollbarVisible],
   )
 
@@ -1276,6 +1275,7 @@ export function SplitTranscriptPaneInner({
           </scrollbox>
         )}
         {scrollbarVisible && visible && allPaneCards.length > 0 ? <TranscriptScrollbar scrollRef={scrollRef} heightsRef={windowGaugeRef} cards={allPaneCards} rows={bodyRows} theme={theme} focused={focused} markers={markersOn && allPaneCards.length > 1}
+          style={viewSpec.scrollbarStyle} iconSet={viewSpec.scrollbarIconSet ?? viewSpec.iconSet}
           onJump={viewSpec.scrollMarkerJump ? jumpToMarker : undefined} onSeek={seekScrollbar} /> : null}
         {stickyCard && !viewSpec.promptNavigation ? <StickyPromptHeader card={stickyCard} theme={theme} accent={accent} width={width} /> : null}
         <TurnOutlinePanel owner={key} width={innerWidth} rows={bodyRows} theme={theme} />

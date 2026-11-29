@@ -4,12 +4,14 @@
 // sized against every card, markers cover unmounted cards, and they sit beside the track, not on it.
 import React from 'react'
 import assert from 'node:assert/strict'
-import type { ScrollBoxRenderable } from '@opentui/core'
+import { measureEditText, type ScrollBoxRenderable } from '@opentui/core'
 import { testRender, act } from './testRender'
 import { TranscriptScrollbar, scrollMarkerRows, scrollMarkerTargets, trackThumb, trackOffsetAt, type TranscriptTrack } from './app/ScrollMarkers'
 import { RowHeightIndex } from './rowHeightIndex'
 import { DARK_THEME } from '../theme'
 import type { TuiTranscriptCard } from '../format'
+import type { ViewIconSet, ViewScrollbarStyle } from '../viewSpec'
+import { NERD_FONT_ICONS } from './icons'
 
 const card = (key: string, extra: Partial<TuiTranscriptCard> & { tone?: string } = {}) => ({
   key, role: 'assistant', category: 'technical',
@@ -41,17 +43,20 @@ const TOTAL = 100
 const cards = Array.from({ length: TOTAL }, (_, i) => card(`c${i}`, i === 90 ? { tone: 'result_error' } : i % 10 === 0 ? { role: 'user' as never } : {}))
 const heightsRef = { current: { rows: new RowHeightIndex(Array(TOTAL).fill(2)) } }
 let setWindow: (start: number) => void = () => {}
+let setAppearance: (appearance: { style: ViewScrollbarStyle; iconSet: ViewIconSet }) => void = () => {}
 const seeks: Array<[number, number]> = []
 const scrollRef: { current: ScrollBoxRenderable | null } = { current: null }
 const Harness = () => {
   const [start, setStart] = React.useState(20)
+  const [appearance, setScrollbarAppearance] = React.useState<{ style: ViewScrollbarStyle; iconSet: ViewIconSet }>({ style: 'solid', iconSet: 'standard' })
   setWindow = setStart
+  setAppearance = setScrollbarAppearance
   return (
     <box width={14} height={20} paddingX={1}>
       <scrollbox ref={scrollRef} style={{ height: 20 }} scrollY scrollbarOptions={{ trackOptions: { foregroundColor: DARK_THEME.surface2, backgroundColor: DARK_THEME.surface2 } }}>
         {cards.slice(start, start + 20).map((c) => <box key={c.key} id={`card:${c.key}`} height={2}><text>{c.key}</text></box>)}
       </scrollbox>
-      <TranscriptScrollbar scrollRef={scrollRef} heightsRef={heightsRef} cards={cards} rows={20} theme={DARK_THEME} focused markers onSeek={(index, offset) => { seeks.push([index, offset]) }} />
+      <TranscriptScrollbar scrollRef={scrollRef} heightsRef={heightsRef} cards={cards} rows={20} theme={DARK_THEME} focused markers {...appearance} onSeek={(index, offset) => { seeks.push([index, offset]) }} />
     </box>
   )
 }
@@ -80,6 +85,18 @@ const column = frame.map((line) => line[markerColumn])
 assert.equal(column[0], '·', 'the first prompt marks the top')
 assert.equal(column[18], '▪', 'an error on an unmounted card (90) is marked at its place')
 assert.equal(frame.map((line) => line[12]).filter((ch) => ch === '▪' || ch === '·').length, 0, 'no marker is drawn on the track itself')
+
+for (const [style, glyphs] of [['thin', '││'], ['pill', '╻╹'], ['dotted', '••']] as const) {
+  for (const widthMethod of ['unicode', 'wcwidth'] as const) {
+    assert.equal(measureEditText(glyphs, { widthMethod }), 2, `${style} glyphs fit the one-column track`)
+  }
+  await act(async () => { setAppearance({ style, iconSet: 'nerd-font' }) })
+  await settle()
+  const lines = setup.captureCharFrame().split('\n')
+  assert.deepEqual(thumb(), before, `${style} preserves thumb geometry`)
+  assert.equal(lines.slice(before.top, before.top + before.size).map(line => line[12]).join(''), glyphs)
+  assert.equal(lines[18]?.[markerColumn], NERD_FONT_ICONS.error, 'the icon set applies in the marker column')
+}
 
 // Pressing the track's last row seeks to the end; a press on the thumb keeps its grab point.
 const bar = setup.renderer.root.findDescendantById('transcript-scrollbar')!

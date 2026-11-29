@@ -11,7 +11,7 @@ function displayPath(filePath: string, cwd: string | null): string {
   const root = cwd.endsWith('/') ? cwd : `${cwd}/`
   return filePath.startsWith(root) ? filePath.slice(root.length) : filePath
 }
-import { fitText, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
+import { fitText, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps, KeyHints } from '../../../tui/opentui/shell/sdk'
 
 function age(ms: number | null): string {
   if (!ms) return ''
@@ -108,7 +108,7 @@ function Provenance({ services, theme, accent, width, height, placement, registe
           })}
       </box>
       <box paddingX={1} backgroundColor={theme.surface2}>
-        <text fg={theme.dim} wrapMode="none">{fitText(blame ? 'j/k move · ⏎ open the session at that edit · esc back' : 'j/k move · ⏎ blame the file · esc close', innerW)}</text>
+        <KeyHints hint={blame ? 'j/k move · ⏎ open the session at that edit · esc back' : 'j/k move · ⏎ blame the file · esc close'} theme={theme} fg={theme.dim} width={innerW} />
       </box>
     </box>
   )

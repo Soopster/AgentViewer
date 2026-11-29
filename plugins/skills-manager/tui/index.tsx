@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { BoxRenderable, ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { skillCopyStatus } from '../../../lib/plugins/skillsManager'
@@ -67,6 +68,7 @@ function History({ state, theme, scrollRef }: { state: SkillsViewState; theme: T
   </scrollbox>
 }
 function SkillsManager(props: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const { services, theme, width, height, placement, focused, setCapture, detach, useState: scoped } = props
   const state = useSkillsView(services['skills-manager']!, services.repository!.cwd, scoped)
   const [mode, setMode] = scoped<Mode>('mode', 'skills'), [cursor, setCursor] = scoped('cursor', 0)
@@ -197,7 +199,7 @@ function SkillsManager(props: TuiPluginViewProps) {
   return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={overlay ? ' Skills Manager ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
     <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>
-      {action(full ? showLocations ? '[◀]' : '[▶]' : '[≡]', toggleSidebar)}
+      {action(`[${icons.g(full ? showLocations ? '◀' : '▶' : '≡')}]`, toggleSidebar)}
       <text fg={theme.cyan} wrapMode="none">{fitText(`[Repo] ${services.repository!.cwd.split('/').pop()} · ${state.snapshot ? `${state.skills.length} skills` : 'Loading…'}`, Math.max(1, inner - 8))}</text>
     </box>
     {state.notice ? <text fg={theme.amber} wrapMode="word">{state.notice}</text> : null}
@@ -262,7 +264,7 @@ function SkillsManager(props: TuiPluginViewProps) {
       </box> : null}
     </box>
     {state.snapshot?.diagnostics.length ? <text fg={theme.amber} wrapMode="none">{fitText(`Discovery: ${state.snapshot.diagnostics[0]}`, inner)}</text> : null}
-    <box height={1} flexShrink={0} paddingX={1}><text fg={state.busy ? theme.amber : theme.dim} wrapMode="none">{fitText(help ? '' : state.busy ? 'Working…' : searching ? 'Search skills · Enter done · Esc back' : 'Tab focus · ←/→ tabs · / search · ? help · Esc back/close', inner - 2)}</text></box>
+    <box height={1} flexShrink={0} paddingX={1}><KeyHints hint={help ? '' : state.busy ? 'Working…' : searching ? 'Search skills · Enter done · Esc back' : 'Tab focus · ←/→ tabs · / search · ? help · Esc back/close'} theme={theme} fg={state.busy ? theme.amber : theme.dim} width={inner - 2} /></box>
     {help ? <ShortcutHelp title="Skills shortcuts" groups={HELP} theme={theme} width={inner} height={h - (overlay ? 2 : 0)} scrollRef={helpScroll} onClose={() => { if (focused) setHelp(false) }} /> : null}
   </box>
 }

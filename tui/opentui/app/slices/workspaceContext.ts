@@ -21,11 +21,13 @@ export function useWorkspaceContextGroup() {
   const [spacesMenuOpen, setSpacesMenuOpen] = useState(false)
   const [spacesMenuSelection, setSpacesMenuSelection] = useState<string | undefined>()
   const [spacesCloseId, setSpacesCloseId] = useState<string | undefined>()
+  const [spacesQuickSwitch, setSpacesQuickSwitch] = useState(false)
   const spacesKeyRef = useRef<((key: { name: string; sequence: string; ctrl: boolean; shift: boolean }) => boolean) | null>(null)
-  const openSpaces = (id?: string, close = false) => {
-    if (!workspacesEnabled) { toast.info('Enable workspaces with Ctrl+B, Shift+W'); return }
+  const openSpaces = (id?: string, close = false, quickSwitch = false) => {
+    if (!workspacesEnabled && !quickSwitch) { toast.info('Enable workspaces with Ctrl+B, Shift+W'); return }
     setSpacesMenuSelection(id)
     setSpacesCloseId(close ? id : undefined)
+    setSpacesQuickSwitch(quickSwitch)
     setSpacesMenuOpen(true)
   }
   const [allProjects, setAllProjects] = useWorkspaceState('allProjects', false)
@@ -57,7 +59,7 @@ export function useWorkspaceContextGroup() {
   return {
     workspaceContext, workspaceId, workspaceCwd, spacesState, workspacesEnabled, toggleWorkspaces,
     workspaceLaunched, setWorkspaceLaunched, workspaceHasSession, setWorkspaceHasSession,
-    spacesMenuOpen, setSpacesMenuOpen, spacesMenuSelection, spacesCloseId, spacesKeyRef,
+    spacesMenuOpen, setSpacesMenuOpen, spacesMenuSelection, spacesCloseId, spacesQuickSwitch, spacesKeyRef,
     openSpaces, allProjects, setAllProjects, readWorkspaceDraft, writeWorkspaceDraft,
     readWorkspaceDraftParts, writeWorkspaceDraftParts, includeWorktrees, setIncludeWorktrees, sidebarTag, setSidebarTag,
     liftAcrossSpaces, setLiftAcrossSpaces,

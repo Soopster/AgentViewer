@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/react */
+import { selectMouse } from '../../mouseKeys'
 import type { TuiThemePalette } from '../../../theme'
-import React, { useRef } from 'react'
-import { type SelectOption, type SelectRenderable } from '@opentui/core'
+import React, { useLayoutEffect, useRef } from 'react'
+import { type ScrollBoxRenderable, type SelectOption } from '@opentui/core'
 import { getThemePalette, type TuiThemeMode } from '../../../theme'
 import { type ProviderSelection, type Session } from '../../../../lib/types'
 import { fitText } from '../../textLayout'
@@ -9,6 +10,9 @@ import { type ModelPickerOption, type TuiCopilotContextTier, type ModelPickerFoc
 import { isLightThemeMode } from '../themes'
 import { useRenderer } from '@opentui/react'
 import { MODAL_CONTENT_Z_INDEX } from '../../layers'
+
+const PROVIDER_OPTION_ROWS = 2
+const PROVIDER_VIEWPORT_ROWS = 10
 
 export function SelectMenusOverlay({ themeMode, theme, providerMenuOpen, closeProviderMenu, presentationFocusMode, providerOptions, providerMenuIndex, setProviderMenuIndex, chooseProvider, modelPickerOpen, width, height, composerAccentColor, modelPickerTarget, modelPickerPermissionLabel, modelPickerOptions, modelPickerIndex, composerCopilotContextTier, modelPickerFocus, filteredModelPickerOptions, modelPickerLoading, modelPickerError, modelPickerQuery, setModelPickerQuery, setModelPickerIndex, applyModelPickerOption, compactModelPickerEffortOptions, modelPickerEffortIndex, setModelPickerEffortIndex, applyModelPickerEffort, compactModelPickerPermissionOptions, modelPickerPermissionIndex, setModelPickerPermissionIndex, applyModelPickerPermission, modelPickerFocusedLabel, modelPickerFocusedOption, modelPickerFocusedDescription }: {
   themeMode: TuiThemeMode
@@ -61,18 +65,17 @@ export function SelectMenusOverlay({ themeMode, theme, providerMenuOpen, closePr
     const [nextProvider, nextInstanceId] = String(option?.value ?? '').split('|') as [ProviderSelection | '', string | undefined]
     if (nextProvider) void chooseProvider(nextProvider, null, nextInstanceId ?? null)
   }
-  // OpenTUI's select takes keys only, so the mouse is read here: which option's lines were pressed, from how far it has scrolled.
-  const providerListRef = useRef<SelectRenderable | null>(null)
-  const pickProviderAt = (screenY: number) => {
-    const list = providerListRef.current as unknown as { y: number; height: number; scrollOffset: number; linesPerItem: number } | null
-    if (!list) return
-    const line = screenY - list.y
-    if (line < 0 || line >= list.height) return
-    const index = list.scrollOffset + Math.floor(line / list.linesPerItem)
-    if (!providerOptions[index]) return
-    setProviderMenuIndex(index)
-    pickProvider(providerOptions[index])
-  }
+  const providerScrollRef = useRef<ScrollBoxRenderable>(null)
+  useLayoutEffect(() => {
+    const scroll = providerScrollRef.current
+    if (!providerMenuOpen || !scroll || providerOptions.length === 0) return
+    scroll.afterLayout(() => {
+      const start = Math.min(providerMenuIndex, providerOptions.length - 1) * PROVIDER_OPTION_ROWS
+      const end = start + PROVIDER_OPTION_ROWS
+      if (start < scroll.scrollTop) scroll.scrollTop = start
+      else if (end > scroll.scrollTop + scroll.viewport.height) scroll.scrollTop = end - scroll.viewport.height
+    })
+  }, [providerMenuOpen, providerMenuIndex, providerOptions.length])
   return (
     (() => {
           // All floating select overlays share this palette so light-themed
@@ -99,32 +102,39 @@ export function SelectMenusOverlay({ themeMode, theme, providerMenuOpen, closePr
                 <box paddingX={1} paddingTop={1}>
                   <text fg={ot.text}>PROVIDERS</text>
                 </box>
-                <box flexGrow={1} paddingX={1} paddingBottom={1}
-                  onMouseDown={event => { event.stopPropagation(); if (event.button === 0) pickProviderAt(event.y) }}
-                  onMouseScroll={event => {
-                    event.stopPropagation()
-                    const direction = event.scroll?.direction
-                    if (direction === 'up' || direction === 'down') setProviderMenuIndex(index => Math.max(0, Math.min(providerOptions.length - 1, index + (direction === 'up' ? -1 : 1))))
-                  }}>
-                  <select
-                    ref={providerListRef}
-                    id="provider-picker-list"
-                    style={{ height: 10 }}
-                    focused
-                    options={providerOptions}
-                    selectedIndex={providerMenuIndex}
-                    selectedBackgroundColor={ot.surface3}
-                    selectedTextColor={ot.text}
-                    textColor={ot.muted}
-                    descriptionColor={ot.dim}
-                    selectedDescriptionColor={ot.cyan}
-                    backgroundColor={ot.surface}
-                    focusedBackgroundColor={ot.surface}
-                    showScrollIndicator={false}
-                    itemSpacing={0}
-                    onChange={(index) => setProviderMenuIndex(index)}
-                    onSelect={(_, option) => pickProvider(option ?? undefined)}
-                  />
+                <box paddingX={1}>
+                  <scrollbox
+                    ref={providerScrollRef}
+                    id="provider-picker-scroll"
+                    height={PROVIDER_VIEWPORT_ROWS}
+                    width="100%"
+                    scrollX={false}
+                    focusable={false}
+                    verticalScrollbarOptions={{ trackOptions: { foregroundColor: ot.border2, backgroundColor: ot.surface3 } }}
+                  >
+                    <select
+                      id="provider-picker-list"
+                      height={providerOptions.length * PROVIDER_OPTION_ROWS}
+                      flexShrink={0}
+                      focused
+                      options={providerOptions}
+                      selectedIndex={providerMenuIndex}
+                      selectedBackgroundColor={ot.surface3}
+                      selectedTextColor={ot.text}
+                      textColor={ot.muted}
+                      descriptionColor={ot.dim}
+                      selectedDescriptionColor={ot.cyan}
+                      backgroundColor={ot.surface}
+                      focusedBackgroundColor={ot.surface}
+                      itemSpacing={0}
+                      onMouseDown={function (event) {
+                        event.stopPropagation()
+                        if (event.button === 0) pickProvider(providerOptions[Math.floor((event.y - this.y) / PROVIDER_OPTION_ROWS)])
+                      }}
+                      onChange={(index) => setProviderMenuIndex(index)}
+                      onSelect={(_, option) => pickProvider(option ?? undefined)}
+                    />
+                  </scrollbox>
                 </box>
               </box>
             ) : null}
@@ -205,6 +215,7 @@ export function SelectMenusOverlay({ themeMode, theme, providerMenuOpen, closePr
                             <text fg={ot.dim} wrapMode="none">No matching models</text>
                           ) : (
                             <select
+                              {...selectMouse()}
                               style={{ height: Math.max(settingsContentHeight - 2, 5) }}
                               focused={false}
                               options={filteredModelPickerOptions}
@@ -232,6 +243,7 @@ export function SelectMenusOverlay({ themeMode, theme, providerMenuOpen, closePr
                         {modelPickerFocus === 'effort' ? '▸ EFFORT' : '  EFFORT'}
                       </text>
                       <select
+                        {...selectMouse()}
                         style={{ height: effortListHeight }}
                         focused={modelPickerFocus === 'effort'}
                         options={compactModelPickerEffortOptions}
@@ -255,6 +267,7 @@ export function SelectMenusOverlay({ themeMode, theme, providerMenuOpen, closePr
                         {modelPickerFocus === 'permissions' ? `▸ ${modelPickerPermissionLabel}` : `  ${modelPickerPermissionLabel}`}
                       </text>
                       <select
+                        {...selectMouse()}
                         style={{ height: permissionListHeight }}
                         focused={modelPickerFocus === 'permissions'}
                         options={compactModelPickerPermissionOptions}

@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import type { GitSummary } from '../../../lib/gitProvider'
 import { fitText, MODAL_CONTENT_Z_INDEX, iconSetSegmentCaps, tuiIcon, type TuiPluginView, type TuiPluginViewProps, type TuiPluginWidget, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
@@ -110,11 +111,12 @@ export function OmniActions({ services, theme, width, height, registerKeys, clos
       <text fg={selected === index ? theme.cyan : theme.text} wrapMode="none" selectable={false}>{fitText(` ${selected === index ? '›' : ' '} ${omniGlyph(action.id)} ${action.label}`, popWidth - 2)}</text>
       </box>
     })}
-    <text fg={theme.dim} wrapMode="none">{fitText(' ↑↓ select · Enter open · Esc close', popWidth - 2)}</text>
+    <KeyHints hint={' ↑↓ select · Enter open · Esc close'} theme={theme} fg={theme.dim} width={popWidth - 2} />
   </box>
 }
 
 export function OmniSearch({ services, theme, width, height, registerKeys, close }: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const overview = services['shell-overview']
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
@@ -147,7 +149,7 @@ export function OmniSearch({ services, theme, width, height, registerKeys, close
   const detailWidth = Math.min(28, Math.floor(popWidth / 3))
   return <box id="omni-bar-search" position="absolute" top={0} left={Math.max(0, Math.floor((width - popWidth) / 2))}
     width={popWidth} height={popHeight} zIndex={MODAL_CONTENT_Z_INDEX} border borderStyle="single" borderColor={theme.cyan} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title=" Search sessions ">
-    <text fg={theme.text} wrapMode="none" selectable={false}>{fitText(` ⌕ ${query}▏${query ? '' : 'Type a title or project'}`, popWidth - 2)}</text>
+    <text fg={theme.text} wrapMode="none" selectable={false}>{fitText(` ${icons.g('⌕')} ${query}▏${query ? '' : 'Type a title or project'}`, popWidth - 2)}</text>
     {results.length === 0 ? <text fg={theme.muted} wrapMode="none">{fitText('   No sessions match', popWidth - 2)}</text> : results.map((result, index) =>
       <box key={result.key} id={`omni-bar-search:result:${index}`} height={1} flexShrink={0} flexDirection="row" backgroundColor={selected === index ? theme.surface2 : theme.surface}
         onMouseOver={() => setCursor(index)}
@@ -155,7 +157,7 @@ export function OmniSearch({ services, theme, width, height, registerKeys, close
         <box width={popWidth - 2 - detailWidth} flexShrink={0}><text fg={selected === index ? theme.cyan : theme.text} wrapMode="none" selectable={false}>{fitText(` ${selected === index ? '›' : ' '} ${result.title}`, popWidth - 2 - detailWidth)}</text></box>
         <text fg={theme.muted} wrapMode="none" selectable={false}>{fitText(` ${[result.project, result.provider].filter(Boolean).join(' · ')}`, detailWidth)}</text>
       </box>)}
-    <text fg={theme.dim} wrapMode="none">{fitText(' ↑↓ select · Enter open · Esc close', popWidth - 2)}</text>
+    <KeyHints hint={' ↑↓ select · Enter open · Esc close'} theme={theme} fg={theme.dim} width={popWidth - 2} />
   </box>
 }
 
@@ -196,7 +198,7 @@ export function OmniSettings({ theme, width, height, registerKeys, close }: TuiP
         <text fg={!item.enabled ? theme.dim : selected === index ? theme.cyan : theme.text} wrapMode="none" selectable={false}>{fitText(` ${selected === index ? '›' : ' '} [${item.enabled ? 'x' : ' '}] ${omniGlyph(item.id)} ${omniItemLabel(item.id)}`, popWidth - 2)}</text>
       </box>
     })}
-    <text fg={theme.dim} wrapMode="none">{fitText(' ↑↓ select · Space toggle · ⇧↑↓ move · r reset · Esc', popWidth - 2)}</text>
+    <KeyHints hint={' ↑↓ select · Space toggle · ⇧↑↓ move · r reset · Esc'} theme={theme} fg={theme.dim} width={popWidth - 2} />
     <text fg={theme.dim} wrapMode="none">{fitText(' Commands… is always shown, last.', popWidth - 2)}</text>
   </box>
 }

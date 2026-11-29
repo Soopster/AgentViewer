@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useRef, useState } from 'react'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { BoxRenderable, ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { WORKFLOW_PACKS } from '../../../lib/plugins/workflowPacks'
@@ -12,6 +13,7 @@ const HELP: readonly ShortcutHelpGroup[] = [
   { title: 'Import and install', rows: [['e', 'Edit imported pack JSON'], ['Ctrl+S / Esc', 'Leave editor; retain imported JSON'], ['p', 'Preview installation in this repository'], ['i', 'Install missing workflows from preview']] },
 ]
 function WorkflowPacks(props: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const { services, theme, width, height, focused, placement, detach, registerKeys, setCapture, useState: scoped } = props
   const state = useWorkflowPacks(services.playbooks!, services.repository!.cwd, scoped)
   const [editing, setEditing] = scoped('editing', false), [tab, setTab] = scoped<Tab>('tab', 'Overview')
@@ -69,7 +71,7 @@ function WorkflowPacks(props: TuiPluginViewProps) {
   const notice = state.selected === 'import' && !state.json.trim() ? '' : state.notice
   return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={overlay ? ' Workflow Packs ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
-    <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>{action(narrow ? '[≡]' : showList ? '[◀]' : '[▶]', toggleSidebar)}<text fg={theme.cyan} wrapMode="none">{fitText(`[Repo] ${services.repository!.cwd.split('/').pop()} · ${WORKFLOW_PACKS.length} bundled packs`, Math.max(1, inner - 8))}</text></box>
+    <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>{action(`[${icons.g(narrow ? '≡' : showList ? '◀' : '▶')}]`, toggleSidebar)}<text fg={theme.cyan} wrapMode="none">{fitText(`[Repo] ${services.repository!.cwd.split('/').pop()} · ${WORKFLOW_PACKS.length} bundled packs`, Math.max(1, inner - 8))}</text></box>
     {notice ? <text fg={theme.amber} wrapMode="word">{notice}</text> : null}
     <box flexDirection="row" flexGrow={1} minHeight={0}>
       {showList ? <box width={listWidth} flexShrink={0} flexDirection="column" backgroundColor={theme.surface2} border={!narrow ? ['right'] : false} borderColor={region === 'packs' ? theme.cyan : theme.border}>
@@ -86,7 +88,7 @@ function WorkflowPacks(props: TuiPluginViewProps) {
       {showDetail ? <box width={narrow ? inner : detailWidth} flexShrink={0} minWidth={0} flexDirection="column" onMouseDown={() => { if (focused) setRegion('detail') }}>
         <box height={1} flexShrink={0} flexDirection="row" backgroundColor={theme.surface2}>{TABS.map(value => <box key={value} paddingX={1} backgroundColor={tab === value ? theme.surface3 : undefined} onMouseDown={() => { if (focused && !editing) changeTab(value) }}><text fg={tab === value ? theme.cyan : theme.muted}>{value}</text></box>)}</box>
         {state.pack ? <><box height={1} flexShrink={0} paddingX={1}><text fg={theme.text} wrapMode="none">{fitText(state.pack.title, detailWidth - 2)}</text></box><box height={1} flexShrink={0} paddingX={1}><text fg={theme.dim} wrapMode="none">{`v${state.pack.version} · ${state.pack.playbooks.length} ${state.pack.playbooks.length === 1 ? 'workflow' : 'workflows'} · ${phases.length} ${phases.length === 1 ? 'stage' : 'stages'}`}</text></box></> : null}
-        {editing ? <box flexGrow={1} minHeight={1} flexDirection="column" paddingX={1}><text fg={theme.cyan}>Import pack JSON · Ctrl+S inspect · Esc keep draft</text><textarea ref={editor} initialValue={state.json} focused={focused} flexGrow={1} width="100%" onContentChange={() => state.setJson(editor.current?.plainText ?? '')} /></box> : !state.pack ? <box flexGrow={1} flexDirection="column" justifyContent="center" alignItems="center" paddingX={2} gap={1}><text fg={theme.text}>Import a workflow pack</text><text fg={theme.dim} wrapMode="word">Paste a pack definition to inspect its workflows before installing.</text>{action('[e] Edit pack JSON', importJson)}</box> : tab === 'Stages' ? <>
+        {editing ? <box flexGrow={1} minHeight={1} flexDirection="column" paddingX={1}><KeyHints hint={'Import pack JSON · Ctrl+S inspect · Esc keep draft'} theme={theme} fg={theme.cyan} /><textarea ref={editor} initialValue={state.json} focused={focused} flexGrow={1} width="100%" onContentChange={() => state.setJson(editor.current?.plainText ?? '')} /></box> : !state.pack ? <box flexGrow={1} flexDirection="column" justifyContent="center" alignItems="center" paddingX={2} gap={1}><text fg={theme.text}>Import a workflow pack</text><text fg={theme.dim} wrapMode="word">Paste a pack definition to inspect its workflows before installing.</text>{action('[e] Edit pack JSON', importJson)}</box> : tab === 'Stages' ? <>
           <scrollbox ref={stagesList} height={Math.max(2, Math.min(phases.length + 1, Math.floor(h / 3)))} minHeight={1} flexShrink={0} backgroundColor={theme.surface2} paddingX={1}>
             {phases.map((item, index) => <box key={`${item.playbook}:${item.index}`} ref={index === stage ? selectedStageRow : undefined} height={1} flexShrink={0} backgroundColor={index === stage ? theme.surface3 : undefined} onMouseDown={() => { if (focused) { setStageCursor(index); setRegion('detail') } }}><text fg={index === stage ? theme.cyan : theme.text} wrapMode="none">{fitText(`${index === stage ? '›' : ' '} ${index + 1}. ${item.phase.title} · ${item.phase.tasks.length} tasks`, detailWidth - 3)}</text></box>)}
           </scrollbox>
@@ -111,7 +113,7 @@ function WorkflowPacks(props: TuiPluginViewProps) {
         {!editing && state.pack ? <box flexDirection="row" flexWrap="wrap" flexShrink={0} backgroundColor={theme.surface2}>{action('[p] Preview installation', preview)}{tab === 'Install' ? action('[i] Install missing', () => { void state.install() }, Boolean(missing)) : null}</box> : null}
       </box> : null}
     </box>
-    <box height={1} flexShrink={0} paddingX={1}><text fg={state.busy ? theme.amber : theme.dim} wrapMode="none">{fitText(help ? '' : state.busy ? 'Working…' : editing ? 'Ctrl+S inspect JSON · Esc keep draft' : 'Tab focus · ←/→ tabs · ? help · Esc back/close', inner - 2)}</text></box>
+    <box height={1} flexShrink={0} paddingX={1}><KeyHints hint={help ? '' : state.busy ? 'Working…' : editing ? 'Ctrl+S inspect JSON · Esc keep draft' : 'Tab focus · ←/→ tabs · ? help · Esc back/close'} theme={theme} fg={state.busy ? theme.amber : theme.dim} width={inner - 2} /></box>
     {help ? <ShortcutHelp title="Workflow pack shortcuts" groups={HELP} theme={theme} width={inner} height={h - (overlay ? 2 : 0)} scrollRef={helpScroll} onClose={() => { if (focused) setHelp(false) }} /> : null}
   </box>
 }

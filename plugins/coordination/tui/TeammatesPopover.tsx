@@ -9,7 +9,8 @@
 // It takes only layout props and reads everything else from
 // `interactiveCoordinatorStore`, which is what lets the `memo` hold — a
 // coordinator refresh repaints these rows and nothing else.
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps } from '../../../tui/opentui/shell/sdk'
+import { keyFromLabel, rowMouse } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { TextAttributes } from '@opentui/core'
 import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { CoordinatorRecovery } from './CoordinatorRecovery'
@@ -155,7 +156,7 @@ const UNCONFIRMED_DELIVERY_TEXT = "⚠ A previous lead delivery is unconfirmed. 
 
 /** One pre-fitted row of a pane: cells of text, colour and weight. Empty is a blank row. */
 type PaneCell = [text: string, fg: string, bold?: boolean]
-type PaneRow = { cells: PaneCell[]; bg?: string }
+type PaneRow = { cells: PaneCell[]; bg?: string; onPress?: () => void }
 
 /** Word-wrap to rows that are known before layout, so the panel's height is counted, not estimated. */
 function wrapWords(text: string, width: number, maxRows = Infinity): string[] {
@@ -194,6 +195,7 @@ export const TeammatesPopover = memo(function TeammatesPopover({
   docked = false,
   onDetach,
 }: Props) {
+  const icons = useTuiIcons()
   const state = useSyncExternalStore(
     subscribeInteractiveCoordinator, getInteractiveCoordinatorState, getInteractiveCoordinatorState,
   )
@@ -566,13 +568,13 @@ export const TeammatesPopover = memo(function TeammatesPopover({
     const task = rosterTaskByAgent.get(agent.id)
     const taskDone = task ? TERMINAL_TASK_STATUSES.has(task.status) : false
     const picker = snapshot ? coordinatorPickerState(agent, snapshot, state.reviewed) : 'idle'
-    const mark = isLead ? { glyph: '◆', color: live ? theme.green : accent }
+    const mark = isLead ? { glyph: icons.nerd ? icons.icon('agent', '◆') : '◆', color: live ? theme.green : accent }
       : needs || picker === 'blocked' ? { glyph: '!', color: theme.amber }
-      : live || picker === 'working' ? { glyph: '●', color: theme.green }
-      : picker === 'done' ? { glyph: '✓', color: theme.green }
-      : task?.status === 'failed' ? { glyph: '×', color: theme.red }
+      : live || picker === 'working' ? { glyph: icons.g('●'), color: theme.green }
+      : picker === 'done' ? { glyph: icons.g('✓'), color: theme.green }
+      : task?.status === 'failed' ? { glyph: icons.g('×'), color: theme.red }
       : picker === 'unknown' ? { glyph: '?', color: theme.amber }
-      : { glyph: '○', color: theme.dim }
+      : { glyph: icons.g('○'), color: theme.dim }
     const taskStatus = !task ? ''
       : picker === 'done' ? 'to review'
       : task.status.replace(/_/g, ' ')
@@ -622,8 +624,9 @@ export const TeammatesPopover = memo(function TeammatesPopover({
       const word = row.task ? `${row.taskStatus}  ${shortTaskId(row.task.id)}` : row.here ? hereWord : row.quietActivity.split(' · ')[0] ?? ''
       leftRows.push({
         bg: isSelected ? theme.surface3 : undefined,
+        onPress: () => { if (isSelected) handleKey(keyFromLabel('enter') as never); else setSelectedId(agent.id) },
         cells: [
-          [isSelected ? '▸ ' : '  ', isSelected ? row.accent : theme.dim],
+          [isSelected ? `${icons.g('▸')} ` : '  ', isSelected ? row.accent : theme.dim],
           [`${row.mark.glyph} `, row.mark.color],
           [fitText(agent.name, nameW), theme.text, isSelected],
           [`  ${fitText(word, wordW)} `, row.task ? row.taskStatusColor : row.needs ? theme.amber : theme.dim],
@@ -661,7 +664,7 @@ export const TeammatesPopover = memo(function TeammatesPopover({
         return {
           bg: mine && !done && task.id === detailAgent!.taskId ? theme.surface2 : undefined,
           cells: [
-            [`  ${TASK_GLYPHS[task.status] ?? '●'} `, color],
+            [`  ${icons.g(TASK_GLYPHS[task.status] ?? '●')} `, color],
             [`${short(task.id).padEnd(idW)} `, done ? theme.dim : theme.cyan],
             [fitText(task.title, titleW), mine ? theme.text : done ? theme.dim : theme.muted, mine && !done],
             ...(holderW ? [[`  ${fitText(who, holderW).trimEnd()}`, /^waits |^unclaimed$/.test(who) ? theme.amber : mine ? theme.muted : theme.dim] as PaneCell] : []),
@@ -685,10 +688,10 @@ export const TeammatesPopover = memo(function TeammatesPopover({
       // and it pushed the elapsed time onto a row of its own.
       const known = runInfo.summary.split(' · ').filter((part) => !/unavailable/.test(part)).join(' · ')
       leftRows.push({ cells: [['RUN  ', theme.muted], [fitText(known, leftW - 5).trimEnd(), theme.text]] })
-      if (runInfo.warning) for (const text of wrapWords(`⚠ ${runInfo.warning}`, leftW, 2)) leftRows.push({ cells: [[text, theme.amber]] })
-      if (runInfo.idleWarning) for (const text of wrapWords(`⚠ ${runInfo.idleWarning}`, leftW, 3)) leftRows.push({ cells: [[text, theme.amber]] })
+      if (runInfo.warning) for (const text of wrapWords(`${icons.g('⚠')} ${runInfo.warning}`, leftW, 2)) leftRows.push({ cells: [[text, theme.amber]] })
+      if (runInfo.idleWarning) for (const text of wrapWords(`${icons.g('⚠')} ${runInfo.idleWarning}`, leftW, 3)) leftRows.push({ cells: [[text, theme.amber]] })
       // Said once as a heading; on every line it was most of the line.
-      if (runInfo.overlapLines.length) leftRows.push({ cells: [[fitText('⚠ Same file in two tasks — will conflict at merge', leftW).trimEnd(), theme.amber]] })
+      if (runInfo.overlapLines.length) leftRows.push({ cells: [[fitText(`${icons.g('⚠')} Same file in two tasks — will conflict at merge`, leftW).trimEnd(), theme.amber]] })
       for (const entry of runInfo.overlapLines) leftRows.push({ cells: [[fitText(`  ${entry.replace(/ both target it; separate checkouts will conflict at merge$/, '').replace(/\btask-(\d+)\b/g, '#$1')}`, leftW).trimEnd(), theme.muted]] })
       if (runInfo.hiddenOverlaps) leftRows.push({ cells: [[`  +${runInfo.hiddenOverlaps} more overlapping path${runInfo.hiddenOverlaps === 1 ? '' : 's'}`, theme.dim]] })
       for (const entry of runInfo.holdUpLines) for (const text of wrapWords(`⚑ ${entry}`, leftW, 2)) leftRows.push({ cells: [[text, theme.muted]] })
@@ -733,7 +736,7 @@ export const TeammatesPopover = memo(function TeammatesPopover({
       }
       if (recovering) {
         // `r` is the lead's; a teammate's view can only look.
-        rightRows.push({ cells: [['⚠ Needs recovery', theme.amber], ['  ·  ', theme.dim], ['⏎', theme.cyan], [' inspect its transcript', theme.muted],
+        rightRows.push({ cells: [[`${icons.g('⚠')} Needs recovery`, theme.amber], ['  ·  ', theme.dim], ['⏎', theme.cyan], [' inspect its transcript', theme.muted],
           ...(disabled ? [] : [[', then ', theme.muted], ['r', theme.cyan], [' resume', theme.muted]] as PaneCell[])] })
       }
       for (const item of attention.filter((entry) => entry.agentId === detailAgent.id)) {
@@ -825,8 +828,8 @@ export const TeammatesPopover = memo(function TeammatesPopover({
       ? 1 + (rosterAgents.length > teammates.length ? 1 : 0)
         + teammates.reduce((rows, agent) => rows + (innerWidthEstimate >= ROSTER_NOTE_MIN_WIDTH ? 1 : 2 + (coordinatorAgentNote(agent, snapshot) ? 1 : 0)), 0)
       : enabled ? 3 : 0)
-    + (enabled && runInfo ? 2 + (runInfo.warning ? 1 : 0) + (runInfo.idleWarning ? wrapped(`⚠ ${runInfo.idleWarning}`) : 0) + runInfo.overlapLines.length + (runInfo.hiddenOverlaps ? 1 : 0) + runInfo.holdUpLines.length : 0)
-    + attention.length * 2 + (recoveryLine ? 1 + wrapped(`⚠ ${recoveryLine}`) : 0)
+    + (enabled && runInfo ? 2 + (runInfo.warning ? 1 : 0) + (runInfo.idleWarning ? wrapped(`${icons.g('⚠')} ${runInfo.idleWarning}`) : 0) + runInfo.overlapLines.length + (runInfo.hiddenOverlaps ? 1 : 0) + runInfo.holdUpLines.length : 0)
+    + attention.length * 2 + (recoveryLine ? 1 + wrapped(`${icons.g('⚠')} ${recoveryLine}`) : 0)
     + (listedTasks.length > 0 ? 2 + Math.min(listedTasks.length, 6) : 0)
   // 6 = header 2 + footer 2 + border 2, matching bodyH below.
   // The floor is the scrollbox's own minimum (6) plus header, footer and
@@ -927,7 +930,7 @@ export const TeammatesPopover = memo(function TeammatesPopover({
   ) : null
   // Every cell states its own direction and wrap: a row is exactly one row.
   const paneRow = (row: PaneRow, index: number) => (
-    <box key={index} height={1} flexDirection="row" backgroundColor={row.bg ?? theme.surface}>
+    <box key={index} height={1} flexDirection="row" backgroundColor={row.bg ?? theme.surface} {...(row.onPress ? { onMouseDown: (event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); row.onPress!() } } : {})}>
       {row.cells.map(([text, fg, bold], cell) => (
         <text key={cell} fg={fg} attributes={bold ? TextAttributes.BOLD : undefined} wrapMode="none">{text}</text>
       ))}
@@ -1065,9 +1068,10 @@ export const TeammatesPopover = memo(function TeammatesPopover({
                     key={agent.id}
                     flexDirection="column"
                     backgroundColor={isSelected ? theme.surface3 : theme.surface}
+                    {...rowMouse({ index: 0, selected: isSelected, select: () => setSelectedId(agent.id), activate: () => handleKey(keyFromLabel('enter') as never) })}
                   >
                     <box flexDirection="row" alignItems="center">
-                      <text fg={isSelected ? accent : theme.dim} wrapMode="none">{isSelected ? '▸ ' : '  '}</text>
+                      <text fg={isSelected ? accent : theme.dim} wrapMode="none">{isSelected ? `${icons.g('▸')} ` : '  '}</text>
                       <text fg={mark.color} wrapMode="none">{`${mark.glyph} `}</text>
                       <text fg={theme.text} attributes={isSelected ? TextAttributes.BOLD : undefined} wrapMode="none">{name}</text>
                       {compact && task ? (
@@ -1121,7 +1125,7 @@ export const TeammatesPopover = memo(function TeammatesPopover({
               needs recovery, so this only has to say what to press. */}
           {recoveryLine ? (
             <box flexDirection="row" paddingTop={1}>
-              <text fg={theme.amber} wrapMode="none">{'⚠ '}</text>
+              <text fg={theme.amber} wrapMode="none">{`${icons.g('⚠')} `}</text>
               <text fg={theme.muted} wrapMode="word" width={innerW - 2}>{recoveryLine}</text>
             </box>
           ) : null}
@@ -1132,9 +1136,9 @@ export const TeammatesPopover = memo(function TeammatesPopover({
                 <text fg={theme.muted} wrapMode="none">{'RUN  '}</text>
                 <text fg={theme.text} wrapMode="none">{fitText(runInfo.summary, innerW - 5).trimEnd()}</text>
               </box>
-              {runInfo.warning ? <text fg={theme.amber} wrapMode="none">{fitText(`⚠ ${runInfo.warning}`, innerW)}</text> : null}
-              {runInfo.idleWarning ? <text fg={theme.amber} wrapMode="word" width={innerW}>{`⚠ ${runInfo.idleWarning}`}</text> : null}
-              {runInfo.overlapLines.map((line) => <text key={line} fg={theme.amber} wrapMode="none">{fitText(`⚠ ${line}`, innerW)}</text>)}
+              {runInfo.warning ? <text fg={theme.amber} wrapMode="none">{fitText(`${icons.g('⚠')} ${runInfo.warning}`, innerW)}</text> : null}
+              {runInfo.idleWarning ? <text fg={theme.amber} wrapMode="word" width={innerW}>{`${icons.g('⚠')} ${runInfo.idleWarning}`}</text> : null}
+              {runInfo.overlapLines.map((line) => <text key={line} fg={theme.amber} wrapMode="none">{fitText(`${icons.g('⚠')} ${line}`, innerW)}</text>)}
               {runInfo.holdUpLines.map((line) => <text key={line} fg={theme.muted} wrapMode="none">{fitText(`⚑ ${line}`, innerW)}</text>)}
               {runInfo.hiddenOverlaps ? <text fg={theme.dim} wrapMode="none">{`  +${runInfo.hiddenOverlaps} more overlapping path${runInfo.hiddenOverlaps === 1 ? '' : 's'}`}</text> : null}
             </box>
@@ -1213,7 +1217,7 @@ export const TeammatesPopover = memo(function TeammatesPopover({
 
       <box height={2} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
         {visibleHints.map(([key, label], hintIndex) => (
-          <box key={key} flexDirection="row">
+          <box key={key} flexDirection="row" onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { const press = keyFromLabel(key.split(/[\/ ]/)[0]!); if (event.button !== 0 || !press) return; event.stopPropagation?.(); handleKey(press as never) }}>
             {hintIndex > 0 ? <text fg={theme.dim} wrapMode="none">{' · '}</text> : null}
             <text fg={theme.cyan} wrapMode="none">{key}</text>
             <text fg={theme.muted} wrapMode="none">{` ${label}`}</text>

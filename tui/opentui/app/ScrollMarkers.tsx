@@ -4,12 +4,36 @@ import type { BoxRenderable, MouseEvent, Renderable, ScrollBoxRenderable } from 
 import { useRenderer } from '@opentui/react'
 import type { TuiTranscriptCard } from '../../format'
 import type { TuiThemePalette } from '../../theme'
+import type { ViewIconSet, ViewScrollbarStyle } from '../../viewSpec'
+import { tuiIcon } from '../icons'
 import type { RowHeightIndex } from '../rowHeightIndex'
 import { cardHasEdit, cardHasError } from './cardJumpPredicates'
 import { readerRowKey } from './readerRows'
 
 export type ScrollMarkerKind = 'error' | 'edit' | 'prompt'
 const PRIORITY: Record<ScrollMarkerKind, number> = { prompt: 0, edit: 1, error: 2 }
+const MARKER_ICONS = { prompt: 'prompt', edit: 'success', error: 'error' } as const
+
+export function scrollMarkerGlyph(kind: ScrollMarkerKind, iconSet: ViewIconSet): string {
+  return tuiIcon(iconSet, MARKER_ICONS[kind], kind === 'prompt' ? '·' : '▪')
+}
+
+export function ScrollbarThumb({ id, top, size, style, color }: {
+  id?: string; top: number; size: number; style: ViewScrollbarStyle; color: string
+}) {
+  if (size < 1) return null
+  let glyphs: string | undefined
+  if (style === 'pill') {
+    glyphs = size === 1 ? '●' : `╻\n${'┃\n'.repeat(size - 2)}╹`
+  } else if (style === 'thin' || style === 'dotted') {
+    glyphs = `${style === 'thin' ? '│' : '•'}\n`.repeat(size).trimEnd()
+  }
+  return (
+    <box id={id} position="absolute" top={top} left={0} width={1} height={size} backgroundColor={style === 'solid' ? color : undefined}>
+      {glyphs ? <text fg={color} wrapMode="none" selectable={false}>{glyphs}</text> : null}
+    </box>
+  )
+}
 
 /**
  * The whole transcript as the scrollbar draws it. The scrollbox holds only the mounted card window,
@@ -129,7 +153,7 @@ const sameMarkers = (a: TrackState['markers'], b: TrackState['markers']) => a.si
  * markers sit in the column beside the track, never on it, so the thumb reads as one piece.
  * Re-read on each painted frame, and set only when what is drawn changed.
  */
-export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scrollRef, heightsRef, cards, rows, theme, focused, markers, onJump, onSeek }: {
+export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scrollRef, heightsRef, cards, rows, theme, focused, markers, style, iconSet, onJump, onSeek }: {
   scrollRef: RefObject<ScrollBoxRenderable | null>
   /** Reads the transcript's height index (the window gauge's), which is mutated in place as cards are measured. */
   heightsRef: RefObject<{ rows?: RowHeightIndex }>
@@ -138,6 +162,8 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
   theme: TuiThemePalette
   focused: boolean
   markers: boolean
+  style: ViewScrollbarStyle
+  iconSet: ViewIconSet
   onJump?: (key: string) => void
   /** Scroll to a card index, `offset` rows into it. */
   onSeek?: (index: number, offset: number) => void
@@ -215,11 +241,11 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
         }}
         onMouseUp={() => { grabRef.current = null }}
       >
-        <box id="transcript-scrollbar-thumb" position="absolute" top={thumb.top} left={0} width={1} height={thumb.size} backgroundColor={thumbColor} />
+        <ScrollbarThumb id="transcript-scrollbar-thumb" top={thumb.top} size={thumb.size} style={style} color={thumbColor} />
       </box>
       {[...state.markers].map(([row, { kind, key }]) => (
         <box key={row} id={`scroll-marker:${kind}:${row}`} position="absolute" top={row} right={0} width={1} height={1} zIndex={2} onMouseDown={event => { if (onJump && event.button === 0) { event.stopPropagation(); onJump(key) } }}>
-          <text fg={color[kind]} wrapMode="none" selectable={false}>{kind === 'prompt' ? '·' : '▪'}</text>
+          <text fg={color[kind]} wrapMode="none" selectable={false}>{scrollMarkerGlyph(kind, iconSet)}</text>
         </box>
       ))}
     </>

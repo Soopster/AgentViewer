@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { measureEditText, type TextareaRenderable } from '@opentui/core'
+import { measureEditText, type ScrollBoxRenderable, type TextareaRenderable } from '@opentui/core'
 import { testRender, act } from './testRender'
 import { customViewSpec, getPluginViews, normalizeCustomViews, VIEW_SPEC_FIELDS, type ViewSpecKey } from '../viewSpec'
 import { NERD_FONT_ICONS } from './icons'
@@ -29,6 +29,8 @@ const [seededView] = normalizeCustomViews(JSON.parse(readFileSync(stateFile, 'ut
 assert.deepEqual(seededView!.overrides, { promptMarker: '›', replyMarker: '•' },
   'unknown fields and values are dropped on read, and the old markers field becomes the prompt and reply glyphs')
 assert.equal(customViewSpec(seededView!).iconSet, 'standard')
+assert.equal(customViewSpec(seededView!).scrollbarStyle, 'solid')
+assert.equal(customViewSpec(seededView!).scrollbarIconSet, 'standard')
 for (const glyph of Object.values(NERD_FONT_ICONS)) {
   assert.equal(glyph.length, 1, 'icon must be in the BMP')
   for (const widthMethod of ['unicode', 'wcwidth'] as const) {
@@ -220,11 +222,24 @@ try {
   await focusIconField('popupIconSet')
   await press('l')
   if (!/Popup icons\s+‹ Standard ›/.test(frame())) fail('Studio did not set the popup override')
+  await focusIconField('scrollbarIconSet')
+  await press('l')
+  if (!/Scrollbar icons\s+‹ Nerd Font ›/.test(frame())) fail('Scrollbar icons did not cycle to Nerd Font')
   // Layout → Cursor: none (stored below; the built-in parity smoke covers how it draws).
   await press('1')
   await press('j')
   await press('l')
   if (!frame().includes('none (scroll)')) fail('Cursor did not cycle to none')
+  const layout = VIEW_SPEC_FIELDS.filter(field => field.section === 'Layout')
+  for (let i = 1; i < layout.findIndex(field => field.key === 'scrollbarStyle'); i += 1) {
+    act(() => { setup.mockInput.pressKey('j') })
+    await settle(30)
+  }
+  await press('l')
+  await press('l')
+  if (!/Scrollbar style\s+‹ Pill ›/.test(frame())) fail('Scrollbar style did not cycle to Pill')
+  const thumbPreview = setup.renderer.root.findDescendantById('view-studio-scrollbar-thumb')
+  if (!thumbPreview || frame().split('\n')[thumbPreview.y]?.[thumbPreview.x] !== '╻') fail('Pill did not render in the View Studio preview')
 
   // Rename and save.
   await press('r')
@@ -246,6 +261,8 @@ try {
     assert.equal(customViewSpec(reloaded).iconSet, 'nerd-font', 'the saved icon setting survives a reload')
     assert.equal(customViewSpec(reloaded).composerIconSet, 'standard', 'the saved area override survives a reload')
     assert.equal(customViewSpec(reloaded).popupIconSet, 'standard', 'the saved popup override survives a reload')
+    assert.equal(customViewSpec(reloaded).scrollbarStyle, 'pill')
+    assert.equal(customViewSpec(reloaded).scrollbarIconSet, 'nerd-font')
     assert.ok(!('bogus' in (state.customViews?.find((view) => view.id === 'view-9')?.overrides ?? {})), 'the unknown field is not written back')
   }
   await press('?')
@@ -326,8 +343,11 @@ try {
   await press('l')
   if (!/Scrollbar\s+‹ hidden ›/.test(frame())) fail('Scrollbar did not cycle to hidden')
   {
-    const sb = setup.renderer.root.findDescendantById('transcript-scroll') as unknown as { verticalScrollBar: { visible: boolean } }
+    const sb = setup.renderer.root.findDescendantById('transcript-scroll') as ScrollBoxRenderable
     if (sb.verticalScrollBar.visible) fail('a hidden scrollbar is still shown')
+    await press('h')
+    if (!/Scrollbar\s+‹ plain ›/.test(frame())) fail('Scrollbar did not cycle back to plain')
+    assert.equal(sb.verticalScrollBar.visible, sb.scrollHeight > sb.viewport.height, 'the scrollbar follows overflow again')
   }
   // Tabs: numbered, then the underline style.
   await press('5')

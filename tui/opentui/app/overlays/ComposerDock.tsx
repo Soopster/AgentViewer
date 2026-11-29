@@ -10,7 +10,8 @@ import { type TextareaRenderable } from '@opentui/core'
 import { type Session } from '../../../../lib/types'
 import { fitText } from '../../textLayout'
 import { TeammatesAttention } from '../../TeammatesAttention'
-import { type InlineTextSegment, renderInlineTextSegments, DraftLengthSpans } from '../inlineText'
+import { type InlineTextSegment, renderInlineTextSegments, inlineSegmentPressProps, DraftLengthSpans } from '../inlineText'
+import { KeyHints } from '../../mouseKeys'
 import { fitHintText } from '../contextMeter'
 import { ComposerWaitingStatus } from '../chrome'
 import { SectionFrame } from '../borders'
@@ -187,13 +188,16 @@ export function ComposerDock(props: ComposerDockProps) {
             {dockShowsStatusBar ? <TeammatesAttention inline theme={theme} width={Math.floor(composerDockTextareaWidth / 3)} session={selectedSession} /> : null}
             <box flexGrow={1} />
             {composerDockFooterHintWidth > 0 ? <box width={composerDockFooterHintWidth} minWidth={0} flexShrink={1} overflow="hidden" backgroundColor={fullscreenMode ? undefined : composerDockBackground}>
-              <text fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none">
-                {dockShowsStatusBar
-                  ? renderInlineTextSegments(footerSegments, composerDockFooterHintWidth, theme.dim)
-                  : composerDockSendingHintSegments
-                  ? renderInlineTextSegments(composerDockSendingHintSegments, composerDockFooterHintWidth, theme.dim)
-                  : fitHintText(composerDockFooterHint, composerDockFooterHintWidth)}
-              </text>
+              {!dockShowsStatusBar && !composerDockSendingHintSegments
+                ? <KeyHints hint={composerDockFooterHint} theme={theme} fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} keyFg={theme.text} width={composerDockFooterHintWidth} />
+                : <text fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none"
+                  {...inlineSegmentPressProps(dockShowsStatusBar ? footerSegments : composerDockSendingHintSegments ?? [], composerDockFooterHintWidth)}>
+                  {dockShowsStatusBar
+                    ? renderInlineTextSegments(footerSegments, composerDockFooterHintWidth, theme.dim)
+                    : composerDockSendingHintSegments
+                    ? renderInlineTextSegments(composerDockSendingHintSegments, composerDockFooterHintWidth, theme.dim)
+                    : fitHintText(composerDockFooterHint, composerDockFooterHintWidth)}
+                </text>}
             </box> : null}
           </box>
         </SectionFrame>

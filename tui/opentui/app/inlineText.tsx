@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { dispatchRootKey, keyFromLabel, type SyntheticKey } from '../mouseKeys'
 import type { ComposerStripPart } from '../../../lib/composerStrip'
 import { TextAttributes } from '@opentui/core'
 import React, { useSyncExternalStore } from 'react'
@@ -15,6 +16,8 @@ export type InlineTextSegment = {
   attributes?: number
   atomic?: boolean
   action?: ComposerStatusAction
+  /** The key a click on this segment presses (a hint's key or its label). */
+  press?: string | SyntheticKey
   /** Which composer-strip entry this is, for views that hide or mute entries. */
   part?: ComposerStripPart
   /** A meter that needs attention: shown and coloured whatever the view asks. */
@@ -29,6 +32,24 @@ export type InlineTextSegment = {
 export function inlineSegmentActionAt(segments: readonly InlineTextSegment[], width: number, column: number): ComposerStatusAction | undefined {
   const index = inlineSegmentIndexAt(segments, width, column)
   return index === null ? undefined : segments[index]?.action
+}
+/**
+ * A click on a row drawn by renderInlineTextSegments: presses the key of the
+ * segment under the pointer, if it names one. Spread `onMouseDown` from this
+ * onto the <text> that draws the row.
+ */
+export function inlineSegmentPressProps(segments: readonly InlineTextSegment[], width: number) {
+  return {
+    onMouseDown(this: { x: number }, event: { button: number; x: number; stopPropagation?: () => void }) {
+      if (event.button !== 0) return
+      const index = inlineSegmentIndexAt(segments, width, event.x - this.x)
+      const label = index === null ? undefined : segments[index]?.press
+      const key = typeof label === 'string' ? keyFromLabel(label) : label ?? null
+      if (!key) return
+      event.stopPropagation?.()
+      dispatchRootKey(key)
+    },
+  }
 }
 /** The index of the segment drawn under a column, or null past the drawn text. */
 
@@ -66,8 +87,9 @@ export function composerSendingHintSegments(value: string, theme: TuiThemePalett
       segments.push({ text: group, fg: color })
       return
     }
-    segments.push({ text: key, fg: color })
-    segments.push({ text: ` ${label}`, fg: color })
+    const press = keyFromLabel(key) ? key : undefined
+    segments.push({ text: key, fg: color, press })
+    segments.push({ text: ` ${label}`, fg: color, press })
   })
   return segments
 }

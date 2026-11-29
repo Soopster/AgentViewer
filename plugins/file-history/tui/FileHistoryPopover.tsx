@@ -5,7 +5,7 @@
 // prompt. Any one hunk of any step can be undone against the file as it is
 // now, the file can be put back to how it was before a step, and a step can be
 // handed to an agent with the prompt that produced it.
-import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
+import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import { SELECTION_ASK_INTENTS, type SelectionAskInput } from '../../../lib/selectionAsk'
@@ -303,16 +303,20 @@ export function FileHistoryPopover({
       <box height={headerH} paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border} flexDirection="column">
         <box flexDirection="row" height={1}>
           <text fg={theme.muted} wrapMode="none">{steps.length > 0 ? `step ${stepIndex + 1}/${steps.length}  ` : ''}</text>
-          <text wrapMode="none">
+          <box flexDirection="row" height={1}>
             {timeline.map((cell, index) => (
-              <span
+              <text
                 key={index}
+                wrapMode="none"
+                selectable={false}
+                marginLeft={cell.text.length - cell.text.trimStart().length}
                 fg={cell.index === null ? theme.dim : cell.index === stepIndex ? accentColor : steps[cell.index]?.status === 'A' ? theme.green : steps[cell.index]?.status === 'D' ? theme.red : theme.muted}
+                {...(cell.index !== null ? { onMouseDown: (event: { button: number }) => { if (event.button === 0) setStepIndex(cell.index!) } } : {})}
               >
-                {cell.text}
-              </span>
+                {cell.text.trimStart()}
+              </text>
             ))}
-          </text>
+          </box>
         </box>
         <text fg={theme.text} wrapMode="none">
           {step ? fit(`"${step.checkpoint.label || '(no message)'}"`, innerW) : ' '}
@@ -382,7 +386,7 @@ export function FileHistoryPopover({
       </scrollbox>
 
       <box height={footerH} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
-        <text fg={pending ? theme.amber : askArmed ? theme.cyan : theme.dim} wrapMode="none">{fit(footer, innerW)}</text>
+        <KeyHints hint={footer} theme={theme} fg={pending ? theme.amber : askArmed ? theme.cyan : theme.dim} width={innerW} />
       </box>
     </box>
   )

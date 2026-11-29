@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { TextAttributes } from '@opentui/core'
 import type { ScrollBoxRenderable } from '@opentui/core'
-import { type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { readTuiPrGuide, writeTuiPrGuide } from '../../../lib/tui/github'
 import { buildPrGuideQuestion, type PrGuide } from '../../../lib/github/guide'
 
@@ -28,6 +28,7 @@ export function GuidePanel({ cwd, pr, theme, width, height, keyRef, onClose, onA
   onOpenFile: (path: string) => void
   services?: GuidePanelServices
 }) {
+  const icons = useTuiIcons()
   const [guide, setGuide] = useState<PrGuide | null>(null)
   const [status, setStatus] = useState<'reading' | 'idle' | 'writing'>('reading')
   const [problem, setProblem] = useState('')
@@ -88,7 +89,7 @@ export function GuidePanel({ cwd, pr, theme, width, height, keyRef, onClose, onA
             <box flexDirection="column">
               {at === 0 && guide.summary ? <box paddingBottom={1}><text fg={theme.muted}>{guide.summary}</text></box> : null}
               <text fg={theme.text} attributes={TextAttributes.BOLD}>{stop.title}</text>
-              {stop.lookClosely ? <text fg={theme.amber}>▲ Look closely</text> : null}
+              {stop.lookClosely ? <text fg={theme.amber}>{`${icons.g('▲')} Look closely`}</text> : null}
               <text fg={theme.text}>{stop.why}</text>
               {stop.excerpts.map((excerpt, index) => (
                 <box key={`${at}:${index}`} flexDirection="column" paddingTop={1}>
@@ -106,7 +107,7 @@ export function GuidePanel({ cwd, pr, theme, width, height, keyRef, onClose, onA
             </box>
           )}
       </scrollbox>
-      <text fg={confirming ? theme.amber : theme.dim} wrapMode="none">{clip(hint)}</text>
+      <KeyHints hint={hint} theme={theme} fg={confirming ? theme.amber : theme.dim} />
     </box>
   )
 }

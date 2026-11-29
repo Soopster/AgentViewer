@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyHints, selectMouse } from '../../mouseKeys'
 import type { TuiThemePalette } from '../../../theme'
 import React from 'react'
 import { type TuiTranscriptView } from '../../../theme'
@@ -75,10 +76,11 @@ export function TranscriptViewMenuOverlay({ transcriptViewMenuOpen, width, heigh
     >
       <box paddingX={2} paddingBottom={1} flexDirection="row">
         <text fg={theme.cyan} wrapMode="none">TRANSCRIPT VIEW</text>
-        <text fg={theme.dim} wrapMode="none">  v / esc close</text>
+        <box marginLeft={2}><KeyHints hint="v/esc close" theme={theme} /></box>
       </box>
       <box flexGrow={1} paddingX={1} paddingBottom={1}>
         <select
+          {...selectMouse()}
           style={{ height: menuHeight - 5 }}
           focused
           options={options}
@@ -106,18 +108,7 @@ export function TranscriptViewMenuOverlay({ transcriptViewMenuOpen, width, heigh
         />
       </box>
       <box id="transcript-view-lightweight" height={1} paddingX={2} flexDirection="row">
-        <text fg={theme.cyan} wrapMode="none">tab </text>
-        <text fg={lightweightWindows ? theme.text : theme.muted} wrapMode="none">
-          {lightweightWindows ? '● lightweight' : '○ lightweight'}
-        </text>
-        <text fg={theme.cyan} wrapMode="none">  c </text>
-        <text fg={theme.muted} wrapMode="none">{highlighted?.kind === 'new' ? 'new' : 'clone'}</text>
-        {highlighted?.kind === 'custom' || (highlighted?.kind === 'builtin' && highlighted.view !== 'engineering') ? (
-          <>
-            <text fg={theme.cyan} wrapMode="none">  e </text>
-            <text fg={theme.muted} wrapMode="none">edit</text>
-          </>
-        ) : null}
+        <KeyHints theme={theme} fg={theme.muted} separator="  " hint={`tab ${lightweightWindows ? '● lightweight' : '○ lightweight'} · c ${highlighted?.kind === 'new' ? 'new' : 'clone'}${highlighted?.kind === 'custom' || (highlighted?.kind === 'builtin' && highlighted.view !== 'engineering') ? ' · e edit' : ''}`} />
       </box>
     </box>
   )

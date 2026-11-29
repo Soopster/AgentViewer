@@ -8,6 +8,7 @@ import type { TuiSessionCoordinationRequest } from '../../lib/tui/service'
 import type { TuiThemePalette } from '../theme'
 import { fitText } from './textLayout'
 import { MODAL_CONTENT_Z_INDEX } from './layers'
+import { KeyHints, keyFromLabel } from './mouseKeys'
 
 type Key = { name: string; ctrl: boolean; shift: boolean; sequence: string }
 const EMPTY_QUESTIONS: NonNullable<PendingPermission['questions']> = []
@@ -155,10 +156,13 @@ export function RemoteNativeRequest({ permission, machineName, agentName, theme,
   return <box position="absolute" top={1} left={1} zIndex={MODAL_CONTENT_Z_INDEX} width={Math.max(20, width - 2)} height={Math.max(12, height - 2)} border borderColor={theme.amber} backgroundColor={theme.surface} paddingX={1} flexDirection="column">
     <text fg={theme.cyan} wrapMode="none">{fitText(`NATIVE REQUEST · ${machineName}`, inner)}</text>
     <text fg={theme.dim} wrapMode="none">{fitText(`${agentName} · ${permission.provider} · ${permission.id}`, inner)}</text>
-    <box height={rows} flexDirection="column">{context.slice(top, top + rows).map((line, index) => <text key={top + index} fg={theme.text} wrapMode="none">{line}</text>)}</box>
-    <text fg={theme.amber} wrapMode="none">{fitText(controls.choices, inner)}</text>
-    <text fg={controls.blocked ? theme.red : theme.cyan} wrapMode="none">{fitText(controls.status, inner)}</text>
-    <text fg={theme.dim} wrapMode="none">{fitText(controls.navigation, inner)}</text>
-    <text fg={theme.dim} wrapMode="none">{fitText(controls.footer, inner)}</text>
+    <box height={rows} flexDirection="column" onMouseScroll={(event: { scroll?: { direction?: string } }) => handleKey(keyFromLabel(event.scroll?.direction === 'up' ? 'k' : 'j')! as never)}>{context.slice(top, top + rows).map((line, index) => <text key={top + index} fg={theme.text} wrapMode="none">{line}</text>)}</box>
+    <box flexDirection="row" height={1}>
+      <KeyHints hint={question ? '↑ · ↓' : '← · →'} theme={theme} keyFg={theme.amber} onKey={handleKey as never} />
+      <text fg={theme.amber} wrapMode="none" marginLeft={2}>{fitText(controls.choices, Math.max(inner - 8, 4))}</text>
+    </box>
+    <KeyHints hint={controls.status} theme={theme} fg={controls.blocked ? theme.red : theme.cyan} keyFg={theme.text} width={inner} onKey={handleKey as never} />
+    <KeyHints hint={controls.navigation} theme={theme} width={inner} onKey={handleKey as never} />
+    <KeyHints hint={controls.footer} theme={theme} width={inner} onKey={handleKey as never} />
   </box>
 }

@@ -31,6 +31,13 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'mouse-everywhere', title: 'Every key hint and numbered tab is clickable', added: '2026-11-29', area: 'Workspace',
+    summary: 'The terminal app can be driven with the mouse alone. A key named in a hint line, status bar or popover footer is a button that presses that key; numbered tabs, list rows, menus and the composer\'s / and @ lists take clicks and the wheel.',
+    tui: ['Click a key in any footer ("r refresh", "esc close"), the status bar (⌃K commands, ? help) or a pending ⌃K/⌃B hint.', 'Click a row to select it and click it again to open it; the wheel moves through lists.', 'Click a / command, @ file, history or stash entry to insert it; click an option on an approval or question card to choose it.'],
+    web: ['The Web app was already mouse-driven.'],
+    notes: ['A click presses the same key a typed one would, so it does exactly what the hint says.'],
+  },
+  {
     id: 'rail-sections', title: 'Session rail sections with an activity bar', added: '2026-11-29', area: 'Customize',
     summary: 'Split the session rail into sections picked from an editor-style bar: Sessions, Search, Open, Needs you and running, Spaces and Coordinator, with counts.',
     tui: ['Open View Studio (v, then e) → Panels → "Rail sections" → bar at bottom or top.', 'Click an icon, or press a on the focused rail to step through the sections; / opens Search.'],

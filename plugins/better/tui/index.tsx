@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useRef, type ComponentType } from 'react'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { TextareaRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION } from '../../../lib/plugins/types'
 import type { PluginComposerModule } from '../../../lib/plugins/composer'
@@ -9,6 +10,7 @@ import { BETTER_STAGES, betterElapsed, recentBetterTools } from '../../../lib/pl
 import { researchBetterPrompt } from '../../../tui/opentui/shell/sdkBetter'
 import { useBetterPrompt } from '../useBetterPrompt'
 export function BetterAccessory(props: TuiComposerAccessoryProps) {
+  const icons = useTuiIcons()
   const state = useBetterPrompt(props, researchBetterPrompt), editor = useRef<TextareaRenderable | null>(null)
   const { theme } = props, progress = state.progress
   if (!props.visible) return null
@@ -27,12 +29,12 @@ export function BetterAccessory(props: TuiComposerAccessoryProps) {
       </> : state.notice?.startsWith('The improved prompt') ? <>
         <box height={1} flexDirection="row" gap={2}>
           <text fg={theme.cyan} wrapMode="none">{fitText('The improved prompt is in your input box.', Math.max(0, props.width - 13))}</text>
-          <text fg={theme.dim} onMouseDown={state.dismiss}>[× dismiss]</text>
+          <text fg={theme.dim} onMouseDown={state.dismiss}>{`[${icons.g('×')} dismiss]`}</text>
         </box>
         <text fg={theme.muted} wrapMode="none">{fitText(state.notice.slice('The improved prompt is in your input box. '.length), props.width)}</text>
       </> : <box height={1} flexDirection="row" gap={2}>
         <text fg={state.error ? theme.red : theme.cyan} wrapMode="none">{fitText(state.error ?? state.notice ?? '', Math.max(0, props.width - 13))}</text>
-        <text fg={theme.dim} onMouseDown={state.dismiss}>[× dismiss]</text>
+        <text fg={theme.dim} onMouseDown={state.dismiss}>{`[${icons.g('×')} dismiss]`}</text>
       </box>}
     </box>}
     {state.open && <box position="absolute" top={Math.max(0, Math.floor((props.height - height) / 2))} left={Math.max(0, Math.floor((props.viewportWidth - width) / 2))}
@@ -41,7 +43,7 @@ export function BetterAccessory(props: TuiComposerAccessoryProps) {
       <box flexGrow={1} marginY={1} backgroundColor={theme.surface3}>
         <textarea initialValue={state.input} focused width="100%" height="100%" ref={editor} onContentChange={() => state.setInput(editor.current?.plainText ?? '')} />
       </box>
-      <text fg={theme.dim}>Ctrl+Enter research and rewrite · Esc cancel</text>
+      <KeyHints hint={'Ctrl+Enter research and rewrite · Esc cancel'} theme={theme} fg={theme.dim} />
       <text fg={theme.cyan} onMouseDown={() => void state.generate()}>[ Research and rewrite ]</text>
     </box>}
   </>

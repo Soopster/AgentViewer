@@ -29,3 +29,5 @@ export { ToastOverlay, useToasts } from '../ToastOverlay'
 export { toBmpSafe } from '../bmp'
 
 export { ShortcutHelp, type ShortcutHelpGroup } from './ShortcutHelp'
+
+export { ClickableTabs, KeyDispatchProvider, KeyHints, KeyPrompt, menuRowMouse, pickByArrows, selectMouse, keyFromLabel, parseKeyHints, rowMouse, useKeyDispatch, wheelKeys, type KeyDispatch, type SyntheticKey } from '../mouseKeys'

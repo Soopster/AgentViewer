@@ -2,6 +2,7 @@
 import type { TuiThemePalette } from '../../theme'
 import { fitText } from '../textLayout'
 import { chooseTurnOutlineRow, useTurnOutline } from './turnOutline'
+import { KeyHints } from '../mouseKeys'
 
 export function TurnOutlinePanel({ owner, width, rows, theme }: { owner: string; width: number; rows: number; theme: TuiThemePalette }) {
   const outline = useTurnOutline(owner)
@@ -25,6 +26,6 @@ export function TurnOutlinePanel({ owner, width, rows, theme }: { owner: string;
         <text fg={row.failed ? theme.red : theme.muted} wrapMode="none" selectable={false}>{detail}</text>
       </box>
     })}
-    <text fg={theme.dim} wrapMode="none">{fitText(`${outline.partial ? 'loaded turns only · ' : ''}↑↓ move · ⏎ jump · esc close`, inner)}</text>
+    <KeyHints hint={`${outline.partial ? 'loaded turns only · ' : ''}↑↓ move · ⏎ jump · esc close`} theme={theme} fg={theme.dim} width={inner} />
   </box>
 }

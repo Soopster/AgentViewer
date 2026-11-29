@@ -16,6 +16,7 @@ import type { PendingPermission } from '../../lib/permissions'
 import { coordinatorPermissionToken } from '../../lib/coordinatorNativePermission'
 import { fitText } from './textLayout'
 import { MODAL_CONTENT_Z_INDEX } from './layers'
+import { KeyHints, wheelKeys } from './mouseKeys'
 
 type Key = { name: string; ctrl: boolean; shift: boolean; sequence: string }
 type Draft = { request: Omit<TuiSessionCoordinationRequest, 'requestId' | 'detail'>; label: string; text: string }
@@ -189,10 +190,10 @@ export const RemoteCoordinatorPopover = memo(function RemoteCoordinatorPopover({
   return <box position="absolute" top={1} left={1} zIndex={MODAL_CONTENT_Z_INDEX} width={Math.max(20, width - 2)} height={Math.max(12, height - 2)} border borderColor={theme.border} backgroundColor={theme.surface} flexDirection="column" paddingX={1}>
     <text fg={theme.cyan} wrapMode="none">{fitText(`REMOTE · ${target.machine.name} · ${view?.agent.name ?? target.agentId}`, innerWidth)}</text>
     <text fg={theme.dim} wrapMode="none">{fitText(`${target.provider} · ${view?.agent.status ?? 'unknown'} · ${target.runId}`, innerWidth)}</text>
-    <box height={rows} flexDirection="column">{lines.slice(top, top + rows).map((line, index) => <text key={`${top + index}`} fg={theme.text} wrapMode="none">{line || ' '}</text>)}</box>
+    <box height={rows} flexDirection="column" {...wheelKeys(handleKey as never)}>{lines.slice(top, top + rows).map((line, index) => <text key={`${top + index}`} fg={theme.text} wrapMode="none">{line || ' '}</text>)}</box>
     <text fg={theme.amber} wrapMode="none">{fitText(selected ? `Tab attention ${Math.min(attentionIndex + 1, attention.length)}/${attention.length}: ${selected.kind} · ${selected.title}` : `No outstanding attention · ${top + 1}-${Math.min(top + rows, lines.length)}/${lines.length}`, innerWidth)}</text>
     <text fg={error || pending ? theme.red : theme.dim} wrapMode="none">{fitText(status, innerWidth)}</text>
-    {draft ? <text fg={theme.cyan} wrapMode="none">{fitText(`${draft.label}: ${draft.text}▏`, innerWidth)}</text> : <text fg={theme.dim} wrapMode="none">{fitText('j/k scroll · PgUp/PgDn · Tab attention · u refresh', innerWidth)}</text>}
-    <text fg={theme.cyan} wrapMode="none">{fitText(footer, innerWidth)}</text>
+    {draft ? <text fg={theme.cyan} wrapMode="none">{fitText(`${draft.label}: ${draft.text}▏`, innerWidth)}</text> : <KeyHints hint="j/k scroll · PgUp/PgDn · Tab attention · u refresh" theme={theme} width={innerWidth} onKey={handleKey as never} />}
+    <KeyHints hint={footer} theme={theme} fg={theme.cyan} keyFg={theme.text} width={innerWidth} onKey={handleKey as never} />
   </box>
 })

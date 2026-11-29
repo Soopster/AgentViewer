@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useRef, useState } from 'react'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { BoxRenderable, TextareaRenderable, ScrollBoxRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { latestPlan, planApproved, planNotes, planRevisionDiff, PLAN_LABELS, type PlanTarget } from '../../../lib/plugins/planReview'
@@ -8,6 +9,7 @@ import { popoverRootProps, PopoverDetachButton, fitText, type TuiPluginView, typ
 const TABS = ['Plan', 'Notes', 'History'] as const
 type ReviewTab = typeof TABS[number]
 function Review({ services, theme, width, height, placement, close, detach, focused, registerKeys, setCapture, useState: scoped }: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const session = services.session?.session
   const target: PlanTarget | undefined = session?.provider ? { provider: session.provider, providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } : undefined
   const state = useReviewView(services['plan-review']!, services.repository!.cwd, target, scoped)
@@ -139,7 +141,7 @@ function Review({ services, theme, width, height, placement, close, detach, focu
   return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={overlay ? ' Plan Review ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
     <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>
-      {action(narrow ? '[≡]' : showSidebar ? '[◀]' : '[▶]', toggleSidebar)}
+      {action(`[${icons.g(narrow ? '≡' : showSidebar ? '◀' : '▶')}]`, toggleSidebar)}
       <text fg={theme.cyan} wrapMode="none">{fitText(`[Repo] ${services.repository!.cwd.split('/').pop()} · ${status}`, Math.max(1, w - 12))}</text>
     </box>
     {state.error || state.notice ? <text fg={theme.amber} wrapMode="word">{state.notice || state.error}</text> : null}
@@ -168,11 +170,11 @@ function Review({ services, theme, width, height, placement, close, detach, focu
           <text fg={theme.dim} wrapMode="none">{fitText(` ${revision!.source.target.provider} · ${revision!.source.path ?? revision!.source.target.sessionId} · r${review.revisions.length}`, tw)}</text>
         </> : null}
         {editing ? <box flexDirection="column" flexGrow={1} minHeight={3} paddingX={1}>
-          <text fg={theme.cyan}>{editing === 'file' ? 'Repository Markdown path · Ctrl+S opens · Esc back' : `${state.draft.kind} · Ctrl+S saves · Esc keeps draft`}</text>
+          <KeyHints hint={editing === 'file' ? 'Repository Markdown path · Ctrl+S opens · Esc back' : `${state.draft.kind} · Ctrl+S saves · Esc keeps draft`} theme={theme} fg={theme.cyan} />
           {editing === 'comment' && state.draft.kind !== 'global' ? <text fg={theme.dim} wrapMode="word">{fitText(revision?.text.slice(state.draft.start, state.draft.end) ?? '', tw)}</text> : null}
           {editing === 'comment' && state.draft.kind === 'label' ? <text fg={theme.cyan}>{`Left/right choose · ${state.draft.text}`}</text> : <textarea key={`${review?.id}:${editing}:${revision?.hash}`} ref={editor} initialValue={editing === 'file' ? file : state.draft.text} focused={focused} flexGrow={1} width="100%" onContentChange={() => { const text = editor.current?.plainText ?? ''; if (editing === 'file') setFile(text); else state.setDraft({ ...state.draft, text }) }} />}
         </box> : messages ? <scrollbox flexGrow={1} minHeight={1} paddingX={1}>
-          <text fg={theme.cyan}>Session messages · j/k select · Enter opens · Esc back</text>
+          <KeyHints hint={'Session messages · j/k select · Enter opens · Esc back'} theme={theme} fg={theme.cyan} />
           {messages.length ? messages.map((item, index) => <text key={item.id} fg={index === messageIndex ? theme.cyan : theme.text} wrapMode="word" onMouseDown={() => { if (focused) { setMessageIndex(index); void state.openMessage(item.id).then(ok => { if (ok) setMessages(null) }) } }}>{fitText(`${index === messageIndex ? '›' : ' '} ${item.text.replace(/\s+/g, ' ')}`, tw)}</text>) : <text fg={theme.dim}>No recent assistant messages.</text>}
         </scrollbox> : !revision ? <box flexGrow={1} minHeight={1} flexDirection="column" justifyContent="center" alignItems="center" paddingX={2} gap={1}>
           <text fg={theme.text}>Start a plan review</text>
@@ -225,7 +227,7 @@ function Review({ services, theme, width, height, placement, close, detach, focu
       <text fg={theme.dim} wrapMode="word">a approve · r request changes · i implement · t permissions · u receipt · b replace conflicted draft</text>
       <text fg={theme.dim} wrapMode="word">1 plans · 2 document · m messages · f Markdown file · Ctrl+N sidebar · Tab focus · ←/→ tabs</text>
     </box> : null}
-    <box height={1} flexShrink={0} paddingX={1}><text fg={state.busy ? theme.amber : theme.dim} wrapMode="none">{fitText(state.busy ? 'Saving…' : editing ? 'Ctrl+S save · Esc back' : messages ? 'j/k select · Enter open · Esc back' : 'Tab focus · ←/→ tabs · Ctrl+N sidebar · ? help · Esc back/close', Math.max(1, w - 4))}</text></box>
+    <box height={1} flexShrink={0} paddingX={1}><KeyHints hint={state.busy ? 'Saving…' : editing ? 'Ctrl+S save · Esc back' : messages ? 'j/k select · Enter open · Esc back' : 'Tab focus · ←/→ tabs · Ctrl+N sidebar · ? help · Esc back/close'} theme={theme} fg={state.busy ? theme.amber : theme.dim} width={Math.max(1, w - 4)} /></box>
   </box>
 }
 export const module: PluginViewModule<TuiPluginView> = { apiVersion: PLUGIN_API_VERSION, pluginId: 'plan-review', views: { 'plan-review': Review } }

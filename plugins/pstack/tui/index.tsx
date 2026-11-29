@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // TUI panel: model roles, playbook install and the skill list. Loaded on first open.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { installWorkflowPack } from '../../../lib/plugins/workflowPacks'
 import { PSTACK_PACK } from '../../../lib/pstack/playbooks'
@@ -9,6 +10,7 @@ import { fitText, type TuiPluginView, type TuiPluginViewProps } from '../../../t
 import { fileProblems, roleRows, roleValue, ROLE_FORMAT, USAGE_LINES } from '../model'
 
 function PstackSurface({ services, theme, width, height, placement, zIndex, registerKeys, close }: TuiPluginViewProps) {
+  const icons = useTuiIcons()
   const service = services.pstack!
   const cwd = services.repository!.cwd
   const [state, setState] = useState<PstackState | null>(null)
@@ -80,7 +82,7 @@ function PstackSurface({ services, theme, width, height, placement, zIndex, regi
       overflow="hidden"
     >
       <box paddingX={1} height={1} flexShrink={0} backgroundColor={theme.surface2}>
-        <text fg={theme.cyan} wrapMode="none">{fitText(`≡ pstack ${state ? `${state.version} · ${state.skills.length} skills` : '· loading…'}`, inner)}</text>
+        <text fg={theme.cyan} wrapMode="none">{fitText(`${icons.g('≡')} pstack ${state ? `${state.version} · ${state.skills.length} skills` : '· loading…'}`, inner)}</text>
       </box>
       <scrollbox flexGrow={1} minHeight={1} paddingX={1}>
         {USAGE_LINES.map(line => <text key={line} fg={theme.dim} wrapMode="none">{fitText(line, inner)}</text>)}
@@ -88,7 +90,7 @@ function PstackSurface({ services, theme, width, height, placement, zIndex, regi
         <text fg={theme.amber} wrapMode="none">{fitText('MODEL ROLES', inner)}</text>
         {rows.map((row, index) => (
           <box key={row.id} height={1} flexShrink={0} backgroundColor={index === at ? theme.surface3 : undefined} onMouseDown={() => { setCursor(index); setEditing(null) }}>
-            <text fg={row.problem ? theme.red : index === at ? theme.cyan : theme.text} wrapMode="none">{fitText(`${index === at ? '›' : ' '} ${row.problem ? '✗ ' : ''}${row.id.padEnd(23)} ${index === at && editing !== null ? `${editing}▏` : roleValue(row)}`, inner)}</text>
+            <text fg={row.problem ? theme.red : index === at ? theme.cyan : theme.text} wrapMode="none">{fitText(`${index === at ? '›' : ' '} ${row.problem ? `${icons.g('✗')} ` : ''}${row.id.padEnd(23)} ${index === at && editing !== null ? `${editing}▏` : roleValue(row)}`, inner)}</text>
           </box>
         ))}
         <text> </text>
@@ -98,7 +100,7 @@ function PstackSurface({ services, theme, width, height, placement, zIndex, regi
       </scrollbox>
       <box paddingX={1} height={1} flexShrink={0}><text fg={notice || selected?.problem ? theme.amber : theme.muted} wrapMode="none">{fitText(detail, inner)}</text></box>
       <box paddingX={1} height={1} flexShrink={0} backgroundColor={theme.surface2}>
-        <text fg={theme.dim} wrapMode="none">{fitText(editing !== null ? `${ROLE_FORMAT}${selected?.panel ? ', …' : ''} · empty clears · ⏎ save · esc cancel` : '↑↓ role · ⏎ edit · i install playbooks · esc close', inner)}</text>
+        <KeyHints hint={editing !== null ? `${ROLE_FORMAT}${selected?.panel ? ', …' : ''} · empty clears · ⏎ save · esc cancel` : '↑↓ role · ⏎ edit · i install playbooks · esc close'} theme={theme} fg={theme.dim} width={inner} />
       </box>
     </box>
   )

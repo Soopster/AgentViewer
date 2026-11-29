@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // The provider menu under the rail's chip, driven with the mouse in the real App.
 import React from 'react'
+import type { ScrollBoxRenderable } from '@opentui/core'
 import { testRender, act } from './testRender'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
@@ -73,7 +74,8 @@ const waitFor = async (label: string, test: () => boolean) => {
   fail(`Timed out: ${label}`)
 }
 const screen = () => setup.captureCharFrame()
-const node = (id: string) => setup.renderer.root.findDescendantById(id) as unknown as { x: number; y: number; width: number; height: number; scrollOffset?: number } | undefined
+const node = (id: string) => setup.renderer.root.findDescendantById(id)
+const menuScroll = () => node('provider-picker-scroll') as ScrollBoxRenderable
 const clickAt = async (x: number, y: number) => { await act(async () => { await setup.mockMouse.click(x, y) }); await settle(600) }
 const openMenu = async () => {
   const badge = node('sidebar-provider-badge') ?? fail('no provider chip')
@@ -82,8 +84,9 @@ const openMenu = async () => {
 }
 const rowOf = (label: string) => {
   const list = node('provider-picker-list')!
+  const viewport = menuScroll().viewport
   const lines = screen().split('\n')
-  for (let y = list.y; y < list.y + list.height; y += 1) if (lines[y]!.slice(list.x, list.x + list.width).trim().replace(/^▶\s*/, '') === label) return { x: list.x + 4, y }
+  for (let y = viewport.y; y < viewport.y + viewport.height; y += 1) if (lines[y]!.slice(list.x, list.x + list.width).trim().replace(/^▶\s*/, '') === label) return { x: list.x + 4, y }
   return fail(`no ${label} row`)
 }
 const chip = () => screen().split('\n').find(line => line.includes('SESSIONS ·'))!.slice(0, 40)
@@ -106,11 +109,28 @@ await openMenu()
 const claude = rowOf('CLAUDE')
 await clickAt(claude.x, claude.y + 1)
 await waitFor('claude chosen', () => !node('provider-picker') && chip().includes('CLAUDE'))
-// The wheel moves through a list longer than the menu, and a press then picks what is under it.
+// Overflow shows a draggable scrollbar and keeps the menu open during the drag.
 await openMenu()
-const list = node('provider-picker-list')!
-for (let step = 0; step < 8; step += 1) { await act(async () => { await setup.mockMouse.scroll(list.x + 4, list.y + 2, 'down') }); await settle(80) }
-check((node('provider-picker-list')!.scrollOffset ?? 0) > 0, 'the wheel did not scroll the list')
+const scroll = menuScroll()
+const bar = scroll.verticalScrollBar
+check(bar.visible, 'the provider scrollbar was hidden despite overflow')
+await act(async () => { await setup.mockMouse.drag(bar.x, bar.y + 1, bar.x, bar.y + bar.height - 1) })
+await settle()
+check(node('provider-picker') && scroll.scrollTop > 0, 'dragging the scrollbar did not scroll the provider list')
+// Arrow keys still follow the highlighted provider after the scrollbar moves.
+await act(async () => { setup.mockInput.pressArrow('down') })
+await settle()
+await act(async () => { setup.mockInput.pressArrow('up') })
+await settle()
+check(scroll.scrollTop === 0, 'the highlighted provider was not brought into view')
+// The wheel can scroll to the last provider, where a click selects it.
+const viewport = scroll.viewport
+const bottom = scroll.scrollHeight - viewport.height
+for (let step = 0; step < bottom && scroll.scrollTop < bottom; step += 1) {
+  await act(async () => { await setup.mockMouse.scroll(viewport.x + 4, viewport.y + 2, 'down') })
+  await settle(80)
+}
+check(scroll.scrollTop === bottom, 'the wheel did not reach the end of the list')
 const last = rowOf('ALL')
 await clickAt(last.x, last.y)
 await waitFor('all chosen', () => !node('provider-picker') && chip().includes('ALL'))

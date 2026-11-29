@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, KeyHints, rowMouse } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPluginResourceScope } from '../../../lib/plugins/lifecycle'
 import type { TuiPluginViewProps, TuiThemePalette } from '../../../tui/opentui/shell/sdk'
@@ -45,6 +46,7 @@ export function CrossSessionMessagingPopover({
   onDetach,
   onCaptureChange,
 }: Props) {
+  const icons = useTuiIcons()
   const [sessions, setSessions] = useState<AddressableSession[]>([])
   const [recipient, setRecipientState] = useScopedState('recipient', '')
   const [draft, setDraft] = useScopedState('draft', '')
@@ -220,15 +222,15 @@ export function CrossSessionMessagingPopover({
           ) : sessions.map((session, sessionIndex) => {
             const active = sessionIndex === selectedIndex
             return (
-              <box key={addressableSessionKey(session)} height={2} paddingX={1} flexDirection="column" backgroundColor={active ? theme.surface3 : theme.surface}>
+              <box key={addressableSessionKey(session)} height={2} paddingX={1} flexDirection="column" backgroundColor={active ? theme.surface3 : theme.surface} {...rowMouse({ index: sessionIndex, selected: active, select: () => setRecipient(addressableSessionKey(session)), activate: () => setFocus('composer') })}>
                 <box flexDirection="row">
-                  <text fg={active ? theme.cyan : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
+                  <text fg={active ? theme.cyan : theme.dim} wrapMode="none">{active ? `${icons.g('▸')} ` : '  '}</text>
                   <text fg={active ? theme.text : theme.muted} wrapMode="none">
                     {(session.title || session.name).slice(0, Math.max(innerW - 28, 14))}
                   </text>
                   <box flexGrow={1} />
                   <text fg={getProviderAccent(session.provider)} wrapMode="none">{session.provider.toUpperCase()}</text>
-                  <text fg={session.running ? theme.green : theme.dim} wrapMode="none">{session.running ? '  ● RUNNING' : '  RECENT'}</text>
+                  <text fg={session.running ? theme.green : theme.dim} wrapMode="none">{session.running ? `  ${icons.g('●')} RUNNING` : '  RECENT'}</text>
                 </box>
                 <text fg={active ? theme.violet : theme.dim} wrapMode="none">{`    ${session.name}${session.providerInstanceId && session.providerInstanceId !== session.provider ? ` · ${session.providerInstanceId}` : ''}`.slice(0, innerW)}</text>
               </box>
@@ -258,9 +260,7 @@ export function CrossSessionMessagingPopover({
       </box>
 
       <box height={2} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
-        <text fg={sending ? theme.amber : theme.dim} wrapMode="none">
-          {sending ? 'Sending…' : focus === 'composer' ? 'enter send · esc targets' : 'j/k move · enter compose · r refresh · esc close'}
-        </text>
+        <KeyHints theme={theme} fg={sending ? theme.amber : theme.dim} hint={sending ? 'Sending…' : focus === 'composer' ? 'enter send · esc targets' : 'j/k move · enter compose · r refresh · esc close'} />
       </box>
     </box>
   )

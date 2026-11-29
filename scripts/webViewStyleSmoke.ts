@@ -31,6 +31,8 @@ assert.deepEqual(webViewStyleOf(base, base), {}, 'a view as it ships changes not
 assert.deepEqual(webViewStyleOf({ ...base, stripCost: false }, base), { stripCost: false })
 assert.deepEqual(webViewStyleOf({ ...base, railStyle: 'explorer', railSections: 'bottom', railFill: 'raised' }, base),
   { railStyle: 'explorer', railSections: 'bottom', railFill: 'raised' }, 'Web View Studio publishes the shared rail settings')
+assert.deepEqual(webViewStyleOf({ ...base, workspaceSwitcher: false }, base), { workspaceSwitcher: false },
+  'the workspace switcher defaults to shown and can be hidden by the active view')
 
 const segments = [
   { text: '▶▶ auto', fg: 'warn' }, { text: 'model:opus', fg: 'a', part: 'model' as const }, { text: 'ctx:70% 140k', fg: 'b', part: 'context' as const, urgent: true, percent: 70 },

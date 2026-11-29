@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import { focusActive, formatFocusRemaining, type FocusHeldItem } from '../../../lib/plugins/focusMode'
-import { popoverRootProps, PopoverDetachButton, fitText, type TuiPluginView, type TuiPluginViewProps, type TuiPluginWidget, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
+import { popoverRootProps, PopoverDetachButton, fitText, type TuiPluginView, type TuiPluginViewProps, type TuiPluginWidget, type TuiPluginWidgetProps, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { focusController, useFocus } from '../store'
 
 const PRESETS = [25, 45, 90] as const

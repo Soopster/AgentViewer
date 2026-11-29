@@ -142,6 +142,7 @@ import { mainTranscriptBudget } from './sessionCacheBudget'
 
 
 import { setBorderTheme } from './borderThemes'
+import { registerRootKeyDispatch } from './mouseKeys'
 import { useKeyboard, usePaste, useRenderer, useSelectionHandler, useTerminalDimensions } from '@opentui/react'
 import {
   formatProviderLabel,
@@ -290,7 +291,7 @@ import { PERF_LOG, PERF_LOG_PATH, CARD_PROFILE, noteRootRender, FRAME_TIMING_NEE
 import { subscribePluginThemes, type ThemeMenuGroup, THEMES, isLightThemeMode, OMZ_MODES, TERMINAL_PALETTE_MODE, THEME_GROUPS, filterThemeModes, themeGroupModes, THEME_LABELS, THEME_DESCRIPTIONS } from './app/themes'
 import { pastedImageDisplayName, isComposerDraftSnapshot, isQueuedComposerSend, type ComposerDraftShape, composerDraftLineCount, activeMentionAttachments, composerSnapshotText, attachmentCountLabel, computeComposerDraftShape, sameComposerDraftShape, detectMentionAtCursor, imageAttachmentCount, pasteImageMimeType, inferPastedImageMimeType, composerKeyBindings, compactComposerEntryText, composerEntryLineCount } from './app/composerInput'
 import { cardClipboardText, writeClipboard, normalizePastedFilePath, pastedFileMimeTypeForPath, readClipboardImage, readClipboardText, isWslRuntime } from './app/clipboard'
-import { type InlineTextSegment, renderInlineTextSegments, renderInlineMarkdownSpans, LIVE_PREVIEW_HEIGHT, wrapLivePreviewTail, LIVE_PREVIEW_BODY_LINES, inlineSegmentIndexAt, inlineSegmentActionAt, composerSendingHintSegments, DraftLengthSpans, LivePreviewCard } from './app/inlineText'
+import { type InlineTextSegment, renderInlineTextSegments, renderInlineMarkdownSpans, LIVE_PREVIEW_HEIGHT, wrapLivePreviewTail, LIVE_PREVIEW_BODY_LINES, inlineSegmentIndexAt, inlineSegmentActionAt, inlineSegmentPressProps, composerSendingHintSegments, DraftLengthSpans, LivePreviewCard } from './app/inlineText'
 import { contextBarColor, formatContextUsageChip, formatLiveOutputTokens, fmtTokens, footerDockStatsReserve, formatTuiComposerIdleHint, fitHintText, contextBarSegments } from './app/contextMeter'
 import { formatModelChipValue, timeAgo } from './app/format'
 import { Spinner, TAB_SPINNER_FRAMES, TAB_SPINNER_INTERVAL_MS, ComposerWaitingStatus, IdleTicker } from './app/chrome'
@@ -533,7 +534,7 @@ function OpenTuiWorkspace() {
   const {
     workspaceContext, workspaceId, workspaceCwd, spacesState, workspacesEnabled, toggleWorkspaces,
     workspaceLaunched, setWorkspaceLaunched, workspaceHasSession, setWorkspaceHasSession,
-    spacesMenuOpen, setSpacesMenuOpen, spacesMenuSelection, spacesCloseId, spacesKeyRef,
+    spacesMenuOpen, setSpacesMenuOpen, spacesMenuSelection, spacesCloseId, spacesQuickSwitch, spacesKeyRef,
     openSpaces, allProjects, setAllProjects, readWorkspaceDraft, writeWorkspaceDraft, includeWorktrees, setIncludeWorktrees, sidebarTag, setSidebarTag,
     liftAcrossSpaces, setLiftAcrossSpaces,
     readWorkspaceDraftParts, writeWorkspaceDraftParts,
@@ -597,7 +598,11 @@ function OpenTuiWorkspace() {
     popoverTabFrameRef, activePopoverTab, setActivePopoverTab, shownPopoverTab,
   } = useProviderGroup()
   const topBarRows = !fullscreenMode && topBarWidgets.length > 0 && terminalHeight > 1 ? 1 : 0
-  const shellHeight = terminalHeight - topBarRows
+  const workspaceSwitcherVisible = workspacesEnabled && viewSpec.workspaceSwitcher && !fullscreenMode
+  const [topCenterRows, setTopCenterRows] = useState(0)
+  const reserveTopCenter = terminalHeight > 10 && (topBarRows > 0 || workspaceSwitcherVisible)
+  const headerRows = topBarRows + (reserveTopCenter ? Math.min(topCenterRows, terminalHeight - 9) : 0)
+  const shellHeight = terminalHeight - headerRows
   const engineeringLayout = useEngineeringLayout(terminalWidth, shellHeight)
   const { activity: sidebarActivity, setActivity: setSidebarActivity, pinnedKeys: legacySidebarPinnedKeys, dropLegacyPin } = useSessionSidebarState()
   const { width, height } = engineeringLayout
@@ -1741,7 +1746,7 @@ function OpenTuiWorkspace() {
     filteredModelPickerOptions,
   } = useComposerHeightGroup({
     composerHeightPreference: manualComposerHeight, composerSize: viewSpec.composerSize, stripExtraRows,
-    embeddedComposer, composerDraftLines, height, reservedHeaderRows: topBarRows, fullscreenMode, composerDockChromeHeight,
+    embeddedComposer, composerDraftLines, height, reservedHeaderRows: headerRows, fullscreenMode, composerDockChromeHeight,
     windowPresentation, composerTargetSessionIdentity, composerWindowOpen, composerHidden,
     composerTargetSession, sessionDetail, selectedSessionKey, sessionDetailCacheRef,
     tuiModelOverride, tuiReportedModelByKey, contextUsage, modelPickerOptions, modelPickerQuery,
@@ -2213,7 +2218,7 @@ function OpenTuiWorkspace() {
     tabBarHeight: TAB_BAR_HEIGHT,
     visibleComposerSending, reattachedRunning, visibleComposerError, visibleAwaitingPersistedTurn,
     embeddedComposer, activeQueuedComposerSends, visibleComposerLiveText, steeredSendNotice,
-    pendingPermissions, questionFocusIndex, questionOptionIndex, height, workspacesEnabled,
+    pendingPermissions, questionFocusIndex, questionOptionIndex, height, workspaceSwitcherVisible,
     searchMode, sessionSearchMode, composerDockHeight, composerPopoverHeight,
     presentationHidesComposer, composerTurnStatusInBorder, composerActivityVisible,
     hasSubagentTail, visibleLiveToolActivities, visibleRunningToolCount, livePromptSuggestion,
@@ -5460,7 +5465,7 @@ function OpenTuiWorkspace() {
         if (selectedSession) { focusReaderFromSplit(); setComposerActive(false); setFocusedPane('messages') }
         break
       case 'attention': setAttentionOpen(true); break
-      case 'spaces': openSpaces(); break
+      case 'spaces': openSpaces(undefined, false, true); break
       case 'commands': setCommandPaletteQuery(''); setCommandPaletteIndex(0); setCommandPaletteOpen(true); break
       case 'new-session': openNewSessionModal(); break
     }
@@ -5500,8 +5505,7 @@ function OpenTuiWorkspace() {
   const toolbarIconSet = viewSpec.toolbarIconSet ?? viewSpec.iconSet
   const popupIconSet = viewSpec.popupIconSet ?? viewSpec.iconSet
   const overviewSpace = workspaceContext?.space
-  const overviewWorkspaceName = workspacesEnabled
-    ? overviewSpace?.workspaces.find((workspace) => workspace.id === workspaceId)?.name : undefined
+  const overviewWorkspaceName = overviewSpace?.workspaces.find((workspace) => workspace.id === workspaceId)?.name
   const shellOverview = useMemo((): PluginShellOverview => ({
     terminalIconSet: toolbarIconSet,
     snapshot: {
@@ -6496,6 +6500,25 @@ function OpenTuiWorkspace() {
   const dispatchChordKey = (event: ChordKeyEvent) => {
     rootKeyHandlerRef.current?.({ ...event, eventType: 'press', preventDefault() {}, stopPropagation() {} } as never)
   }
+  // Clicks on hint keys, numbered tabs and menu rows are keystrokes. A synthetic
+  // key takes the path a typed one does: the root's handler first, then —
+  // unless it was handled — the focused renderable (the composer's textarea, a
+  // search input), so a clicked "⏎ send" sends.
+  useEffect(() => {
+    registerRootKeyDispatch(event => {
+      let prevented = false
+      const key = {
+        ...event, eventType: 'press', raw: event.sequence, number: false, source: 'raw',
+        get defaultPrevented() { return prevented }, get propagationStopped() { return prevented },
+        preventDefault() { prevented = true }, stopPropagation() { prevented = true },
+      }
+      rootKeyHandlerRef.current?.(key as never)
+      if (prevented) return
+      const focused = (renderer as unknown as { currentFocusedRenderable?: { handleKeyPress?: (key: unknown) => boolean } | null }).currentFocusedRenderable
+      focused?.handleKeyPress?.(key)
+    })
+    return () => registerRootKeyDispatch(null)
+  }, [renderer])
   const runChordHelpRow = useStableEvent((map: ChordMap, row: ChordHelpRow) => {
     const event = row.keys ? chordKeyEvent(row.keys) : null
     const split = map === SPLIT_CHORD_MAP
@@ -7275,6 +7298,8 @@ function OpenTuiWorkspace() {
     <BordersContext.Provider value={showBorders}>
     <PaneResizeProvider value={paneResize.context}>
     <box width={terminalWidth} height={terminalHeight} flexDirection="column" backgroundColor={theme.bg}>
+    <PluginWidgetHost slot="top-center" theme={theme} width={terminalWidth} height={terminalHeight} zIndex={NAVIGATION_Z_INDEX}
+      runCommand={runPaletteCommand} reserveRows={reserveTopCenter} onRowsChange={setTopCenterRows} />
     {topBarRows ? <TopBarWidgetHost widgets={topBarWidgets} theme={theme} width={terminalWidth} height={1} services={{ 'shell-overview': shellOverview }} /> : null}
     <EngineeringFrame
       inspectorWindowOpen={engineeringLayout.preferences.inspectorPlacement === 'window'}
@@ -7304,9 +7329,9 @@ function OpenTuiWorkspace() {
       renderTerminal={(panelWidth, panelHeight, focused, register, capture) => <PluginSurfaceHost surfaceId="terminal" placement="panel" cwd={gitRepoCwd || workspaceCwd} provided={pluginServices} theme={theme} width={panelWidth} height={panelHeight} focused={focused} onClose={() => engineeringLayout.setPreferences(previous => ({ ...previous, drawerOpen: false }))} onCaptureChange={capture} onKeyHandlerReady={handler => register(key => { handler(key); return true })} />}
     >
     <box width={width} height={height} flexDirection="column" backgroundColor={theme.bg}>
-      {spacesMenuOpen ? <SpacesManager controller={workspaceContext.controller} theme={theme} width={width} height={height} initialId={spacesMenuSelection} closeId={spacesCloseId} onClose={() => { setSpacesMenuOpen(false); setSpacesPickedFolder(undefined) }} onKeyHandlerReady={handler => { spacesKeyRef.current = handler }}
+      {spacesMenuOpen ? <SpacesManager controller={workspaceContext.controller} theme={theme} width={width} height={height} initialId={spacesMenuSelection} closeId={spacesCloseId} quickSwitch={spacesQuickSwitch} onClose={() => { setSpacesMenuOpen(false); setSpacesPickedFolder(undefined) }} onKeyHandlerReady={handler => { spacesKeyRef.current = handler }}
         initialFolder={spacesPickedFolder} onBrowseFolder={browseFolderForSpace} /> : null}
-      {workspacesEnabled && !fullscreenMode ? <WorkspaceTabs theme={theme} width={width} onManage={openSpaces} under={fullScreenPopoverOpen}
+      {workspaceSwitcherVisible ? <WorkspaceTabs theme={theme} width={width} onManage={openSpaces} under={fullScreenPopoverOpen}
         style={viewSpec.workspaceTabStyle ?? viewSpec.tabStyle} iconSet={viewSpec.workspaceIconSet ?? viewSpec.iconSet} /> : null}
       <FloatingWindowLayer presentationActive={Boolean(windowPresentation)} maximized={windowZoom === FLOATING_PANE_INDEX} floatingItem={floatingItem} floatingWindow={floatingWindow} fullscreenMode={fullscreenMode} windowSurfacePeek={windowSurfacePeek} readerAreaWidth={readerAreaWidth} windowAreaHeight={windowAreaHeight} windowAreaRef={windowAreaRef} sidebarWidth={sidebarWidth} verticalTabsWidth={verticalTabsWidth} tabsEnabled={tabsEnabled} theme={theme} rectOf={rectOf} startFloatGesture={startFloatGesture} moveFloatGesture={moveFloatGesture} endFloatGesture={endFloatGesture} renderSplitPane={renderSplitPane} dockFloatingWindow={dockFloatingWindow} />
           {windowPresentation ? <box id="presentation-restore" position="absolute" top={windowAreaRef.current?.y ?? 0} right={rightPanelsWidth} height={1} zIndex={60} backgroundColor={theme.surface2}
@@ -7672,7 +7697,7 @@ function OpenTuiWorkspace() {
       {!searchMode && !fullscreenMode && !statusBarInDock ? (
         <box backgroundColor={theme.surface2} marginLeft={composerAreaOffset} width={composerAreaWidth} paddingX={1} height={1} flexShrink={0} flexDirection="row" overflow="hidden">
           <box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-            <text wrapMode="none">{renderInlineTextSegments(footerSegments, Math.max(composerAreaWidth - 2, 20), theme.dim)}</text>
+            <text wrapMode="none" {...inlineSegmentPressProps(footerSegments, Math.max(composerAreaWidth - 2, 20))}>{renderInlineTextSegments(footerSegments, Math.max(composerAreaWidth - 2, 20), theme.dim)}</text>
           </box>
           <TeammatesAttention inline theme={theme} width={Math.floor(composerAreaWidth / 3)} session={selectedSession} />
         </box>
@@ -8173,7 +8198,6 @@ function OpenTuiWorkspace() {
       </TuiIconSetContext.Provider>
     </box>
     </EngineeringFrame>
-    <PluginWidgetHost slot="top-center" theme={theme} width={terminalWidth} height={terminalHeight} zIndex={NAVIGATION_Z_INDEX} runCommand={runPaletteCommand} />
     </box>
     {paneResize.layer}
     </PaneResizeProvider>

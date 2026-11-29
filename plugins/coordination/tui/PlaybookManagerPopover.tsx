@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, KeyHints, rowMouse, useKeyDispatch } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable, TextareaAction, TextareaRenderable } from '@opentui/core'
 import type { PlaybookPhase, PlaybookSummary, PlaybookTask, RunPlaybook } from '../../../lib/agentProtocol'
@@ -105,6 +105,7 @@ export function PlaybookManagerPopover({
   const [playbooks, setPlaybooks] = useState<PlaybookSummary[]>([])
   const [invalidCount, setInvalidCount] = useState(0)
   const [selectedIndex, setSelectedIndex] = usePluginState(`playbooks:${cwd}:selectedIndex`, 0)
+  const keyDispatch = useKeyDispatch()
   const [mode, setMode] = usePluginState<ManagerMode>(`playbooks:${cwd}:mode`, 'list')
   const [editingName, setEditingName] = usePluginState<string | null>(`playbooks:${cwd}:editingName`, null)
   const [draft, setDraft] = usePluginState<RunPlaybook>(`playbooks:${cwd}:draft`, NEW_PLAYBOOK)
@@ -508,7 +509,7 @@ export function PlaybookManagerPopover({
               <text fg={theme.dim}>{playbooks.length === 0 ? 'Press N to create the first one' : `${playbooks.length} reusable workflow${playbooks.length === 1 ? '' : 's'}`}</text>
             </box>
             {playbooks.map((entry, index) => (
-              <box key={entry.name} height={2} flexDirection="column" backgroundColor={index === selectedIndex ? theme.violet : undefined} paddingLeft={1}>
+              <box key={entry.name} height={2} flexDirection="column" backgroundColor={index === selectedIndex ? theme.violet : undefined} paddingLeft={1} {...rowMouse({ index, selected: index === selectedIndex, select: setSelectedIndex, dispatch: keyDispatch })}>
                 <text fg={index === selectedIndex ? theme.surface : theme.text} wrapMode="none">{clip(`${index === selectedIndex ? '› ' : '  '}${entry.name}`, listWidth - 2)}</text>
                 <text fg={index === selectedIndex ? theme.surface : theme.dim} wrapMode="none">{`${entry.phaseCount} phases · ${entry.taskCount} tasks`}</text>
               </box>
@@ -532,7 +533,7 @@ export function PlaybookManagerPopover({
                 {mode === 'delete' ? (
                   <box marginTop={1} flexDirection="column">
                     <text fg={theme.red}>{`DELETE ${selected.name}?`}</text>
-                    <text fg={theme.dim}>Enter/Y confirms · Esc/N cancels</text>
+                    <KeyHints hint="Enter/Y confirms · Esc/N cancels" theme={theme} />
                   </box>
                 ) : null}
               </box>
@@ -543,11 +544,9 @@ export function PlaybookManagerPopover({
 
       {error ? <box height={1} paddingX={1}><text fg={theme.red} wrapMode="none">{clip(error, bodyWidth)}</text></box> : null}
       <box id="playbook-manager-footer" height={2} flexShrink={0} backgroundColor={theme.surface2} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
-        <text fg={busy ? theme.amber : theme.dim} wrapMode="none">
-          {busy ? 'Working…' : mode === 'edit'
+        <KeyHints theme={theme} fg={busy ? theme.amber : theme.dim} width={Math.max(10, bodyWidth - 2)} hint={busy ? 'Working…' : mode === 'edit'
             ? `${MULTILINE_EDITOR_FIELDS.has(editorFocus) ? 'Enter newline · ' : ''}Ctrl+S save · Ctrl+P phase · Ctrl+T task · Ctrl+X delete task · Alt+X delete phase · Esc cancel`
-            : '↑/↓ select · Enter/E edit · N new · D delete · Esc close'}
-        </text>
+            : '↑/↓ select · Enter/E edit · N new · D delete · Esc close'} />
       </box>
     </box>
   )

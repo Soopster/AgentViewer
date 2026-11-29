@@ -143,7 +143,7 @@ const GLYPH_ICONS: Readonly<Partial<Record<string, TuiIconName>>> = {
   '↑': 'ahead', '⇡': 'ahead', '↓': 'behind', '⇣': 'behind',
   '±': 'diff', '⧗': 'waiting', '⏳': 'waiting', '↻': 'updated', '⟳': 'updated',
   '☐': 'unchecked', '☑': 'checked', '■': 'stop', '▪': 'stop',
-  '?': 'question',
+  '?': 'question', '◉': 'running', '◐': 'waiting', '✕': 'error', '✖': 'error', '⑂': 'repository', '❯': 'prompt',
 }
 
 /** The icon set's form of a Standard glyph (`▼`, `✓`, `⚠`, `⎇` …); the glyph itself in Standard or when unknown. */
@@ -151,6 +151,12 @@ export function tuiGlyph(iconSet: ViewIconSet | undefined, glyph: string): strin
   if (!iconSet || iconSet === 'standard') return glyph
   const name = GLYPH_ICONS[glyph]
   return name ? NERD_FONT_ICONS[name] : glyph
+}
+
+/** A line's leading status glyph (after indentation) in the icon set, for rows built as plain text. */
+export function tuiLeadingGlyph(iconSet: ViewIconSet | undefined, line: string): string {
+  if (!iconSet || iconSet === 'standard') return line
+  return line.replace(/^(\s*)(\S)(?=\s)/u, (match, spaces: string, glyph: string) => GLYPH_ICONS[glyph] && glyph !== '?' ? spaces + tuiGlyph(iconSet, glyph) : match)
 }
 
 /** A tree row's fold marker. */

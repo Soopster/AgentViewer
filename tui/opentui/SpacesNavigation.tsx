@@ -185,8 +185,9 @@ export function WorkspaceLauncher({ theme, cwd, onOpenSession, onNewAgent, onTer
 /** Passed as the manager's `initialId` to open it straight on "New space" (the rail's `+`). */
 export const NEW_SPACE_ID = 'new-space'
 
-export function SpacesManager({ controller, theme, width, height, initialId: requestedId, closeId, onClose, onKeyHandlerReady, initialFolder, onBrowseFolder }: {
+export function SpacesManager({ controller, theme, width, height, initialId: requestedId, closeId, quickSwitch, onClose, onKeyHandlerReady, initialFolder, onBrowseFolder }: {
   controller: SpacesController; theme: TuiThemePalette; width: number; height: number; initialId?: string; closeId?: string; onClose: () => void
+  quickSwitch?: boolean
   onKeyHandlerReady: (handler: (key: Key) => boolean) => void
   /** The folder a browse came back with: "New space" opens filled in with it. */
   initialFolder?: string
@@ -197,10 +198,16 @@ export function SpacesManager({ controller, theme, width, height, initialId: req
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
   const startAdding = requestedId === NEW_SPACE_ID
   const initialId = startAdding ? undefined : requestedId
-  const rows = useMemo(() => state.spaces.flatMap(space => [{ id: space.id, label: space.name, space, workspace: null as Workspace | null }, ...space.workspaces.map(workspace => ({ id: workspace.id, label: `  ${workspace.name}`, space, workspace }))]), [state])
+  const [switchOnly, setSwitchOnly] = useState(Boolean(quickSwitch && state.spaces.length && !startAdding && !closeId))
+  const rows = useMemo(() => state.spaces.flatMap(space => {
+    const row = { id: space.id, label: space.name, space, workspace: null as Workspace | null }
+    return switchOnly ? [row] : [row, ...space.workspaces.map(workspace => ({ id: workspace.id, label: `  ${workspace.name}`, space, workspace }))]
+  }), [state.spaces, switchOnly])
+  const activeSpace = controller.activeSpace()
+  const initialRow = initialId ?? (switchOnly ? activeSpace?.id : controller.activeWorkspace()?.id)
   const [query, setQuery] = useState('')
-  const [heldId, setHeldId] = useState<string | null>(initialId ?? controller.activeWorkspace()?.id ?? null)
-  const [cursor, setCursor] = useState(() => Math.max(0, rows.findIndex(row => row.id === (initialId ?? controller.activeWorkspace()?.id))))
+  const [heldId, setHeldId] = useState<string | null>(initialRow ?? null)
+  const [cursor, setCursor] = useState(() => Math.max(0, rows.findIndex(row => row.id === initialRow)))
   const [edit, setEdit] = useState<{ kind: 'space' | 'rename'; id?: string; text: string } | null>(
     state.spaces.length && !startAdding ? null : { kind: 'space', text: initialFolder ?? controller.activeSpace()?.cwd ?? controller.launchCwd })
   const [confirm, setConfirm] = useState<{ id: string; lines: string[] } | null>(null)
@@ -209,6 +216,12 @@ export function SpacesManager({ controller, theme, width, height, initialId: req
   const heldIndex = heldId ? filtered.findIndex(row => row.id === heldId) : -1
   const index = heldIndex >= 0 ? heldIndex : Math.min(cursor, Math.max(0, filtered.length - 1))
   const selected = filtered[index]
+  const manageSpaces = useCallback(() => {
+    setSwitchOnly(false)
+    setQuery('')
+    setCursor(0)
+    setHeldId(controller.activeWorkspace()?.id ?? null)
+  }, [controller])
   const closeItem = (id: string) => {
     const workspaces = controller.workspacesFor(id)
     for (const workspace of workspaces) closeWorkspaceResources(workspace.id)
@@ -247,27 +260,38 @@ export function SpacesManager({ controller, theme, width, height, initialId: req
     if (key.name === 'down') { setHeldId(null); setCursor(Math.min(index + 1, filtered.length - 1)); return true }
     if (key.name === 'up') { setHeldId(null); setCursor(Math.max(0, index - 1)); return true }
     if (key.name === 'return' && selected) { controller.activate(selected.space.id, selected.workspace?.id); onClose(); return true }
+    if (switchOnly) {
+      if (key.ctrl && key.name === 'g') { manageSpaces(); return true }
+      return false
+    }
     if (key.ctrl && key.name === 'n') { if (selected) controller.addWorkspace(selected.space.id); onClose(); return true }
     if (key.ctrl && key.name === 'a') { setEdit({ kind: 'space', text: controller.activeSpace()?.cwd ?? controller.launchCwd }); return true }
     if (key.ctrl && key.name === 'r' && selected) { setEdit({ kind: 'rename', id: selected.id, text: selected.workspace?.name ?? selected.space.name }); return true }
     if (key.ctrl && key.name === 'x' && selected) { requestClose(selected.id); return true }
     if (key.ctrl && (key.name === 'left' || key.name === 'right') && selected) { setHeldId(selected.id); controller.move(selected.id, key.name === 'left' ? -1 : 1); return true }
     return false
-  }, [edit, confirm, selected, index, filtered.length, state, controller, onClose, onBrowseFolder])
+  }, [edit, confirm, selected, index, filtered.length, state, controller, onClose, onBrowseFolder, switchOnly, manageSpaces])
   useEffect(() => { onKeyHandlerReady(handle) }, [handle, onKeyHandlerReady])
-  const popWidth = Math.max(24, Math.min(width - 2, 90)); const popHeight = Math.max(10, Math.min(height - 2, 28))
+  const popWidth = Math.max(24, Math.min(width - 2, switchOnly ? 68 : 90))
+  const popHeight = Math.max(10, Math.min(height - 2, switchOnly ? rows.length + 8 : 28, 28))
   const pageSize = Math.max(1, popHeight - 8); const start = Math.floor(index / pageSize) * pageSize
   return <box id="spaces-manager" position="absolute" left={Math.max(0, Math.floor((width - popWidth) / 2))} top={Math.max(0, Math.floor((height - popHeight) / 2))} width={popWidth} height={popHeight} border borderStyle="rounded" borderColor={theme.cyan} backgroundColor={theme.surface} zIndex={MODAL_CONTENT_Z_INDEX} paddingX={1} flexDirection="column">
-    <text fg={theme.cyan}>{headingIcon ? `${headingIcon} ` : ''}{confirm ? 'Close workspace / space' : edit ? edit.kind === 'space' ? 'New space · project directory' : 'Rename' : 'Spaces and workspaces'}</text>
+    <text fg={theme.cyan}>{headingIcon ? `${headingIcon} ` : ''}{confirm ? 'Close workspace / space' : edit ? edit.kind === 'space' ? 'New space · project directory' : 'Rename' : switchOnly ? 'Switch Space' : 'Spaces and workspaces'}</text>
     {edit ? <input id="spaces-manager:edit" focused value={edit.text} onInput={text => setEdit({ ...edit, text })} /> : confirm ? <scrollbox flexGrow={1} scrollY>{confirm.lines.map((line, index) => <text key={index} fg={theme.amber} wrapMode="word">{line}</text>)}<text fg={theme.dim}>Agent sessions will continue running.</text></scrollbox> : <>
-      <input id="spaces-manager:search" focused value={query} onInput={text => { setQuery(text); setHeldId(null); setCursor(0) }} placeholder="Search spaces or workspaces…" />
-      <box flexGrow={1} flexDirection="column">{filtered.slice(start, start + pageSize).map((row, offset) => <box key={row.id} height={1} backgroundColor={start + offset === index ? theme.surface3 : theme.surface} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); controller.activate(row.space.id, row.workspace?.id); onClose() } }}><text fg={row.workspace ? theme.text : theme.cyan} wrapMode="none">{fit(`${row.label} · ${row.space.cwd}`, popWidth - 4)}</text></box>)}</box>
+      <input id="spaces-manager:search" focused value={query} onInput={text => { setQuery(text); setHeldId(null); setCursor(0) }} placeholder={switchOnly ? 'Search Spaces…' : 'Search spaces or workspaces…'} />
+      <box flexGrow={1} flexDirection="column">
+        {switchOnly && filtered.length === 0 ? <text fg={theme.dim}>No matching Spaces</text> : null}
+        {filtered.slice(start, start + pageSize).map((row, offset) => <box key={row.id} height={1} backgroundColor={start + offset === index ? theme.surface3 : theme.surface} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); controller.activate(row.space.id, row.workspace?.id); onClose() } }}><text fg={row.workspace ? theme.text : theme.cyan} wrapMode="none">{fit(`${switchOnly && row.id === activeSpace?.id ? '✓ ' : ''}${row.label} · ${row.space.cwd}`, popWidth - 4)}</text></box>)}
+      </box>
     </>}
     {error || controller.persistenceError || controller.recoveryWarning ? <text fg={theme.red} wrapMode="word">{error ?? controller.persistenceError ?? controller.recoveryWarning}</text> : null}
     {edit?.kind === 'space' && onBrowseFolder ? <box id="spaces-manager:browse" height={1} flexShrink={0} flexDirection="row"
       onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); onBrowseFolder(edit.text) } }}>
       <text fg={theme.cyan} wrapMode="none" selectable={false}>→ Browse folders…</text>
     </box> : null}
-    <text fg={theme.dim} wrapMode="word">{confirm ? 'Enter/y close · Escape/n cancel' : edit ? edit.kind === 'space' && onBrowseFolder ? 'Enter add · Tab browse folders · Escape cancel' : 'Enter save · Escape cancel' : SPACES_MANAGER_HINT}</text>
+    {switchOnly ? <box id="spaces-manager:manage" height={1} onMouseDown={event => {
+      if (event.button === 0) { event.stopPropagation(); manageSpaces() }
+    }}><text fg={theme.cyan}>Ctrl+G Manage Spaces</text></box> : null}
+    <text fg={theme.dim} wrapMode="word">{confirm ? 'Enter/y close · Escape/n cancel' : edit ? edit.kind === 'space' && onBrowseFolder ? 'Enter add · Tab browse folders · Escape cancel' : 'Enter save · Escape cancel' : switchOnly ? '↑↓ select · Enter switch · Esc close' : SPACES_MANAGER_HINT}</text>
   </box>
 }

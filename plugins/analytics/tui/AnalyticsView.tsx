@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import type { TuiSessionDetail } from '../../../lib/tui/service'
@@ -216,6 +216,7 @@ export function AnalyticsPopover({ detail, theme, width, height, onClose, onKeyH
             paddingX={1}
             marginRight={1}
             backgroundColor={pane === p ? theme.cyan : 'transparent'}
+            onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); setPane(p) }}
           >
             <text fg={pane === p ? theme.surface : theme.muted}>
               {`[${p}] ${PANE_TITLES[p]}`}
@@ -223,7 +224,7 @@ export function AnalyticsPopover({ detail, theme, width, height, onClose, onKeyH
           </box>
         ))}
         <box flexGrow={1} />
-        <text fg={theme.dim}>{'tab/0-6 switch · j/k scroll · esc close'}</text>
+        <KeyHints hint="tab/0-6 switch · j/k scroll · esc close" theme={theme} />
       </box>
 
       {/* Body */}

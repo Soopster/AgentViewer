@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, createScrollVelocityState, velocityScrollStep, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, createScrollVelocityState, velocityScrollStep, tuiIcons, useTuiIcons, type TuiIcons, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useReview } from '../../../lib/review/useReview'
 import { localReviewTransport } from '../../../lib/review/localTransport'
@@ -327,6 +327,7 @@ function buildDiffLines(
   comments: PullRequestComment[],
   collapsed: ReadonlySet<number>,
   commentWidth: number,
+  icons: TuiIcons = tuiIcons('standard'),
 ): { lines: DiffLine[]; fileStarts: number[]; maxLineNo: number } {
   const lines: DiffLine[] = []
   const fileStarts: number[] = []
@@ -357,11 +358,11 @@ function buildDiffLines(
     fileStarts.push(lines.length)
     const letter = STATUS_LETTER[file.status] ?? 'M'
     const isCollapsed = collapsed.has(fileIndex)
-    const chevron = isCollapsed ? '▸' : '▾'
+    const chevron = icons.nerd ? icons.tree(!isCollapsed) : isCollapsed ? '▸' : '▾'
     const commentCount = comments.filter((comment) => comment.path === file.filename).length
     lines.push({
       kind: 'file', fileIndex,
-      text: `${chevron} ${letter} ${file.filename}${file.previousFilename ? ` (was ${file.previousFilename})` : ''}  +${file.additions} -${file.deletions}${commentCount ? `  ● ${commentCount}` : ''}`,
+      text: `${chevron} ${icons.status(letter)} ${icons.file(file.filename)}${file.filename}${file.previousFilename ? ` (was ${file.previousFilename})` : ''}  +${file.additions} -${file.deletions}${commentCount ? `  ${icons.nerd ? icons.icon('session', '●') : '●'} ${commentCount}` : ''}`,
     })
     if (isCollapsed) return
     const fileComments = comments.filter((comment) => comment.path === file.filename)
@@ -507,6 +508,7 @@ export function PullRequestPopover({
   onAskAgent,
   onSendDiffNoteToComposer,
 }: Props) {
+  const icons = useTuiIcons()
   const repoCwd = cwd || process.cwd()
   const [workspace, setWorkspace] = useState<PullRequestWorkspace | null>(null)
   const [loading, setLoading] = useState(true)
@@ -634,8 +636,8 @@ export function PullRequestPopover({
   const gutterDigits = 4
 
   const { lines, maxLineNo } = useMemo(
-    () => buildDiffLines(pr?.files ?? [], pr?.comments ?? [], collapsed, rightW - gutterDigits * 2 - 8),
-    [collapsed, pr, rightW],
+    () => buildDiffLines(pr?.files ?? [], pr?.comments ?? [], collapsed, rightW - gutterDigits * 2 - 8, icons),
+    [collapsed, pr, rightW, icons],
   )
   const effectiveDiffLayout = diffMode === 'plain' ? 'stack' : diffLayout
   const reviewRows = useMemo(
@@ -1158,7 +1160,7 @@ export function PullRequestPopover({
       const file = pr?.files[line.fileIndex]
       return (
         <box key={sticky ? 'sticky' : index} width={rightW} flexDirection="row" backgroundColor={sticky || selected ? theme.surface3 : theme.diffMetaBg} {...selectionHandlers}>
-          <text fg={isCursor ? theme.cyan : theme.dim} wrapMode="none">{isCursor ? '▶' : '>'}</text>
+          <text fg={isCursor ? theme.cyan : theme.dim} wrapMode="none">{isCursor ? icons.g('▶') : '>'}</text>
           <text fg={file ? statusColor(theme, file.status) : theme.cyan} attributes={TextAttributes.BOLD} wrapMode="none">
             {` ${fitText(line.text, rightW - 3)}`}
           </text>
@@ -1169,7 +1171,7 @@ export function PullRequestPopover({
       return (
         <box key={index} width={rightW} flexDirection="row" backgroundColor={selectionBg ?? (isCursor ? theme.surface3 : lineBg(line))} {...selectionHandlers}>
           <text fg={isCursor ? theme.cyan : lineFg(line)} wrapMode="none">
-            {fitText(`${isCursor ? '▶' : ' '}${line.kind === 'hunk' ? '@' : ' '} ${line.text}`, rightW - 1)}
+            {fitText(`${isCursor ? icons.g('▶') : ' '}${line.kind === 'hunk' ? '@' : ' '} ${line.text}`, rightW - 1)}
           </text>
         </box>
       )
@@ -1190,7 +1192,7 @@ export function PullRequestPopover({
       return (
         <box key={index} width={rightW} flexDirection="row" backgroundColor={selectionBg ?? (isCursor ? theme.surface3 : theme.surface2)} {...selectionHandlers}>
           <text fg={line.commentPart === 'body' ? theme.text : theme.violet} wrapMode="none">
-            {isCursor ? `▶${framed.slice(1)}` : framed}
+            {isCursor ? `${icons.g('▶')}${framed.slice(1)}` : framed}
           </text>
         </box>
       )
@@ -1205,7 +1207,7 @@ export function PullRequestPopover({
             {`${line.oldNo != null ? String(line.oldNo).padStart(lineNoWidth) : ' '.repeat(lineNoWidth)} ${line.newNo != null ? String(line.newNo).padStart(lineNoWidth) : ' '.repeat(lineNoWidth)}`}
           </text>
         ) : null}
-        <text fg={isCursor ? theme.cyan : fg} wrapMode="none">{`${isCursor ? '▶' : ' '}${sign} `}</text>
+        <text fg={isCursor ? theme.cyan : fg} wrapMode="none">{`${isCursor ? icons.g('▶') : ' '}${sign} `}</text>
         <DiffCodeText text={line.text || ' '} spans={spans ?? undefined} columns={diffTextWidth} tabWidth={diffTabWidth} wrap={wrapDiffLines} offset={horizontalOffset} fg={fg} />
       </box>
     )
@@ -1258,7 +1260,7 @@ export function PullRequestPopover({
         onMouseOver={(event) => beginRowSelection(event, index, true)}
       >
         {renderSplitSide(row.left, 'left', splitHalfW, splitTextW)}
-        <text fg={isCursor ? theme.cyan : theme.border} wrapMode="none">{isCursor ? '▶' : '│'}</text>
+        <text fg={isCursor ? theme.cyan : theme.border} wrapMode="none">{isCursor ? icons.g('▶') : '│'}</text>
         {renderSplitSide(row.right, 'right', splitRightW, splitRightTextW)}
       </box>
     )
@@ -1451,7 +1453,7 @@ export function PullRequestPopover({
                       }}>
                         <text fg={theme.cyan} wrapMode="none">{isCursor ? '▎' : ' '}</text>
                         <text fg={isCursor ? theme.text : theme.muted} wrapMode="none">
-                          {fitText(`${indent}${row.expanded ? '▼' : '▶'} ${row.label}`, leftW - 5)}
+                          {fitText(`${indent}${icons.tree(row.expanded)} ${icons.file(row.label, 'dir', row.expanded)}${row.label}`, leftW - 5)}
                         </text>
                       </box>
                     )
@@ -1697,7 +1699,7 @@ export function PullRequestPopover({
             onSubmit={() => { void submitComposer() }}
           />
           <box height={1} flexShrink={0}>
-            <text fg={theme.dim} wrapMode="none">Enter submit  Shift+Enter newline  Esc cancel</text>
+            <KeyHints hint={'Enter submit  Shift+Enter newline  Esc cancel'} theme={theme} fg={theme.dim} />
           </box>
         </box>
       ) : null}

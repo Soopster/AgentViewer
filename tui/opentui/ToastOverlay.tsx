@@ -2,7 +2,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getLoadingProviders, getServerLoadingProviders, providerLoadingLabel, subscribeLoadingProviders } from '../../lib/providerLoading'
 import type { TuiThemePalette } from '../theme'
-import { getToasts, subscribeToasts, type Toast, type ToastKind } from './toastStore'
+import { dismissToast, getToasts, subscribeToasts, type Toast, type ToastKind } from './toastStore'
 
 // Read the module-level toast store. getToasts returns the same array reference
 // when nothing changed, so this only re-renders on real updates.
@@ -104,6 +104,8 @@ export function ToastOverlay({
             borderColor={accent}
             backgroundColor={theme.surface2}
             paddingX={1}
+            // A click dismisses it (a loading toast is the provider's own and stays).
+            onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0 || toastItem.id < 0) return; event.stopPropagation?.(); dismissToast(toastItem.id) }}
           >
             <text fg={accent} wrapMode="char">
               {`${toastItem.id < 0 ? ['◐', '◓', '◑', '◒'][frame] : ICON[toastItem.kind]} ${toastItem.message}`}

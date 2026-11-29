@@ -6,6 +6,8 @@
 // component owns every key, which is what lets it take text (comments, titles)
 // itself — see githubCompose.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
+import { ClickableTabs, KeyHints, KeyPrompt, rowMouse, wheelKeys } from '../../../tui/opentui/shell/sdk'
 import { fitText, openExternalUrl, popoverFrameCells, popoverRootProps, type TuiPluginKeyEvent, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import * as gh from '../../../lib/tui/github'
 import type {
@@ -44,6 +46,7 @@ type Compose = { title: string; value: string; submit: (text: string) => void }
 type Pick = { title: string; options: Array<{ label: string; value: string }>; index: number; onPick: (value: string) => void }
 
 export function GitHubPopover({ theme, width, height, cwd, docked = false, onClose, onNotice, onAskAgent, onKeyHandlerReady }: Props) {
+  const icons = useTuiIcons()
   const [tab, setTab] = useState<GithubTab>('overview')
   const [overview, setOverview] = useState<GithubRepoOverview | null>(null)
   const [inbox, setInbox] = useState<GithubInbox | null>(null)
@@ -338,10 +341,10 @@ export function GitHubPopover({ theme, width, height, cwd, docked = false, onClo
       titleAlignment="left"
       paddingX={1}
     >
-      <text wrapMode="none">
-        {GITHUB_TABS.map((entry, index) => <span key={entry.id} fg={entry.id === tab ? theme.cyan : theme.muted}>{`${index + 1} ${entry.label}  `}</span>)}
-        <span fg={theme.dim}>{`${filterNote}${loading ? ' …' : ''}`}</span>
-      </text>
+      <box flexDirection="row" height={1}>
+        <ClickableTabs tabs={GITHUB_TABS} active={GITHUB_TABS.findIndex(entry => entry.id === tab)} theme={theme} onSelect={index => setTab(GITHUB_TABS[index].id)} />
+        <text fg={theme.dim} wrapMode="none">{`${filterNote}${loading ? ' …' : ''}`}</text>
+      </box>
       <text fg={theme.dim} wrapMode="none">{'─'.repeat(innerW)}</text>
       {compose ? (
         <box flexDirection="column" height={bodyRows}>
@@ -351,29 +354,29 @@ export function GitHubPopover({ theme, width, height, cwd, docked = false, onClo
       ) : pick ? (
         <box flexDirection="column" height={bodyRows}>
           <text fg={theme.cyan} wrapMode="none">{fitText(pick.title, innerW)}</text>
-          {pick.options.slice(0, bodyRows - 1).map((option, index) => <text key={option.value} fg={index === pick.index ? theme.cyan : theme.text} wrapMode="none">{fitText(`${index === pick.index ? '▸' : ' '} ${option.label}`, innerW)}</text>)}
+          {pick.options.slice(0, bodyRows - 1).map((option, index) => <text key={option.value} {...rowMouse({ index, selected: true, select: () => {}, activate: () => { setPick(null); pick.onPick(option.value) } })} fg={index === pick.index ? theme.cyan : theme.text} wrapMode="none">{fitText(`${index === pick.index ? icons.g('▸') : ' '} ${option.label}`, innerW)}</text>)}
         </box>
       ) : (
         <box flexDirection="row" height={bodyRows}>
           {showList ? (
-            <box flexDirection="column" width={listW}>
+            <box flexDirection="column" width={listW} {...wheelKeys(handleKey as never)}>
               {empty ? <text fg={error ? theme.red : theme.dim} wrapMode="none">{fitText(empty, listW)}</text> : visible.map((row, index) => {
                 const isSel = start + index === Math.min(cursor, rows.length - 1)
-                return <text key={row.key} fg={isSel ? theme.cyan : toneColor(row.tone)} wrapMode="none">{fitText(`${isSel ? '▸' : ' '} ${row.label}`, listW)}</text>
+                return <text key={row.key} {...rowMouse({ index: start + index, selected: isSel, select: setCursor, activate: () => handleKey({ name: 'return', sequence: '\r', ctrl: false, shift: false }) })} fg={isSel ? theme.cyan : toneColor(row.tone)} wrapMode="none">{fitText(`${isSel ? icons.g('▸') : ' '} ${row.label}`, listW)}</text>
               })}
             </box>
           ) : null}
           {showDetail ? (
-            <box flexDirection="column" width={detailW} paddingLeft={split && tab !== 'overview' ? 1 : 0}>
+            <box flexDirection="column" width={detailW} onMouseScroll={(event: { scroll?: { direction?: string } }) => setDetailScroll(value => Math.max(0, value + (event.scroll?.direction === 'up' ? -3 : 3)))} paddingLeft={split && tab !== 'overview' ? 1 : 0}>
               {detailLines.length === 0
                 ? <text fg={error && tab === 'overview' ? theme.red : theme.dim} wrapMode="none">{fitText(tab === 'overview' ? (error ?? (loading ? 'Loading…' : '')) : selected ? selected.meta : '', detailW)}</text>
-                : detailLines.slice(detailScroll, detailScroll + bodyRows).map((line, index) => <text key={index} fg={theme.text} wrapMode="none">{fitText(line, detailW)}</text>)}
+                : detailLines.slice(detailScroll, detailScroll + bodyRows).map((line, index) => <text key={index} fg={theme.text} wrapMode="none">{fitText(icons.lead(line), detailW)}</text>)}
             </box>
           ) : null}
         </box>
       )}
       <box flexGrow={1} />
-      <text fg={pending ? theme.amber : theme.dim} wrapMode="none">{fitText(hint, innerW)}</text>
+      {pending ? <KeyPrompt prompt={pending.prompt} theme={theme} width={innerW} onKey={handleKey as never} /> : <KeyHints hint={hint} theme={theme} width={innerW} onKey={handleKey as never} />}
     </box>
   )
 }

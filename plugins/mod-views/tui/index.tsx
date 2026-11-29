@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { modViewActionables } from '../../../lib/plugins/modViews'
 import { useModView } from '../../../lib/plugins/useModView'
-import { fitText, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
+import { fitText, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps, KeyHints } from '../../../tui/opentui/shell/sdk'
 
 class ComponentBoundary extends React.Component<{ pluginId?: string; name: string; color: string; children: React.ReactNode }, { failed: Error | null }> {
   state = { failed: null as Error | null }
@@ -167,7 +167,7 @@ function ModViewPanel({ theme, accent, width, height, placement, registerKeys, s
         </box>
       </scrollbox>
       <box paddingX={1} backgroundColor={theme.surface2}>
-        <text fg={notice?.kind === 'error' ? theme.red : theme.dim} wrapMode="none">{fitText(notice?.text ?? (view.busy ? 'running…' : fixedKey ? 'j/k select · ⏎ run · r refresh · esc' : '←→ view · j/k select · ⏎ run · r refresh · esc'), innerW)}</text>
+        <KeyHints hint={notice?.text ?? (view.busy ? 'running…' : fixedKey ? 'j/k select · ⏎ run · r refresh · esc' : '←→ view · j/k select · ⏎ run · r refresh · esc')} theme={theme} fg={notice?.kind === 'error' ? theme.red : theme.dim} width={innerW} />
       </box>
     </box>
   )

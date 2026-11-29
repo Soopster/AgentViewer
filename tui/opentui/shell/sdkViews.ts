@@ -9,6 +9,7 @@ export { registerTabPaintOccluder, type TabPaintOccluder } from '../SessionTabCo
 export { WindowButton } from '../WindowButton'
 export { iconSetSegmentCaps, tuiIcon } from '../icons'
 export { tabSegmentCaps } from '../tabStrip'
+export { ScrollbarThumb, scrollMarkerGlyph, type ScrollMarkerKind } from '../app/ScrollMarkers'
 export { mixHexColor } from '../app/transcriptStyle'
 export { TranscriptCard, type TranscriptCardProps } from '../app/TranscriptCard'
 export { tabStripColor as railFillColor } from '../app/derived/tabs'

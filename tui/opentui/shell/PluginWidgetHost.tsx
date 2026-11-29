@@ -40,20 +40,23 @@ export function TopBarWidgetHost({ widgets, ...props }: Omit<TuiPluginWidgetProp
   </box>
 }
 
-export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, width, height, zIndex, runCommand }: {
+export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, width, height, zIndex, runCommand, reserveRows = false, onRowsChange }: {
   slot: PluginWidgetSlot
   theme: TuiThemePalette
   width: number
   height: number
   zIndex: number
   runCommand?: (id: string) => void
+  /** Centered widgets can sit in a dedicated row when there is navigation below them. */
+  reserveRows?: boolean
+  onRowsChange?: (rows: number) => void
 }) {
   const app = useSyncExternalStore(modAppStore.subscribe, modAppStore.getSnapshot, modAppStore.getSnapshot)
   const repository = app.cwd ? { cwd: app.cwd, sessionId: null } : undefined
   const widgets = usePluginWidgets('tui', tuiPluginWidgets, slot)
   // Mods' widgets are content from their server module; the shell draws them.
   const local = useLocalPluginWidgets(slot !== 'top-bar', slot === 'top-bar' ? undefined : slot)
-  if (widgets.length === 0 && local.length === 0) return null
+  if (widgets.length === 0 && local.length === 0 && !onRowsChange) return null
   const slotWidth = Math.max(1, Math.min(width - 4, slot === 'top-center' ? 56 : CORNER_WIDGET_MAX_WIDTH))
   const localCards = local.map(entry => {
     const tone = entry.tone === 'error' ? theme.red : entry.tone === 'warning' ? theme.amber : entry.tone === 'success' ? theme.green : theme.cyan
@@ -67,7 +70,11 @@ export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, wi
     {localCards.length ? <box id="plugin-widget-slot:viewport-local" position="absolute" top={1} left={Math.max(0, width - slotWidth - 2)} width={slotWidth} zIndex={zIndex} flexDirection="column">{localCards}</box> : null}
   </>
   return (
-    <box id={`plugin-widget-slot:${slot}`} position="absolute" top={slot === 'top-center' ? 0 : 1} left={slot === 'top-center' ? Math.max(0, Math.floor((width - slotWidth) / 2)) : Math.max(0, width - slotWidth - 2)} width={slotWidth} zIndex={zIndex} flexDirection="column" alignItems={slot === 'top-center' ? 'center' : undefined}>
+    <box id={`plugin-widget-slot:${slot}`} position={reserveRows ? 'relative' : 'absolute'}
+      top={slot === 'top-center' ? 0 : 1} left={slot === 'top-center' ? Math.max(0, Math.floor((width - slotWidth) / 2)) : Math.max(0, width - slotWidth - 2)}
+      width={slotWidth} zIndex={zIndex} flexShrink={0} flexDirection="column" alignItems={slot === 'top-center' ? 'center' : undefined}
+      maxHeight={reserveRows ? Math.max(1, height - 9) : undefined} overflow={reserveRows ? 'hidden' : 'visible'}
+      onSizeChange={onRowsChange && function () { onRowsChange(this.height) }}>
       {widgets.map(({ pluginId, id, view: Widget }) => (
         <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
           <Widget services={{ notifications: tuiNotifications.service, 'plan-review': tuiPlanReview, proof: tuiProof, schedules: tuiSchedules, 'focus-mode': tuiFocus, repository }} runCommand={runCommand} slot={slot} theme={theme} width={slotWidth} height={height} />

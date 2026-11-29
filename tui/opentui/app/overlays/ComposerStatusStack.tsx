@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { dispatchRootKey, keyFromLabel, KeyHints } from '../../mouseKeys'
 import type { AgentProvider } from '../../../../lib/types'
 import type { TuiThemePalette } from '../../../theme'
 import { type TuiSessionDetail } from '../../../../lib/tui/service'
@@ -119,9 +120,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
       {!visibleComposerSending && reattachedRunning && !visibleAwaitingPersistedTurn && !embeddedComposer ? (
         <box backgroundColor={theme.surface2} paddingX={1} paddingTop={1} flexDirection="row">
           <text fg={theme.cyan} wrapMode="none">{'▌ '}</text>
-          <text fg={theme.muted} wrapMode="none">
-            {fitText('● Turn running · reattached — output syncs as it persists · ⌃C interrupt', Math.max(width - 6, 16))}
-          </text>
+          <KeyHints hint="● Turn running · reattached — output syncs as it persists · ⌃C interrupt" theme={theme} fg={theme.muted} keyFg={theme.text} width={Math.max(width - 6, 16)} />
         </box>
       ) : null}
 
@@ -172,7 +171,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
 
       {livePromptSuggestion && composerSendState !== 'sending' ? (
         <box backgroundColor={theme.surface} paddingX={1} paddingTop={1}>
-          <text fg={theme.cyan} wrapMode="none">
+          <text fg={theme.cyan} wrapMode="none" onMouseDown={(event: { button: number }) => { if (event.button === 0) dispatchRootKey(keyFromLabel('tab')!) }}>
             {fitText(`Tab → ${livePromptSuggestion}`, Math.max(width - 4, 20))}
           </text>
         </box>

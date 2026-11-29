@@ -72,7 +72,7 @@ function OmniBar({ services }: WebPluginWidgetProps) {
         const tone = segment.action === 'attention' && overview.snapshot.attentionCount ? 'var(--amber, #d29922)' : segment.action === 'commands' ? 'var(--cyan, #39c5cf)' : context ? 'var(--text)' : 'var(--text-2)'
         return (
           <button key={segment.action} type="button" data-omni-segment={segment.action} disabled={segment.disabled}
-            aria-label={segment.action === 'back' ? 'Back to the previous session' : segment.action === 'forward' ? 'Forward to the next session' : segment.action === 'spaces' ? 'Open Spaces and workspaces' : undefined} onClick={() => runOmniAction(overview, segment.action)}
+            aria-label={segment.action === 'back' ? 'Back to the previous session' : segment.action === 'forward' ? 'Forward to the next session' : segment.action === 'spaces' ? 'Switch Space' : undefined} onClick={() => runOmniAction(overview, segment.action)}
             title={segment.action === 'spaces' ? [overview.snapshot.spaces?.name, overview.snapshot.spaces?.workspace].filter(Boolean).join(' / ') || 'Spaces and workspaces' : context ? segment.text : undefined}
             className="av-hover-control"
             style={{ flex: context ? '1 1 0' : '0 0 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left', border: 'none', background: 'transparent', color: tone, padding: '3px 8px', borderRadius: 4, opacity: segment.disabled ? 0.4 : 1, fontSize: 12 }}>

@@ -8,6 +8,7 @@ import { ATTACHED_DAEMON_HOST } from '../timing'
 import { type InlineTextSegment } from '../inlineText'
 import { footerDockStatsReserve } from '../contextMeter'
 import { pluginFooterHints } from '../../../../lib/plugins/footerHints'
+import { parseKeyHints } from '../../mouseKeys'
 
 export type FooterSegmentsContext = {
   composerActive: boolean
@@ -64,23 +65,23 @@ export function runFooterSegments(ctx: FooterSegmentsContext) {
   const segs: InlineTextSegment[] = []
   // A pending prefix takes over the bar: the chord is modal, so the only keys
   // that matter right now are its own.
-  if (commandChordPending) {
-    return [
-      { text: COMMAND_CHORD_MAP.prefix, fg: theme.amber },
-      { text: `  ${chordHintText(COMMAND_CHORD_MAP)}`, fg: theme.muted },
-    ]
-  }
-  if (splitChordPending) {
-    return [
-      { text: SPLIT_CHORD_MAP.prefix, fg: theme.amber },
-      { text: `  ${chordHintText(SPLIT_CHORD_MAP)}`, fg: theme.muted },
-    ]
-  }
+  // Each entry of a pending chord's hint presses its key, so the chord can be finished with a click.
+  const chordSegments = (prefix: string, hint: string): InlineTextSegment[] => [
+    { text: prefix, fg: theme.amber },
+    { text: '  ', fg: theme.muted },
+    ...parseKeyHints(hint).flatMap((segment, index) => [
+      ...(index ? [{ text: '  ', fg: theme.muted }] : []),
+      ...segment.map((piece, pieceIndex) => ({ text: piece.text, fg: pieceIndex === 0 && piece.key ? theme.text : theme.muted, press: piece.key ?? undefined })),
+    ]),
+  ]
+  if (commandChordPending) return chordSegments(COMMAND_CHORD_MAP.prefix, chordHintText(COMMAND_CHORD_MAP))
+  if (splitChordPending) return chordSegments(SPLIT_CHORD_MAP.prefix, chordHintText(SPLIT_CHORD_MAP))
   // Attention badge leads the bar whenever an agent is blocked on a human —
   // it must be visible regardless of which pane or mode has focus.
   if (attentionNeedsInputCount > 0) {
-    segs.push({ text: `⚠ ${attentionNeedsInputCount}`, fg: theme.amber })
-    segs.push({ text: ' ! inbox · ⌃N next', fg: theme.muted })
+    segs.push({ text: `⚠ ${attentionNeedsInputCount}`, fg: theme.amber, press: '!' })
+    segs.push({ text: ' ! inbox', fg: theme.muted, press: '!' })
+    segs.push({ text: ' · ⌃N next', fg: theme.muted, press: '⌃N' })
   }
   // Only include complete hints. A clipped key legend is both noisy and
   // misleading; the command palette retains the full shortcut registry.
@@ -106,8 +107,9 @@ export function runFooterSegments(ctx: FooterSegmentsContext) {
     if (separator) segs.push({ text: separator, fg: theme.dim })
     group.forEach((binding, bi) => {
       if (bi > 0) segs.push({ text: '  ', fg: theme.dim })
-      segs.push({ text: binding[0], fg: theme.text })
-      segs.push({ text: ` ${binding[1]}`, fg: theme.muted })
+      const press = binding[0].length > 1 && binding[0].includes('/') ? binding[0].split('/')[0] : binding[0]
+      segs.push({ text: binding[0], fg: theme.text, press })
+      segs.push({ text: ` ${binding[1]}`, fg: theme.muted, press })
     })
     remaining -= text.length + separator.length
   })

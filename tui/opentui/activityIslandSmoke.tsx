@@ -31,11 +31,14 @@ const messages: ThreadedMessage[] = [{ role: 'system', uuid: 'bg-start', provide
 function Fixture() {
   const [expanded, setExpanded] = useState(false)
   const [width, setWidth] = useState(100)
+  const [headerRows, setHeaderRows] = useState(0)
   show = setExpanded; resize = setWidth
   usePublishObservedTranscript('tui', target, messages, { messages: [] })
-  return <box width={width} height={30}>
+  return <box width={width} height={30} flexDirection="column">
     <box position="absolute" top={5}><text>READER CONTENT</text></box>
-    <PluginWidgetHost slot="top-center" theme={DARK_THEME} width={width} height={30} zIndex={48} runCommand={() => setExpanded(value => !value)} />
+    <PluginWidgetHost slot="top-center" theme={DARK_THEME} width={width} height={30} zIndex={48} reserveRows onRowsChange={setHeaderRows}
+      runCommand={() => setExpanded(value => !value)} />
+    <text height={1} flexShrink={0}>Omni navigation · {headerRows} reserved</text>
     <PluginWidgetHost slot="corner" theme={DARK_THEME} width={width} height={30} zIndex={48} />
     <PluginWidgetHost slot="viewport" theme={DARK_THEME} width={width} height={30} zIndex={80} />
     {expanded ? <PluginSurfaceHost surfaceId="activity-island" placement="overlay" theme={DARK_THEME} width={width} height={30} focused
@@ -54,6 +57,9 @@ const waitFor = async (label: string, condition: () => boolean) => {
 const press = async (name: string) => { await act(async () => { keys?.({ name, sequence: name, ctrl: false, shift: false }) }); await settle() }
 try {
   await waitFor('background task computed in the real worker', () => screen().includes('Worker build'))
+  const compact = () => setup.renderer.root.findDescendantById('activity-island-compact')
+  assert.equal(compact()?.height, 1, 'compact activity uses a single terminal row')
+  await waitFor('separate header rows', () => screen().split('\n')[1]?.includes('Omni navigation · 1 reserved') === true)
   assert(screen().includes('READER CONTENT'), 'compact widget preserves surrounding content')
   await act(async () => { toast.info('SHARED NOTIFICATION', { durationMs: 0 }) })
   await waitFor('island and toast both display a shared notification', () => tuiActivityFeed.getSnapshot().some(item => item.title === 'SHARED NOTIFICATION') && screen().includes('SHARED NOTIFICATION'))
@@ -62,8 +68,10 @@ try {
   await settle()
   assert(!screen().includes('SHARED NOTIFICATION'), 'disabling toasts removes its presentation while the island keeps its queued notice')
   assert(tuiNotifications.getSnapshot().some(item => item.title === 'SHARED NOTIFICATION'), 'disabling toasts does not clear shared notifications')
-  await act(async () => { show(true) })
+  await act(async () => { await setup.mockMouse.click(compact()!.x + 2, compact()!.y) })
   await waitFor('expanded island', () => screen().includes('SHARED NOTIFICATION') && screen().includes('Activity'))
+  assert(!compact(), 'the expanded panel takes over from the capsule')
+  assert(screen().includes('Omni navigation · 1 reserved'), 'opening the panel does not collapse the header')
   await act(async () => { tuiNotifications.service.show('error', 'Needs review', { target }) })
   await waitFor('error visible', () => screen().includes('Needs review'))
   // Stable order: worker, notification, then the newly arrived error.
@@ -99,6 +107,7 @@ try {
   await press('s')
   assert.deepEqual(controlled, [], 'one press only arms')
   await waitFor('armed', () => screen().includes('s again: Stop turn'))
+  assert(!screen().includes('needs-input · Needs input'), 'status is human-readable and is not repeated')
   await press('escape')
   await waitFor('escape disarms without closing', () => screen().includes('s Stop turn') && !screen().includes('again'))
   await press('s'); await press('s')
@@ -112,7 +121,7 @@ try {
   await settle()
   assert(screen().includes('READER CONTENT'), 'narrow geometry preserves the reader')
   await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'dynamic-island', false)); resize(100) })
-  await settle()
+  await waitFor('empty header collapses', () => screen().split('\n')[0]?.includes('Omni navigation · 0 reserved') === true)
   let token = ''
   await act(async () => { token = beginPiActivity('island-smoke', 'Pi startup fixture') })
   await waitFor('Pi falls back when island is disabled', () => screen().includes('Pi activity') && screen().includes('Pi startup fixture'))

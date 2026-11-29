@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import type { BoxRenderable } from '@opentui/core'
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiPluginKeyEvent, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import { formatSessionTitle } from '../../../tui/format'
@@ -30,6 +31,7 @@ type Props = {
 }
 
 export function TabManagerPopover({ theme, width, height, tabs, onSelect, onClose, onDetach, onKeyHandlerReady, docked = false }: Props) {
+  const icons = useTuiIcons()
   const [cursorKey, setCursorKey] = useState<string | null>(tabs.selectedKey)
   const keys = tabs.sessions.map((session) => sessionIdentityKey(session))
   const at = Math.max(cursorKey ? keys.indexOf(cursorKey) : 0, 0)
@@ -123,7 +125,7 @@ export function TabManagerPopover({ theme, width, height, tabs, onSelect, onClos
                 if (held && !held.dragged && held.key === key) onSelect(session)
               }}>
               <text flexGrow={1} flexShrink={1} fg={selected ? theme.text : theme.muted} wrapMode="none" selectable={false}>
-                {clip(`${selected ? '▎' : ' '} ${pinned ? '◆' : ' '} ${key === tabs.selectedKey ? '● ' : '  '}${formatSessionTitle(session)}`, innerW - 8)}
+                {clip(`${selected ? '▎' : ' '} ${pinned ? icons.g('◆') : ' '} ${key === tabs.selectedKey ? `${icons.g('●')} ` : '  '}${formatSessionTitle(session)}`, innerW - 8)}
               </text>
               {/* Row actions appear on the row under the cursor, as Chrome's tab search shows × on hover. */}
               {selected ? button(pinned ? ' unpin ' : ' pin ', theme.cyan, () => tabs.togglePin(session)) : null}

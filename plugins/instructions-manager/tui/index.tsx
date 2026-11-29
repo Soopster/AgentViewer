@@ -2,7 +2,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import type { BoxRenderable, ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
-import { popoverRootProps, PopoverDetachButton, fitText, ShortcutHelp, type ShortcutHelpGroup, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
+import { popoverRootProps, PopoverDetachButton, fitText, ShortcutHelp, type ShortcutHelpGroup, type TuiPluginView, type TuiPluginViewProps, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { useInstructionsView, type InstructionsTab, type InstructionsViewState } from '../useInstructionsView'
 const InstructionMarkdown = lazy(() => import('./InstructionMarkdown').then(value => ({ default: value.InstructionMarkdown })))
 const TABS: InstructionsTab[] = ['read', 'edit', 'copy', 'preview', 'history']
@@ -91,7 +91,7 @@ function InstructionsManager(props: TuiPluginViewProps) {
         {state.tab === 'preview' && state.preview ? <box flexShrink={0} flexDirection="column">{state.preview.status === 'replace' ? <box onMouseDown={() => { if (canAct) state.setReplace(!state.replace) }}><text fg={theme.amber}>{`[${state.replace ? 'x' : ' '}] Replace existing instructions with backup · Space`}</text></box> : null}<box onMouseDown={() => { if (canAct && (state.preview?.status !== 'replace' || state.replace)) void state.apply() }}><text fg={state.busy || (state.preview.status === 'replace' && !state.replace) ? theme.dim : theme.green}>Apply reviewed change · a</text></box></box> : <box flexShrink={0} flexDirection="row" gap={2}><box onMouseDown={startEdit}><text fg={theme.cyan}>Edit · e</text></box><box onMouseDown={() => { if (canAct) void state.prepare(state.tab === 'copy') }}><text fg={theme.cyan}>Preview · p</text></box><box onMouseDown={() => { if (canAct) setEditing('path') }}><text fg={theme.cyan}>New rule · n</text></box></box>}
       </box> : null}
     </box>}
-    <text fg={theme.dim} flexShrink={0}>Tab panes · ←/→ tabs · j/k navigate · ? help · Esc back</text>
+    <KeyHints hint={'Tab panes · ←/→ tabs · j/k navigate · ? help · Esc back'} theme={theme} fg={theme.dim} />
     {help ? <ShortcutHelp title="Instructions Manager" groups={HELP} theme={theme} width={w} height={h} scrollRef={helpScroll} onClose={() => setHelp(false)} /> : null}
   </box>
 }
