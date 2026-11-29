@@ -31,6 +31,13 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'chestertons-fence', title: "Chesterton's Fence: agents are told why code exists before removing it", added: '2026-11-29', area: 'Agents',
+    summary: "When an agent is about to remove lines another session wrote in the last two weeks, its edit is held once and it is shown who wrote them and the prompt behind them, across every provider. A revert that lands anyway raises an attention note.",
+    tui: ['Nothing to open: it runs on every edit an agent asks approval for. Reverts appear in the attention inbox (!).'],
+    web: ['The same: reverts appear as attention notes on the session.'],
+    notes: ['It reads the provenance index, so only sessions Agent Viewer has indexed are defended.', 'In accept-edits or bypass modes no approval is asked, so the agent is not warned first; the revert is still reported.', "Turn it off in the plugin manager (Chesterton's Fence)."],
+  },
+  {
     id: 'mouse-everywhere', title: 'Every key hint and numbered tab is clickable', added: '2026-11-29', area: 'Workspace',
     summary: 'The terminal app can be driven with the mouse alone. A key named in a hint line, status bar or popover footer is a button that presses that key; numbered tabs, list rows, menus and the composer\'s / and @ lists take clicks and the wheel.',
     tui: ['Click a key in any footer ("r refresh", "esc close"), the status bar (⌃K commands, ? help) or a pending ⌃K/⌃B hint.', 'Click a row to select it and click it again to open it; the wheel moves through lists.', 'Click a / command, @ file, history or stash entry to insert it; click an option on an approval or question card to choose it.'],

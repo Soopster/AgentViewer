@@ -148,6 +148,7 @@
     "github:smoke": "bun run ./scripts/githubSmoke.ts && bun run ./scripts/githubTranscriptSmoke.ts",
     "skillpicker:smoke": "bun run ./scripts/skillPickerSmoke.ts",
     "chiefofstaff:smoke": "bun run ./scripts/chiefOfStaffSmoke.ts",
+    "fence:smoke": "bun run ./scripts/chestertonsFenceSmoke.ts",
     "schedules:smoke": "bun run ./scripts/scheduleCronSmoke.ts && bun run ./scripts/scheduleEngineSmoke.ts && bun run ./scripts/scheduleDeclaredSmoke.ts && bun run ./scripts/scheduleSlashSmoke.ts && node ./scripts/scheduleCliSmoke.mjs",
     "routes:smoke": "bun run ./scripts/routeScopeSmoke.ts",
     "secondopinion:smoke": "bun run ./scripts/secondOpinionSmoke.ts && bun run ./tui/opentui/secondOpinionSmoke.tsx && bun run ./tui/opentui/checkpointOpinionSmoke.tsx",
