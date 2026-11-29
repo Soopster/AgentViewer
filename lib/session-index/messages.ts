@@ -189,10 +189,16 @@ export function mapPersistedMessages(provider: AgentProvider, sessionId: string,
   // The prompt that started the current turn, threaded onto every file edit
   // recorded for it ("what was the agent asked when it wrote this line").
   let lastPrompt: string | null = null
+  // One API message is several rows (one per content block), each repeating its
+  // usage; it is counted on the first and the rest record none.
+  const countedApiIds = new Set<string>()
 
   return messages.map((message, i) => {
     const d = details[i]
-    const usage = usageFromMessage(message)
+    const apiId = message.type === 'assistant' ? (message.message as Partial<ApiMessage>)?.id : undefined
+    const repeated = typeof apiId === 'string' && countedApiIds.has(apiId)
+    if (typeof apiId === 'string') countedApiIds.add(apiId)
+    const usage = repeated ? { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 } : usageFromMessage(message)
     const uuid = message.uuid || `${message.type}:${message.timestamp ?? ''}`
     const baseKey = `${sessionKey}:${uuid}`
     const used = usedKeys.get(baseKey) ?? 0

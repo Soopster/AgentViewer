@@ -13,6 +13,8 @@ import { ArrowLeft, ExternalLink, FileSearch, GitCommitHorizontal, RefreshCw, X 
 import type { AgentProvider } from '@/lib/types'
 import type { ProvenanceBlameResult, ProvenanceSegment, SessionProvenanceResult } from '@/lib/provenance'
 import { readJsonResponse } from '@/lib/httpResponse'
+import { fileCostSummary } from '@/lib/lineCost/format'
+import type { FileCost } from '@/lib/lineCost/model'
 
 type Props = {
   open: boolean
@@ -118,6 +120,8 @@ export default function ProvenancePopover({ open, onClose, session, cwd, onOpenS
   const [view, setView] = useState<'session' | 'blame'>('session')
   const [sessionData, setSessionData] = useState<SessionProvenanceResult | null>(null)
   const [blameData, setBlameData] = useState<ProvenanceBlameResult | null>(null)
+  // What the blamed file cost to write (Cost of code); absent when that route fails or nothing is priced.
+  const [blameCost, setBlameCost] = useState<FileCost | null>(null)
   const [fileInput, setFileInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -157,6 +161,11 @@ export default function ProvenancePopover({ open, onClose, session, cwd, onOpenS
         } else {
           setBlameData(data as ProvenanceBlameResult)
           setFileInput(trimmed)
+          setBlameCost(null)
+          fetch(`/api/line-cost?${params.toString()}`)
+            .then(readJsonResponse)
+            .then((cost) => setBlameCost((cost?.file as FileCost | null) ?? null))
+            .catch(() => setBlameCost(null))
         }
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load blame'))
@@ -287,7 +296,7 @@ export default function ProvenancePopover({ open, onClose, session, cwd, onOpenS
             </div>
             <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {view === 'blame' && blameData
-                ? `${blameData.relPath ?? blameData.file} · ${blameData.attributedLines}/${blameData.totalLines} lines from agent turns · ${blameData.editsConsidered} edits indexed`
+                ? `${blameData.relPath ?? blameData.file} · ${blameData.attributedLines}/${blameData.totalLines} lines from agent turns · ${blameData.editsConsidered} edits indexed${blameCost ? ` · ${fileCostSummary(blameCost)}` : ''}`
                 : 'Which conversation wrote this code — agent blame over the session index'}
             </div>
           </div>

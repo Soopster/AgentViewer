@@ -14,6 +14,7 @@ export type WebPluginServices = {
   'run-launch'?: import('../../lib/plugins/runLaunch').PluginRunLaunchService
   playbooks?: import('../../lib/plugins/playbooks').PluginPlaybookService
   'daily-summary'?: import('../../lib/plugins/dailySummary').PluginDailySummaryService
+  'line-cost'?: import('../../lib/plugins/lineCost').PluginLineCostService
   'whats-new'?: import('../../lib/plugins/whatsNew').PluginWhatsNewService
   handoff?: import('../../lib/plugins/handoff').PluginHandoffService
   'instructions-manager'?: import('../../lib/plugins/instructionsManager').InstructionsManagerService

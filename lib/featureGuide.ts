@@ -31,6 +31,14 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'line-cost', title: 'Cost of code: what each file cost the agents to write, and how much of it survives', added: '2026-11-29', area: 'Review', plugin: 'line-cost',
+    summary: 'Every file agents edited in the repository, with what the turns that wrote it cost, how much of that spend is still in the code today, how much went on lines later thrown away, and which model wrote it. Grouped by file, directory or model.',
+    tui: ['Palette (⌃P) → "Cost of code". j/k move, d groups by directory, m by model, s changes the order (most spent, most thrown away, most rewrites), ⏎ opens the file.', 'Code provenance shows the same figures for the file it is blaming.'],
+    web: ['Palette → "Cost of code". Files, Directories and Models tabs and an order menu; Code provenance shows the blamed file\'s cost in its header.'],
+    notes: ['A turn\'s cost is shared by the edits it made, by lines added. Turns that edited nothing are counted on their own ("on turns with no edit").', 'A provider that records no token usage (Codex today) is listed as unpriced, never as free.', 'Prices are list prices from the Analytics table; Sonnet 5 is assumed to cost what Sonnet 4 does.'],
+    command: 'open-line-cost',
+  },
+  {
     id: 'chestertons-fence', title: "Chesterton's Fence: agents are told why code exists before removing it", added: '2026-11-29', area: 'Agents',
     summary: "When an agent is about to remove lines another session wrote in the last two weeks, its edit is held once and it is shown who wrote them and the prompt behind them, across every provider. A revert that lands anyway raises an attention note.",
     tui: ['Nothing to open: it runs on every edit an agent asks approval for. Reverts appear in the attention inbox (!).'],

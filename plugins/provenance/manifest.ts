@@ -21,7 +21,7 @@ export const manifest = {
     windowLabel: 'Code provenance',
     services: ['session-navigation'],
     // The Web view reads its own routes; the TUI is handed the service.
-    optionalServices: ['session', 'repository', 'provenance', 'notices'],
+    optionalServices: ['session', 'repository', 'provenance', 'line-cost', 'notices'],
     placements: ['overlay', 'window'],
   }],
   commands: [{

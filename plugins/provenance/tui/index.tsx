@@ -5,6 +5,8 @@
 import { useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { ProvenanceBlameResult, SessionProvenanceResult } from '../../../lib/provenance'
+import { fileCostSummary } from '../../../lib/lineCost/format'
+import type { FileCost } from '../../../lib/lineCost/model'
 // A path inside the session's folder reads relative to it; anything else stays whole.
 function displayPath(filePath: string, cwd: string | null): string {
   if (!cwd) return filePath
@@ -25,6 +27,8 @@ function Provenance({ services, theme, accent, width, height, placement, registe
   const navigation = services['session-navigation']
   const [summary, setSummary] = useState<SessionProvenanceResult | null>(null)
   const [blame, setBlame] = useState<ProvenanceBlameResult | null>(null)
+  const [blameCost, setBlameCost] = useState<FileCost | null>(null)
+  const lineCost = services['line-cost']
   const [error, setError] = useState<string | null>(null)
   const [cursor, setCursor] = useState(0)
   const [fileCursor, setFileCursor] = useState(0)
@@ -44,8 +48,12 @@ function Provenance({ services, theme, accent, width, height, placement, registe
     const file = files[index]
     if (!service || !file) return
     setError(null)
-    try { setBlame(await service.blame(file.resolvedPath ?? file.filePath, summary?.cwd ?? session?.cwd ?? null)); setCursor(0); setFileCursor(index) }
-    catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)) }
+    const target = file.resolvedPath ?? file.filePath
+    const base = summary?.cwd ?? session?.cwd ?? null
+    try { setBlame(await service.blame(target, base)); setCursor(0); setFileCursor(index) }
+    catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); return }
+    setBlameCost(null)
+    lineCost?.file(target, base).then(setBlameCost, () => setBlameCost(null))
   }
   const openSegment = (index: number) => {
     const segment = segments[index]
@@ -74,7 +82,7 @@ function Provenance({ services, theme, accent, width, height, placement, registe
   const rows = Math.max(popH - frame - 3, 3)
   const start = Math.max(0, Math.min(cursor - Math.floor(rows / 2), (blame ? segments.length : files.length) - rows))
   const header = blame
-    ? `${blame.relPath ?? displayPath(blame.file, summary?.cwd ?? session?.cwd ?? null)} · ${blame.attributedLines}/${blame.totalLines} lines from agent sessions`
+    ? `${blame.relPath ?? displayPath(blame.file, summary?.cwd ?? session?.cwd ?? null)} · ${blame.attributedLines}/${blame.totalLines} lines from agent sessions${blameCost ? ` · ${fileCostSummary(blameCost)}` : ''}`
     : session ? `Files this session wrote${summary ? ` · ${files.length}` : ''}` : 'Select a session to see what it wrote'
   return (
     <box id="provenance" {...popoverRootProps(docked, { top: Math.max(Math.floor((height - popH) / 2), 0), left: Math.max(Math.floor((width - popW) / 2), 0), width: popW, height: popH }, MODAL_CONTENT_Z_INDEX)}

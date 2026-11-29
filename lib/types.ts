@@ -91,6 +91,13 @@ export type ApiMessage = {
     cache_read_input_tokens?: number | null
     cache_creation_input_tokens?: number | null
   }
+  /**
+   * The API message's own id and model (Claude). One API message is written as
+   * one row per content block, each repeating its usage: the id is how usage is
+   * counted once.
+   */
+  id?: string
+  model?: string
   /** Claude SDK envelope metadata retained for transcript diagnostics. */
   aborted?: boolean
   subagent_type?: string

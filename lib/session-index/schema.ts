@@ -1,5 +1,5 @@
 import type { SqliteDatabase, Row } from './types'
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 export function configureDatabase(db: SqliteDatabase): void {
   // Memory budget: 8 MiB page cache (was 64 MiB) is more than enough for our
@@ -180,7 +180,9 @@ export function applySchemaMigrations(db: SqliteDatabase, invalidateSignatures: 
     db.exec("ALTER TABLE messages ADD COLUMN is_prompt INTEGER NOT NULL DEFAULT 0")
     invalidateSignatures()
     db.prepare("UPDATE sessions SET message_signature = NULL").run()
-  } else if (current < 5) {
+  } else if (current < 6) {
+    // v6: assistant rows carry their model, and an API message's usage is
+    // counted once rather than once per content block.
     invalidateSignatures()
     db.prepare("UPDATE sessions SET message_signature = NULL").run()
   }

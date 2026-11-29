@@ -123,6 +123,10 @@ function normalizeApiMessage(
     content,
     usage: type === 'assistant' ? messageUsage(record.usage) : undefined,
   }
+  if (type === 'assistant') {
+    if (typeof record.id === 'string' && record.id) message.id = record.id
+    if (typeof record.model === 'string' && record.model && record.model !== '<synthetic>') message.model = record.model
+  }
   if (envelope?.aborted === true) message.aborted = true
   if (typeof envelope?.subagent_type === 'string') message.subagent_type = envelope.subagent_type
   if (envelope?.subagent_retry && typeof envelope.subagent_retry === 'object' && !Array.isArray(envelope.subagent_retry)) {

@@ -331,6 +331,7 @@ import { tuiChiefOfStaff } from './shell/chiefOfStaffService'
 import { tuiPstack } from './shell/pstackService'
 import { tuiMattSkills } from './shell/mattSkillsService'
 import { tuiProvenance } from './shell/provenanceService'
+import { tuiLineCost } from './shell/lineCostService'
 import { tuiCheckpoints } from './shell/checkpointsService'
 import { tuiSessionInsights } from './shell/sessionInsightsService'
 import { tuiRemoteAccess } from './shell/remoteAccessService'
@@ -5610,6 +5611,7 @@ function OpenTuiWorkspace() {
     'session-navigation': { open: openSessionAtMessage },
     'activity-control': activityControl,
     provenance: tuiProvenance,
+    'line-cost': tuiLineCost,
     checkpoints: tuiCheckpoints,
     'session-insights': tuiSessionInsights,
     'remote-access': tuiRemoteAccess,

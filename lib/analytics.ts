@@ -8,6 +8,9 @@ const MODEL_PRICING: { match: RegExp; price: Price }[] = [
   { match: /opus-4[-.]?[5-9]|opus-[5-9]/i,     price: { in: 5,     out: 25,   cacheRead: 0.5,  cacheWrite: 6.25 } },
   { match: /opus-4|claude-opus-4/i,            price: { in: 15,    out: 75,   cacheRead: 1.5,  cacheWrite: 18.75 } },
   { match: /claude-3-opus|opus-3/i,            price: { in: 15,    out: 75 } },
+  // Sonnet 5 and later: Sonnet 4's list price assumed. Without an entry they fell to the bare /sonnet/
+  // rule, which has no cache rates, so every cache read was priced as full input (10x).
+  { match: /sonnet-[5-9]/i,                    price: { in: 3,     out: 15,   cacheRead: 0.3,  cacheWrite: 3.75 } },
   { match: /sonnet-4|claude-sonnet-4/i,        price: { in: 3,     out: 15,   cacheRead: 0.3,  cacheWrite: 3.75 } },
   { match: /sonnet-3\.?5|claude-3-5-sonnet/i,  price: { in: 3,     out: 15,   cacheRead: 0.3,  cacheWrite: 3.75 } },
   { match: /sonnet/i,                          price: { in: 3,     out: 15 } },
@@ -23,6 +26,13 @@ const MODEL_PRICING: { match: RegExp; price: Price }[] = [
   { match: /gemini-2.*pro/i,                   price: { in: 1.25,  out: 5 } },
   { match: /gemini/i,                          price: { in: 0.3,   out: 2.5 } },
 ]
+
+/** The listed price for a model, or null when it matches none (priceForModel then guesses Sonnet's). */
+export function knownPriceForModel(model: string | undefined | null): Price | null {
+  if (!model) return null
+  for (const p of MODEL_PRICING) if (p.match.test(model)) return p.price
+  return null
+}
 
 export function priceForModel(model: string | undefined | null): Price {
   if (!model) return { in: 3, out: 15 }

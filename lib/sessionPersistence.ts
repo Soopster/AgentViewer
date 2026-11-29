@@ -8,6 +8,7 @@ import { queryPersistedSessions } from './session-index/search'
 import { emptyStats, queryIndexStats } from './session-index/stats'
 import { queryFileEditsForFile, queryFileEditsForSession } from './session-index/provenance'
 import { queryPersistedActivity } from './session-index/activity'
+import { queryFileEditsForSessions, queryLineCostSignature, querySessionCwds, queryUsageRowsForSessions, type IndexedSessionCwd, type UsageRow } from './session-index/lineCost'
 import type { IndexReader, PersistedActivity } from './session-index/types'
 export type { PersistedActivityPrompt, PersistedActivityEdit, PersistedActivity } from './session-index/types'
 import { toFiniteNumber, optionalString, toNullableTimestamp, messageType, timestampMs } from './session-index/rows'
@@ -731,6 +732,30 @@ export async function readFileEditsForFile(absolutePath: string, relativePath?: 
 export async function readFileEditsForSession(provider: AgentProvider, sessionId: string): Promise<PersistedFileEditRecord[]> {
   if (persistenceDisabled()) return []
   return queryFileEditsForSession(createIndexReader(await getDatabase()), persistedSessionKey(provider, sessionId))
+}
+
+/** Every indexed session with a working directory (Cost of code narrows them to one repository). */
+export async function readIndexedSessionCwds(): Promise<IndexedSessionCwd[]> {
+  if (persistenceDisabled()) return []
+  return querySessionCwds(createIndexReader(await getDatabase()))
+}
+
+/** Usage rows of these sessions, in transcript order. */
+export async function readUsageRowsForSessions(sessionKeys: string[]): Promise<UsageRow[]> {
+  if (persistenceDisabled() || sessionKeys.length === 0) return []
+  return queryUsageRowsForSessions(createIndexReader(await getDatabase()), sessionKeys)
+}
+
+/** Every edit these sessions recorded, oldest first. */
+export async function readFileEditsForSessions(sessionKeys: string[]): Promise<PersistedFileEditRecord[]> {
+  if (persistenceDisabled() || sessionKeys.length === 0) return []
+  return queryFileEditsForSessions(createIndexReader(await getDatabase()), sessionKeys)
+}
+
+/** Moves whenever an edit or message is indexed. */
+export async function readLineCostSignature(): Promise<string> {
+  if (persistenceDisabled()) return 'disabled'
+  return queryLineCostSignature(createIndexReader(await getDatabase()))
 }
 
 /**

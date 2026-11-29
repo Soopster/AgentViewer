@@ -28,6 +28,7 @@ export type TuiPluginServices = {
   'run-launch'?: import('../../../lib/plugins/runLaunch').PluginRunLaunchService
   playbooks?: import('../../../lib/plugins/playbooks').PluginPlaybookService
   'daily-summary'?: import('../../../lib/plugins/dailySummary').PluginDailySummaryService
+  'line-cost'?: import('../../../lib/plugins/lineCost').PluginLineCostService
   'whats-new'?: import('../../../lib/plugins/whatsNew').PluginWhatsNewService
   handoff?: import('../../../lib/plugins/handoff').PluginHandoffService
   bookmarks?: import('../../../lib/plugins/bookmarks').PluginBookmarksService

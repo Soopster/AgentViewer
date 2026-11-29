@@ -2,7 +2,7 @@ import { isAgentProvider } from '../provider'
 import type { FileEditKind } from '../provenanceExtract'
 import type { IndexReader, Row, PersistedFileEditRecord } from './types'
 
-function rowToFileEditRecord(row: Row): PersistedFileEditRecord | null {
+export function rowToFileEditRecord(row: Row): PersistedFileEditRecord | null {
   const filePath = typeof row.file_path === 'string' ? row.file_path : null
   const provider = typeof row.provider === 'string' && isAgentProvider(row.provider) ? row.provider : null
   if (!filePath || !provider) return null
