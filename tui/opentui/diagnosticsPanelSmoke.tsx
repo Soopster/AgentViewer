@@ -24,9 +24,14 @@ const { mock } = await import(bunTestSpecifier) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
+const provider = process.env.DIAGNOSTICS_PROVIDER_SMOKE === 'opencode' ? 'opencode' : process.env.DIAGNOSTICS_PROVIDER_SMOKE === 'pi' ? 'pi' : 'claude'
+let compactionStatus: 'pending' | 'completed' | undefined
+let compactionReads = 0
+let compactionActions = 0
+
 const SESSION = {
   sessionId: 'diagnostics-smoke-session',
-  provider: 'claude' as const,
+  provider,
   cwd: process.cwd(),
   summary: 'Diagnostics smoke',
   firstPrompt: 'Diagnostics smoke',
@@ -74,7 +79,21 @@ mock.module('../../lib/tui/service', () => ({
   readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [] }),
   listTuiRunningSessions: async () => [],
   prewarmTuiSession: async () => {},
-  readTuiSessionDiagnostics: async () => ({ sections: SECTIONS, currentModel: 'claude-opus-5' }),
+  readTuiSessionDiagnostics: async () => {
+    if (compactionStatus === 'pending' && ++compactionReads > 1) compactionStatus = 'completed'
+    const sections = provider === 'claude' ? SECTIONS : [
+      { id: 'context', title: 'CONTEXT', items: ['12 / 120 tokens'], compaction: { busy: compactionStatus === 'pending', status: compactionStatus } },
+      { id: 'mcp', title: 'MCP', items: ['documents · cached', 'issues · connected'] },
+      ...SECTIONS,
+    ]
+    return { sections, currentModel: null }
+  },
+  runTuiSessionAction: async (_session: unknown, body: { action: string }) => {
+    if (body.action !== 'compactContext') throw new Error('Unexpected diagnostics action')
+    compactionStatus = 'pending'
+    compactionActions += 1
+    return { status: compactionStatus }
+  },
 }))
 
 const { default: OpenTuiApp } = await import('./App')
@@ -104,6 +123,27 @@ try {
     await setup.waitForFrame((frame) => frame.includes('COMMANDS')).catch(() => undefined)
   })
   if (!setup.captureCharFrame().includes('COMMANDS')) fail('diagnostics rendered no sections')
+
+  if (provider !== 'claude') {
+    if (!setup.captureCharFrame().includes('12 / 120 tokens')) fail('missing context data')
+    act(() => { setup.mockInput.pressKey('/') })
+    await settle()
+    await act(async () => { await setup.mockInput.typeText('documents') })
+    await settle()
+    act(() => { setup.mockInput.pressEnter() })
+    await settle()
+    const filtered = setup.captureCharFrame()
+    if (!filtered.includes('documents · cached') || filtered.includes('issues · connected')) fail('MCP filter did not update')
+    act(() => { setup.mockInput.pressKey('c') })
+    await settle()
+    if (!setup.captureCharFrame().includes('Compaction requested')) fail('missing accepted status')
+    act(() => { setup.mockInput.pressKey('c') })
+    await settle(2300)
+    await act(async () => {
+      await setup.waitForFrame(frame => frame.includes('Compaction completed'))
+    })
+    if (compactionActions !== 1) fail('duplicate compaction')
+  }
 
   // The premise: the content must not fit, or scrolling proves nothing.
   if (setup.captureCharFrame().includes(TAIL_MARKER)) {

@@ -13,11 +13,12 @@ import { GitConflictEditor } from './GitConflictEditor'
 import type { WorkspaceSnapshot } from '../../../lib/git/workspaceTypes'
 import type { WorkflowContext } from '../../../lib/git/workflowMenu'
 import { buildGitFileTree, gitFileTreeDirectories, DiffCodeText, useWindowVisible } from '../../../tui/opentui/shell/sdkDiff'
-import { PopoverDetachButton, popoverRootProps } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverRootProps, useTuiIcons } from '../../../tui/opentui/shell/sdk'
 
 type Section = 'files' | 'branches' | 'commits' | 'stashes'
 export function GitWorkspace({ cwd, theme, width, height, docked, zIndex = 50, onClose, onReview, onKeyHandlerReady, onKeyCaptureChange, onDetach, embedded = false, startCompose = false, onRepositoryChange, onBusyChange, refreshRevision, focused = true }: GitPopoverProps & { onReview: () => void; startCompose?: boolean }) {
   const visible = useWindowVisible()
+  const icons = useTuiIcons()
   const root = cwd || process.cwd(), workspace = useGitWorkspace(root, localWorkspaceTransport)
   useEffect(() => { if (refreshRevision !== undefined) void workspace.refresh() }, [refreshRevision, workspace.refresh])
   const { snapshot, side, files, path, preview, busy, selected, commitPreview } = workspace
@@ -239,7 +240,7 @@ export function GitWorkspace({ cwd, theme, width, height, docked, zIndex = 50, o
   return <box {...popoverRootProps(Boolean(docked), { top: 1, left: 1, width: popW, height: popH }, zIndex)} {...(docked ? {} : { border: true, borderColor: theme.border2 })} backgroundColor={theme.surface} flexDirection="column" title={docked ? undefined : ' Git workspace '} titleColor={theme.cyan}>
     {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
     <box height={1} paddingX={1} flexDirection="row" flexShrink={0}>
-      <text fg={theme.green} wrapMode="none">{`${snapshot?.branch ?? 'Loading…'}  ↑${snapshot?.ahead ?? 0} ↓${snapshot?.behind ?? 0} `}</text>
+      <text fg={theme.green} wrapMode="none">{`${icons.nerd ? `${icons.icon('branch', '')} ` : ''}${snapshot?.branch ?? 'Loading…'}  ${icons.g('↑')}${snapshot?.ahead ?? 0} ${icons.g('↓')}${snapshot?.behind ?? 0} `}</text>
       <box onMouseDown={() => { if (!busy) onReview() }}><text fg={theme.cyan}>[G Annotated review] </text></box>
       <box onMouseDown={() => { if (!busy) openActions() }}><text fg={theme.cyan}>[: Actions]</text></box>
     </box>
@@ -257,7 +258,8 @@ export function GitWorkspace({ cwd, theme, width, height, docked, zIndex = 50, o
               const flags = node.kind === 'file' ? conflict ? node.x + node.y : node.x.trim() || node.y.trim() || '??' : ''
               const color = node.kind === 'dir' ? theme.muted : conflict || node.x === '?' && node.y === '?' ? theme.red : node.x.trim() ? theme.green : node.y === 'M' ? theme.amber : node.y === 'D' ? theme.red : theme.muted
               const origin = node.kind === 'file' && node.previousPath ? ` ← ${renameOriginLabel(node.previousPath, node.path)}` : ''
-              const label = `${'  '.repeat(node.depth)}${node.kind === 'dir' ? node.expanded ? '▼' : '▶' : flags} ${node.name}${origin}`
+              const marker = node.kind === 'dir' ? icons.tree(node.expanded) : conflict ? flags : icons.status(flags)
+              const label = `${'  '.repeat(node.depth)}${marker} ${icons.file(node.name, node.kind === 'dir' ? 'dir' : 'file', node.kind === 'dir' && node.expanded)}${node.name}${origin}`
               return <box key={node.path} height={1} flexShrink={0} flexDirection="row" backgroundColor={active ? theme.surface3 : undefined} onMouseDown={event => {
                 if (event.button !== 0 || busy || commitPreview) return
                 event.stopPropagation(); selectFileNode(index)
@@ -270,9 +272,9 @@ export function GitWorkspace({ cwd, theme, width, height, docked, zIndex = 50, o
             {files.length === 0 ? <text fg={theme.dim}>empty</text> : null}
           </scrollbox>
         </box>
-        {!embedded ? <>{listSection('branches', remoteBranches ? '[3] Remotes · B local' : '[3] Branches · B remotes', branchList.map(branch => `${branch === snapshot?.branch ? '● ' : ''}${branch}`), overviewH)}
-        {listSection('commits', '[4] Commits', snapshot?.commits.map(commit => `${commit.sha.slice(0, 7)} ${commit.subject}`) ?? [], overviewH)}
-        {listSection('stashes', '[5] Stashes', snapshot?.stashes.map(stash => stash.label) ?? [], overviewH)}</> : null}
+        {!embedded ? <>{listSection('branches', remoteBranches ? '[3] Remotes · B local' : '[3] Branches · B remotes', branchList.map(branch => `${branch === snapshot?.branch ? `${icons.g('●')} ` : icons.nerd ? `${icons.icon('branch', '')} ` : ''}${branch}`), overviewH)}
+        {listSection('commits', '[4] Commits', snapshot?.commits.map(commit => `${icons.nerd ? `${icons.icon('commit', '')} ` : ''}${commit.sha.slice(0, 7)} ${commit.subject}`) ?? [], overviewH)}
+        {listSection('stashes', '[5] Stashes', snapshot?.stashes.map(stash => `${icons.nerd ? `${icons.icon('stash', '')} ` : ''}${stash.label}`) ?? [], overviewH)}</> : null}
         <box position="absolute" top={0} right={0} width={1} height={sidebarH}><GitDivider id="git-staging-divider" vertical width={1} height={sidebarH} size={leftW} theme={theme} onResize={value => setFilePaneWidth(Math.max(24, Math.min(value, Math.floor(popW * .65), popW - 24)))} /></box>
       </box> : null}
       <box flexGrow={1} minWidth={0} flexDirection="column">

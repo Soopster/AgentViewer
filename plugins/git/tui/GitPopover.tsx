@@ -2,7 +2,7 @@
 import { useWindowVisible } from '../../../tui/opentui/shell/sdkDiff'
 import { GitDivider } from './GitDivider'
 import { GitBrowser } from './GitBrowser'
-import { PopoverDetachButton, popoverRootProps, popoverFrameCells, ShortcutHelp, type ShortcutHelpGroup } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverRootProps, popoverFrameCells, ShortcutHelp, useTuiIcons, type ShortcutHelpGroup } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useReview } from '../../../lib/review/useReview'
 import { localReviewTransport } from '../../../lib/review/localTransport'
@@ -478,6 +478,7 @@ export function GitPopover(props: GitPopoverProps) {
 }
 
 export function GitReviewPopover({ embedded = false, initialSource, initialFilePath, refreshRevision, onWorkspace, cwd, sessionId, scopeLabel, zIndex = 50, docked = false, onDetach, theme, width, height, onClose, onKeyHandlerReady, onSendDiffNoteToComposer, onAskAgent, onClipboardWrite, onKeyCaptureChange }: GitPopoverProps) {
+  const icons = useTuiIcons()
   const visible = useWindowVisible()
   const reviewSearchEditingRef = useRef(false)
   const reviewActionKeyRef = useRef<(key: ReviewActionKey) => boolean>(() => false)
@@ -1639,13 +1640,13 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
           </box>
           <box paddingX={1} flexDirection="row" width={leftW - 2} height={1} overflow="hidden">
             <text fg={theme.text} wrapMode="none">
-              {loading ? 'loading…' : data ? `${data.branch}${data.upstream ? `  ${[data.ahead ? `↑${data.ahead}` : '', data.behind ? `↓${data.behind}` : ''].join('') || '≡'}` : ''}` : '…'}
+              {loading ? 'loading…' : data ? `${icons.nerd ? `${icons.icon('branch', '')} ` : ''}${data.branch}${data.upstream ? `  ${[data.ahead ? `${icons.g('↑')}${data.ahead}` : '', data.behind ? `${icons.g('↓')}${data.behind}` : ''].join('') || icons.g('≡')}` : ''}` : '…'}
             </text>
             {!loading && operationNotice ? <text fg={theme.red} wrapMode="none">{`  ${operationNotice}`}</text> : null}
           </box>
           <box paddingX={1} flexDirection="row">
             <text fg={sourceSelection.kind === 'working' ? theme.muted : theme.cyan} wrapMode="none">
-              {fitTerminalText(`◇ ${sourceLabel}`, Math.max(leftW - 3, 6))}
+              {fitTerminalText(`${icons.nerd ? icons.icon('diff', '◇') : '◇'} ${sourceLabel}`, Math.max(leftW - 3, 6))}
             </text>
           </box>
         </box> : null}
@@ -1667,7 +1668,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
             ) : null}
           </box>
           {filterEditing || fileFilter ? <box height={1} paddingX={1} onMouseUp={openFileFilter}>
-            <text fg={theme.cyan} wrapMode="none">{fitTerminalText(`/ ${fileFilter}${filterEditing ? '▌' : ''}`, leftW - 4)}</text>
+            <text fg={theme.cyan} wrapMode="none">{fitTerminalText(`${icons.nerd ? icons.icon('filter', '/') : '/'} ${fileFilter}${filterEditing ? '▌' : ''}`, leftW - 4)}</text>
           </box> : null}
           <scrollbox
             id="git-review-files"
@@ -1682,13 +1683,13 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
               let label: string
               let labelColor: string
               if (node.kind === 'dir') {
-                label = `${indent}${node.expanded ? '▼' : '▶'} ${node.name}`
+                label = `${indent}${icons.tree(node.expanded)} ${icons.file(node.name, 'dir', node.expanded)}${node.name}`
                 labelColor = isCursor ? theme.text : theme.muted
               } else {
                 // A conflict keeps both letters: `UU`, `AA` and `DU` are different jobs.
                 const flags = isConflictEntry(node.x, node.y) ? node.x + node.y : node.x.trim() || node.y.trim() ? (node.x.trim() || node.y) : '??'
                 const origin = node.previousPath ? ` ← ${renameOriginLabel(node.previousPath, node.path)}` : ''
-                label = `${indent}${flags} ${node.name}${origin}`
+                label = `${indent}${isConflictEntry(node.x, node.y) ? flags : icons.status(flags)} ${icons.file(node.name)}${node.name}${origin}`
                 labelColor = isCursor ? theme.text : statusColor(node.x, node.y)
               }
               return (
@@ -1864,7 +1865,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                       event.stopPropagation(); setFocusSide('right'); setDiffCursorRow(idx); setDiffSelectionAnchorRow(null)
                       changeContext(row.contextGap!, event.modifiers.shift)
                     }}>
-                    <text fg={theme.cyan} wrapMode="none">{fitTerminalText(`${isCursor ? '▶ ' : '  '}${row.text ?? ''}`, rightW - 1)}</text>
+                    <text fg={theme.cyan} wrapMode="none">{fitTerminalText(`${isCursor ? `${icons.g('▶')} ` : '  '}${row.text ?? ''}`, rightW - 1)}</text>
                   </box>
                 )
                 const anchor = stackRowAnchor(row, filePath)
@@ -1965,7 +1966,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                       event.stopPropagation(); setFocusSide('right'); setDiffCursorRow(idx); setDiffSelectionAnchorRow(null)
                       changeContext(row.contextGap!, event.modifiers.shift)
                     }}>
-                    <text fg={theme.cyan} wrapMode="none">{fitTerminalText(`${isCursor ? '▶ ' : '  '}${row.text ?? ''}`, rightW - 1)}</text>
+                    <text fg={theme.cyan} wrapMode="none">{fitTerminalText(`${isCursor ? `${icons.g('▶')} ` : '  '}${row.text ?? ''}`, rightW - 1)}</text>
                   </box>
                 )
                 const anchor = splitRowAnchor(row, filePath)
@@ -2009,7 +2010,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                         }}
                       >
                         <text fg={isCursor ? theme.cyan : fg} wrapMode="none">
-                          {fitTerminalText((isCursor ? '▶ ' : '') + (row.text ?? ''), rightW - 1)}
+                          {fitTerminalText((isCursor ? `${icons.g('▶')} ` : '') + (row.text ?? ''), rightW - 1)}
                         </text>
                       </box>
                       {hasDraft && draftNote ? renderNoteDraft(draftNote, rightW, draftNote.filePath, theme) : null}
@@ -2169,7 +2170,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
               const isCursor = index === sourceMenuCursor
               const isActive = isSameSelection(item.selection, sourceSelection)
               const detail = item.detail ? ` ${item.detail}` : ''
-              const head = `${isActive ? '●' : ' '} ${item.label}`
+              const head = `${isActive ? icons.g('●') : ' '} ${item.label}`
               const room = Math.max(menuW - 4 - head.length - detail.length - 1, 0)
               const secondary = item.secondary && room > 3 ? ` ${fitTerminalText(item.secondary, room)}` : ''
               return (

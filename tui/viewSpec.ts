@@ -155,6 +155,8 @@ export type ViewSpec = {
   sidebarView: 'sessions' | 'coordinator' | null
   /** How the sessions list is drawn: the rail's own rows, or an editor's file explorer. */
   railStyle: 'standard' | 'explorer'
+  /** Split the rail into sections picked from an activity bar at its foot or head. */
+  railSections: 'off' | 'bottom' | 'top'
   /** What the session rail is painted: the window surface, or one of the strip fills. */
   railFill: ViewSurfaceFill
   /** What transcript windows are painted, from the same fills as the rail. */
@@ -205,7 +207,7 @@ const CARDS: ViewSpec = {
   userBold: true, thinking: 'tone', toolRows: 'default', promptTimestamps: false, replyTimestamps: false, diffPreview: true, textWidth: 'measure',
   tabStyle: 'chrome', workspaceTabStyle: null, tabWidth: 'fill', tabClose: 'active', tabNumbers: false, tabIcons: 'status', tabSeparators: true, tabTitle: 'title',
   tabStripFill: 'blend', tabHover: 'tint', tabAccent: 'off', tabActivity: 'spinner', tabOverflow: 'scroll', tabTruncate: 'end',
-  sessionRail: null, sidebarView: null, railStyle: 'standard', railFill: 'surface', transcriptFill: 'surface', composerFill: 'surface', tabs: null, tabOrientation: null, focusMode: null, borders: null, borderTheme: 'square',
+  sessionRail: null, sidebarView: null, railStyle: 'standard', railSections: 'off', railFill: 'surface', transcriptFill: 'surface', composerFill: 'surface', tabs: null, tabOrientation: null, focusMode: null, borders: null, borderTheme: 'square',
   fleetStrip: null, taskPanel: null, sidePanel: null, sidePanelPlacement: null,
   density: null, transcriptWidth: null, showToolCalls: null, diffLayout: null, lightweight: null, stickyHeaders: null,
   toolbarIconSet: null, transcriptIconSet: null, windowIconSet: null, popupIconSet: null, workspaceIconSet: null,
@@ -442,6 +444,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [KEEP, { value: 'sessions', label: 'sessions' }, { value: 'coordinator', label: 'coordinator' }] },
   { key: 'railStyle', section: 'Panels', label: 'Rail style', help: 'The sessions list as it is, or as an editor\'s explorer: Open Sessions on top, projects as folders, sessions as files, one row each, badged by provider when the list mixes them. The explorer is always grouped by project.',
     options: [{ value: 'standard', label: 'sessions' }, { value: 'explorer', label: 'explorer' }] },
+  { key: 'railSections', section: 'Panels', label: 'Rail sections', help: 'Split the rail into sections picked from an activity bar, as an editor does: Sessions, Search, Open, Needs you and running, Spaces and Coordinator, each with its count.',
+    options: [{ value: 'off', label: 'off' }, { value: 'bottom', label: 'bar at bottom' }, { value: 'top', label: 'bar at top' }] },
   { key: 'railFill', section: 'Panels', label: 'Rail fill', help: 'Behind the session rail: the window\'s surface, a step down from it, the app background, a step above the window, a wash of the accent, or darker than the background.',
     options: [{ value: 'surface', label: 'surface' }, { value: 'blend', label: 'blend' }, { value: 'bg', label: 'background' }, { value: 'raised', label: 'raised' }, { value: 'tinted', label: 'tinted' }, { value: 'deep', label: 'deep' }] },
   { key: 'transcriptFill', section: 'Panels', label: 'Transcript fill', help: 'Behind transcript windows: the window\'s surface, a step down from it, the app background, a step above the window, a wash of the accent, or darker than the background.',

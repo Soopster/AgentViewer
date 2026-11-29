@@ -5,11 +5,13 @@ import type { GitKeyEvent, GitPopoverProps } from './GitPopover'
 import { browseBlob, browseDirectory, type BrowseEntry } from '../../../lib/git/browse'
 import { GitDivider } from './GitDivider'
 import { DiffCodeText, useWindowVisible } from '../../../tui/opentui/shell/sdkDiff'
+import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 
 type Props = { cwd: string; revision: string | null | undefined; theme: GitPopoverProps['theme']; width: number; height: number; refreshRevision?: string | number; registerKeys: GitPopoverProps['onKeyHandlerReady'] }
 export function RevisionTree({ cwd, revision, theme, width, height, refreshRevision, registerKeys }: Props) {
   const visible = useWindowVisible()
   const [directories, setDirectories] = useState<Map<string, BrowseEntry[]>>(() => new Map())
+  const icons = useTuiIcons()
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['']))
   const [cursor, setCursor] = useState(0)
   const [focus, setFocus] = useState<'tree' | 'preview'>('tree')
@@ -98,7 +100,7 @@ export function RevisionTree({ cwd, revision, theme, width, height, refreshRevis
     <box height={1}><text fg={theme.muted} wrapMode="none">{error || `${selectedPath || 'File Tree'} · Tab focus · - hide tree · [ ] resize`}</text></box>
     <box flexGrow={1} minHeight={0} flexDirection="row">
       {!hidden ? <box width={leftW} flexShrink={0} flexDirection="column">
-        <scrollbox ref={treeScroll} flexGrow={1} scrollY>{rows.map(({ entry, depth }, index) => <box key={entry.path} height={1} flexShrink={0} backgroundColor={cursor === index ? theme.surface3 : undefined} onMouseDown={e => { e.stopPropagation(); setFocus('tree'); choose(index, true) }}><text fg={entry.kind === 'tree' ? theme.cyan : theme.text} wrapMode="none">{`${'  '.repeat(depth)}${entry.kind === 'tree' ? expanded.has(entry.path) ? '▼' : '▶' : entry.kind === 'submodule' ? '▣' : ' '} ${entry.name.replace(/[\x00-\x1f\x7f]/g, ' ')}`}</text></box>)}{!rows.length ? <text fg={theme.dim}>{revision === undefined ? 'Select a commit.' : directories.has('') ? 'Empty tree.' : 'Loading…'}</text> : null}</scrollbox>
+        <scrollbox ref={treeScroll} flexGrow={1} scrollY>{rows.map(({ entry, depth }, index) => <box key={entry.path} height={1} flexShrink={0} backgroundColor={cursor === index ? theme.surface3 : undefined} onMouseDown={e => { e.stopPropagation(); setFocus('tree'); choose(index, true) }}><text fg={entry.kind === 'tree' ? theme.cyan : theme.text} wrapMode="none">{`${'  '.repeat(depth)}${entry.kind === 'tree' ? icons.tree(expanded.has(entry.path)) : entry.kind === 'submodule' ? icons.icon('submodule', '▣') : ' '} ${entry.kind === 'submodule' ? '' : icons.file(entry.name, entry.kind === 'tree' ? 'dir' : 'file', expanded.has(entry.path))}${entry.name.replace(/[\x00-\x1f\x7f]/g, ' ')}`}</text></box>)}{!rows.length ? <text fg={theme.dim}>{revision === undefined ? 'Select a commit.' : directories.has('') ? 'Empty tree.' : 'Loading…'}</text> : null}</scrollbox>
         <box position="absolute" top={0} right={0} width={1} height={Math.max(1, height - 1)}><GitDivider id="git-tree-divider" vertical width={1} height={Math.max(1, height - 1)} size={leftW} theme={theme} onResize={value => setTreeWidth(Math.max(12, Math.min(value, Math.floor(width * .45))))} /></box>
       </box> : null}
       <scrollbox ref={previewScroll} flexGrow={1} minWidth={0} scrollY onMouseDown={() => setFocus('preview')}>

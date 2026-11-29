@@ -316,7 +316,7 @@ const FIELD_REGION: Partial<Record<ViewSpecKey, MockRegion>> = {
   liveText: 'livetext', composerStatus: 'status',
   stripBadge: 'strip', stripSeparator: 'strip', stripColor: 'strip', stripLabels: 'strip', stripContextStyle: 'strip', stripOrder: 'strip', stripFolderStyle: 'strip', stripLimits: 'strip', stripPr: 'strip', stripTokens: 'strip', stripCache: 'strip', stripLines: 'strip', stripDuration: 'strip', stripRows: 'strip', stripModel: 'strip', stripEffort: 'strip', stripContext: 'strip',
   stripCost: 'strip', stripFolder: 'strip', stripGit: 'strip', stripHints: 'strip', composerTitle: 'composer', composerBorder: 'composer', composerSize: 'composer', composerWidth: 'composer', composerFill: 'composer', cursor: 'keys', stickyHeaders: 'header',
-  sessionRail: 'rail', sidebarView: 'rail', railStyle: 'rail', railFill: 'rail', transcriptFill: 'cards', tabs: 'tabstrip', tabOrientation: 'tabstrip',
+  sessionRail: 'rail', sidebarView: 'rail', railStyle: 'rail', railSections: 'rail', railFill: 'rail', transcriptFill: 'cards', tabs: 'tabstrip', tabOrientation: 'tabstrip',
   tabStyle: 'tabstrip', tabWidth: 'tabstrip', tabClose: 'tabstrip', tabNumbers: 'tabstrip', tabIcons: 'tabstrip', tabSeparators: 'tabstrip', tabTitle: 'tabstrip',
   tabStripFill: 'tabstrip', tabHover: 'tabstrip', tabAccent: 'tabstrip', tabActivity: 'tabstrip', tabOverflow: 'tabstrip', tabTruncate: 'tabstrip', focusMode: 'header',
   borders: 'frame', fleetStrip: 'fleet', taskPanel: 'taskpanel', sidePanel: 'sidepanel', sidePanelPlacement: 'sidepanel',
@@ -400,6 +400,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
         {showRail
           ? <box flexDirection="column" width={railWidth} border borderStyle="rounded" borderColor={marked('rail') ? theme.amber : theme.border2} backgroundColor={railFillColor(theme, spec.railFill)}>
               <text fg={theme.cyan} wrapMode="none">{spec.sidebarView === 'coordinator' ? 'TEAM' : 'SESSIONS'}</text>
+              {spec.railSections === 'top' ? <text fg={theme.muted} wrapMode="none">▤ ⌕ ▣ ●</text> : null}
               {focus === 'railIconSet' ? <text fg={theme.muted} wrapMode="none">{`${tuiIcon(railIcons, 'index-search', '⌕')}  ${tuiIcon(railIcons, 'new-session', '+')} New`}</text> : null}
               {spec.railStyle === 'explorer' ? <>
                 <text fg={theme.text} wrapMode="none">▾ app</text>
@@ -409,6 +410,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
                 <text fg={theme.text} wrapMode="none">▸ build</text>
                 <text fg={theme.muted} wrapMode="none">  docs</text>
               </>}
+              {spec.railSections === 'bottom' ? <text fg={theme.muted} wrapMode="none">▤ ⌕ ▣ ●</text> : null}
             </box>
           : null}
         {sideTabs

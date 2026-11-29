@@ -16,7 +16,9 @@ const SCOPES = [['repo', 'This project'], ['all', 'All projects']] as const
 const ACTIVITIES = SIDEBAR_ACTIVITY_OPTIONS
 
 /** One filter surface across views; the shell owns its dropdowns and keyboard routing. */
-export function SidebarFilters({ idPrefix, theme, iconSet, query, searchFocused, onSearchFocus, onQuery, onSubmit, scope, activity, onScope, onActivity, onOpenMenu, tags = [], tag = null, onTag, includeWorktrees, onIncludeWorktrees, liftAcrossSpaces, onLiftAcrossSpaces }: {
+export function SidebarFilters({ idPrefix, theme, iconSet, query, searchFocused, onSearchFocus, onQuery, onSubmit, scope, activity, onScope, onActivity, onOpenMenu, tags = [], tag = null, onTag, includeWorktrees, onIncludeWorktrees, liftAcrossSpaces, onLiftAcrossSpaces, hideSearch = false }: {
+  /** Where search is a rail section of its own, the other sections show the chips alone. */
+  hideSearch?: boolean
   idPrefix: string; theme: TuiThemePalette; query: string; searchFocused: boolean
   onSearchFocus: () => void; onQuery: (query: string) => void; onSubmit: () => void
   iconSet?: ViewIconSet
@@ -41,8 +43,8 @@ export function SidebarFilters({ idPrefix, theme, iconSet, query, searchFocused,
   // Space, not a dot: the carets already mark each chip as a control.
   const separator = <text wrapMode="none" selectable={false}>{'  '}</text>
   return <box flexShrink={0} flexDirection="column">
-    <SidebarSearchRow idPrefix={idPrefix} theme={theme} icon={tuiIcon(iconSet, 'index-search', '⌕')} placeholder="Search sessions  /" query={query} focused={searchFocused}
-      onFocus={onSearchFocus} onQuery={onQuery} onSubmit={onSubmit} />
+    {hideSearch ? null : <SidebarSearchRow idPrefix={idPrefix} theme={theme} icon={tuiIcon(iconSet, 'index-search', '⌕')} placeholder="Search sessions  /" query={query} focused={searchFocused}
+      onFocus={onSearchFocus} onQuery={onQuery} onSubmit={onSubmit} />}
     <box flexShrink={0} flexDirection="row" flexWrap="wrap" paddingX={1}>
       <box id={`${idPrefix}-scope`} height={1} flexShrink={0} backgroundColor={scope !== 'repo' ? theme.surface3 : undefined} onMouseDown={event => {
         if (event.button !== 0) return

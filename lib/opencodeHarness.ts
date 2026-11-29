@@ -150,6 +150,8 @@ export function normalizeOpenCodeHarnessEvent(event: OpenCodeEvent): OpenCodeEve
 }
 
 function eventSessionId(event: OpenCodeEvent): string | undefined {
+  const native = event as { type: string; properties?: { sessionID?: string } }
+  if (native.type === 'session.compaction.failed') return native.properties?.sessionID
   switch (event.type) {
     case 'message.updated':
       return event.properties.info.sessionID

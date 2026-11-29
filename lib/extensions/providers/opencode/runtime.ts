@@ -197,17 +197,18 @@ export async function runAction({ sessionId, body, provider }: SessionActionPara
             try {
                 const session = await getOpenCodeSession(sessionId);
                 const query = openCodeDirectoryQuery(session);
-                const [statuses, modelValue] = await Promise.all([
+                const [statuses, messages] = await Promise.all([
                     client.session.status({ ...OPENCODE_OPTIONS, query }),
-                    selectedOpenCodeSessionModel(session) ?? getOpenCodeSessionMessages(sessionId)
-                        .then(latestOpenCodeModelValue, () => null),
+                    getOpenCodeSessionMessages(sessionId),
                 ]);
-                const model = decodeOpenCodeModelValue(modelValue);
+                if (!messages.length) throw new Error('This session has no conversation to compact.');
+                const model = decodeOpenCodeModelValue(selectedOpenCodeSessionModel(session) ?? latestOpenCodeModelValue(messages));
                 const status = openCodeData<Record<string, { type: string }>>(statuses)[sessionId];
                 if (status && status.type !== 'idle') throw new Error('This session is busy.');
                 const events = subscribeToOpenCodeEvents({ sessionId, directory: query?.directory });
                 subscription = events;
-                await client.session.summarize({ ...OPENCODE_OPTIONS, path: { id: sessionId }, query, ...(model ? { body: model } : {}) });
+                const response = await client.session.summarize({ ...OPENCODE_OPTIONS, path: { id: sessionId }, query, ...(model ? { body: model } : {}) });
+                if (openCodeData<boolean>(response) === false) throw new Error('OpenCode refused the compaction request.');
                 const timeout = setTimeout(() => {
                     finish('unconfirmed');
                     events.close();
@@ -221,7 +222,11 @@ export async function runAction({ sessionId, body, provider }: SessionActionPara
                                 finish('completed');
                                 return;
                             }
-                            if (frame.event.type === 'session.error') { finish('failed'); return; }
+                            const event = frame.event as { type: string; properties?: { reason?: string } };
+                            if (event.type === 'session.error' || (event.type === 'session.compaction.failed' && event.properties?.reason !== 'auto')) {
+                                finish('failed');
+                                return;
+                            }
                         }
                         finish('unconfirmed');
                     } finally {

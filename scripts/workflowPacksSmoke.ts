@@ -14,6 +14,10 @@ try {
     assert.deepEqual(parseWorkflowPack(JSON.stringify(pack)), pack)
     for (const playbook of pack.playbooks) { assert(parseRunPlaybook(playbook)); assert(playbookExpectsArgs(playbook)) }
   }
+  const specialist = WORKFLOW_PACKS.find(pack => pack.id === 'scout-implement-review')!
+  assert.equal(specialist.playbooks[0].requirePlanApproval, true)
+  assert.deepEqual(specialist.playbooks[0].phases.flatMap(phase => phase.tasks.map(task => task.key)), ['scout', 'plan', 'implement', 'verify'])
+  assert.equal((await installWorkflowPack(service, cwd, specialist)).installed.length, 1)
   const pack = WORKFLOW_PACKS[0], name = pack.playbooks[0].name
   assert.equal((await inspectWorkflowPack(service, cwd, pack))[0].status, 'missing')
   assert.equal((await installWorkflowPack(service, cwd, pack)).installed.length, 1)

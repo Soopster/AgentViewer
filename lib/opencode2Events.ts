@@ -375,6 +375,12 @@ export class OpenCode2EventTranslator {
       case 'session.next.compaction.ended':
       case 'session.compaction.ended':
         return sessionId ? emit([{ type: 'session.compacted', properties: { sessionID: sessionId, reason: data.reason } } as OpenCodeEvent]) : []
+      case 'session.next.compaction.failed':
+      case 'session.compaction.failed':
+        // Compaction can fail while the enclosing execution still succeeds.
+        // Preserve its own event so neither a successful idle nor a turn error
+        // stands in for the compaction result.
+        return sessionId ? emit([{ type: 'session.compaction.failed', properties: { sessionID: sessionId, reason: data.reason } } as unknown as OpenCodeEvent]) : []
 
       case 'permission.asked': {
         const request = data as unknown as V2PermissionRequest

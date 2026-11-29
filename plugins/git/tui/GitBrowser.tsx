@@ -5,7 +5,7 @@ import type { GitKeyEvent, GitPopoverProps } from './GitPopover'
 import { GitReviewPopover } from './GitPopover'
 import { GitWorkspace } from './GitWorkspace'
 import { GitWorkflowMenu } from './GitWorkflowMenu'
-import { PopoverDetachButton, popoverRootProps, popoverFrameCells } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverRootProps, popoverFrameCells, useTuiIcons, type TuiIconName } from '../../../tui/opentui/shell/sdk'
 import { git } from '../../../lib/git/command'
 import { useGitWorkspace } from '../../../lib/git/useGitWorkspace'
 import { localWorkspaceTransport } from '../../../lib/git/workspaceService'
@@ -22,6 +22,7 @@ type DetailTab = 'Commit' | 'Changes' | 'File Tree'
 type Region = 'navigation' | 'history' | 'tabs' | 'detail'
 
 const TABS: DetailTab[] = ['Commit', 'Changes', 'File Tree']
+const GROUP_ICONS: Partial<Record<string, TuiIconName>> = { Worktrees: 'worktree', Branches: 'branch', Remotes: 'remote', Tags: 'tag', Stashes: 'stash', Submodules: 'submodule' }
 const GROUPS = ['Worktrees', 'Branches', 'Remotes', 'Tags', 'Stashes', 'Submodules']
 const fitLabel = (value: string, columns: number) => value.length <= columns ? value : `${value.slice(0, Math.max(0, columns - 1))}…`
 const safeLabel = (value: string) => value.replace(/[\x00-\x1f\x7f]/g, ' ')
@@ -61,6 +62,7 @@ function RepositoryBrowser(props: GitPopoverProps & { active: boolean; switchRoo
   const { theme, cwd, active, width, height, docked, onClose, switchRoot } = props
   const contextCwd = cwd || process.cwd()
   const workspace = useGitWorkspace(contextCwd, localWorkspaceTransport)
+  const icons = useTuiIcons()
   const { snapshot } = workspace
   const root = snapshot?.root ?? contextCwd
   useEffect(() => { if (active) void workspace.refresh() }, [active, workspace.refresh])
@@ -123,22 +125,23 @@ function RepositoryBrowser(props: GitPopoverProps & { active: boolean; switchRoo
       if (effectiveQuery && !matchesGroup && !matches.length) return
       const id = depth ? `remote-group:${name}` : name
       const closed = collapsed.has(id) || collapsedByDefault && !collapsed.has(`open:${id}`)
-      rows.push({ id, label: `${'  '.repeat(depth)}${query || !closed ? '▼' : '▶'} ${name} (${items.length})`, kind: 'group', depth })
+      const groupIcon = depth ? icons.icon('remote', '') : GROUP_ICONS[name] ? icons.icon(GROUP_ICONS[name]!, '') : ''
+      rows.push({ id, label: `${'  '.repeat(depth)}${icons.tree(Boolean(query) || !closed)} ${groupIcon ? `${groupIcon} ` : ''}${name} (${items.length})`, kind: 'group', depth })
       if (query || !closed) rows.push(...matches.map(item => ({ ...item, depth: depth + 1 })))
     }
     append('Worktrees', worktrees.map(w => ({ id: w.path, label: `${w.branch} · ${w.path.split('/').pop()}`, kind: 'worktree', path: w.path })))
-    append('Branches', snapshot?.branchRefs.map(b => ({ id: `branch:${b.name}`, label: `${b.name === snapshot.branch ? '● ' : ''}${b.name}`, kind: 'branch', ref: b.name })) ?? [])
+    append('Branches', snapshot?.branchRefs.map(b => ({ id: `branch:${b.name}`, label: `${b.name === snapshot.branch ? `${icons.g('●')} ` : ''}${b.name}`, kind: 'branch', ref: b.name })) ?? [])
     const remotes = snapshot?.remotes ?? []
     const matchingRemotes = query ? remotes.filter(remote => remote.toLowerCase().includes(query) || snapshot?.remoteBranches.some(b => b.remote === remote && b.name.toLowerCase().includes(query))) : remotes
     if (!query || 'remotes'.includes(query) || matchingRemotes.length) {
-      rows.push({ id: 'Remotes', label: `${query || !collapsed.has('Remotes') ? '▼' : '▶'} Remotes (${remotes.length})`, kind: 'group' })
+      rows.push({ id: 'Remotes', label: `${icons.tree(Boolean(query) || !collapsed.has('Remotes'))} ${icons.nerd ? `${icons.icon('remote', '')} ` : ''}Remotes (${remotes.length})`, kind: 'group' })
       if (query || !collapsed.has('Remotes')) for (const remote of ('remotes'.includes(query) ? remotes : matchingRemotes)) append(remote, snapshot?.remoteBranches.filter(b => b.remote === remote).map(b => ({ id: `remote:${b.name}`, label: b.branch, kind: 'remote-branch', ref: b.name })) ?? [], 1, true, 'remotes'.includes(query) ? '' : query)
     }
     append('Tags', tags.map(name => ({ id: `tag:${name}`, label: name, kind: 'tag', ref: name })))
     append('Stashes', snapshot?.stashes.map(s => ({ id: s.sha, label: s.label, kind: 'stash', ref: s.sha, selector: s.selector })) ?? [])
     append('Submodules', submodules.map(path => ({ id: `module:${path}`, label: path, kind: 'submodule', path })))
     return rows
-  }, [snapshot, worktrees, collapsed, sidebarFilter, tags, submodules])
+  }, [snapshot, worktrees, collapsed, sidebarFilter, tags, submodules, icons])
   useEffect(() => {
     let live = true
     void Promise.all([browseWorktrees(root), git(root, ['for-each-ref', '--format=%(refname:strip=2)', 'refs/tags']), git(root, ['ls-files', '--stage', '-z'])]).then(([trees, tagNames, staged]) => {
@@ -276,8 +279,8 @@ function RepositoryBrowser(props: GitPopoverProps & { active: boolean; switchRoo
   const navigationPanel = <GitSidebar theme={theme} width={navigationWidth} height={bodyH} repository={root.split('/').pop() ?? root} rows={navigation} cursor={navCursor} selection={selection.id} focused={region === 'navigation'} visible={active && props.focused !== false && (!sidebarOverlay || navigationOpen)} filter={sidebarFilter} filtering={filterEditing} scrollRef={navScroll} onResize={value => setSidebarWidth(Math.max(22, Math.min(value, Math.floor(popW * .45), popW - 60)))}
     onCollapse={() => { setFilterEditing(false); setNavigationOpen(false); if (!sidebarOverlay) setSidebarHidden(true); setRegion('tabs') }}
     onChoose={index => { setFilterEditing(false); setNavCursor(index); setRegion('navigation'); activate(navigation[index]!) }} onFilter={value => { setSidebarFilter(value); setNavCursor(2) }} onEdit={() => { setRegion('navigation'); setFilterEditing(true) }} />
-  const repoSummary = `[Repo] ${safeLabel(snapshot?.branch ?? 'Loading…')} ↑${snapshot?.ahead ?? 0} ↓${snapshot?.behind ?? 0}${narrow ? '' : ` · ${safeLabel(root.split('/').pop() ?? root)}${snapshot?.upstream ? ` → ${safeLabel(snapshot.upstream)}` : ' · no upstream'}`}`
-  const sidebarControl = narrow ? '[≡] ' : sidebarHidden ? '[▶ Sidebar] ' : '[◀] '
+  const repoSummary = `[${icons.nerd ? icons.icon('repository', '') : 'Repo'}] ${icons.nerd ? `${icons.icon('branch', '')} ` : ''}${safeLabel(snapshot?.branch ?? 'Loading…')} ${icons.g('↑')}${snapshot?.ahead ?? 0} ${icons.g('↓')}${snapshot?.behind ?? 0}${narrow ? '' : ` · ${safeLabel(root.split('/').pop() ?? root)}${snapshot?.upstream ? ` → ${safeLabel(snapshot.upstream)}` : ' · no upstream'}`}`
+  const sidebarControl = narrow ? `[${icons.g('≡')}] ` : sidebarHidden ? `[${icons.g('▶')} Sidebar] ` : `[${icons.g('◀')}] `
   const repoSummaryWidth = Math.max(1, popW - frame - 2 - 22 - sidebarControl.length - (snapshot?.operation ? 16 : 0))
   return <box id="git-browser-frame" {...popoverRootProps(Boolean(docked), { top: 1, left: 1, width: popW, height: popH }, props.zIndex ?? 50)}
     {...(docked ? {} : { border: true, borderColor: theme.border2 })}
@@ -298,8 +301,8 @@ function RepositoryBrowser(props: GitPopoverProps & { active: boolean; switchRoo
           <box id="git-history-header" height={1} width={contentW} flexShrink={0} overflow="hidden"><text fg={theme.muted} wrapMode="none">{`${selection.kind === 'branch' || selection.kind === 'remote-branch' ? selection.label : 'All Commits'} · subject / author / SHA / date${loading ? ' · Loading…' : ''}`}</text></box>
           <scrollbox id="git-history-scroll" ref={historyScroll} height={Math.max(1, historyH - 2 - (short ? 1 : 0))} width={contentW} flexShrink={0} minHeight={0} scrollY scrollX={false}><box height={historyStart} flexShrink={0} />{history.slice(historyStart, historyEnd).map((commit, offset) => { const index = historyStart + offset; return <box key={commit.sha} width={contentW - 1} height={1} flexShrink={0} overflow="hidden" backgroundColor={index === historyCursor ? theme.surface3 : undefined} onMouseDown={e => { e.stopPropagation(); setRegion('history'); setHistoryCursor(index); selectCommit(commit); setHistoryOnly(false) }}>
             <text fg={commit.sha === selectedCommit?.sha ? theme.cyan : theme.text} wrapMode="none">{contentW < 85
-              ? safeLabel(`${commit.graph ?? '●'} ${commit.sha.slice(0, 7)} ${commit.subject}`)
-              : `${safeLabel(`${commit.graph ?? '●'} ${commit.refs ? `[${fitLabel(commit.refs, 24)}] ` : ''}${commit.subject}`).slice(0, Math.max(12, contentW - 42)).padEnd(Math.max(12, contentW - 42))} ${safeLabel(commit.author).slice(0, 17).padEnd(17)} ${commit.sha.slice(0, 7)} ${commit.date.slice(0, 10)}`}</text>
+              ? safeLabel(`${commit.graph ?? icons.icon('commit', '●')} ${commit.sha.slice(0, 7)} ${commit.subject}`)
+              : `${safeLabel(`${commit.graph ?? icons.icon('commit', '●')} ${commit.refs ? `[${fitLabel(commit.refs, 24)}] ` : ''}${commit.subject}`).slice(0, Math.max(12, contentW - 42)).padEnd(Math.max(12, contentW - 42))} ${safeLabel(commit.author).slice(0, 17).padEnd(17)} ${commit.sha.slice(0, 7)} ${commit.date.slice(0, 10)}`}</text>
           </box>})}<box height={Math.max(0, history.length - historyEnd)} flexShrink={0} />{hasMore ? <box height={1} onMouseDown={() => setHistoryLimit(v => v + 100)}><text fg={theme.cyan}>Load 100 more…</text></box> : null}{!history.length && !loading ? <text fg={theme.dim}>No commits.</text> : null}</scrollbox>
           {short ? <box height={1} onMouseDown={() => { setHistoryOnly(false); setRegion('tabs') }}><text fg={theme.cyan}>[Enter / click: details]</text></box> : null}
           {short ? <box height={1} flexShrink={0}><text fg={theme.border} wrapMode="none">{'─'.repeat(contentW)}</text></box> : <GitDivider id="git-history-divider" vertical={false} width={contentW} height={1} size={historyH} theme={theme} onResize={value => setHistoryRows(Math.max(5, Math.min(value, bodyH - 10)))} />}

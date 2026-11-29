@@ -210,7 +210,10 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
     sessions: sessions.map(session => ({ key: sessionIdentityKey(session), title: session.customTitle || session.summary || session.firstPrompt || session.sessionId, cwd: session.cwd ?? null, activity: modActivity.get(sessionIdentityKey(session)) ?? 'idle', ...(runningSince.has(sessionIdentityKey(session)) ? { startedAt: runningSince.get(sessionIdentityKey(session)) } : {}), target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } })),
   } as const), [cwd, theme, appFocused, modSurfaces, selectedSession, sessions, modActivity, runningSince])
   useModAppHost(modAppSnapshot, modActions)
-  const close = useCallback(() => setOverlay(null), [])
+  // Closes the surface that asked, never another: a view may run a command that opens
+  // a different overlay and then close itself (What's new in Agent Viewer's Try it).
+  const overlaySurface = overlay?.surface ?? null
+  const close = useCallback(() => setOverlay(current => (current?.surface === overlaySurface ? null : current)), [overlaySurface])
   // A view opens a file's history in its place, on the same repository.
   const openFileHistory = useCallback((path: string) => {
     if (!isPluginSurfaceId('file-history') || !isPluginEnabled('file-history')) { showNotice('File history is off · turn its plugin on in Plugins'); return }

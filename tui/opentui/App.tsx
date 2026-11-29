@@ -345,6 +345,7 @@ import { TranscriptViewMenuOverlay } from './app/overlays/TranscriptViewMenuOver
 import { SelectMenusOverlay } from './app/overlays/SelectMenusOverlay'
 import { SessionRail } from './app/overlays/SessionRail'
 import { ExplorerOpenSessions, hasMixedProviders } from './app/ExplorerRail'
+import { RailActivityBar, RailSectionHeading, availableRailSections, railSectionTitle, type RailBadges, type RailSection } from './app/RailSections'
 import { TaskSidePanelFrame } from './app/overlays/TaskSidePanelFrame'
 import { cycleDensityValue, currentProjectName } from './app/viewHelpers'
 import { TUI_HANDOFF_COMMAND, CODEX_LIVE_ASSISTANT_UUID, CLAUDE_LIVE_ASSISTANT_UUID_PREFIX, TUI_SLASH_HINTS } from './app/composerConstants'
@@ -1529,8 +1530,45 @@ function OpenTuiWorkspace() {
   useEffect(() => {
     void readTuiShowSettledSessions().then(setShowSettled).catch(() => {})
   }, [])
+  // Sections (`railSections`): the bar picks what the rail shows. Coordinator is the rail's other view.
+  const railSectionsOn = viewSpec.railSections !== 'off'
+  const [storedRailSection, setStoredRailSection] = useWorkspaceState<RailSection>('railSection', 'sessions')
+  const railSection: RailSection = sidebarView === 'coordinator' ? 'coordinator'
+    : storedRailSection === 'coordinator' || (storedRailSection === 'spaces' && !workspacesEnabled) ? 'sessions' : storedRailSection
+  // Open and Needs-you are lists of their own: the stored filters and search do not narrow them.
+  const railFixed = railSectionsOn && (railSection === 'open' || railSection === 'active')
+  const railQuery = railSectionsOn && railSection !== 'search' ? '' : sessionSearchQuery
+  const listActivity = railFixed ? 'open' : sidebarActivity
+  const activeRailSessions = useMemo(() => {
+    if (!railSectionsOn) return NO_SESSIONS
+    const busy = new Map<string, Session>()
+    for (const session of [...openTabSessions, ...sessions]) {
+      const activity = sidebarSessionActivity.get(sessionKey(session))
+      if (activity === 'running' || activity === 'needs-input') busy.set(sessionKey(session), session)
+    }
+    return [...busy.values()]
+  }, [railSectionsOn, openTabSessions, sessions, sidebarSessionActivity])
+  const selectRailSection = useStableEvent((next: RailSection) => {
+    setStoredRailSection(next)
+    setSidebarView(next === 'coordinator' ? 'coordinator' : 'sessions')
+    setComposerActive(false); setFocusedPane('sessions')
+    setSessionSearchMode(next === 'search')
+  })
+  const cycleRailSection = useStableEvent(() => {
+    const all = availableRailSections(workspacesEnabled)
+    const next = all[(all.indexOf(railSection) + 1) % all.length]!
+    setStoredRailSection(next)
+    setSidebarView(next === 'coordinator' ? 'coordinator' : 'sessions')
+    showToggleOutcome('Rail section:', railSectionTitle(next))
+  })
+  // `/` means search wherever the rail is, so it opens the section that has the field.
+  useEffect(() => {
+    if (railSectionsOn && sessionSearchMode && sidebarView === 'sessions' && railSection !== 'search') setStoredRailSection('search')
+  }, [sessionSearchMode])
   // "Open transcripts": this workspace's tabs and the transcript on screen, and every Space's when they are lifted.
-  const openOnlySessions = useMemo(() => sidebarActivity === 'open' ? [...otherSpaceOpenSessions, ...openTabSessions, ...(selectedSession ? [selectedSession] : [])] : null, [sidebarActivity, otherSpaceOpenSessions, openTabSessions, selectedSession])
+  const openOnlySessions = useMemo(() => railSectionsOn && railSection === 'active' ? activeRailSessions
+    : listActivity === 'open' ? [...otherSpaceOpenSessions, ...openTabSessions, ...(selectedSession ? [selectedSession] : [])] : null,
+  [railSectionsOn, railSection, activeRailSessions, listActivity, otherSpaceOpenSessions, openTabSessions, selectedSession])
   const {
     toggleSidebarSort, resolvedExpandedKeys, normalizedSearchQuery, deferredSearchQuery,
     searchMatches, readCursorIndex, unreadBoundaryIndex, readerTitle, readerModel, gitRepoCwd,
@@ -1544,9 +1582,9 @@ function OpenTuiWorkspace() {
     expandedCardKeys, collapsedCardKeys, searchQuery, followTail, readTranscriptCursorKey,
     transcriptIndexByKey, unreadBoundaryKey, sessionDetail, selectedSession,
     focusedSplitPaneSession, workspaceCwd, sessions, composerSendState, composerLiveText, theme,
-    renderer, sessionSearchQuery, allProjects, worktreePaths: includeWorktrees ? worktreePaths : NO_WORKTREES, sidebarTag, hideScratch: sidebarActivity === 'settled' || sidebarActivity === 'open' ? false : hideScratch, openOnly: openOnlySessions, otherSpaceOpenSessions, selectedSessionKey,
+    renderer, sessionSearchQuery: railQuery, allProjects, worktreePaths: includeWorktrees ? worktreePaths : NO_WORKTREES, sidebarTag: railFixed ? null : sidebarTag, hideScratch: listActivity === 'settled' || listActivity === 'open' ? false : hideScratch, openOnly: openOnlySessions, otherSpaceOpenSessions, selectedSessionKey,
     liftAcrossSpaces: liftAcrossSpaces && workspacesEnabled, sidebarPinnedKeys,
-    sidebarSessionActivity, recentlyWrittenSessions, teamAttention, showSettled: showSettled || sidebarActivity === 'settled' || sidebarActivity === 'open',
+    sidebarSessionActivity, recentlyWrittenSessions, teamAttention, showSettled: showSettled || listActivity === 'settled' || listActivity === 'open',
   })
   useEffect(() => runProviderSubagentSummariesEffect({
     selectedSessionTarget, subagentSummariesReadRef, setProviderSubagentSummaries,
@@ -1569,9 +1607,9 @@ function OpenTuiWorkspace() {
     ? [hiddenNote ? `${hiddenNote} hidden` : '', ...narrowingNote].filter(Boolean).join(' · ') + '  ×'
     : hiddenCount ? `${hiddenCount} hidden` : ''
   const sidebarFilteredSessions = useMemo(() => {
-    return filterSessionsByActivity(filteredSessionsForSidebar, sidebarActivity,
+    return filterSessionsByActivity(filteredSessionsForSidebar, listActivity,
       session => sidebarSessionActivity.get(sessionKey(session)), session => sidebarPinnedKeys.has(sessionKey(session)))
-  }, [filteredSessionsForSidebar, sidebarActivity, sidebarPinnedKeys, sidebarSessionActivity])
+  }, [filteredSessionsForSidebar, listActivity, sidebarPinnedKeys, sidebarSessionActivity])
 
   const childrenByParentId = useMemo(() => {
     const map = new Map<string, SidebarSubagentEntry[]>()
@@ -1605,9 +1643,10 @@ function OpenTuiWorkspace() {
     // A tree shows each folder once, so the explorer is always grouped by project (folders ordered by their latest session).
     const builtEntries = buildSidebarEntries(sidebarFilteredSessions, viewSpec.railStyle === 'explorer' ? 'project' : sidebarSort, childrenByParentId, collapsedSubagentSet)
     // Sessions waiting on the user lead the rail; a search shows results in place.
-    const pinnedEntries = liftSidebarGroup(builtEntries, session => sidebarPinnedKeys.has(sessionKey(session)), PINNED_SESSIONS_KEY, 'PINNED')
-    const runningEntries = liftSidebarGroup(pinnedEntries, session => sidebarSessionActivity.get(sessionKey(session)) === 'running', RUNNING_SESSIONS_KEY, 'RUNNING')
-    const rawEntries = normalizedSessionQuery ? builtEntries : mergeCoordinatorGroups(liftNeedsInput(runningEntries, session => sidebarSessionActivity.get(sessionKey(session)) === 'needs-input'))
+    const liftsActivity = !railSectionsOn || railSection === 'active'
+    const pinnedEntries = railSectionsOn && railSection === 'active' ? builtEntries : liftSidebarGroup(builtEntries, session => sidebarPinnedKeys.has(sessionKey(session)), PINNED_SESSIONS_KEY, 'PINNED')
+    const runningEntries = !liftsActivity ? pinnedEntries : liftSidebarGroup(pinnedEntries, session => sidebarSessionActivity.get(sessionKey(session)) === 'running', RUNNING_SESSIONS_KEY, 'RUNNING')
+    const rawEntries = normalizedSessionQuery ? builtEntries : mergeCoordinatorGroups(liftsActivity ? liftNeedsInput(runningEntries, session => sidebarSessionActivity.get(sessionKey(session)) === 'needs-input') : runningEntries)
     // Folding hides a session's row, so remember each session's folder from the unfolded list.
     const folders = new Map<string, string>()
     let folderKey = ''
@@ -1625,7 +1664,7 @@ function OpenTuiWorkspace() {
       const idx = originalIndex.get(sessionKey(entry.session))
       return idx === undefined ? entry : { ...entry, absoluteIndex: idx }
     })
-  }, [sidebarFilteredSessions, filteredSessionsForSidebar, sessions, sidebarSort, childrenByParentId, collapsedSubagentSet, normalizedSessionQuery, collapsedDateGroups, sidebarSessionActivity, sidebarPinnedKeys, viewSpec.railStyle])
+  }, [sidebarFilteredSessions, filteredSessionsForSidebar, sessions, sidebarSort, childrenByParentId, collapsedSubagentSet, normalizedSessionQuery, collapsedDateGroups, sidebarSessionActivity, sidebarPinnedKeys, viewSpec.railStyle, railSectionsOn, railSection])
   // Keep keyboard navigation and neighbour prefetch on the same flattened
   // session order as the rendered sidebar. Rebuilding this array inside every
   // j/k handler was needlessly allocating one wrapper array per keypress.
@@ -3842,6 +3881,13 @@ function OpenTuiWorkspace() {
     return marks
   }, [otherWorkspaceOpenSessions, openTabSessions])
   const railExplorer = viewSpec.railStyle === 'explorer'
+  const railBadges = useMemo((): RailBadges => {
+    if (!railSectionsOn) return {}
+    const count = (value: number, urgent = false) => value ? { text: value > 99 ? '99+' : String(value), urgent } : undefined
+    const needsYou = activeRailSessions.some(session => sidebarSessionActivity.get(sessionKey(session)) === 'needs-input')
+    const teamWaiting = [...teamAttention.values()].reduce((total, team) => total + team.waiting, 0)
+    return { open: count(openTabSessions.length), active: count(activeRailSessions.length, needsYou), coordinator: count(teamWaiting, true) }
+  }, [railSectionsOn, activeRailSessions, sidebarSessionActivity, openTabSessions, teamAttention])
   // Each project heading's name as its directory spells it, and whether anything in it (folded or not) is busy.
   const explorerFolders = useMemo(() => {
     if (!railExplorer) return undefined
@@ -6519,7 +6565,7 @@ function OpenTuiWorkspace() {
     openComposerStashList, setThinkingMode, setComposerEnableWorkflow, setPluginManagerOpen,
     setRenameSessionKey, setRenameDraft, copyCliCommand,
     toggleSidebarSort, sidebarSort,
-    toggleHideScratch, toggleLiftAcrossSpaces, toggleSelectedSessionSettled, toggleShowSettled, setSidebarView,
+    toggleHideScratch, toggleLiftAcrossSpaces, toggleSelectedSessionSettled, toggleShowSettled, setSidebarView: railSectionsOn ? cycleRailSection : setSidebarView,
     refreshSessions, provider, selectedSessionTarget, refreshSelectedSessionDetail, requestExit,
   }, id)
   })
@@ -6891,7 +6937,7 @@ function OpenTuiWorkspace() {
           return next
         })
       },
-      effectiveFocus, sidebarSubagentCursor, key, handled, showNotice, setSidebarView,
+      effectiveFocus, sidebarSubagentCursor, key, handled, showNotice, setSidebarView: railSectionsOn ? cycleRailSection : setSidebarView,
       showToggleOutcome, sidebarView, moveCoordinatorSelection, jumpCoordinatorSelection,
       isShifted, openSelectedCoordinatorAgent, moveSelection, sidebarEntries, focusSidebarEntry,
       toggleHideScratch, toggleSelectedSessionSettled, toggleSidebarSort, sidebarSort,
@@ -7264,7 +7310,7 @@ function OpenTuiWorkspace() {
         onSidebarFocus={() => { setComposerActive(false); setFocusedPane('sessions') }}
         onSidebarViewChange={view => { setSidebarView(view); setComposerActive(false); setFocusedPane('sessions') }}
         railIconSet={railIconSet}
-        sidebarControls={<SidebarFilters onOpenMenu={setContextMenu} idPrefix="sidebar" theme={railTheme} query={sessionSearchQuery} searchFocused={sessionSearchMode}
+        sidebarControls={railFixed || (railSectionsOn && railSection === 'spaces') ? undefined : <SidebarFilters hideSearch={railSectionsOn && railSection !== 'search'} onOpenMenu={setContextMenu} idPrefix="sidebar" theme={railTheme} query={sessionSearchQuery} searchFocused={sessionSearchMode}
           iconSet={railIconSet}
           onSearchFocus={() => { setComposerActive(false); setFocusedPane('sessions'); setSessionSearchMode(true) }} onQuery={setSessionSearchQuery}
           onSubmit={() => { const first = sidebarEntries.map(sidebarEntrySession).find(Boolean); if (first) setSelectedSessionKey(sessionKey(first)); setSessionSearchMode(false) }}
@@ -7274,11 +7320,17 @@ function OpenTuiWorkspace() {
           />}
         coordinatorControls={<CoordinatorFilters theme={railTheme} iconSet={railIconSet} searchFocused={sessionSearchMode} onOpenMenu={setContextMenu}
           onSearchFocus={() => { setComposerActive(false); setFocusedPane('sessions'); setSessionSearchMode(true) }} onSubmit={() => setSessionSearchMode(false)} />}
-        sidebarOpenSessions={railExplorer ? <ExplorerOpenSessions sessions={openTabSessions} selectedKey={selectedSessionKey} titleOf={formatSessionTitle}
+        sidebarOpenSessions={railExplorer && !railSectionsOn ? <ExplorerOpenSessions sessions={openTabSessions} selectedKey={selectedSessionKey} titleOf={formatSessionTitle}
           collapsed={explorerOpenCollapsed} onToggle={() => setExplorerOpenCollapsed(value => !value)} width={sidebarInnerWidth} theme={railTheme} iconSet={railIconSet} badges={explorerBadges}
           onSelect={session => { selectTabSession(session); setFocusedPane('messages') }} onClose={closeSessionTab} /> : null}
         sidebarSortFixed={railExplorer}
-        sidebarStatus={<SidebarStatus theme={railTheme} iconSet={railIconSet} count={sidebarCountLabel} note={sidebarFilterNote} onClearNote={() => { setSidebarTag(null); setSidebarActivity(null) }} />}
+        sidebarSections={railSectionsOn ? {
+          current: railSection, barEdge: viewSpec.railSections === 'top' ? 'top' : 'bottom',
+          heading: <RailSectionHeading section={railSection} width={sidebarWidth} theme={railTheme} newIcon={tuiIcon(railIconSet, 'new-session', '+')} onNewSession={openNewSessionModal} />,
+          bar: <RailActivityBar section={railSection} sections={availableRailSections(workspacesEnabled)} onSelect={selectRailSection} width={sidebarWidth - 2} theme={railTheme} iconSet={railIconSet}
+            edge={viewSpec.railSections === 'top' ? 'top' : 'bottom'} badges={railBadges} />,
+        } : undefined}
+        sidebarStatus={<SidebarStatus theme={railTheme} iconSet={railIconSet} count={sidebarCountLabel} note={railFixed ? '' : sidebarFilterNote} onClearNote={() => { setSidebarTag(null); setSidebarActivity(null) }} />}
         onNewSession={openNewSessionModal}
         onOpenTabManager={tabManagerPluginOn ? openTabManagerFromStrip : undefined}
         surfacePanelAtBottom={surfacePanelAtBottom}

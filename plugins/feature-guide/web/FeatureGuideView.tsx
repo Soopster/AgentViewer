@@ -3,9 +3,18 @@
 // What's new in Agent Viewer on the Web: features by date as the list, how to
 // use the selected one as the detail. A narrow panel shows one at a time.
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { getPluginCommand } from '@/lib/plugins/catalog'
+import { dispatchPluginCommand } from '@/lib/plugins/commandBus'
+import { isPluginEnabled } from '@/lib/plugins/enablement'
 import { FEATURE_AREAS, featureGuideMarkdown, featureGuideRows, featureMarkdown, featureNewAfter, filterFeatures, formatFeatureDate, sortedFeatures, type FeatureArea, type FeatureGuideEntry } from '@/lib/featureGuide'
 
 const WIDE_MIN_PX = 720
+
+/** The command the Web can run for a feature: a plugin command drawn on the Web. Host commands are terminal-only. */
+function webCommand(entry: FeatureGuideEntry): string | null {
+  const command = entry.command ? getPluginCommand(entry.command) : undefined
+  return command && command.renderers.includes('web') ? command.id : null
+}
 const muted = 'var(--text-3, var(--text-2))'
 
 function useWidth<T extends HTMLElement>() {
@@ -46,6 +55,7 @@ export function FeatureGuideView({ docked, onClose, entries }: { docked: boolean
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [showDetail, setShowDetail] = useState(false)
   const [copied, setCopied] = useState<'item' | 'all' | null>(null)
+  const [tryNote, setTryNote] = useState<string | null>(null)
   const [rootRef, width] = useWidth<HTMLDivElement>()
   const detailRef = useRef<HTMLDivElement | null>(null)
 
@@ -60,9 +70,21 @@ export function FeatureGuideView({ docked, onClose, entries }: { docked: boolean
 
   const select = useCallback((key: string, open = false) => {
     setSelectedKey(key)
+    setTryNote(null)
     if (open) setShowDetail(true)
     detailRef.current?.scrollTo?.({ top: 0 })
   }, [])
+
+  const runnable = entry ? webCommand(entry) : null
+  // Run first, then close: the host closes only the guide's own overlay, so what the
+  // command opened stays. A command nobody handled leaves the guide open and says why.
+  const tryIt = useCallback(() => {
+    if (!entry || !runnable) return
+    const pluginId = getPluginCommand(runnable)?.pluginId
+    if (pluginId && !isPluginEnabled(pluginId)) { setTryNote(`Turn on the ${pluginId} plugin (palette → Plugins) to use this.`); return }
+    if (dispatchPluginCommand(runnable)) onClose()
+    else setTryNote('Nothing here can open this yet: select a session (or a repository) first.')
+  }, [entry, onClose, runnable])
 
   const copy = useCallback((kind: 'item' | 'all') => {
     const text = kind === 'item' ? (entry ? featureMarkdown(entry) : '') : featureGuideMarkdown(shown)
@@ -139,6 +161,15 @@ export function FeatureGuideView({ docked, onClose, entries }: { docked: boolean
             : <Steps title="How to use it here" items={entry.web} />}
           <Steps title="In the terminal app" items={entry.tui} />
           <Steps title="Good to know" items={entry.notes ?? []} bullet="·" />
+          {runnable ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 20 }}>
+              <button type="button" onClick={tryIt} data-try-it={runnable}
+                style={{ fontSize: 13, fontWeight: 600, padding: '6px 14px', borderRadius: 6, border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--accent-foreground, var(--surface))', cursor: 'pointer' }}>
+                Try it
+              </button>
+              {tryNote ? <span role="status" style={{ fontSize: 12, color: 'var(--text-2)' }}>{tryNote}</span> : null}
+            </div>
+          ) : null}
         </article>
       )}
     </div>

@@ -26,7 +26,10 @@ export function workspaceBadge(controller: SpacesController, workspace: Workspac
   if (attention.some(mark => mark?.unread)) return '●'
   return ''
 }
-export function SpacesRail({ theme, width, onManage, iconSet = 'standard', under = false }: { theme: TuiThemePalette; width: number; onManage: (id?: string, close?: boolean) => void; iconSet?: ViewIconSet; under?: boolean }) {
+export function SpacesRail({ theme, width, onManage, iconSet = 'standard', under = false, expanded = false }: { theme: TuiThemePalette; width: number; onManage: (id?: string, close?: boolean) => void; iconSet?: ViewIconSet; under?: boolean
+  /** The rail's Spaces section: every space, each followed by its workspaces. */
+  expanded?: boolean
+}) {
   const context = useWorkspaceContext()!
   useSyncExternalStore(context.controller.subscribeAttention, context.controller.getAttentionVersion, context.controller.getAttentionVersion)
   const state = useSyncExternalStore(context.controller.subscribe, context.controller.getSnapshot, context.controller.getSnapshot)
@@ -34,7 +37,7 @@ export function SpacesRail({ theme, width, onManage, iconSet = 'standard', under
   const spaceCount = Math.min(4, state.spaces.length)
   // One space is the folder you are in: one row naming it, with the manage controls at its end.
   // The "Spaces" heading and a list return once there is a second space to choose between.
-  if (state.spaces.length === 1) {
+  if (state.spaces.length === 1 && !expanded) {
     const space = state.spaces[0]!
     const badge = space.workspaces.map(workspace => workspaceBadge(context.controller, workspace)).find(Boolean)
     const label = space.name === path.basename(space.cwd) ? space.name : `${space.name} · ${path.basename(space.cwd)}`
@@ -53,9 +56,10 @@ export function SpacesRail({ theme, width, onManage, iconSet = 'standard', under
   const faint = mixHexColor(quiet, theme.surface, 0.55) ?? theme.border
   const resting = mixHexColor(theme.text, theme.surface, 0.25) ?? theme.text
   const activeIndex = state.spaces.findIndex(space => space.id === state.activeSpaceId)
-  const shown = state.spaces.slice(Math.max(0, activeIndex - 3), Math.max(4, activeIndex + 1))
+  const shown = expanded ? state.spaces : state.spaces.slice(Math.max(0, activeIndex - 3), Math.max(4, activeIndex + 1))
   const labels = spaceLabels(state.spaces)
-  return <box id="spaces-rail" zIndex={under ? 0 : NAVIGATION_Z_INDEX} height={spaceCount + 2} flexShrink={0} flexDirection="column" border={[]} borderColor={theme.border}>
+  const rows = expanded ? shown.reduce((total, space) => total + 1 + space.workspaces.length, 0) : spaceCount
+  return <box id="spaces-rail" zIndex={under ? 0 : NAVIGATION_Z_INDEX} height={rows + 2} flexShrink={expanded ? 1 : 0} flexDirection="column" overflow={expanded ? 'hidden' : 'visible'} border={[]} borderColor={theme.border}>
     <box height={1} paddingX={1} flexDirection="row">
       <text fg={quiet} attributes={TextAttributes.BOLD} flexShrink={0} wrapMode="none" selectable={false}>SPACES </text>
       {/* The heading's own rule sets the list apart from the Sessions/Coordinator tabs without spending a row. */}
@@ -74,13 +78,24 @@ export function SpacesRail({ theme, width, onManage, iconSet = 'standard', under
       const label = fit(labels.get(space.id) ?? space.name, Math.max(width - 11, 4))
       const name = label.startsWith(space.name) ? space.name : label
       const detail = label.slice(name.length).replace(/^ (?:· )?/, '')
-      return <box key={space.id} id={`space:${space.id}`} height={1} paddingX={1} flexDirection="row" backgroundColor={current ? theme.surface3 : theme.surface}
+      const row = <box key={space.id} id={`space:${space.id}`} height={1} flexShrink={0} paddingX={1} flexDirection="row" backgroundColor={current ? theme.surface3 : theme.surface}
         onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); context.controller.activate(space.id) } else if (event.button === 2) { event.stopPropagation(); onManage(space.id) } }}>
         <text fg={theme.cyan} flexShrink={0} wrapMode="none" selectable={false}>{current ? ` ${tuiIcon(iconSet, 'prompt', '▸')} ` : '   '}</text>
         <text fg={current ? theme.cyan : resting} attributes={current ? TextAttributes.BOLD : TextAttributes.NONE} wrapMode="none">{name}{detail ? <span fg={quiet} attributes={TextAttributes.NONE}>{`  ${detail}`}</span> : null}</text>
         <box flexGrow={1} />
         <text fg={badgeColor(badge, theme)} wrapMode="none" selectable={false}>{badge ? ` ${badge}` : ''}</text>
       </box>
+      if (!expanded) return row
+      return [row, ...space.workspaces.map(workspace => {
+        const shownHere = current && space.activeWorkspaceId === workspace.id
+        const mark = workspaceBadge(context.controller, workspace)
+        return <box key={workspace.id} id={`rail-workspace:${workspace.id}`} height={1} flexShrink={0} paddingX={1} flexDirection="row" backgroundColor={theme.surface}
+          onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); context.controller.activate(space.id, workspace.id) } else if (event.button === 2) { event.stopPropagation(); onManage(workspace.id) } }}>
+          <text fg={shownHere ? theme.cyan : quiet} wrapMode="none" selectable={false}>{`     ${shownHere ? '● ' : '  '}${fit(workspace.name, Math.max(width - 14, 4))}`}</text>
+          <box flexGrow={1} />
+          <text fg={badgeColor(mark, theme)} wrapMode="none" selectable={false}>{mark ? ` ${mark}` : ''}</text>
+        </box>
+      })]
     })}
     <box id="spaces-rule" height={1} flexShrink={0} marginX={1} overflow="hidden">
       <text fg={faint} wrapMode="none" selectable={false}>{'─'.repeat(200)}</text>

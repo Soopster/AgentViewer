@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, popoverRootProps } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverRootProps, useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useWorkspaceContext, useWorkspaceState } from '../../../tui/opentui/shell/sdk'
 import { buildEditorFileTree as buildTree, compareEditorPaths, type TreeNode } from './editorFileTree'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -1410,6 +1410,7 @@ export function EditorPopover({
   active = true,
   onDetach,
 }: Props) {
+  const icons = useTuiIcons()
   const workspace = useWorkspaceContext()
   const root = resolve(cwd || process.cwd())
   const [projectFiles, setProjectFiles] = useState<string[]>([])
@@ -5134,7 +5135,7 @@ export function EditorPopover({
                 activateTab(tab.path)
               }}
             >
-              <text fg={selected ? theme.cyan : theme.dim} wrapMode="none">{`${selected ? '●' : '○'} ${basename(tab.path)}${tabDirty ? ' +' : ''} `}</text>
+              <text fg={selected ? theme.cyan : theme.dim} wrapMode="none">{`${icons.nerd ? icons.file(tab.path) : `${selected ? '●' : '○'} `}${basename(tab.path)}${tabDirty ? ` ${icons.g('●')}` : ''} `}</text>
               <text
                 fg={tabDirty ? theme.amber : theme.dim}
                 onMouseUp={(event: MouseEvent) => {
@@ -5158,7 +5159,7 @@ export function EditorPopover({
               <text fg={theme.dim}>{projectFiles.length}</text>
             </box>
             <box height={1} paddingX={1} backgroundColor={theme.surface2}>
-              <text fg={theme.cyan} wrapMode="none">{fitText(`▾ ${basename(root)}`, explorerWidth - 4)}</text>
+              <text fg={theme.cyan} wrapMode="none">{fitText(`${icons.nerd ? `${icons.icon('folder-open', '▾')}` : '▾'} ${basename(root)}`, explorerWidth - 4)}</text>
             </box>
             <scrollbox
               id="project-editor-explorer-scrollbox"
@@ -5172,7 +5173,8 @@ export function EditorPopover({
               {treeRows.map((row, index) => {
                 const selected = index === treeCursor
                 const indent = '  '.repeat(row.depth)
-                const glyph = row.kind === 'directory' ? (treeExpanded.has(row.path) ? '▾' : '▸') : '◇'
+                const glyph = !icons.nerd ? row.kind === 'directory' ? (treeExpanded.has(row.path) ? '▾' : '▸') : '◇'
+                  : row.kind === 'directory' ? `${icons.tree(treeExpanded.has(row.path))} ${icons.file(row.name, 'dir', treeExpanded.has(row.path)).trimEnd()}` : icons.file(row.name).trimEnd()
                 const fg = row.kind === 'directory' ? theme.cyan : detectTuiCodeFiletypeFromPath(row.path) ? theme.text : theme.muted
                 return (
                   <box
@@ -5275,16 +5277,16 @@ export function EditorPopover({
             {`${fitText(enclosingSymbols.map((symbol) => symbol.name).join(' \u203a '), Math.max(12, Math.floor(editorWidth * 0.3)))}  `}
           </text>
         ) : null}
-        {dirty ? <text fg={theme.amber}>● modified  </text> : <text fg={theme.green}>✓ saved  </text>}
+        {dirty ? <text fg={theme.amber}>{`${icons.g('●')} modified  `}</text> : <text fg={theme.green}>{`${icons.g('✓')} saved  `}</text>}
         {activeTab?.truncated ? (
           <text fg={theme.amber} wrapMode="none">
-            {`⚠ read-only · first ${formatEditorSize(activeTab.truncated.shownChars)} of ${formatEditorSize(activeTab.truncated.totalChars)}  `}
+            {`${icons.g('⚠')} read-only · first ${formatEditorSize(activeTab.truncated.shownChars)} of ${formatEditorSize(activeTab.truncated.totalChars)}  `}
           </text>
         ) : null}
-        {activePath && diskConflicts.has(activePath) ? <text fg={theme.red}>⚠ disk changed  </text> : null}
-        {counts.errors > 0 ? <text fg={theme.red}>{`× ${counts.errors} `}</text> : null}
-        {counts.warnings > 0 ? <text fg={theme.amber}>{`▲ ${counts.warnings} `}</text> : null}
-        {counts.info > 0 ? <text fg={theme.cyan}>{`● ${counts.info} `}</text> : null}
+        {activePath && diskConflicts.has(activePath) ? <text fg={theme.red}>{`${icons.g('⚠')} disk changed  `}</text> : null}
+        {counts.errors > 0 ? <text fg={theme.red}>{`${icons.g('×')} ${counts.errors} `}</text> : null}
+        {counts.warnings > 0 ? <text fg={theme.amber}>{`${icons.g('▲')} ${counts.warnings} `}</text> : null}
+        {counts.info > 0 ? <text fg={theme.cyan}>{`${icons.nerd ? icons.icon('system', '●') : '●'} ${counts.info} `}</text> : null}
         {multiCursor && multiCursor.ranges.length > 1 ? <text fg={theme.violet}>{` ${multiCursor.ranges.length} cursors`}</text> : null}
         <text fg={lspStatus?.state === 'ready' ? theme.green : theme.dim} wrapMode="none">
           {` ${fitText(lspStatusText(lspStatus), Math.max(18, Math.floor(editorWidth * 0.42)))}`}
@@ -5357,7 +5359,7 @@ export function EditorPopover({
           title=" Project search "
         >
           <box height={1} paddingX={1} backgroundColor={theme.surface2} flexDirection="row">
-            <text fg={theme.text} wrapMode="none">{`⌕ ${projectSearchQuery || 'search files and unsaved buffers…'}`}</text>
+            <text fg={theme.text} wrapMode="none">{`${icons.g('⌕')} ${projectSearchQuery || 'search files and unsaved buffers…'}`}</text>
             <box flexGrow={1} />
             <text fg={projectSearchRegex ? theme.amber : theme.dim}>.*</text>
             <text fg={projectSearchMatchCase ? theme.amber : theme.dim}> Aa</text>
@@ -5424,7 +5426,7 @@ export function EditorPopover({
           title={searchReplaceMode ? ' Replace in file ' : ' Find in file '}
         >
           <box height={1} paddingX={1} backgroundColor={theme.surface2} flexDirection="row">
-            <text fg={searchInput === 'find' ? theme.amber : theme.text} wrapMode="none">{`⌕ ${searchQuery || 'type to search…'}`}</text>
+            <text fg={searchInput === 'find' ? theme.amber : theme.text} wrapMode="none">{`${icons.g('⌕')} ${searchQuery || 'type to search…'}`}</text>
             <box flexGrow={1} />
             <text fg={searchMatchCase ? theme.amber : theme.dim}>Aa</text>
             <text fg={searchRegex ? theme.amber : theme.dim}> .*</text>
@@ -5480,7 +5482,7 @@ export function EditorPopover({
                       goToDiagnostic(index)
                     }}
                   >
-                    <text fg={severityColor} wrapMode="none">{diagnostic.severity === 1 ? '● ' : diagnostic.severity === 2 ? '▲ ' : '◇ '}</text>
+                    <text fg={severityColor} wrapMode="none">{icons.nerd ? `${icons.icon(diagnostic.severity === 1 ? 'error' : diagnostic.severity === 2 ? 'attention' : 'system', '')} ` : diagnostic.severity === 1 ? '● ' : diagnostic.severity === 2 ? '▲ ' : '◇ '}</text>
                     <text fg={theme.dim} wrapMode="none">{`${String(diagnostic.line + 1).padStart(5)}:${String(diagnostic.character + 1).padEnd(4)}`}</text>
                     <text fg={index === problemCursor ? theme.text : theme.muted} wrapMode="none">
                       {fitText(`${diagnostic.source ? `${diagnostic.source}: ` : ''}${diagnostic.message.replace(/\s+/g, ' ')}`, Math.max(20, Math.floor(width * 0.55)))}
@@ -5698,7 +5700,7 @@ export function EditorPopover({
                   void applyCodeAction(action)
                 }}
               >
-                <text fg={action.preferred ? theme.green : index === codeActionCursor ? theme.amber : theme.text}>{action.preferred ? '● ' : '◇ '}</text>
+                <text fg={action.preferred ? theme.green : index === codeActionCursor ? theme.amber : theme.text}>{action.preferred ? `${icons.g('●')} ` : `${icons.g('◇')} `}</text>
                 <text fg={index === codeActionCursor ? theme.text : theme.muted} wrapMode="none">{fitText(action.title, Math.max(20, Math.floor(width * 0.38)))}</text>
                 <box flexGrow={1} />
                 <text fg={theme.dim} wrapMode="none">{fitText(action.kind ?? (action.edit ? 'edit' : 'command'), 18)}</text>

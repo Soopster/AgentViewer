@@ -31,6 +31,13 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'rail-sections', title: 'Session rail sections with an activity bar', added: '2026-11-29', area: 'Customize',
+    summary: 'Split the session rail into sections picked from an editor-style bar: Sessions, Search, Open, Needs you and running, Spaces and Coordinator, with counts.',
+    tui: ['Open View Studio (v, then e) → Panels → "Rail sections" → bar at bottom or top.', 'Click an icon, or press a on the focused rail to step through the sections; / opens Search.'],
+    web: ['Not in the Web app yet.'],
+    notes: ['The terminal only. It works with both rail styles.'],
+  },
+  {
     id: 'web-spaces', title: 'Spaces and workspaces on the Web', added: '2026-11-29', area: 'Workspace', command: 'spaces-switcher',
     summary: 'The Web now has the terminal app\'s Spaces and workspaces: one Space per project, each with numbered workspaces that keep their own tabs. The list is shared, so a space made in either app appears in both.',
     tui: ['Palette → "Spaces and workspaces" (or ⌃B S); Shift+←/→ steps through workspaces.', 'A space or workspace made on the Web shows up within a second.'],
