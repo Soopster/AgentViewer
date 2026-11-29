@@ -6,7 +6,7 @@ import { DashboardIcon } from './shell/dashboardIcons'
 import { dispatchPluginCommand } from '@/lib/plugins/commandBus'
 import { useSidebarResize } from './session-list/useSidebarResize'
 
-import { providerNativeSelectClassName, collapsedPrimaryButtonStyle, sidebarHeaderPrimaryActionStyle, collapsedIconButtonStyle, sidebarHeaderIconActionStyle, segmentStyle } from './session-list/appearance'
+import { sidebarFilterSelectClassName, providerNativeSelectClassName, collapsedPrimaryButtonStyle, sidebarHeaderPrimaryActionStyle, collapsedIconButtonStyle, sidebarHeaderIconActionStyle, segmentStyle } from './session-list/appearance'
 import { sessionTabKey, providerLabel } from './session-list/presentation'
 import { ShowProviderContext, EMPTY_TEAM_ATTENTION, TeamAttentionContext, SidebarRowsContext } from './session-list/contexts'
 import { SessionContextMenu, type SessionMenuState } from './session-list/SessionContextMenu'
@@ -27,11 +27,11 @@ import {
 import { sameProjectPath } from '@/lib/projectPaths'
 
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption, nativeSelectBaseClassName } from '@/components/ui/native-select'
+import { SIDEBAR_ACTIVITY_OPTIONS, type SidebarActivity } from '@/lib/sessionSidebarModel'
 import { SidebarSessionFilters } from './session-list/SidebarSessionFilters'
 import {
   SidebarContent,
@@ -43,7 +43,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { cn } from '@/lib/utils'
-import { BookOpen, Bot, Command, GitBranch, LayoutDashboard, ListTree, Search, SlidersHorizontal } from 'lucide-react'
+import { BookOpen, Bot, Command, GitBranch, LayoutDashboard, ListTree, Search, SlidersHorizontal, X } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import { useSessionListModel } from './session-list/useSessionListModel'
 
@@ -863,6 +863,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
       }}
     >
       <SidebarRail
+        className="w-1.5"
         onMouseDown={(e) => {
           e.preventDefault()
           startResize(e.clientX)
@@ -875,361 +876,209 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
       />
       <SidebarHeader>
         <div
+          className="grid gap-2 border-b border-[var(--border)] px-3 py-2"
           style={{
-            padding: '12px 14px 10px',
-            borderBottom: '1px solid var(--border)',
-            flexShrink: 0,
             background: colorTreatment === 'flat' ? 'var(--surface)' : 'linear-gradient(160deg, rgba(139,128,240,0.07) 0%, transparent 60%)',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                width: '100%',
-                minWidth: 0,
-              }}
-            >
-              {!collapsed && (
-                <div
-                  style={{
-                    fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-                    fontSize: 14,
-                    fontWeight: 600,
-                    letterSpacing: 0,
-                    color: 'var(--text)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    minWidth: 0,
-                    flex: 1,
-                  }}
-                >
-                  <img
-                    src="/icon.png"
-                    alt=""
-                    width={16}
-                    height={16}
-                    style={{ borderRadius: 4, flexShrink: 0 }}
-                  />
-                  <span style={{ flex: 1 }}>Agent Viewer</span>
-                </div>
-              )}
-              <SidebarTrigger
-                title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                className="ml-auto size-7 shrink-0 rounded-md border-transparent bg-transparent px-0 text-[var(--text-3)] shadow-none hover:bg-[var(--surface-3)]"
-              />
+          <div className="flex min-w-0 items-center gap-1">
+            <div className="mr-auto flex shrink-0 items-center gap-1.5 text-sm font-semibold text-[var(--text)]">
+              <img src="/icon.png" alt="" width={16} height={16} className="rounded-sm" />
+              <span>Agent Viewer</span>
             </div>
-            {!collapsed && (
-              <div
-                style={{
-                  display: 'grid',
-                  gap: 8,
-                  width: '100%',
-                  minWidth: 0,
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    width: '100%',
-                    minWidth: 0,
-                  }}
-                >
-                  {onNewSession && (
-                    <Button
-                      onClick={onNewSession}
-                      disabled={creatingSession}
-                      variant="outline"
-                      size="sm"
-                      aria-label="Start a new agent session"
-                      className="av-hover-control"
-                      style={{
-                        ...sidebarHeaderPrimaryActionStyle,
-                        cursor: creatingSession ? 'not-allowed' : 'pointer',
-                        opacity: creatingSession ? 0.55 : 1,
-                      }}
-                    >
-                      <span aria-hidden="true">{creatingSession ? '…' : '+'}</span>
-                      <span>New</span>
-                    </Button>
-                  )}
-                  {onNewScratchSession && (
-                    <Button
-                      onClick={onNewScratchSession}
-                      disabled={creatingSession}
-                      variant="outline"
-                      size="sm"
-                      title="New scratch chat — not tied to a repository"
-                      aria-label="Start a scratch chat, not tied to a repository"
-                      className="av-hover-control"
-                      style={{
-                        ...sidebarHeaderPrimaryActionStyle,
-                        cursor: creatingSession ? 'not-allowed' : 'pointer',
-                        opacity: creatingSession ? 0.55 : 1,
-                      }}
-                    >
-                      <span>Scratch</span>
-                    </Button>
-                  )}
-                  <div
-                    aria-label="Sidebar shortcuts"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      marginLeft: 'auto',
-                    }}
+            <ThemeToggle />
+            <SidebarTrigger
+              title="Collapse sidebar"
+              className="size-7 shrink-0 rounded-md border-transparent bg-transparent px-0 text-[var(--text-3)] shadow-none hover:bg-[var(--surface-3)]"
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            {(onNewSession || onNewScratchSession) && (
+              <div role="group" aria-label="Create session" className="flex items-center gap-1">
+                {onNewSession && (
+                  <Button
+                    onClick={onNewSession}
+                    disabled={creatingSession}
+                    variant="outline"
+                    size="sm"
+                    aria-label="Start a new agent session"
+                    className="av-hover-control shadow-none"
+                    style={sidebarHeaderPrimaryActionStyle}
                   >
-                    {pluginDashboards.map(dashboard => <Button key={dashboard.id}
-                      onClick={() => dispatchPluginCommand(dashboard.command)} variant="outline" size="sm"
-                      aria-label={dashboard.launcherLabel ?? `Open ${dashboard.title}`}
-                      className="av-hover-control" style={sidebarHeaderIconActionStyle({ active: selectedDashboard === dashboard.id, accent: 'cyan' })}>
-                      <DashboardIcon icon={dashboard.icon} glyph={dashboard.glyph} size={15} />
-                    </Button>)}
-                    <Button
-                      onClick={onOpenCommandPalette}
-                      variant="outline"
-                      size="sm"
-                      aria-label="Open command palette"
-                      className="av-hover-control"
-                      style={sidebarHeaderIconActionStyle()}
-                    >
-                      <Command size={15} strokeWidth={2.2} />
-                    </Button>
-                    <Button
-                      onClick={onOpenGit}
-                      disabled={!canOpenGit}
-                      variant="outline"
-                      size="sm"
-                      aria-label={canOpenGit ? 'Open git status' : 'Select a session or project to open git status'}
-                      className="av-hover-control"
-                      style={sidebarHeaderIconActionStyle({ disabled: !canOpenGit })}
-                    >
-                      <GitBranch size={15} strokeWidth={2.2} />
-                    </Button>
-                  </div>
-                </div>
-                <ThemeToggle />
+                    <span aria-hidden="true">{creatingSession ? '…' : '+'}</span>
+                    New
+                  </Button>
+                )}
+                {onNewScratchSession && (
+                  <Button
+                    onClick={onNewScratchSession}
+                    disabled={creatingSession}
+                    variant="outline"
+                    size="sm"
+                    title="New scratch chat — not tied to a repository"
+                    aria-label="Start a scratch chat, not tied to a repository"
+                    className="av-hover-control shadow-none"
+                    style={sidebarHeaderPrimaryActionStyle}
+                  >
+                    Scratch
+                  </Button>
+                )}
               </div>
             )}
+            <div role="group" aria-label="Sidebar shortcuts" className="flex min-w-0 flex-wrap items-center gap-0.5">
+              {pluginDashboards.map(dashboard => {
+                const label = dashboard.launcherLabel ?? `Open ${dashboard.title}`
+                return (
+                  <Button key={dashboard.id} onClick={() => dispatchPluginCommand(dashboard.command)} variant="outline" size="sm"
+                    aria-label={label} title={label}
+                    className="av-hover-control shadow-none" style={sidebarHeaderIconActionStyle({ active: selectedDashboard === dashboard.id, accent: 'cyan' })}>
+                    <DashboardIcon icon={dashboard.icon} glyph={dashboard.glyph} size={15} />
+                  </Button>
+                )
+              })}
+              <Button
+                onClick={onOpenCommandPalette}
+                variant="outline"
+                size="sm"
+                aria-label="Open command palette"
+                title="Open command palette"
+                className="av-hover-control shadow-none"
+                style={sidebarHeaderIconActionStyle()}
+              >
+                <Command size={15} strokeWidth={2.2} />
+              </Button>
+              <Button
+                onClick={onOpenGit}
+                disabled={!canOpenGit}
+                variant="outline"
+                size="sm"
+                aria-label={canOpenGit ? 'Open git status' : 'Select a session or project to open git status'}
+                title={canOpenGit ? 'Open git status' : 'Select a session or project to open git status'}
+                className="av-hover-control shadow-none"
+                style={sidebarHeaderIconActionStyle({ disabled: !canOpenGit })}
+              >
+                <GitBranch size={15} strokeWidth={2.2} />
+              </Button>
+            </div>
           </div>
         </div>
-        {!collapsed && (
-          <Card
-            style={{
-              margin: '6px 14px 8px',
-              borderRadius: 0,
-              border: 'none',
-              background: 'transparent',
-              boxShadow: 'none',
-            }}
-          >
-            <CardHeader className="sr-only">
-              <CardTitle>Session filters</CardTitle>
-            </CardHeader>
-            <CardContent style={{ padding: 0 }}>
-              <div style={{ display: 'grid', gap: 5 }}>
-                  <NativeSelect
-                    ref={providerSelectRef}
-                    aria-label="Provider"
-                    value={provider === 'all' ? 'all' : providerInstanceId}
-                    onChange={(event) => {
-                      if (event.target.value === 'all') return onChangeProvider('all')
-                      const instance = providerInstances.find((candidate) => candidate.id === event.target.value)
-                      if (instance) onChangeProvider(instance.provider, instance.id)
-                    }}
-                    disabled={switchingProvider}
-                    className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed opacity-60' : 'cursor-pointer')}
-                  >
-                    {providerInstances.map((instance) => (
-                      <NativeSelectOption key={instance.id} value={instance.id}>
-                        {instance.displayName}
-                      </NativeSelectOption>
-                    ))}
-                    <NativeSelectOption value="all">All providers</NativeSelectOption>
-                  </NativeSelect>
-                </div>
-                <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <Input
-                    ref={searchInputRef}
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                    placeholder="Search title, tags, path, prompt…"
-                    className="av-hover-control"
-                    style={{
-                      flex: 1,
-                      height: 30,
-                      borderRadius: 6,
-                      border: '1px solid transparent',
-                      background: 'var(--surface-2)',
-                      color: 'var(--text)',
-                      padding: '0 10px',
-                      fontSize: 12,
-                      outline: 'none',
-                    }}
-                  />
-                  {(searchText || activeTag) && (
-                    <Button
-                      onClick={() => {
-                        setSearchText('')
-                        setActiveTag(null)
-                      }}
-                      variant="outline"
-                      size="sm"
-                      className="av-hover-control"
-                      style={{
-                        height: 30,
-                        padding: '0 10px',
-                        borderRadius: 6,
-                        border: '1px solid var(--border)',
-                        background: 'var(--surface-2)',
-                        color: 'var(--text-3)',
-                        fontSize: 12,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Clear
-                    </Button>
-                  )}
-                </div>
-                {popularTags.length > 0 && (
-                  <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {popularTags.map(([tag, count]) => {
-                      const selected = activeTag?.toLowerCase() === tag.toLowerCase()
-                      return (
-                        <Button
-                          key={tag}
-                          onClick={() => setActiveTag((prev) => prev?.toLowerCase() === tag.toLowerCase() ? null : tag)}
-                          variant="outline"
-                          size="sm"
-                          className="av-hover-control"
-                          style={{
-                            height: 24,
-                            padding: '0 8px',
-                            borderRadius: 999,
-                            border: `1px solid ${selected ? 'var(--border-2)' : 'var(--border)'}`,
-                            background: selected ? 'rgba(139,128,240,0.12)' : 'var(--surface-2)',
-                            color: selected ? 'var(--violet)' : 'var(--text-3)',
-                            fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-                            fontSize: 10,
-                            letterSpacing: '0.04em',
-                            cursor: 'pointer',
-                          }}
-                          title={`${count} session${count === 1 ? '' : 's'}`}
-                        >
-                          #{tag} · {count}
-                        </Button>
-                      )
-                    })}
-                  </div>
-                )}
-                <div role="group" aria-label="Sort sessions" style={{ marginTop: 10, display: 'flex' }}>
+        <div role="group" aria-label="Session filters" className="grid gap-1.5 px-3 py-2">
+          <div className="relative">
+            <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-3)]" />
+            <Input
+              ref={searchInputRef}
+              aria-label="Search sessions"
+              value={searchText}
+              onChange={(event) => setSearchText(event.target.value)}
+              placeholder="Search sessions…"
+              className="av-hover-control h-8 border-[var(--border)] bg-[var(--surface-2)] pr-8 pl-8 text-xs text-[var(--text)] shadow-none"
+            />
+            {(searchText || activeTag) && (
+              <Button
+                onClick={() => {
+                  setSearchText('')
+                  setActiveTag(null)
+                  searchInputRef.current?.focus()
+                }}
+                variant="ghost"
+                size="icon"
+                aria-label="Clear session search and tag"
+                title="Clear session search and tag"
+                className="absolute top-1/2 right-1 size-6 -translate-y-1/2 text-[var(--text-3)]"
+              >
+                <X size={14} />
+              </Button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <NativeSelect
+              ref={providerSelectRef}
+              aria-label="Provider"
+              value={provider === 'all' ? 'all' : providerInstanceId}
+              onChange={(event) => {
+                if (event.target.value === 'all') return onChangeProvider('all')
+                const instance = providerInstances.find((candidate) => candidate.id === event.target.value)
+                if (instance) onChangeProvider(instance.provider, instance.id)
+              }}
+              disabled={switchingProvider}
+              className={cn(sidebarFilterSelectClassName, sidebarTab === 'coordinator' && 'col-span-2')}
+            >
+              {providerInstances.map((instance) => (
+                <NativeSelectOption key={instance.id} value={instance.id}>{instance.displayName}</NativeSelectOption>
+              ))}
+              <NativeSelectOption value="all">All providers</NativeSelectOption>
+            </NativeSelect>
+            {sidebarTab === 'sessions' && (
+              <NativeSelect aria-label="Show sessions" value={activity ?? 'all'}
+                className={sidebarFilterSelectClassName}
+                onChange={(event) => setActivity(event.target.value === 'all' ? null : event.target.value as SidebarActivity)}>
+                {SIDEBAR_ACTIVITY_OPTIONS.map(([value, label]) => <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>)}
+              </NativeSelect>
+            )}
+            <NativeSelect aria-label="Sort sessions" value={sortMode} className={sidebarFilterSelectClassName}
+              onChange={(event) => setSortMode(event.target.value === 'project' ? 'project' : 'time')}>
+              <NativeSelectOption value="project">By project</NativeSelectOption>
+              <NativeSelectOption value="time">By time</NativeSelectOption>
+            </NativeSelect>
+            <NativeSelect aria-label="Session scope" value={scopeMode} className={sidebarFilterSelectClassName}
+              title={canScopeToProject ? undefined : 'Select a session or project to use This project'}
+              onChange={(event) => onChangeScope(event.target.value === 'project' ? 'project' : 'all')}>
+              <NativeSelectOption value="all">All projects</NativeSelectOption>
+              <NativeSelectOption value="project" disabled={!canScopeToProject}>This project</NativeSelectOption>
+            </NativeSelect>
+          </div>
+          {scopeMode === 'project' && scopeProjectName && (
+            <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] text-[var(--text-3)]">
+              <span className="truncate" title={scopeProjectName}>{scopeProjectName}</span>
+              <Label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px]">
+                <Checkbox
+                  checked={includeWorktrees}
+                  onCheckedChange={(checked) => onToggleWorktrees(checked === true)}
+                  style={{
+                    borderColor: 'var(--border)',
+                    background: includeWorktrees ? 'var(--violet)' : 'var(--surface-2)',
+                    color: includeWorktrees ? 'var(--bg)' : 'var(--text)',
+                  }}
+                />
+                Worktrees
+              </Label>
+            </div>
+          )}
+          {sidebarTab === 'sessions' && (
+            <SidebarSessionFilters hideScratch={hideScratch} onHideScratch={setHideScratch}
+              showSettled={showSettled} onShowSettled={setShowSettled} hiddenScratch={hiddenScratch} hiddenSettled={hiddenSettled}
+              compact={compactRows} onCompact={setCompactRows} />
+          )}
+          {popularTags.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {popularTags.map(([tag, count]) => {
+                const selected = activeTag?.toLowerCase() === tag.toLowerCase()
+                return (
                   <Button
-                    onClick={() => setSortMode('project')}
+                    key={tag}
+                    onClick={() => setActiveTag((prev) => prev?.toLowerCase() === tag.toLowerCase() ? null : tag)}
                     variant="outline"
                     size="sm"
-                    aria-pressed={sortMode === 'project'}
-                    style={segmentStyle(sortMode === 'project', 'first')}
-                    title="Group sessions by project"
+                    aria-pressed={selected}
+                    className="av-hover-control h-5 max-w-full min-w-0 rounded-full border-[var(--border)] bg-[var(--surface-2)] px-2 text-[10px] text-[var(--text-2)] shadow-none aria-pressed:bg-[var(--surface-3)] aria-pressed:text-[var(--violet)]"
+                    title={`#${tag} · ${count} session${count === 1 ? '' : 's'}`}
                   >
-                    By project
+                    <span className="truncate">#{tag} · {count}</span>
                   </Button>
-                  <Button
-                    onClick={() => setSortMode('time')}
-                    variant="outline"
-                    size="sm"
-                    aria-pressed={sortMode === 'time'}
-                    style={segmentStyle(sortMode === 'time', 'last')}
-                    title="Sort sessions by most recent activity"
-                  >
-                    By time
-                  </Button>
-                </div>
-                {sidebarTab === 'sessions' ? <SidebarSessionFilters activity={activity} onActivity={setActivity} hideScratch={hideScratch} onHideScratch={setHideScratch}
-                  showSettled={showSettled} onShowSettled={setShowSettled} hiddenScratch={hiddenScratch} hiddenSettled={hiddenSettled}
-                  compact={compactRows} onCompact={setCompactRows} /> : null}
-                <div role="group" aria-label="Session scope" style={{ marginTop: 6, display: 'flex' }}>
-                  <Button
-                    onClick={() => onChangeScope('all')}
-                    variant="outline"
-                    size="sm"
-                    aria-pressed={scopeMode === 'all'}
-                    style={segmentStyle(scopeMode === 'all', 'first')}
-                  >
-                    All projects
-                  </Button>
-                  <Button
-                    onClick={() => canScopeToProject && onChangeScope('project')}
-                    disabled={!canScopeToProject}
-                    title={canScopeToProject ? 'Show only sessions for the current project' : 'Select a session or project first'}
-                    variant="outline"
-                    size="sm"
-                    aria-pressed={scopeMode === 'project'}
-                    style={segmentStyle(scopeMode === 'project', 'last', canScopeToProject)}
-                  >
-                    This project
-                  </Button>
-                </div>
-                {scopeMode === 'project' && scopeProjectName && (
-                  <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span
-                      style={{
-                        fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-                        fontSize: 11,
-                        color: 'var(--text-3)',
-                        letterSpacing: '0.04em',
-                      }}
-                    >
-                      {scopeProjectName}
-                    </span>
-                    <Label
-                      style={{
-                        marginLeft: 'auto',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-                        fontSize: 11,
-                        color: 'var(--text-3)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Checkbox
-                        checked={includeWorktrees}
-                        onCheckedChange={(checked) => onToggleWorktrees(checked === true)}
-                        style={{
-                          borderColor: 'var(--border)',
-                          background: includeWorktrees ? 'var(--violet)' : 'var(--surface-2)',
-                          color: includeWorktrees ? 'var(--bg)' : 'var(--text)',
-                        }}
-                      />
-                      worktrees
-                    </Label>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-        )}
+                )
+              })}
+            </div>
+          )}
+        </div>
       </SidebarHeader>
       {!collapsed && (
-        <SidebarContent>
+        <SidebarContent className="mr-1.5 scroll-pt-10 overflow-x-hidden">
           <SidebarRowsContext.Provider value={sidebarRows}>
           {spacesSlot}
-          <div role="tablist" aria-label="Sidebar" style={{ display: 'flex', gap: 2, padding: '6px 12px', borderBottom: '1px solid var(--border)' }}>
+          <div role="tablist" aria-label="Sidebar" className="sticky top-0 z-10 flex gap-1 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
             {(['sessions', 'coordinator'] as const).map((tab) => (
               <button key={tab} type="button" role="tab" aria-selected={sidebarTab === tab} data-testid={`sidebar-tab-${tab}`} onClick={() => setSidebarTab(tab)}
-                style={{ flex: 1, padding: '4px 8px', fontSize: 12, borderRadius: 6, cursor: 'pointer', border: '1px solid transparent',
+                style={{ flex: 1, padding: '3px 8px', fontSize: 12, borderRadius: 6, cursor: 'pointer', border: '1px solid transparent',
                   background: sidebarTab === tab ? 'var(--surface-3)' : 'transparent', color: sidebarTab === tab ? 'var(--text)' : 'var(--text-3)' }}>
                 {tab === 'sessions' ? 'Sessions' : 'Coordinator'}
               </button>
@@ -1298,7 +1147,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                       display: 'flex',
                       alignItems: 'center',
                       gap: 7,
-                      padding: '8px 14px 8px 16px',
+                      padding: '6px 12px 6px 14px',
                       userSelect: 'none',
                       borderBottom: '1px solid var(--border)',
                     }}
@@ -1371,7 +1220,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
         <SidebarFooter>
           <div
             style={{
-              padding: '12px 14px 14px',
+              padding: '7px 12px',
               borderTop: '1px solid var(--border)',
               fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
               fontSize: 11,

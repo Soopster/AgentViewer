@@ -36,12 +36,16 @@ export default function ThemeToggle() {
   const meta = THEME_META[theme] ?? THEME_META.dark
 
   return (
-    <div ref={ref} style={{ position: 'relative', flex: '1 1 auto', minWidth: 0 }}>
+    <div ref={ref} style={{ position: 'relative', flex: '0 1 120px', minWidth: 0 }}>
       <Button
         onClick={() => setOpen(v => !v)}
+        aria-label={`Theme: ${meta.label}`}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        title={meta.label}
         variant="outline"
         size="sm"
-        className="av-hover-control"
+        className="av-hover-control shadow-none"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -53,7 +57,7 @@ export default function ThemeToggle() {
           borderRadius: 6,
           color: 'var(--text-2)',
           cursor: 'pointer',
-          padding: '4px 8px',
+          padding: '0 4px',
           fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
           fontSize: 12,
           transition: 'background 0.14s ease, border-color 0.14s ease',

@@ -40,7 +40,10 @@ assert.ok(html[0]!.includes('✉'))
 const launchers = [...html[0]!.matchAll(/aria-label="(Open (?:run dashboard|Agent Operations dashboard|cross-session messaging))"/g)].map(match => match[1])
 assert.deepEqual(launchers, ['Open run dashboard', 'Open Agent Operations dashboard', 'Open cross-session messaging'])
 assert.ok(html[4]!.includes('aria-label="Open run dashboard"') && html[4]!.includes('aria-label="Open Agent Operations dashboard"'), 'the collapsed rail lost a dashboard launcher')
-assert.equal(digest, '9957cf513b68f34d956c78583f36889d54f1f67819c7a6f96dd11002287a2c53')
+for (const label of ['Search sessions', 'Provider', 'Show sessions', 'Sort sessions', 'Session scope']) {
+  assert.ok(html[0]!.includes(`aria-label="${label}"`), `missing sidebar control ${label}`)
+}
+assert.equal(digest, '3c105f2048ce5df303d2361b785b8e775b0fa018fe4cd59e7308df716a3ae310')
 assert.equal(sessionTabKey(sessions[1]!), 'codex-work:shared')
 assert.notEqual(sessionTabKey(sessions[0]!), sessionTabKey(sessions[1]!))
 assert.ok(bestScore(['alpha'], 'alpha') > bestScore(['alpha task'], 'alpha'))

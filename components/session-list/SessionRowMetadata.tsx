@@ -26,7 +26,7 @@ export function SessionRowMetadata({ session, selected, hovered, editor }: {
     [session.provider],
   )
   const showProvider = useContext(ShowProviderContext)
-  return (<div style={{ marginTop: 5, display: 'flex', alignItems: 'center', gap: 6, minHeight: 18 }}>
+  return (<div style={{ marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, minHeight: 18 }}>
         <span
           title={session.sessionId}
           className="av-session-id"

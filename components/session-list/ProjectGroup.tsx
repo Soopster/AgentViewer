@@ -77,7 +77,7 @@ export const ProjectGroup = memo(function ProjectGroup({
           display: 'flex',
           alignItems: 'center',
           gap: 7,
-          padding: '8px 14px 8px 16px',
+          padding: '6px 12px 6px 14px',
           userSelect: 'none',
           position: 'sticky',
           top: 0,

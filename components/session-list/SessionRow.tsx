@@ -65,13 +65,10 @@ export const SessionRow = memo(function SessionRow({
       data-session-key={sessionTabKey(session)}
       style={{
         // Compact rows are one line, the TUI's outside comfortable density.
-        padding: rows.compact ? '4px 16px 4px 24px' : '9px 16px 9px 24px',
+        padding: rows.compact ? '4px 12px 4px 24px' : '6px 12px 6px 24px',
         contentVisibility: 'auto',
-        // `auto 96px` lets the browser remember the real measured row height
-        // after the row has been painted once, instead of forcing the layout
-        // back to a 96px estimate every time the row scrolls off-screen — that
-        // mismatch was the main cause of perceived flicker while scrolling.
-        containIntrinsicSize: rows.compact ? 'auto 26px' : 'auto 96px',
+        // Keep the measured height after the row scrolls out of view.
+        containIntrinsicSize: rows.compact ? 'auto 26px' : 'auto 58px',
       }}
     >
       {/* Title + id */}
@@ -147,7 +144,7 @@ export const SessionRow = memo(function SessionRow({
         <div
           title={`Subagent of ${session.parentSessionId}`}
           style={{
-            marginTop: 3,
+            marginTop: 2,
             fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
             fontSize: 10,
             color: 'var(--text-3)',
@@ -161,7 +158,7 @@ export const SessionRow = memo(function SessionRow({
         <div
           title={sessionPreview}
           style={{
-            marginTop: 3,
+            marginTop: 2,
             fontSize: 12,
             color: 'var(--text-2)',
             overflow: 'hidden',
@@ -177,7 +174,7 @@ export const SessionRow = memo(function SessionRow({
         <div
           title={`Recap: ${session.recap.text}`}
           style={{
-            marginTop: 3,
+            marginTop: 2,
             fontSize: 11,
             fontStyle: 'italic',
             color: 'var(--text-3)',

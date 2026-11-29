@@ -7,6 +7,9 @@ export const providerNativeSelectClassName = cn(
   'av-hover-control h-8 rounded-md border-transparent bg-[var(--surface-2)] bg-none px-3 text-[12px] font-medium shadow-none'
 )
 
+export const sidebarFilterSelectClassName =
+  "av-hover-control h-7 min-w-0 rounded-md border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0 text-xs text-[var(--text)] shadow-none [font-family:inherit]"
+
 const collapsedIconButtonBaseStyle: React.CSSProperties = {
   width: 34,
   height: 34,
@@ -31,9 +34,9 @@ export const collapsedPrimaryButtonStyle: React.CSSProperties = {
 }
 
 export const sidebarHeaderPrimaryActionStyle: React.CSSProperties = {
-  height: 30,
-  padding: '0 11px',
-  borderRadius: 8,
+  height: 28,
+  padding: '0 8px',
+  borderRadius: 6,
   border: '1px solid transparent',
   background: 'var(--surface-3)',
   color: 'var(--text)',
@@ -47,8 +50,8 @@ export const sidebarHeaderPrimaryActionStyle: React.CSSProperties = {
 }
 
 const sidebarHeaderIconActionBaseStyle: React.CSSProperties = {
-  width: 30,
-  height: 30,
+  width: 26,
+  height: 28,
   padding: 0,
   borderRadius: 6,
   border: '1px solid transparent',
