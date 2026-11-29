@@ -19,6 +19,7 @@ import { TASK_PANEL_RESIZE_STEP } from '../layoutConstants'
 import { sessionKey } from '../sessionList'
 import { type SplitPaneHandle } from '../SplitTranscriptPane'
 import { TUI_KEYED_PLUGIN_COMMANDS, pluginKeyContextLive } from '../pluginCommands'
+import { nextCardFile } from '../cardFiles'
 
 /** Returns true when one of these branches handled the key. */
 export function handleGlobalChordKeys({
@@ -39,7 +40,7 @@ export function handleGlobalChordKeys({
   setFleetPage, setWorktreeDraft, setWorktreeModalOpen,
   taskPanelOpen, setTaskPanelOpen, setTaskPanelTab, taskPanelTab, resizeTaskPanel,
   setTaskPanelExpanded, toggleComposerHidden, selectedSession,
-  setRenameSessionKey, setRenameDraft,
+  setRenameSessionKey, setRenameDraft, openEditorAt,
 }: {
   commandChordPending: boolean
   composerActive: boolean
@@ -49,6 +50,7 @@ export function handleGlobalChordKeys({
   key: KeyEvent
   isCtrl: (char: string) => boolean
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
+  openEditorAt: (path: string | null, line: number | null) => void
   sequence: string
   executeCommandPalette: (id: string) => void
   setChordHelp: React.Dispatch<React.SetStateAction<ChordHelpState | null>>
@@ -302,6 +304,20 @@ export function handleGlobalChordKeys({
       return true
     }
 
+
+    // ⌃E on a transcript card that names a file opens the editor at that file
+    // (again on the same card: its next file). Elsewhere ⌃E is the editor's own key.
+    if (isCtrl('e') && !key.shift && !composerActive && effectiveFocus === 'messages') {
+      const card = splitFocusIndex !== null ? splitPaneHandlesRef.current.get(splitFocusIndex)?.getCursorCard() : selectedInteractiveTranscriptCard
+      const file = nextCardFile(card)
+      if (file) {
+        handled(() => {
+          openEditorAt(file.path, null)
+          if (file.count > 1) showNotice('info', `${file.path} (${file.index + 1} of ${file.count} · ⌃E again for the next)`)
+        })
+        return true
+      }
+    }
 
     // Plugin commands' own bindings (a manifest's `tuiKey`), at global precedence.
     // A shifted letter is matched as the host's own ⇧ bindings are (isShiftedKey), so

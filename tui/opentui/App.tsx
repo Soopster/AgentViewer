@@ -332,6 +332,7 @@ import { tuiPstack } from './shell/pstackService'
 import { tuiMattSkills } from './shell/mattSkillsService'
 import { tuiProvenance } from './shell/provenanceService'
 import { tuiLineCost } from './shell/lineCostService'
+import { tuiComprehension } from './shell/comprehensionService'
 import { tuiCheckpoints } from './shell/checkpointsService'
 import { tuiSessionInsights } from './shell/sessionInsightsService'
 import { tuiRemoteAccess } from './shell/remoteAccessService'
@@ -5612,6 +5613,7 @@ function OpenTuiWorkspace() {
     'activity-control': activityControl,
     provenance: tuiProvenance,
     'line-cost': tuiLineCost,
+    comprehension: tuiComprehension,
     checkpoints: tuiCheckpoints,
     'session-insights': tuiSessionInsights,
     'remote-access': tuiRemoteAccess,
@@ -6947,7 +6949,7 @@ function OpenTuiWorkspace() {
       setFleetStripEnabled, jumpToFleetEntry, setFleetPage, setWorktreeDraft,
       setWorktreeModalOpen, taskPanelOpen, setTaskPanelOpen, setTaskPanelTab,
       taskPanelTab, resizeTaskPanel, setTaskPanelExpanded, toggleComposerHidden,
-      selectedSession, setRenameSessionKey, setRenameDraft,
+      selectedSession, setRenameSessionKey, setRenameDraft, openEditorAt,
     })) return
     if (handleSidebarKeys({
       agentGroupKeys: viewSpec.toolGrouping === 'agents',

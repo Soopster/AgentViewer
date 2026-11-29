@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import { addedLinesOfDiff, useCodeSeen } from '../../../lib/comprehension/useCodeSeen'
+import { cardFilePaths } from './cardFiles'
 import { nestedViewCardStyle, type ViewCardStyle } from '../../viewSpec'
 import { transcriptMeasure } from '../engineeringLayout'
 import { TranscriptImages } from '../TranscriptImages'
@@ -278,6 +280,11 @@ export function TranscriptCardInner({
   useSyncExternalStore(wantsToolSyntax ? subscribeToolOutputSyntax : noopSubscribe, wantsToolSyntax ? toolOutputSyntaxVersion : zeroVersion)
 
   const diffTextForComposer = card.category === 'diff' ? cardDiffText(card, isExpanded) : null
+  const cardOpensFile = hasCursor && cardFilePaths(card).length > 0
+  // Comprehension: an expanded edit card kept on screen counts as reading what it added.
+  const seenDiffPath = card.category === 'diff' && isExpanded && diffTextForComposer ? filePathFromDiffText(diffTextForComposer, diffMetaFilePath(card) ?? '') : null
+  const seenDiffLines = useMemo(() => (seenDiffPath && diffTextForComposer ? addedLinesOfDiff(diffTextForComposer) : null), [seenDiffPath, diffTextForComposer])
+  useCodeSeen(seenDiffPath, seenDiffLines, Boolean(seenDiffPath))
   const marker = hasCursor ? '>' : isSelected ? ':' : card.role === 'user' ? '▸' : '●'
   const cardBg = card.role === 'user'
     ? theme.userBg
@@ -324,7 +331,7 @@ export function TranscriptCardInner({
     isSearchHit ? 'match' : null,
     hasCursor ? card.usageSummary ?? null : null,
     hasCursor && card.durationLabel ? `⏱ ${card.durationLabel}` : null,
-    hasCursor ? 'y copy  b bookmark  Q reply' : null,
+    hasCursor ? `y copy  b bookmark  Q reply${cardOpensFile ? '  ⌃E open file' : ''}` : null,
   ])
   const cardTitleColor = hasCursor || isSearchHit
     ? accent
@@ -536,7 +543,7 @@ export function TranscriptCardInner({
       bookmarked ? 'bookmarked' : null,
       hasCursor ? card.usageSummary ?? null : null,
       hasCursor && card.durationLabel ? `⏱ ${card.durationLabel}` : null,
-      hasCursor ? 'y copy  b bookmark  Q reply' : null,
+      hasCursor ? `y copy  b bookmark  Q reply${cardOpensFile ? '  ⌃E open file' : ''}` : null,
     ])
     const agentsMaxTitleWidth = Math.max(agentWidth - 4, 20)
     const agentsCardTitleFull = `${agentsMarker} ${headerLabel}${agentsTitleMeta ? `  ${agentsTitleMeta}` : ''}`

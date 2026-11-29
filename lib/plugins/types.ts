@@ -360,6 +360,8 @@ export type PluginServiceId =
   | 'provenance'
   /** What a repository's code cost to write, and how much of that spend survives. */
   | 'line-cost'
+  /** How much of the agents' code a person has read, and marking a file read. */
+  | 'comprehension'
   /** The daemon's remote-access pairing state and actions. */
   | 'remote-access'
   /** The target session's transcript, read for the target, not the selection. */

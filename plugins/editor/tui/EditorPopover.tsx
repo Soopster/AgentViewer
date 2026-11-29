@@ -110,6 +110,7 @@ import {
   type CellMeasure,
 } from './editorCells'
 import { SELECTION_ASK_INTENTS, type SelectionAskIntent } from '../../../lib/selectionAsk'
+import { CODE_SEEN_DWELL_MS, codeSeenRecording, noteCodeSeen } from '../../../lib/comprehension/sink'
 
 extend({ editorScrollbar: ScrollBarRenderable })
 
@@ -1564,6 +1565,27 @@ export function EditorPopover({
   const diskPollInFlightRef = useRef(false)
 
   const activeTab = tabs.find((tab) => tab.path === activePath) ?? null
+  // Comprehension: the lines a person kept on screen count as read. The viewport
+  // is sampled once a second and recorded once it has held still for the dwell;
+  // each view is recorded once. Inert unless the Comprehension plugin is on.
+  const seenViewRef = useRef<{ key: string; since: number; noted: boolean } | null>(null)
+  useEffect(() => {
+    if (!activeTab || activeTab.truncated) return undefined
+    const absolutePath = resolve(root, activeTab.path)
+    const timer = setInterval(() => {
+      const editor = editorRef.current
+      if (!editor || !codeSeenRecording()) return
+      const top = Math.max(0, Math.floor(editor.scrollY))
+      const key = `${absolutePath}:${top}:${editor.height}`
+      const now = Date.now()
+      const view = seenViewRef.current
+      if (!view || view.key !== key) { seenViewRef.current = { key, since: now, noted: false }; return }
+      if (view.noted || now - view.since < CODE_SEEN_DWELL_MS) return
+      view.noted = true
+      noteCodeSeen(absolutePath, activeTab.content.split('\n').slice(top, top + editor.height))
+    }, 1_000)
+    return () => clearInterval(timer)
+  }, [activeTab?.path, activeTab?.content, activeTab?.truncated, root])
   // Written during render, not in an effect: the textarea for a newly active
   // path mounts (and reports its 0:0 caret) before effects run, so an effect
   // would still be pointing at the previous file when that report arrives and

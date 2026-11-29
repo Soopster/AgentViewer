@@ -9,6 +9,7 @@
 // someone else's edit.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
+import { subscribeEditorRequests, takeEditorRequest } from '@/lib/editorOpenRequests'
 import type { WebPluginView, WebPluginViewProps } from '@/components/shell/pluginTypes'
 import { editorTextFromDisk, editorTextToDisk, type EditorFileEncodingMarks } from '../tui/editorLineEndings'
 import { highlightCode, type CodeHighlight } from '@/lib/codeHighlight'
@@ -378,6 +379,26 @@ function Editor({ services, placement, close, useState: useScopedState }: WebPlu
     }
     window.setTimeout(() => area.current?.focus(), 0)
   }, [cwd, openPaths, buffers])
+  // A file asked for from outside (a transcript card's ✎): opened, at its line
+  // when it has one. Paths here are the project's; an absolute path inside the
+  // project is made relative, and one outside it is refused rather than guessed.
+  const jumpToRef = useRef(jumpTo)
+  jumpToRef.current = jumpTo
+  const openRef = useRef(open)
+  openRef.current = open
+  useEffect(() => {
+    const take = () => {
+      const request = takeEditorRequest()
+      if (!request) return
+      const root = cwd.endsWith('/') ? cwd : `${cwd}/`
+      const relative = request.path.startsWith('/') ? (request.path.startsWith(root) ? request.path.slice(root.length) : null) : request.path.replace(/^\.\//, '')
+      if (!relative) { setStatus({ tone: 'error', text: `${request.path} is outside this project (${cwd})` }); return }
+      if (request.line) void jumpToRef.current(relative, { line: Math.max(request.line - 1, 0), character: 0 })
+      else void openRef.current(relative)
+    }
+    take()
+    return subscribeEditorRequests(take)
+  }, [cwd])
 
   const save = useCallback(async (overwrite = false) => {
     if (!active) return

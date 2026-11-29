@@ -15,6 +15,7 @@ export type WebPluginServices = {
   playbooks?: import('../../lib/plugins/playbooks').PluginPlaybookService
   'daily-summary'?: import('../../lib/plugins/dailySummary').PluginDailySummaryService
   'line-cost'?: import('../../lib/plugins/lineCost').PluginLineCostService
+  comprehension?: import('../../lib/plugins/comprehension').PluginComprehensionService
   'whats-new'?: import('../../lib/plugins/whatsNew').PluginWhatsNewService
   handoff?: import('../../lib/plugins/handoff').PluginHandoffService
   'instructions-manager'?: import('../../lib/plugins/instructionsManager').InstructionsManagerService

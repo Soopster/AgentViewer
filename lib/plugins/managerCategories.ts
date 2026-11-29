@@ -17,7 +17,7 @@ const BY_ID: Readonly<Record<string, PluginCategory>> = {
   checkpoints: 'Code & repository', 'file-history': 'Code & repository', provenance: 'Code & repository', terminal: 'Code & repository', browser: 'Code & repository', diagnostics: 'Code & repository',
   better: 'Composer', goals: 'Composer', tips: 'Composer', 'composer-context': 'Composer', 'composer-tools': 'Composer', 'prompt-library': 'Composer',
   'skill-picker': 'Composer', 'skills-manager': 'Composer', 'instructions-manager': 'Composer', 'project-memory': 'Composer', 'adaptive-ui': 'Composer',
-  analytics: 'Sessions & history', 'session-insights': 'Sessions & history', 'daily-summary': 'Sessions & history', 'line-cost': 'Sessions & history', recaps: 'Sessions & history', bookmarks: 'Sessions & history',
+  analytics: 'Sessions & history', 'session-insights': 'Sessions & history', 'daily-summary': 'Sessions & history', 'line-cost': 'Sessions & history', comprehension: 'Sessions & history', recaps: 'Sessions & history', bookmarks: 'Sessions & history',
   'tab-manager': 'Sessions & history', desk: 'Sessions & history', 'whats-new': 'Sessions & history', 'feature-guide': 'Sessions & history', 'remote-access': 'Sessions & history', 'pi-activity': 'Sessions & history',
   toasts: 'Interface', 'dynamic-island': 'Interface', 'omni-bar': 'Interface', 'mod-views': 'Interface', 'theme-picker': 'Interface', 'view-studio': 'Interface', 'worktree-tasks': 'Code & repository',
 }

@@ -77,6 +77,7 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/bookmarks': { GET: 'read' },
   '/api/provenance/blame': { GET: 'read' },
   '/api/line-cost': { GET: 'read' },
+  '/api/comprehension': { GET: 'read', POST: 'write' },
 
   // --- Providers ---------------------------------------------------------
   // What turning a team off would leave behind (git status per checkout).

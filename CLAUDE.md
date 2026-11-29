@@ -2964,6 +2964,46 @@ Nothing is new in the index, and it makes no model calls.
 `npm run linecost:smoke`: a real index and repository (eight mutations verified to fail it), plus the TUI view.
 Checked live against this repository's index, re-synced in a copy. Not verified: the web view in a browser.
 
+### Comprehension debt (`lib/comprehension/`, `plugins/comprehension`) (load-bearing)
+
+Which agent-written lines a person has actually had on screen. Line ownership comes from Cost of code's
+attribution (`readRepoEditedFiles`). "Seen" is keyed by a line's trimmed text (`lineHash`): moving or
+re-indenting a line keeps it seen, and rewriting it makes it unseen again.
+
+- **Viewers report, the plugin records.** A viewer calls `noteCodeSeen` (`lib/comprehension/sink.ts`, or the
+  `useCodeSeen` dwell hook), which does nothing until the plugin's application module installs a sink. The TUI's
+  sink records in process (`application.tui.ts`) and the Web's posts to `/api/comprehension` (`application.web.ts`).
+  **They are separate files on purpose**: one module holding both put the Node service in the browser bundle,
+  which broke the running dev server. The same thing happened when a view imported `lib/lineCost/model.ts`, which
+  reaches `lib/provenance` (Node). Browser code imports `lib/lineCost/groups.ts` and only types from the model.
+- **What counts as seen:**
+  - the TUI editor's viewport, once it has held still for `CODE_SEEN_DWELL_MS` (each view is recorded once);
+  - an expanded diff card in the TUI transcript;
+  - an open Edit or Write card on the Web (the timeline mounts only visible rows, so mounted means on screen);
+  - a file explicitly marked read (two presses).
+
+  Diff-review viewers (Git, ⇧U, pull requests) do not report yet. Only absolute paths are recorded: a relative
+  path names no file without the session's directory, and a guess would credit the wrong file.
+- **The store is one append-only JSONL file shared by processes** (`.agent-viewer-data/comprehension/seen.jsonl`).
+  A reader catches up from its last offset before every note and every report, so a line another process
+  recorded is not appended again. Re-reading its own append is harmless, because remembering is idempotent.
+  Headless browser checks count as reading, so clear the store after one.
+
+`npm run comprehension:smoke` (a real index, a second process writing the store; seven mutations verified, plus
+the TUI view). Not verified: a person's real reading over a day, and the web view in a browser.
+
+### Opening a transcript card's file
+
+`⌃E` on a TUI transcript card that names a file opens the editor at that file. A card names files through its
+`fileEdits`, its read results' `codeBlocks[].filePath`, and a diff card's own file (`tui/opentui/app/cardFiles.ts`).
+A repeated `⌃E` on the same card moves to the card's next file. Elsewhere `⌃E` is still the editor's own key. The
+check sits ahead of the plugin key dispatch in `globalChordKeys.ts`, and the split-pane branch passes `⌃E` through,
+so the selected window and a focused pane both get it. On the Web, ✎ (`OpenFileButton`, shown while the Editor
+plugin is on) puts the request in `lib/editorOpenRequests.ts` and runs the `editor` command. The web editor takes
+the request when it mounts or on notify, and refuses a path outside its project rather than guessing. ↗ still means
+your own IDE. `scripts/cardFilesSmoke.ts`; the web path was checked in headless Chrome. The TUI key was not driven
+in the real App.
+
 ### Focus Mode (`lib/plugins/deliveryGate.ts`, `lib/focus/`, `plugins/focus-mode`) (load-bearing)
 
 A timed block (`/focus 45m`, `/focus off`, the panel's 1/2/3) during which interruptions that can wait are held and shown as one

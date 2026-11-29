@@ -6,4 +6,5 @@ export const tuiApplicationPlugins: PluginApplicationLoaders = {
   'session-alerts': async () => (await import('../../../plugins/session-alerts/tui/application')).application,
   'focus-mode': async () => (await import('../../../plugins/focus-mode/application')).application,
   'open-in-ide': async () => (await import('../../../plugins/open-in-ide/application')).tuiApplication,
+  comprehension: async () => (await import('../../../plugins/comprehension/application.tui')).tuiApplication,
 }

@@ -31,6 +31,21 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'comprehension', title: 'Comprehension debt: which agent-written code no person has read', added: '2026-11-29', area: 'Review', plugin: 'comprehension',
+    summary: 'Every line agents wrote is tracked as read or unread. A line counts as read once it has stayed on screen in the editor or in an open edit card, or when you mark its file read. The view ranks files by unread agent code and opens the next one at the unread lines.',
+    tui: ['Palette (⌃P) → "Comprehension debt". ⏎ opens a file at its longest unread run, r twice marks a file read, d groups by directory.', 'Reading in the editor counts by itself: keep a view still for a moment.'],
+    web: ['Palette → "Comprehension debt". Files and Directories, the unread line ranges, and Mark read.', 'Open edit and write cards in a transcript count as read.'],
+    notes: ['Read-ness follows a line\'s text: moving or re-indenting it keeps it read, rewriting it makes it unread again.', 'It is a signal, not proof of understanding. Turn it off in the plugin manager (Comprehension debt) to stop recording.'],
+    command: 'open-comprehension',
+  },
+  {
+    id: 'open-card-file', title: 'Open a file from the transcript in the editor', added: '2026-11-29', area: 'Workspace',
+    summary: 'A transcript card that read, edited or wrote a file opens that file in the editor.',
+    tui: ['Select the card and press ⌃E: the editor opens at its file. Press ⌃E again on the same card for its next file. The card\'s footer says "⌃E open file" when it has one.'],
+    web: ['✎ on a Read, Edit, Write or file-change card opens the file in the app\'s editor; ↗ (with Open in IDE) still opens it in your own editor.'],
+    notes: ['On the Web the file must be inside the project the editor is open on.'],
+  },
+  {
     id: 'line-cost', title: 'Cost of code: what each file cost the agents to write, and how much of it survives', added: '2026-11-29', area: 'Review', plugin: 'line-cost',
     summary: 'Every file agents edited in the repository, with what the turns that wrote it cost, how much of that spend is still in the code today, how much went on lines later thrown away, and which model wrote it. Grouped by file, directory or model.',
     tui: ['Palette (⌃P) → "Cost of code". j/k move, d groups by directory, m by model, s changes the order (most spent, most thrown away, most rewrites), ⏎ opens the file.', 'Code provenance shows the same figures for the file it is blaming.'],

@@ -1,5 +1,6 @@
 'use client'
 
+import { useCodeSeen } from '@/lib/comprehension/useCodeSeen'
 import { useWebViewStyle } from './message-view/webViewStyle'
 import { PluginCardBlocks } from './shell/PluginCardBlocks'
 import type { PluginBlock } from '@/lib/blockRegistry'
@@ -801,6 +802,9 @@ function EditToolCard({ thread }: { thread: ToolThread }) {
   const comments = useDiffComments(filePath, { onSendToComposer: sendDiffCommentToComposer })
   const [hovered, setHovered] = useState(false)
   const delta    = countLines(newStr) - countLines(oldStr)
+  // Comprehension: an open edit card kept on screen (the timeline mounts only visible rows) counts as reading what it added.
+  const seenLines = useMemo(() => (newStr ? newStr.split('\n') : null), [newStr])
+  useCodeSeen(filePath, seenLines, open)
   const sign     = delta > 0 ? `+${delta}` : String(delta)
   const c        = toolColor(toolUse.name)
   const flat     = useColorTreatment() === 'flat'
@@ -878,6 +882,8 @@ function WriteToolCard({ thread }: { thread: ToolThread }) {
   const filePath = input.file_path ?? ''
   const content  = input.content ?? ''
   const lines    = content.split('\n').length
+  const seenLines = useMemo(() => (content ? content.split('\n') : null), [content])
+  useCodeSeen(filePath, seenLines, open)
   const c        = toolColor(toolUse.name)
   const flat     = useColorTreatment() === 'flat'
 
