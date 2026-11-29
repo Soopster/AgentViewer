@@ -25,5 +25,12 @@ export const manifest = {
     { id: 'slanted', name: 'Slanted', base: 'scrollback', overrides: { iconSet: 'slant', tabStyle: 'slant', tabAccent: 'active' } },
     { id: 'pixelated', name: 'Pixelated', base: 'scrollback', overrides: { iconSet: 'pixel', tabStyle: 'pixel', tabAccent: 'active' } },
     { id: 'flame', name: 'Flame', base: 'scrollback', overrides: { iconSet: 'flame', tabStyle: 'flame', tabAccent: 'active' } },
+    { id: 'activity-log', name: 'Activity Log', base: 'scrollback', overrides: {
+      promptMarker: '>', promptBand: 'plain', promptRule: false, turnBoundaries: 'gaps',
+      toolRows: 'activity-log', thinking: 'compact', showToolCalls: true, diffPreview: false, timeMarkers: false,
+      density: 'dense', transcriptWidth: 'full', textWidth: 'full', lightweight: false,
+      scrollbar: 'plain', stickyHeaders: false, composerSize: 'compact',
+      stripBadge: 'text', stripColor: 'muted', liveReasoning: true,
+    } },
   ],
 } as const satisfies PluginManifest

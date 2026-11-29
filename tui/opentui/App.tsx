@@ -909,7 +909,7 @@ function OpenTuiWorkspace() {
     navPaintedKeyRef, navDetailSetAtRef, backgroundRefreshInFlightRef, sessionDetailMtimeRef,
     selectedSessionKeyRef, openTabSessionsRef, runningSessionsRef, tabsEnabledRef,
     themeMenuOriginRef, themeMenuKeyHandlerRef, worktreeKeyHandlerRef, transcriptViewMenuOriginRef, currentThemeRef, exitConfirmOpenRef,
-    exitInProgressRef, densityRef, showToolCallsRef, transcriptDiffHoverTimeoutRef,
+    exitInProgressRef, densityRef, showToolCallsRef,
     composerActiveRef, composerDraftRef, searchModeRef, sessionSearchModeRef, teammatesOpen,
     teammatesKeyHandlerRef, windowedPopoverKinds, teammatesModalOpen, remoteCoordinatorTarget,
     setRemoteCoordinatorTarget, remoteCoordinatorKeyHandlerRef, composerFocusBlocked,
@@ -1110,9 +1110,6 @@ function OpenTuiWorkspace() {
       // terminal doesn't support OSC title sequences — ignore
     }
   }, [renderer, terminalTitle])
-  useEffect(() => () => {
-    if (transcriptDiffHoverTimeoutRef.current) clearTimeout(transcriptDiffHoverTimeoutRef.current)
-  }, [])
   const {
     activateTranscriptDiffHover, openScopedTranscriptDiffNote, openTranscriptDiffNote,
     deleteTranscriptDiffNote, toggleTranscriptDiffCardSet, clearTranscriptDiffSelectionForCard,
@@ -1121,7 +1118,7 @@ function OpenTuiWorkspace() {
     composerTargetSession, composerTargetSessionIdentity, activeQueuedComposerSends,
     composerTargetTurnKnownRunning, composerTargetSessionRef,
   } = useTranscriptDiffHoverScrollTopRefGroup({
-    transcriptDiffHoverTimeoutRef, setHoveredTranscriptDiffAnchor, transcriptDiffNotes,
+    setHoveredTranscriptDiffAnchor, transcriptDiffNotes,
     setTranscriptDiffDraft, setTranscriptDiffNotes, setTranscriptDiffSelectionAnchorByCardKey,
     setTranscriptDiffRowCursorByCardKey, selectedSession, selectedSessionIdentity, sessionDetail,
     runningSessions, provider, splitFocusIndex, windowOrder, splitPinnedKeys, splitPaneCount,
@@ -6901,6 +6898,11 @@ function OpenTuiWorkspace() {
       showNotice, sequence, executeCommandPalette, setChordHelp, setSplitChordPending, isShifted,
       toggleFullscreenMode, focusedWindowSurface, popoverTabFocused, focusReaderFromSplit,
       windowSurfaceKeysRef, focusedWindowItem, composeToSplitPaneSession, openComposerWindow,
+      toggleTranscriptDetails: isScrollbackView && viewSpec.toolRows === 'activity-log'
+        ? (splitFocusIndex !== null
+          ? splitPaneHandlesRef.current.get(splitFocusIndex)
+          : selectedWindowHandleRef.current?.())?.toggleScrollbackAll
+        : undefined,
       selectedSessionKey, selectedInteractiveTranscriptCard,
       selectedInteractiveTranscriptCardDisplay, splitFocusIndex, effectiveFocus,
       splitPaneHandlesRef, searchMatches, fleetStripVisible, fleetPageCount,
@@ -7579,6 +7581,7 @@ function OpenTuiWorkspace() {
           composerTargetSession={composerTargetSession}
           sessionDetail={sessionDetail}
           visibleLiveToolActivities={visibleLiveToolActivities}
+          runningToolsOnly={viewSpec.toolRows === 'activity-log'}
           visibleRunningToolCount={visibleRunningToolCount}
           composerActivityVisible={composerActivityVisible}
           liveSubagentText={liveSubagentText}

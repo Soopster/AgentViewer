@@ -56,6 +56,25 @@ const rawMessages = [
   message('user', 'Why does the pool respawn?'),
   message('assistant', 'Only cwd and thinking transitions respawn it.'),
   message('user', 'Thanks.'),
+  message('assistant', [{ type: 'thinking', thinking: 'Inspecting the fixture.\n\nThe diagnostics look good.', reasoning: { startedAt: 1000, completedAt: 2500, tokens: 81 } }]),
+  ...Array.from({ length: 8 }, (_, index) => {
+    const id = `studio-tool-${index}`
+    const shell = index >= 2 && index % 2 === 0
+    const output = index === 6 ? Array.from({ length: 10 }, (_, row) => `long output ${row + 1}`).join('\n')
+      : shell ? `diagnostic-${index}` : 'fixture source'
+    return [
+      message('assistant', [{ type: 'tool_use', id, name: shell ? 'Bash' : 'Read', input: shell ? { command: `echo diagnostic-${index}` } : { file_path: `/tmp/fixture-${index}.ts` } }]),
+      message('user', [{ type: 'tool_result', tool_use_id: id, content: output }]),
+    ]
+  }).flat(),
+  message('assistant', [{ type: 'tool_use', id: 'studio-failed', name: 'Bash', input: { command: 'check fixture' } }]),
+  message('user', [{ type: 'tool_result', tool_use_id: 'studio-failed', content: 'failure details belong under the command', is_error: true }]),
+  { ...message('assistant', 'Context compaction completed.'), provider: 'codex' as const },
+  message('assistant', [{ type: 'tool_use', id: 'studio-edit', name: 'FileChange', input: { changes: [{
+    path: 'src/activity.ts', kind: 'update',
+    diff: 'diff --git a/src/activity.ts b/src/activity.ts\n--- a/src/activity.ts\n+++ b/src/activity.ts\n@@ -1 +1 @@\n-before\n+patched activity fixture\n',
+  }] } }]),
+  message('user', [{ type: 'tool_result', tool_use_id: 'studio-edit', content: 'Applied a file change' }]),
   message('assistant', 'Any time.'),
 ]
 const threadedMessages = buildThreadedMessages(rawMessages)
@@ -393,8 +412,36 @@ try {
   if (!frame().split('\n')[strip!.y]?.includes(NERD_FONT_ICONS['powerline-start'])) fail('the workspace style override changed the session tabs')
   await pressEscape()
   await pressEscape()
+
+  // The Activity Log is a selectable preset with both a condensed overview and
+  // individual tool and reasoning details in the real transcript reader.
+  await press('v')
+  for (let i = 0; i < 10 && !frame().includes('▶ ★ Activity Log'); i += 1) {
+    act(() => { setup.mockInput.pressArrow('down') })
+    await settle(80)
+  }
+  await pressEnter()
+  if (stored().customViewId !== 'view-studio.activity-log') fail('Activity Log was not selected and persisted')
+  if (!frame().includes('> Thanks.')) fail('the activity transcript did not use flat prompt markers')
+  if (!/○ Thought for [^\n]+diagnostics look good/.test(frame())) fail('reasoning did not condense into one line')
+  if (!frame().includes('● Explored 2 files') || !frame().includes('more actions (2 reads, 1 command)')) fail('completed activity did not batch into a counted preview')
+  if (!frame().includes('Conversation compacted') || frame().includes('Context compaction completed.')) fail('the compaction event did not render as a divider')
+  if (!frame().includes('● Edited 1 file (activity.ts)') || frame().includes('patched activity fixture')) fail('the collapsed edit did not summarize the filename')
+  if (!frame().includes('× Bash · ERROR') || frame().includes('failure details belong')) fail('failed activity did not retain a compact error status')
+  await act(async () => { setup.resize(150, 80) })
+  await settle()
+  await act(async () => { setup.mockInput.pressKey('o', { ctrl: true }) }); await settle()
+  if (frame().includes('more actions') || !frame().includes('● Bash') || !frame().includes('└ diagnostic-2')) fail('expanding Activity Log did not show individual tools and their output')
+  if (!frame().includes('▾ Thought for') || !frame().includes('Inspecting the fixture.')) fail('expanding Activity Log did not show the full reasoning')
+  if (!frame().includes('failure details belong under the command')) fail('expanding Activity Log did not reveal error output')
+  if (!frame().includes('▾ src/activity.ts') || !frame().includes('patched activity fixture')) fail('expanding Activity Log did not reveal the named patch')
+  if (!frame().includes('Show all output') || frame().includes('long output 10')) fail('expanded command output was not bounded')
+  await click('Show all output')
+  if (!frame().includes('long output 10')) fail('Show all output did not reveal the remaining command output')
+  await act(async () => { setup.mockInput.pressKey('o', { ctrl: true }) }); await settle()
+  if (!frame().includes('more actions')) fail('folding Activity Log did not restore its bounded preview')
 } finally {
   await act(async () => setup.renderer.destroy())
 }
-console.log('View studio smoke passed: icon widths, Nerd Font and Powerline previews and persistence, boot restore, clone, live markers and cursor, rename, save, discard, delete, built-in reset, chrome settings and mouse')
+console.log('View studio smoke passed: Activity Log expand/fold, icon widths, Nerd Font and Powerline previews and persistence, boot restore, clone, live markers and cursor, rename, save, discard, delete, built-in reset, chrome settings and mouse')
 process.exit(0)

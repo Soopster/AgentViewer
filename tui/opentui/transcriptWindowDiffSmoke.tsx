@@ -52,7 +52,7 @@ mock.module('./metadataWorkerClient', () => ({ ...metadataClient, readTuiSession
 const service = await import('../../lib/tui/service')
 mock.module('../../lib/tui/service', () => ({
   ...service,
-  readTuiTranscriptView: async () => 'conversation',
+  readTuiTranscriptView: async () => process.env.AV_DIFF_HOVER_SCROLLBACK === '1' ? 'scrollback' : 'conversation',
   readTuiDiffLayout: async () => process.env.AV_DIFF_LAYOUT === 'split' ? 'split' : 'stack',
   readTuiStickyHeaders: async () => true,
   readTuiSessions: async () => SESSIONS.map((session) => ({ ...session })),
@@ -88,6 +88,14 @@ type Frame = { x: number; y: number; width: number; height: number }
 const frame = (id: string): Frame | null => {
   const box = setup.renderer.root.findDescendantById(id) as unknown as Frame | null
   return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null
+}
+const inkAt = (x: number, y: number) => {
+  let right = 0
+  for (const span of setup.captureSpans().lines[y]!.spans) {
+    right += span.width
+    if (x < right) return { fg: span.fg.toString(), bg: span.bg.toString() }
+  }
+  return fail(`Missing diff cell ${x},${y}`)
 }
 // Visible panes only: a zoom hides the others but keeps them mounted.
 const panes = () => Array.from({ length: 31 }, (_, index) => index).map((index) => {
@@ -125,9 +133,40 @@ try {
     runtime.set('splitPaneCount', 2)
     runtime.set('windowOrder', keys)
     runtime.set('windowSplitTree', { primary: false, keys, root: { axis: 'x', ratio: 0.5, first: { slot: 0 }, second: { slot: 1 } } })
+    if (process.env.AV_DIFF_HOVER_SCROLLBACK === '1') runtime.set('transcriptView', 'scrollback')
   })
   await settle(600)
   await chordKey('1')
+  if (process.env.AV_DIFF_HOVER_SCROLLBACK === '1') {
+    const headerId = `collapsed-diff-header:${SESSIONS[0]!.sessionId}-card`
+    await waitFor('collapsed diff preview', () => !!frame(headerId))
+    const header = frame(headerId)!
+    const x = header.x + 6
+    const previewY = header.y + 2
+    const headerInk = inkAt(x, header.y)
+    const previewInk = inkAt(x, previewY)
+    await act(async () => { await setup.mockMouse.moveTo(x, previewY) }); await settle(120)
+    check(inkAt(x, header.y).bg !== headerInk.bg, 'collapsed diff hover did not tint its header')
+    check(inkAt(x, previewY).bg === previewInk.bg && inkAt(x, previewY).fg === previewInk.fg, 'hover tinted the collapsed patch preview')
+    await press('e')
+    const expandedHeaderId = `expanded-diff-header:${SESSIONS[0]!.sessionId}-card`
+    await waitFor('expanded filename header', () => !!frame(expandedHeaderId))
+    const expandedHeader = frame(expandedHeaderId)!
+    const expandedHeaderX = expandedHeader.x + 6
+    check(setup.captureCharFrame().split('\n')[expandedHeader.y]?.slice(expandedHeader.x, expandedHeader.x + expandedHeader.width).includes('▾ fixture.ts'), 'expanded header omitted the filename')
+    await act(async () => { await setup.mockMouse.moveTo(1, 0) }); await settle(100)
+    const expandedInk = inkAt(expandedHeaderX, expandedHeader.y)
+    await act(async () => { await setup.mockMouse.moveTo(expandedHeaderX, expandedHeader.y) }); await settle(120)
+    check(inkAt(expandedHeaderX, expandedHeader.y).bg !== expandedInk.bg, 'expanded filename header did not highlight on hover')
+    await act(async () => { await setup.mockMouse.click(expandedHeaderX, expandedHeader.y) }); await settle()
+    check(!frame(expandedHeaderId) && frame(headerId), 'clicking the expanded filename header did not collapse its diff')
+    const foldedHeader = frame(headerId)!
+    await act(async () => { await setup.mockMouse.click(foldedHeader.x + 6, foldedHeader.y) }); await settle()
+    check(frame(expandedHeaderId), 'clicking the collapsed filename header did not reopen its diff')
+    await chordKey('2')
+    await press('e')
+    await chordKey('1')
+  }
   await waitFor('two diff windows', () => paneHas(0, marker(SESSIONS[0]!)) && paneHas(1, marker(SESSIONS[1]!)))
   // A saved note must be visible in its background window, never in a neighbour
   // that happens to have the same line range.
@@ -141,10 +180,21 @@ try {
   const backgroundPane = frame('split-pane:1')!
   const bodyLines = setup.captureCharFrame().split('\n')
   const bodyY = bodyLines.reduce((found, line, y) => y >= backgroundPane.y && y < backgroundPane.y + backgroundPane.height && line.slice(backgroundPane.x, backgroundPane.x + backgroundPane.width).includes(marker(SESSIONS[1]!)) ? y : found, -1)
+  const codeX = backgroundPane.x + bodyLines[bodyY]!.slice(backgroundPane.x).indexOf(marker(SESSIONS[1]!))
+  const baseInk = inkAt(codeX, bodyY)
+  const neighbour = inkAt(codeX, bodyY + 1)
   await act(async () => { await setup.mockMouse.moveTo(backgroundPane.x + 20, bodyY) }); await settle(150)
   const addNoteAction = () => Array.from({ length: 12 }, (_, row) => frame(`diff-note-add:${SESSIONS[1]!.sessionId}-card:${row}`)).find(Boolean)
   await waitFor('background diff add-note action', () => !!addNoteAction())
   const add = addNoteAction()!
+  const hoveredInk = inkAt(codeX, bodyY)
+  check(hoveredInk.bg !== baseInk.bg && hoveredInk.fg === baseInk.fg, 'diff-row hover did not tint the patch background while preserving the ink')
+  check(inkAt(codeX, bodyY + 1).bg === neighbour.bg, 'hover tinted the neighbouring diff row')
+  await settle(2100)
+  check(inkAt(codeX, bodyY).bg === hoveredInk.bg, 'diff-row hover faded with the pointer still on the row')
+  await act(async () => { await setup.mockMouse.moveTo(backgroundPane.x + 20, backgroundPane.y) }); await settle(100)
+  check(!addNoteAction() && inkAt(codeX, bodyY).bg === baseInk.bg, 'leaving the diff row did not clear hover')
+  await act(async () => { await setup.mockMouse.moveTo(backgroundPane.x + 20, bodyY) }); await settle(100)
   await act(async () => { await setup.mockMouse.click(add.x, add.y) }); await settle(200)
   check(paneHas(1, 'Draft note'), 'background add-note action did not open its editor')
   check(!paneHas(0, 'Draft note'), 'background note editor leaked into the selected transcript')

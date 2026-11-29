@@ -370,7 +370,8 @@ function specOf(view: TranscriptViewLike): ViewSpec {
 export function visibleCardsForTranscriptView(cards: TuiTranscriptCard[], view: TranscriptViewLike): TuiTranscriptCard[] {
   const spec = specOf(view)
   const filtered = spec.cardFilter === 'prose' ? cards.filter(card => !card.autoFold)
-    : spec.cardFilter === 'no-system' ? cards.filter(card => card.category !== 'system')
+    : spec.cardFilter === 'no-system' ? cards.filter(card => card.category !== 'system'
+      || (spec.toolRows === 'activity-log' && card.lines.some(line => line.tone === 'result_error')))
     : spec.cardFilter === 'prompts' ? cards.filter(card => card.role === 'user' && card.category === 'conversation')
     : cards
   const shown = spec.showThinking && spec.showSubagents ? filtered : filtered.filter(card =>
@@ -382,8 +383,27 @@ export function visibleCardsForTranscriptView(cards: TuiTranscriptCard[], view: 
   if (spec.toolGrouping === 'agents') return groupAgentsToolCards(merged.filter(card => !isStreamGhostCard(card)))
   // Ghosts go first: an empty assistant shell between two tool calls would
   // otherwise split them into two groups.
-  if (spec.toolGrouping === 'stream') return groupStreamToolCards(merged.filter(card => !isStreamGhostCard(card)))
+  if (spec.toolGrouping === 'stream') {
+    const visible = merged.filter(card => !isStreamGhostCard(card))
+    return spec.toolRows === 'activity-log'
+      ? groupToolCards(visible, canSummarizeActivity)
+      : groupStreamToolCards(visible)
+  }
   return merged
+}
+
+function hasActivityLogHeader(card: TuiTranscriptCard): boolean {
+  if (card.category !== 'technical' || card.thinkingTranscript
+    || card.images?.length || card.asyncQuestions?.length || card.subagentDepth
+    || card.expandedLines[0]?.tone !== 'tool' || streamToolSummaryName(card) === 'ask user') return false
+  return !card.expandedLines.some((line, index) => index > 0 && (line.tone === 'tool' || line.tone === 'thinking'))
+}
+function canSummarizeActivity(card: TuiTranscriptCard): boolean {
+  return !card.pending && hasActivityLogHeader(card) && streamToolCardMarker(card) === '●'
+}
+
+export function isActivityLogCompaction(card: TuiTranscriptCard): boolean {
+  return card.provider === 'codex' && card.lines.length === 1 && card.lines[0]?.text === 'Context compaction completed.'
 }
 /** A card that is nothing but reasoning: hidden whole when a view hides thinking. */
 function isThinkingOnlyCard(card: TuiTranscriptCard): boolean {
@@ -420,8 +440,10 @@ export function agentToolCardsFor(card: TuiTranscriptCard): TuiTranscriptCard[] 
   return isAgentsToolOnlyCard(card) ? [card] : []
 }
 // Activity stays expanded until the user folds it; explicit fold-all remains available.
-export function cardFoldsByDefault(card: TuiTranscriptCard, _transcriptView: TuiTranscriptView, _chatLike: boolean, foldAll = false): boolean {
+export function cardFoldsByDefault(card: TuiTranscriptCard, _transcriptView: TuiTranscriptView, _chatLike: boolean, foldAll = false, compactToolFailures = false): boolean {
   if (foldAll) return true
+  // Activity Log summarizes the failure inline, so opening the output is optional.
+  if (compactToolFailures && hasActivityLogHeader(card)) return true
   // Tool, diff and thinking cards start folded to their heading; a pending
   // question or a failure stays open because the reader has to act on or see it.
   if (card.category !== 'technical' && card.category !== 'diff' && !card.thinkingTranscript) return false
@@ -429,10 +451,10 @@ export function cardFoldsByDefault(card: TuiTranscriptCard, _transcriptView: Tui
 }
 export function resolveExpandedCardKeys(
   cards: TuiTranscriptCard[], transcriptView: TuiTranscriptView, chatLike: boolean,
-  expanded: ReadonlySet<string>, collapsed: ReadonlySet<string>, foldAll = false): Set<string> {
+  expanded: ReadonlySet<string>, collapsed: ReadonlySet<string>, foldAll = false, compactToolFailures = false): Set<string> {
   const next = new Set<string>()
   for (const card of cards) {
-    if (cardFoldsByDefault(card, transcriptView, chatLike, foldAll) ? expanded.has(card.key) : !collapsed.has(card.key)) next.add(card.key)
+    if (cardFoldsByDefault(card, transcriptView, chatLike, foldAll, compactToolFailures) ? expanded.has(card.key) : !collapsed.has(card.key)) next.add(card.key)
   }
   return next
 }
@@ -616,6 +638,111 @@ export function isStreamActivityToolCard(card: TuiTranscriptCard): boolean {
   const name = streamToolSummaryName(card)
   return name === 'bash' || name === 'grep' || name === 'glob' || name === 'read'
 }
+
+const ACTIVITY_VERBS = {
+  bash: ['Ran', 'command'],
+  explore: ['Explored', 'file'],
+  search: ['Searched', 'pattern'],
+  task: ['Checked', 'task'],
+} as const
+type ActivityKind = keyof typeof ACTIVITY_VERBS
+
+function activityKind(card: TuiTranscriptCard): ActivityKind | null {
+  const name = streamToolSummaryName(card)
+  if (name === 'bash') return 'bash'
+  if (name === 'read') return 'explore'
+  if (name === 'grep' || name === 'glob') return 'search'
+  if (/^task[ _-]?(?:get|list)$/i.test(name)) return 'task'
+  return null
+}
+
+/** A short, chronological preview. The reader's existing fold action opens the original cards. */
+export function activityLogRows(cards: TuiTranscriptCard[], theme: TuiThemePalette): InlineTextSegment[][] | null {
+  if (cards.length === 0) return null
+  if (cards.length === 1 && !canSummarizeActivity(cards[0])) {
+    const card = cards[0]
+    if (!hasActivityLogHeader(card)) return null
+    const marker = streamToolCardMarker(card)
+    const segments = activityLogToolHeader(card, agentsToolSummaryLine(card), theme)
+    const failure = card.lines.find(line => line.tone === 'result_error')
+      ?? card.expandedLines.find(line => line.tone === 'result_error')
+    const status = failure ? failure.text.trim().replace(/^[✗×]\s*/, '').replace(/\s+/g, ' ')
+      : card.pending ? 'Running' : streamToolDetailLine(card)?.text.trim()
+    if (status) segments.splice(2, 0, { text: ` · ${status}`, fg: streamStatusColor(marker, theme) })
+    return [segments]
+  }
+  const batches: { kind: ActivityKind | null; cards: TuiTranscriptCard[] }[] = []
+  for (const card of cards) {
+    const kind = activityKind(card)
+    const previous = batches.at(-1)
+    if (kind && previous?.kind === kind) previous.cards.push(card)
+    else batches.push({ kind, cards: [card] })
+  }
+
+  const summarize = ({ kind, cards: entries }: typeof batches[number]): InlineTextSegment[] => {
+    const first = entries[0]
+    if (!kind) return activityLogToolHeader(first, agentsToolSummaryLine(first), theme)
+    const [verb, noun] = ACTIVITY_VERBS[kind]
+    const details = entries.slice(0, 2).map(entry => {
+      const summary = agentsToolSummaryLine(entry).text
+      const separator = summary.indexOf(':')
+      return separator < 0 ? '' : summary.slice(separator + 1).trim().replace(/^\$\s+/, '')
+    }).filter(Boolean)
+    if (entries.length > 2) details.push('…')
+    return [
+      { text: '● ', fg: theme.green },
+      { text: verb, fg: theme.amber, attributes: TextAttributes.BOLD },
+      ...(kind === 'bash' && entries.length === 1 && details.length ? [] : [
+        { text: ` ${entries.length} ${noun}${entries.length === 1 ? '' : 's'}`, fg: theme.muted },
+      ]),
+      ...(details.length ? [{ text: ` (${details.join(' · ')})`, fg: theme.muted }] : []),
+    ]
+  }
+
+  if (batches.length <= 5) return batches.map(summarize)
+  const omitted = batches.slice(2, -2)
+  const counts = new Map<string, number>()
+  let actionCount = 0
+  for (const { kind, cards: entries } of omitted) {
+    const category = kind === 'explore' ? 'read' : kind === 'search' ? 'search' : kind ? ACTIVITY_VERBS[kind][1] : 'other call'
+    counts.set(category, (counts.get(category) ?? 0) + entries.length)
+    actionCount += entries.length
+  }
+  const breakdown = [...counts].map(([label, count]) => `${count} ${label}${count === 1 ? '' : label === 'search' ? 'es' : 's'}`).join(', ')
+  return [
+    ...batches.slice(0, 2).map(summarize),
+    [{ text: `  … ${actionCount} more ${actionCount === 1 ? 'action' : 'actions'} (${breakdown}) · Ctrl+O`, fg: theme.muted }],
+    ...batches.slice(-2).map(summarize),
+  ]
+}
+
+export function activityLogDiffSummary(card: TuiTranscriptCard, theme: TuiThemePalette): InlineTextSegment[] {
+  const diff = cardDiffView(card, false)
+  const paths = (diff?.files?.map(file => file.name || file.prevName).filter(Boolean) ?? [])
+  const files = paths.length ? paths : card.fileEdits?.map(edit => edit.path) ?? []
+  const count = Math.max(files.length, 1)
+  const fileName = compactPathTail(files[0] ?? filePathFromDiffText(cardDiffText(card, false), diffMetaFilePath(card) ?? card.label), 1)
+  const marker = streamToolCardMarker(card)
+  return [
+    { text: `${marker} `, fg: streamStatusColor(marker, theme) },
+    { text: marker === '×' ? 'Edit failed' : card.pending ? 'Editing' : 'Edited', fg: theme.amber, attributes: TextAttributes.BOLD },
+    { text: ` ${count} ${count === 1 ? 'file' : 'files'} (${fileName}${count > 1 ? ' · …' : ''})`, fg: theme.muted },
+  ]
+}
+
+export function activityLogToolHeader(card: TuiTranscriptCard, line: TuiTranscriptCardLine, theme: TuiThemePalette): InlineTextSegment[] {
+  const summary = line.text.replace(/^tool\s+/i, '')
+  const separator = summary.indexOf(':')
+  const name = separator < 0 ? summary : summary.slice(0, separator)
+  const detail = separator < 0 ? '' : summary.slice(separator + 1).trim()
+  const marker = streamToolCardMarker(card)
+  return [
+    { text: `${marker} `, fg: streamStatusColor(marker, theme) },
+    { text: name, fg: theme.amber, attributes: TextAttributes.BOLD },
+    ...(detail ? [{ text: `  ${detail}`, fg: theme.muted }] : []),
+  ]
+}
+
 export function streamActivitySummarySegments(cards: TuiTranscriptCard[], theme: TuiThemePalette): InlineTextSegment[] | null {
   let shellCount = 0
   let searchCount = 0

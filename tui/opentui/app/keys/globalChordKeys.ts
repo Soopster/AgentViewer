@@ -25,7 +25,7 @@ export function handleGlobalChordKeys({
   commandChordPending, windowControlsBlocked, composerActive, handled, setCommandChordPending, key, isCtrl,
   showNotice, sequence, executeCommandPalette, setChordHelp, setSplitChordPending, isShifted,
   toggleFullscreenMode, focusedWindowSurface, popoverTabFocused, focusReaderFromSplit,
-  windowSurfaceKeysRef, focusedWindowItem, composeToSplitPaneSession, openComposerWindow,
+  windowSurfaceKeysRef, focusedWindowItem, composeToSplitPaneSession, openComposerWindow, toggleTranscriptDetails,
   selectedSessionKey, selectedInteractiveTranscriptCard, selectedInteractiveTranscriptCardDisplay,
   splitFocusIndex, effectiveFocus, splitPaneHandlesRef, searchMatches, fleetStripVisible,
   fleetPageCount, transcriptViewportRows, hasPrimaryFrame, velocityScrollStep, jumpToSearchMatch,
@@ -62,6 +62,7 @@ export function handleGlobalChordKeys({
   focusedWindowItem: WindowItem | null
   composeToSplitPaneSession: (target: Session) => void
   openComposerWindow: () => void
+  toggleTranscriptDetails?: () => void
   selectedSessionKey: string | null
   selectedInteractiveTranscriptCard: TuiTranscriptCard | null
   selectedInteractiveTranscriptCardDisplay: CardDisplayData | null
@@ -179,6 +180,11 @@ export function handleGlobalChordKeys({
       // A window hands Esc back to the reader; a popover tab is the reader's place, so its popover gets it.
       if (key.name === 'escape' && !popoverTabFocused) { handled(focusReaderFromSplit); return true }
       handled(() => { windowSurfaceKeysRef.current.get(focusedWindowSurface)?.(key) })
+      return true
+    }
+
+    if (toggleTranscriptDetails && effectiveFocus === 'messages' && !composerActive && !key.shift && isCtrl('o')) {
+      handled(toggleTranscriptDetails)
       return true
     }
 

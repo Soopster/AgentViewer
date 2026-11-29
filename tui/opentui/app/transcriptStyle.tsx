@@ -503,15 +503,20 @@ type SplitDiffSideProps = {
   showLineNumbers: boolean
   theme: TuiThemePalette
   selectionColors: SelectionColors
+  hoverBase?: string
+}
+export function diffHoverBackground(base: string, theme: TuiThemePalette): string {
+  return mixHexColor(theme.text, base, 0.13) ?? base
 }
 export function SplitDiffSide({
-  side, width, gutterWidth, showLineNumbers, theme, selectionColors,
+  side, width, gutterWidth, showLineNumbers, theme, selectionColors, hoverBase,
 }: SplitDiffSideProps) {
   const resolved = side ?? { kind: 'empty' as const, text: '' }
   const sideColor = splitDiffSideColor(resolved, theme)
   const textWidth = Math.max(width - gutterWidth - 1, 4)
+  const background = splitDiffSideBackground(resolved, theme)
   return (
-    <box width={width} flexDirection="row" backgroundColor={splitDiffSideBackground(resolved, theme)}>
+    <box width={width} flexDirection="row" backgroundColor={hoverBase ? diffHoverBackground(background ?? hoverBase, theme) : background}>
       {showLineNumbers ? (
         <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
           {formatDiffLineNumber(resolved.lineNum, gutterWidth)}{' '}

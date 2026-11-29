@@ -35,7 +35,6 @@ export function useNavigationRefs() {
   const exitInProgressRef = useRef(false)
   const densityRef = useRef<TuiDensity>('balanced')
   const showToolCallsRef = useRef(true)
-  const transcriptDiffHoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Tracked for the detail-poll skip path (proposal 6): the 2s background
   // refresh fires startTransition work that can interleave with keystroke
   // handling during active typing or searching, causing visible stutter.
@@ -49,7 +48,7 @@ export function useNavigationRefs() {
     navPaintedKeyRef, navDetailSetAtRef, backgroundRefreshInFlightRef, sessionDetailMtimeRef,
     selectedSessionKeyRef, openTabSessionsRef, runningSessionsRef, tabsEnabledRef,
     themeMenuOriginRef, themeMenuKeyHandlerRef, worktreeKeyHandlerRef, transcriptViewMenuOriginRef, currentThemeRef, exitConfirmOpenRef,
-    exitInProgressRef, densityRef, showToolCallsRef, transcriptDiffHoverTimeoutRef,
+    exitInProgressRef, densityRef, showToolCallsRef,
     composerActiveRef, composerDraftRef, searchModeRef, sessionSearchModeRef,
   }
 }

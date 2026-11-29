@@ -51,7 +51,7 @@ export type UseActiveStripIndexGroupContext = {
   transcriptDiffNotes: Map<string, TranscriptDiffNote>
   transcriptDiffDraft: TranscriptDiffNoteDraft | null
   hoveredTranscriptDiffAnchor: string | null
-  activateTranscriptDiffHover: (anchor: string, position?: { namespace: string; scrollTop: number | null; }) => void
+  activateTranscriptDiffHover: (anchor: string, position?: { namespace: string; scrollTop: number | null }, active?: boolean) => void
   openScopedTranscriptDiffNote: (namespace: string, selection: SelectedLineRange, cardKey?: string) => void
   sendScopedTranscriptDiffNote: (namespace: string, card: TuiTranscriptCard, note: TranscriptDiffNote, label: string, diffText: string | null) => void
   transcriptDiffPlainCardKeys: Set<string>

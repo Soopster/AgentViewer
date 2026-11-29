@@ -38,6 +38,7 @@ type ComposerStatusStackProps = {
   composerTargetSession: Session | null
   sessionDetail: TuiSessionDetail | null
   visibleLiveToolActivities: TuiLiveToolActivity[]
+  runningToolsOnly?: boolean
   visibleRunningToolCount: number
   composerActivityVisible: boolean
   liveSubagentText: Record<string, string>
@@ -58,7 +59,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
     liveReasoningPreviewLines, embeddedComposer, composerTurnStatusInBorder, dotStatus, hideLiveText,
     densityState, composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix,
     composerWaitingOnUser, reattachedRunning, visibleAwaitingPersistedTurn, composerTargetSession,
-    sessionDetail, visibleLiveToolActivities, visibleRunningToolCount, composerActivityVisible,
+    sessionDetail, visibleLiveToolActivities, visibleRunningToolCount, composerActivityVisible, runningToolsOnly,
     liveSubagentText, livePromptSuggestion, composerSendState, composerStatusMessage,
     visibleComposerLiveText, visibleComposerError, liveAssistantTextCardVisible,
     liveAssistantPreviewLines, composerAccentColor,
@@ -140,14 +141,14 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
           paddingTop={dotStatus ? 0 : 1}
           flexDirection="row"
         >
-          <text fg={theme.green} wrapMode="none">{dotStatus ? '● ' : '▌ '}</text>
+          <text fg={runningToolsOnly ? theme.amber : theme.green} wrapMode="none">{dotStatus ? '● ' : '▌ '}</text>
           <text wrapMode="none">
             {renderInlineTextSegments([
-              { text: 'tools  ', fg: theme.dim },
-              ...visibleLiveToolActivities.flatMap((a, i): InlineTextSegment[] => [
+              { text: runningToolsOnly ? 'Running  ' : 'tools  ', fg: runningToolsOnly ? theme.amber : theme.dim },
+              ...(runningToolsOnly ? visibleLiveToolActivities.filter(a => a.status === 'running') : visibleLiveToolActivities).flatMap((a, i): InlineTextSegment[] => [
                 ...(i > 0 ? [{ text: '  ', fg: theme.dim }] : []),
                 { text: a.label, fg: a.status === 'running' ? theme.text : theme.muted },
-                { text: a.status === 'running' ? ' ●' : ' ✓', fg: a.status === 'running' ? theme.green : theme.dim },
+                ...(runningToolsOnly ? [] : [{ text: a.status === 'running' ? ' ●' : ' ✓', fg: a.status === 'running' ? theme.green : theme.dim }]),
               ]),
             ], Math.max(width - 6, 16), theme.dim)}
           </text>

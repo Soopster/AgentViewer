@@ -18,7 +18,6 @@ import { sessionKey } from '../sessionList'
 import { type TranscriptDiffNoteDraft, type TranscriptDiffNote, transcriptDiffCardNamespace, transcriptDiffSelectionKey, transcriptDiffSelectionLineLabel } from '../transcriptDiffSelection'
 
 export type UseTranscriptDiffHoverScrollTopRefGroupContext = {
-  transcriptDiffHoverTimeoutRef: React.RefObject<NodeJS.Timeout | null>
   setHoveredTranscriptDiffAnchor: React.Dispatch<React.SetStateAction<string | null>>
   transcriptDiffNotes: Map<string, TranscriptDiffNote>
   setTranscriptDiffDraft: React.Dispatch<React.SetStateAction<TranscriptDiffNoteDraft | null>>
@@ -45,7 +44,7 @@ export type UseTranscriptDiffHoverScrollTopRefGroupContext = {
 
 export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHoverScrollTopRefGroupContext) {
   const {
-    transcriptDiffHoverTimeoutRef, setHoveredTranscriptDiffAnchor, transcriptDiffNotes,
+    setHoveredTranscriptDiffAnchor, transcriptDiffNotes,
     setTranscriptDiffDraft, setTranscriptDiffNotes, setTranscriptDiffSelectionAnchorByCardKey,
     setTranscriptDiffRowCursorByCardKey, selectedSession, selectedSessionIdentity, sessionDetail,
     runningSessions, provider, splitFocusIndex, windowOrder, splitPinnedKeys, splitPaneCount,
@@ -60,18 +59,17 @@ export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHo
   // A hover is taken only at the scroll position the previous one was offered
   // at, which is true of a pointer moving over content that is standing still.
   const transcriptDiffHoverScrollTopRef = useRef(new Map<string, number | null>())
-  const activateTranscriptDiffHover = useCallback((anchor: string, position?: { namespace: string; scrollTop: number | null }) => {
+  const activateTranscriptDiffHover = useCallback((anchor: string, position?: { namespace: string; scrollTop: number | null }, active = true) => {
+    if (!active) {
+      setHoveredTranscriptDiffAnchor(current => current === anchor ? null : current)
+      return
+    }
     const scrollTop = position ? position.scrollTop : null
     const namespace = position?.namespace ?? 'active'
     const offeredAt = transcriptDiffHoverScrollTopRef.current.get(namespace) ?? null
     transcriptDiffHoverScrollTopRef.current.set(namespace, scrollTop)
     if (offeredAt !== null && scrollTop !== offeredAt) return
-    if (transcriptDiffHoverTimeoutRef.current) clearTimeout(transcriptDiffHoverTimeoutRef.current)
     setHoveredTranscriptDiffAnchor(anchor)
-    transcriptDiffHoverTimeoutRef.current = setTimeout(() => {
-      setHoveredTranscriptDiffAnchor(null)
-      transcriptDiffHoverTimeoutRef.current = null
-    }, 2000)
   }, [])
   // Sidebar selection changes on every scrub keypress. Read the latest note
   // state when invoked without invalidating all mounted card variants just

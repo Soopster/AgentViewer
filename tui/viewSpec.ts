@@ -25,9 +25,9 @@ export type ViewPromptMarker = '❯' | '›' | '>' | '▸' | '$'
 /** `tone` picks the glyph from the reply's first line (● result, × error, ▲ system, • text) and lights the cursor card ❯. */
 export type ViewReplyMarker = 'tone' | '•' | '●' | '◦' | '·' | '▹'
 export type ViewMarkerColor = 'role' | 'plain' | 'cyan'
-export type ViewPromptBand = 'stream' | 'continuous' | 'surface' | 'soft' | 'faint'
-export type ViewThinking = 'tone' | 'muted-italic' | 'amber-italic'
-export type ViewToolRows = 'default' | 'dim' | 'shell-bold' | 'dollar-shell'
+export type ViewPromptBand = 'stream' | 'continuous' | 'surface' | 'soft' | 'faint' | 'plain'
+export type ViewThinking = 'tone' | 'muted-italic' | 'amber-italic' | 'compact'
+export type ViewToolRows = 'default' | 'dim' | 'shell-bold' | 'dollar-shell' | 'activity-log'
 export type ViewTextWidth = 'measure' | 'full'
 export type ViewTranscriptWidth = 'readable' | 'centered' | 'full'
 export type ViewDiffLayout = 'stack' | 'split'
@@ -346,14 +346,14 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'tone', label: 'by tone' }, { value: '•', label: '•' }, { value: '●', label: '●' }, { value: '◦', label: '◦' }, { value: '·', label: '·' }, { value: '▹', label: '▹' }] },
   { key: 'markerColor', section: 'Style', label: 'Marker colour', help: 'Accent prompts, plain prompts, or cyan replies.',
     options: [{ value: 'role', label: 'accent' }, { value: 'plain', label: 'plain' }, { value: 'cyan', label: 'cyan' }] },
-  { key: 'promptBand', section: 'Style', label: 'Prompt band', help: 'The background behind your prompts.',
-    options: [{ value: 'stream', label: 'tinted' }, { value: 'continuous', label: 'padded panel' }, { value: 'surface', label: 'surface' }, { value: 'soft', label: 'soft' }, { value: 'faint', label: 'faint' }] },
+  { key: 'promptBand', section: 'Style', label: 'Prompt band', help: 'Tint the prompt background or accent its text on the transcript surface.',
+    options: [{ value: 'stream', label: 'tinted' }, { value: 'continuous', label: 'padded panel' }, { value: 'surface', label: 'surface' }, { value: 'soft', label: 'soft' }, { value: 'faint', label: 'faint' }, { value: 'plain', label: 'plain' }] },
   { key: 'promptRule', section: 'Style', label: 'Prompt rule', help: 'A heavy rule left of prompts, with replies indented to match.', options: ON_OFF },
   { key: 'userBold', section: 'Style', label: 'Bold prompts', help: 'Draw your prompts in bold.', options: ON_OFF },
   { key: 'thinking', section: 'Style', label: 'Thinking', help: 'How reasoning lines are drawn.',
-    options: [{ value: 'tone', label: 'tone colour' }, { value: 'muted-italic', label: 'muted italic' }, { value: 'amber-italic', label: 'amber italic' }] },
+    options: [{ value: 'tone', label: 'tone colour' }, { value: 'muted-italic', label: 'muted italic' }, { value: 'amber-italic', label: 'amber italic' }, { value: 'compact', label: 'one-line preview' }] },
   { key: 'toolRows', section: 'Style', label: 'Tool rows', help: 'How a folded tool call reads.',
-    options: [{ value: 'default', label: 'default' }, { value: 'dim', label: 'muted' }, { value: 'shell-bold', label: 'bold name' }, { value: 'dollar-shell', label: '$ Shell' }] },
+    options: [{ value: 'default', label: 'default' }, { value: 'dim', label: 'muted' }, { value: 'shell-bold', label: 'bold name' }, { value: 'dollar-shell', label: '$ Shell' }, { value: 'activity-log', label: 'activity log' }] },
   { key: 'promptTimestamps', section: 'Style', label: 'Prompt times', help: 'HH:MM at the end of each prompt.', options: ON_OFF },
   { key: 'replyTimestamps', section: 'Style', label: 'Reply times', help: 'HH:MM at the end of each reply\'s first line.', options: ON_OFF },
   { key: 'diffPreview', section: 'Style', label: 'Diff previews', help: 'A few changed lines under a folded edit, or its heading alone.', options: ON_OFF },
@@ -657,8 +657,8 @@ export function viewQuietTurns(spec: ViewSpec): boolean {
 
 const nestedStyleCache = new WeakMap<ViewCardStyle, ViewCardStyle>()
 /**
- * A tool card drawn inside an agent group: the plain stream style, keeping only
- * whether the view is continuous (the provider looks belong to top-level rows).
+ * A tool card drawn inside an agent group keeps the parent's message layout
+ * and Activity Log headers. Other provider styling belongs to top-level rows.
  */
 export function nestedViewCardStyle(parent: ViewCardStyle): ViewCardStyle {
   let style = nestedStyleCache.get(parent)
@@ -667,6 +667,7 @@ export function nestedViewCardStyle(parent: ViewCardStyle): ViewCardStyle {
     style = {
       ...viewCardStyle(BUILTIN_VIEW_SPECS.stream), iconSet: parent.iconSet, messageLayout: parent.messageLayout,
       promptBand: continuous ? 'continuous' : 'stream', userBold: !continuous, turnRules: !continuous,
+      toolRows: parent.toolRows === 'activity-log' ? parent.toolRows : 'default',
     }
     nestedStyleCache.set(parent, style)
   }

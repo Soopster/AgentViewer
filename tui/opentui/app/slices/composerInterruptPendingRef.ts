@@ -77,7 +77,7 @@ export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPen
     navPaintedKeyRef, navDetailSetAtRef, backgroundRefreshInFlightRef, sessionDetailMtimeRef,
     selectedSessionKeyRef, openTabSessionsRef, runningSessionsRef, tabsEnabledRef,
     themeMenuOriginRef, themeMenuKeyHandlerRef, worktreeKeyHandlerRef, transcriptViewMenuOriginRef, currentThemeRef, exitConfirmOpenRef,
-    exitInProgressRef, densityRef, showToolCallsRef, transcriptDiffHoverTimeoutRef,
+    exitInProgressRef, densityRef, showToolCallsRef,
     composerActiveRef, composerDraftRef, searchModeRef, sessionSearchModeRef,
   } = useNavigationRefs()
   // Whether the session-scoped Teammates panel is up. The panel holds its own
@@ -136,7 +136,7 @@ export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPen
     navPaintedKeyRef, navDetailSetAtRef, backgroundRefreshInFlightRef, sessionDetailMtimeRef,
     selectedSessionKeyRef, openTabSessionsRef, runningSessionsRef, tabsEnabledRef,
     themeMenuOriginRef, themeMenuKeyHandlerRef, worktreeKeyHandlerRef, transcriptViewMenuOriginRef, currentThemeRef, exitConfirmOpenRef,
-    exitInProgressRef, densityRef, showToolCallsRef, transcriptDiffHoverTimeoutRef,
+    exitInProgressRef, densityRef, showToolCallsRef,
     composerActiveRef, composerDraftRef, searchModeRef, sessionSearchModeRef, teammatesOpen,
     teammatesKeyHandlerRef, windowedPopoverKinds, teammatesModalOpen, remoteCoordinatorTarget,
     setRemoteCoordinatorTarget, remoteCoordinatorKeyHandlerRef, composerFocusBlocked,

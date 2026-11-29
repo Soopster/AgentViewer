@@ -46,7 +46,7 @@ import { clamp } from './util'
 import { Spinner, TuiErrorBoundary } from './chrome'
 import { isDurableSessionMessage, isLiveAssistantTextMessage } from './liveStream'
 import { sessionKey } from './sessionList'
-import { transcriptAccent, mixHexColor, turnSummaryMouseProps, streamLandmarkText, streamCompletedTurnHint } from './transcriptStyle'
+import { transcriptAccent, mixHexColor, diffHoverBackground, turnSummaryMouseProps, streamLandmarkText, streamCompletedTurnHint } from './transcriptStyle'
 import { readerRowCard, findReaderCard, findToolRow } from './readerRows'
 import { agentToolCardsFor, stickyPromptText, groupStreamToolCards, isStreamGhostCard, visibleCardsForTranscriptView, resolveExpandedCardKeys, cardFoldsByDefault, scrollbackParkedCursorKey } from './transcriptRows'
 import { type ReaderScrollFixup, type ReaderWindowGauge, type ReaderWindowOutput, type TranscriptWindowInputs, useReaderWindowSliding, TranscriptWindowBody } from './TranscriptWindowBody'
@@ -245,7 +245,7 @@ export type TranscriptDiffControls = Pick<TranscriptWindowInputs,
   | 'diffHiddenLineNumberCardKeys' | 'diffHiddenHunkHeaderCardKeys' | 'diffRowCursorByCardKey'
   | 'diffSelectionAnchorByCardKey' | 'setDiffRowCursor' | 'setDiffSelectionAnchor'
 > & {
-  activateDiffHover: (anchor: string, position?: { namespace: string; scrollTop: number | null }) => void
+  activateDiffHover: (anchor: string, position?: { namespace: string; scrollTop: number | null }, active?: boolean) => void
   openDiffNote: (namespace: string, selection: SelectedLineRange, cardKey?: string) => void
   sendDiffNoteToComposer: (namespace: string, ...args: Parameters<TranscriptWindowInputs['sendDiffNoteToComposer']>) => void
 }
@@ -484,16 +484,17 @@ export function SplitTranscriptPaneInner({
   // default, so cards that arrive later fold or open by that default.
   const [expandedCardKeys, setExpandedCardKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.state.expandedKeys))
   const [collapsedCardKeys, setCollapsedCardKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.state.collapsedKeys))
+  const compactToolFailures = paneStreamLike && viewSpec.agentCards !== 'none' && viewSpec.toolRows === 'activity-log'
   const expandedKeys = useMemo(
-    () => resolveExpandedCardKeys(allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView),
-    [allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView],
+    () => resolveExpandedCardKeys(allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures),
+    [allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures],
   )
   // SCROLLBACK folds everything or nothing (e), with clicked exceptions.
   const [scrollbackExpanded, setScrollbackExpanded] = useState(initialPosition?.scrollbackExpanded ?? false)
   const [scrollbackToggledKeys, setScrollbackToggledKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.scrollbackToggledKeys))
   const scrollbackSyncedCursorKeyRef = useRef<string | null>(null)
-  const expansionRef = useRef({ expandedKeys, view: transcriptView, chatLike: paneStreamLike, foldAll: lightView })
-  expansionRef.current = { expandedKeys, view: transcriptView, chatLike: paneStreamLike, foldAll: lightView }
+  const expansionRef = useRef({ expandedKeys, view: transcriptView, chatLike: paneStreamLike, foldAll: lightView, compactToolFailures })
+  expansionRef.current = { expandedKeys, view: transcriptView, chatLike: paneStreamLike, foldAll: lightView, compactToolFailures }
   const cardsRef = useRef(allPaneCards)
   const nestedToolRef = useRef({ expanded: expandedKeys, cursors: agentToolCursorByGroupKey, select: onSelectAgentTool })
   nestedToolRef.current = { expanded: expandedKeys, cursors: agentToolCursorByGroupKey, select: onSelectAgentTool }
@@ -666,7 +667,7 @@ export function SplitTranscriptPaneInner({
           }
         }
         jumpCursor(card.key)
-        const { expandedKeys: open, view, chatLike, foldAll } = expansionRef.current
+        const { expandedKeys: open, view, chatLike, foldAll, compactToolFailures } = expansionRef.current
         const isExpanded = open.has(card.key)
         const toggle = (current: ReadonlySet<string>, add: boolean) => {
           if (current.has(card.key) === add) return current
@@ -676,7 +677,7 @@ export function SplitTranscriptPaneInner({
           return next
         }
         reportCardToolInteraction(card, !isExpanded, sessionRef.current)
-        if (cardFoldsByDefault(card, view, chatLike, foldAll)) {
+        if (cardFoldsByDefault(card, view, chatLike, foldAll, compactToolFailures)) {
           setCollapsedCardKeys((current) => toggle(current, false))
           setExpandedCardKeys((current) => toggle(current, !isExpanded))
         } else {
@@ -882,8 +883,17 @@ export function SplitTranscriptPaneInner({
     if (hovered) hovered.node.backgroundColor = hovered.background
   }
   useEffect(() => clearTranscriptHover, [])
+  const expandedDiffHeaderAt = (event: MouseEvent) => {
+    for (let node = event.target; node; node = node.parent) {
+      if (node.id?.startsWith('expanded-diff-header:')) return node
+      if (node === scrollRef.current) break
+    }
+    return null
+  }
   const hoverTranscript = (event: MouseEvent) => {
-    if (!paneScrollbackLike || event.isDragging) return clearTranscriptHover()
+    if ((!paneScrollbackLike && !paneStreamLike) || event.isDragging) return clearTranscriptHover()
+    const expandedHeader = expandedDiffHeaderAt(event)
+    if (!paneScrollbackLike && !expandedHeader) return clearTranscriptHover()
     const sb = scrollRef.current
     if (!sb) return
     let hit: Renderable | undefined
@@ -898,21 +908,34 @@ export function SplitTranscriptPaneInner({
     if (hit) {
       const cardKey = hit.id.slice('card:'.length)
       const card = allPaneCards.find((entry) => entry.key === cardKey)
-      const toolRow = findToolRow(hit, event.y)
-      if (toolRow && card && toolRow.key !== cardKey) target = toolRow.open && event.y !== toolRow.y ? undefined : toolRow.node
-      else if (card && (card.asyncQuestions?.length || card.autoFold || agentToolCardsFor(card).length > 0)) target = hit
+      if (card?.category === 'diff') {
+        if (event.y === hit.y) {
+          const header = hit.findDescendantById(`expanded-diff-header:${cardKey}`)
+          if (header && event.y === header.y && event.x >= header.x && event.x < header.x + header.width) target = header
+        }
+        if (!target && paneScrollbackLike && !windowOutputRef.current.scrollbackExpandedKeys?.has(cardKey)) {
+          target = hit.findDescendantById(`collapsed-diff-header:${cardKey}`) ?? undefined
+        }
+      } else if (card && paneScrollbackLike) {
+        const toolRow = findToolRow(hit, event.y)
+        if (toolRow && toolRow.key !== cardKey) target = toolRow.open && event.y !== toolRow.y ? undefined : toolRow.node
+        else if (card.asyncQuestions?.length || card.autoFold || agentToolCardsFor(card).length > 0) target = hit
+      }
     }
     if (hoveredRowRef.current?.node === target) return
     clearTranscriptHover()
     if (!target) return
     hoveredRowRef.current = { node: target, background: target.backgroundColor }
-    target.backgroundColor = mixHexColor(theme.cyan, theme.surface, 0.14) ?? theme.surface3
+    target.backgroundColor = target.id.startsWith('collapsed-diff-header:') || target.id.startsWith('expanded-diff-header:')
+      ? diffHoverBackground(theme.surface, theme)
+      : mixHexColor(theme.cyan, theme.surface, 0.14) ?? theme.surface3
   }
   const releaseTranscript = (event: MouseEvent) => {
     const press = transcriptPressRef.current
     transcriptPressRef.current = null
     if (onTranscriptRelease(event, session)) return
-    if (!paneScrollbackLike || event.button !== 0 || !press || press.x !== event.x || press.y !== event.y) return
+    if ((!paneScrollbackLike && !paneStreamLike) || event.button !== 0 || !press || press.x !== event.x || press.y !== event.y) return
+    if (!paneScrollbackLike && !expandedDiffHeaderAt(event)) return
     const sb = scrollRef.current
     if (!sb) return
     let hit: Renderable | undefined
@@ -926,6 +949,19 @@ export function SplitTranscriptPaneInner({
     if (!hit) return
     const cardKey = hit.id.slice('card:'.length)
     const card = allPaneCards.find((entry) => entry.key === cardKey)
+    if (!paneScrollbackLike) {
+      if (card?.category !== 'diff' || event.y !== hit.y) return
+      const header = hit.findDescendantById(`expanded-diff-header:${cardKey}`)
+      if (!header || event.y !== header.y || event.x < header.x || event.x >= header.x + header.width) return
+      setFollowTail(false)
+      setExpandedCardKeys(current => {
+        const next = new Set(current)
+        next.delete(cardKey)
+        return next
+      })
+      setCollapsedCardKeys(current => new Set(current).add(cardKey))
+      return
+    }
     // One tool row of a group folds or opens on its own; a click on its body, below the first row, is left alone.
     const toolRow = findToolRow(hit, event.y)
     if (toolRow && card && toolRow.key !== cardKey) {
@@ -944,7 +980,10 @@ export function SplitTranscriptPaneInner({
     }
     if (card?.asyncQuestions?.length) { onOpenAsyncQuestions(session, card); return }
     if (!card || !(card.autoFold || agentToolCardsFor(card).length > 0)) return
-    if (windowOutputRef.current.scrollbackExpandedKeys?.has(cardKey) && event.y !== hit.y) return
+    if (windowOutputRef.current.scrollbackExpandedKeys?.has(cardKey)) {
+      const header = card.category === 'diff' ? hit.findDescendantById(`expanded-diff-header:${cardKey}`) : null
+      if (header ? event.y !== header.y || event.x < header.x || event.x >= header.x + header.width : event.y !== hit.y) return
+    }
     // At the tail the view sticks to the bottom, so the rows a click unfolds
     // would push the clicked row up and away. Let go of the tail first.
     if (followTail) {
@@ -1109,7 +1148,7 @@ export function SplitTranscriptPaneInner({
   const openStripEntry = useStableEvent((entry: SubagentStripEntry) => {
     if (entry.threadId) openSubagent(sessionRef.current, { path: entry.name, threadId: entry.threadId, kind: 'interacted' })
   })
-  const activatePaneDiffHover = useCallback((anchor: string) => diffControls.activateDiffHover(anchor, { namespace: key, scrollTop: scrollRef.current?.scrollTop ?? null }), [diffControls.activateDiffHover, key])
+  const activatePaneDiffHover = useCallback((anchor: string, active?: boolean) => diffControls.activateDiffHover(anchor, { namespace: key, scrollTop: scrollRef.current?.scrollTop ?? null }, active), [diffControls.activateDiffHover, key])
   const openPaneDiffNote = useCallback((selection: SelectedLineRange, cardKey?: string) => diffControls.openDiffNote(key, selection, cardKey), [diffControls.openDiffNote, key])
   const sendPaneDiffNote = useCallback((...args: Parameters<TranscriptWindowInputs['sendDiffNoteToComposer']>) => diffControls.sendDiffNoteToComposer(key, ...args), [diffControls.sendDiffNoteToComposer, key])
   const windowInputs: TranscriptWindowInputs = {
@@ -1219,6 +1258,7 @@ export function SplitTranscriptPaneInner({
             scrollbarOptions={scrollbarOptions}
             onMouseDown={pressTranscript}
             onMouseUp={releaseTranscript}
+            onMouseOver={hoverTranscript}
             onMouseMove={hoverTranscript}
             onMouseOut={clearTranscriptHover}
           >

@@ -17,7 +17,7 @@ function hoverRegion(target: Renderable | undefined, point: Point): HoverRegion 
     if (node instanceof TabSelectRenderable) return // The session tab painter handles individual tabs.
     if (handlers?.over || handlers?.move || handlers?.out) {
       // Session rows use mouse enter/exit for their full-title preview.
-      if (!node.id.startsWith('sidebar:')) return
+      if (!node.id?.startsWith('sidebar:')) return
     }
     const top = node.y
     const bottom = top + node.height
@@ -34,7 +34,7 @@ function hoverRegion(target: Renderable | undefined, point: Point): HoverRegion 
     if (node instanceof EditBufferRenderable) return { node, top, bottom, strength: 0.08 }
     if (!handlers?.down && !handlers?.up) continue
     // Large click-to-focus frames and drag surfaces don't behave like buttons.
-    if (node.height <= 4 || node.id.startsWith('sidebar:')) return { node, top, bottom, strength: 0.14 }
+    if (node.height <= 4 || node.id?.startsWith('sidebar:')) return { node, top, bottom, strength: 0.14 }
   }
 }
 
