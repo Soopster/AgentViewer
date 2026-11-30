@@ -573,8 +573,8 @@ export function ComposerShell(props: ComposerShellProps) {
                             }}
                           >
                             {response === 'once' && permission.elicitation?.mode === 'url'
-                              ? 'OPEN & CONTINUE'
-                              : response === 'once' ? 'Allow' : response}
+                              ? 'Open & continue'
+                              : response === 'once' ? 'Allow' : response === 'always' ? 'Always' : 'Reject'}
                           </Button>
                         ))}
                       </div>
