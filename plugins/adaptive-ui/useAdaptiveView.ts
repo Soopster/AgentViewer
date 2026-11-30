@@ -36,7 +36,12 @@ export function useAdaptiveView(service: AdaptiveUiService, insertText: ((text: 
     if (!snapshot) return []
     const order: Record<CardRuleStatus, number> = { draft: 0, active: 1, disabled: 2 }
     return [
-      ...snapshot.suggestions.map(suggestion => ({ kind: 'suggestion' as const, key: `suggestion:${suggestion.id}`, suggestion })),
+      ...snapshot.suggestions.map(suggestion => ({
+        kind: 'suggestion' as const,
+        // Card suggestions share a dismissal ID per tool, but each input shape is a separate row.
+        key: suggestion.kind === 'design-card' ? `suggestion-shape:${suggestion.shapeKey}` : `suggestion:${suggestion.id}`,
+        suggestion,
+      })),
       ...[...snapshot.rules].sort((a, b) => order[a.status] - order[b.status] || a.id.localeCompare(b.id)).map(rule => ({ kind: 'rule' as const, key: `rule:${rule.id}`, rule })),
       ...snapshot.shapes.filter(shape => !shape.dismissed && !snapshot.rules.some(rule => rule.match.tool === shape.tool)).map(shape => ({ kind: 'shape' as const, key: `shape:${shape.key}`, shape })),
       ...snapshot.invalid.map(entry => ({ kind: 'invalid' as const, key: `invalid:${entry.file}`, file: entry.file, problems: entry.problems })),
@@ -117,6 +122,13 @@ export const ADAPTIVE_FILTERS: readonly { readonly id: AdaptiveFilter; readonly 
 const FILTER_OF: Record<AdaptiveItem['kind'], AdaptiveFilter> = { suggestion: 'suggested', rule: 'cards', shape: 'generic', invalid: 'refused' }
 export const filterAdaptiveItems = (items: readonly AdaptiveItem[], filter: AdaptiveFilter): AdaptiveItem[] => items.filter(item => filter === 'all' || FILTER_OF[item.kind] === filter)
 export const countAdaptive = (items: readonly AdaptiveItem[], filter: AdaptiveFilter): number => filterAdaptiveItems(items, filter).length
+
+export function selectedAdaptiveItem(items: readonly AdaptiveItem[], key: string): AdaptiveItem | undefined {
+  return items.find(item => item.key === key)
+    // Older layouts saved the tool's dismissal ID for the selected suggestion.
+    ?? items.find(item => item.kind === 'suggestion' && `suggestion:${item.suggestion.id}` === key)
+    ?? items[0]
+}
 
 export type AdaptiveSection = 'Suggested' | 'Cards' | 'Drawn generically' | 'Refused files'
 export type AdaptiveRowTone = 'accent' | 'good' | 'warn' | 'muted' | 'bad'

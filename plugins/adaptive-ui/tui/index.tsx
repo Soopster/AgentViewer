@@ -7,12 +7,13 @@ import { cardBlockLines } from '../../../lib/plugins/cardBlocks'
 import { explainRule, explanationLines } from '../../../lib/adaptiveUi/explain'
 import { sampleLines, type SampleTone } from '../../../lib/adaptiveUi/sampleView'
 import { popoverRootProps, PopoverDetachButton, fitText, ShortcutHelp, type ShortcutHelpGroup, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
-import { ADAPTIVE_FILTERS, coverageWarnings, countAdaptive, describeAdaptiveItem, filterAdaptiveItems, historyFor, previewRule, useAdaptiveView, type AdaptiveFilter, type AdaptiveItem, type AdaptiveRowTone } from '../useAdaptiveView'
+import { ADAPTIVE_FILTERS, coverageWarnings, countAdaptive, describeAdaptiveItem, filterAdaptiveItems, historyFor, previewRule, selectedAdaptiveItem, useAdaptiveView, type AdaptiveFilter, type AdaptiveItem, type AdaptiveRowTone } from '../useAdaptiveView'
 
 // Layout follows the workspace hierarchy the other plugins use: a short context row, filters over a two-line
 // item list on the left, and the selected item with its tabs and actions on the right. Narrow panels show the
 // list or the detail, with Esc/← to go back.
 const RULE_TABS = [['preview', 'Preview'], ['why', 'Why'], ['history', 'History'], ['rule', 'Rule']] as const
+const LIST_ROW_HEIGHT = 2
 type RuleTab = (typeof RULE_TABS)[number][0]
 type Region = 'list' | 'detail'
 type Theme = TuiPluginViewProps['theme']
@@ -20,7 +21,7 @@ type BodyTone = 'text' | 'muted' | 'dim' | 'title' | 'good' | 'warn' | 'bad'
 type BodyLine = { readonly text: string; readonly tone?: BodyTone; /** Several colours on one line (already laid out to the pane's width). */ readonly parts?: readonly (readonly [string, SampleTone])[] }
 
 const HELP: readonly ShortcutHelpGroup[] = [
-  { title: 'Move', rows: [['j / k, ↑ / ↓', 'Move in the list, or scroll the detail when it has focus'], ['Tab / Shift+Tab', 'Switch between the list and the detail'], ['← / →', 'Switch detail tabs (or go back to the list when narrow)'], ['Enter', 'Open the selected item'], ['[ / ]', 'Previous / next filter'], ['1 / 2', 'Focus the list / the detail']] },
+  { title: 'Move', rows: [['j / k, ↑ / ↓', 'Move in the list, or scroll the detail when it has focus'], ['PgUp / PgDn', 'Move a page in the focused pane'], ['Home / End', 'Go to the start / end of the focused pane'], ['Tab / Shift+Tab', 'Switch between the list and the detail'], ['← / →', 'Switch detail tabs (or go back to the list when narrow)'], ['Enter', 'Open the selected item'], ['[ / ]', 'Previous / next filter'], ['1 / 2', 'Focus the list / the detail']] },
   { title: 'A card', rows: [['a', 'Enable a draft or disabled card'], ['d', 'Disable an active card'], ['x', 'Delete (press twice)'], ['c', 'Change it: type what you want; a model patches it into a draft'], ['f', 'Change it: hands an agent the request'], ['w', 'Open the Why tab']] },
   { title: 'A tool drawn generically', rows: [['h', 'Design a card here, with a model that has no tools'], ['g', 'Design a card with an agent'], ['i', 'Dismiss it']] },
   { title: 'A suggestion', rows: [['a', 'Apply it (adds a view, or drafts the card)'], ['i', 'Dismiss it']] },
@@ -69,9 +70,10 @@ function AdaptiveUi(props: TuiPluginViewProps) {
   const detailWidth = wide ? inner - listWidth : inner
   const showList = wide || region === 'list'
   const showDetail = wide || region === 'detail'
+  const hasNotice = Boolean(state.notice)
 
   const visible = useMemo(() => filterAdaptiveItems(state.items, filter), [state.items, filter])
-  const selected: AdaptiveItem | undefined = visible.find(item => item.key === selectedKey) ?? visible[0]
+  const selected = selectedAdaptiveItem(visible, selectedKey)
   const selectedIndex = selected ? visible.indexOf(selected) : -1
   const modRule = selected?.kind === 'rule' && !!state.origins[selected.rule.id]
   const tabs = selected?.kind === 'rule' ? RULE_TABS : []
@@ -79,7 +81,10 @@ function AdaptiveUi(props: TuiPluginViewProps) {
 
   useEffect(() => { setCapture(focused ? (changing ? 'input' : help) : false); return () => setCapture(false) }, [changing, help, focused, setCapture])
   useEffect(() => { setChanging(false) }, [selected?.key])
-  useEffect(() => { if (selectedRow.current) listScroll.current?.scrollChildIntoView(selectedRow.current) }, [selected?.key, filter, visible.length])
+  useEffect(() => {
+    if (!showList) return
+    if (selectedRow.current) listScroll.current?.scrollChildIntoView(selectedRow.current)
+  }, [showList, selected?.key, selectedIndex, filter, visible.length, h, hasNotice])
   useEffect(() => { detailScroll.current?.scrollTo(0) }, [selected?.key, activeTab])
 
   const select = (index: number) => { const item = visible[Math.max(0, Math.min(visible.length - 1, index))]; if (item) { state.disarm(); setSelectedKey(item.key) } }
@@ -144,8 +149,22 @@ function AdaptiveUi(props: TuiPluginViewProps) {
       if (key.name === 'left') { if (!wide && region === 'detail' && (activeTab === 'preview' || !tabs.length)) { setRegion('list'); return true } return stepTab(-1) }
       if (key.name === 'down' || key.name === 'j') { if (region === 'detail') detailScroll.current?.scrollBy(1); else select(selectedIndex + 1); return true }
       if (key.name === 'up' || key.name === 'k') { if (region === 'detail') detailScroll.current?.scrollBy(-1); else select(selectedIndex - 1); return true }
-      if (key.name === 'pagedown') { detailScroll.current?.scrollBy(10); return true }
-      if (key.name === 'pageup') { detailScroll.current?.scrollBy(-10); return true }
+      if (key.name === 'pagedown' || key.name === 'pageup') {
+        const direction = key.name === 'pagedown' ? 1 : -1
+        if (region === 'detail') detailScroll.current?.scrollBy(direction, 'viewport')
+        else {
+          const pageItems = Math.max(1, Math.floor((listScroll.current?.viewport.height ?? 0) / LIST_ROW_HEIGHT))
+          select(selectedIndex + direction * pageItems)
+        }
+        return true
+      }
+      if (key.name === 'home' || key.name === 'end') {
+        if (region === 'detail') {
+          const scroll = detailScroll.current
+          if (scroll) scroll.scrollTo(key.name === 'home' ? 0 : scroll.scrollHeight)
+        } else select(key.name === 'home' ? 0 : visible.length - 1)
+        return true
+      }
       if (key.name === 'return') { if (region === 'list') { openDetail(); return true } return false }
       if (key.name === 'r') { void state.refresh(); return true }
       if (key.name === 'l') { if (!state.busy) void state.learn(); return true }
@@ -217,27 +236,28 @@ function AdaptiveUi(props: TuiPluginViewProps) {
 
   const emptyList = !state.snapshot ? 'Loading…' : visible.length || filter === 'all' ? null : `Nothing under ${ADAPTIVE_FILTERS.find(entry => entry.id === filter)!.label}.`
 
-  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={overlay ? ' Adaptive UI ' : undefined}>
+  // Clip the content rows so the window button can still paint and receive clicks on the border.
+  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" title={overlay ? ' Adaptive UI ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
-    <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>
+    <box height={1} flexShrink={0} flexDirection="row" paddingX={1} overflow="hidden">
       <text fg={theme.cyan} wrapMode="none">{fitText(`Cards for tool calls · ${ruleCount} card${ruleCount === 1 ? '' : 's'} · ${genericCount} drawn generically${counts('suggested') ? ` · ${icons.g('★')} ${counts('suggested')}` : ''}`, Math.max(1, inner - 62))}</text>
       {button(`[u] auto-draft: ${state.snapshot?.settings.autoDraft ? 'on' : 'off'}`, () => void state.setAutoDraft(!state.snapshot?.settings.autoDraft))}
       {button('[l] learn from history', () => void state.learn())}
       {button('[?] help', () => setHelp(true))}
     </box>
-    <box height={1} flexShrink={0} flexDirection="row" paddingX={1} backgroundColor={theme.surface2}>
+    <box height={1} flexShrink={0} flexDirection="row" paddingX={1} backgroundColor={theme.surface2} overflow="hidden">
       {ADAPTIVE_FILTERS.map(entry => <box key={entry.id} flexShrink={0} paddingX={1} backgroundColor={filter === entry.id ? theme.surface3 : undefined} onMouseDown={() => { if (focused) setFilter(entry.id) }}>
         <text fg={filter === entry.id ? theme.cyan : theme.muted} wrapMode="none">{`${entry.label} ${counts(entry.id)}`}</text>
       </box>)}
     </box>
     {state.notice ? <box height={1} flexShrink={0} paddingX={1}><text fg={state.busy ? theme.amber : theme.text} wrapMode="none">{fitText(state.notice, inner - 2)}</text></box> : null}
-    <box flexDirection="row" flexGrow={1} minHeight={0}>
+    <box flexDirection="row" flexGrow={1} minHeight={0} overflow="hidden">
       {showList ? <box width={listWidth} flexShrink={0} flexDirection="column" backgroundColor={theme.surface2} border={wide ? ['right'] : false} borderColor={region === 'list' ? theme.cyan : theme.border}>
         <scrollbox ref={listScroll} flexGrow={1} minHeight={1}>
           {rows.map(row => {
             if (row.kind === 'section') return <box key={`s:${row.label}`} height={1} flexShrink={0} paddingX={1}><text fg={theme.dim} wrapMode="none">{row.label.toUpperCase()}</text></box>
             const item = row.item, d = describeAdaptiveItem(item, state.origins), on = item.key === selected?.key
-            return <box key={item.key} ref={on ? selectedRow : undefined} height={2} flexShrink={0} flexDirection="column" paddingX={1} backgroundColor={on ? theme.surface3 : undefined} onMouseDown={() => { if (!focused) return; setSelectedKey(item.key); state.disarm(); if (!wide) { setRegion('detail') } }}>
+            return <box key={item.key} ref={on ? selectedRow : undefined} height={LIST_ROW_HEIGHT} flexShrink={0} flexDirection="column" paddingX={1} backgroundColor={on ? theme.surface3 : undefined} onMouseDown={() => { if (!focused) return; setSelectedKey(item.key); state.disarm(); setRegion(wide ? 'list' : 'detail') }}>
               <text fg={on ? theme.cyan : toneColor(theme, d.tone === 'muted' ? 'text' : d.tone)} wrapMode="none">{fitText(`${on ? '›' : ' '} ${d.glyph} ${d.title}`, listWidth - 2)}</text>
               <text fg={theme.muted} wrapMode="none">{fitText(`    ${d.sub}`, listWidth - 2)}</text>
             </box>
@@ -280,7 +300,7 @@ function AdaptiveUi(props: TuiPluginViewProps) {
         </box>}
       </box> : null}
     </box>
-    <box height={1} flexShrink={0} paddingX={1}><KeyHints hint={state.busy ? 'Working…' : changing ? 'Enter apply · Esc cancel' : wide ? 'Tab pane · ←/→ tabs · j/k move · [ ] filter · ? help · Esc close' : region === 'list' ? 'Enter open · [ ] filter · ? help · Esc close' : '← list · ←/→ tabs · j/k scroll · ? help'} theme={theme} fg={state.busy ? theme.amber : theme.dim} width={inner - 2} /></box>
+    <box height={1} flexShrink={0} paddingX={1}><KeyHints hint={state.busy ? 'Working…' : changing ? 'Enter apply · Esc cancel' : wide ? 'Tab pane · ←/→ tabs · j/k move · PgUp/PgDn · [ ] filter · ? help · Esc close' : region === 'list' ? 'Enter open · j/k move · PgUp/PgDn · [ ] filter · ? help' : 'Esc list · j/k scroll · PgUp/PgDn · ←/→ tabs · ? help'} theme={theme} fg={state.busy ? theme.amber : theme.dim} width={inner - 2} /></box>
     {help ? <ShortcutHelp title="Adaptive UI shortcuts" groups={HELP} theme={theme} width={inner} height={h - (overlay ? 2 : 0)} scrollRef={helpScroll} onClose={() => setHelp(false)} /> : null}
   </box>
 }

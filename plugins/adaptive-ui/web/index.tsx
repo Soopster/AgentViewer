@@ -6,7 +6,7 @@ import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
 import type { WebPluginView, WebPluginViewProps } from '@/components/shell/pluginTypes'
 import { explainRule, explanationLines } from '@/lib/adaptiveUi/explain'
 import { inputRows, resultView } from '@/lib/adaptiveUi/sampleView'
-import { ADAPTIVE_FILTERS, coverageWarnings, countAdaptive, describeAdaptiveItem, filterAdaptiveItems, historyFor, previewRule, useAdaptiveView, type AdaptiveFilter, type AdaptiveItem, type AdaptiveRowTone, type AdaptiveViewState } from '../useAdaptiveView'
+import { ADAPTIVE_FILTERS, coverageWarnings, countAdaptive, describeAdaptiveItem, filterAdaptiveItems, historyFor, previewRule, selectedAdaptiveItem, useAdaptiveView, type AdaptiveFilter, type AdaptiveItem, type AdaptiveRowTone, type AdaptiveViewState } from '../useAdaptiveView'
 
 // The same workspace hierarchy as the terminal: filters with counts over a list, and the selected item with
 // its tabs and actions beside it. Below the `md` breakpoint it shows the list or the detail, with a way back.
@@ -83,7 +83,7 @@ function AdaptiveUi({ services, placement, close, useState: scoped }: WebPluginV
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey)
   }, [placement, close, narrowDetail])
   const visible = useMemo(() => filterAdaptiveItems(state.items, filter), [state.items, filter])
-  const selected = visible.find(item => item.key === selectedKey) ?? visible[0]
+  const selected = selectedAdaptiveItem(visible, selectedKey)
   const ruleCount = state.snapshot?.rules.length ?? 0
   let lastSection = ''
   const body = <section data-plugin-view="adaptive-ui" aria-label="Adaptive UI" className="flex h-full min-h-0 flex-col gap-2 overflow-hidden bg-background p-4 text-foreground">

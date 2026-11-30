@@ -23,13 +23,15 @@ recordShape({ tool: 'mcp__notion__search', mcpServer: 'notion', inputKeys: ['que
 let handler: TuiPluginKeyHandler | null = null
 const inserted: string[] = []
 const refined: [string, string][] = []
+let detached = false
+const detach = () => { detached = true }
 const service = { ...nativeAdaptiveUi, refineHere: async (id: string, instruction: string) => { refined.push([id, instruction]); return `${id} changed` } }
 let resize: ((size: { width: number; height: number }) => void) | undefined
 const View = module.views['adaptive-ui']!
 function Harness() {
   const [size, setSize] = React.useState({ width: 120, height: 30 }); resize = setSize
-  const props: TuiPluginViewProps = { pluginId: 'adaptive-ui', surfaceId: 'adaptive-ui', instanceId: 'adaptive-smoke', placement: 'panel', target: { cwd: root, sessionKey: null }, services: { 'adaptive-ui': service, composer: { insertPrompt: (text: string) => { inserted.push(text) }, appendDiffNote: () => {} } }, theme: DARK_THEME, accent: DARK_THEME.cyan, syntaxStyle: null, ...size, focused: true, zIndex: 50, useState: ((_name: string, initial: unknown) => React.useState(initial)) as never, onDispose: () => () => {}, registerKeys: (value: TuiPluginKeyHandler | null) => { handler = value }, setCapture: () => {}, runCommand: () => false, close: () => {} } as never
-  return <View {...props} />
+  const props: TuiPluginViewProps = { pluginId: 'adaptive-ui', surfaceId: 'adaptive-ui', instanceId: 'adaptive-smoke', placement: 'overlay', target: { cwd: root, sessionKey: null }, services: { 'adaptive-ui': service, composer: { insertPrompt: (text: string) => { inserted.push(text) }, appendDiffNote: () => {} } }, theme: DARK_THEME, accent: DARK_THEME.cyan, syntaxStyle: null, ...size, focused: true, zIndex: 50, useState: ((_name: string, initial: unknown) => React.useState(initial)) as never, onDispose: () => () => {}, registerKeys: (value: TuiPluginKeyHandler | null) => { handler = value }, setCapture: () => {}, runCommand: () => false, close: () => {} } as never
+  return <View {...props} detach={detach} />
 }
 const setup = await testRender(<Harness />, { width: 120, height: 30 })
 const frame = () => setup.captureCharFrame()
@@ -38,6 +40,16 @@ async function key(name: string) { await act(async () => { handler?.({ name, seq
 const status = () => (JSON.parse(readFileSync(join(root, 'recipes', 'linear.get_issue.json'), 'utf8')) as { status: string }).status
 try {
   await waitFor('draft and generic tool listed', () => frame().includes('linear.get_issue') && frame().includes('mcp__notion__search'))
+  const titleRow = frame().split('\n').find(row => row.includes('Adaptive UI'))
+  assert(titleRow?.includes('window'), 'the window button is visible on the top border')
+  const windowButton = setup.renderer.root.findDescendantById('popover-detach')
+  assert(windowButton)
+  await act(async () => {
+    await setup.mockMouse.click(windowButton.x + 2, windowButton.y)
+    await setup.mockMouse.moveTo(0, 0)
+    await setup.flush()
+  })
+  assert(detached, 'clicking the window button requests detachment')
   if (process.env.DUMP) console.log(frame())
   // The workspace hierarchy: filters with counts over a list, the selected card's detail with its tabs and actions.
   for (const chip of ['All 2', 'Suggested 0', 'Cards 1', 'Generic 1', 'Refused 0']) assert(frame().includes(chip), `filter chip ${chip}\n${frame()}`)
@@ -91,6 +103,54 @@ try {
   await waitFor('narrow shows the list only', () => frame().includes('mcp__notion__search') && !frame().includes('[h] Design here'))
   await key('return'); await waitFor('narrow opens the detail', () => frame().includes('[h] Design here') && frame().includes('[‹ list]'))
   await key('escape'); await waitFor('Escape returns to the list', () => !frame().includes('[h] Design here') && frame().includes('mcp__notion__search'))
+
+  for (let i = 0; i < 24; i++) {
+    const sample = i === 0 ? { input: {}, result: { text: JSON.stringify(Array.from({ length: 24 }, (_, line) => `detail-line-${line}`)), isError: false } } : undefined
+    recordShape({ tool: `mcp__scroll__row_${String(i).padStart(2, '0')}`, inputKeys: [], now: i + 1, sample })
+  }
+  await key('r')
+  await waitFor('long list loaded', () => frame().includes('Generic 25'))
+  assert(!frame().includes('mcp__scroll__row_00'), 'the last row starts offscreen')
+  await key('pagedown')
+  assert(!frame().includes('› + mcp__notion__search') && frame().includes('› + mcp__scroll__row_'), 'Page Down moves the list selection')
+  await key('pageup'); await waitFor('Page Up returns to the first row', () => frame().includes('› + mcp__notion__search'))
+  await key('end'); await waitFor('End reveals the last row', () => frame().includes('› + mcp__scroll__row_00'))
+  await key('return'); await waitFor('last row opens in detail', () => frame().includes('[‹ list]'))
+  assert(frame().includes('detail-line-0') && !frame().includes('detail-line-12'))
+  await key('pagedown'); await waitFor('Page Down scrolls the detail', () => frame().includes('detail-line-12') && !frame().includes('detail-line-0'))
+  await key('pageup'); await waitFor('Page Up returns to the start of the detail', () => frame().includes('detail-line-0') && !frame().includes('detail-line-12'))
+  await key('end'); await waitFor('End reaches the bottom of the detail', () => frame().includes('detail-line-23'))
+  await key('home'); await waitFor('Home returns to the start of the detail', () => frame().includes('detail-line-0') && !frame().includes('detail-line-23'))
+  await key('escape'); await waitFor('returning to the list reveals its selection', () => frame().includes('› + mcp__scroll__row_00'))
+  await key('up'); await waitFor('Up selects the previous row', () => frame().includes('› + mcp__scroll__row_01'))
+  await key('j'); await waitFor('j selects the last row again', () => frame().includes('› + mcp__scroll__row_00'))
+  await key('home'); await waitFor('Home reveals the first row', () => frame().includes('› + mcp__notion__search'))
+
+  // Multiple input shapes can create separate suggestions for the same tool.
+  for (const [tool, inputKey, count] of [
+    ['mcp__repeat', 'query', 10],
+    ['mcp__between', 'query', 9],
+    ['mcp__repeat', 'limit', 8],
+  ] as const) {
+    for (let i = 0; i < count; i++) recordShape({ tool, inputKeys: [inputKey] })
+  }
+  await act(async () => resize?.({ width: 120, height: 30 }))
+  await key('r'); await waitFor('suggestions for three shapes', () => frame().includes('Suggested 3'))
+  await key('home')
+  const assertSelectedSuggestion = (tool: string, count: number) => {
+    const rows = frame().split('\n')
+    const selectedRows = rows.filter(row => row.includes('› ★'))
+    assert.equal(selectedRows.length, 1, 'exactly one suggestion is selected')
+    assert(selectedRows[0]!.includes(tool))
+    assert(rows[rows.indexOf(selectedRows[0]!) + 1]!.includes(`${count} calls drawn generically`))
+  }
+  assertSelectedSuggestion('mcp__repeat', 10)
+  await key('down'); assertSelectedSuggestion('mcp__between', 9)
+  await key('j'); assertSelectedSuggestion('mcp__repeat', 8)
+  await key('down'); await waitFor('moving down exits the suggestions', () => frame().includes('› + mcp__repeat'))
+  await key('up'); assertSelectedSuggestion('mcp__repeat', 8)
+  await key('k'); assertSelectedSuggestion('mcp__between', 9)
+  await key('up'); assertSelectedSuggestion('mcp__repeat', 10)
   console.log('adaptiveUiSmoke(tui): ok')
-} finally { setup.renderer.destroy() }
+} finally { await act(async () => { setup.renderer.destroy() }) }
 process.exit(0)
