@@ -60,7 +60,10 @@ import { PluginWidgetHost, TopBarWidgetHost } from './shell/PluginWidgetHost'
 import { useLocalPluginWidgets } from '../../lib/plugins/useLocalPluginWidgets'
 import { usePluginWidgets } from '../../lib/plugins/usePluginWidgets'
 import { tuiPluginWidgets } from './shell/widgetPlugins'
-import type { PluginShellOverview, ShellOverviewAction, ShellOverviewSession } from '../../lib/plugins/shellOverview'
+import type { PluginShellOverview, ShellOverviewAction, ShellOverviewPr, ShellOverviewSession } from '../../lib/plugins/shellOverview'
+import { useBarItems } from '../../lib/plugins/useBarItems'
+import { tightestPlanLimit } from '../../lib/sessionStripStats'
+import { peekSessionPr, subscribeSessionPr } from './sessionPrStore'
 import { toast } from './toastStore'
 import { toBmpSafe } from './bmp'
 import { loadBridgeMessagesForSession, addBridgeMessage, channelBridgeFileOutboxStorage } from '../../lib/bridgeMessages'
@@ -168,7 +171,7 @@ import {
   selectComposerQueueTarget,
 } from '../../lib/composerAttachments'
 import { getProviderAccent, getThemePalette, setTerminalPaletteTheme, terminalPaletteTheme, type TerminalReportedColors, setActiveTheme, type TuiDensity, type TuiThemeMode, type TuiTranscriptView } from '../theme'
-import { patchTuiSession, readTuiDensity, readTuiDiffLayout, readTuiFocusMode, readTuiStickyHeaders, readTuiLightweightWindows, readTuiProvider, readTuiProviderInstances, readTuiRailVisible, readTuiSessionDiagnostics, readTuiSessionReaderState, readTuiSessionMetadata, readTuiSidebarSort, readTuiHideScratchSessions, readTuiShowSettledSessions, writeTuiShowSettledSessions, updateTuiSessionInbox, readTuiSidebarWidth, readTuiShowToolCalls, readTuiTabsEnabled, readTuiTabOrientation, readTuiSplitPanes, readTuiSplitOrientation, readTuiSplitReaderShare, readTuiDaemonWarning, readTuiTheme, readTuiThemeFollow, readTuiBorders, readTuiTranscriptView, readTuiWorktreePaths, readTuiCustomViews, writeTuiCustomViews, readTuiTranscriptWidth, readTuiVelocityScroll, readTuiSurfacePanelPlacement, readTuiWindowArrangement, readTuiSessionBookmarkIds, readTuiAllBookmarks, toggleTuiSessionBookmark, runTuiSessionAction, streamTuiSessionTurn, sendTuiCrossSessionMessage, interruptTuiSessionTurn, listTuiRunningSessions, listTuiAddressableSessions, readTuiRuntimeActivity, dismissTuiViewerAttention, createTuiSession, forkTuiSession, rewindTuiSession, listTuiCheckpoints, restoreTuiCheckpoint, readTuiComposerOptions, listTuiProtocolRuns, readTuiProtocolRun, startTuiProtocolRun, stopTuiProtocolRun, cleanupTuiProtocolRunWorktrees, createTuiWorktreeTask, findTuiWorktreeTask, mergeTuiWorktreeTask, removeTuiWorktreeTask, type WorktreeTask, prewarmTuiSession, writeTuiDensity, writeTuiDiffLayout, writeTuiFocusMode, writeTuiStickyHeaders, writeTuiLightweightWindows, writeTuiProvider, writeTuiRailVisible, writeTuiSessionReaderState, writeTuiShowToolCalls, writeTuiSidebarSort, writeTuiHideScratchSessions, writeTuiSidebarWidth, writeTuiTabsEnabled, writeTuiTabOrientation, writeTuiSplitPanes, writeTuiSplitOrientation, writeTuiSplitReaderShare, writeTuiTheme, writeTuiThemeFollow, writeTuiBorders, writeTuiThemeSync, writeTuiTranscriptView, writeTuiTranscriptWidth, writeTuiVelocityScroll, writeTuiSurfacePanelPlacement, writeTuiWindowArrangement, type TuiSessionDetail, type TuiProviderInstanceChoice, type TuiDiffLayout, type TuiSidebarSort, type TuiTranscriptWidth } from '../../lib/tui/service'
+import { patchTuiSession, readTuiDensity, readTuiDiffLayout, readTuiFocusMode, readTuiStickyHeaders, readTuiLightweightWindows, readTuiProvider, readTuiProviderInstances, readTuiRailVisible, readTuiSessionDiagnostics, readTuiSessionReaderState, readTuiSessionMetadata, readTuiSidebarSort, readTuiHideScratchSessions, readTuiShowSettledSessions, writeTuiShowSettledSessions, updateTuiSessionInbox, readTuiSidebarWidth, readTuiShowToolCalls, readTuiTabsEnabled, readTuiTabOrientation, readTuiSplitPanes, readTuiSplitOrientation, readTuiSplitReaderShare, readTuiDaemonWarning, readTuiTheme, readTuiThemeFollow, readTuiBorders, readTuiTranscriptView, readTuiWorktreePaths, readTuiCustomViews, writeTuiCustomViews, readTuiTranscriptWidth, readTuiVelocityScroll, readTuiSurfacePanelPlacement, readTuiWindowArrangement, readTuiSessionBookmarkIds, readTuiAllBookmarks, toggleTuiSessionBookmark, runTuiSessionAction, streamTuiSessionTurn, sendTuiCrossSessionMessage, interruptTuiSessionTurn, searchTuiSessionIndex, listTuiRunningSessions, listTuiAddressableSessions, readTuiRuntimeActivity, dismissTuiViewerAttention, createTuiSession, forkTuiSession, rewindTuiSession, listTuiCheckpoints, restoreTuiCheckpoint, readTuiComposerOptions, listTuiProtocolRuns, readTuiProtocolRun, startTuiProtocolRun, stopTuiProtocolRun, cleanupTuiProtocolRunWorktrees, createTuiWorktreeTask, findTuiWorktreeTask, mergeTuiWorktreeTask, removeTuiWorktreeTask, type WorktreeTask, prewarmTuiSession, writeTuiDensity, writeTuiDiffLayout, writeTuiFocusMode, writeTuiStickyHeaders, writeTuiLightweightWindows, writeTuiProvider, writeTuiRailVisible, writeTuiSessionReaderState, writeTuiShowToolCalls, writeTuiSidebarSort, writeTuiHideScratchSessions, writeTuiSidebarWidth, writeTuiTabsEnabled, writeTuiTabOrientation, writeTuiSplitPanes, writeTuiSplitOrientation, writeTuiSplitReaderShare, writeTuiTheme, writeTuiThemeFollow, writeTuiBorders, writeTuiThemeSync, writeTuiTranscriptView, writeTuiTranscriptWidth, writeTuiVelocityScroll, writeTuiSurfacePanelPlacement, writeTuiWindowArrangement, type TuiSessionDetail, type TuiProviderInstanceChoice, type TuiDiffLayout, type TuiSidebarSort, type TuiTranscriptWidth } from '../../lib/tui/service'
 import { peekTuiClaudePlanLimits, readTuiClaudePlanLimits, readTuiLineHistory, readTuiDailySummary, readTuiWhatsNew } from '../../lib/tui/service'
 import type { DailySummaryRange } from '../../lib/dailySummary'
 import { buildSelectionAskPrompt, type SelectionAskInput } from '../../lib/selectionAsk'
@@ -1794,6 +1797,7 @@ function OpenTuiWorkspace() {
   const {
     modelPickerFocusedDescription, setComposerPlanLimits, composerKnobSegments: baseComposerKnobSegments,
     composerWorkingDirectory, composerGitBranch, composerGitSummary, setComposerGitSummary,
+    composerContextUsage, composerPlanLimits, sessionCostUsd,
   } = useModelPickerFocusedDescriptionGroup({
     modelPickerFocusedOption, composerTargetSession, selectedSessionKey, contextUsage,
     sessionContextUsageCacheRef, composerPermissionMode, theme, composerCurrentModel,
@@ -5508,8 +5512,62 @@ function OpenTuiWorkspace() {
     pendingOverviewOpen = null
     showOverviewSession(session)
   }, [workspaceId, showOverviewSession])
+  const stopOverviewTurn = useStableEvent(() => {
+    if (!selectedSession) return
+    // A turn this composer owns is cancelled through it, which keeps its queued text.
+    if (composerTargetSession && sessionKey(composerTargetSession) === sessionKey(selectedSession) && composerSendState !== 'idle') cancelComposerSend()
+    else void interruptTuiSessionTurn(selectedSession).catch(error => showNotice('error', error instanceof Error ? error.message : 'Could not interrupt session'))
+  })
+  const copyOverviewText = useStableEvent((text: string) => { void writeClipboard(text, renderer).then(() => showNotice('info', `Copied ${text}`), error => showNotice('error', String(error))) })
+  const insertOverviewText = useStableEvent((text: string) => { insertComposerTextAtCursor(text); setComposerActive(true); showNotice('info', 'Added to composer') })
+  const overviewCwd = gitRepoCwd || workspaceCwd || process.cwd()
+  const overviewFiles = useRef<{ cwd: string; at: number; files: ReturnType<typeof listProjectFiles> } | null>(null)
+  const searchOverviewFiles = useStableEvent(async (query: string) => {
+    // One listing serves the keystrokes of one search.
+    const held = overviewFiles.current
+    const files = held && held.cwd === overviewCwd && Date.now() - held.at < 10_000 ? held.files : listProjectFiles(overviewCwd, runGitCommand)
+    if (files !== held?.files) overviewFiles.current = { cwd: overviewCwd, at: Date.now(), files }
+    return (await filterComposerMentionFilesAsync(await files, query, 8, undefined, `omni:${overviewCwd}`)).map(entry => entry.path)
+  })
+  const openOverviewFile = useStableEvent((file: string) => openEditorAt(resolve(overviewCwd, file), null))
+  const searchOverviewHistory = useStableEvent(async (query: string) => (await searchTuiSessionIndex({ query, limit: 8 })).results.map(({ session, matches, nativeSnippet }) => {
+    const listed = sessions.find(candidate => candidate.sessionId === session.sessionId && (candidate.provider ?? 'claude') === session.provider)
+    return {
+      session: overviewEntry(listed ?? { sessionId: session.sessionId, provider: session.provider, cwd: session.cwd, summary: session.summary || session.title, customTitle: session.customTitle, firstPrompt: session.firstPrompt, lastModified: session.lastModified } as Session),
+      snippet: matches[0]?.snippet ?? nativeSnippet ?? '',
+    }
+  }))
   const overviewRunning = Boolean(selectedSessionKey && runningSessions.some(session => sessionKey(session) === selectedSessionKey))
   const overviewNeedsInput = attentionItems.some(item => item.sessionKey === selectedSessionKey && attentionItemNeedsInput(item))
+  // The Omni bar's "needs you": one entry per waiting session, in arrival order.
+  const overviewWaitingKey = JSON.stringify(attentionItems.filter(item => item.sessionId && attentionItemNeedsInput(item)).map(item => [item.sessionKey, item.sessionTitle, item.title]))
+  const overviewWaiting = useMemo(() => {
+    const entries = JSON.parse(overviewWaitingKey) as [string, string, string][]
+    return [...new Map(entries.map(([key, title, detail]) => [key, { key, title, detail }] as const).reverse()).values()].reverse()
+  }, [overviewWaitingKey])
+  const openOverviewWaiting = useStableEvent((key: string) => {
+    const item = attentionItems.find(candidate => candidate.sessionKey === key && attentionItemNeedsInput(candidate))
+    if (item) openAttentionSession(item)
+  })
+  // Usage is what the composer already reads, so only while it is aimed at the selected session.
+  const overviewUsageOwned = Boolean(composerTargetSession && selectedSessionKey === sessionKey(composerTargetSession))
+  const overviewContextPercent = overviewUsageOwned && composerContextUsage && composerContextUsage.maxTokens > 0 ? composerContextUsage.percentage : undefined
+  const overviewCostUsd = overviewUsageOwned ? sessionCostUsd ?? undefined : undefined
+  const overviewLimit = overviewUsageOwned ? tightestPlanLimit(composerPlanLimits) : undefined
+  const overviewLinkedPr = selectedSession?.inbox?.linkedPr
+  const overviewPrCwd = overviewLinkedPr?.cwd ?? (typeof selectedSession?.cwd === 'string' ? selectedSession.cwd : '')
+  const actOnOverviewPr = useStableEvent(() => sessionPr.runNextStep(selectedSession))
+  const overviewPullRequest = useMemo(() => overviewLinkedPr && overviewPrCwd ? {
+    id: `${overviewPrCwd} ${overviewLinkedPr.url || `${overviewLinkedPr.repo}#${overviewLinkedPr.number}`}`,
+    watch: (listener: (detail: ShellOverviewPr | null) => void) => {
+      const emit = () => listener(peekSessionPr(overviewPrCwd, overviewLinkedPr).detail)
+      const stop = subscribeSessionPr(overviewPrCwd, overviewLinkedPr, emit)
+      emit()
+      return stop
+    },
+    act: actOnOverviewPr,
+  } : undefined, [overviewLinkedPr?.url, overviewLinkedPr?.number, overviewPrCwd, actOnOverviewPr])
+  const overviewBarItems = useBarItems('tui', gitRepoCwd || workspaceCwd || process.cwd(), selectedSessionKey, { schedules: tuiSchedules, 'focus-mode': tuiFocus }, runPluginCommandId)
   const toolbarIconSet = viewSpec.toolbarIconSet ?? viewSpec.iconSet
   const popupIconSet = viewSpec.popupIconSet ?? viewSpec.iconSet
   const overviewSpace = workspaceContext?.space
@@ -5528,10 +5586,21 @@ function OpenTuiWorkspace() {
       startedAt: overviewRunning && composerActivityVisible && composerSendStartedAt !== null && composerSendStartedAt > 0 ? composerSendStartedAt : null,
       runningCount: runningSessions.length,
       attentionCount: attentionNeedsInputCount,
-      spaces: overviewSpace ? { name: overviewSpace.name, workspace: overviewWorkspaceName } : undefined,
+      waiting: overviewWaiting,
+      usage: { contextPercent: overviewContextPercent, costUsd: overviewCostUsd, limit: overviewLimit },
+      spaces: overviewSpace ? { id: overviewSpace.id, name: overviewSpace.name, workspace: overviewWorkspaceName } : undefined,
     },
     readGit: readOverviewGit,
     run: runShellOverviewAction,
+    openWaiting: openOverviewWaiting,
+    stop: overviewRunning ? stopOverviewTurn : undefined,
+    copyText: copyOverviewText,
+    insertText: insertOverviewText,
+    searchFiles: searchOverviewFiles,
+    openFile: openOverviewFile,
+    searchHistory: searchOverviewHistory,
+    barItems: overviewBarItems,
+    pullRequest: overviewPullRequest,
     listSessions: listOverviewSessions,
     currentSession: selectedSession ? readOverviewSession : undefined,
     openSession: openOverviewSession,
@@ -5540,8 +5609,11 @@ function OpenTuiWorkspace() {
         && (command.requires !== 'session' || selectedSession)
         && (command.requires !== 'repository' || gitRepoCwd || workspaceCwd)).map(command => command.id),
       run: runPluginCommandId,
+      list: () => listPluginCommands('tui').filter(command => command.opens && !command.handler && !disabledPlugins.has(command.pluginId)
+        && (command.requires !== 'session' || selectedSession)
+        && (command.requires !== 'repository' || gitRepoCwd || workspaceCwd)).map(({ id, label }) => ({ id, label })),
     },
-  }), [toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, visibleLiveToolActivities, composerActivityVisible, composerSendStartedAt, runningSessions.length, attentionNeedsInputCount, overviewSpace, overviewWorkspaceName, readOverviewGit, runShellOverviewAction, runPluginCommandId, disabledPlugins, sessions])
+  }), [toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, visibleLiveToolActivities, composerActivityVisible, composerSendStartedAt, runningSessions.length, attentionNeedsInputCount, overviewSpace, overviewWorkspaceName, readOverviewGit, runShellOverviewAction, runPluginCommandId, disabledPlugins, sessions, overviewWaiting, overviewContextPercent, overviewCostUsd, overviewLimit?.label, overviewLimit?.percent, overviewPullRequest, openOverviewWaiting, overviewBarItems])
   const pluginServices = useMemo((): TuiProvidedPluginServices => ({
     ...(subagentTranscriptSelection ? { 'subagent-transcript': {
       label: subagentTranscriptSelection.agent.taskDescription || subagentTranscriptSelection.agent.agentId,

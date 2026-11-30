@@ -191,6 +191,8 @@ export type PluginManifest = {
    * slot host loads it at boot, so a widget module must stay small.
    */
   /** `hostsCenter`: a top-bar widget that leaves room in its row for the top-center widgets. */
+  /** Segments offered to a host status bar. */
+  readonly barItems?: readonly PluginBarItemSpec[]
   readonly widgets?: readonly { readonly id: string; readonly slot: PluginWidgetSlot; readonly order?: number; readonly hostsCenter?: boolean }[]
   /**
    * Terminal transcript views this plugin offers: a built-in `base` plus the
@@ -293,6 +295,23 @@ export type PluginHintSpec = {
   readonly label: string
   /** Lower first; default 100. */
   readonly order?: number
+}
+
+/**
+ * A segment a plugin adds to a host status bar (the Omni bar). Metadata only:
+ * its reading comes from a bar item module, loaded when the item is first shown.
+ */
+export type PluginBarItemSpec = {
+  /** The bar's id for it is `<plugin>:<id>`. */
+  readonly id: string
+  /** What the bar's settings call it. */
+  readonly label: string
+  /** One BMP character, drawn before the reading. */
+  readonly glyph?: string
+  /** Shown until the user says otherwise. Off when omitted. */
+  readonly enabled?: boolean
+  /** The full command id a click runs. */
+  readonly command?: string
 }
 
 export type PluginBlockSpec = {

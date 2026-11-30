@@ -31,6 +31,27 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'omni-bar-command-center', title: 'The Omni bar can stop a turn, pin any command and search more than sessions', added: '2026-11-30', area: 'Workspace', plugin: 'omni-bar', command: 'omni-bar-pin',
+    summary: 'Stop appears while the selected turn runs. Pin any command that opens a view, search commands, files or history from the search box, act on Git from ▾ beside the repository, and give a Space its own bar.',
+    tui: ['Click Stop twice to interrupt the turn.', 'Palette → "Pin a command to the omni bar": type to filter, Enter pins or unpins.', 'Palette → "Search sessions by title", then start with > for commands, @ for files or # for history.', 'Click ▾ beside the repository for Git actions. In Customize omni bar, press s to give this Space its own layout.'],
+    web: ['Click Stop twice to interrupt the turn.', 'Customize omni bar → "Pin a command…". The same dialog has "This Space has its own layout".', 'In the search box, start with > for commands, @ for files or # for history.', 'Turn on the repository item to get its ▾ Git actions.'],
+    notes: ['More shortcuts can be switched on: Schedules, 2nd opinion, Summary, Chief, Teammates (terminal), Skills and Focus.', '"Ask the agent to commit" only fills the composer; nothing is sent.', 'History search needs two characters and covers sessions that have been indexed.'],
+  },
+  {
+    id: 'omni-bar-items', title: 'Plugins and mods can add to the Omni bar', added: '2026-11-30', area: 'Customize', plugin: 'omni-bar', command: 'omni-bar-settings',
+    summary: 'Other plugins and your own mods can put items in the Omni bar. The first two are a Focus block countdown and the next schedule, which turns red when one has failed.',
+    tui: ['Palette (⌃P) → "Customize omni bar", then Space to switch an item on and ⇧↑↓ to place it.'],
+    web: ['Right-click the bar, tick an item and move it with ↑ ↓.'],
+    notes: ['Focus countdown and Next schedule start off, because their corner widgets show the same thing.', 'A mod adds one with barItems in plugin.json and a widgets function in its server module.', 'On a narrow bar, an item you switched on takes room before the shortcuts do. One that still does not fit is left out.'],
+  },
+  {
+    id: 'omni-bar-live', title: 'The Omni bar jumps to what needs you, and shows the pull request and usage', added: '2026-11-30', area: 'Workspace', plugin: 'omni-bar', command: 'omni-bar-waiting',
+    summary: 'The running and needs-input count now opens the session that has waited longest. The bar also shows the selected session’s pull request with its next step, and its context, cost and plan limit.',
+    tui: ['Click the count to jump; click it again for the next one. ▾ beside it lists them all when more than one is waiting.', 'Click the pull request to do its next step, and the usage reading to open Analytics.'],
+    web: ['Click the count to jump, or ▾ for the list.', 'Click the pull request: work for the agent is put in the composer, never sent. Ready and merge open the review.'],
+    notes: ['Pull request and usage readings need room: they are hidden on a narrow bar. Cost, and a limit under 75%, show only on a wide one.', 'In the terminal, plan limits and context are what the composer has read, for Claude through a warm session.', 'Right-click the bar to turn any item off.'],
+  },
+  {
     id: 'tui-dynamic-island', title: 'The terminal’s activity island looks like the Mac’s', added: '2026-11-30', area: 'Workspace', plugin: 'dynamic-island',
     summary: 'The island at the top of the terminal is a black notch with a short count, such as 1 needs input or 3 running. Open, the list hangs straight from it, with a tile for each state.',
     tui: ['Click the notch, or palette (⌃P) → "Toggle activity island". ↑↓ picks a row, the row’s keys act on it, Esc closes.'],

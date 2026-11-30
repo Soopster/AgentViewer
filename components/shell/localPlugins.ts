@@ -94,7 +94,13 @@ export function applyWebLocalPlugins(value: unknown): void {
     const entry = raw as LocalPluginManifest
     if (entry?.source !== 'local' || typeof entry.id !== 'string' || reserved.has(entry.id)) continue
     const reparsed = parseLocalPluginManifest({
-      id: entry.id, title: entry.title, description: entry.description, behavior: entry.behavior, widgets: entry.localWidgets, views: entry.localViews?.filter(view => !(entry.config && view.id === 'mod-config')), provider: entry.localProvider, appServices: entry.appServices, config: entry.config, version: entry.version, hostApi: entry.hostApi,
+      id: entry.id, title: entry.title, description: entry.description, behavior: entry.behavior, widgets: entry.localWidgets?.filter(widget => widget.slot !== 'bar'),
+      // Back to the source shape: the refresh lives with the item, and its command is named within the mod.
+      barItems: entry.barItems?.map(item => ({ ...item, command: item.command?.slice(entry.id.length + 1), refreshMs: entry.localWidgets?.find(widget => widget.slot === 'bar' && widget.id === item.id)?.refreshMs })),
+      // Themes are namespaced by the parse, and their terminal colours wrapped; both are undone.
+      themes: entry.themes?.map(theme => ({ ...theme, id: theme.id.slice(entry.id.length + 1), tui: (theme.tui as { swatch?: unknown } | undefined)?.swatch })),
+      transcriptViews: entry.transcriptViews, blocks: entry.blocks, hints: entry.hints, mentions: entry.mentions,
+      views: entry.localViews?.filter(view => !(entry.config && view.id === 'mod-config')), provider: entry.localProvider, appServices: entry.appServices, config: entry.config, version: entry.version, hostApi: entry.hostApi,
       // Only the mod's own commands: a view's command is derived from the view by the parse.
       commands: (entry.commands ?? []).filter(command => command.handler).map(command => ({ ...command, id: command.handler })),
     }, reserved)

@@ -4,6 +4,31 @@ A bundled Web and OpenTUI plugin that adds one row above the reader or workspace
 
 - Click the repository for Git status, activity to focus the transcript, attention
   counts for the inbox, or **Commands…** for the command palette.
+- The attention count jumps to the session that has waited longest, skipping the one on screen
+  (a session's place is set when the bar first sees it ask). With none waiting it opens the inbox;
+  with several, **▾** (`omni-bar-waiting`) lists them.
+- **Linked pull request** shows `stripPrEntry` and the `resolvePrNextAction` step; clicking does it.
+  It is watched (which runs `gh`) only while the item is on and the bar is at least 70 wide.
+- **Usage** shows context, then cost (140 wide, or when there is no context reading), then the tightest plan limit (140 wide, or from
+  75%). A reading with no data is left out. The Web's context and cost come from
+  `lib/plugins/shellUsage.ts`, published by the message view.
+- **Other plugins and mods add items** through `barItems` in their manifest (see the plugin skill's
+  `extension-points.md`). They arrive in the shell overview, so Omni bar imports no other plugin.
+  Focus Mode's countdown and Schedules' next run ship this way, both off until switched on,
+  since their corner widgets show the same thing.
+- **Stop** shows while the selected session's turn is running. The first click arms it for three
+  seconds and the second stops the turn; choosing it in the actions menu stops at once. The turn the
+  composer on screen owns is cancelled through that composer, so queued text comes back.
+- **▾** beside the repository (**Git actions**) opens Git status, copies the branch name, opens turn
+  checkpoints, pull requests or GitHub, and can put a commit request in the composer (never sent).
+- **Pin a command** puts any plugin or mod command that opens a view on the bar. A pin takes room
+  ahead of the shortcuts, is hidden while its command is unavailable, and is removed in the picker or
+  with `x` (Web: ×) in Customize.
+- The search box takes `>` for commands, `@` for project files and `#` for indexed session history
+  (two characters or more). Files open where the app opens files; on the Web that is your IDE if
+  Open in IDE is on, else the Files preview.
+- **This Space has its own layout** (Customize, `s` in the terminal) copies the shared layout for the
+  active Space; unticking it returns to the shared one.
 - Open **Omni bar actions** in the command palette for keyboard access to all
   available actions. Use arrows or j/k, Enter to open, and Escape to close.
 - Disable **Omni bar** in Plugins to return the row to the workspace. Fullscreen
@@ -31,7 +56,8 @@ The activity segment includes the selected provider and session title. Git
 context distinguishes a clean worktree and reports stashes when present.
 
 Further shortcuts — **Editor**, **PRs**, **GitHub**, **Checkpoints** and **Analytics** — are
-declared once in `OMNI_COMMAND_SHORTCUTS` (`model.ts`), which also feeds the actions menu.
+declared once in `OMNI_COMMAND_SHORTCUTS` (`model.ts`), which also feeds the actions menu. So are
+**Schedules**, **2nd opinion**, **Summary**, **Chief**, **Teammates** (terminal only), **Skills** and **Focus**.
 Each appears only while its plugin is enabled and the width leaves room, in that order.
 
 Two opt-in items copy an editor's command centre, and lead the bar when enabled:

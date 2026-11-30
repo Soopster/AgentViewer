@@ -5,9 +5,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Search } from 'lucide-react'
-import type { PluginShellOverview, ShellOverviewSession } from '@/lib/plugins/shellOverview'
+import type { PluginShellOverview } from '@/lib/plugins/shellOverview'
 import type { WebPluginViewProps } from '@/components/shell/pluginTypes'
-import { searchSessions, sessionTrail } from '../navigation'
+import { sessionTrail } from '../navigation'
+import { SEARCH_PLACEHOLDER, type OmniSearchRow } from '../search'
+import { useOmniSearch } from '../useOmniSearch'
 
 type FieldProps = { overview: PluginShellOverview; onDone: () => void }
 
@@ -25,34 +27,33 @@ function SearchField({ overview, onDone }: FieldProps) {
     window.addEventListener('resize', measure)
     return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', measure) }
   }, [])
-  const results = searchSessions(overview.listSessions?.() ?? [], query, sessionTrail.recent(), overview.snapshot.sessionKey)
-  const selected = Math.max(0, Math.min(cursor, results.length - 1))
-  const open = (session: ShellOverviewSession) => {
-    sessionTrail.visit(overview.currentSession?.() ?? null)
+  const { rows, empty } = useOmniSearch(overview, query)
+  const selected = Math.max(0, Math.min(cursor, rows.length - 1))
+  const open = (row: OmniSearchRow) => {
     onDone()
-    overview.openSession?.(session)
+    row.run()
   }
   return (
     <>
-      <input ref={input} role="combobox" aria-expanded aria-controls="omni-search-results" aria-label="Search sessions" placeholder="Search sessions by title or project" value={query}
+      <input ref={input} role="combobox" aria-expanded aria-controls="omni-search-results" aria-label="Search" placeholder={SEARCH_PLACEHOLDER} value={query}
         onChange={event => { setQuery(event.target.value); setCursor(0) }} onBlur={onDone}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing) return
           event.stopPropagation()
           if (event.key === 'Escape') { event.preventDefault(); onDone() }
-          else if (event.key === 'ArrowDown') { event.preventDefault(); setCursor(results.length ? (selected + 1) % results.length : 0) }
-          else if (event.key === 'ArrowUp') { event.preventDefault(); setCursor(results.length ? (selected + results.length - 1) % results.length : 0) }
-          else if (event.key === 'Enter') { event.preventDefault(); const result = results[selected]; if (result) open(result) }
+          else if (event.key === 'ArrowDown') { event.preventDefault(); setCursor(rows.length ? (selected + 1) % rows.length : 0) }
+          else if (event.key === 'ArrowUp') { event.preventDefault(); setCursor(rows.length ? (selected + rows.length - 1) % rows.length : 0) }
+          else if (event.key === 'Enter') { event.preventDefault(); const row = rows[selected]; if (row) open(row) }
         }}
         style={{ width: '100%', minWidth: 0, height: 22, padding: '0 8px', border: '1px solid var(--border-2)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)', fontSize: 12, outline: 'none' }} />
       {anchor && createPortal(
         <div id="omni-search-results" role="listbox" style={{ position: 'fixed', top: anchor.bottom + 4, left: anchor.left, width: Math.max(anchor.width, Math.min(420, window.innerWidth - anchor.left - 8)), maxHeight: '60vh', overflowY: 'auto', zIndex: 80, background: 'var(--surface)', border: '1px solid var(--border-2)', borderRadius: 8, boxShadow: '0 16px 48px var(--shadow, rgba(0,0,0,0.3))' }}>
-          {results.length === 0 ? <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text-2)' }}>No sessions match</div> : results.map((result, index) => (
-            <button key={result.key} type="button" role="option" aria-selected={index === selected} onMouseEnter={() => setCursor(index)}
-              onMouseDown={event => event.preventDefault()} onClick={() => open(result)}
+          {rows.length === 0 ? <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text-2)' }}>{empty}</div> : rows.map((row, index) => (
+            <button key={row.key} type="button" role="option" aria-selected={index === selected} onMouseEnter={() => setCursor(index)}
+              onMouseDown={event => event.preventDefault()} onClick={() => open(row)}
               style={{ display: 'flex', gap: 12, justifyContent: 'space-between', width: '100%', textAlign: 'left', padding: '6px 12px', border: 'none', background: index === selected ? 'var(--surface-3)' : 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 12 }}>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{result.title}</span>
-              <span style={{ flexShrink: 0, color: 'var(--text-2)' }}>{[result.project, result.provider].filter(Boolean).join(' · ')}</span>
+              <span style={{ flexShrink: 0, maxWidth: '60%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.title}</span>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-2)' }}>{row.detail}</span>
             </button>
           ))}
         </div>, document.body)}

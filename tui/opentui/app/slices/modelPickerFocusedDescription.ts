@@ -92,6 +92,7 @@ export function useModelPickerFocusedDescriptionGroup(ctx: UseModelPickerFocused
 
   return {
     modelPickerFocusedDescription, setComposerPlanLimits, composerKnobSegments,
+    composerContextUsage, composerPlanLimits, sessionCostUsd,
     composerWorkingDirectory, composerGitBranch, composerGitSummary, setComposerGitSummary,
   }
 }

@@ -116,7 +116,8 @@ export function iconSetSegmentCaps(iconSet: ViewIconSet | undefined): SegmentCap
 }
 
 export function tuiIcon(iconSet: ViewIconSet | undefined, name: keyof typeof NERD_FONT_ICONS, fallback: string): string {
-  return iconSet && iconSet !== 'standard' ? NERD_FONT_ICONS[name] : fallback
+  // A name with no icon (one cast to fit, or from a plugin newer than this table) keeps its own glyph.
+  return iconSet && iconSet !== 'standard' ? NERD_FONT_ICONS[name] ?? fallback : fallback
 }
 
 const CONTROL_ICONS: Readonly<Partial<Record<string, keyof typeof NERD_FONT_ICONS>>> = {

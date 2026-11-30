@@ -122,6 +122,13 @@ export function stripLimitEntries(windows: ReadonlyArray<{ label: string; utiliz
   })
 }
 
+/** The live plan window closest to its limit. */
+export function tightestPlanLimit(limits: { windows: ReadonlyArray<{ label: string; utilization: number; resetsAt: number | null }> } | null, now = Date.now()): { label: string; percent: number } | undefined {
+  const live = limits?.windows.filter(window => window.resetsAt === null || window.resetsAt > now) ?? []
+  const top = live.reduce<(typeof live)[number] | undefined>((best, window) => !best || window.utilization > best.utilization ? window : best, undefined)
+  return top ? { label: top.label, percent: Math.round(top.utilization) } : undefined
+}
+
 /** The pull request in two words: its number and the thing that matters most about it. */
 export function stripPrEntry(pr: PrActionable & { number: number }): StripStatEntry {
   const { tone, parts } = summarizePrStatus(pr)

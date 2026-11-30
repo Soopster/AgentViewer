@@ -17,7 +17,7 @@ import { applyModAppEffects, decodeModAppEffect, modAppStore, type ModAppSnapsho
 import { recordModDiagnostic } from './modDiagnostics'
 import { isPluginEnabled } from './enablement'
 import { blockPatternProblem } from '../blockRegistry'
-import { PLUGIN_API_VERSION, type PluginMentionSpec, type PluginHintSpec, type PluginBlockSpec, type PluginTranscriptViewSpec, type PluginThemeSpec, type PluginCommandServiceId, type PluginCommandSpec, type PluginManifest, type PluginPlacement, type PluginWidgetSlot } from './types'
+import { PLUGIN_API_VERSION, type PluginMentionSpec, type PluginHintSpec, type PluginBarItemSpec, type PluginBlockSpec, type PluginTranscriptViewSpec, type PluginThemeSpec, type PluginCommandServiceId, type PluginCommandSpec, type PluginManifest, type PluginPlacement, type PluginWidgetSlot } from './types'
 import type { PluginCommandModule, PluginCommandTarget } from './commands'
 
 export const LOCAL_PLUGIN_ID = /^[a-z0-9][a-z0-9-]{0,47}$/
@@ -25,7 +25,8 @@ const LOCAL_COMMAND_SERVICES: readonly PluginCommandServiceId[] = ['notices', 'c
 const CATEGORIES = ['Session', 'View', 'Transcript', 'Coordination'] as const
 
 /** A validated local plugin manifest, as the catalog and both plugin managers list it. */
-export type LocalWidgetSlot = Exclude<PluginWidgetSlot, 'top-bar'>
+/** `bar` is a bar item's content: no widget slot draws it. */
+export type LocalWidgetSlot = Exclude<PluginWidgetSlot, 'top-bar'> | 'bar'
 export const LOCAL_WIDGET_SLOTS: readonly LocalWidgetSlot[] = ['corner', 'top-center', 'viewport']
 export type LocalViewSpec = { readonly id: string; readonly title: string; readonly component?: boolean; readonly placements?: readonly PluginPlacement[]; readonly defaultPlacement?: 'overlay' | 'panel'; readonly panelOrder?: number }
 
@@ -168,7 +169,7 @@ export function parseLocalPluginManifest(raw: unknown, reserved: ReadonlySet<str
         ? { tuiChord: { key: chord.key, short: chord.short.slice(0, 8) } } : {}),
     })
   }
-  const widgets: { id: string; slot: LocalWidgetSlot; refreshMs: number; order?: number }[] = []
+  const widgets: { id: string; slot: Exclude<LocalWidgetSlot, 'bar'>; refreshMs: number; order?: number }[] = []
   if (value.widgets !== undefined && !Array.isArray(value.widgets)) problems.push('widgets must be a list')
   for (const [index, entry] of (Array.isArray(value.widgets) ? value.widgets : []).entries()) {
     const widget = entry as Record<string, unknown>
@@ -176,7 +177,21 @@ export function parseLocalPluginManifest(raw: unknown, reserved: ReadonlySet<str
     if (widget.slot !== undefined && !LOCAL_WIDGET_SLOTS.includes(widget.slot as LocalWidgetSlot)) { problems.push(`widgets[${index}].slot must be corner, top-center or viewport`); continue }
     if (widget.order !== undefined && (typeof widget.order !== 'number' || !Number.isFinite(widget.order))) { problems.push(`widgets[${index}].order must be finite`); continue }
     const refresh = typeof widget.refreshMs === 'number' && Number.isFinite(widget.refreshMs) ? widget.refreshMs : LOCAL_WIDGET_REFRESH_MS
-    widgets.push({ id: widget.id, slot: (widget.slot ?? 'corner') as LocalWidgetSlot, ...(typeof widget.order === 'number' ? { order: widget.order } : {}), refreshMs: Math.max(LOCAL_WIDGET_MIN_REFRESH_MS, Math.min(refresh, 600_000)) })
+    widgets.push({ id: widget.id, slot: (widget.slot ?? 'corner') as Exclude<LocalWidgetSlot, 'bar'>, ...(typeof widget.order === 'number' ? { order: widget.order } : {}), refreshMs: Math.max(LOCAL_WIDGET_MIN_REFRESH_MS, Math.min(refresh, 600_000)) })
+  }
+  // A bar item is read like a widget, from `widgets.<id>` in the server module.
+  const barItems: PluginBarItemSpec[] = []
+  const barReads: { id: string; slot: LocalWidgetSlot; refreshMs: number }[] = []
+  if (value.barItems !== undefined && !Array.isArray(value.barItems)) problems.push('barItems must be a list')
+  for (const [index, entry] of (Array.isArray(value.barItems) ? value.barItems : []).entries()) {
+    const item = entry as Record<string, unknown>
+    if (typeof item?.id !== 'string' || !LOCAL_PLUGIN_ID.test(item.id)) { problems.push(`barItems[${index}].id is invalid`); continue }
+    if (typeof item.label !== 'string' || !item.label.trim()) { problems.push(`barItems[${index}] needs a label`); continue }
+    if (item.glyph !== undefined && (typeof item.glyph !== 'string' || item.glyph.length !== 1 || !/^[^\s\p{C}]$/u.test(item.glyph))) { problems.push(`barItems[${index}].glyph must be one printable BMP character`); continue }
+    if (item.command !== undefined && !commands.some(command => command.id === `${id}:${item.command}`)) { problems.push(`barItems[${index}].command must name one of this mod's commands`); continue }
+    const refresh = typeof item.refreshMs === 'number' && Number.isFinite(item.refreshMs) ? item.refreshMs : LOCAL_WIDGET_REFRESH_MS
+    barItems.push({ id: item.id, label: item.label.trim().slice(0, 60), enabled: item.enabled !== false, ...(typeof item.glyph === 'string' ? { glyph: item.glyph } : {}), ...(typeof item.command === 'string' ? { command: `${id}:${item.command}` } : {}) })
+    barReads.push({ id: item.id, slot: 'bar', refreshMs: Math.max(LOCAL_WIDGET_MIN_REFRESH_MS, Math.min(refresh, 600_000)) })
   }
   const themes: PluginThemeSpec[] = []
   if (value.themes !== undefined && !Array.isArray(value.themes)) problems.push('themes must be a list')
@@ -260,8 +275,8 @@ export function parseLocalPluginManifest(raw: unknown, reserved: ReadonlySet<str
     if (views.some(view => view.id === 'mod-config')) problems.push('mod-config is reserved for generated configuration')
     else views.push({ id: 'mod-config', title: `${title} settings` })
   }
-  if (!behavior && toolSpecs.specs.length === 0 && commands.length === 0 && widgets.length === 0 && !localProvider && views.length === 0 && themes.length === 0 && transcriptViews.length === 0 && blocks.length === 0 && hints.length === 0 && mentions.length === 0) problems.push('declares no behavior hooks, commands, widgets, views, themes, transcript views, blocks, hints, mentions or provider')
-  for (const [kind, entries] of [['commands', commands], ['widgets', widgets], ['views', views], ['themes', themes], ['transcriptViews', transcriptViews], ['blocks', blocks.map(block => ({ id: block.kind }))]] as const) {
+  if (!behavior && toolSpecs.specs.length === 0 && commands.length === 0 && widgets.length === 0 && barItems.length === 0 && !localProvider && views.length === 0 && themes.length === 0 && transcriptViews.length === 0 && blocks.length === 0 && hints.length === 0 && mentions.length === 0) problems.push('declares no behavior hooks, commands, widgets, views, themes, transcript views, blocks, hints, mentions or provider')
+  for (const [kind, entries] of [['commands', commands], ['widgets and barItems', [...widgets, ...barItems]], ['views', views], ['themes', themes], ['transcriptViews', transcriptViews], ['blocks', blocks.map(block => ({ id: block.kind }))]] as const) {
     if (new Set(entries.map(entry => entry.id)).size !== entries.length) problems.push(`${kind} contains duplicate ids`)
   }
   if (problems.length) return { manifest: null, problems }
@@ -279,7 +294,7 @@ export function parseLocalPluginManifest(raw: unknown, reserved: ReadonlySet<str
   return {
     manifest: {
       apiVersion: PLUGIN_API_VERSION, id, title, description, ...packageMetadata, renderers: ['web', 'tui'], stateVersion: 1,
-      surfaces, commands: [...commands, ...viewCommands], ...(behavior ? { behavior } : {}), ...(toolSpecs.specs.length ? { tools: toolSpecs.specs } : {}), ...(widgets.length ? { widgets, localWidgets: widgets } : {}), ...(themes.length ? { themes } : {}), ...(transcriptViews.length ? { transcriptViews } : {}), ...(blocks.length ? { blocks } : {}), ...(hints.length ? { hints } : {}), ...(mentions.length ? { mentions } : {}), ...(localProvider ? { localProvider } : {}), ...(views.length ? { localViews: views } : {}), source: 'local', ...(config ? { config } : {}), ...(appServices.length ? { appServices: [...new Set(appServices)] as ('data' | 'navigation')[] } : {}),
+      surfaces, commands: [...commands, ...viewCommands], ...(behavior ? { behavior } : {}), ...(toolSpecs.specs.length ? { tools: toolSpecs.specs } : {}), ...(widgets.length ? { widgets: widgets as PluginManifest['widgets'] } : {}), ...(widgets.length || barReads.length ? { localWidgets: [...widgets, ...barReads] } : {}), ...(barItems.length ? { barItems } : {}), ...(themes.length ? { themes } : {}), ...(transcriptViews.length ? { transcriptViews } : {}), ...(blocks.length ? { blocks } : {}), ...(hints.length ? { hints } : {}), ...(mentions.length ? { mentions } : {}), ...(localProvider ? { localProvider } : {}), ...(views.length ? { localViews: views } : {}), source: 'local', ...(config ? { config } : {}), ...(appServices.length ? { appServices: [...new Set(appServices)] as ('data' | 'navigation')[] } : {}),
     },
     problems,
   }

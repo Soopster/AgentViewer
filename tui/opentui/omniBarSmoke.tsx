@@ -10,12 +10,13 @@ import { act, testRender } from './testRender'
 import { DARK_THEME } from '../theme'
 import { OmniActions, OmniBar } from '../../plugins/omni-bar/tui'
 import type { TuiPluginKeyHandler } from './shell/pluginTypes'
-import { availableActions, overviewSegments } from '../../plugins/omni-bar/model'
+import { availableActions, createWaitingOrder, nextWaiting, orderWaiting, overviewSegments, runOmniAction } from '../../plugins/omni-bar/model'
 import { searchSessions, sessionTrail } from '../../plugins/omni-bar/navigation'
 import { DEFAULT_OMNI_LAYOUT, moveLayoutItem, normalizeLayout, toggleLayoutItem } from '../../plugins/omni-bar/layout'
 import { omniLayoutStore } from '../../plugins/omni-bar/tui/storage'
 import type { PluginShellOverview, ShellOverviewAction } from '../../lib/plugins/shellOverview'
 import type { GitSummary } from '../../lib/gitProvider'
+import type { ShellOverviewBarItem } from '../../lib/plugins/barItems'
 import type { ViewIconSet } from '../viewSpec'
 import { NERD_FONT_ICONS } from './icons'
 import { SpacesManager } from './SpacesNavigation'
@@ -23,6 +24,15 @@ import { SpacesController } from './spacesStore'
 import { WorkspaceContext } from './workspaceContext'
 import { useWorkspaceContextGroup } from './app/slices/workspaceContext'
 
+// Another plugin's item: watched only while shown, restarted when what it reads from changes.
+const itemWatches: string[] = []
+const itemRuns: string[] = []
+const barItem = (cwd: string): ShellOverviewBarItem => ({
+  key: 'demo:status', label: 'Demo status', glyph: '▲', enabled: true, id: `demo ${cwd}`,
+  watch: listener => { itemWatches.push(`start ${cwd}`); listener({ text: `reading ${cwd}` }); return () => { itemWatches.push(`stop ${cwd}`) } },
+  run: () => itemRuns.push(cwd),
+})
+let offerItem = false
 let update: (cwd: string, width: number, visible?: boolean, iconSet?: ViewIconSet) => void
 let setMenu: (open: boolean) => void
 let menuKey: TuiPluginKeyHandler | null = null
@@ -49,6 +59,7 @@ function Harness() {
   const overview: PluginShellOverview = {
     terminalIconSet: state.iconSet,
     snapshot: { cwd: state.cwd, sessionKey: 'codex:instance:session', sessionTitle: 'Test', provider: 'codex', activity: 'Editing reader', running: true, startedAt: Date.now() - 124_000, runningCount: 3, attentionCount: 1, spaces: { name: 'Client project', workspace: 'Review' } },
+    barItems: offerItem ? [barItem(state.cwd)] : [],
     readGit, run: action => {
       actions.push(action)
       if (action === 'spaces') openSpaces(undefined, false, true)
@@ -169,6 +180,27 @@ try {
     assert(screen().includes(NERD_FONT_ICONS[glyph]), `${iconSet} did not paint its segment boundary`)
     assert(screen().includes(`${NERD_FONT_ICONS.commands} Commands…`), `${iconSet} did not use Nerd Font icons`)
   }
+  offerItem = true
+  await act(async () => { update('/item-a', 200) })
+  await settle()
+  assert(screen().includes('▲ reading /item-a'), 'another plugin\'s item was not drawn')
+  const itemNode = setup.renderer.root.findDescendantById('omni-bar:bar:demo:status')!
+  await act(async () => { await setup.mockMouse.click(itemNode.x + 1, itemNode.y) })
+  assert.deepEqual(itemRuns, ['/item-a'])
+  await act(async () => { update('/item-a', 199) })
+  await settle()
+  assert.deepEqual(itemWatches, ['start /item-a'], 'a re-render restarted an item')
+  await act(async () => { update('/item-b', 200) })
+  await settle()
+  assert.deepEqual(itemWatches, ['start /item-a', 'stop /item-a', 'start /item-b'])
+  assert(screen().includes('reading /item-b') && !screen().includes('reading /item-a'))
+  const before = omniLayoutStore.get()
+  await act(async () => { omniLayoutStore.set([...before, { id: 'demo:status', enabled: false }]) })
+  await settle()
+  assert.equal(itemWatches.at(-1), 'stop /item-b', 'a switched-off item was still watched')
+  assert(!screen().includes('reading /item-b'))
+  await act(async () => { omniLayoutStore.set(before) })
+  offerItem = false
   await act(async () => { update('/no-git', 160) })
   await settle()
   assert(screen().includes('no-git') && !screen().includes('fresh-branch'), 'non-Git workspace retained another repository status')
@@ -223,6 +255,41 @@ try {
   assert.deepEqual(bar.slice(0, 3).map(segment => [segment.action, Boolean(segment.disabled)]), [['back', false], ['forward', true], ['search', false]])
   assert(!overviewSegments(snapshot, null, 220, 0).some(segment => ['back', 'search'].includes(segment.action)), 'an opt-in item was on by default')
   assert.equal(omniLayoutStore.get()[0]!.id, 'new-session')
+  // Needs you: a place is set when a session first asks, and the jump skips the one on screen.
+  const ask = (key: string) => ({ key, title: `Title ${key}` })
+  const order = createWaitingOrder()
+  order([ask('a')])
+  assert.deepEqual(order([ask('b'), ask('a')]).map(entry => entry.key), ['a', 'b'], 'the longest wait does not lead')
+  order([ask('b')])
+  assert.deepEqual(order([ask('a'), ask('b')]).map(entry => entry.key), ['b', 'a'], 'a session that asked again kept its old place')
+  assert.equal(nextWaiting([ask('a'), ask('b')], 'a')?.key, 'b')
+  assert.equal(nextWaiting([ask('a')], 'a')?.key, 'a')
+  const opened: string[] = []
+  const ran: string[] = []
+  const waitingOverview: PluginShellOverview = { snapshot: { ...snapshot, sessionKey: 'one', attentionCount: 2, waiting: [ask('one'), ask('two')] }, readGit, run: action => ran.push(action), openWaiting: key => opened.push(key), commands: { ids: ['omni-bar-waiting'], run: id => ran.push(id) } }
+  orderWaiting([])
+  runOmniAction(waitingOverview, 'attention')
+  assert.deepEqual([opened, ran], [['two'], []], 'the count did not jump to a waiting session')
+  runOmniAction(waitingOverview, 'waiting')
+  assert.deepEqual(ran, ['omni-bar-waiting'])
+  runOmniAction({ ...waitingOverview, snapshot: { ...snapshot, waiting: [] } }, 'attention')
+  assert.equal(ran.at(-1), 'attention', 'with nobody waiting the count opens the inbox')
+  const listed = (waiting: ReturnType<typeof ask>[]) => overviewSegments({ ...snapshot, attentionCount: waiting.length, waiting }, null, 220, 0, ['omni-bar-waiting']).map(segment => segment.action)
+  assert(listed([ask('a'), ask('b')]).includes('waiting') && !listed([ask('a')]).includes('waiting'), 'the list is offered only past one')
+  // Readings: nothing without data, more with room, and warnings keep their tone.
+  const pr = { number: 7, state: 'OPEN' as const, isDraft: false, mergeable: 'CONFLICTING' as const, mergeStateStatus: 'DIRTY', reviewDecision: '', checkRuns: [], threads: [], baseRefName: 'main' }
+  const used = { ...snapshot, usage: { contextPercent: 42, costUsd: 1.2, limit: { label: '5h', percent: 40 } } }
+  const reading = (width: number, from = used, action = 'usage') => overviewSegments(from, null, width, 0, [], DEFAULT_OMNI_LAYOUT, undefined, undefined, { pr: pr as never }).find(segment => segment.action === action)
+  assert.equal(reading(220)?.text, '◔ ctx 42% · ~$1.20 · 5h 40%')
+  assert.equal(reading(120)?.text, '◔ ctx 42%')
+  assert.equal(reading(120, { ...used, usage: { ...used.usage, limit: { label: '5h', percent: 91 } } })?.tone, 'bad')
+  assert(reading(120, { ...used, usage: { ...used.usage, limit: { label: '5h', percent: 91 } } })?.text.includes('5h 91%'), 'a limit near its cap was dropped for width')
+  assert.equal(reading(69), undefined)
+  assert.equal(reading(99, { ...snapshot, usage: { costUsd: 0.2 } } as never)?.text, '◔ ~$0.20', 'a cost with no context reading was hidden')
+  assert.equal(reading(99)?.text, '◔ ctx 42%')
+  assert.equal(reading(220, snapshot as typeof used), undefined, 'usage was drawn with no reading')
+  assert(reading(220, used, 'linked-pr')?.text.startsWith('⇄ PR #7 Conflicts') && reading(220, used, 'linked-pr')!.text.includes('▸'))
+  assert(!reading(120, used, 'linked-pr')!.text.includes('▸'))
   console.log('Omni bar: one row, narrow widths, mouse actions, stale Git isolation, non-Git context and polling cleanup passed')
 } finally { await act(async () => { setup.renderer.destroy() }) }
 process.exit(0)

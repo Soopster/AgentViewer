@@ -7,6 +7,8 @@ export const OMNI_ITEMS = [
   { id: 'repository', label: 'Repository and Git status', glyph: '⎇', on: true },
   { id: 'session', label: 'Selected session and activity', glyph: '◈', on: true },
   { id: 'spaces', label: 'Spaces and workspaces', glyph: '⊞', on: false },
+  { id: 'linked-pr', label: 'Linked pull request and next step', glyph: '⇄', on: true },
+  { id: 'usage', label: 'Context, cost and plan limit', glyph: '◔', on: true },
   { id: 'new-session', label: 'New session', glyph: '+', on: true },
   { id: 'files', label: 'Files', glyph: '▤', on: true },
   { id: 'processes', label: 'Terminal', glyph: '❯', on: true },
@@ -16,19 +18,55 @@ export const OMNI_ITEMS = [
   { id: 'github', label: 'GitHub', glyph: '◎', on: false },
   { id: 'checkpoints', label: 'Checkpoints', glyph: '◷', on: false },
   { id: 'analytics', label: 'Analytics', glyph: '▥', on: false },
+  { id: 'schedules-open', label: 'Schedules', glyph: '◴', on: false },
+  { id: 'second-opinion', label: 'Second opinion', glyph: '◑', on: false },
+  { id: 'daily-summary', label: 'Daily summary', glyph: '▦', on: false },
+  { id: 'chief-of-staff-open', label: 'Chief of Staff', glyph: '★', on: false },
+  { id: 'coord-teammates', label: 'Teammates', glyph: '◆', on: false },
+  { id: 'skill-picker', label: 'Skills', glyph: '✦', on: false },
+  { id: 'focus-mode', label: 'Focus Mode', glyph: '◐', on: false },
+  { id: 'stop', label: 'Stop the running turn', glyph: '■', on: true },
   { id: 'attention', label: 'Running and needs-input counts', glyph: '▲', on: true },
 ] as const
 /** Glyphs outside the items: the command palette and this settings view. All BMP, so Windows terminals keep them. */
-const EXTRA_GLYPHS: Record<string, string> = { back: '←', forward: '→', search: '⌕', commands: '⌘', 'omni-bar-settings': '⚙' }
+const EXTRA_GLYPHS: Record<string, string> = { back: '←', forward: '→', search: '⌕', commands: '⌘', waiting: '▾', 'omni-bar-git': '▾', 'omni-bar-pin': '◇', 'omni-bar-settings': '⚙' }
 export const omniGlyph = (id: string): string => OMNI_ITEMS.find(item => item.id === id)?.glyph ?? EXTRA_GLYPHS[id] ?? '·'
 
 export type OmniItemId = typeof OMNI_ITEMS[number]['id']
-export type OmniLayoutItem = { readonly id: OmniItemId; readonly enabled: boolean }
+/** A built-in item, or another plugin's as `<plugin>:<item>`. */
+export type OmniLayoutId = OmniItemId | `${string}:${string}`
+export type OmniLayoutItem = { readonly id: OmniLayoutId; readonly enabled: boolean }
+type Contributed = { readonly key: string; readonly label: string; readonly enabled: boolean }
+const CONTRIBUTED = /^[a-z0-9-]+:[a-z0-9-]+$/
+/** A command the person pinned, as `command:<command id>`. A mod's command id has a colon of its own. */
+const PIN_PREFIX = 'command:'
+const PINNED = /^command:[A-Za-z0-9_.:-]{1,128}$/
+export const isPinnedId = (id: string): id is `${string}:${string}` => PINNED.test(id)
+export const pinnedCommandId = (id: string): string => id.slice(PIN_PREFIX.length)
+export const isContributedId = (id: string): id is `${string}:${string}` => !id.startsWith(PIN_PREFIX) && CONTRIBUTED.test(id)
+export const isPinned = (layout: OmniLayout, commandId: string) => layout.some(item => item.id === `${PIN_PREFIX}${commandId}`)
+
+/** Pins or unpins. A new pin goes ahead of the shortcuts, so it is one of the last to run out of room. */
+export function togglePin(layout: OmniLayout, commandId: string): OmniLayout {
+  const id = `${PIN_PREFIX}${commandId}` as const
+  if (!isPinnedId(id)) return layout
+  if (isPinned(layout, commandId)) return layout.filter(item => item.id !== id)
+  const at = layout.findIndex(item => item.id === 'new-session')
+  const next = [...layout]
+  next.splice(at < 0 ? next.length : at, 0, { id, enabled: true })
+  return next
+}
 export type OmniLayout = readonly OmniLayoutItem[]
 
 export const DEFAULT_OMNI_LAYOUT: OmniLayout = OMNI_ITEMS.map(item => ({ id: item.id, enabled: item.on }))
 const KNOWN = new Set<string>(OMNI_ITEMS.map(item => item.id))
-export const omniItemLabel = (id: OmniItemId) => OMNI_ITEMS.find(item => item.id === id)!.label
+export function omniItemLabel(id: OmniLayoutId, offered: readonly Contributed[] = [], commands: readonly { readonly id: string; readonly label: string }[] = []): string {
+  if (isPinnedId(id)) {
+    const command = commands.find(item => item.id === pinnedCommandId(id))
+    return command ? `Pinned: ${command.label}` : `Pinned: ${pinnedCommandId(id)} (unavailable)`
+  }
+  return OMNI_ITEMS.find(item => item.id === id)?.label ?? offered.find(item => item.key === id)?.label ?? id
+}
 
 /** Items that belong at the start of the bar, including in a layout saved before they existed. */
 const LEADING: ReadonlySet<string> = new Set<OmniItemId>(['history', 'search-box'])
@@ -40,13 +78,32 @@ export function normalizeLayout(raw: unknown, defaults: OmniLayout = DEFAULT_OMN
   if (Array.isArray(raw)) {
     for (const entry of raw) {
       const id = entry && typeof entry === 'object' ? (entry as { id?: unknown }).id : undefined
-      if (typeof id !== 'string' || !KNOWN.has(id) || seen.has(id)) continue
+      if (typeof id !== 'string' || !(KNOWN.has(id) || isContributedId(id) || isPinnedId(id)) || seen.has(id)) continue
       seen.add(id)
-      kept.push({ id: id as OmniItemId, enabled: (entry as { enabled?: unknown }).enabled !== false })
+      kept.push({ id: id as OmniLayoutId, enabled: (entry as { enabled?: unknown }).enabled !== false })
     }
   }
   const added = defaults.filter(item => !seen.has(item.id))
   return [...added.filter(item => LEADING.has(item.id)), ...kept, ...added.filter(item => !LEADING.has(item.id))]
+}
+
+/** The layout with every offered item in it: one not yet placed goes at the end, as its plugin declared it. */
+export function withBarItems(layout: OmniLayout, offered: readonly Contributed[] = []): OmniLayout {
+  const placed = new Set<string>(layout.map(item => item.id))
+  const added = offered.filter(item => !placed.has(item.key) && isContributedId(item.key))
+  return added.length ? [...layout, ...added.map(item => ({ id: item.key as OmniLayoutId, enabled: item.enabled }))] : layout
+}
+
+// A pin is always listed, so one whose command has gone can still be removed.
+const isOffered = (id: string, offered: readonly Contributed[]) => KNOWN.has(id) || isPinnedId(id) || offered.some(item => item.key === id)
+/** What settings can show: an item whose plugin is off keeps its place but is not listed. */
+export const visibleLayout = (layout: OmniLayout, offered: readonly Contributed[] = []): OmniLayout =>
+  withBarItems(layout, offered).filter(item => isOffered(item.id, offered))
+/** Puts an edited visible list back, leaving unlisted items where they were. */
+export function mergeVisibleLayout(layout: OmniLayout, visible: OmniLayout, offered: readonly Contributed[] = []): OmniLayout {
+  let at = 0
+  // The edited list is shorter when a pin was removed.
+  return withBarItems(layout, offered).flatMap(item => isOffered(item.id, offered) ? visible.slice(at, ++at) : [item])
 }
 
 export function toggleLayoutItem(layout: OmniLayout, index: number): OmniLayout {
@@ -63,36 +120,67 @@ export function moveLayoutItem(layout: OmniLayout, index: number, delta: number)
   return next
 }
 
-export type OmniLayoutStorage = { read(): unknown; write(value: OmniLayout): void }
+export type OmniLayoutStorage = { read(): unknown; write(value: unknown): void }
+/** `scope` is a Space's id. A Space uses the shared layout until it is given its own. */
 export type OmniLayoutStore = {
-  get(): OmniLayout
-  set(next: OmniLayout): void
-  reset(): void
+  get(scope?: string): OmniLayout
+  set(next: OmniLayout, scope?: string): void
+  reset(scope?: string): void
+  hasOwn(scope: string): boolean
+  setOwn(scope: string, own: boolean): void
   subscribe(listener: () => void): () => void
 }
 
-/** One layout per renderer, shared by the bar and its settings view; storage is the renderer's own. */
+type Stored = { shared: OmniLayout; spaces: Map<string, OmniLayout> }
+
+/** One store per renderer, shared by the bar and its settings view; storage is the renderer's own. */
 export function createLayoutStore(storage: OmniLayoutStorage, defaults: OmniLayout = DEFAULT_OMNI_LAYOUT): OmniLayoutStore {
-  let current: OmniLayout | null = null
+  let current: Stored | null = null
   const listeners = new Set<() => void>()
-  const load = () => {
+  const load = (): Stored => {
     if (current) return current
-    try { current = normalizeLayout(storage.read(), defaults) } catch { current = defaults }
+    try {
+      const raw = storage.read()
+      // Saved before Spaces could differ, the file is the shared layout alone.
+      const record = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as { shared?: unknown; spaces?: unknown } : null
+      const spaces = record?.spaces && typeof record.spaces === 'object' ? Object.entries(record.spaces) : []
+      current = {
+        shared: normalizeLayout(record ? record.shared : raw, defaults),
+        spaces: new Map(spaces.map(([id, layout]) => [id, normalizeLayout(layout, defaults)])),
+      }
+    } catch { current = { shared: defaults, spaces: new Map() } }
     return current
   }
-  const set = (next: OmniLayout) => {
-    current = normalizeLayout(next, defaults)
-    try { storage.write(current) } catch { /* the layout still holds for this session */ }
+  const commit = (next: Stored) => {
+    current = next
+    try { storage.write(next.spaces.size ? { shared: next.shared, spaces: Object.fromEntries(next.spaces) } : next.shared) } catch { /* the layout still holds for this session */ }
     for (const listener of listeners) listener()
   }
+  const hasOwn = (scope: string) => load().spaces.has(scope)
+  const set = (next: OmniLayout, scope?: string) => {
+    const { shared, spaces } = load()
+    const layout = normalizeLayout(next, defaults)
+    commit(scope && spaces.has(scope) ? { shared, spaces: new Map(spaces).set(scope, layout) } : { shared: layout, spaces })
+  }
   return {
-    get: load,
+    get: scope => (scope ? load().spaces.get(scope) : undefined) ?? load().shared,
     set,
-    reset: () => set(defaults),
+    reset: scope => set(defaults, scope),
+    hasOwn,
+    setOwn(scope, own) {
+      if (own === hasOwn(scope)) return
+      const { shared, spaces } = load()
+      const next = new Map(spaces)
+      // A copy, so a view reading this Space sees a new value and redraws.
+      if (own) next.set(scope, [...shared])
+      else next.delete(scope)
+      commit({ shared, spaces: next })
+    },
     subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener) } },
   }
 }
 
-export function useOmniLayout(store: OmniLayoutStore): OmniLayout {
-  return useSyncExternalStore(store.subscribe, store.get, store.get)
+export function useOmniLayout(store: OmniLayoutStore, scope?: string): OmniLayout {
+  const read = () => store.get(scope)
+  return useSyncExternalStore(store.subscribe, read, read)
 }

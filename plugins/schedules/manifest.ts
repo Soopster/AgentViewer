@@ -21,6 +21,7 @@ export const manifest = {
     optionalServices: ['notices'],
   }],
   widgets: [{ id: 'next-run', slot: 'corner' }],
+  barItems: [{ id: 'next-run', label: 'Next schedule', glyph: '◴', command: 'schedules-open' }],
   commands: [{
     id: 'schedules-open',
     label: 'Schedules',

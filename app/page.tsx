@@ -386,13 +386,20 @@ export default function Home() {
   const handleNewScratchSession = useCallback(() => startNewSession(true), [startNewSession])
   // The page's own actions, for the Omni bar's `shell-overview` service.
   const activeSpaceName = spaces.activeSpace?.name
+  const activeSpaceId = spaces.activeSpace?.id
   const activeWorkspaceName = spaces.activeWorkspace?.name
+  const shellPr = selectedSession?.inbox?.linkedPr
+  const shellPrCwd = shellPr?.cwd ?? selectedSession?.cwd
+  // Keyed on the pull request itself: a listing hands out a new object every poll.
+  const shellLinkedPr = useMemo(() => shellPr && shellPrCwd ? { ...shellPr, cwd: shellPrCwd } : undefined, [shellPr?.url, shellPr?.number, shellPr?.repo, shellPrCwd])
   const shellActions = useMemo(() => ({
+    linkedPr: shellLinkedPr,
+    insertText: insertTextToComposer,
     openPalette: openCommandPalette,
     newSession: () => { void handleNewSession() },
     openSpaces: () => openSpacesManager({ quickSwitch: true }),
-    spaces: spaces.loaded ? { name: activeSpaceName, workspace: activeWorkspaceName } : undefined,
-  }), [openCommandPalette, handleNewSession, openSpacesManager, spaces.loaded, activeSpaceName, activeWorkspaceName])
+    spaces: spaces.loaded ? { id: activeSpaceId, name: activeSpaceName, workspace: activeWorkspaceName } : undefined,
+  }), [openCommandPalette, handleNewSession, openSpacesManager, spaces.loaded, activeSpaceId, activeSpaceName, activeWorkspaceName, shellLinkedPr, insertTextToComposer])
 
   const handleChangeProvider = useCallback(async (
     nextProvider: ProviderSelection,

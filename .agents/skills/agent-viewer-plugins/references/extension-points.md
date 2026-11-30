@@ -56,6 +56,26 @@ to run, so `plugin.json` needs no `server.mjs` (`localManifestNeedsServer`).
   that have a `webToolbarLabel`; it opens the session, then dispatches through
   `dispatchPluginCommandWhenShown`. Repository commands are not listed there.
 
+## Bar items (a segment in the Omni bar)
+
+`barItems[]` is `{ id, label, glyph?, enabled?, command?, refreshMs? }`. The bar's
+id is `<plugin>:<id>`; users switch it on and order it in **Customize omni bar**.
+Items need room (70 columns). They take room before shortcuts, after the pull
+request and usage readings; one that does not fit is left out. A
+reading is one line of at most 40 characters with a tone (`dim | good | warn | bad`).
+
+- **Mod**: add the entry to `plugin.json` (shown unless `enabled: false`; `command`
+  is one of the mod's own command ids) and export `widgets.<id>` from the server
+  module, returning `{ text, tone? }` (`tone`: `info | success | warning | error`)
+  or `null` to hide it. It needs the server module and shares the widget poller.
+  Ids must not repeat a widget's.
+- **Bundled plugin**: add the entry to the manifest (hidden unless `enabled: true`;
+  `command` is the full command id), export a `PluginBarItemModule` from
+  `plugins/<id>/barItems.ts`, and add one line to `lib/plugins/barItemLoaders.ts`.
+  A source is `(context, emit) => stop`; it runs only while shown, serves both
+  renderers, and gets `cwd`, `sessionKey` and the `schedules` / `focus-mode`
+  services. A new service goes in `BarItemContext` and both hosts.
+
 ## Registrations (bundled code)
 
 | Registry | Register | Notes |

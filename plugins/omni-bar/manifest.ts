@@ -15,13 +15,37 @@ export const manifest = {
   }, {
     id: 'omni-bar-settings', title: 'Customize omni bar', pin: null, single: true,
     windowLabel: 'Omni bar settings',
-    keys: 'capture', placements: ['overlay'], services: [],
+    keys: 'capture', placements: ['overlay'], services: ['shell-overview'],
   }, {
     id: 'omni-bar-search', title: 'Search sessions', pin: null, single: true,
     windowLabel: 'Session search',
     keys: 'capture', placements: ['overlay'], services: ['shell-overview'],
+  }, {
+    id: 'omni-bar-waiting', title: 'Sessions that need you', pin: null, single: true,
+    windowLabel: 'Needs you',
+    keys: 'capture', placements: ['overlay'], services: ['shell-overview'],
+  }, {
+    id: 'omni-bar-git', title: 'Git actions', pin: null, single: true,
+    windowLabel: 'Git actions',
+    keys: 'capture', placements: ['overlay'], services: ['shell-overview'],
+  }, {
+    id: 'omni-bar-pin', title: 'Pin a command', pin: null, single: true,
+    windowLabel: 'Pin a command',
+    keys: 'capture', placements: ['overlay'], services: ['shell-overview'],
   }],
   commands: [{
+    id: 'omni-bar-git', label: 'Git actions', category: 'View',
+    scope: 'application', requires: null, opens: 'omni-bar-git',
+    renderers: ['web', 'tui'], keywords: ['omni', 'git', 'branch', 'copy', 'commit', 'changes', 'stash'],
+  }, {
+    id: 'omni-bar-pin', label: 'Pin a command to the omni bar', category: 'View',
+    scope: 'application', requires: null, opens: 'omni-bar-pin',
+    renderers: ['web', 'tui'], keywords: ['omni', 'bar', 'pin', 'unpin', 'shortcut', 'favourite'],
+  }, {
+    id: 'omni-bar-waiting', label: 'Sessions that need you', category: 'View',
+    scope: 'application', requires: null, opens: 'omni-bar-waiting',
+    renderers: ['web', 'tui'], keywords: ['omni', 'attention', 'waiting', 'needs input', 'approval', 'jump'],
+  }, {
     id: 'omni-bar-search', label: 'Search sessions by title', category: 'View',
     scope: 'application', requires: null, opens: 'omni-bar-search',
     renderers: ['web', 'tui'], keywords: ['omni', 'find', 'jump', 'session', 'quick open'],

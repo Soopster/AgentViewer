@@ -71,6 +71,14 @@ const noSubscribe = () => () => {}
 const snapshot = () => content
 const emptySnapshot = () => EMPTY
 
+/** One mod widget's content, outside React, from the same single poller. */
+export function watchLocalPluginWidget(pluginId: string, id: string, listener: (content: LocalWidgetContent | null) => void): () => void {
+  const emit = () => listener(content.find(entry => entry.pluginId === pluginId && entry.id === id) ?? null)
+  const stopWatching = subscribe(emit)
+  emit()
+  return stopWatching
+}
+
 export function useLocalPluginWidgets(enabled = true, slot?: LocalWidgetSlot): LocalWidgetContent[] {
   const entries = useSyncExternalStore(enabled ? subscribe : noSubscribe, snapshot, emptySnapshot)
   return enabled ? selectLocalPluginWidgets(entries, slot) : EMPTY

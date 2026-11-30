@@ -3,6 +3,7 @@
 import { computeSessionStripStats } from '@/lib/sessionStripStats'
 import { useWebViewStyle } from './message-view/webViewStyle'
 import { estimateSessionCostUsd } from '@/lib/analytics'
+import { shellUsageStore, shellStopStore } from '@/lib/plugins/shellUsage'
 import { runHandleDeleteSession } from './message-view/actions/deleteSession'
 
 import { beginProviderLoading } from '@/lib/providerLoading'
@@ -1281,6 +1282,17 @@ function MessageViewInner({
       }
     : null), [optimisticUserText, optimisticContextText, session?.provider, session?.providerInstanceId, session?.sessionId, showLiveTimelineOverlay])
   const sessionCostUsd = useMemo(() => estimateSessionCostUsd(messages, selectedModel), [messages, selectedModel])
+  // The open session's usage, for the Omni bar. The project feed is not one session's.
+  const usageKey = !isProject && session ? sessionIdentityKey(session) : null
+  const usageContextPercent = contextUsage && contextUsage.maxTokens > 0 ? contextUsage.percentage : undefined
+  useEffect(() => {
+    if (usageKey) shellUsageStore.publish({ sessionKey: usageKey, contextPercent: usageContextPercent, costUsd: sessionCostUsd ?? undefined })
+  }, [usageKey, usageContextPercent, sessionCostUsd])
+  useEffect(() => usageKey ? () => shellUsageStore.clear(usageKey) : undefined, [usageKey])
+  // The Omni bar's Stop goes through the same cancel as the composer's.
+  const cancelSendRef = useRef(cancelSend)
+  cancelSendRef.current = cancelSend
+  useEffect(() => usageKey ? shellStopStore.register(usageKey, () => cancelSendRef.current()) : undefined, [usageKey])
   const viewStyle = useWebViewStyle()
   const showLiveReasoning = viewStyle.liveReasoning !== false
   const wantsStripStats = Boolean(viewStyle.stripTokens || viewStyle.stripCache || viewStyle.stripLines || viewStyle.stripDuration)
