@@ -2107,7 +2107,7 @@ function MessageViewInner({
         flex: 1,
         display: 'flex',
         flexDirection: 'column',
-        height: hideCoordinator ? '100%' : '100vh',
+        height: '100%',
         minWidth: 0,
         minHeight: 0,
         overflow: 'hidden',
