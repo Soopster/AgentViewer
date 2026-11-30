@@ -105,6 +105,7 @@ try {
   await alphaRow.click()
   await page.getByText('Production fixture prompt', { exact: true }).waitFor()
   await page.getByText('Production fixture response', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'More actions', exact: true }).click()
   await page.getByRole('button', { name: 'Show right panel', exact: true }).click()
   const panel = page.locator('[data-right-panel]')
   await panel.getByRole('button', { name: 'Open a surface', exact: true }).click()

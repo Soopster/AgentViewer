@@ -6,6 +6,7 @@ import React from 'react'
 import { usePluginWidgets } from '@/lib/plugins/usePluginWidgets'
 import { webPluginWidgets } from './widgetPlugins'
 import { useWebShellOverview, type WebShellActions } from './shellOverviewService'
+import { setHeaderStatusSlot, setHeaderToolsSlot } from './headerSlot'
 
 class Boundary extends React.Component<{ id: string; children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -19,12 +20,16 @@ export function WebTopBar(actions: WebShellActions) {
   const overview = useWebShellOverview(actions)
   if (widgets.length === 0) return null
   return (
-    <div data-plugin-widget-slot="top-bar" style={{ flexShrink: 0 }}>
+    <div className="av-web-header">
+      <div data-plugin-widget-slot="top-bar" className="av-web-header-widgets">
       {widgets.map(({ pluginId, id, view: Widget }) => (
         <Boundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
           <div data-plugin-widget={`${pluginId}:${id}`}><Widget slot="top-bar" services={{ 'shell-overview': overview }} /></div>
         </Boundary>
       ))}
+      </div>
+      <div ref={setHeaderStatusSlot} className="av-header-status" />
+      <div ref={setHeaderToolsSlot} className="av-web-header-tools" />
     </div>
   )
 }

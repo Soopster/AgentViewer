@@ -104,7 +104,9 @@ export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummar
     return commands.includes(id) ? { action: id, text: `${glyph(id)} ${label(id)}` } : null
   }
   // Repository, activity, attention and commands are kept; shortcuts take what is left after those, in the user's order.
-  let budget = width - (quiet ? 0 : attention.text.length) - commandsSegment.text.length - 4 - 90
+  // Room is held for the repository and activity only while the layout shows them.
+  const contextReserve = enabled.includes('repository') || enabled.includes('session') ? 90 : enabled.includes('search-box') ? 30 : 0
+  let budget = width - (quiet ? 0 : attention.text.length) - commandsSegment.text.length - 4 - contextReserve
     - (enabled.includes('history') ? 6 : 0) - (spaces ? spaces.text.length + 2 : 0)
   const out: OmniSegment[] = []
   for (const id of enabled) {

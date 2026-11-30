@@ -1,4 +1,6 @@
 'use client'
+import { createPortal } from 'react-dom'
+import { useHeaderSlot } from './headerSlot'
 
 import { modAppStore } from '../../lib/plugins/modApp'
 import { webPlanReview } from './planReviewService'
@@ -25,7 +27,8 @@ class WidgetBoundary extends React.Component<{ id: string; children: React.React
 const SLOT_STYLE: Record<Exclude<PluginWidgetSlot, 'top-bar'>, React.CSSProperties> = {
   // Floating over the page at the top right: toasts.
   viewport: { position: 'fixed', right: 16, top: 16, zIndex: 70, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, pointerEvents: 'none' },
-  'top-center': { position: 'fixed', left: '50%', top: 8, transform: 'translateX(-50%)', zIndex: 49, maxWidth: 'calc(100vw - 16px)', pointerEvents: 'none' },
+  // Only when no header is showing: the maximized transcript, beside its restore button.
+  'top-center': { position: 'fixed', left: '50%', top: 0, transform: 'translateX(-50%)', zIndex: 49, maxWidth: 'calc(100vw - 16px)', pointerEvents: 'none' },
   corner: { position: 'fixed', right: 20, bottom: 20, zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, pointerEvents: 'none' },
 }
 
@@ -35,9 +38,12 @@ export function PluginWidgetHost({ slot }: { slot: Exclude<PluginWidgetSlot, 'to
   const widgets = usePluginWidgets('web', webPluginWidgets, slot)
   // Mods' widgets are content from their server module; the shell draws them.
   const local = useLocalPluginWidgets(true, slot)
+  const headerStatus = useHeaderSlot('status')
   if (widgets.length === 0 && local.length === 0) return null
-  return (
-    <div data-plugin-widget-slot={slot} style={SLOT_STYLE[slot]}>
+  // top-center widgets dock in the header. A mod's card is too tall for it and floats.
+  const dock = slot === 'top-center' && local.length === 0 ? headerStatus : null
+  const content = (
+    <div data-plugin-widget-slot={slot} style={dock ? { display: 'flex', alignItems: 'center', gap: 6 } : SLOT_STYLE[slot]}>
       {widgets.map(({ pluginId, id, view: Widget }) => (
         <div key={`${pluginId}:${id}`} data-plugin-widget={`${pluginId}:${id}`} style={{ pointerEvents: 'auto' }}>
           <WidgetBoundary id={`${pluginId}:${id}`}><Widget slot={slot} services={{ notifications: webNotifications.service, 'plan-review': webPlanReview, proof: webProof, schedules: webSchedules, 'focus-mode': webFocus, repository }} /></WidgetBoundary>
@@ -52,6 +58,7 @@ export function PluginWidgetHost({ slot }: { slot: Exclude<PluginWidgetSlot, 'to
       ))}
     </div>
   )
+  return dock ? createPortal(content, dock) : content
 }
 
 const LOCAL_TONE = { info: 'var(--border-2)', success: 'var(--green, #3fb950)', warning: 'var(--amber, #d29922)', error: 'var(--red, #f85149)' } as const

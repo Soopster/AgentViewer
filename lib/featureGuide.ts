@@ -31,6 +31,18 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'web-one-header', title: 'One header on the Web, and filters when you need them', added: '2026-11-30', area: 'Workspace',
+    summary: 'The Omni bar and the session toolbar are now one header. The transcript search and filters open from the end of the tab row, so more of the window is conversation.',
+    tui: [],
+    web: [
+      'The header has back and forward, session search, Files, Terminal, Review and ⋯, plus Live.',
+      'Review holds Review changes and Review plan. ⋯ holds view settings, layout buttons, Session stats, Diagnostics, Analytics and the session actions.',
+      'The search button at the end of the tab row opens the transcript search and filters. They stay open while one is on.',
+      'The branch, session and New items of the Omni bar start off here; right-click the bar to turn any of them on.',
+      'Activity is a Mac-style island in the middle of the header, with a short count such as 1 needs input or 3 running. Click it and it grows into the list.',
+    ],
+  },
+  {
     id: 'agent-blame-vscode', title: 'Agent blame in VS Code, Cursor and Windsurf', added: '2026-11-30', area: 'Review', plugin: 'agent-blame',
     summary: 'The Agent blame extension brings the same hovers and code lenses to VS Code-family editors: who wrote a line, the prompt behind it, and what the file cost.',
     tui: ['In a terminal: `agent-viewer lsp install code` (or cursor, windsurf), then reload the editor window.'],

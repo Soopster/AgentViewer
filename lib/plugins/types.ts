@@ -105,6 +105,8 @@ type PluginCommandCommon = {
   readonly tuiKeyContext?: 'navigation' | 'rail' | 'transcript' | 'composer'
   /** Web: a labelled button in the session toolbar. */
   readonly webToolbarLabel?: string
+  /** Web: list that button under the header's Review menu instead of ⋯. */
+  readonly webToolbarMenu?: 'review'
   /** Web dashboard destination, declared by this plugin's dashboards metadata. */
   readonly webDashboard?: string
   /** Web reader-side contribution to open or toggle. */

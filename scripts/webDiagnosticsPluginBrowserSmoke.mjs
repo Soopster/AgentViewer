@@ -67,7 +67,11 @@ try {
   const input = page.getByRole('textbox', { name: 'Message', exact: true })
   await input.waitFor()
   assert.equal(reads.length, 0, 'browsing a session must not activate diagnostics')
-  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
+  const openDiagnostics = async () => {
+    await page.getByRole('button', { name: 'More actions', exact: true }).click()
+    await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
+  }
+  await openDiagnostics()
   const dialog = page.getByRole('dialog', { name: 'Session diagnostics', exact: true })
   await dialog.getByText('DIAGNOSTICS-personal', { exact: true }).waitFor()
   const initialReads = reads.length
@@ -92,7 +96,7 @@ try {
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await dialog.waitFor({ state: 'detached' })
   holdReads = true
-  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
+  await openDiagnostics()
   await eventually(() => !!releaseRead)
   await page.getByRole('button', { name: 'Disable diagnostics', exact: true }).click()
   await dialog.waitFor({ state: 'detached' })
@@ -111,7 +115,7 @@ try {
     compactionStatus = undefined
     compactionReadCount = 0
     await page.goto(`http://127.0.0.1:${server.address().port}/?provider=${provider}`, { waitUntil: 'domcontentloaded' })
-    await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
+    await openDiagnostics()
     await dialog.getByText('12 / 120 tokens', { exact: true }).waitFor()
     await dialog.getByRole('searchbox', { name: 'Filter MCP inventory' }).fill('documents')
     await dialog.getByText('documents · cached · 4 tools', { exact: true }).waitFor()

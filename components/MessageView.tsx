@@ -138,6 +138,7 @@ import { webSchedules } from './shell/schedulesService'
 import { ComposerShell } from './message-view/ComposerShell'
 import { CollapsedComposerBar } from './message-view/CollapsedComposerBar'
 import { TimelineBody } from './message-view/TimelineBody'
+import { TranscriptFilterToggle } from './message-view/TranscriptFilterToggle'
 import { SessionPrBar } from './github/SessionPrBar'
 import { MessageViewTopBar } from './message-view/MessageViewTopBar'
 import { runSendMessage } from './message-view/actions/sendMessage'
@@ -266,6 +267,7 @@ function MessageViewInner({
   }, [preferencesHydrated, showReviewMode])
   const [transcriptFilters, setTranscriptFilters] = useState<ActiveTranscriptFilter[]>([])
   const [transcriptSearch, setTranscriptSearch] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const deferredTranscriptSearch = useDeferredValue(transcriptSearch)
   // Bookmarked message uuids for the active session (local-only, mirrored via
   // /api/sessions/[id]/bookmarks). bookmarkIdsRef keeps the toggle callback
@@ -2183,15 +2185,26 @@ function MessageViewInner({
         autoFollow={autoFollow}
       />
 
-      {/* ── Tab bar ──────────────────────────────────── */}
-      {!maximized && openTabs && openTabs.length > 0 && (
-        <TabBar
-          tabs={openTabs}
-          activeId={selectedTabId ?? null}
-          onSelect={onSelectTab ?? (() => {})}
-          onClose={onCloseTab ?? (() => {})}
-          pinned={pinnedTabKeys}
-        />
+      {/* ── Tab bar, with the transcript filters' button at its end ── */}
+      {!maximized && (
+        <div className="av-tab-row">
+          <div className="av-tab-row-tabs">
+            {openTabs && openTabs.length > 0 && (
+              <TabBar
+                tabs={openTabs}
+                activeId={selectedTabId ?? null}
+                onSelect={onSelectTab ?? (() => {})}
+                onClose={onCloseTab ?? (() => {})}
+                pinned={pinnedTabKeys}
+              />
+            )}
+          </div>
+          <TranscriptFilterToggle
+            open={filtersOpen}
+            active={transcriptFilters.length > 0 || Boolean(transcriptSearch.trim()) || bookmarksOnly}
+            onToggle={() => setFiltersOpen((open) => !open)}
+          />
+        </div>
       )}
 
       {/* ── OpenCode todos (mirrors opencode-web's pinned task list) ──── */}
@@ -2201,6 +2214,8 @@ function MessageViewInner({
 
       {/* ── Timeline feed + optional right-rail task panel ── */}
       <TimelineBody
+        filtersOpen={filtersOpen}
+        setFiltersOpen={setFiltersOpen}
         maximized={maximized}
         onToggleMaximized={onToggleMaximized}
         showReviewMode={showReviewMode}

@@ -34,7 +34,7 @@ export const omniItemLabel = (id: OmniItemId) => OMNI_ITEMS.find(item => item.id
 const LEADING: ReadonlySet<string> = new Set<OmniItemId>(['history', 'search-box'])
 
 /** Stored layouts outlive the code: unknown and repeated ids are dropped, and an item added since gets its default. */
-export function normalizeLayout(raw: unknown): OmniLayout {
+export function normalizeLayout(raw: unknown, defaults: OmniLayout = DEFAULT_OMNI_LAYOUT): OmniLayout {
   const seen = new Set<string>()
   const kept: OmniLayoutItem[] = []
   if (Array.isArray(raw)) {
@@ -45,7 +45,7 @@ export function normalizeLayout(raw: unknown): OmniLayout {
       kept.push({ id: id as OmniItemId, enabled: (entry as { enabled?: unknown }).enabled !== false })
     }
   }
-  const added = DEFAULT_OMNI_LAYOUT.filter(item => !seen.has(item.id))
+  const added = defaults.filter(item => !seen.has(item.id))
   return [...added.filter(item => LEADING.has(item.id)), ...kept, ...added.filter(item => !LEADING.has(item.id))]
 }
 
@@ -72,23 +72,23 @@ export type OmniLayoutStore = {
 }
 
 /** One layout per renderer, shared by the bar and its settings view; storage is the renderer's own. */
-export function createLayoutStore(storage: OmniLayoutStorage): OmniLayoutStore {
+export function createLayoutStore(storage: OmniLayoutStorage, defaults: OmniLayout = DEFAULT_OMNI_LAYOUT): OmniLayoutStore {
   let current: OmniLayout | null = null
   const listeners = new Set<() => void>()
   const load = () => {
     if (current) return current
-    try { current = normalizeLayout(storage.read()) } catch { current = DEFAULT_OMNI_LAYOUT }
+    try { current = normalizeLayout(storage.read(), defaults) } catch { current = defaults }
     return current
   }
   const set = (next: OmniLayout) => {
-    current = normalizeLayout(next)
+    current = normalizeLayout(next, defaults)
     try { storage.write(current) } catch { /* the layout still holds for this session */ }
     for (const listener of listeners) listener()
   }
   return {
     get: load,
     set,
-    reset: () => set(DEFAULT_OMNI_LAYOUT),
+    reset: () => set(defaults),
     subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener) } },
   }
 }

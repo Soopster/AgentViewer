@@ -11,6 +11,7 @@ import { webNotifications } from '../../../lib/plugins/notifications'
 import { useActivitySource } from '../../../lib/plugins/useActivityFeed'
 import { useExpandedActivity } from '../../../lib/plugins/useActivityFeed'
 import { dispatchPluginCommand } from '../../../lib/plugins/commandBus'
+import { shortenScratchPaths, summarizeActivities } from './summary'
 import './island.css'
 
 const STATUS: Record<ActivityStatus, string> = { 'needs-input': 'Needs input', running: 'Running', waiting: 'Waiting', error: 'Error', success: 'Done', info: 'Update' }
@@ -30,14 +31,38 @@ function IslandWidget() {
     }, Math.max(0, 200 - (Date.now() - lastTaskUpdate.current)))
     return () => clearTimeout(timer)
   }, [transcripts])
-  const first = items[0]
-  if (!first) return null
-  return <button type="button" className="activity-island-pill" data-activity-status={first.status}
-    aria-label={`Open activity island: ${first.title}, ${items.length} activities`} aria-haspopup="dialog"
+  const summary = summarizeActivities(items)
+  if (!summary) return null
+  return <PillButton summary={summary} />
+}
+
+/** Moving bars while something runs, as a playing track has; otherwise a dot. */
+function IslandSignal({ status }: { status: ActivityStatus }) {
+  return status === 'running'
+    ? <span className="activity-island-bars" aria-hidden="true"><i /><i /><i /><i /></span>
+    : <span className="activity-island-dot" aria-hidden="true" />
+}
+
+const TILE_GLYPH: Record<ActivityStatus, string> = { 'needs-input': '?', running: '▶', waiting: '◷', error: '!', success: '✓', info: 'i' }
+
+/** Below this header width the pill is only its dot and a number. */
+const COMPACT_HEADER_PX = 900
+
+function PillButton({ summary }: { summary: NonNullable<ReturnType<typeof summarizeActivities>> }) {
+  const button = useRef<HTMLButtonElement>(null)
+  const [compact, setCompact] = useState(false)
+  useEffect(() => {
+    const header = button.current?.closest('.av-web-header, .av-reader-toolbar')
+    if (!header) { setCompact(false); return }
+    const observer = new ResizeObserver(([entry]) => { if (entry) setCompact(entry.contentRect.width < COMPACT_HEADER_PX) })
+    observer.observe(header)
+    return () => observer.disconnect()
+  }, [])
+  return <button ref={button} type="button" className="activity-island-pill" data-activity-status={summary.status} data-compact={compact || undefined}
+    aria-label={`Open activity island: ${summary.full}`} title={summary.full} aria-haspopup="dialog"
     onClick={() => dispatchPluginCommand('activity-island')}>
-    <span className="activity-island-dot" aria-hidden="true" />
-    <span className="activity-island-title">{first.title}</span>
-    <span className="activity-island-count">{items.length > 1 ? `+${items.length - 1}` : STATUS[first.status]}</span>
+    <IslandSignal status={summary.status} />
+    <span className="activity-island-title">{compact ? summary.count : summary.label}</span>
   </button>
 }
 
@@ -52,6 +77,18 @@ function IslandSurface({ services, close }: WebPluginViewProps) {
     const outside = (event: MouseEvent) => { if (event.target === node) close() }
     node?.addEventListener('click', outside)
     node?.showModal()
+    // Grow out of the notch: same centre, from its size. Without one (opened from
+    // the palette) the panel hangs from the top centre of the window.
+    const pill = document.querySelector('.activity-island-pill')?.getBoundingClientRect()
+    if (node && pill) {
+      const width = node.offsetWidth
+      const left = Math.max(8, Math.min(pill.left + pill.width / 2 - width / 2, window.innerWidth - width - 8))
+      node.style.left = `${left}px`
+      node.style.setProperty('--island-from-left', `${Math.max(0, pill.left - left)}px`)
+      node.style.setProperty('--island-from-right', `${Math.max(0, left + width - pill.right)}px`)
+      node.style.setProperty('--island-from-height', `${pill.height}px`)
+      node.setAttribute('data-from-notch', '')
+    }
     return () => { node?.removeEventListener('click', outside); node?.close(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus() }
   }, [close])
   return <dialog ref={dialog} className="activity-island-dialog" aria-label="Activity island"
@@ -60,10 +97,10 @@ function IslandSurface({ services, close }: WebPluginViewProps) {
       <header><strong>Activity</strong><span>{items.length}</span><button type="button" autoFocus onClick={close} aria-label="Close activity island">×</button></header>
       {items.length === 0 ? <p className="activity-island-empty">All quiet. New activity will appear here.</p> : null}
       <ul>{items.map(item => <li key={item.id} data-activity-status={item.status}>
-        <span className="activity-island-dot" aria-hidden="true" />
+        <span className="activity-island-tile" aria-hidden="true">{TILE_GLYPH[item.status]}</span>
         <div className="activity-island-body">
-          <div className="activity-island-row-title">{item.title}</div>
-          <div className="activity-island-detail">{STATUS[item.status]}{item.detail && item.detail !== STATUS[item.status] ? ` · ${item.detail}` : ''}</div>
+          <div className="activity-island-row-title" title={item.title}>{shortenScratchPaths(item.title)}</div>
+          <div className="activity-island-detail" title={item.detail}>{STATUS[item.status]}{item.detail && item.detail !== STATUS[item.status] && item.detail !== item.title ? ` · ${shortenScratchPaths(item.detail)}` : ''}</div>
           {item.progress !== undefined ? <progress aria-label={`${item.title} progress`} value={item.progress} max={1} /> : null}
           <div className="activity-island-actions">
             {actions.buttons(item).map(button => <button key={button.id} type="button" data-tone={button.armed ? 'danger' : button.tone} disabled={button.busy}
@@ -72,6 +109,7 @@ function IslandSurface({ services, close }: WebPluginViewProps) {
             {actions.status?.itemId === item.id ? <span role={actions.status.failed ? 'alert' : 'status'} className={actions.status.failed ? 'activity-island-error' : 'activity-island-done'}>{actions.status.text}</span> : null}
           </div>
         </div>
+        {item.status === 'running' ? <IslandSignal status={item.status} /> : null}
         <button type="button" className="activity-island-dismiss" aria-label={`Dismiss ${item.title}`} onClick={() => actions.dismiss(item)}>×</button>
       </li>)}</ul>
     </section>

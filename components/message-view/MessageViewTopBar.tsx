@@ -10,7 +10,7 @@ import { type ContextUsage, type SessionInfo } from '@/lib/types'
 import { type ThreadedMessage } from '@/lib/threading'
 import { Button } from '@/components/ui/button'
 import { dispatchPluginCommand } from '@/lib/plugins/commandBus'
-import { ChartNetwork, FileCode2, Fullscreen, GitBranch, Maximize2, PanelRight, Terminal } from 'lucide-react'
+import { ChartNetwork, Fullscreen, Maximize2, PanelRight, Terminal } from 'lucide-react'
 import { type MessageDensity, type WebViewMode } from '../MessageItem'
 import { type PierreDiffStyle } from '../PierreDiffView'
 import { type DiffOptions } from '../messageItemShared'
@@ -18,14 +18,15 @@ import CodeThemeToggle from '../CodeThemeToggle'
 import RenderFontToggle from '../RenderFontToggle'
 import { applyColorTreatment, type ColorTreatment } from '@/lib/colorTreatment'
 import { WEB_TOOLBAR_PLUGIN_COMMANDS } from './lazyPanels'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { setHeaderStatusSlot, useHeaderSlot } from '../shell/headerSlot'
 import { useOptionalSidebar } from '@/components/ui/sidebar'
 import { webSettingsFromSpec, type ViewSpec } from '@/tui/viewSpec'
 import { WEB_VIEW_PANELS_EVENT, publishWebViewStyle, webViewStyleOf } from './webViewStyle'
 import { useWebViews } from './useWebViews'
 import { WebViewStudio } from './WebViewStudio'
 import type { ActiveTranscriptFilter } from './types'
-import { pathBasename } from '@/lib/projectPaths'
 
 type MessageViewTopBarProps = {
   maximized: boolean
@@ -125,11 +126,28 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
     cliPopoverRef, setCliPopoverOpen, cliPopoverOpen, handleExport, exporting, activeProvider, sessionCapabilities, runSessionAction, sessionActionLoading,
     handleDeleteSession, deleting, toggleLiveFollow, autoFollow,
   } = props
-  return (
-    <>
-    {viewStudioOpen ? <WebViewStudio library={viewLibrary} apply={applyView} onClose={() => setViewStudioOpen(false)} /> : null}
-    {!maximized && <div className="av-reader-toolbar" aria-label="Transcript controls" role="group"
-        style={{
+  const headerSlot = useHeaderSlot('tools')
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const reviewRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!reviewOpen) return
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !reviewRef.current?.contains(event.target as Node)) setReviewOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
+  }, [reviewOpen])
+  // Feature plugin commands (lib/plugins/catalog.ts), under Review or ⋯.
+  const pluginCommandButtons = (review: boolean, done: () => void) => isProject ? null : WEB_TOOLBAR_PLUGIN_COMMANDS
+    .filter((command) => !disabledPlugins.has(command.pluginId) && (command.webToolbarMenu === 'review') === review)
+    .map((command) => (
+      <button key={command.id} type="button" className="av-hover-control" title={command.label} onClick={() => { done(); dispatchPluginCommand(command.id) }}>
+        {command.webToolbarLabel}
+      </button>
+    ))
+  const toolbar = maximized ? null : <div className={headerSlot ? 'av-reader-toolbar av-reader-toolbar-merged' : 'av-reader-toolbar'} aria-label="Transcript controls" role="group"
+        style={headerSlot ? undefined : {
           borderBottom: '1px solid var(--border)',
           background: colorTreatment === 'flat' ? 'var(--surface)' : 'linear-gradient(to right, rgba(139,128,240,0.05) 0%, var(--surface) 40%)',
         }}
@@ -186,158 +204,44 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
           </>
         )}
 
-        {/* Single-session path + git branch */}
-        {!isProject && session?.cwd && (
-          <span className="av-reader-toolbar-location" title={session.cwd}>{pathBasename(session.cwd) || session.cwd}</span>
-        )}
-        {!isProject && sessionInfo?.gitBranch && (
-          <span className="av-reader-toolbar-branch" title={sessionInfo.gitBranch}>
-            <GitBranch size={12} aria-hidden="true" />
-            <span>{sessionInfo.gitBranch}</span>
-          </span>
-        )}
         {!loading && (
           <span className="av-reader-toolbar-stats" title={isProject ? undefined : `${messages.length} events`}>
             {isProject ? `${projectView!.sessionCount} sessions · ` : ''}{threaded.length} turns
           </span>
         )}
 
-        {/* Context usage bar */}
-        {!isProject && contextUsage && (
-          <div
-            title={`${contextUsage.totalTokens.toLocaleString()} / ${contextUsage.maxTokens.toLocaleString()} tokens (${Math.round(contextUsage.percentage)}%)`}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              flexShrink: 0,
-            }}
-          >
-            <span style={{
-              fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-              fontSize: 10,
-              color: contextUsage.percentage > 80 ? 'var(--red, #f87171)' : 'var(--text-3)',
-            }}>
-              {Math.round(contextUsage.percentage)}%
-            </span>
-            <div style={{
-              width: 36,
-              height: 4,
-              borderRadius: 2,
-              background: 'var(--border-2)',
-              overflow: 'hidden',
-            }}>
-              <div style={{
-                height: '100%',
-                width: `${Math.min(contextUsage.percentage, 100)}%`,
-                borderRadius: 2,
-                background: contextUsage.percentage > 80
-                  ? 'var(--red, #f87171)'
-                  : contextUsage.percentage > 60
-                  ? 'var(--yellow, #fbbf24)'
-                  : 'var(--violet)',
-                transition: 'width 0.4s ease',
-              }} />
-            </div>
-          </div>
-        )}
         </div>
 
         <div className="av-reader-toolbar-controls">
+        {/* Without a top-bar header this toolbar is the header. */}
+        {headerSlot ? null : <div ref={setHeaderStatusSlot} className="av-header-status" />}
         <div className="av-reader-toolbar-group" role="group" aria-label="Tools">
-        {/* All-session analytics */}
-        <Link
-          href="/analytics"
-          transitionTypes={['route']}
-          title="Cross-session analytics"
-          className="av-hover-control av-ghost"
-          style={{
-            flexShrink: 0,
-            display: 'inline-flex',
-            alignItems: 'center',
-            height: 26,
-            padding: '0 10px',
-            background: 'transparent',
-            border: '1px solid transparent',
-            borderRadius: 5,
-            color: 'var(--text-2)',
-            fontSize: 12,
-            textDecoration: 'none',
-          }}
-        >
-          Analytics
+        <Link href="/terminal" transitionTypes={['route']} className="av-header-button av-header-link av-hover-control" title="Embedded TUI terminal">
+          <Terminal size={13} aria-hidden="true" />Terminal
         </Link>
-
-        {/* Embedded TUI terminal */}
-        <Link
-          href="/terminal"
-          transitionTypes={['route']}
-          title="Embedded TUI terminal"
-          className="av-hover-control av-ghost"
-          style={{
-            flexShrink: 0,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            height: 26,
-            padding: '0 10px',
-            background: 'transparent',
-            border: '1px solid transparent',
-            borderRadius: 5,
-            color: 'var(--text-2)',
-            fontSize: 12,
-            textDecoration: 'none',
-          }}
-        >
-          <Terminal size={13} strokeWidth={2.2} />
-          Terminal
-        </Link>
-
-        {/* Feature plugin commands (lib/plugins/catalog.ts) */}
-        {!isProject && WEB_TOOLBAR_PLUGIN_COMMANDS.filter((command) => !disabledPlugins.has(command.pluginId)).map((command) => (
-          <Button
-            key={command.id}
-            onClick={() => dispatchPluginCommand(command.id)}
-            title={command.label}
-            variant="outline"
-            size="sm"
-            className="av-hover-control av-ghost"
-            style={{
-              flexShrink: 0,
-              height: 26,
-              padding: '0 10px',
-              background: 'transparent',
-              border: '1px solid transparent',
-              borderRadius: 5,
-              color: 'var(--text-2)',
-              fontSize: 12,
-              cursor: 'pointer',
-            }}
-          >
-            {command.webToolbarLabel}
-          </Button>
-        ))}
-
+        <div ref={reviewRef} style={{ position: 'relative', flexShrink: 0 }}>
+          {!isProject && session && (
+            <button type="button" className="av-header-button av-hover-control" aria-expanded={reviewOpen}
+              onClick={() => { setReviewOpen((open) => !open); setActionsDropdownOpen(false); setViewDropdownOpen(false) }}>
+              Review ▾
+            </button>
+          )}
+          {reviewOpen && (
+            <div className="av-header-menu">
+              {session?.cwd && (
+                <button type="button" className="av-hover-control" onClick={() => { setShowReviewMode((open) => !open); setShowVisualizer(false); setReviewOpen(false) }}>
+                  {showReviewMode ? 'Back to transcript' : 'Review changes'}
+                </button>
+              )}
+              {pluginCommandButtons(true, () => setReviewOpen(false))}
+            </div>
+          )}
+        </div>
         </div>
 
         <div className="av-reader-toolbar-group" role="group" aria-label="View settings">
         {/* VIEW dropdown — display settings */}
         <div ref={viewDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
-          <button
-            type="button"
-            onClick={() => { setViewDropdownOpen(v => !v); setActionsDropdownOpen(false) }}
-            aria-expanded={viewDropdownOpen}
-            className="av-hover-control av-ghost"
-            style={{
-              height: 26, padding: '0 10px', borderRadius: 5, cursor: 'pointer',
-              background: viewDropdownOpen ? 'var(--surface-3)' : 'transparent',
-              border: '1px solid transparent',
-              color: 'var(--text-2)',
-              fontSize: 12,
-            }}
-          >
-            View ▾
-          </button>
           {viewDropdownOpen && (
             <div style={{
               position: 'absolute', top: 32, right: 0, zIndex: 60,
@@ -345,6 +249,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               borderRadius: 8, padding: '6px 0', minWidth: 200,
               boxShadow: '0 4px 24px rgba(0,0,0,0.35)',
               display: 'flex', flexDirection: 'column', gap: 0,
+              maxHeight: 'calc(100vh - 64px)', overflowY: 'auto',
             }}>
               {/* Visualiser toggle */}
               <button type="button" className="av-hover-control" onClick={() => { setShowVisualizer(v => !v); setShowReviewMode(false); setViewDropdownOpen(false) }}
@@ -352,13 +257,6 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
                 <ChartNetwork style={{ width: 13, height: 13, flexShrink: 0 }} />
                 {showVisualizer ? 'Transcript' : 'Visualiser'}
               </button>
-              {!isProject && session?.cwd && (
-                <button type="button" className="av-hover-control" onClick={() => { setShowReviewMode(v => !v); setShowVisualizer(false); setViewDropdownOpen(false) }}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: showReviewMode ? 'var(--cyan)' : 'var(--text-2)', fontSize: 12, textAlign: 'left' }}>
-                  <FileCode2 style={{ width: 13, height: 13, flexShrink: 0 }} />
-                  {showReviewMode ? 'Transcript' : 'Review changes'}
-                </button>
-              )}
               {readerMenu}
               <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
               {/* Views shared with the terminal */}
@@ -479,95 +377,16 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
           )}
         </div>
 
-        {/* Code theme — standalone so its sub-popover isn't clipped by the VIEW dropdown */}
-        <RenderFontToggle />
-        <CodeThemeToggle />
         </div>
 
         <div className="av-reader-toolbar-group" role="group" aria-label="Transcript actions">
-        {!isProject && onToggleMaximized ? (
-          <Button
-            type="button"
-            onClick={onToggleMaximized}
-            title="Maximize transcript"
-            aria-label="Maximize transcript"
-            variant="outline"
-            size="sm"
-            className="av-hover-control av-ghost"
-            style={{
-              flexShrink: 0,
-              width: 28,
-              height: 26,
-              padding: 0,
-              background: 'transparent',
-              border: '1px solid transparent',
-              borderRadius: 5,
-              color: 'var(--text-2)',
-              cursor: 'pointer',
-            }}
-          >
-            <Maximize2 size={13} aria-hidden="true" />
-          </Button>
-        ) : null}
-
-        {onToggleRightPanel ? (
-          <Button
-            type="button"
-            onClick={onToggleRightPanel}
-            title={rightPanelOpen ? 'Hide right panel' : 'Show right panel'}
-            aria-label={rightPanelOpen ? 'Hide right panel' : 'Show right panel'}
-            aria-pressed={rightPanelOpen ? true : false}
-            variant="outline"
-            size="sm"
-            className="av-hover-control"
-            style={{
-              flexShrink: 0,
-              width: 28,
-              height: 26,
-              padding: 0,
-              background: rightPanelOpen ? 'var(--surface-3)' : 'transparent',
-              border: `1px solid ${rightPanelOpen ? 'color-mix(in srgb, var(--cyan) 40%, var(--border))' : 'var(--border)'}`,
-              borderRadius: 5,
-              color: rightPanelOpen ? 'var(--cyan)' : 'var(--text-2)',
-              cursor: 'pointer',
-            }}
-          >
-            <PanelRight size={13} aria-hidden="true" />
-          </Button>
-        ) : null}
-
-        {!isProject && onEnterFullscreen ? (
-          <Button
-            type="button"
-            onClick={onEnterFullscreen}
-            title="Enter fullscreen"
-            aria-label="Enter fullscreen"
-            variant="outline"
-            size="sm"
-            className="av-hover-control av-ghost"
-            style={{
-              flexShrink: 0,
-              width: 28,
-              height: 26,
-              padding: 0,
-              background: 'transparent',
-              border: '1px solid transparent',
-              borderRadius: 5,
-              color: 'var(--text-2)',
-              cursor: 'pointer',
-            }}
-          >
-            <Fullscreen size={13} aria-hidden="true" />
-          </Button>
-        ) : null}
-
         {/* ··· actions dropdown — session actions */}
-        {!isProject && (
+        {(
           <div ref={actionsDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
             <button
               type="button"
               onClick={() => { setActionsDropdownOpen(v => !v); setViewDropdownOpen(false) }}
-              aria-label="Session actions"
+              aria-label="More actions"
               aria-expanded={actionsDropdownOpen}
               className="av-hover-control av-ghost"
               style={{
@@ -588,6 +407,24 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
                 boxShadow: '0 4px 24px rgba(0,0,0,0.35)',
                 display: 'flex', flexDirection: 'column', gap: 0,
               }}>
+                <div className="av-header-menu-list">
+                  <button type="button" className="av-hover-control" onClick={() => { setActionsDropdownOpen(false); setViewDropdownOpen(true) }}>View settings…</button>
+                  <div className="av-header-menu-toggles"><RenderFontToggle /><CodeThemeToggle /></div>
+                  {!isProject && onToggleMaximized ? (
+                    <button type="button" className="av-hover-control" onClick={() => { setActionsDropdownOpen(false); onToggleMaximized() }}><Maximize2 size={13} aria-hidden="true" />Maximize transcript</button>
+                  ) : null}
+                  {onToggleRightPanel ? (
+                    <button type="button" className="av-hover-control" onClick={() => { setActionsDropdownOpen(false); onToggleRightPanel() }}><PanelRight size={13} aria-hidden="true" />{rightPanelOpen ? 'Hide right panel' : 'Show right panel'}</button>
+                  ) : null}
+                  {!isProject && onEnterFullscreen ? (
+                    <button type="button" className="av-hover-control" onClick={() => { setActionsDropdownOpen(false); onEnterFullscreen() }}><Fullscreen size={13} aria-hidden="true" />Enter fullscreen</button>
+                  ) : null}
+                  <hr />
+                  {pluginCommandButtons(false, () => setActionsDropdownOpen(false))}
+                  <Link href="/analytics" transitionTypes={['route']} className="av-hover-control" title="Cross-session analytics">Analytics</Link>
+                  {!isProject && session ? <hr /> : null}
+                </div>
+                {!isProject && session && (<>
                 {session?.provider !== 'copilot' && (
                   <button type="button" className="av-hover-control" onClick={() => { handleFork(); setActionsDropdownOpen(false) }} disabled={forking}
                     style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: forking ? 'not-allowed' : 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: forking ? 0.5 : 1 }}>
@@ -630,6 +467,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
                     </button>
                   </>
                 )}
+                </>)}
               </div>
             )}
           </div>
@@ -673,7 +511,11 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
         </Button>
         </div>
         </div>
-        </div>}
+        </div>
+  return (
+    <>
+    {viewStudioOpen ? <WebViewStudio library={viewLibrary} apply={applyView} onClose={() => setViewStudioOpen(false)} /> : null}
+    {headerSlot && toolbar ? createPortal(toolbar, headerSlot) : toolbar}
     </>
   )
 }

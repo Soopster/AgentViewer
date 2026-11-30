@@ -41,6 +41,8 @@ type TimelineBodyProps = {
   handleVisualizerSelectMessage: (messageId: string) => void
   hasLiveTimeline: boolean
   transcriptSearch: string
+  filtersOpen: boolean
+  setFiltersOpen: Dispatch<SetStateAction<boolean>>
   setTranscriptSearch: Dispatch<SetStateAction<string>>
   transcriptFilters: ActiveTranscriptFilter[]
   setTranscriptFilters: Dispatch<SetStateAction<ActiveTranscriptFilter[]>>
@@ -84,7 +86,7 @@ export function TimelineBody(props: TimelineBodyProps) {
     maximized, onToggleMaximized, showReviewMode, session, isProject, threadedFull, diffStyle,
     diffOptions, handleReviewJumpToMessage, setShowReviewMode, showVisualizer, visualizerRows,
     messages, loading, handleVisualizerSelectMessage, hasLiveTimeline, transcriptSearch,
-    setTranscriptSearch, transcriptFilters, setTranscriptFilters, bookmarksOnly, bookmarkIds,
+    setTranscriptSearch, filtersOpen, setFiltersOpen, transcriptFilters, setTranscriptFilters, bookmarksOnly, bookmarkIds,
     setBookmarksOnly, renderedTimelineRows, hasTranscriptFocus, timelineRows, viewMode,
     streamHistoryItems, timelineRef, timelineContentRef, handleJumpToMessage, stickyHeaders,
     stickyHeaderIndex, timelineRowsRef, handleTimelineScroll, composerConfig,
@@ -172,12 +174,16 @@ export function TimelineBody(props: TimelineBodyProps) {
           </div>
         ) : (
           <>
-            {!maximized && !loading && hasLiveTimeline && (
+            {!maximized && !loading && hasLiveTimeline && (filtersOpen || hasTranscriptFocus) && (
               <div className="av-transcript-filter-panel">
                 <label className="av-session-viz-search">
                   <Search aria-hidden="true" />
                   <input
                     aria-label="Search transcript"
+                    autoFocus={filtersOpen}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape' && !hasTranscriptFocus) { event.stopPropagation(); setFiltersOpen(false) }
+                    }}
                     value={transcriptSearch}
                     onChange={(event) => setTranscriptSearch(event.target.value)}
                     placeholder="Search turns, tools, paths, commands…"

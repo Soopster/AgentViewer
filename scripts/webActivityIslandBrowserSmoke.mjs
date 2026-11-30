@@ -34,7 +34,7 @@ try {
   const composer = page.getByRole('textbox', { name: 'Composer' })
   await composer.focus()
   const pill = page.locator('.activity-island-pill')
-  await pill.getByText('Personal session', { exact: true }).waitFor()
+  await pill.getByText('1 needs input', { exact: true }).waitFor()
   assert.equal(await composer.evaluate(node => node === document.activeElement), true, 'activity arrival never steals focus')
   await page.locator('#transcript').evaluate(node => { node.scrollTop = 400 })
   await pill.click()
