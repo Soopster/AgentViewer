@@ -29,7 +29,7 @@ import { type SendState, type ContextUsage, type SessionModelInfo, type SendAtta
 import { type SlashCommandSuggestion } from '@/lib/slashCommands'
 import { permissionMcpServerLabel, type PendingPermission, type PendingQuestionAnswers } from '@/lib/permissions'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Input } from '@/components/ui/input'
@@ -46,8 +46,11 @@ import { type ColorTreatment } from '@/lib/colorTreatment'
 import { type QueuedWebSend, type CopilotContextTier, type FailedSend, type RewindPreview, type RollbackPreview, type MentionResult } from './types'
 import { PlanApprovalCard } from './PlanApprovalCard'
 import { AskUserQuestionPicker } from './AskUserQuestionPicker'
-import { ComposerStatusBanner, effortLabel, composerPopoverStyle, composerPopoverHintStyle, composerPopoverItemStyle, ComposerContextUsageRing } from './composerUi'
+import { ComposerStatusBanner, effortLabel, composerPopoverStyle, composerPopoverHintStyle, composerPopoverItemStyle } from './composerUi'
 import { attachmentImagePreviewSrc, attachmentDisplayName } from './composerStorage'
+import type { SessionMessage } from '@/lib/types'
+import { ComposerRewindPreview, ComposerRollbackPreview } from './ComposerHistoryPreview'
+import { ComposerContextButton } from './ComposerContextButton'
 import { ComposerAddMenu } from './ComposerAddMenu'
 import { ComposerMoreOptions } from './ComposerMoreOptions'
 import { compactNativeSelectClassName, PierrePatchDiffView, PluginSurfaceHost, WEB_COMPOSER_PLUGIN_COMMANDS } from './lazyPanels'
@@ -193,6 +196,8 @@ type ComposerShellProps = {
   composerStatusColor: string
   /** List-price estimate for the transcript; null when its provider reports no usage. */
   sessionCostUsd: number | null
+  /** The loaded transcript, read only while the context popover is open. */
+  usageMessages: SessionMessage[]
   stripSessionStats: SessionStripStats | null
   composerRuntime: ComposerRuntimeState
   composerStatusDetail: string
@@ -250,7 +255,7 @@ export function ComposerShell(props: ComposerShellProps) {
     setAttachmentPanelOpen,
     canUseIdeBridge, ideBridge, pluginServices, contextUsage, reattachedRunning, sendMessage,
     canSubmitMessage, activeToolCount, backgroundClaudeTasks, backgroundingTasks, cancelSend,
-    awaitingPersistedTurn, composerStatusColor, sessionCostUsd, stripSessionStats, composerRuntime, composerStatusDetail,
+    awaitingPersistedTurn, composerStatusColor, sessionCostUsd, usageMessages, stripSessionStats, composerRuntime, composerStatusDetail,
     composerStatus, codexThinking, composerGitBranch, setBranchSwitcherOpen, composerWorkingDirectory,
     branchSwitcherOpen, onOpenGit, composerGitTitle, composerGitSummary, composerGitHasDetails,
     handleComposerBranchSwitched, teammatesServices, returnToChat, rewindPreview,
@@ -425,6 +430,12 @@ export function ComposerShell(props: ComposerShellProps) {
               ✕
             </button>
           </div>
+        )}
+        {rewindPreview && (
+          <ComposerRewindPreview preview={rewindPreview} applying={applyingRewind} onApply={handleApplyRewind} onCancel={() => setRewindPreview(null)} />
+        )}
+        {rollbackPreview && (
+          <ComposerRollbackPreview preview={rollbackPreview} applying={applyingRewind} onApply={handleApplyRollback} onCancel={() => setRollbackPreview(null)} />
         )}
         <Card
           className="av-web-composer-card"
@@ -1107,7 +1118,7 @@ export function ComposerShell(props: ComposerShellProps) {
             </div>
               <div className="av-web-composer-actions">
               <VoiceInput key={composerQueueTargetKey} onTranscript={(text) => setInputText((current) => current ? `${current} ${text}` : text)} />
-              <ComposerContextUsageRing usage={contextUsage} />
+              <ComposerContextButton usage={contextUsage} session={session} messages={usageMessages} costUsd={sessionCostUsd} />
               {sendState === 'sending' || reattachedRunning ? (
                 <div style={{ flexShrink: 0, display: 'flex', gap: 6, alignItems: 'center' }}>
                   <Button
@@ -1320,172 +1331,6 @@ export function ComposerShell(props: ComposerShellProps) {
             </TabsContent> : null}
           </Tabs>
         </Card>
-        {rewindPreview && (
-          <Card
-            style={{
-              marginTop: 10,
-              borderRadius: 8,
-              border: '1px solid rgba(251,191,36,0.22)',
-              background: 'rgba(251,191,36,0.06)',
-            }}
-          >
-            <CardHeader style={{ padding: '12px 14px 0' }}>
-              <CardTitle style={{ fontFamily: "'IBM Plex Sans', system-ui, sans-serif", fontSize: 12, fontWeight: 600, color: 'var(--yellow, #fbbf24)', letterSpacing: '0.08em' }}>
-                Rewind Preview
-              </CardTitle>
-            </CardHeader>
-            <CardContent style={{ padding: '6px 14px 0' }}>
-              <div style={{ marginTop: 6, fontFamily: "'IBM Plex Sans', system-ui, sans-serif", fontSize: 11, color: 'var(--text-2)', lineHeight: 1.6 }}>
-                {rewindPreview.contentPreview || 'Selected prompt'}
-              </div>
-              <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {rewindPreview.filesChanged.length > 0 ? rewindPreview.filesChanged.map((file) => (
-                  <div
-                    key={file}
-                    style={{
-                      fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-                      fontSize: 11,
-                      color: 'var(--text-2)',
-                      padding: '5px 8px',
-                      borderRadius: 5,
-                      background: 'var(--surface-2)',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    {file}
-                  </div>
-                )) : (
-                  <div style={{ fontFamily: "'IBM Plex Sans', system-ui, sans-serif", fontSize: 11, color: 'var(--text-3)' }}>
-                    No tracked files would change.
-                  </div>
-                )}
-              </div>
-            </CardContent>
-            <CardFooter style={{ padding: '10px 14px 12px', display: 'flex', gap: 8 }}>
-                <Button
-                  onClick={handleApplyRewind}
-                  disabled={applyingRewind}
-                  variant="outline"
-                  size="sm"
-                  style={{
-                    height: 28,
-                    padding: '0 12px',
-                    background: 'rgba(251,191,36,0.12)',
-                    border: '1px solid rgba(251,191,36,0.28)',
-                    borderRadius: 5,
-                    color: 'var(--yellow, #fbbf24)',
-                    fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-                    fontSize: 11,
-
-                    cursor: applyingRewind ? 'not-allowed' : 'pointer',
-                    opacity: applyingRewind ? 0.5 : 1,
-                  }}
-                >
-                  {applyingRewind ? 'Applying…' : 'Apply rewind'}
-                </Button>
-                <Button
-                  onClick={() => setRewindPreview(null)}
-                  variant="outline"
-                  size="sm"
-                  style={{
-                    height: 28,
-                    padding: '0 12px',
-                    background: 'var(--surface-2)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 5,
-                    color: 'var(--text-3)',
-                    fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-                    fontSize: 11,
-
-                    cursor: 'pointer',
-                  }}
-                >
-                  CANCEL
-                </Button>
-            </CardFooter>
-          </Card>
-        )}
-        {rollbackPreview && (
-          <Card
-            style={{
-              marginTop: 10,
-              borderRadius: 8,
-              border: '1px solid rgba(251,191,36,0.22)',
-              background: 'rgba(251,191,36,0.06)',
-            }}
-          >
-            <CardHeader style={{ padding: '12px 14px 0' }}>
-              <CardTitle style={{ fontFamily: "'IBM Plex Sans', system-ui, sans-serif", fontSize: 12, fontWeight: 600, color: 'var(--yellow, #fbbf24)', letterSpacing: '0.08em' }}>
-                Rollback Preview
-              </CardTitle>
-            </CardHeader>
-            <CardContent style={{ padding: '6px 14px 0' }}>
-              <div style={{ marginTop: 6, fontFamily: "'IBM Plex Sans', system-ui, sans-serif", fontSize: 11, color: 'var(--text-2)', lineHeight: 1.6 }}>
-                This removes the last {rollbackPreview.numTurns} turn{rollbackPreview.numTurns === 1 ? '' : 's'} from the Codex thread history. It does not revert files in the workspace.
-              </div>
-              <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {rollbackPreview.turnsRemoved.map((turn) => (
-                  <div
-                    key={turn.turnId}
-                    style={{
-                      fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-                      fontSize: 11,
-                      color: 'var(--text-2)',
-                      padding: '5px 8px',
-                      borderRadius: 5,
-                      background: 'var(--surface-2)',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    {turn.preview || turn.turnId}
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-            <CardFooter style={{ padding: '10px 14px 12px', display: 'flex', gap: 8 }}>
-                <Button
-                  onClick={handleApplyRollback}
-                  disabled={applyingRewind}
-                  variant="outline"
-                  size="sm"
-                  style={{
-                    height: 28,
-                    padding: '0 12px',
-                    background: 'rgba(251,191,36,0.12)',
-                    border: '1px solid rgba(251,191,36,0.28)',
-                    borderRadius: 5,
-                    color: 'var(--yellow, #fbbf24)',
-                    fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-                    fontSize: 11,
-
-                    cursor: applyingRewind ? 'not-allowed' : 'pointer',
-                    opacity: applyingRewind ? 0.5 : 1,
-                  }}
-                >
-                  {applyingRewind ? 'APPLYING…' : 'APPLY ROLLBACK'}
-                </Button>
-                <Button
-                  onClick={() => setRollbackPreview(null)}
-                  variant="outline"
-                  size="sm"
-                  style={{
-                    height: 28,
-                    padding: '0 12px',
-                    background: 'var(--surface-2)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 5,
-                    color: 'var(--text-3)',
-                    fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-                    fontSize: 11,
-
-                    cursor: 'pointer',
-                  }}
-                >
-                  CANCEL
-                </Button>
-            </CardFooter>
-          </Card>
-        )}
       </div>
   )
 }

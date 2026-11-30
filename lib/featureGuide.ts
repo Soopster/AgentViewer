@@ -39,6 +39,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
       '⋯ holds the token budget, Workflow and Codex roll back. One that is on also shows as a chip you can click off.',
       'To rewind files, use "Rewind files" on one of your messages, then Apply rewind in the preview.',
       'Keyboard hints show while the empty box has focus.',
+      'Click the context ring for context use by category, cost, tokens, lines changed, active time and plan limits.',
     ],
     notes: ['The status line follows your view’s strip settings; model and effort are in the toolbar instead.'],
   },

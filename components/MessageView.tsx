@@ -2404,6 +2404,7 @@ function MessageViewInner({
         awaitingPersistedTurn={awaitingPersistedTurn}
         composerStatusColor={composerStatusColor}
         sessionCostUsd={sessionCostUsd}
+        usageMessages={messages}
         stripSessionStats={stripSessionStats}
         composerRuntime={composerRuntime}
         composerStatusDetail={composerStatusDetail}
