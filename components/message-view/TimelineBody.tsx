@@ -506,12 +506,11 @@ export function TimelineBody(props: TimelineBodyProps) {
                   color: 'var(--cyan)',
                   fontFamily: "'IBM Plex Mono', monospace",
                   fontSize: 11,
-                  letterSpacing: '0.05em',
                   cursor: 'pointer',
                   boxShadow: '0 10px 30px var(--cyan-glow)',
                 }}
               >
-                FOLLOW LIVE
+                Follow live
               </Button>
             )}
           </div>

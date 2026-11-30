@@ -338,7 +338,7 @@ export function ComposerShell(props: ComposerShellProps) {
                     className="av-web-composer-banner-retry"
                   >
                     <RotateCcw data-icon="inline-start" />
-                    RETRY
+                    Retry
                   </Button>
                 ) : undefined}
               >
@@ -486,7 +486,7 @@ export function ComposerShell(props: ComposerShellProps) {
                     cursor: 'pointer',
                   }}
                 >
-                  CLEAR
+                  Clear
                 </Button>
               </div>
             )}

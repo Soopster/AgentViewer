@@ -280,7 +280,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
               onClick={handleEdit}
               title="Edit this prompt and resend — replaces from this point"
             >
-              EDIT
+              Edit
             </button>
           )}
           {canReuse && (
@@ -290,7 +290,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
               onClick={handleReuse}
               title="Load this prompt into the composer"
             >
-              REUSE
+              Reuse
             </button>
           )}
           {canQuote && (
@@ -330,9 +330,9 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
               onClick={handleCopyRaw}
               title="Copy the provider's original frame for this message"
             >
-              {rawState === 'copied' ? 'COPIED'
-                : rawState === 'missing' ? 'NO FRAME'
-                  : rawState === 'denied' ? 'DENIED'
+              {rawState === 'copied' ? 'Copied'
+                : rawState === 'missing' ? 'No frame'
+                  : rawState === 'denied' ? 'Denied'
                     : 'Raw'}
             </button>
           )}
