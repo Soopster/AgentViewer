@@ -4597,7 +4597,7 @@ function OpenTuiWorkspace() {
 
   const showToggleOutcome = useStableEvent((label: string, outcome: string | boolean) => {
     const state = typeof outcome === 'boolean' ? (outcome ? 'enabled' : 'disabled') : outcome
-    showNotice('info', `${label} ${state}`)
+    showNotice('info', `${label} ${state}`, undefined, `toggle:${label}`)
   })
 
   const presentationReturnFocus = useWorkspaceRef<{ key: string | null; pane: PaneFocus; composer: boolean } | null>('presentationReturnFocus', null)

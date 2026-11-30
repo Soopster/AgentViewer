@@ -11,7 +11,7 @@ import { webNotifications } from '../../../lib/plugins/notifications'
 import { useActivitySource } from '../../../lib/plugins/useActivityFeed'
 import { useExpandedActivity } from '../../../lib/plugins/useActivityFeed'
 import { dispatchPluginCommand } from '../../../lib/plugins/commandBus'
-import { shortenScratchPaths, summarizeActivities } from './summary'
+import { shortenScratchPaths, summarizeActivities } from '../summary'
 import './island.css'
 
 const STATUS: Record<ActivityStatus, string> = { 'needs-input': 'Needs input', running: 'Running', waiting: 'Waiting', error: 'Error', success: 'Done', info: 'Update' }

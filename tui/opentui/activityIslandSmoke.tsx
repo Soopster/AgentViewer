@@ -17,6 +17,7 @@ import { usePublishObservedTranscript } from '../../lib/plugins/observedTranscri
 import type { ThreadedMessage } from '../../lib/threading'
 
 let show: (value: boolean) => void
+let reservedRows = 0
 let resize: (width: number) => void
 let keys: TuiPluginKeyHandler | null = null
 const opened: PluginSessionRef[] = []
@@ -32,7 +33,7 @@ function Fixture() {
   const [expanded, setExpanded] = useState(false)
   const [width, setWidth] = useState(100)
   const [headerRows, setHeaderRows] = useState(0)
-  show = setExpanded; resize = setWidth
+  show = setExpanded; resize = setWidth; reservedRows = headerRows
   usePublishObservedTranscript('tui', target, messages, { messages: [] })
   return <box width={width} height={30} flexDirection="column">
     <box position="absolute" top={5}><text>READER CONTENT</text></box>
@@ -56,7 +57,7 @@ const waitFor = async (label: string, condition: () => boolean) => {
 }
 const press = async (name: string) => { await act(async () => { keys?.({ name, sequence: name, ctrl: false, shift: false }) }); await settle() }
 try {
-  await waitFor('background task computed in the real worker', () => screen().includes('Worker build'))
+  await waitFor('background task computed in the real worker', () => screen().includes('1 running'))
   const compact = () => setup.renderer.root.findDescendantById('activity-island-compact')
   assert.equal(compact()?.height, 1, 'compact activity uses a single terminal row')
   await waitFor('separate header rows', () => screen().split('\n')[1]?.includes('Omni navigation · 1 reserved') === true)
@@ -71,9 +72,15 @@ try {
   await act(async () => { await setup.mockMouse.click(compact()!.x + 2, compact()!.y) })
   await waitFor('expanded island', () => screen().includes('SHARED NOTIFICATION') && screen().includes('Activity'))
   assert(!compact(), 'the expanded panel takes over from the capsule')
-  assert(screen().includes('Omni navigation · 1 reserved'), 'opening the panel does not collapse the header')
+  assert.equal(reservedRows, 1, 'opening the panel does not collapse the header')
+  assert(screen().includes('Worker build'), 'the panel names what the capsule only counts')
   await act(async () => { tuiNotifications.service.show('error', 'Needs review', { target }) })
   await waitFor('error visible', () => screen().includes('Needs review'))
+  // A setting flipped back and forth leaves only where it ended up.
+  await act(async () => { toast.info('Rail disabled', { replaceKey: 'toggle:Rail' }); toast.info('Rail enabled', { replaceKey: 'toggle:Rail' }) })
+  assert.deepEqual(tuiNotifications.getSnapshot().map(item => item.title).filter(title => title.startsWith('Rail ')), ['Rail enabled'])
+  await act(async () => { for (const item of tuiNotifications.getSnapshot()) if (item.title === 'Rail enabled') tuiNotifications.service.dismiss(item.id) })
+  await waitFor('toggle notice gone', () => !tuiActivityFeed.getSnapshot().some(item => item.title === 'Rail enabled'))
   // Stable order: worker, notification, then the newly arrived error.
   await press('down'); await press('down'); await press('return')
   await waitFor('navigation closes overlay', () => !screen().includes('Activity'))

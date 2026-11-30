@@ -151,8 +151,8 @@ export function useFooterSegmentsGroup(ctx: UseFooterSegmentsGroupContext) {
   // Adapter over the toast store, kept as the single feedback entry point (also
   // handed to popovers via their `onNotice` prop). info/error tones map to the
   // matching toast kinds; the store handles stacking and per-toast auto-dismiss.
-  const showNotice = useCallback((tone: NoticeTone, text: string, durationMs?: number) => {
-    const options = durationMs != null ? { durationMs } : undefined
+  const showNotice = useCallback((tone: NoticeTone, text: string, durationMs?: number, replaceKey?: string) => {
+    const options = { ...(durationMs != null ? { durationMs } : {}), ...(replaceKey ? { replaceKey } : {}) }
     if (tone === 'error') toast.error(text, options)
     else toast.info(text, options)
   }, [])

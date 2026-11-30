@@ -8,7 +8,7 @@ import { tuiProof } from './proofService'
 import { tuiFocus } from './focusService'
 import { tuiSchedules } from './schedulesService'
 import { tuiNotifications } from '../../../lib/plugins/notifications'
-import React, { memo, useSyncExternalStore } from 'react'
+import React, { memo, useEffect, useSyncExternalStore } from 'react'
 import { usePluginWidgets } from '../../../lib/plugins/usePluginWidgets'
 import { useLocalPluginWidgets } from '../../../lib/plugins/useLocalPluginWidgets'
 import { fitText } from '../textLayout'
@@ -56,7 +56,10 @@ export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, wi
   const widgets = usePluginWidgets('tui', tuiPluginWidgets, slot)
   // Mods' widgets are content from their server module; the shell draws them.
   const local = useLocalPluginWidgets(slot !== 'top-bar', slot === 'top-bar' ? undefined : slot)
-  if (widgets.length === 0 && local.length === 0 && !onRowsChange) return null
+  // A box emptied to no height reports no size change, so the last row it took has to be given back here.
+  const empty = widgets.length === 0 && local.length === 0
+  useEffect(() => { if (empty) onRowsChange?.(0) }, [empty, onRowsChange])
+  if (empty && !onRowsChange) return null
   const slotWidth = Math.max(1, Math.min(width - 4, slot === 'top-center' ? 56 : CORNER_WIDGET_MAX_WIDTH))
   const localCards = local.map(entry => {
     const tone = entry.tone === 'error' ? theme.red : entry.tone === 'warning' ? theme.amber : entry.tone === 'success' ? theme.green : theme.cyan

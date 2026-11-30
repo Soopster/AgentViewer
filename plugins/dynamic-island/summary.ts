@@ -1,6 +1,6 @@
-// What the header pill says: the most urgent state and how many are in it, with
+// What the collapsed island says, in both renderers: the most urgent state and how many are in it, with
 // the full count for its label and tooltip.
-import type { ActivityStatus } from '../../../lib/plugins/activityFeed'
+import type { ActivityStatus } from '../../lib/plugins/activityFeed'
 
 const BY_URGENCY: ReadonlyArray<[ActivityStatus, (count: number) => string]> = [
   ['needs-input', count => `${count} ${count === 1 ? 'needs' : 'need'} input`],

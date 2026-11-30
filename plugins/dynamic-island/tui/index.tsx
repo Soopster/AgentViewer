@@ -6,6 +6,7 @@ import { tuiActivityFeed as feed } from '../../../lib/plugins/activityFeed'
 import { useObservedTranscripts } from '../../../lib/plugins/observedTranscripts'
 import type { ActivityInput, ActivityStatus } from '../../../lib/plugins/activityFeed'
 import { useActivityActions } from '../useActivityActions'
+import { shortenScratchPaths, summarizeActivities } from '../summary'
 import { tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
 import { getLoadingProviders, getServerLoadingProviders, providerLoadingLabel, subscribeLoadingProviders } from '../../../lib/providerLoading'
 import { useRef } from 'react'
@@ -18,7 +19,15 @@ import { toBmpSafe } from '../../../tui/opentui/shell/sdk'
 const statusLabels: Record<ActivityStatus, string> = {
   'needs-input': 'Needs input', error: 'Error', running: 'Running', waiting: 'Waiting', success: 'Done', info: 'Update',
 }
-const statusColors = { 'needs-input': 'amber', error: 'red', running: 'cyan', waiting: 'amber', success: 'green', info: 'muted' } as const
+/** The island is black in every theme, as the Mac's is, so its colours are its own. */
+const ISLAND = { bg: '#000000', raised: '#1c1c1e', chip: '#2c2c2e', text: '#ffffff', dim: '#9a9aa0', bars: '#ff9f0a' } as const
+const statusColors: Record<ActivityStatus, string> = {
+  'needs-input': '#ffb340', error: '#ff5f57', running: '#0a84ff', waiting: '#ffb340', success: '#32d74b', info: '#8e8e93',
+}
+/** Distinct per state, so the tile reads without its colour. */
+const tileGlyphs: Record<ActivityStatus, string> = { 'needs-input': '?', error: '!', running: '▶', waiting: '…', success: '✓', info: 'i' }
+const BAR_FRAMES = ['▂▅▃▆', '▅▂▆▃', '▃▆▂▅', '▆▃▅▂'] as const
+const BAR_FRAME_MS = 400
 const expandedListeners = new Set<() => void>()
 let expandedCount = 0
 const isExpanded = () => expandedCount > 0
@@ -73,31 +82,41 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
   useEffect(() => { latest.current = transcripts; request.current?.() }, [transcripts])
   const providers = useSyncExternalStore(subscribeLoadingProviders, getLoadingProviders, getServerLoadingProviders)
   useActivitySource(feed, 'provider-startup', providers.map(provider => ({ id: `provider:${provider}`, source: 'provider-startup', title: providerLoadingLabel(provider), status: 'running' })))
-  const first = items[0]
-  if (!first) return null
-  // Keep the reserved header row while the detail panel is open.
+  const summary = summarizeActivities(items)
+  if (!summary) return null
+  // Keep the reserved header row while the panel, which hangs over it, is open.
   if (expanded) return <box height={1} flexShrink={0} />
-  const fill = hovered ? theme.surface3 : theme.surface2
-  const accent = hovered ? theme.cyan : theme[statusColors[first.status]]
-  const capColor = icons.nerd ? fill : theme.border2
-  const count = items.length > 1 ? `+${items.length - 1}` : ''
-  const suffix = width >= 26 ? ` · ${statusLabels[first.status]}${count ? ` ${count}` : ''}` : width >= 12 && count ? ` ${count}` : ''
-  const title = toBmpSafe(first.title.replace(/\s+/g, ' ').trim()) || 'Activity'
+  const fill = hovered ? ISLAND.raised : ISLAND.bg
+  const colour = statusColors[summary.status]
+  const roomy = width >= 26
+  const label = roomy ? summary.label : width >= 8 ? String(summary.count) : ''
+  const pad = roomy ? (hovered ? '   ' : '  ') : ' '
+  // Quadrant blocks round off the bottom corners of a notch hanging from the top edge.
   return <box id="activity-island-compact" height={1} maxWidth={width} flexShrink={0} flexDirection="row" overflow="hidden"
     onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)}
     onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); setHovered(false); runCommand?.('activity-island') } }}>
-    {width >= 8 ? <text fg={capColor} selectable={false}>{icons.icon('bubble-start', '[')}</text> : null}
+    {width >= 8 ? <text fg={fill} flexShrink={0} selectable={false}>{icons.g('▜')}</text> : null}
     <box height={1} minWidth={0} flexShrink={1} flexDirection="row" backgroundColor={fill}>
-      <text fg={accent} flexShrink={0} wrapMode="none" selectable={false}>{width >= 8 ? ` ${icons.g('●')} ` : icons.g('●')}</text>
-      <text fg={theme.text} flexShrink={1} minWidth={0} wrapMode="none" truncate selectable={false}>{title}</text>
-      {suffix ? <text fg={accent} flexShrink={0} wrapMode="none" selectable={false}>{suffix}</text> : null}
-      {width >= 8 ? <text flexShrink={0} selectable={false}>{' '}</text> : null}
+      <text fg={summary.status === 'running' ? ISLAND.bars : colour} flexShrink={0} wrapMode="none" selectable={false}>{summary.status === 'running' ? `${width >= 8 ? pad : ''}${BAR_FRAMES[0]}` : `${width >= 8 ? pad : ''}${icons.g('●')}`}</text>
+      {label ? <text fg={summary.status === 'needs-input' || summary.status === 'error' ? colour : ISLAND.text} flexShrink={1} minWidth={0} wrapMode="none" truncate selectable={false}><b>{` ${label}`}</b></text> : null}
+      {width >= 8 ? <text flexShrink={0} selectable={false}>{pad}</text> : null}
     </box>
-    {width >= 8 ? <text fg={capColor} selectable={false}>{icons.icon('bubble-end', ']')}</text> : null}
+    {width >= 8 ? <text fg={fill} flexShrink={0} selectable={false}>{icons.g('▛')}</text> : null}
   </box>
 }
 
-function IslandSurface({ services, theme, width, height, registerKeys, close }: TuiPluginViewProps) {
+/** The running rows' bars move only while the panel is open, so an idle app never redraws for them. */
+function useBarFrame(moving: boolean): string {
+  const [frame, setFrame] = useState(0)
+  useEffect(() => {
+    if (!moving) return undefined
+    const timer = setInterval(() => setFrame(value => (value + 1) % BAR_FRAMES.length), BAR_FRAME_MS)
+    return () => clearInterval(timer)
+  }, [moving])
+  return BAR_FRAMES[frame]!
+}
+
+function IslandSurface({ services, width, height, registerKeys, close }: TuiPluginViewProps) {
   const items = useExpandedActivity(feed)
   useLayoutEffect(claimExpanded, [])
   useEffect(() => tuiNotifications.hold(), [])
@@ -105,8 +124,9 @@ function IslandSurface({ services, theme, width, height, registerKeys, close }: 
   const actions = useActivityActions({ feed, notifications: tuiNotifications, control: services['activity-control'], navigation: services['session-navigation'], close })
   const { status } = actions
   const selected = Math.min(cursor, Math.max(0, items.length - 1))
-  const popWidth = Math.max(1, Math.min(width - 2, 84))
+  const popWidth = Math.max(1, Math.min(width - 2, 72))
   const inner = Math.max(0, popWidth - 2)
+  const bars = useBarFrame(items.some(item => item.status === 'running'))
   const move = (index: number) => { setCursor(Math.max(0, Math.min(items.length - 1, index))); actions.disarm() }
   useEffect(() => {
     registerKeys(key => {
@@ -139,36 +159,64 @@ function IslandSurface({ services, theme, width, height, registerKeys, close }: 
     if (used + size > inner - 3) { lines.push([]); used = 0 }
     lines[lines.length - 1]!.push(button); used += size
   }
-  // Two lines a row, plus the selected row's buttons, inside a frame and a footer.
-  const top = height > 5 ? 1 : 0
-  const rows = Math.max(1, Math.floor((height - top - 3 - lines.length) / 2))
-  const start = Math.max(0, selected - rows + 1)
-  const visible = items.slice(start, start + rows)
-  return <box id="activity-island-expanded" position="absolute" top={top} left={Math.max(0, Math.floor((width - popWidth) / 2))}
-    width={popWidth} height={Math.min(height - top, Math.max(5, visible.length * 2 + lines.length + 3))} zIndex={MODAL_CONTENT_Z_INDEX}
-    border borderStyle="rounded" borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={` Activity · ${items.length} `}>
-    {items.length === 0 ? <text fg={theme.dim}> All quiet.</text> : null}
-    {visible.map((item, index) => {
-      const active = start + index === selected
-      const label = statusLabels[item.status]
-      const detail = item.detail?.replace(/\s+/g, ' ').trim()
-      const description = detail?.toLowerCase().replace(/-/g, ' ') === label.toLowerCase() ? '' : detail
-      return <box key={item.id} height={2 + (active ? lines.length : 0)} flexShrink={0} flexDirection="column" backgroundColor={active ? theme.surface2 : theme.surface}
-        onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); if (active) actions.open(item); else move(start + index) } }}>
-        <text fg={theme.text} wrapMode="none" truncate selectable={false}><span fg={theme[statusColors[item.status]]}>{active ? ' › ' : ' ● '}</span>{toBmpSafe(item.title.replace(/\s+/g, ' '))}</text>
-        <text fg={theme.dim} wrapMode="none" truncate selectable={false}>
-          <span fg={theme[statusColors[item.status]]}>{`   ${label}${item.progress !== undefined ? ` ${Math.round(item.progress * 100)}%` : ''}`}</span>
-          {description ? toBmpSafe(` · ${description}`) : ''}
-        </text>
-        {active ? lines.map((line, row) => <box key={row} height={1} flexShrink={0} flexDirection="row" paddingLeft={3}>
-          {line.map(button => <box key={button.id} id={`activity-action-${button.id}`} flexShrink={0} flexDirection="row" marginRight={1} backgroundColor={theme.surface}
-            onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); button.press() } }}>
-            <text fg={button.tone === 'danger' ? theme.red : button.tone === 'primary' ? theme.cyan : theme.text} wrapMode="none" selectable={false}>{` ${button.label.length > inner - 6 ? fitText(button.label, Math.max(1, inner - 6)) : button.label} `}</text>
-          </box>)}
-        </box>) : null}
+  // A row has a second line only when it has more to say than its title and tile do.
+  const rowsOf = items.map(item => {
+    const label = statusLabels[item.status]
+    const raw = item.detail?.replace(/\s+/g, ' ').trim() ?? ''
+    const title = item.title.replace(/\s+/g, ' ').trim()
+    const description = raw === title || raw.toLowerCase().replace(/-/g, ' ') === label.toLowerCase() ? '' : shortenScratchPaths(raw)
+    const progress = item.progress !== undefined ? `${Math.round(item.progress * 100)}%` : ''
+    const second = description || progress
+      ? [item.status === 'info' ? '' : label, progress, description].filter(Boolean).join(' · ') : ''
+    return { item, title: shortenScratchPaths(title), second }
+  })
+  // Title row, footer and the rounded bottom edge surround the rows.
+  const room = Math.max(1, height - 3 - lines.length)
+  const rowHeight = (index: number) => rowsOf[index]!.second ? 2 : 1
+  let start = selected
+  let taken = rowsOf.length ? rowHeight(selected) : 0
+  while (start > 0 && taken + rowHeight(start - 1) <= room) taken += rowHeight(--start)
+  let end = selected + 1
+  while (end < rowsOf.length && taken + rowHeight(end) <= room) taken += rowHeight(end++)
+  const visible = rowsOf.slice(start, end)
+  const bodyHeight = visible.length ? taken + lines.length : 1
+  const panelHeight = Math.min(height - 1, bodyHeight + 2)
+  const left = Math.max(0, Math.floor((width - popWidth) / 2))
+  return <box id="activity-island-expanded" position="absolute" top={0} left={left} width={popWidth} height={panelHeight + 1}
+    zIndex={MODAL_CONTENT_Z_INDEX} flexDirection="column">
+    <box height={panelHeight} flexShrink={0} backgroundColor={ISLAND.bg} flexDirection="column" overflow="hidden" paddingX={1}>
+      <box height={1} flexShrink={0} flexDirection="row" justifyContent="space-between">
+        <text fg={ISLAND.text} wrapMode="none" selectable={false}><b>{` Activity · ${items.length}`}</b></text>
+        <box id="activity-island-close" flexShrink={0} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); close() } }}>
+          <text fg={ISLAND.dim} selectable={false}>{'× '}</text>
+        </box>
       </box>
-    })}
-    <text fg={status ? (status.failed ? theme.red : theme.green) : theme.dim} wrapMode="none" selectable={false}>{fitText(status ? ` ${status.text}` : actions.armed ? ' Press again to confirm · Esc cancels' : ' ↑↓ select · Esc close', inner)}</text>
+      {items.length === 0 ? <text fg={ISLAND.dim}> All quiet.</text> : null}
+      {visible.map(({ item, title, second }, index) => {
+        const active = start + index === selected
+        const running = item.status === 'running'
+        const background = active ? ISLAND.raised : ISLAND.bg
+        return <box key={item.id} height={(second ? 2 : 1) + (active ? lines.length : 0)} flexShrink={0} flexDirection="column" backgroundColor={background}
+          onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); if (active) actions.open(item); else move(start + index) } }}>
+          <box height={1} flexShrink={0} flexDirection="row">
+            <text fg={active ? ISLAND.text : background} flexShrink={0} selectable={false}>{active ? '›' : ' '}</text>
+            <text bg={statusColors[item.status]} fg={ISLAND.bg} flexShrink={0} wrapMode="none" selectable={false}><b>{` ${toBmpSafe(tileGlyphs[item.status])} `}</b></text>
+            <text fg={ISLAND.text} flexGrow={1} flexShrink={1} minWidth={0} wrapMode="none" truncate selectable={false}>{` ${toBmpSafe(title)}`}</text>
+            {running ? <text fg={ISLAND.bars} flexShrink={0} wrapMode="none" selectable={false}>{` ${bars} `}</text> : null}
+          </box>
+          {second ? <text fg={ISLAND.dim} wrapMode="none" truncate selectable={false}>{`     ${toBmpSafe(second)}`}</text> : null}
+          {active ? lines.map((line, row) => <box key={row} height={1} flexShrink={0} flexDirection="row" paddingLeft={5}>
+            {line.map(button => <box key={button.id} id={`activity-action-${button.id}`} flexShrink={0} flexDirection="row" marginRight={1}
+              backgroundColor={button.tone === 'primary' ? ISLAND.text : ISLAND.chip}
+              onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); button.press() } }}>
+              <text fg={button.tone === 'danger' ? statusColors.error : button.tone === 'primary' ? ISLAND.bg : ISLAND.text} wrapMode="none" selectable={false}>{` ${button.label.length > inner - 8 ? fitText(button.label, Math.max(1, inner - 8)) : button.label} `}</text>
+            </box>)}
+          </box>) : null}
+        </box>
+      })}
+      <text fg={status ? (status.failed ? statusColors.error : statusColors.success) : ISLAND.dim} wrapMode="none" selectable={false}>{fitText(status ? ` ${status.text}` : actions.armed ? ' Press again to confirm · Esc cancels' : ' ↑↓ select · Esc close', Math.max(0, inner - 2))}</text>
+    </box>
+    <text fg={ISLAND.bg} height={1} flexShrink={0} wrapMode="none" selectable={false}>{`▝${'▀'.repeat(Math.max(0, popWidth - 2))}▘`}</text>
   </box>
 }
 

@@ -31,6 +31,14 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'tui-dynamic-island', title: 'The terminal’s activity island looks like the Mac’s', added: '2026-11-30', area: 'Workspace', plugin: 'dynamic-island',
+    summary: 'The island at the top of the terminal is a black notch with a short count, such as 1 needs input or 3 running. Open, the list hangs straight from it, with a tile for each state.',
+    tui: ['Click the notch, or palette (⌃P) → "Toggle activity island". ↑↓ picks a row, the row’s keys act on it, Esc closes.'],
+    web: [],
+    notes: ['A setting switched on and off now leaves one notice, saying where it ended up.'],
+    command: 'activity-island',
+  },
+  {
     id: 'web-one-header', title: 'One header on the Web, and filters when you need them', added: '2026-11-30', area: 'Workspace',
     summary: 'The Omni bar and the session toolbar are now one header. The transcript search and filters open from the end of the tab row, so more of the window is conversation.',
     tui: [],

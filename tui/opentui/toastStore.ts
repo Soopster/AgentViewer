@@ -4,7 +4,7 @@ import type { AppActivity } from '../../lib/plugins/activityFeed'
 import { toBmpSafe } from './bmp'
 export type ToastKind = 'default' | 'success' | 'error' | 'info' | 'warning'
 export interface Toast { id: number; kind: ToastKind; message: string }
-export interface ToastOptions { durationMs?: number }
+export interface ToastOptions { durationMs?: number; replaceKey?: string }
 let previous: readonly AppActivity[] | undefined
 let current: Toast[] = []
 export function getToasts(): Toast[] {
