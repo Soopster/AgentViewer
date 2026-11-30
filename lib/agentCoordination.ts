@@ -25,6 +25,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { EventEmitter } from 'node:events'
 import { link, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { jaccardSimilarity, queryOverlapScore, searchTokens } from './textSimilarity'
 import { hostname } from 'node:os'
 import {
   AGENT_PROTOCOL_VERSION,
@@ -1136,32 +1137,6 @@ function rowToAgent(row: Row): ProtocolAgent {
 
 function isRespondToMode(value: unknown): value is ProtocolAgentRespondToMode {
   return value === 'owner-only' || value === 'allowlist' || value === 'anyone' || value === 'nobody'
-}
-
-const SEARCH_STOPWORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'is', 'are', 'was', 'were',
-  'be', 'with', 'this', 'that', 'it', 'as', 'at', 'by', 'from', 'not', 'but', 'has', 'have',
-])
-
-function searchTokens(text: string): string[] {
-  return (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((token) => token.length > 1 && !SEARCH_STOPWORDS.has(token))
-}
-
-/** Symmetric 0..1 overlap between two token sets — used for near-duplicate task detection. */
-function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
-  if (!a.size || !b.size) return 0
-  let intersection = 0
-  for (const token of a) if (b.has(token)) intersection += 1
-  const union = a.size + b.size - intersection
-  return union === 0 ? 0 : intersection / union
-}
-
-/** Asymmetric relevance score for a search query against a longer document — used by coord_query_context. */
-function queryOverlapScore(queryTokens: Set<string>, docTokens: Set<string>): number {
-  if (!queryTokens.size || !docTokens.size) return 0
-  let hits = 0
-  for (const token of queryTokens) if (docTokens.has(token)) hits += 1
-  return hits === 0 ? 0 : hits / Math.sqrt(docTokens.size)
 }
 
 const SIMILAR_TASK_THRESHOLD = 0.3

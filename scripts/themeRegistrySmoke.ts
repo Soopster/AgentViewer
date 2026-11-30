@@ -84,7 +84,7 @@ assert.equal(THEMES.filter(id => id !== 'dark' && id !== 'light').length, 0, 'no
 installPluginThemes()
 syncTuiPluginThemes()
 assert.ok(isKnownTheme('nord') && isKnownTheme('metalterm') && isKnownTheme('stripe') && isKnownTheme('imessage'))
-assert.equal(THEMES.length, 113)
+assert.equal(THEMES.length, 114) // 113 moved into packs, plus VS Code Dark (decf8c2f)
 assert.ok(bundledWebThemes().find(theme => theme.id === 'imessage')?.rules?.includes('.msg'), 'bundled themes keep their extra rules')
 assert.throws(() => registerTheme({ id: 'rules-theme', label: 'x', category: 'dark', icon: '', css: '--a: 1;', rules: 'body { x: y }' }), /only a bundled plugin/)
 assert.equal(getThemePalette('nord').bg, getThemePalette('nord').bg)

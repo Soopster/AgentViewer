@@ -50,7 +50,7 @@ await settle(700)
 const taskFrame = setup.renderer.root.findDescendantById('task-side-panel-frame') as unknown as FrameGeometry | null
 const taskComposerFrame = setup.renderer.root.findDescendantById('composer-dock') as unknown as FrameGeometry | null
 const taskPanel = captureCharFrame()
-if (!taskFrame || !taskComposerFrame || !(taskPanel.includes('No tasks yet') || taskPanel.includes('tasks · agents')) || !taskPanel.includes('= expand') || taskFrame.height < 30
+if (!taskFrame || !taskComposerFrame || !(taskPanel.includes('No tasks yet') || /tasks( ·)? +agents/.test(taskPanel)) || !taskPanel.includes('= expand') || taskFrame.height < 30
   || taskFrame.x < taskComposerFrame.x + taskComposerFrame.width
   || taskFrame.y + taskFrame.height !== taskComposerFrame.y + taskComposerFrame.height) {
   throw new Error(`Task panel does not sit beside the full-height composer or lost its centered empty state and shortcuts (panel=${taskFrame ? `${taskFrame.x},${taskFrame.y},${taskFrame.width},${taskFrame.height}` : 'missing'}; composer=${taskComposerFrame ? `${taskComposerFrame.x},${taskComposerFrame.y},${taskComposerFrame.width},${taskComposerFrame.height}` : 'missing'}):\n${taskPanel}`)
@@ -96,7 +96,7 @@ await settle(900)
 const launcher = captureCharFrame()
 for (const label of ['Open a surface', 'Browser', 'Terminal', 'Files', 'Diff', 'Pull request', 'Agents']) {
   if (!launcher.includes(label)) {
-    throw new Error(`Surface launcher is missing "${label}"`)
+    throw new Error(`Surface launcher is missing "${label}":\n${launcher}`)
   }
 }
 if (!launcher.includes('esc leaves')) {
@@ -151,27 +151,20 @@ if (railFrame && railFrame.y + railFrame.height !== surfaceFrame.y + surfaceFram
 }
 
 // = expands the panel to everything the reader's minimum leaves, and back.
-const panelWidthOf = (frame: string) => Math.max(
-  ...frame.split('\n').map((line) => {
-    const index = line.indexOf('─ Panel')
-    return index === -1 ? 0 : line.length - index
-  }),
-)
-const restoredWidth = panelWidthOf(launcher)
+// Measured on the frame, not read from its title: a toast can be drawn over the title border.
+const panelWidth = () => (setup.renderer.root.findDescendantById('surface-panel') as unknown as { width: number } | null)?.width ?? 0
+const restoredWidth = panelWidth()
 act(() => { setup.mockInput.pressKey('=') })
 await settle(700)
-const expandedFrame = captureCharFrame()
-if (!expandedFrame.includes('Panel · expanded')) throw new Error('= did not expand the panel')
-if (panelWidthOf(expandedFrame) <= restoredWidth) {
-  throw new Error('Expanded panel is no wider than the restored one')
-}
+if (panelWidth() <= restoredWidth) throw new Error(`= did not expand the panel (${restoredWidth} → ${panelWidth()} columns)`)
 act(() => { setup.mockInput.pressKey('=') })
 await settle(700)
-if (captureCharFrame().includes('Panel · expanded')) throw new Error('= did not restore the panel width')
+if (panelWidth() !== restoredWidth) throw new Error(`= did not restore the panel width (${panelWidth()}, was ${restoredWidth})`)
 
 // The launcher rows are clickable, not only keyable: a click opens the surface
 // and takes panel focus, the same way clicking a split pane focuses it.
-const filesCard = locate(launcher, '▤ Files')
+// The launcher's row (its shortcut letter first): the Omni bar has a "▤ Files" button of its own on row 0.
+const filesCard = locate(launcher, 'F ▤ Files')
 await act(async () => { await setup.mockMouse.click(filesCard.x, filesCard.y) })
 await settle(2000)
 const clickedFiles = captureCharFrame()
@@ -188,7 +181,8 @@ act(() => { setup.mockInput.pressKey('D') })
 await settle(2500)
 const diff = captureCharFrame()
 if (diff.includes('Open a surface')) throw new Error('Launcher still showing after picking Diff')
-if (!/Git|Status|Branches|Local Changes|\[Repo\]/.test(diff)) throw new Error(`Diff surface did not mount:\n${diff}`)
+// By id: the Git browser's text changes with its layout (it now opens on the file tree).
+if (!setup.renderer.root.findDescendantById('git-browser') && !setup.renderer.root.findDescendantById('git-browser-frame')) throw new Error(`Diff surface did not mount:\n${diff}`)
 if (process.env.DUMP_FRAME === '1') {
   const lines = diff.split('\n')
   console.log(lines.map((line, index) => `${String(index).padStart(3)}|${line.slice(90)}`).slice(-14).join('\n'))

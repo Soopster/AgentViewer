@@ -34,6 +34,7 @@ assert.equal(isAltKey(rawAltM, 'm'), true, 'raw Alt must work when OpenTUI repor
 
 assert.equal(portableCommandChord('A'), 'a')
 assert.equal(portableCommandChord('g'), 'g')
-assert.equal(portableCommandChord('x'), null)
+// Not a letter, so no chord can ever claim it (x became ⌃K x, mod views).
+assert.equal(portableCommandChord('§'), null)
 
 console.log('OpenTUI cross-platform shortcut parsing smoke passed')

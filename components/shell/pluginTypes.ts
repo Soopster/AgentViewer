@@ -21,6 +21,7 @@ export type WebPluginServices = {
   handoff?: import('../../lib/plugins/handoff').PluginHandoffService
   'instructions-manager'?: import('../../lib/plugins/instructionsManager').InstructionsManagerService
   'project-memory'?: import('../../lib/plugins/projectMemory').ProjectMemoryService
+  corrections?: import('../../lib/corrections/types').CorrectionsService
   'skills-manager'?: import('../../lib/plugins/skillsManager').SkillsManagerService
   'adaptive-ui'?: import('../../lib/plugins/adaptiveUi').AdaptiveUiService
   'plan-review'?: import('../../lib/plugins/planReview').PlanReviewService

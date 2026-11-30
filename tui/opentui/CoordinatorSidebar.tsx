@@ -174,16 +174,13 @@ export const CoordinatorSidebar = memo(function CoordinatorSidebar(props: Coordi
     if (state.selectedKey) scroll.current?.scrollChildIntoView(`sidebar:${state.selectedKey}`)
   }, [state.selectedKey])
 
-  const status = <CoordinatorStatus theme={props.theme} shown={state.agentEntries.length} counts={state.stateCounts} />
   if (state.entries.length === 0) {
     const empty = state.query.trim() ? 'No runs or agents match the search'
       : state.filter === 'all' ? 'No coordinator runs — ⌃K n to start one'
       : `No ${COORDINATOR_FILTER_LABELS[state.filter].toLowerCase()} agents — f for the next filter`
-    return <>{status}<text fg={sidebarQuietColor(props.theme)}>{fitText(empty, props.innerWidth)}</text></>
+    return <text fg={sidebarQuietColor(props.theme)}>{fitText(empty, props.innerWidth)}</text>
   }
   return (
-    <>
-    {status}
     <scrollbox
       id="coordinator-sidebar-rows"
       ref={scroll}
@@ -207,7 +204,6 @@ export const CoordinatorSidebar = memo(function CoordinatorSidebar(props: Coordi
         />
       ))}
     </scrollbox>
-    </>
   )
 })
 
@@ -260,12 +256,21 @@ function CoordinatorStatus({ theme, shown, counts }: { theme: TuiThemePalette; s
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
   const quiet = sidebarQuietColor(theme)
   const count = `${shown === total ? total : `${shown} of ${total}`} agent${total === 1 ? '' : 's'}`
-  return <box id="coordinator-status" position="absolute" bottom={-1} right={0} height={1} flexDirection="row" backgroundColor={theme.surface}>
+  return <box id="coordinator-status" position="absolute" bottom={-1} right={1} height={1} flexDirection="row" backgroundColor={theme.surface}>
     <text fg={quiet} wrapMode="none" selectable={false}>{` ${count} `}</text>
     {counts.blocked ? <text fg={theme.amber} wrapMode="none" selectable={false}>{`· !${counts.blocked} `}</text> : null}
     {counts.done ? <text fg={quiet} wrapMode="none" selectable={false}>{`· ✓${counts.done} `}</text> : null}
   </box>
 }
+
+/**
+ * The count drawn on the rail's frame, beside the sessions rail's own: the list it describes is
+ * clipped (sidebar-list), and a box placed on the border from inside it is clipped away with it.
+ */
+export const CoordinatorRailStatus = memo(function CoordinatorRailStatus({ theme }: { theme: TuiThemePalette }) {
+  const state = useSyncExternalStore(subscribeCoordinator, getCoordinatorState, getCoordinatorState)
+  return <CoordinatorStatus theme={theme} shown={state.agentEntries.length} counts={state.stateCounts} />
+})
 
 /** The rail's box title: what the list is, in the sessions rail's form. Filter state is the chip under the
  *  search, and the agent counts are in the bottom border. */

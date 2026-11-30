@@ -8,6 +8,8 @@ import { queryPersistedSessions } from './session-index/search'
 import { emptyStats, queryIndexStats } from './session-index/stats'
 import { queryFileEditsForFile, queryFileEditsForSession } from './session-index/provenance'
 import { queryPersistedActivity } from './session-index/activity'
+import { queryPromptExchanges, type IndexedPromptExchange } from './session-index/corrections'
+export type { IndexedPromptExchange } from './session-index/corrections'
 import { queryFileEditsForSessions, queryLineCostSignature, querySessionCwds, queryUsageRowsForSessions, type IndexedSessionCwd, type UsageRow } from './session-index/lineCost'
 import type { IndexReader, PersistedActivity } from './session-index/types'
 export type { PersistedActivityPrompt, PersistedActivityEdit, PersistedActivity } from './session-index/types'
@@ -775,6 +777,12 @@ export async function readLineCostSignature(): Promise<string> {
 export async function readPersistedActivity(fromMs: number, toMs: number): Promise<PersistedActivity> {
   if (persistenceDisabled()) return { sessions: [], prompts: [], edits: [] }
   return queryPersistedActivity(createIndexReader(await getDatabase()), fromMs, toMs)
+}
+
+/** Typed prompts indexed after row `afterRowId`, each with the reply it answered (Correction Memory). */
+export async function readPromptExchanges(afterRowId: number, limit = 2000): Promise<IndexedPromptExchange[]> {
+  if (persistenceDisabled()) return []
+  return queryPromptExchanges(createIndexReader(await getDatabase()), afterRowId, limit)
 }
 
 function createIndexReader(db: SqliteDatabase): IndexReader {

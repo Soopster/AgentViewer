@@ -77,8 +77,12 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
         const splitLayout = contentWidth >= 96 && bodyHeight >= 23
         const runtimePaneWidth = splitLayout ? Math.max(52, Math.floor(contentWidth * 0.58)) : contentWidth
         const sidePaneWidth = splitLayout ? Math.max(contentWidth - runtimePaneWidth - 1, 34) : contentWidth
+        // The runtime pane is a fixed list of controls (title, workflow, team, execution:
+        // RUNTIME_ROWS rows); the brief's textarea is what can give. Sized the other way
+        // round, the last controls (judgment review) fell off the bottom.
+        const RUNTIME_ROWS = 18
         const briefHeight = splitLayout
-          ? Math.max(14, Math.floor(bodyHeight * 0.48))
+          ? Math.max(compact ? 9 : 11, Math.min(Math.floor(bodyHeight * 0.48), bodyHeight - RUNTIME_ROWS))
           : Math.max(compact ? 5 : 7, bodyHeight - 12 - (compact ? 4 : 5))
         const lowerHeight = Math.max(bodyHeight - briefHeight, 12)
         const runtimeHeight = splitLayout ? lowerHeight : 17

@@ -7,6 +7,7 @@ import { TuiIconSetContext, useTuiPopupIconSet } from '../iconContext'
 // containing its failures. A view that throws, or a module that fails to load,
 // leaves a local Retry/Close view; the transcript and composer keep working.
 import { tuiProjectMemory } from './projectMemoryService'
+import { tuiCorrections } from './correctionsService'
 import { tuiSkillsManager } from './skillsManagerService'
 import { tuiAdaptiveUi } from './adaptiveUiService'
 import { tuiPlanReview } from './planReviewService'
@@ -177,7 +178,7 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
     const offered = Object.entries(provided ?? {}).filter(([id, value]) => value && wants(id as PluginServiceId))
     return resolvePluginServices<TuiPluginServices>(surface, {
       notifications,
-      'instructions-manager': tuiInstructionsManager, 'project-memory': tuiProjectMemory, 'skills-manager': tuiSkillsManager, 'adaptive-ui': tuiAdaptiveUi, 'plan-review': tuiPlanReview, proof: tuiProof, 'second-opinion': tuiSecondOpinion, 'focus-mode': tuiFocus, 'open-in-ide': tuiIde,
+      'instructions-manager': tuiInstructionsManager, 'project-memory': tuiProjectMemory, corrections: tuiCorrections, 'skills-manager': tuiSkillsManager, 'adaptive-ui': tuiAdaptiveUi, 'plan-review': tuiPlanReview, proof: tuiProof, 'second-opinion': tuiSecondOpinion, 'focus-mode': tuiFocus, 'open-in-ide': tuiIde,
       ...Object.fromEntries(offered),
       ...(wantsTranscript ? { 'session-transcript': { detail: transcript, status: transcriptStatus } } : {}),
       ...(wants('repository') ? { repository: { cwd: repositoryCwd, sessionId: repositorySessionId, ...(repositoryLabel ? { label: repositoryLabel } : {}) } } : {}),

@@ -159,7 +159,11 @@ mock.module(fileURLToPath(new URL('../../plugins/analytics/tui/index.tsx', impor
     React.useEffect(() => { registerKeys((key) => { if (key.name === 'escape') close() }) }, [registerKeys, close])
     if (failing) throw new Error('fixture render failure')
     const overlay = placement === 'overlay'
-    return <text id="fixture-analytics" fg={theme.text} {...(overlay ? { position: 'absolute' as const, top: 14, left: 40, zIndex: 50 } : {})}>FIXTURE ANALYTICS visits={visits}</text>
+    // Framed like a real popover: the host's ⧉ window button sits on an overlay's top border, and
+    // on a bare line of text it covered the text it is next to.
+    return overlay
+      ? <box id="fixture-analytics" position="absolute" top={14} left={40} zIndex={50} width={44} height={3} border borderStyle="single" borderColor={theme.border}><text fg={theme.text}>FIXTURE ANALYTICS visits={visits}</text></box>
+      : <text id="fixture-analytics" fg={theme.text}>FIXTURE ANALYTICS visits={visits}</text>
   }
   return { module: { apiVersion: 1, pluginId: 'analytics', views: { analytics: FixtureAnalytics } } }
 })

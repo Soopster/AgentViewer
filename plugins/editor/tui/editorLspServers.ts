@@ -22,12 +22,15 @@ function typescriptLspCommand(root?: string): EditorLspServerSpec[] {
   const native = (command: string): EditorLspServerSpec => ({ command, args: ['--lsp', '--stdio'], name: 'TypeScript 7' })
   if (packagedCommand) return [native(packagedCommand)]
   const specs: EditorLspServerSpec[] = []
-  // The native server is resolved from this module, then from the workspace: a
+  // The native server is resolved from the workspace first (a project's pinned
+  // TypeScript is the one that reads it correctly), then from this module: a
   // bundled host (the web server under Next) resolves this module's URL inside
   // its build output, where no node_modules is, and would otherwise fall back to
-  // a server that cannot read a TypeScript 7 workspace at all.
+  // a server that cannot read a TypeScript 7 workspace at all. Under Bun a
+  // resolve with no node_modules above it can also land in Bun's global install
+  // cache, which must not outrank the project's own copy.
   const platformPackage = `@typescript/typescript-${process.platform}-${process.arch}/package.json`
-  for (const resolver of [moduleRequire, ...(root ? [runtimeRequire(join(resolve(root), 'package.json'))] : [])]) {
+  for (const resolver of [...(root ? [runtimeRequire(join(resolve(root), 'package.json'))] : []), moduleRequire]) {
     try {
       const packagePath = resolver.resolve(platformPackage)
       specs.push(native(join(dirname(packagePath), 'lib', process.platform === 'win32' ? 'tsc.exe' : 'tsc')))

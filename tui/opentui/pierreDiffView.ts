@@ -175,11 +175,36 @@ export async function highlightDiffFile(file: FileDiffMetadata, appearance: 'dar
   const options = RENDER_OPTIONS[appearance]
   // The highlighter is the whole package (Shiki and its grammars); building a
   // card never needs it, so it loads the first time a highlight is asked for.
-  const { canUseWASM, getFiletypeFromFileName, getHighlighterOptions, getSharedHighlighter, renderDiffWithHighlighter } = await import('@pierre/diffs')
+  const { canUseWASM, getFiletypeFromFileName, getHighlighterOptions, getSharedHighlighter, renderDiffWithHighlighter, LineDiffRangeCache, markRow } = await import('@pierre/diffs')
   const lang = file.lang ?? getFiletypeFromFileName(diffDisplayPath(file)) ?? 'text'
   const highlighter = await getSharedHighlighter({ ...getHighlighterOptions(lang, { theme: options.theme }), preferredHighlighter: canUseWASM() ? 'highlights' : 'shiki-js' })
   const highlighted = renderDiffWithHighlighter(file, highlighter, options)
-  return { deletionLines: highlighted.code.deletionLines as Array<HastNode | undefined>, additionLines: highlighted.code.additionLines as Array<HastNode | undefined> }
+  const deletionLines = [...highlighted.code.deletionLines] as Array<HastNode | undefined>
+  const additionLines = [...highlighted.code.additionLines] as Array<HastNode | undefined>
+  // Since @pierre/diffs 1.7 the rendered rows are unmarked: its layout wraps the
+  // changed words (data-diff-span) afterwards, from each change block's line
+  // pairs. Without doing the same here every changed line lost its word highlight.
+  const ranges = new LineDiffRangeCache(options.lineDiffType, options.maxLineDiffLength)
+  const mark = (row: HastNode | undefined, marks: ReadonlyArray<readonly [number, number]>): HastNode | undefined => {
+    if (!row || marks.length === 0) return row
+    try { return markRow(row as never, marks as never) as unknown as HastNode } catch { return row }
+  }
+  for (const hunk of file.hunks) {
+    for (const block of hunk.hunkContent) {
+      if (block.type !== 'change') continue
+      for (let offset = 0; offset < Math.min(block.deletions, block.additions); offset += 1) {
+        const deletion = block.deletionLineIndex + offset
+        const addition = block.additionLineIndex + offset
+        const oldText = file.deletionLines[deletion]
+        const newText = file.additionLines[addition]
+        if (oldText == null || newText == null) continue
+        const pair = ranges.get(deletion, oldText, newText)
+        deletionLines[deletion] = mark(deletionLines[deletion], pair.deletion)
+        additionLines[addition] = mark(additionLines[addition], pair.addition)
+      }
+    }
+  }
+  return { deletionLines, additionLines }
 }
 
 export type DiffFileSpanHighlights = { old: Map<number, TuiRenderSpan[]>; new: Map<number, TuiRenderSpan[]> }

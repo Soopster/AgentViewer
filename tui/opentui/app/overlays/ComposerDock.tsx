@@ -132,6 +132,10 @@ export function ComposerDock(props: ComposerDockProps) {
               position="absolute"
               top={-1}
               left={1}
+              // Above the resize handle (z 40), which redraws the border glyphs along the top edge:
+              // under it the target ("· To: …") was painted over. While a turn runs the top border
+              // is this status row, so it is not a drag target.
+              zIndex={41}
               width={composerDockTextareaWidth}
               height={1}
               flexDirection="row"

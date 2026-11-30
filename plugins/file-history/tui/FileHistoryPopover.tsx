@@ -191,16 +191,20 @@ export function FileHistoryPopover({
     if (!history) return
     setBusy(true)
     try {
+      let done: [string, number]
       if (action.kind === 'revert-hunk') {
         await service.revertFileHunk(history.repoRoot, history.relPath, action.hunk.patchText)
-        onNotice('info', `Reverted one change in ${history.relPath}`, 4000)
+        done = [`Reverted one change in ${history.relPath}`, 4000]
       } else {
         const { checkpoint } = action.step
         await service.restore(history.repoRoot, checkpoint.sha, [history.relPath], checkpoint)
-        onNotice('info', `Restored ${history.relPath} to before "${fit(checkpoint.label, 40)}"`, 5000)
+        done = [`Restored ${history.relPath} to before "${fit(checkpoint.label, 40)}"`, 5000]
       }
       keepRefRef.current = step?.checkpoint.ref ?? null
       await reload()
+      // Said once the view shows it: keys are ignored while busy, so a notice
+      // before the reload invites a keystroke that is then dropped.
+      onNotice('info', done[0], done[1])
     } catch (err) {
       onNotice('error', err instanceof Error ? err.message : 'Action failed')
     } finally {

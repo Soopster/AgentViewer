@@ -31,6 +31,13 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'correction-memory', title: 'Correction Memory: agents learn from the times you pushed back', added: '2026-12-01', area: 'Agents', plugin: 'corrections', command: 'corrections',
+    summary: 'When you correct an agent ("no, use the existing helper"), that prompt is noted, whichever provider you were using. Learning turns those prompts into rules. A rule two sessions agree on is shown to every provider before a turn it applies to, and the panel counts whether the mistake comes back.',
+    tui: ['Palette → "Correction Memory". Press l twice to learn from the prompts waiting there.', 'a accepts a proposed rule, m mutes, e edits, g switches between this repository and everywhere, ⏎ opens the session it came from.', 'A ▲ rule is not working: agents were shown it and still had to be corrected. Press p twice to write it into CLAUDE.md or AGENTS.md.'],
+    web: ['Palette → "Correction Memory". Use "Learn from N waiting", then accept, mute, edit or promote each rule.', 'Click a piece of evidence to open the conversation it came from.'],
+    notes: ['Finding pushback is free. Learning sends only the flagged prompts and the end of the reply before each one to a model (AGENT_VIEWER_CORRECTIONS_MODEL).', 'A rule seen in one session stays proposed until you accept it.', 'Rules are guidance agents read, not something enforced. A daily schedule to learn automatically ships disabled.'],
+  },
+  {
     id: 'omni-bar-command-center', title: 'The Omni bar can stop a turn, pin any command and search more than sessions', added: '2026-11-30', area: 'Workspace', plugin: 'omni-bar', command: 'omni-bar-pin',
     summary: 'Stop appears while the selected turn runs. Pin any command that opens a view, search commands, files or history from the search box, act on Git from ▾ beside the repository, and give a Space its own bar.',
     tui: ['Click Stop twice to interrupt the turn.', 'Palette → "Pin a command to the omni bar": type to filter, Enter pins or unpins.', 'Palette → "Search sessions by title", then start with > for commands, @ for files or # for history.', 'Click ▾ beside the repository for Git actions. In Customize omni bar, press s to give this Space its own layout.'],

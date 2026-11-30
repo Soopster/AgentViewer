@@ -11,6 +11,7 @@ import {
   type RightPanelSurfaceKind,
 } from '../../lib/rightPanel'
 import { activeSurface, type SurfacePanelState, type TuiSurface } from './surfacePanelState'
+import { KeyHints } from './mouseKeys'
 import { WindowButton } from './WindowButton'
 import { SectionFrame, useBordersVisible } from './app/borders'
 import { PaneResizeHandle, useSharedPaneResize } from './paneResize'
@@ -189,6 +190,7 @@ export function SurfacePanel({
 
   return (
     <SectionFrame
+      id="surface-panel"
       theme={theme}
       width={width}
       height={height}
@@ -334,12 +336,13 @@ function Launcher({
   sizeLabel: 'width' | 'height'
 }) {
   // A terminal column is too narrow for the web's two-across card grid, so the
-  // same six surfaces read as one list — shortcut, name, then the one-liner.
+  // surfaces read as one list — shortcut, name, then the one-liner.
   const rowWidth = Math.max(8, width - 2)
-  // Under the reader there is rarely room for a card per surface, so each is one line.
-  const compact = height < 24
+  // A card is three rows (name, one-liner, gap) under a four-row heading. Plugins add
+  // surfaces, so whether they fit is counted, not assumed: past it each is one line.
+  const compact = height < 4 + RIGHT_PANEL_SURFACE_KINDS.length * 3
   return (
-    <box height={height} flexDirection="column" paddingX={1} paddingTop={compact ? 0 : 1}>
+    <box height={height} flexDirection="column" paddingX={1} paddingTop={compact ? 0 : 1} overflow="hidden">
       <text fg={theme.text} wrapMode="none">{fitTerminalText(compact ? 'Open a surface · choose what to show in this panel' : 'Open a surface', rowWidth)}</text>
       {compact ? null : <text fg={theme.dim} wrapMode="none">{fitTerminalText('Choose what to show in this panel.', rowWidth)}</text>}
       {compact ? null : <box height={1} />}
@@ -352,13 +355,16 @@ function Launcher({
           <box
             key={kind}
             flexDirection="column"
+            // Not shrinkable: when the list outgrows the panel, Yoga squeezed rows to
+            // nothing and each description was drawn over its own title.
+            flexShrink={0}
             marginBottom={compact ? 0 : 1}
             onMouseDown={(event: { button: number }) => {
               if (event.button !== 0 || !available) return
               onPick(kind)
             }}
           >
-            <box flexDirection="row" backgroundColor={selected ? theme.surface3 : undefined}>
+            <box flexDirection="row" height={1} flexShrink={0} backgroundColor={selected ? theme.surface3 : undefined}>
               <text fg={available ? theme.cyan : theme.dim} wrapMode="none">{` ${surfaceKindShortcut(kind)} `}</text>
               <text fg={available ? theme.text : theme.dim} wrapMode="none">
                 {fitTerminalText(`${SURFACE_GLYPH[kind] ?? '◇'} ${surfaceKindLabel(kind)}${badge}${compact ? ` — ${detail}` : ''}`, rowWidth - 4)}
@@ -369,20 +375,8 @@ function Launcher({
         )
       })}
       <box flexGrow={1} />
-      {compact ? (
-        <text fg={theme.dim} wrapMode="none">
-          {fitTerminalText(`⌃N/⌃P switch · ⌃T adds · ⌃W closes · +/- ${sizeLabel} · = expands · | moves · esc leaves`, rowWidth)}
-        </text>
-      ) : (
-        <>
-          <text fg={theme.dim} wrapMode="none">
-            {fitTerminalText('⌃N/⌃P switch · ⌃T adds · ⌃W closes', rowWidth)}
-          </text>
-          <text fg={theme.dim} wrapMode="none">
-            {fitTerminalText(`+/- ${sizeLabel} · = expands · | moves · esc leaves`, rowWidth)}
-          </text>
-        </>
-      )}
+      {/* Wrapped, never cut: the last hint is how to leave. Each key is a button. */}
+      <KeyHints hint={`⌃N/⌃P switch · ⌃T adds · ⌃W closes · +/- ${sizeLabel} · = expands · | moves · esc leaves`} theme={theme} width={rowWidth} wrap />
     </box>
   )
 }

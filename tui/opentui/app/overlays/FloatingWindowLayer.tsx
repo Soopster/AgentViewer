@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { type WindowItem } from '../types'
 import { FLOATING_PANE_INDEX } from '../layoutConstants'
 
-export function FloatingWindowLayer({ presentationActive = false, maximized = false, floatingItem, floatingWindow, fullscreenMode, windowSurfacePeek, readerAreaWidth, windowAreaHeight, windowAreaRef, sidebarWidth, verticalTabsWidth, tabsEnabled, theme, rectOf, startFloatGesture, moveFloatGesture, endFloatGesture, renderSplitPane, dockFloatingWindow }: {
+export function FloatingWindowLayer({ origin, presentationActive = false, maximized = false, floatingItem, floatingWindow, fullscreenMode, windowSurfacePeek, readerAreaWidth, windowAreaHeight, windowAreaRef, sidebarWidth, verticalTabsWidth, tabsEnabled, theme, rectOf, startFloatGesture, moveFloatGesture, endFloatGesture, renderSplitPane, dockFloatingWindow }: {
   presentationActive?: boolean
   maximized?: boolean
   floatingItem: WindowItem | null
@@ -19,6 +19,8 @@ export function FloatingWindowLayer({ presentationActive = false, maximized = fa
   readerAreaWidth: number
   windowAreaHeight: number
   windowAreaRef: React.RefObject<BoxRenderable | null>
+  /** Where this layer's parent sits on screen: geometry is in screen cells, placement is relative. */
+  origin: { x: number; y: number }
   sidebarWidth: number
   verticalTabsWidth: number
   tabsEnabled: boolean
@@ -35,8 +37,8 @@ export function FloatingWindowLayer({ presentationActive = false, maximized = fa
             const rect = maximized ? { x: 0, y: 0, width: readerAreaWidth, height: windowAreaHeight } : clampFloatingRect(floatingWindow.rect, { width: readerAreaWidth, height: windowAreaHeight })
             const hidden = Boolean(windowSurfacePeek) || (presentationActive && !maximized)
             const size = { width: rect.width, height: rect.height, boxHeight: rect.height }
-            const left = (windowAreaRef.current?.x ?? sidebarWidth + verticalTabsWidth) + rect.x
-            const top = (windowAreaRef.current?.y ?? (tabsEnabled ? 2 : 1)) + rect.y
+            const left = (windowAreaRef.current ? windowAreaRef.current.x - origin.x : sidebarWidth + verticalTabsWidth) + rect.x
+            const top = (windowAreaRef.current ? windowAreaRef.current.y - origin.y : (tabsEnabled ? 2 : 1)) + rect.y
             if (floatingItem.kind === 'surface') {
               // The surface itself is drawn by the surface layer (41). This box only marks where it is
               // (its geometry is read by id) and must sit UNDER the whole window area (zIndex 0; a child's 41 does not lift it above a sibling of its parent): over it, the box took every press
@@ -69,7 +71,7 @@ export function FloatingWindowLayer({ presentationActive = false, maximized = fa
               )
             }
             return (
-              <box id="floating-window" visible={!hidden} position="absolute" left={(windowAreaRef.current?.x ?? sidebarWidth + verticalTabsWidth) + rect.x} top={(windowAreaRef.current?.y ?? (tabsEnabled ? 2 : 1)) + rect.y} width={rect.width} height={rect.height}
+              <box id="floating-window" visible={!hidden} position="absolute" left={(windowAreaRef.current ? windowAreaRef.current.x - origin.x : sidebarWidth + verticalTabsWidth) + rect.x} top={(windowAreaRef.current ? windowAreaRef.current.y - origin.y : (tabsEnabled ? 2 : 1)) + rect.y} width={rect.width} height={rect.height}
                 // Over a floating surface (drawn by the surface layer at 41) it is
                 // only its controls; over a session it is the window and opaque —
                 // an unpainted cell would show the windows underneath through it.

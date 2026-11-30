@@ -166,7 +166,11 @@ try {
     await act(async () => { applyPluginSettings(withPluginEnabled(enabledSettings, 'omni-bar', false)) })
     await settle()
     if (setup.renderer.root.findDescendantById('omni-bar')) fail('Disabled omni bar remained mounted')
-    if (scroll().viewport.height !== enabledViewport + 1) fail('Disabling omni bar did not return one transcript row')
+    // The activity island shares the Omni bar's row; with the bar gone it takes a row of its own
+    // (01584c2f), so the transcript gets the row back only when no island is drawn.
+    const island = setup.renderer.root.findDescendantById('activity-island-compact') as unknown as { y: number; height: number } | null
+    const islandRows = island && island.height > 0 ? 1 : 0
+    if (scroll().viewport.height !== enabledViewport + 1 - islandRows) fail(`Disabling omni bar did not return its row to the transcript (${enabledViewport} → ${scroll().viewport.height}, island ${islandRows})`)
     if (!rowWith('▌ PROMPT  Explain the pool.')) fail('Disabling omni bar lost the sticky prompt')
     if (!followsTail()) fail('Disabling omni bar lost follow-tail')
     await act(async () => { applyPluginSettings(enabledSettings) })
@@ -183,10 +187,16 @@ try {
     await act(async () => { setup.mockInput.pressEnter() })
     await settle(400)
     if (!setup.renderer.root.findDescendantById('omni-bar-actions')) fail('Omni action command did not open its plugin surface')
-    await act(async () => { setup.mockInput.pressArrow('down') })
-    await settle()
-    await act(async () => { setup.mockInput.pressArrow('down') })
-    await settle()
+    // Walk to the Attention row wherever the list puts it: plugins add actions to it.
+    const actionsBox = setup.renderer.root.findDescendantById('omni-bar-actions') as unknown as { x: number; y: number; width: number; height: number }
+    const actionRows = setup.captureCharFrame().split('\n').slice(actionsBox.y + 1, actionsBox.y + actionsBox.height - 1).map((row) => row.slice(actionsBox.x, actionsBox.x + actionsBox.width))
+    // Its label names the jump; with nobody waiting it opens the inbox.
+    const attentionIndex = actionRows.findIndex((row) => /waited longest|Attention/i.test(row))
+    if (attentionIndex < 0) fail('Omni bar actions do not list Attention')
+    for (let step = 0; step < attentionIndex; step += 1) {
+      await act(async () => { setup.mockInput.pressArrow('down') })
+      await settle()
+    }
     await act(async () => { setup.mockInput.pressEnter() })
     await settle()
     if (!rowWith('Attention')) fail('Keyboard action did not open attention inbox')

@@ -164,7 +164,8 @@ assert.equal(POPOVER_WINDOWS.editor?.keys, 'capture', 'the editor plugin keeps c
 for (const junk of [null, 'x', [], { version: 2, disabled: ['git'] }, { version: 1, disabled: 'git' }]) {
   assert.deepEqual(decodePluginSettings(junk), DEFAULT_PLUGIN_SETTINGS)
 }
-assert.deepEqual(decodePluginSettings({ version: 1, disabled: ['git', 'git', 7, '', 'retired'] }).disabled, ['git', 'retired'])
+// Plugins that ship off (enabledByDefault: false) stay in the list unless opted into.
+assert.deepEqual(decodePluginSettings({ version: 1, disabled: ['git', 'git', 7, '', 'retired'] }).disabled, [...new Set(['git', 'retired', ...DEFAULT_PLUGIN_SETTINGS.disabled])].sort())
 let changes = 0
 const offEnablement = subscribePluginEnablement(() => { changes++ })
 const off = withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'git', false)
@@ -179,7 +180,7 @@ offEnablement()
 const settingsFile = path.join(mkdtempSync(path.join(tmpdir(), 'plugin-settings-')), 'nested', 'plugins.json')
 assert.deepEqual(readPluginSettingsFile(settingsFile), DEFAULT_PLUGIN_SETTINGS, 'a missing file is every plugin on')
 writePluginSettingsFile(withPluginEnabled(decodePluginSettings({ version: 1, disabled: ['retired'] }), 'analytics', false), settingsFile)
-assert.deepEqual(readPluginSettingsFile(settingsFile).disabled, ['analytics', 'retired'], 'a plugin this build lacks keeps its choice')
+assert.deepEqual(readPluginSettingsFile(settingsFile).disabled, [...new Set(['analytics', 'retired', ...DEFAULT_PLUGIN_SETTINGS.disabled])].sort(), 'a plugin this build lacks keeps its choice')
 writeFileSync(settingsFile, '{"version":1,"disabled":[')
 assert.deepEqual(readPluginSettingsFile(settingsFile), DEFAULT_PLUGIN_SETTINGS)
 
@@ -225,7 +226,7 @@ assert.equal(store.get('fixture', 'window-b:target', 'selection', 0), 9)
 assert.equal(store.get('fixture', 'window-c:target', 'selection', 0), 7)
 console.log('Plugin generation safety, per-view service validation and explicit ownership transfer passed')
 
-assert.deepEqual(RIGHT_PANEL_SURFACE_KINDS, ['browser', 'terminal', 'files', 'diff', 'proof', 'tasks', 'pull-request', 'plan-review', 'skills-manager', 'instructions-manager', 'project-memory', 'workflow-packs', 'adaptive-ui', 'agents'], 'manifest registration includes tasks and preserves relative panel order')
+assert.deepEqual(RIGHT_PANEL_SURFACE_KINDS, ['browser', 'terminal', 'files', 'diff', 'proof', 'tasks', 'pull-request', 'schedules', 'plan-review', 'skills-manager', 'instructions-manager', 'project-memory', 'corrections', 'workflow-packs', 'adaptive-ui', 'agents'], 'manifest registration includes tasks and preserves relative panel order')
 store.set('other-plugin', 'window-a:target', 'private', 1)
 store.copyOwner('window-a', 'window-d', 'fixture')
 assert.equal(store.get('fixture', 'window-d:target', 'selection', 0), 7)

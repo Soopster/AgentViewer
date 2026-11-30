@@ -55,7 +55,8 @@ try {
   // The UIs read reply text out of frames through the shared composer stream.
   const { extractSseFrames, extractStreamingAssistantText } = await import('../lib/composerStream')
   const streamed = extractSseFrames(frames).frames.map(frame => { try { return extractStreamingAssistantText(JSON.parse(frame.data)) } catch { return null } }).filter(Boolean).join('')
-  assert.equal(streamed.trim(), 'echo: (0 before) HELLO THERE', `the composer stream did not read the reply: ${streamed}`)
+  // Enabled behavior plugins may append to the prompt (project memory does on a session's first turn); the echo of what was typed leads.
+  assert.equal(streamed.trim().split('\n\n')[0], 'echo: (0 before) HELLO THERE', `the composer stream did not read the reply: ${streamed}`)
   console.log('Send path: a new session is created and a turn streams mod_delta frames through streamViewSessionTurn.')
 
   const reads = await import('../lib/sessionReads')

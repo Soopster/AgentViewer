@@ -97,7 +97,8 @@ export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, wi
       top={slot === 'top-center' ? 0 : 1} left={slot === 'top-center' ? Math.max(0, Math.floor((width - slotWidth) / 2)) : Math.max(0, width - slotWidth - 2)}
       width={slotWidth} zIndex={zIndex} flexShrink={0} flexDirection="column" alignItems={slot === 'top-center' ? 'center' : undefined}
       maxHeight={reserveRows ? Math.max(1, height - 9) : undefined} overflow={reserveRows ? 'hidden' : 'visible'}
-      onSizeChange={onRowsChange && function () { onRowsChange(this.height) }}>
+      // An empty host (the island draws nothing when idle) still lays out a row; it must reserve none.
+      onSizeChange={onRowsChange && function () { onRowsChange(this.getChildren().length ? this.height : 0) }}>
       {widgets.map(({ pluginId, id, view: Widget }) => (
         <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
           <Widget services={{ notifications: tuiNotifications.service, 'plan-review': tuiPlanReview, proof: tuiProof, schedules: tuiSchedules, 'focus-mode': tuiFocus, repository }} runCommand={runCommand} slot={slot} theme={theme} width={slotWidth} height={height} />

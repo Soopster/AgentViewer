@@ -105,7 +105,8 @@ try {
   await drag({ x: back.x, y: back.y + 10 }, { x: back.x - 6, y: back.y + 10 })
   assert(panel().width === back.width + 6, `dragging the left border left did not widen the panel: ${back.width} → ${panel().width}`)
   await click('▣ expand')
-  assert(panel().width > back.width + 6 && setup.captureCharFrame().includes('Panel · expanded'), 'expand did not expand')
+  // The button's own label, not the title: a toast can cover the title border.
+  assert(panel().width > back.width + 6 && setup.captureCharFrame().includes('▭ restore'), `expand did not expand (${back.width + 6} → ${panel().width})`)
   await click('▭ restore')
   assert(panel().width === back.width + 6, 'restore did not restore the dragged width')
   console.log('The bar\'s buttons move and expand the panel, and its inner border drags to resize.')

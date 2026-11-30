@@ -385,7 +385,9 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
   await waitFor('a new workspace tab', () => tabsAfter().length === tabsBefore.length + 1)
   await waitFor('the daily summary filling the new tab', () => (windowFrame('daily-summary')?.width ?? 0) === area().width)
   check(!windowFrame('coordination'), 'the new tab shows the old tab\'s windows')
-  check(screen().split('\n')[0]?.includes('Daily'), `the new tab is not named for its popover: ${screen().split('\n')[0]}`)
+  // The workspace tabs' row, wherever the header rows above it put it.
+  const workspaceTabRow = screen().split('\n')[(setup.renderer.root.findDescendantById('workspace-tabs') as unknown as { y: number }).y] ?? ''
+  check(workspaceTabRow.includes('Daily'), `the new tab is not named for its popover: ${workspaceTabRow}`)
   // Back to the first tab: its windows are where they were.
   const first = frame(tabsBefore[0]!)!
   await click(first.x + 2, first.y)

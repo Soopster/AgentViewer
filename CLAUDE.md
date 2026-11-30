@@ -1329,6 +1329,12 @@ layout menu (`WindowLayoutPicker.tsx`, macOS's Move & Resize / Fill & Arrange) o
 from `computeWindowLayout`'s sizes, so the widths cards are laid out at and the frames they are
 drawn in have one source; `windowLayoutSmoke.ts` checks every arrangement tiles the area exactly.
 
+- **Overlays in the workspace body convert screen cells to body cells** (`bodyOrigin`, `bodyRectOf`,
+  `bodyWindowAreaRect` in App.tsx). The body sits under the Omni bar row, an absolute child is placed
+  relative to its parent, and renderable geometry and pointer events are in screen cells: the layout
+  preview, drop zones, dividers, the float-dock hint, floating windows and context menus all drew a
+  row low while the bar was on. Anything new positioned from `rectOf`, a ref's `.y` or `event.y`
+  needs the same conversion.
 - **Sessions are dragged onto the window area.** A rail row or a pane's title row starts a drag; an
   edge of the area makes the session a pane on that side, the middle opens it in the reader
   (`windowDropZone`). **Rail rows select on release now**: selecting on press put the session in the
@@ -3144,6 +3150,34 @@ on the web; `agentMemory`, which is on when the field is missing).
 
 `npm run project-memory:smoke` covers all of this against a real git repository and worktree. Dropping the
 per-session dedupe, dropping the person-note guard, and keying on cwd were each verified to fail it.
+
+### Correction Memory (`lib/corrections/`, `plugins/corrections`) (load-bearing)
+
+Rules learned from the times a person pushed back on an agent, on any provider, shown to later turns, and measured.
+
+- **Detection is lexical and free** (`detect.ts`): every typed prompt is scored against the reply it answered, by
+  the index scan (`readPromptExchanges`) and live by `afterTurn` and `beforeSteer`. It is tuned for recall, because
+  pushback here is usually implicit ("Windows doesn't look good"). A model decides which candidates are real
+  corrections, and only when someone asks ("learn", two presses) or the declared schedule (`corrections:mine`, off)
+  runs. A batch carries only the flagged prompts and the end of each prior reply.
+- **The scan cursor is the index rowid, never a timestamp.** A session indexed late carries old timestamps, and a
+  time watermark skipped it for good. The smoke indexes a row late to pin this.
+- **A learned rule activates only once two different sessions say it** (`evidenceSessions`). Two corrections from
+  one session stay proposed until a person accepts the rule, because a false rule shown on every turn costs more
+  than a missed one.
+- **Recurrence is the measurement.** A correction that matches a rule after it became active counts as `injected`
+  if that session had been shown the rule (`state.injected`, written to disk because another process mines), and
+  `notInjected` otherwise. Two injected recurrences make the rule "not working", and Promote writes it into
+  CLAUDE.md/AGENTS.md through the Instructions Manager.
+- **The store is one personal file** (`~/.agent-viewer/corrections/store.json`, `AGENT_VIEWER_CORRECTIONS_DIR`),
+  read-modify-written under `withFileLock` by the TUI, daemon and schedules. A store that does not parse is refused,
+  never overwritten.
+- **The panel pins its selection to the rule acted on**: the list re-sorts by health, and an implicit first-row
+  selection made the next key act on a different rule (`correctionsViewSmoke`).
+
+`npm run corrections:smoke`. Four mutations verified (two-session activation, per-session dedupe, recurrence
+attribution, index cursor). Not verified live: a real learning run's precision on a large corpus, and the web panel
+in a browser.
 
 ### pstack (`lib/pstack/`, `plugins/pstack`) (load-bearing)
 

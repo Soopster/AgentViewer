@@ -342,6 +342,8 @@ export type PluginTranscriptViewSpec = {
 export type PluginServiceId =
   | 'instructions-manager'
   | 'project-memory'
+  /** Rules learned from a person's pushback: read, accept, mute, edit, promote, mine. */
+  | 'corrections'
   | 'skills-manager'
   | 'adaptive-ui'
   | 'plan-review'

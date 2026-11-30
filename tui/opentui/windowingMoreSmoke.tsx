@@ -73,6 +73,7 @@ mock.module('../../lib/tui/service', () => ({
 const spacesStore = await import('./spacesStore')
 let spacesController: InstanceType<typeof spacesStore.SpacesController> | null = null
 mock.module('./spacesStore', () => ({ ...spacesStore, SpacesController: class extends spacesStore.SpacesController { constructor() { super(); spacesController = this } } }))
+const { dismissAllToasts } = await import('./toastStore')
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 220, height: 46, kittyKeyboard: true })
 const settle = async (ms = 150) => {
@@ -127,7 +128,11 @@ const windowName = (i: number) => {
   const box = windowFrame(i)
   if (!box) return null
   const rows = setup.captureCharFrame().split('\n').slice(box.y, box.y + box.height).map((line) => line.slice(box.x, box.x + box.width))
-  return NAMES.find((name) => rows.some((line) => line.includes(marker(`win-${name}`)))) ?? null
+  // By its body marker, or by its numbered title ("6 · Win delta"): the selected window renders a
+  // collapsed preview while the rail has focus, so its body text is not drawn.
+  // Bravo's transcript is long, and once searched its marker is scrolled away: its own rows say it too.
+  return NAMES.find((name) => rows.some((line) => line.includes(marker(`win-${name}`)) || (name === 'bravo' && /NEEDLE-IN-BRAVO|bravo line \d/.test(line)))
+    || new RegExp(`─\\d+ · Win ${name}\\b`).test(rows[0] ?? '')) ?? null
 }
 // Whether any window, the reader's included, shows a session.
 const shownAnywhere = (name: string) => windowFrames().some((box) => box !== null
@@ -694,7 +699,8 @@ console.log('A grid of six: the reader and two panes on top, three below.')
   await waitFor('the window menu', () => !!frame('context-menu'))
   const close = locate('Close window', frame('context-menu')!)
   await click(close.x + 1, close.y)
-  await waitFor('the terminal window to close', () => !setup.captureCharFrame().includes('❯ Terminal'))
+  // By frame, not by text: the Omni bar has a "❯ Terminal" shortcut of its own.
+  await waitFor('the terminal window to close', () => !frame('surface-window-close:terminal'))
   await act(async () => { setup.resize(220, 46) })
   await settle(300)
   console.log('A shell runs as a window in the layout and closes from its menu.')
@@ -730,7 +736,17 @@ console.log('A grid of six: the reader and two panes on top, three below.')
   // Each window's shell takes its own keys.
   const shellText = (index: number) => { const shell = getShells()[index]; const term = shell ? shellTerminal(shell.id) : null; return term ? readAllScreenText(term).join('\n') : '' }
   const before = getShells().length
-  await chordKey(String(windowIndexOf('surface-window-close:terminal')))
+  // The grid is applied over a few frames and the terminal moves slots as it settles, so read its
+  // index only once it holds still: read early, ⌃B went to whichever window had been in that slot.
+  let terminalIndex = -1
+  let steadyReads = 0
+  await waitFor('the terminal window to settle in the grid', () => {
+    const now = windowIndexOf('surface-window-close:terminal')
+    steadyReads = now >= 0 && now === terminalIndex ? steadyReads + 1 : 0
+    terminalIndex = now
+    return steadyReads >= 8
+  })
+  await chordKey(String(terminalIndex))
   await settle(600)
   await act(async () => { setup.mockInput.pressKey('o') })
   await waitFor('a shell in the first window', () => getShells().length === before + 1 && /[$#%>] ?$/m.test(shellText(before)), 30_000)
@@ -853,7 +869,8 @@ console.log('A grid of six: the reader and two panes on top, three below.')
   await chordKey(String(shownAt))
   await chordKey('!')
   await waitFor('⌃B ! to break the tab out', () => !frame('window-tab:claude:win-' + secondName))
-  check(allWindows().some((_, index) => windowName(index) === secondName) || !!frame('floating-window'), 'the broken-out tab has no visible window')
+  // The tab strip goes a frame before the window it became is laid out.
+  await waitFor('the broken-out tab in a visible window', () => allWindows().some((_, index) => windowName(index) === secondName) || !!frame('floating-window'))
   // A tab dragged out of its strip onto empty space is its own window.
   await chordKey(String(allWindows().findIndex((_, index) => windowName(index) === secondName)))
   await chordKey('t')
@@ -898,6 +915,8 @@ console.log('A grid of six: the reader and two panes on top, three below.')
   await drag({ x: start.x + 10, y: start.y }, { x: start.x + 4, y: start.y + 2 })
   await waitFor('the floating window to move', () => floating().x === start.x - 6 && floating().y === start.y + 2)
   // The press is resolved against the last painted frame; let the move land first.
+  // The toasts this test's own actions raised stack over the bottom-right corner, where ◢ is.
+  await act(async () => { dismissAllToasts() })
   await settle(500)
   await act(async () => { await setup.renderOnce() })
   const handle = frame('floating-resize')!
@@ -958,6 +977,9 @@ console.log('A grid of six: the reader and two panes on top, three below.')
   await waitFor('a click in the reader focuses its window', () => focusedWindow() === readerIndex())
   // From the rail, a click in the reader moves the keys there: j then scrolls
   // the transcript instead of moving the rail's selection.
+  // The rail folds This month / Older by default, and the fixtures are old: unfold to reach alpha.
+  const railShows = (needle: string) => setup.captureCharFrame().split('\n').slice(rail().y, rail().y + rail().height).some((line) => line.slice(rail().x, rail().x + rail().width).includes(needle))
+  if (!railShows('Win alpha')) { const older = locate('▸ Older', rail()); await click(older.x + 2, older.y); await waitFor('the Older group unfolded', () => railShows('Win alpha')) }
   const railAlpha = locate('Win alpha', rail())
   await click(railAlpha.x + 2, railAlpha.y)
   await waitFor('alpha in the reader', () => readerShows('alpha'))

@@ -228,14 +228,26 @@ try {
   // open. The transcript cards were already session-keyed; the regression was
   // the global composer/tool/status state continuing to render underneath the
   // unrelated tab (and then pulling navigation back when the stream ended).
+  // By clicking the rail rows by title: the rail lifts a running session into a
+  // RUNNING group and folds the rest, so arrow-key positions say nothing stable.
+  const railRow = (needle: string) => {
+    const lines = setup.captureCharFrame().split('\n')
+    for (let y = 0; y < lines.length; y += 1) {
+      const x = (lines[y] ?? '').slice(0, 40).indexOf(needle)
+      if (x >= 0) return { x, y }
+    }
+    return null
+  }
+  const clickRail = async (needle: string) => {
+    const at = railRow(needle)
+    if (!at) throw new Error(`The rail has no row "${needle}":\n${setup.captureCharFrame()}`)
+    await act(async () => { await setup.mockMouse.click(at.x + 1, at.y) })
+    await settle(300)
+  }
   act(() => { setup.mockInput.pressEscape() })
   await settle(100)
-  act(() => { setup.mockInput.pressTab() })
-  await settle(100)
-  act(() => { setup.mockInput.pressArrow('down') })
-  await settle(100)
-  act(() => { setup.mockInput.pressEnter() })
-  await settle(300)
+  if (!railRow('Unrelated idle tab')) await clickRail('▸ AGENT-VIEWER-LIVE')
+  await clickRail('Unrelated idle tab')
 
   const unrelatedFrame = setup.captureCharFrame()
   if (
@@ -249,12 +261,7 @@ try {
 
   // Return to the origin session and prove its live status/tool card remained
   // attached there while it was hidden.
-  act(() => { setup.mockInput.pressTab() })
-  await settle(100)
-  act(() => { setup.mockInput.pressArrow('up') })
-  await settle(100)
-  act(() => { setup.mockInput.pressEnter() })
-  await settle(300)
+  await clickRail('Live tool smoke')
   const returnedFrame = setup.captureCharFrame()
   if (!returnedFrame.includes(INTRO) || !returnedFrame.includes(COMMAND) || !/⌃C cancel/.test(returnedFrame)) {
     throw new Error(`Origin tab did not retain its live composer state:\n${returnedFrame}`)
@@ -389,12 +396,8 @@ try {
 
   // Finishing in the background must not pull navigation back to the origin
   // or move its short-lived persisted-sync spinner onto the selected tab.
-  act(() => { setup.mockInput.pressTab() })
-  await settle(100)
-  act(() => { setup.mockInput.pressArrow('down') })
-  await settle(100)
-  act(() => { setup.mockInput.pressEnter() })
-  await settle(200)
+  if (!railRow('Unrelated idle tab')) await clickRail('▸ AGENT-VIEWER-LIVE')
+  await clickRail('Unrelated idle tab')
   await act(async () => {
     closeStream()
     streamClosed = true

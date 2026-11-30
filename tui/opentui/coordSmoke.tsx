@@ -126,7 +126,7 @@ const MARKERS = [
   'Build the widget',
   'Verify output',
   'Retry failed task',
-  '[R] rerun failed/blocked',
+  'R rerun failed/blocked',
   'G changes',
   ...(smokeWidth >= 160 ? ['STAGE    TASK', '└─ [ ]', 'THROUGHPUT (events/min)', 'RUN STATE', 'OWNERSHIP'] : []),
 ]

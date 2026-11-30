@@ -28,6 +28,10 @@ mock.module('../lib/extensions/providers/registry', () => ({
 }))
 mock.module('../lib/checkpoints', () => ({ ...checkpointModule, createTurnCheckpoint: async () => { checkpoints++; return null } }))
 mock.module('../lib/sessionInbox', () => ({ ...inboxModule, updateSessionInboxState: async () => { reopens++ } }))
+// The fixture session exists nowhere: a plugin hook asking for its info (project memory looks up a
+// turn's cwd) would otherwise start a real Codex app-server, which then held this process open.
+const readsModule = await import('../lib/sessionReads')
+mock.module('../lib/sessionReads', () => ({ ...readsModule, readViewSessionInfo: async () => null }))
 const { streamViewSessionTurn } = await import('../lib/sessionBackend')
 const send = (body: Record<string, unknown>, signal = new AbortController().signal) => streamViewSessionTurn({
   provider: 'codex', sessionId: 'fixture', body, signal,

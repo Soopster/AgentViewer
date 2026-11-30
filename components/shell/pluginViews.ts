@@ -4,7 +4,7 @@ import { createPluginViewRegistry } from '@/lib/plugins/activation'
 import type { PluginServiceId } from '@/lib/plugins/types'
 import type { WebPluginView } from './pluginTypes'
 
-export const WEB_PLUGIN_SERVICES: readonly PluginServiceId[] = ['pstack', 'matt-skills', 'instructions-manager', 'project-memory', 'skills-manager', 'adaptive-ui', 'plan-review', 'proof', 'second-opinion', 'focus-mode', 'open-in-ide', 'notifications', 'run-launch', 'playbooks', 'daily-summary', 'line-cost', 'comprehension', 'multiplayer', 'whats-new', 'handoff', 'checkpoints', 'session-insights', 'subagent-transcript', 'session-tabs', 'shell-overview', 'bookmarks', 'schedules', 'chief-of-staff', 'session-navigation', 'activity-control', 'session-fleet', 'channel-bridge', 'ide-bridge', 'reader-slot', 'live-transcript', 'task-control', 'messaging', 'page-location', 'session', 'session-diagnostics', 'session-transcript', 'repository', 'composer', 'browser-location', 'session-pull-request', 'coordination']
+export const WEB_PLUGIN_SERVICES: readonly PluginServiceId[] = ['pstack', 'matt-skills', 'instructions-manager', 'project-memory', 'corrections', 'skills-manager', 'adaptive-ui', 'plan-review', 'proof', 'second-opinion', 'focus-mode', 'open-in-ide', 'notifications', 'run-launch', 'playbooks', 'daily-summary', 'line-cost', 'comprehension', 'multiplayer', 'whats-new', 'handoff', 'checkpoints', 'session-insights', 'subagent-transcript', 'session-tabs', 'shell-overview', 'bookmarks', 'schedules', 'chief-of-staff', 'session-navigation', 'activity-control', 'session-fleet', 'channel-bridge', 'ide-bridge', 'reader-slot', 'live-transcript', 'task-control', 'messaging', 'page-location', 'session', 'session-diagnostics', 'session-transcript', 'repository', 'composer', 'browser-location', 'session-pull-request', 'coordination']
 
 export const webPluginViews = createPluginViewRegistry<WebPluginView>('web', {
   'session-alerts': async () => (await import('@/plugins/session-alerts/web')).module,
@@ -42,6 +42,7 @@ export const webPluginViews = createPluginViewRegistry<WebPluginView>('web', {
   'mod-views': async () => (await import('@/plugins/mod-views/web')).module,
   'instructions-manager': async () => (await import('../../plugins/instructions-manager/web')).module,
   'project-memory': async () => (await import('../../plugins/project-memory/web')).module,
+  corrections: async () => (await import('../../plugins/corrections/web')).module,
   'workflow-packs': async () => (await import('../../plugins/workflow-packs/web')).module,
   'skills-manager': async () => (await import('../../plugins/skills-manager/web')).module,
   'adaptive-ui': async () => (await import('../../plugins/adaptive-ui/web')).module,

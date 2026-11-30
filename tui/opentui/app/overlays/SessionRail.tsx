@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { CoordinatorRailStatus } from '../../CoordinatorSidebar'
 import type { ViewIconSet } from '../../../viewSpec'
 import { tuiIcon } from '../../icons'
 import type { TuiThemePalette } from '../../../theme'
@@ -108,7 +109,7 @@ export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainCont
               {sortFixed ? null : <SidebarSortToggle theme={theme} width={sidebarWidth} sort={sidebarSort} iconSet={iconSet}
                 onPress={() => { toggleSidebarSort(); showToggleOutcome('Sidebar sort:', sidebarSort === 'project' ? 'time' : 'project') }} />}
               {status}
-            </> : null}
+            </> : <CoordinatorRailStatus theme={theme} />}
             {workspacesEnabled && (!sections || sections.current === 'spaces') ? <SpacesRail iconSet={iconSet} theme={theme} width={sidebarWidth} onManage={openSpaces} under={fullScreenPopoverOpen} expanded={Boolean(sections)} /> : null}
             {sections && sidebarView === 'sessions' && !controls ? null : sidebarView === 'sessions' && controls ? controls : sidebarView === 'coordinator' && coordinatorControls ? coordinatorControls : <box id="sidebar-project-scope" height={1} flexShrink={0} paddingX={1} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); setAllProjects(value => !value) } }}><text fg={theme.muted} wrapMode="none" selectable={false}>{allProjects ? 'All projects ▾' : 'This project ▾'}</text></box>}
             {sidebarView === 'sessions' ? openSessions : null}

@@ -139,7 +139,9 @@ await waitFor('both teammates to be watched beside the lead', (frame) =>
 
 const frame = setup.captureCharFrame()
 // The rollup reaches the tab strip too, now that the team's chats are tabs.
-if (!frame.split('\n').slice(0, 3).some((line) => line.includes('!1 Lead chat'))) fail('the lead chat\'s tab does not carry its team\'s mark')
+// The strip's own row: the Omni bar and the workspace tabs sit above it.
+const stripRow = (setup.renderer.root.findDescendantById('session-tabs') as unknown as { y: number } | null)?.y ?? -1
+if (!(frame.split('\n')[stripRow] ?? '').includes('!1 Lead chat')) fail('the lead chat\'s tab does not carry its team\'s mark')
 if (!frame.includes(transcriptText('watch-lead'))) fail('watching the team replaced the lead chat')
 if (frame.includes('─ Teammates ─')) fail('the Teammates panel stayed open over the panes')
 // Main-stack keeps the lead on the left and teammates in registration order

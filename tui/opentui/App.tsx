@@ -612,8 +612,18 @@ function OpenTuiWorkspace() {
   // A mod's top-center card is taller than a row, so it keeps the reserved space.
   const topCenterInBar = topBarRows > 0 && topCenterLocal.length === 0 && topBarWidgets.some(widget => widget.hostsCenter)
   const reserveTopCenter = !topCenterInBar && terminalHeight > 10 && (topBarRows > 0 || workspaceSwitcherVisible)
+  // Rows are reported only by the standalone host's size changes. While the island sits in the bar
+  // that host is unmounted, and it remounts at zero height, which reports nothing: the rows it last
+  // reported (at boot, before the bar loaded) stayed reserved as a blank line once the bar went away.
+  useEffect(() => { if (topCenterInBar) setTopCenterRows(0) }, [topCenterInBar])
   const headerRows = topBarRows + (reserveTopCenter ? Math.min(topCenterRows, terminalHeight - 9) : 0)
   const shellHeight = terminalHeight - headerRows
+  // The workspace body sits under the header rows (the Omni bar), and an absolute
+  // child is placed relative to its parent. Renderable geometry and pointer events
+  // are in screen cells, so overlays drawn in the body convert with bodyOrigin, or
+  // every one of them lands a row low whenever the Omni bar is on.
+  const workspaceBodyRef = useRef<BoxRenderable | null>(null)
+  const bodyOrigin = { x: workspaceBodyRef.current?.x ?? 0, y: workspaceBodyRef.current?.y ?? headerRows }
   const engineeringLayout = useEngineeringLayout(terminalWidth, shellHeight)
   const { activity: sidebarActivity, setActivity: setSidebarActivity, pinnedKeys: legacySidebarPinnedKeys, dropLegacyPin } = useSessionSidebarState()
   const { width, height } = engineeringLayout
@@ -5013,16 +5023,18 @@ function OpenTuiWorkspace() {
         items.push({ label: command.label, hint: command.tuiKeyLabel, run: () => runPluginCommand(command, session) })
       }
     }
-    if (source === 'tab' && isPluginEnabled('tab-manager')) {
-      items.push(
+    // A tab's own actions lead its menu: the session's list runs past a screen
+    // (every plugin's session command joins it), and Close tab sat clipped below.
+    const tabItems: ContextMenuItem[] = source === 'tab' ? [
+      { label: 'Close tab', hint: '×', danger: true, run: () => closeSessionTab(session) },
+      ...(isPluginEnabled('tab-manager') ? [
         { label: readPinnedTabs().has(key) ? 'Unpin tab' : 'Pin tab', run: () => toggleSessionTabPin(session) },
         { label: 'Move tab left', run: () => moveSessionTab(session, -1) },
         { label: 'Move tab right', run: () => moveSessionTab(session, 1) },
         { label: readPinnedTabsRow() ? 'Pinned tabs: back in the strip' : 'Pinned tabs: own row', run: () => toggleSessionTabsRow() },
-      )
-    }
-    if (source === 'tab') items.push({ label: 'Close tab', hint: '×', danger: true, run: () => closeSessionTab(session) })
-    setContextMenu({ ...point, title, items })
+      ] : []),
+    ] : []
+    setContextMenu({ ...point, title, items: [...tabItems, ...items] })
   })
   const openSurfaceWindowMenu = useStableEvent((surface: WindowSurfaceId, _index: number, point: { x: number; y: number }) => {
     openWindowControlMenu(surfaceWindowKey(surface), point)
@@ -6157,6 +6169,10 @@ function OpenTuiWorkspace() {
     const box = renderer.root.findDescendantById(id === 'transcript-reader' && shownPopoverTab ? 'popover-tab-frame' : id) as unknown as { x: number; y: number; width: number; height: number } | null
     return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null
   }
+  // The same rectangle in the body's coordinates, for drawing an overlay over it.
+  const bodyRect = <R extends { x: number; y: number }>(rect: R | null): R | null => rect ? { ...rect, x: rect.x - bodyOrigin.x, y: rect.y - bodyOrigin.y } : null
+  const bodyRectOf = (id: string) => bodyRect(rectOf(id))
+  const bodyWindowAreaRect = () => bodyRect(windowAreaRect())
   const inside = (rect: { x: number; y: number; width: number; height: number }, point: { x: number; y: number }) =>
     point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height
   const {
@@ -7412,13 +7428,13 @@ function OpenTuiWorkspace() {
       onCopy={text => { void writeClipboard(text, renderer).then(() => showNotice('info', 'Handoff Markdown copied'), error => showNotice('error', String(error))) }}
       renderTerminal={(panelWidth, panelHeight, focused, register, capture) => <PluginSurfaceHost surfaceId="terminal" placement="panel" cwd={gitRepoCwd || workspaceCwd} provided={pluginServices} theme={theme} width={panelWidth} height={panelHeight} focused={focused} onClose={() => engineeringLayout.setPreferences(previous => ({ ...previous, drawerOpen: false }))} onCaptureChange={capture} onKeyHandlerReady={handler => register(key => { handler(key); return true })} />}
     >
-    <box width={width} height={height} flexDirection="column" backgroundColor={theme.bg}>
+    <box ref={workspaceBodyRef} width={width} height={height} flexDirection="column" backgroundColor={theme.bg}>
       {spacesMenuOpen ? <SpacesManager controller={workspaceContext.controller} theme={theme} width={width} height={height} initialId={spacesMenuSelection} closeId={spacesCloseId} quickSwitch={spacesQuickSwitch} onClose={() => { setSpacesMenuOpen(false); setSpacesPickedFolder(undefined) }} onKeyHandlerReady={handler => { spacesKeyRef.current = handler }}
         initialFolder={spacesPickedFolder} onBrowseFolder={browseFolderForSpace} /> : null}
       {workspaceSwitcherVisible ? <WorkspaceTabs theme={theme} width={width} onManage={openSpaces} under={fullScreenPopoverOpen}
         style={viewSpec.workspaceTabStyle ?? viewSpec.tabStyle} iconSet={viewSpec.workspaceIconSet ?? viewSpec.iconSet} /> : null}
-      <FloatingWindowLayer presentationActive={Boolean(windowPresentation)} maximized={windowZoom === FLOATING_PANE_INDEX} floatingItem={floatingItem} floatingWindow={floatingWindow} fullscreenMode={fullscreenMode} windowSurfacePeek={windowSurfacePeek} readerAreaWidth={readerAreaWidth} windowAreaHeight={windowAreaHeight} windowAreaRef={windowAreaRef} sidebarWidth={sidebarWidth} verticalTabsWidth={verticalTabsWidth} tabsEnabled={tabsEnabled} theme={theme} rectOf={rectOf} startFloatGesture={startFloatGesture} moveFloatGesture={moveFloatGesture} endFloatGesture={endFloatGesture} renderSplitPane={renderSplitPane} dockFloatingWindow={dockFloatingWindow} />
-          {windowPresentation ? <box id="presentation-restore" position="absolute" top={windowAreaRef.current?.y ?? 0} right={rightPanelsWidth} height={1} zIndex={60} backgroundColor={theme.surface2}
+      <FloatingWindowLayer origin={bodyOrigin} presentationActive={Boolean(windowPresentation)} maximized={windowZoom === FLOATING_PANE_INDEX} floatingItem={floatingItem} floatingWindow={floatingWindow} fullscreenMode={fullscreenMode} windowSurfacePeek={windowSurfacePeek} readerAreaWidth={readerAreaWidth} windowAreaHeight={windowAreaHeight} windowAreaRef={windowAreaRef} sidebarWidth={sidebarWidth} verticalTabsWidth={verticalTabsWidth} tabsEnabled={tabsEnabled} theme={theme} rectOf={rectOf} startFloatGesture={startFloatGesture} moveFloatGesture={moveFloatGesture} endFloatGesture={endFloatGesture} renderSplitPane={renderSplitPane} dockFloatingWindow={dockFloatingWindow} />
+          {windowPresentation ? <box id="presentation-restore" position="absolute" top={(windowAreaRef.current?.y ?? bodyOrigin.y) - bodyOrigin.y} right={rightPanelsWidth} height={1} zIndex={60} backgroundColor={theme.surface2}
             onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); restoreWindowPresentation() } }}>
             <text fg={theme.cyan} selectable={false} wrapMode="none">{fullscreenMode ? ' FULLSCREEN · Shift+Z restore ' : ' ZOOM · Ctrl+B m restore '}</text>
           </box> : null}
@@ -7914,7 +7930,7 @@ function OpenTuiWorkspace() {
 
 
 
-      {composerWindowOpen && !presentationHidesComposer ? rectsAround(width, height, composerBackdropHole).map((rect, index) => (
+      {composerWindowOpen && !presentationHidesComposer ? rectsAround(width, height, bodyRect(composerBackdropHole)).map((rect, index) => (
         <box
           key={`composer-backdrop:${index}`}
           id={`composer-backdrop:${index}`}
@@ -7971,8 +7987,8 @@ function OpenTuiWorkspace() {
         windowZoom={windowZoom}
         splitArrangement={splitArrangement}
         arrangedLayout={arrangedLayout!}
-        rectOf={rectOf}
-        windowAreaRect={windowAreaRect}
+        rectOf={bodyRectOf}
+        windowAreaRect={bodyWindowAreaRect}
         setSecondaryDividerHovered={setSecondaryDividerHovered}
         setSplitDividerDragging={setSplitDividerDragging}
         secondaryDividerHovered={secondaryDividerHovered}
@@ -7982,10 +7998,10 @@ function OpenTuiWorkspace() {
 
       {/* Every border between neighbouring panes: the frame before it, its
           right or bottom border, redrawn so it is hittable, and dragged. */}
-      <WindowGroupDividers fullscreenMode={fullscreenMode} windowZoom={windowZoom} windowSurfacePeek={windowSurfacePeek} fittedWindows={fittedWindows} rectOf={rectOf} hoveredWindowBorder={hoveredWindowBorder} splitDividerDragging={splitDividerDragging} setHoveredWindowBorder={setHoveredWindowBorder} setSplitDividerDragging={setSplitDividerDragging} theme={theme} />
+      <WindowGroupDividers fullscreenMode={fullscreenMode} windowZoom={windowZoom} windowSurfacePeek={windowSurfacePeek} fittedWindows={fittedWindows} rectOf={bodyRectOf} hoveredWindowBorder={hoveredWindowBorder} splitDividerDragging={splitDividerDragging} setHoveredWindowBorder={setHoveredWindowBorder} setSplitDividerDragging={setSplitDividerDragging} theme={theme} />
 
       {treeGeometry && !fullscreenMode && windowZoom === null && !windowSurfacePeek ? treeGeometry.dividers.map(divider => {
-        const area = rectOf('window-area')
+        const area = bodyRectOf('window-area')
         if (!area) return null
         const vertical = divider.axis === 'x'
         return <box key={`tree-divider:${divider.path}`} id={`tree-divider:${divider.path}`} position="absolute"
@@ -8004,7 +8020,7 @@ function OpenTuiWorkspace() {
         onMouseUp={event => { event.stopPropagation(); dragTreeDivider(treeDividerDrag, event); treeDividerActivePathRef.current = null; treeDividerCheckpointedRef.current = false; setTreeDividerDrag(null) }} /> : null}
       {treeDividerDrag !== null ? (() => {
         const divider = treeGeometry?.dividers.find(entry => entry.path === treeDividerDrag)
-        const area = rectOf('window-area')
+        const area = bodyRectOf('window-area')
         if (!divider || !area) return null
         const vertical = divider.axis === 'x'
         const extent = vertical ? divider.rect.width : divider.rect.height
@@ -8060,7 +8076,7 @@ function OpenTuiWorkspace() {
       ) : null}
 
       {projectedWindowGeometry ? (() => {
-        const area = windowAreaRect()
+        const area = bodyWindowAreaRect()
         if (!area) return null
         const top = area.y - windowOverflowRows + projectedWindowGeometry.overflowRows
         return projectedWindowGeometry.rects.map((rect, index) => (
@@ -8073,13 +8089,13 @@ function OpenTuiWorkspace() {
       })() : null}
       {floatDockHint ? (
         <>
-          <box id="float-dock-zone" position="absolute" top={floatDockHint.rect.y} left={floatDockHint.rect.x} width={floatDockHint.rect.width} height={floatDockHint.rect.height} zIndex={900} border borderStyle="double" borderColor={theme.cyan} />
-          <box id="float-dock-ghost" position="absolute" top={Math.min(Math.max(0, floatDockHint.y + 1), height - 1)} left={Math.min(Math.max(0, floatDockHint.x + 2), Math.max(0, width - floatDockHint.label.length - 5))} height={1} zIndex={901} backgroundColor={theme.surface3}>
+          <box id="float-dock-zone" position="absolute" top={floatDockHint.rect.y - bodyOrigin.y} left={floatDockHint.rect.x - bodyOrigin.x} width={floatDockHint.rect.width} height={floatDockHint.rect.height} zIndex={900} border borderStyle="double" borderColor={theme.cyan} />
+          <box id="float-dock-ghost" position="absolute" top={Math.min(Math.max(0, floatDockHint.y - bodyOrigin.y + 1), height - 1)} left={Math.min(Math.max(0, floatDockHint.x - bodyOrigin.x + 2), Math.max(0, width - floatDockHint.label.length - 5))} height={1} zIndex={901} backgroundColor={theme.surface3}>
             <text fg={theme.cyan} wrapMode="none" selectable={false}>{` ⠿ ${floatDockHint.label} `}</text>
           </box>
         </>
       ) : null}
-      <SessionDragOverlay sessionDrag={sessionDrag} rectOf={rectOf} windowAreaRect={windowAreaRect} nestedDragPreview={nestedDragPreview} windowNumberOffset={windowNumberOffset} windowKeyTitle={windowKeyTitle} windowItems={windowItems} hasPrimaryFrame={hasPrimaryFrame} theme={theme} height={height} width={width} />
+      <SessionDragOverlay sessionDrag={sessionDrag && { ...sessionDrag, x: sessionDrag.x - bodyOrigin.x, y: sessionDrag.y - bodyOrigin.y }} rectOf={bodyRectOf} windowAreaRect={bodyWindowAreaRect} nestedDragPreview={nestedDragPreview} windowNumberOffset={windowNumberOffset} windowKeyTitle={windowKeyTitle} windowItems={windowItems} hasPrimaryFrame={hasPrimaryFrame} theme={theme} height={height} width={width} />
       <SplitDividerLabel splitDividerDragging={splitDividerDragging} splitDividerPoint={splitDividerPoint} width={width} theme={theme} fittedWindows={fittedWindows} splitSecondaryShare={splitSecondaryShare} arrangedLayout={arrangedLayout} splitReaderShare={splitReaderShare} rightPaneWidth={rightPaneWidth} readerRowBudget={readerRowBudget} />
 
       {windowControlMode && !windowControlsBlocked ? <WindowControlOverlay mode={windowControlMode} theme={theme} width={width} height={height}
@@ -8101,8 +8117,8 @@ function OpenTuiWorkspace() {
         <ContextMenu
           key={`${controlMenuTarget ?? ''}:${contextMenu.title}:${contextMenu.x}:${contextMenu.y}`}
           theme={theme}
-          x={contextMenu.x}
-          y={contextMenu.y}
+          x={contextMenu.x - bodyOrigin.x}
+          y={contextMenu.y - bodyOrigin.y}
           title={contextMenu.title}
           items={contextMenu.items}
           screenWidth={width}

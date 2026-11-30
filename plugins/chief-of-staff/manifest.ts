@@ -1,5 +1,12 @@
 import { PLUGIN_API_VERSION, type PluginManifest } from '../../lib/plugins/types'
-import { COS_DIGEST_PROMPTS } from '../../lib/chiefOfStaff/digestPrompts'
+
+// The standing schedules' prompts. They live here because a manifest imports only the plugin
+// contract; lib/chiefOfStaff reads them back from this file.
+export const COS_DIGEST_PROMPTS = {
+  morning: 'Morning digest: review the board and the user\'s recent work. List what is in flight, what finished overnight, what is blocked, and the three things that need me first today.',
+  stale: 'Check the board. Anything blocked, failed or silent for a long time? If a teammate is stuck, unblock or reassign it. Only tell me if something needs me; otherwise reply "all clear".',
+  eod: 'End-of-day report: what each workstream finished today, what is still open, and what you recommend starting tomorrow.',
+} as const
 
 // A standing lead for a repository: it splits requests into workstreams and delegates them to
 // teammates by rule, and never edits files itself. Its schedules are declared and stay off.

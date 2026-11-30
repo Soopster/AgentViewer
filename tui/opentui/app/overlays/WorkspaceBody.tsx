@@ -409,7 +409,8 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
                   }
                   if (event.button === 2) {
                     const tab = tabAt(event.x)
-                    if (tab) splitPaneActions.sessionMenu(tab, 'tab', event)
+                    // Stopped, or the press reaches the frame below and its own menu replaces this one.
+                    if (tab) { event.stopPropagation(); splitPaneActions.sessionMenu(tab, 'tab', event) }
                     return
                   }
                   if (event.button === 1) {

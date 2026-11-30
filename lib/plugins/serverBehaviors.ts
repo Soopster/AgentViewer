@@ -36,6 +36,7 @@ declare global {
 const BUNDLED_BEHAVIORS: Record<string, () => Promise<PluginBehaviorModule>> = {
   'web-results': async () => (await import('../../plugins/web-results/server')).behavior,
   'project-memory': async () => (await import('../../plugins/project-memory/server')).behavior,
+  corrections: async () => (await import('../../plugins/corrections/server')).behavior,
   'adaptive-ui': async () => (await import('../../plugins/adaptive-ui/server')).behavior,
   'plan-review': async () => (await import('../../plugins/plan-review/server')).behavior,
   pstack: async () => (await import('../../plugins/pstack/server')).behavior,

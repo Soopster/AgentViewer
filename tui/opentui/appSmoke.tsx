@@ -70,13 +70,14 @@ const configuredProvider = ['all', 'codex', 'opencode', 'copilot', 'pi', 'lmstud
   ? process.env.AGENT_VIEWER_PROVIDER!
   : 'claude'
 const providerBadgeLabel = configuredProvider.toUpperCase()
-const providerBadgeSpan = initialSpans.find((span) => span.text.trim() === providerBadgeLabel)
+// The badge is a menu button now (" CLAUDE ▾ "): its label, a caret, and a cell of padding each side.
+const providerBadgeText = ` ${providerBadgeLabel} ▾ `
+const providerBadgeSpan = initialSpans.find((span) => span.text === providerBadgeText)
 const providerBadgeRenderable = setup.renderer.root.findDescendantById('sidebar-provider-badge')
 if (
   !sessionHeaderSpan
   || !providerBadgeSpan
-  || providerBadgeRenderable?.width !== providerBadgeLabel.length + 2
-  || providerBadgeSpan.text.length !== providerBadgeLabel.length + 2
+  || providerBadgeRenderable?.width !== providerBadgeText.length
   || sessionHeaderSpan.bg.toString() === providerBadgeSpan.bg.toString()
 ) {
   throw new Error('Session header provider badge is missing its compact distinctive background')
@@ -423,12 +424,14 @@ if (!coordinationFrame.includes('NEW WORKFLOW')) {
 if (!coordinationFrame.includes('Use separate teammate checkouts')) {
   throw new Error(`New Workflow is missing the optional worktree control:\n${coordinationFrame}`)
 }
-// The playbook list loads after the modal opens.
-for (let attempt = 0; attempt < 20 && !coordinationFrame.includes('2 available'); attempt++) {
+// The playbook list loads after the modal opens. It holds the two saved here plus
+// whatever bundled plugins install (pstack, the Matt Pocock skills).
+const playbookCount = (frame: string) => Number(/(\d+) available/.exec(frame)?.[1] ?? 0)
+for (let attempt = 0; attempt < 20 && playbookCount(coordinationFrame) < 2; attempt++) {
   await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 150)) })
   coordinationFrame = captureCharFrame()
 }
-if (!coordinationFrame.includes('2 available')) {
+if (playbookCount(coordinationFrame) < 2) {
   throw new Error(`New Workflow did not expose the saved playbook selector:\n${coordinationFrame}`)
 }
 if (!coordinationFrame.includes('Autonomy') || !coordinationFrame.includes('Judgment review')) {
