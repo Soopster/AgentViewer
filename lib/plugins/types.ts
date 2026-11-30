@@ -190,7 +190,8 @@ export type PluginManifest = {
    * corner badge). Unlike a surface it is not opened by a command: the shell's
    * slot host loads it at boot, so a widget module must stay small.
    */
-  readonly widgets?: readonly { readonly id: string; readonly slot: PluginWidgetSlot; readonly order?: number }[]
+  /** `hostsCenter`: a top-bar widget that leaves room in its row for the top-center widgets. */
+  readonly widgets?: readonly { readonly id: string; readonly slot: PluginWidgetSlot; readonly order?: number; readonly hostsCenter?: boolean }[]
   /**
    * Terminal transcript views this plugin offers: a built-in `base` plus the
    * fields to change (tui/viewSpec.ts). Shown read-only beside the user's own.

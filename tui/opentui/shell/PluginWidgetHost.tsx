@@ -8,6 +8,7 @@ import { tuiProof } from './proofService'
 import { tuiFocus } from './focusService'
 import { tuiSchedules } from './schedulesService'
 import { tuiNotifications } from '../../../lib/plugins/notifications'
+import { tuiActivityFeed } from '../../../lib/plugins/activityFeed'
 import React, { memo, useEffect, useSyncExternalStore } from 'react'
 import { usePluginWidgets } from '../../../lib/plugins/usePluginWidgets'
 import { useLocalPluginWidgets } from '../../../lib/plugins/useLocalPluginWidgets'
@@ -27,20 +28,30 @@ class WidgetBoundary extends React.Component<{ id: string; children: React.React
 
 export const CORNER_WIDGET_MAX_WIDTH = 76
 
+/** Cells for the activity capsule inside the bar: its longest summary, or just a count when narrow. */
+const centerCells = (width: number) => width >= 100 ? 24 : 10
+const hasActivity = () => tuiActivityFeed.getSnapshot().length > 0
+
 /** A reserved shell row, never an overlay over reader headers or prompts. */
-export function TopBarWidgetHost({ widgets, ...props }: Omit<TuiPluginWidgetProps, 'slot'> & {
+export function TopBarWidgetHost({ widgets, center, ...props }: Omit<TuiPluginWidgetProps, 'slot' | 'center'> & {
   widgets: readonly LoadedPluginWidget<TuiPluginWidget>[]
+  /** The top-center widgets, when a widget in this row leaves room for them. */
+  center?: React.ReactNode
 }) {
+  // Only whether there is anything to show, so activity updates do not redraw the bar.
+  const active = useSyncExternalStore(tuiActivityFeed.subscribe, hasActivity, () => false)
   if (!widgets.length) return null
   const width = Math.floor(props.width / widgets.length)
+  const centerHost = center ? widgets.find(widget => widget.hostsCenter) : undefined
   return <box id="plugin-widget-slot:top-bar" width={props.width} height={1} flexShrink={0} flexDirection="row" overflow="hidden">
-    {widgets.map(({ pluginId, id, view: Widget }) => <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
-      <Widget {...props} services={{ notifications: tuiNotifications.service, ...props.services }} width={width} height={1} slot="top-bar" />
-    </WidgetBoundary>)}
+    {widgets.map(widget => { const { pluginId, id, view: Widget } = widget; return <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
+      <Widget {...props} services={{ notifications: tuiNotifications.service, ...props.services }} width={width} height={1} slot="top-bar"
+        center={widget === centerHost ? { node: center, width: active ? centerCells(width) : 0 } : undefined} />
+    </WidgetBoundary> })}
   </box>
 }
 
-export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, width, height, zIndex, runCommand, reserveRows = false, onRowsChange }: {
+export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, width, height, zIndex, runCommand, reserveRows = false, inline = false, onRowsChange }: {
   slot: PluginWidgetSlot
   theme: TuiThemePalette
   width: number
@@ -49,6 +60,8 @@ export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, wi
   runCommand?: (id: string) => void
   /** Centered widgets can sit in a dedicated row when there is navigation below them. */
   reserveRows?: boolean
+  /** Drawn inside another row's one-line gap: `width` is that gap. */
+  inline?: boolean
   onRowsChange?: (rows: number) => void
 }) {
   const app = useSyncExternalStore(modAppStore.subscribe, modAppStore.getSnapshot, modAppStore.getSnapshot)
@@ -60,6 +73,13 @@ export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, wi
   const empty = widgets.length === 0 && local.length === 0
   useEffect(() => { if (empty) onRowsChange?.(0) }, [empty, onRowsChange])
   if (empty && !onRowsChange) return null
+  if (inline) return <box id={`plugin-widget-slot:${slot}`} width={width} height={1} flexShrink={0} flexDirection="row" justifyContent="center" overflow="hidden">
+    {widgets.map(({ pluginId, id, view: Widget }) => (
+      <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
+        <Widget services={{ notifications: tuiNotifications.service, 'plan-review': tuiPlanReview, proof: tuiProof, schedules: tuiSchedules, 'focus-mode': tuiFocus, repository }} runCommand={runCommand} slot={slot} theme={theme} width={width} height={height} />
+      </WidgetBoundary>
+    ))}
+  </box>
   const slotWidth = Math.max(1, Math.min(width - 4, slot === 'top-center' ? 56 : CORNER_WIDGET_MAX_WIDTH))
   const localCards = local.map(entry => {
     const tone = entry.tone === 'error' ? theme.red : entry.tone === 'warning' ? theme.amber : entry.tone === 'success' ? theme.green : theme.cyan

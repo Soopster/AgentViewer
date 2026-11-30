@@ -57,6 +57,7 @@ import { tuiNotifications } from '../../lib/plugins/notifications'
 import { tuiActivityFeed } from '../../lib/plugins/activityFeed'
 import { useActivityControl } from './app/slices/activityControl'
 import { PluginWidgetHost, TopBarWidgetHost } from './shell/PluginWidgetHost'
+import { useLocalPluginWidgets } from '../../lib/plugins/useLocalPluginWidgets'
 import { usePluginWidgets } from '../../lib/plugins/usePluginWidgets'
 import { tuiPluginWidgets } from './shell/widgetPlugins'
 import type { PluginShellOverview, ShellOverviewAction, ShellOverviewSession } from '../../lib/plugins/shellOverview'
@@ -547,6 +548,7 @@ function OpenTuiWorkspace() {
   const renderer = useRenderer()
   const { width: terminalWidth, height: terminalHeight } = useTerminalDimensions()
   const topBarWidgets = usePluginWidgets('tui', tuiPluginWidgets, 'top-bar')
+  const topCenterLocal = useLocalPluginWidgets(true, 'top-center')
 
   // Frame-timing canary (no-op unless AGENT_VIEWER_PERF=1). Stamp at the top of
   // every render; the effect below reads it after commit.
@@ -603,7 +605,10 @@ function OpenTuiWorkspace() {
   const topBarRows = !fullscreenMode && topBarWidgets.length > 0 && terminalHeight > 1 ? 1 : 0
   const workspaceSwitcherVisible = workspacesEnabled && viewSpec.workspaceSwitcher && !fullscreenMode
   const [topCenterRows, setTopCenterRows] = useState(0)
-  const reserveTopCenter = terminalHeight > 10 && (topBarRows > 0 || workspaceSwitcherVisible)
+  // A top-bar widget with room in its row takes the top-center widgets, so they cost no row of their own.
+  // A mod's top-center card is taller than a row, so it keeps the reserved space.
+  const topCenterInBar = topBarRows > 0 && topCenterLocal.length === 0 && topBarWidgets.some(widget => widget.hostsCenter)
+  const reserveTopCenter = !topCenterInBar && terminalHeight > 10 && (topBarRows > 0 || workspaceSwitcherVisible)
   const headerRows = topBarRows + (reserveTopCenter ? Math.min(topCenterRows, terminalHeight - 9) : 0)
   const shellHeight = terminalHeight - headerRows
   const engineeringLayout = useEngineeringLayout(terminalWidth, shellHeight)
@@ -7304,9 +7309,10 @@ function OpenTuiWorkspace() {
     <BordersContext.Provider value={showBorders}>
     <PaneResizeProvider value={paneResize.context}>
     <box width={terminalWidth} height={terminalHeight} flexDirection="column" backgroundColor={theme.bg}>
-    <PluginWidgetHost slot="top-center" theme={theme} width={terminalWidth} height={terminalHeight} zIndex={NAVIGATION_Z_INDEX}
-      runCommand={runPaletteCommand} reserveRows={reserveTopCenter} onRowsChange={setTopCenterRows} />
-    {topBarRows ? <TopBarWidgetHost widgets={topBarWidgets} theme={theme} width={terminalWidth} height={1} services={{ 'shell-overview': shellOverview }} /> : null}
+    {topCenterInBar ? null : <PluginWidgetHost slot="top-center" theme={theme} width={terminalWidth} height={terminalHeight} zIndex={NAVIGATION_Z_INDEX}
+      runCommand={runPaletteCommand} reserveRows={reserveTopCenter} onRowsChange={setTopCenterRows} />}
+    {topBarRows ? <TopBarWidgetHost widgets={topBarWidgets} theme={theme} width={terminalWidth} height={1} services={{ 'shell-overview': shellOverview }}
+      center={topCenterInBar ? <PluginWidgetHost slot="top-center" inline theme={theme} width={terminalWidth >= 100 ? 24 : 10} height={terminalHeight} zIndex={NAVIGATION_Z_INDEX} runCommand={runPaletteCommand} /> : undefined} /> : null}
     <EngineeringFrame
       inspectorWindowOpen={engineeringLayout.preferences.inspectorPlacement === 'window'}
       inspectorWindowExpanded={splitFocusIndex !== null && windowZoom === splitFocusIndex}

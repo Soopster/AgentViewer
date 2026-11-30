@@ -7,7 +7,7 @@ export const manifest = {
   description: 'Workspace and session context, attention, and shortcuts to files, terminal, search and new sessions.',
   renderers: ['web', 'tui'],
   stateVersion: 1,
-  widgets: [{ id: 'overview', slot: 'top-bar' }],
+  widgets: [{ id: 'overview', slot: 'top-bar', hostsCenter: true }],
   surfaces: [{
     id: 'omni-bar-actions', title: 'Omni bar actions', pin: null, single: true,
     windowLabel: 'Omni bar actions',

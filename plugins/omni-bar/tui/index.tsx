@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import type { GitSummary } from '../../../lib/gitProvider'
@@ -11,8 +11,10 @@ import { searchSessions, sessionTrail } from '../navigation'
 import { useSessionTrail } from '../useSessionTrail'
 
 const SEARCH_ROWS = 8
+/** A repository or session narrower than this says nothing, so the middle sits off centre instead. */
+const MIN_CONTEXT_CELLS = 14
 
-export function OmniBar({ services, theme, width }: TuiPluginWidgetProps) {
+export function OmniBar({ services, theme, width: rowWidth, center }: TuiPluginWidgetProps) {
   const overview = services?.['shell-overview']
   const layout = useOmniLayout(omniLayoutStore)
   const cwd = overview?.snapshot.cwd ?? ''
@@ -42,7 +44,10 @@ export function OmniBar({ services, theme, width }: TuiPluginWidgetProps) {
     return () => clearInterval(timer)
   }, [running, startedAt])
   const nav = useSessionTrail(overview, layout)
-  if (!overview) return null
+  if (!overview) return center ? <box width={rowWidth} height={1} flexDirection="row" justifyContent="center">{center.node}</box> : null
+  // The segments share what the middle of the row does not take.
+  const gap = center ? Math.min(center.width, rowWidth) : 0
+  const width = rowWidth - gap
   const caps = iconSetSegmentCaps(overview.terminalIconSet)
   const powerline = caps !== null
   const segments = overviewSegments(overview.snapshot, gitState?.cwd === cwd ? gitState.summary : null, width, now, overview.commands?.ids, layout,
@@ -53,17 +58,34 @@ export function OmniBar({ services, theme, width }: TuiPluginWidgetProps) {
   const fixedWidth = segments.filter(segment => !flexible(segment)).reduce((sum, item) => sum + item.text.length + 2, 0)
   const contextWidth = Math.max(0, width - fixedWidth)
   const flexibleCount = segments.filter(flexible).length
-  let flexibleIndex = 0
+  const cellsOf = segments.map(segment => flexible(segment) ? 0 : Math.min(width, segment.text.length + 2))
+  const flexibleAt = segments.flatMap((segment, index) => flexible(segment) ? [index] : [])
+  flexibleAt.forEach((index, order) => { cellsOf[index] = Math.floor(contextWidth / flexibleCount) + (order === 0 ? contextWidth % flexibleCount : 0) })
+  // The middle goes after the first context segment, which is sized to put it dead centre when there is room.
+  const firstFlexible = flexibleAt[0]
+  let gapBefore = segments.length
+  if (firstFlexible !== undefined) {
+    gapBefore = firstFlexible + 1
+    const leading = cellsOf.slice(0, firstFlexible).reduce((sum, cells) => sum + cells, 0)
+    const wanted = Math.floor((rowWidth - gap) / 2) - leading
+    const others = contextWidth - wanted
+    if (gap && flexibleCount > 1 && wanted >= MIN_CONTEXT_CELLS && others >= MIN_CONTEXT_CELLS * (flexibleCount - 1)) {
+      cellsOf[firstFlexible] = wanted
+      flexibleAt.slice(1).forEach((index, order) => { cellsOf[index] = Math.floor(others / (flexibleCount - 1)) + (order === 0 ? others % (flexibleCount - 1) : 0) })
+    }
+  } else {
+    let used = 0
+    gapBefore = cellsOf.findIndex(cells => (used += cells) > width / 2)
+    if (gapBefore < 0) gapBefore = segments.length
+  }
   const backgrounds = segments.map((segment, index) =>
     (hovered === segment.action && !segment.disabled) || (powerline && index % 2 === 0) ? theme.surface3 : segment.action === 'search' ? theme.bg : theme.surface2)
   // A right click anywhere on the bar (segments let it bubble) opens its customization.
   const customize = () => { if (overview.commands?.ids.includes('omni-bar-settings')) overview.commands.run('omni-bar-settings') }
-  return <box id="omni-bar" width={width} height={1} flexShrink={0} flexDirection="row" backgroundColor={theme.surface2} overflow="hidden"
+  return <box id="omni-bar" width={rowWidth} height={1} flexShrink={0} flexDirection="row" backgroundColor={theme.surface2} overflow="hidden"
     onMouseDown={event => { if (event.button === 2) { event.stopPropagation(); customize() } }}>
-    {segments.map((segment, index) => {
-      const cells = flexible(segment)
-        ? Math.floor(contextWidth / flexibleCount) + (flexibleIndex++ === 0 ? contextWidth % flexibleCount : 0)
-        : Math.min(width, segment.text.length + 2)
+    {withCenter(segments.map((segment, index) => {
+      const cells = cellsOf[index]!
       return <box key={segment.action} id={`omni-bar:${segment.action}`} width={cells} height={1} flexShrink={0}
         backgroundColor={backgrounds[index]}
         onMouseOver={() => setHovered(segment.action)} onMouseOut={() => setHovered(current => current === segment.action ? null : current)}
@@ -74,8 +96,13 @@ export function OmniBar({ services, theme, width }: TuiPluginWidgetProps) {
             : fitText(` ${segment.text} `, cells)}
         </text>
       </box>
-    })}
+    }), gapBefore, center ? <box key="center" width={gap} height={1} flexShrink={0} flexDirection="row" overflow="hidden">{center.node}</box> : null)}
   </box>
+}
+
+/** Always present once offered, even at no width, so the widgets inside it keep running. */
+function withCenter(segments: ReactNode[], at: number, center: ReactNode): ReactNode[] {
+  return center ? [...segments.slice(0, at), center, ...segments.slice(at)] : segments
 }
 
 export function OmniActions({ services, theme, width, height, registerKeys, close }: TuiPluginViewProps) {

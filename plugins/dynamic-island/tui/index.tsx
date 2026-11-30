@@ -88,9 +88,9 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
   if (expanded) return <box height={1} flexShrink={0} />
   const fill = hovered ? ISLAND.raised : ISLAND.bg
   const colour = statusColors[summary.status]
-  const roomy = width >= 26
+  const roomy = width >= 22
   const label = roomy ? summary.label : width >= 8 ? String(summary.count) : ''
-  const pad = roomy ? (hovered ? '   ' : '  ') : ' '
+  const pad = roomy ? '  ' : ' '
   // Quadrant blocks round off the bottom corners of a notch hanging from the top edge.
   return <box id="activity-island-compact" height={1} maxWidth={width} flexShrink={0} flexDirection="row" overflow="hidden"
     onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)}

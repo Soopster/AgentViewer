@@ -35,7 +35,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'The island at the top of the terminal is a black notch with a short count, such as 1 needs input or 3 running. Open, the list hangs straight from it, with a tile for each state.',
     tui: ['Click the notch, or palette (⌃P) → "Toggle activity island". ↑↓ picks a row, the row’s keys act on it, Esc closes.'],
     web: [],
-    notes: ['A setting switched on and off now leaves one notice, saying where it ended up.'],
+    notes: ['With the Omni bar on, the notch sits inside its row and takes no row of its own.', 'A setting switched on and off now leaves one notice, saying where it ended up.'],
     command: 'activity-island',
   },
   {

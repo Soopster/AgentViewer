@@ -7,7 +7,7 @@ import { createLazyRegistry } from '../extensions/lazyRegistry'
 import { isPluginEnabled, subscribePluginEnablement } from './enablement'
 import { PLUGIN_API_VERSION, type PluginManifest, type PluginRenderer, type PluginWidgetModule, type PluginWidgetSlot } from './types'
 
-export type PluginWidgetSpec = { readonly pluginId: string; readonly id: string; readonly slot: PluginWidgetSlot; readonly order: number }
+export type PluginWidgetSpec = { readonly pluginId: string; readonly id: string; readonly slot: PluginWidgetSlot; readonly order: number; readonly hostsCenter: boolean }
 
 export function listPluginWidgets(renderer: PluginRenderer, manifests: readonly PluginManifest[], slot?: PluginWidgetSlot): PluginWidgetSpec[] {
   const seen = new Set<string>()
@@ -19,7 +19,7 @@ export function listPluginWidgets(renderer: PluginRenderer, manifests: readonly 
       if (seen.has(key)) throw new Error(`Duplicate plugin widget: ${key}`)
       seen.add(key)
       if (slot && widget.slot !== slot) continue
-      specs.push({ pluginId: manifest.id, id: widget.id, slot: widget.slot, order: widget.order ?? 0 })
+      specs.push({ pluginId: manifest.id, id: widget.id, slot: widget.slot, order: widget.order ?? 0, hostsCenter: widget.hostsCenter === true })
     }
   }
   return specs.sort((a, b) => a.order - b.order || a.pluginId.localeCompare(b.pluginId) || a.id.localeCompare(b.id))
