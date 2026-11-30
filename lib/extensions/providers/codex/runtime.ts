@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { createCodexReasoningTracker } from '../../../codexReasoning'
 import { createCodexTurnSpend } from '../../../codexTurnSpend'
 import { saveCodexReasoningMetadata } from '../../../codexReasoningStore'
+import { saveCodexTurnUsage } from '../../../codexTurnUsageStore'
 import { parseQuestionAnswers, commandResultEvent, startTurnWatchdog, createTurnUsageReporter, parseAttachments, parseEffort, parseTurnRequestId } from '../runtimeCore'
 import { steerViewSession } from '../../../sessionSteering'
 import { listPendingProviderPermissionPayloads } from '../../../sessionControlPlane'
@@ -623,6 +624,9 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
                 const result = turnSpend.result();
                 if (targetTurnId && result) {
                     safeEnqueue(`event: codex-turn-spend\ndata: ${JSON.stringify({ sessionId, turnId: targetTurnId, ...result })}\n\n`);
+                    // Codex's history carries no usage, so the turn's is kept for the read path (Analytics, Cost of code).
+                    const { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens } = result.usage;
+                    void saveCodexTurnUsage(sessionId, targetTurnId, { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, model: currentModel && currentModel !== 'codex' ? currentModel : null, partial: result.partial, at: Date.now() }).catch(() => {});
                 }
             };
             const reasoning = createCodexReasoningTracker(sessionId, cachedSnapshot?.tokenUsage);

@@ -238,6 +238,7 @@ Options:
 Pairing a phone:
   agent-viewer pair                       # against a daemon on port 3000
   agent-viewer lsp [--url <url|port>]     # agent blame as a language server for any editor
+  agent-viewer lsp install <code|cursor|windsurf>  # the Agent blame extension for a VS Code-family editor
   agent-viewer pair --attach 4000 --scope read-only
 
 Watching another machine's teams (the Coordinator rail lists them):
@@ -669,9 +670,10 @@ if (command === '-h' || command === '--help' || command === 'help') {
   forwardSignals(child)
   trackExit(child)
 } else if (command === 'lsp') {
-  // Agent blame for any editor: a stdio language server over a running daemon.
-  const entrypoint = fileURLToPath(new URL('./agent-viewer-lsp.mjs', import.meta.url))
-  const child = spawn(process.execPath, [entrypoint, ...args.slice(1)], { stdio: 'inherit' })
+  // Agent blame for any editor: a stdio language server over a running daemon;
+  // `lsp install <editor>` puts the VS Code-family extension that runs it in place.
+  const entrypoint = fileURLToPath(new URL(args[1] === 'install' ? './agent-viewer-lsp-install.mjs' : './agent-viewer-lsp.mjs', import.meta.url))
+  const child = spawn(process.execPath, [entrypoint, ...args.slice(args[1] === 'install' ? 2 : 1)], { stdio: 'inherit' })
   child.on('error', (error) => { throw error })
   forwardSignals(child)
   trackExit(child)

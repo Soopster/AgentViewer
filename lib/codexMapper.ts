@@ -9,6 +9,7 @@ import type {
   SubagentActivity,
   TextBlock,
 } from './types'
+import type { CodexTurnUsageMap } from './codexTurnUsageStore'
 import { subagentName } from './subagentActivity'
 import type {
   CodexExperimentalFeature,
@@ -492,7 +493,12 @@ export function mapCodexThreadToSessionInfo(thread: CodexThread, tag: string | n
   }
 }
 
-export function mapCodexThreadToMessages(thread: CodexThread, reasoningMetadata: CodexReasoningMetadata = {}): SessionMessage[] {
+/**
+ * `turnUsage` is what Agent Viewer recorded for the turns it ran
+ * (`lib/codexTurnUsageStore.ts`); each lands on its turn's last assistant
+ * message, with the model, since Codex's own history carries neither.
+ */
+export function mapCodexThreadToMessages(thread: CodexThread, reasoningMetadata: CodexReasoningMetadata = {}, turnUsage: CodexTurnUsageMap = {}): SessionMessage[] {
   const messages: SessionMessage[] = []
   const turns = [...thread.turns]
 
@@ -522,6 +528,16 @@ export function mapCodexThreadToMessages(thread: CodexThread, reasoningMetadata:
         payload: item,
       })
       messages.push(...itemMessages)
+    }
+
+    const usage = turnUsage[turn.id]
+    if (usage) {
+      const carrier = messages.findLast(message => message.turnId === turn.id && message.type === 'assistant')
+      if (carrier) {
+        const payload = carrier.message as ApiMessage
+        payload.usage = { input_tokens: usage.inputTokens, output_tokens: usage.outputTokens, cache_read_input_tokens: usage.cacheReadTokens, cache_creation_input_tokens: usage.cacheWriteTokens ?? 0 }
+        if (usage.model) payload.model = usage.model
+      }
     }
 
     if (turn.error) {

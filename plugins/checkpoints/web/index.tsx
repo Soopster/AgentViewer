@@ -4,7 +4,8 @@
 // The same operations as the TUI's ⇧U popover, through the `checkpoints`
 // service: every turn's snapshot, what changed since it, restoring a file or
 // the whole tree, and the working diff as hunks to reject, commit or PR.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useDomDiffSeen } from '@/lib/comprehension/domSeen'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
 import type { WebPluginView, WebPluginViewProps } from '@/components/shell/pluginTypes'
 import type { CheckpointFileChange, TurnCheckpoint, WorkingDiffHunk } from '@/lib/plugins/checkpoints'
@@ -28,15 +29,18 @@ function FindingNote({ finding }: { finding: SecondOpinionFinding }) {
   )
 }
 
-function DiffText({ text, findings = [], file }: { text: string; findings?: SecondOpinionFinding[]; file?: string }) {
+function DiffText({ text, findings = [], file, cwd }: { text: string; findings?: SecondOpinionFinding[]; file?: string; cwd?: string }) {
+  // The added lines on screen count as read (Comprehension debt).
+  const ref = useRef<HTMLPreElement | null>(null)
+  useDomDiffSeen(ref, text, cwd, !!cwd && !!text.trim(), file)
   if (!text.trim()) return <div style={{ color: 'var(--text-2)' }}>No differences.</div>
   const lines = text.split('\n')
   const placed = placeFindingsInDiff(lines, findings, file)
   return (
-    <pre data-checkpoint-diff style={{ margin: 0, fontFamily: 'var(--font-mono, monospace)', fontSize: 12, lineHeight: 1.5, whiteSpace: 'pre', overflow: 'auto' }}>
+    <pre ref={ref} data-checkpoint-diff style={{ margin: 0, fontFamily: 'var(--font-mono, monospace)', fontSize: 12, lineHeight: 1.5, whiteSpace: 'pre', overflow: 'auto' }}>
       {lines.map((line, index) => (
         <div key={index}>
-          <div style={{ color: line.startsWith('+') && !line.startsWith('+++') ? 'var(--green, #3fb950)' : line.startsWith('-') && !line.startsWith('---') ? 'var(--red, #f85149)' : line.startsWith('@@') ? 'var(--cyan, #39c5cf)' : 'var(--text-2)' }}>{line || ' '}</div>
+          <div data-seen-added={line.startsWith('+') && !line.startsWith('+++') ? line.slice(1) : undefined} style={{ color: line.startsWith('+') && !line.startsWith('+++') ? 'var(--green, #3fb950)' : line.startsWith('-') && !line.startsWith('---') ? 'var(--red, #f85149)' : line.startsWith('@@') ? 'var(--cyan, #39c5cf)' : 'var(--text-2)' }}>{line || ' '}</div>
           {placed.get(index)?.map(finding => <FindingNote key={finding.id} finding={finding} />)}
         </div>
       ))}
@@ -153,7 +157,7 @@ function Checkpoints({ services, placement, close }: WebPluginViewProps) {
             ))}
           <div style={{ marginTop: 10, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
             <div style={{ fontSize: 12, color: 'var(--text-2)', marginBottom: 4 }}>{file ? file : 'All files'}</div>
-            {diff === null ? <div style={{ color: 'var(--text-2)' }}>Reading diff…</div> : <DiffText text={diff} findings={findingsForRange(opinion, checkpoint.sha, null)} file={file ?? undefined} />}
+            {diff === null ? <div style={{ color: 'var(--text-2)' }}>Reading diff…</div> : <DiffText text={diff} findings={findingsForRange(opinion, checkpoint.sha, null)} file={file ?? undefined} cwd={cwd} />}
           </div>
         </>}
       </div>
@@ -184,7 +188,7 @@ function Checkpoints({ services, placement, close }: WebPluginViewProps) {
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{hunk.file} <span style={{ color: 'var(--text-2)' }}>{hunk.header}</span></span>
               {button(`reject:${index}`, 'Reject', async () => { await checkpoints.rejectHunk(cwd, hunk.patchText); return `Rejected a hunk in ${hunk.file}` })}
             </div>
-            <div style={{ padding: '4px 8px' }}>{workingFindings ? findingsInHunk(hunk, workingFindings.findings).map(finding => <FindingNote key={finding.id} finding={finding} />) : null}<DiffText text={hunk.lines.join('\n')} /></div>
+            <div style={{ padding: '4px 8px' }}>{workingFindings ? findingsInHunk(hunk, workingFindings.findings).map(finding => <FindingNote key={finding.id} finding={finding} />) : null}<DiffText text={hunk.lines.join('\n')} file={hunk.file} cwd={cwd} /></div>
           </div>
         ))}
       </>}

@@ -151,6 +151,20 @@ function usageFromMessage(message: SessionMessage): {
   }
 }
 
+/**
+ * Every token any message reports, summed. Part of the signatures, because
+ * usage can arrive on a row after the row itself (Codex turns are given theirs
+ * when the turn ends), and a signature of the last row alone would not move.
+ */
+export function messagesUsageTally(messages: readonly SessionMessage[]): number {
+  let total = 0
+  for (const message of messages) {
+    const usage = (message.message as Partial<ApiMessage> | undefined)?.usage
+    if (usage) total += (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0)
+  }
+  return total
+}
+
 export function messageSignature(provider: AgentProvider, messages: SessionMessage[]): string {
   const last = messages.at(-1)
   if (!last) return `${provider}:0`
@@ -161,6 +175,7 @@ export function messageSignature(provider: AgentProvider, messages: SessionMessa
     last.type,
     last.timestamp ?? '',
     last.turnId ?? '',
+    messagesUsageTally(messages),
   ].join(':')
 }
 

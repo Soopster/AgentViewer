@@ -13,6 +13,7 @@ import { buildDiffGeometry, diffRowKeys, type DiffGeometry } from './geometry'
 import { useDiffContext } from './useDiffContext'
 import { useDiffViewport } from './useDiffViewport'
 import { useDiffHighlights } from './useDiffHighlights'
+import { useDiffSeen } from './useDiffSeen'
 import { diffGutterDigits, diffStackRowHeight, diffStackTextColumns } from './rowStyle'
 import { DiffContextGapRow, DiffStackRow } from './DiffStackRow'
 
@@ -49,7 +50,7 @@ export function useStackDiffModel(options: StackDiffModelOptions) {
   const geometry: DiffGeometry = useMemo(() => buildDiffGeometry(rows.map((row, index) => ({ keys: diffRowKeys(row), height: heights[index]! }))), [rows, heights])
   const hunkRows = useMemo(() => rows.flatMap((row, index) => row.tone === 'hunk' ? [index] : []), [rows])
   return {
-    files: base?.files, rows, heights, geometry, hunkRows, gutterDigits, textColumns, tabWidth, wrap, showLineNumbers, width, documentKey, appearance,
+    files: base?.files, rows, heights, geometry, hunkRows, gutterDigits, textColumns, tabWidth, wrap, showLineNumbers, width, documentKey, appearance, cwd,
     expansions, changeContext: change as (gap: DiffContextGap, collapse?: boolean) => void,
   }
 }
@@ -105,6 +106,7 @@ export function StackDiffView({ model, theme, height, id, cursor = null, jumpKey
   const ref = scrollRef ?? ownRef
   const window = useDiffViewport(ref, model.geometry, model.documentKey, ready, height, jumpKey, undefined, jumpRevision)
   const highlights = useDiffHighlights(model.files, model.rows, window.start, window.end, model.appearance, highlight)
+  useDiffSeen(model.rows, model.geometry, window.top, height, model.cwd, ready)
   return <scrollbox ref={ref} id={id} height={height} flexShrink={0}>
     {window.before > 0 ? <box height={window.before} flexShrink={0} /> : null}
     {!model.rows.length ? <text fg={theme.dim}>{` ${emptyText}`}</text> : null}

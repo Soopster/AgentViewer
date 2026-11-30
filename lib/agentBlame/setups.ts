@@ -79,8 +79,12 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
   {
     id: 'vscode',
     editor: 'VS Code, Cursor, Windsurf',
-    file: '—',
-    snippet: '',
-    notes: ['These editors run a language server only from an extension, and Agent Viewer does not ship one yet.', 'Until it does, Code provenance in Agent Viewer shows the same information.'],
+    file: 'a terminal',
+    snippet: ['npx -y agent-viewer lsp install code', '# or: … lsp install cursor   … lsp install windsurf'].join('\n'),
+    notes: [
+      'Installs the Agent blame extension with the editor\'s own command-line tool, then reload the window.',
+      'Hovers and code lenses both show. Settings are under "Agent blame".',
+      'Without the editor\'s CLI, `… lsp install vsix` writes the .vsix to install from the Extensions view.',
+    ],
   },
 ]

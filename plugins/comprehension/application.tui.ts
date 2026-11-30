@@ -14,11 +14,15 @@ export const tuiApplication: PluginApplicationModule = {
       const batch = [...pending]
       pending.clear()
       void import('../../lib/comprehension/service').then(async ({ noteCodeSeen }) => {
-        for (const [file, lines] of batch) await noteCodeSeen(file, lines).catch(() => 0)
+        for (const [key, lines] of batch) {
+          const [repoCwd, file] = key.split('\0') as [string, string]
+          await noteCodeSeen(file, lines, repoCwd || undefined).catch(() => 0)
+        }
       })
     }
-    context.defer(setCodeSeenSink((file, lines) => {
-      pending.set(file, [...(pending.get(file) ?? []), ...lines])
+    context.defer(setCodeSeenSink((file, lines, repoCwd) => {
+      const key = `${repoCwd ?? ''}\0${file}`
+      pending.set(key, [...(pending.get(key) ?? []), ...lines])
       timer ??= setTimeout(flush, 500)
     }))
     context.defer(() => { if (timer) { clearTimeout(timer); flush() } })

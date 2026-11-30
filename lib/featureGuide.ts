@@ -31,6 +31,30 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'agent-blame-vscode', title: 'Agent blame in VS Code, Cursor and Windsurf', added: '2026-11-30', area: 'Review', plugin: 'agent-blame',
+    summary: 'The Agent blame extension brings the same hovers and code lenses to VS Code-family editors: who wrote a line, the prompt behind it, and what the file cost.',
+    tui: ['In a terminal: `agent-viewer lsp install code` (or cursor, windsurf), then reload the editor window.'],
+    web: ['Palette → "Agent blame in your editor" → VS Code, Cursor, Windsurf: the command to copy.'],
+    notes: ['Agent Viewer must be running.', 'Without the editor\'s command-line tool, `agent-viewer lsp install vsix` writes a .vsix to install from the Extensions view.'],
+    command: 'open-agent-blame',
+  },
+  {
+    id: 'comprehension-diffs', title: 'Reading a diff counts as reading the code', added: '2026-11-30', area: 'Review', plugin: 'comprehension',
+    summary: 'Comprehension debt now counts what you read in diff reviews: the added lines on screen in the Git review, Checkpoints & review (⇧U), pull requests and the Engineering inspector count as read once the view holds still for a moment.',
+    tui: ['Scroll a diff in the Git review, ⇧U or a pull request; what stays on screen is recorded.'],
+    web: ['The same in the Git review, Checkpoints & review and pull request views.'],
+    notes: ['Only lines wholly on screen count, after about a second and a half.'],
+    command: 'open-comprehension',
+  },
+  {
+    id: 'codex-usage', title: 'Codex turns now have a cost', added: '2026-11-30', area: 'Review', plugin: 'line-cost',
+    summary: 'Codex keeps no token usage in its history, so Agent Viewer now records each Codex turn it runs. Those turns count in Analytics and Cost of code instead of showing as unpriced.',
+    tui: ['Nothing to do: run Codex turns from Agent Viewer as usual.'],
+    web: ['Nothing to do: run Codex turns from Agent Viewer as usual.'],
+    notes: ['Turns run in the Codex CLI itself are still unpriced.', 'A model with no listed price (GPT-6, for one) records tokens but no dollar figure.'],
+    command: 'open-line-cost',
+  },
+  {
     id: 'web-composer-tidy', title: 'A smaller, clearer composer on the Web', added: '2026-11-30', area: 'Composer',
     summary: 'The composer now has one toolbar and one status line. Settings say what they are, and a risky permission mode turns amber. Attachments and composer tools are listed by name under ＋.',
     tui: [],
@@ -56,7 +80,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'Hover a line in Neovim, Helix, Sublime Text or a JetBrains IDE to see which agent session wrote it, the prompt behind it and what the file cost. Code lenses mark each run of agent-written lines. It is a language server, `agent-viewer lsp`, reading from the running Agent Viewer.',
     tui: ['Palette (⌃P) → "Agent blame in your editor" lists each editor\'s setup; j/k picks one, c copies it.'],
     web: ['Palette → "Agent blame in your editor": the same setups with a Copy button.'],
-    notes: ['Agent Viewer must be running (agent-viewer --daemon, or the web app).', 'VS Code, Cursor and Windsurf need an extension, which is not shipped yet.'],
+    notes: ['Agent Viewer must be running (agent-viewer --daemon, or the web app).', 'VS Code, Cursor and Windsurf: `agent-viewer lsp install code` (or cursor, windsurf) installs the extension.'],
     command: 'open-agent-blame',
   },
   {

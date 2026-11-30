@@ -3,7 +3,11 @@
 // renderer (in process for the TUI, a POST for the Web), so a viewer can report
 // what it shows without knowing whether anything records it.
 
-export type CodeSeenSink = (file: string, lines: string[]) => void
+/**
+ * `file` is absolute, or (with `repoCwd`) relative to the top of the checkout
+ * holding `repoCwd` — the form a git diff names its files in.
+ */
+export type CodeSeenSink = (file: string, lines: string[], repoCwd?: string) => void
 
 let sink: CodeSeenSink | null = null
 
@@ -17,10 +21,15 @@ export function codeSeenRecording(): boolean {
   return sink !== null
 }
 
-/** Lines of an absolute `file` stayed on screen long enough to have been read. */
-export function noteCodeSeen(file: string, lines: string[]): void {
+/** Lines of `file` stayed on screen long enough to have been read. See `CodeSeenSink` for the path forms. */
+export function noteCodeSeen(file: string, lines: string[], repoCwd?: string): void {
   if (!sink || !file || lines.length === 0) return
-  try { sink(file, lines) } catch { /* recording must never break a viewer */ }
+  if (!repoCwd && !isAbsolutePath(file)) return
+  try { sink(file, lines, repoCwd) } catch { /* recording must never break a viewer */ }
+}
+
+export function isAbsolutePath(file: string): boolean {
+  return file.startsWith('/') || /^[A-Za-z]:[\\/]/.test(file)
 }
 
 /** How long a view must stay put before its lines count as read. */

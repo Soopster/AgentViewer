@@ -2958,6 +2958,15 @@ Nothing is new in the index, and it makes no model calls.
   file. Paths outside the checkout, and `.agent-viewer-data/`, are not this repository's cost.
 - Reports are cached per repository until the index moves (`readLineCostSignature`: newest edit and message rows) or
   an edited file's size or mtime changes. At most `LINE_COST_MAX_FILES` files are read, busiest first.
+- **Codex usage is recorded by the send path, because Codex keeps none.** `thread/read` and `thread/turns/list`
+  carry no tokens, and `account/usage/read { threadId }` answered `threadUsage: null` here (it is filled only where
+  the account's billing route allows). The rollout JSONL has `token_count` events, but providers are read only
+  through their SDKs. So `emitTurnSpend` saves each turn's `createCodexTurnSpend` result
+  (`lib/codexTurnUsageStore.ts`, per thread), and `mapCodexThreadToMessages` puts it on the turn's last assistant
+  message with the model. Turns run in the Codex CLI itself stay unpriced. **The index signatures include a usage
+  tally** (`messagesUsageTally`), and the append path rewrites a prefix whose tokens changed: usage reaches a turn's
+  rows after they were indexed, and a signature of the last row alone never moved. GPT-6 models have no listed
+  price, so their turns record tokens and stay unpriced.
 - Sonnet 5 had no price entry and fell to the bare `/sonnet/` rule, which has no cache rates, so every cache read was
   priced as full input (10x). It is now priced as Sonnet 4.
 
@@ -2982,15 +2991,26 @@ re-indenting a line keeps it seen, and rewriting it makes it unseen again.
   - an open Edit or Write card on the Web (the timeline mounts only visible rows, so mounted means on screen);
   - a file explicitly marked read (two presses).
 
-  Diff-review viewers (Git, ⇧U, pull requests) do not report yet. Only absolute paths are recorded: a relative
-  path names no file without the session's directory, and a guess would credit the wrong file.
+  - a diff's added lines wholly on screen once it holds still: the TUI Git review and Engineering inspector
+    (`useDiffSeen` in `tui/opentui/diff/`, from the row geometry), ⇧U's diff and selected hunk, the TUI pull
+    request view, and on the Web the Git, Checkpoints and pull request views (`useDomDiffSeen`,
+    `lib/comprehension/domSeen.ts`).
+
+  A path is absolute, or a diff's path relative to the top of the checkout holding the viewer's `repoCwd`
+  (git names files that way whatever directory it ran in). A bare relative path is refused: a guess would
+  credit the wrong file. **The Web reads Pierre's DOM**: an added line is a
+  `[data-line-type="change-addition"][data-line]` content cell (the gutter cell carries the same type, told
+  apart by `data-column-number`), inside open shadow roots; a diff the host draws itself marks its added lines
+  `data-seen-added="<text>"`. The visible text is credited to the files whose additions hold it, read from the
+  patch. A Pierre upgrade that renames those attributes silently records nothing; `diffSeenSmoke.ts` cannot see
+  that, only a browser can (checked in headless Chrome against the real `PierrePatchDiffView`).
 - **The store is one append-only JSONL file shared by processes** (`.agent-viewer-data/comprehension/seen.jsonl`).
   A reader catches up from its last offset before every note and every report, so a line another process
   recorded is not appended again. Re-reading its own append is harmless, because remembering is idempotent.
   Headless browser checks count as reading, so clear the store after one.
 
 `npm run comprehension:smoke` (a real index, a second process writing the store; seven mutations verified, plus
-the TUI view). Not verified: a person's real reading over a day, and the web view in a browser.
+the TUI view, the diff row rules and `diffSeenViewSmoke.tsx`, which scrolls a real `StackDiffView`: five more). Not verified: a person's real reading over a day, and the web view in a browser.
 
 ### Agent blame language server (`bin/agent-viewer-lsp.mjs`, `plugins/agent-blame`)
 
@@ -2998,6 +3018,15 @@ the TUI view). Not verified: a person's real reading over a day, and the web vie
 It answers hovers (session, model, prompt, the file's cost, and the `agent-viewer session read` command) and code
 lenses (one per run of agent-written lines) from a running daemon's `/api/provenance/blame` and `/api/line-cost`.
 It computes nothing itself.
+
+**VS Code, Cursor and Windsurf get it through an extension** (`editors/vscode-agent-blame/`), plain JS with no
+dependencies and its own minimal LSP client, so the server stays the single implementation.
+`agent-viewer lsp install <code|cursor|windsurf|vsix>` (`bin/agent-viewer-lsp-install.mjs`) packs the .vsix by
+hand (a store-only zip plus manifest, so no packaging tool) and installs it with the editor's own CLI. The .vsix
+records this copy's `node` and server script (`server.json`), so the editor runs the version it was installed
+from; if that path is gone it falls back to `agent-viewer` on PATH, then npx. A server that keeps dying is
+retried three times and then left alone until the restart command or a settings change: respawning per hover
+would spawn a process per mouse move. Hover markdown is untrusted (`isTrusted = false`): it holds prompt text.
 
 - **The daemon is found** from `--url`, then `AGENT_VIEWER_URL` / `AGENT_VIEWER_ATTACH`, then the daemon records,
   then port 3000. Only a listener whose `/api/version` names `agent-viewer` counts. If nothing answers, the editor
@@ -3007,7 +3036,9 @@ It computes nothing itself.
 - Prompt excerpts drop harness markup (`<local-command-stdout>`). The plugin is the per-editor setup guide
   (`lib/agentBlame/setups.ts`). VS Code-family editors need an extension, which is not shipped, and the guide says so.
 
-`npm run agentblame:smoke`: the real launcher against a stand-in daemon (three mutations verified). It was also
+`npm run agentblame:smoke`: the real launcher against a stand-in daemon (three mutations verified), and the
+extension against a stand-in `vscode` module and the real server (`vscodeAgentBlameSmoke.mjs`, nine mutations).
+The .vsix was installed by real VS Code into a scratch extensions directory; hovers inside a running VS Code were not checked. It was also
 checked live against the dev server, and was not tried inside a real editor.
 
 ### Multiplayer sessions (`lib/multiplayer/`, `plugins/multiplayer`)

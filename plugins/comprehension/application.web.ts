@@ -11,13 +11,15 @@ export const webApplication: PluginApplicationModule = {
     let timer: ReturnType<typeof setTimeout> | null = null
     const flush = () => {
       timer = null
-      for (const [file, lines] of pending) {
-        void fetch('/api/comprehension', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file, lines }), keepalive: true }).catch(() => {})
+      for (const [key, lines] of pending) {
+        const [cwd, file] = key.split('\0') as [string, string]
+        void fetch('/api/comprehension', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file, lines, ...(cwd ? { cwd } : {}) }), keepalive: true }).catch(() => {})
       }
       pending.clear()
     }
-    context.defer(setCodeSeenSink((file, lines) => {
-      pending.set(file, [...(pending.get(file) ?? []), ...lines])
+    context.defer(setCodeSeenSink((file, lines, repoCwd) => {
+      const key = `${repoCwd ?? ''}\0${file}`
+      pending.set(key, [...(pending.get(key) ?? []), ...lines])
       timer ??= setTimeout(flush, 500)
     }))
     context.defer(() => { if (timer) { clearTimeout(timer); flush() } })

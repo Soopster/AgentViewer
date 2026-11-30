@@ -624,6 +624,14 @@ function tryAppendMessagesForSession(
   const existingLastKey = typeof lastRow?.key === 'string' ? lastRow.key : null
   const expectedLastKey = next[existingCount - 1]?.key
   if (!existingLastKey || !expectedLastKey || existingLastKey !== expectedLastKey) return false
+  // Usage can reach a row after it was indexed (a Codex turn is given its usage
+  // when it ends), so the prefix must also agree on tokens or it is rewritten.
+  const usageRow = db
+    .prepare('SELECT COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0) AS t FROM messages WHERE session_key = ?')
+    .get(sessionKey) as { t?: number } | undefined
+  let prefixUsage = 0
+  for (const record of next.slice(0, existingCount)) prefixUsage += record.inputTokens + record.outputTokens + record.cacheReadTokens + record.cacheWriteTokens
+  if ((usageRow?.t ?? 0) !== prefixUsage) return false
 
   insertMessages(db, next.slice(existingCount))
   return true

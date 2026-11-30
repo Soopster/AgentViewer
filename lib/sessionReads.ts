@@ -59,6 +59,7 @@ import { timeAsync } from './perfLog'
 import { pluginsMayPresentToolCards } from './plugins/toolCardsGate'
 import { withTimeout } from './withTimeout'
 import { PROVIDER_MODEL_DISCOVERY_TIMEOUT_MS } from './providerWarmup'
+import { messagesUsageTally } from './session-index/messages'
 
 export type ListParams = {
   limit: number
@@ -179,7 +180,7 @@ function rememberPersistedMessagesSignature(key: string, signature: string): voi
 function messagesPersistSignature(messages: SessionMessage[]): string {
   if (messages.length === 0) return '0::'
   const last = messages[messages.length - 1]
-  return `${messages.length}:${last.uuid ?? ''}:${last.timestamp ?? ''}`
+  return `${messages.length}:${last.uuid ?? ''}:${last.timestamp ?? ''}:${messagesUsageTally(messages)}`
 }
 
 async function syncMessagesBestEffort(

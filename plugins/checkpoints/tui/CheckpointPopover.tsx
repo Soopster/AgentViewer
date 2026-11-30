@@ -10,6 +10,8 @@ import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiTheme
 import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
+import { buildDiffGeometry, useDiffSeen, useScrollTop } from '../../../tui/opentui/shell/sdkDiff'
+import { addedLinesOfRows, rowsOfUnifiedDiff, useCodeSeenGroups } from '../../../lib/comprehension/useCodeSeen'
 import { checkpointForPrompt } from '../../../lib/rewindCheckpoint'
 import type { CheckpointFileChange, PluginCheckpointsService, TurnCheckpoint, WorkingDiffHunk } from '../../../lib/plugins/checkpoints'
 import { findingsInFile, findingsInHunk, openFindingsFor, placeFindingsInDiff, secondOpinionGlyph, secondOpinionLabel, workingTreeFindings, type SecondOpinionFinding, type SecondOpinionService, type SecondOpinionSnapshot } from '../../../lib/plugins/secondOpinion'
@@ -433,6 +435,17 @@ export function CheckpointPopover({
   }, [diffLines, diffOf, opinion])
   const workingFindings = useMemo(() => workingTreeFindings(opinion), [opinion])
   const findingColor = (finding: SecondOpinionFinding) => finding.severity === 'bug' ? theme.red : finding.severity === 'risk' ? theme.amber : theme.muted
+  // The diff lines on screen count as read (Comprehension debt); a finding under a line takes its own rows.
+  const diffScrollTop = useScrollTop(scrollRef, !!diffLines)
+  const diffSeenRows = useMemo(() => rowsOfUnifiedDiff(diffLines ?? []), [diffLines])
+  const diffSeenGeometry = useMemo(() => buildDiffGeometry((diffLines ?? []).map((_, index) => ({ keys: [], height: 1 + (diffFindings.get(index)?.length ?? 0) }))), [diffFindings, diffLines])
+  useDiffSeen(diffSeenRows, diffSeenGeometry, diffScrollTop, bodyH, cwd, !!diffLines)
+  // So does the selected hunk's preview on the review tab (the scroll keeps the selected row in view).
+  const reviewPreview = !diffLines && tab === 'review' ? reviewRows[clampedCursor] : undefined
+  const reviewSeen = useMemo(() => reviewPreview?.kind === 'hunk'
+    ? addedLinesOfRows(reviewPreview.hunk.lines.slice(1, 13).map(text => ({ text })), reviewPreview.hunk.file)
+    : [], [reviewPreview])
+  useCodeSeenGroups(reviewSeen, reviewSeen.length > 0, cwd)
   const findingLine = (finding: SecondOpinionFinding, indent: string) => `${indent}◎ ${secondOpinionGlyph(finding.severity)} ${finding.severity}: ${finding.title}`.slice(0, innerW)
 
   const footerHint = commitMode

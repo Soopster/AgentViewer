@@ -85,12 +85,20 @@ async function catchUp(state: SeenState): Promise<void> {
 }
 
 /**
- * A person had these lines of `file` on screen. Lines are matched by text, so
+ * A person had these lines of `file` on screen. `file` is absolute, or relative
+ * to the top of the checkout holding `repoCwd`. Lines are matched by text, so
  * pass them as shown; untracked lines (blank, braces) are ignored. Returns how
  * many lines were new to the store.
  */
-export async function noteCodeSeen(file: string, lines: string[]): Promise<number> {
-  if (!path.isAbsolute(file) || lines.length === 0) return 0
+export async function noteCodeSeen(file: string, lines: string[], repoCwd?: string): Promise<number> {
+  if (lines.length === 0) return 0
+  if (!path.isAbsolute(file)) {
+    // A diff's path: relative to the top of the checkout holding repoCwd.
+    if (!repoCwd) return 0
+    const top = await checkoutOf(path.resolve(repoCwd))
+    if (!top) return 0
+    file = path.join(top.toplevel, file)
+  }
   const checkout = await checkoutOf(path.dirname(file))
   if (!checkout) return 0
   const rel = path.relative(checkout.toplevel, file).split(path.sep).join('/')

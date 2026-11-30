@@ -14,6 +14,7 @@
 
 import { compactStableFingerprint } from '../compactFingerprint'
 import { readCodexReasoningMetadata } from '../codexReasoningStore'
+import { readCodexTurnUsage } from '../codexTurnUsageStore'
 import { getCodexClient } from '../codexClient'
 import { getCodexProjectDiagnostics } from '../codexHarness'
 import { withTimeout } from '../withTimeout'
@@ -68,7 +69,7 @@ export const codexAdapter: SessionAdapter = {
   // A sub-agent is a thread of its own. `thread/read` reports it without
   // loading it; a resume would boot its MCP servers and take its writer lock.
   async readSubagentMessages(_sessionId, agentId) {
-    return mapCodexThreadToMessages(await readCodexThreadWithFullTurns(agentId), await readCodexReasoningMetadata(agentId))
+    return mapCodexThreadToMessages(await readCodexThreadWithFullTurns(agentId), await readCodexReasoningMetadata(agentId), await readCodexTurnUsage(agentId))
   },
 
   async listSessions({ limit, offset, dir }) {
@@ -137,15 +138,15 @@ export const codexAdapter: SessionAdapter = {
       turns.length,
       turnsSignature,
     ].join(':')
-    const reasoningMetadata = await readCodexReasoningMetadata(sessionId)
-    const reasoningSignature = `${signature}:${compactStableFingerprint(JSON.stringify(reasoningMetadata))}`
+    const [reasoningMetadata, turnUsage] = await Promise.all([readCodexReasoningMetadata(sessionId), readCodexTurnUsage(sessionId)])
+    const reasoningSignature = `${signature}:${compactStableFingerprint(JSON.stringify(reasoningMetadata))}:${compactStableFingerprint(JSON.stringify(turnUsage))}`
     const cached = readMappedMessagesCache(`codex:${sessionId}`, reasoningSignature)
     if (cached) return { messages: cached, externalWriter: false }
     // thread/turns/list(sortDirection: 'asc') plus each Turn.items array is the
     // Codex archive's authoritative order. Do not timestamp-sort it: many items
     // only have the turn-level fallback timestamp while user items can have a
     // later UUID-derived timestamp, which moved the prompt behind its reply.
-    const messages = mapCodexThreadToMessages(thread, reasoningMetadata)
+    const messages = mapCodexThreadToMessages(thread, reasoningMetadata, turnUsage)
     return { messages: writeMappedMessagesCache(`codex:${sessionId}`, reasoningSignature, messages), externalWriter: false }
   },
 

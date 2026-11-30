@@ -31,7 +31,7 @@ import { applyDiffContext, nearestDiffContextGap } from '../../../tui/opentui/sh
 import { useDiffContext } from '../../../tui/opentui/shell/sdkDiff'
 import { fetchGitReviewStream } from './gitReviewStream'
 import { useDiffHighlights } from '../../../tui/opentui/shell/sdkDiff'
-import { useDiffViewport } from '../../../tui/opentui/shell/sdkDiff'
+import { useDiffSeen, useDiffViewport } from '../../../tui/opentui/shell/sdkDiff'
 import { useGitDiffReviewActions, type ReviewActionKey } from './useGitDiffReviewActions'
 import { type DiffCellSelection, sourceIndexAtCell } from '../../../tui/opentui/shell/sdkDiff'
 import { DiffReviewActionsBar } from './DiffReviewActionsBar'
@@ -1492,6 +1492,9 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   const window = useDiffViewport(diffScrollRef, geometry, loadedContentKey + ':' + fileDiffMode + ':filter:' + normalizedFilter,
     rightContent !== 'Loading…' && loadedContentKey === contentKey, diffViewportHeight,
     pane === 2 && jumpFilePath ? `${jumpFilePath}\0file` : undefined, setDiffCursorRow, fileJumpRevision, loadedContentKey + ':' + fileDiffMode)
+  // What is on screen in the diff counts as read (Comprehension debt), rows wholly inside the viewport only.
+  useDiffSeen(fileDiffMode === 'viewer' && rightDiffView ? activeDiffRows : plainDiffRows, geometry, window.top, diffViewportHeight, repoCwd,
+    visible && pane === 2 && rightContent !== 'Loading…' && loadedContentKey === contentKey)
   const reviewActions = useGitDiffReviewActions({ rows: activeDiffRows, geometry, scrollRef: diffScrollRef,
     cursor: diffSelectionCurrentIndex, anchor: diffSelectionAnchorRow, enabled: pane === 2 && fileDiffMode === 'viewer',
     scope: noteScope, keyRef: reviewActionKeyRef, onCursor: selectSearchRow, onFocus: focusDiff, onOffset: setHorizontalOffset,

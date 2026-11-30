@@ -1,5 +1,6 @@
 'use client'
 
+import { useDomDiffSeen } from '@/lib/comprehension/domSeen'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { DIFF_HIGHLIGHTER_OPTIONS } from '@/components/shell/sdkDiff'
@@ -411,6 +412,10 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
 
   const pr = workspace?.selected ?? null
   const prStoreKey = pr && workspace?.repo ? `${workspace.repo}#${pr.number}` : null
+  // The added lines on screen count as read (Comprehension debt). A PR names files from the repository's top.
+  const diffMainRef = useRef<HTMLElement | null>(null)
+  const seenPatch = useMemo(() => pr?.files.map(file => file.patch ? `+++ b/${file.filename}\n${file.patch}` : '').join('\n') ?? null, [pr])
+  useDomDiffSeen(diffMainRef, seenPatch, cwd, open && tab === 'files')
 
   useEffect(() => {
     try { window.localStorage.setItem('agent-viewer:pr-review-options', JSON.stringify(viewOptions)) } catch { /* ignore */ }
@@ -1259,7 +1264,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
                   ) : null}
                 </div>
               )}
-              <main style={{ display: 'flex', minWidth: 0, minHeight: 0, flex: 1, flexDirection: 'column', background: 'var(--surface)' }}>
+              <main ref={diffMainRef} style={{ display: 'flex', minWidth: 0, minHeight: 0, flex: 1, flexDirection: 'column', background: 'var(--surface)' }}>
                 {pr && items.length > 0 ? (
                   <WorkerPoolContextProvider poolOptions={DIFF_WORKER_POOL_OPTIONS} highlighterOptions={DIFF_HIGHLIGHTER_OPTIONS}>
                     <CodeView<ReviewMeta>

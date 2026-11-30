@@ -72,4 +72,9 @@ const report = await readComprehensionReport(repo)
 assert.equal(report.totals.unseenLines, 1)
 assert.equal(report.totals.filesFullyUnseen, 0)
 
+// A diff view names files from the top of the checkout; from a subdirectory, the path still resolves there.
+assert.equal(await noteCodeSeen('src/retry.ts', [REWRITTEN]), 0, 'a relative path with no checkout to resolve against was recorded')
+assert.equal(await noteCodeSeen('src/retry.ts', [REWRITTEN], path.join(repo, 'src')), 1, 'a diff path relative to the checkout top was not recorded')
+assert.equal((await readComprehensionReport(repo)).totals.unseenLines, 0)
+
 console.log('Comprehension: agent lines start unseen, seen by text across moves and processes, unseen again once rewritten; human lines never count.')

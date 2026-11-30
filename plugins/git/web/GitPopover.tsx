@@ -1,5 +1,6 @@
 'use client'
 
+import { useDomDiffSeen } from '@/lib/comprehension/domSeen'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useReview } from '@/lib/review/useReview'
 import { webReviewTransport } from '@/lib/review/webTransport'
@@ -810,6 +811,8 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
   const branchListRef = useRef<HTMLDivElement>(null)
   const commitListRef = useRef<HTMLDivElement>(null)
   const diffAvailable = pane === 2 && rightContent.trim().length > 0
+  // The added lines on screen count as read (Comprehension debt).
+  useDomDiffSeen(rightPanelRef, diffAvailable ? rightContent : null, cwd, open && diffAvailable)
   const leftPaneHidden = leftPaneMode === 'hidden'
   const leftPaneExpanded = leftPaneMode === 'expanded'
   const diffPresentation = useMemo<PierreDiffPresentation>(() => ({
@@ -2274,6 +2277,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                 diffLines.map((line, i) => (
                   <div
                     key={i}
+                    data-seen-added={line.startsWith('+') && !line.startsWith('+++') ? line.slice(1) : undefined}
                     style={{
                       padding: '0 16px',
                       color: 'var(--text)',

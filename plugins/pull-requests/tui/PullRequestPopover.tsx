@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useCodeSeenGroups } from '../../../lib/comprehension/useCodeSeen'
 import { PopoverDetachButton, createScrollVelocityState, velocityScrollStep, tuiIcons, useTuiIcons, type TuiIcons, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useReview } from '../../../lib/review/useReview'
@@ -680,6 +681,19 @@ export function PullRequestPopover({
   const visibleDiffRows = Math.max(diffRows - inlineComposerRows, 1)
   const maxScroll = Math.max(reviewRows.length - visibleDiffRows, 0)
   const clampedTop = Math.min(scrollTop, maxScroll)
+  // The added lines on screen count as read (Comprehension debt). A PR names files from the repository's top.
+  const seenGroups = useMemo(() => {
+    if (!pr || guideOpen || reviewBoardOpen) return []
+    const byFile = new Map<string, string[]>()
+    for (const row of reviewRows.slice(clampedTop, clampedTop + visibleDiffRows)) {
+      const line = row.line?.kind === 'add' ? row.line : row.right?.kind === 'add' ? row.right : null
+      const file = line ? pr.files[line.fileIndex]?.filename : undefined
+      if (!line || !file) continue
+      byFile.set(file, [...(byFile.get(file) ?? []), line.text])
+    }
+    return [...byFile].map(([file, lines]) => ({ file, lines }))
+  }, [clampedTop, guideOpen, pr, reviewBoardOpen, reviewRows, visibleDiffRows])
+  useCodeSeenGroups(seenGroups, seenGroups.length > 0, repoCwd)
   const clampedCursor = reviewRows.length > 0 ? clampNumber(diffCursor, 0, reviewRows.length - 1) : 0
 
   // The file the diff cursor sits in (drives tree highlight, fold, highlights).
