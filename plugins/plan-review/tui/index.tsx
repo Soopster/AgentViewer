@@ -138,14 +138,14 @@ function Review({ services, theme, width, height, placement, close, detach, focu
   const receipt = review?.deliveries.filter(item => item.revision === revision?.hash).at(-1)
   const action = (label: string, run: () => void, enabled = true) => <box flexShrink={0} paddingX={1} onMouseDown={() => { if (focused && !state.busy && enabled) run() }}><text fg={enabled ? theme.cyan : theme.dim} wrapMode="none">{label}</text></box>
   const status = review ? planApproved(review) ? `Approved${pending ? ` · ${pending} open notes` : ''}` : pending ? `${pending} open notes` : 'Needs review' : state.snapshot ? 'No plans' : 'Loading…'
-  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={overlay ? ' Plan Review ' : undefined}>
+  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" title={overlay ? ' Plan Review ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
-    <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>
+    <box height={1} flexShrink={0} flexDirection="row" paddingX={1} overflow="hidden">
       {action(`[${icons.g(narrow ? '≡' : showSidebar ? '◀' : '▶')}]`, toggleSidebar)}
       <text fg={theme.cyan} wrapMode="none">{fitText(`[Repo] ${services.repository!.cwd.split('/').pop()} · ${status}`, Math.max(1, w - 12))}</text>
     </box>
     {state.error || state.notice ? <text fg={theme.amber} wrapMode="word">{state.notice || state.error}</text> : null}
-    <box flexDirection="row" flexGrow={1} minHeight={0}>
+    <box flexDirection="row" flexGrow={1} minHeight={0} overflow="hidden">
       {showSidebar ? <box width={navWidth} flexShrink={0} flexDirection="column" backgroundColor={theme.surface2} border={['right']} borderColor={region === 'plans' ? theme.cyan : theme.border}>
         <box height={1} flexShrink={0} paddingX={1} backgroundColor={region === 'plans' ? theme.surface3 : undefined} onMouseDown={() => { if (focused) setRegion('plans') }}><text fg={theme.cyan}>{`[1] Plans (${reviews.length})`}</text></box>
         <scrollbox ref={planList} flexGrow={1} minHeight={1}>

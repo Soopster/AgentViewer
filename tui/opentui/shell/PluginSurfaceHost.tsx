@@ -245,13 +245,13 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
   const { onDetach } = props
   // Every popover can become a window. A view that draws its own `⧉ window` button keeps it; any other
   // gets one on its top border, found from where it laid itself out, so a new plugin needs no code for it.
-  const offersWindow = overlay && Boolean(onDetach) && surface.placements.includes('window') && !surface.placements.includes('panel')
+  const offersWindow = overlay && Boolean(onDetach) && surface.placements.includes('window') && !services['directory-picker']
   const frame = useRef<unknown>(null)
   const [anchor, setAnchor] = useState<DetachAnchor | null>(null)
   useEffect(() => {
     if (!offersWindow) { setAnchor(null); return }
     const read = () => setAnchor(previous => {
-      const next = readOverlayDetachAnchor(frame.current, width)
+      const next = readOverlayDetachAnchor(frame.current)
       return previous?.left === next?.left && previous?.top === next?.top && previous?.width === next?.width ? previous : next
     })
     const first = setTimeout(read, 0)
@@ -285,7 +285,7 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
   const viewProps: TuiPluginViewProps = {
     pluginId: surface.pluginId, surfaceId, instanceId, placement, target, services, theme, accent: props.accent ?? theme.cyan, syntaxStyle: props.syntaxStyle ?? null, width, height,
     focused: props.focused, zIndex, useState: useState_, onDispose, registerKeys, setCapture, runCommand, close: onClose,
-    ...(overlay && props.onDetach ? { detach: props.onDetach } : {}),
+    ...(offersWindow && onDetach ? { detach: onDetach } : {}),
   }
   const detach = offersWindow && anchor && onDetach
     ? <box position="absolute" top={anchor.top} left={anchor.left} width={anchor.width} height={1} zIndex={zIndex + 1}><PopoverDetachButton id={AUTO_DETACH_BUTTON_ID} theme={theme} inside onPress={onDetach} /></box>

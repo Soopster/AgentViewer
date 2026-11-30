@@ -105,16 +105,16 @@ function ProjectMemory(props: TuiPluginViewProps) {
   })
   const action = (label: string, run: () => void, enabled = true) => <box paddingX={1} flexShrink={0} onMouseDown={() => { if (focused && !state.busy && enabled) run() }}><text fg={enabled ? theme.cyan : theme.dim} wrapMode="none">{label}</text></box>
   const status = state.dirty ? 'Unsaved changes' : state.note?.author === 'agent' ? 'Agent note' : state.note?.reviewed ? 'Approved' : 'Draft'
-  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={overlay ? ' Shared Project Memory ' : undefined}>
+  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" title={overlay ? ' Shared Project Memory ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
-    <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>
+    <box height={1} flexShrink={0} flexDirection="row" paddingX={1} overflow="hidden">
       {action(`[${icons.g(full ? showFilters ? '◀' : '▶' : '≡')}]`, toggleSidebar)}
       <box flexGrow={1} minWidth={0}><text fg={theme.cyan} wrapMode="none">{fitText(`[Repo] ${services.repository!.cwd.split('/').pop()} · ${all.length} ${all.length === 1 ? 'note' : 'notes'}`, Math.max(1, inner - 40))}</text></box>
       {action(state.agentMemory ? '[m] Agents on' : '[m] Agents off', () => { void state.toggleAgentMemory() }, Boolean(state.snapshot))}
       {action(state.snapshot?.autoRecall ? '[r] Recall on' : '[r] Recall off', () => { void state.recall() }, Boolean(state.snapshot))}
     </box>
     {state.notice ? <text fg={theme.amber} wrapMode="word">{state.notice}</text> : null}
-    <box flexGrow={1} minHeight={0} flexDirection="row">
+    <box flexGrow={1} minHeight={0} flexDirection="row" overflow="hidden">
       {showFilters ? <box width={filterWidth} flexShrink={0} flexDirection="column" backgroundColor={theme.surface2} border={full ? ['right'] : false} borderColor={region === 'filters' ? theme.cyan : theme.border}>
         <box height={1} flexShrink={0} paddingX={1}><text fg={theme.cyan}>[1] Memory</text></box>
         {FILTERS.map(value => <box key={value} height={1} flexShrink={0} paddingX={1} backgroundColor={filter === value ? theme.surface3 : undefined} onMouseDown={() => { if (focused && !state.busy) chooseFilter(value) }}><text fg={filter === value ? theme.cyan : theme.text} wrapMode="none">{fitText(`${filter === value ? '›' : ' '} ${value} (${all.filter(note => matches(note, value)).length})`, filterWidth - 3)}</text></box>)}

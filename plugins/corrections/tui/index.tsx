@@ -70,11 +70,11 @@ function Corrections(props: TuiPluginViewProps) {
       <text fg={theme.dim} wrapMode="word">Rules are guidance agents read, not something enforced.</text>
     </scrollbox>
   }
-  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={overlay ? ' Correction Memory ' : undefined}>
+  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" title={overlay ? ' Correction Memory ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
     <box height={1} flexShrink={0} paddingX={1}><text fg={theme.cyan} wrapMode="none">{fitText(header, inner - 2)}</text></box>
     {state.notice || snapshot?.lastMineError ? <box flexShrink={0} paddingX={1}><text fg={theme.amber} wrapMode="word">{state.notice || `Last learning run failed: ${snapshot?.lastMineError}`}</text></box> : null}
-    <box flexGrow={1} minHeight={0} flexDirection="row">
+    <box flexGrow={1} minHeight={0} flexDirection="row" overflow="hidden">
       {!narrow || !editing ? <box width={listWidth} flexShrink={0} flexDirection="column" border={!narrow ? ['right'] : false} borderColor={theme.border}>
         <scrollbox ref={list} flexGrow={1} minHeight={1}>
           {state.rules.map(item => { const health = state.health(item), on = item.id === rule?.id; return <box key={item.id} height={1} flexShrink={0} paddingX={1} backgroundColor={on ? theme.surface3 : undefined} onMouseDown={() => { if (focused && !state.busy) state.select(item.id) }}>

@@ -196,14 +196,14 @@ function SkillsManager(props: TuiPluginViewProps) {
     {crumbParts.map((part, index) => <box key={index} flexShrink={0} flexDirection="row"><text fg={theme.dim}> / </text>{action(part, () => browseFiles(crumbParts.slice(0, index + 1).join('/')))}</box>)}
     {mode === 'skills' ? <text fg={theme.text} wrapMode="none">{` / ${fileParts.at(-1)}`}</text> : null}
   </box>
-  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={overlay ? ' Skills Manager ' : undefined}>
+  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" title={overlay ? ' Skills Manager ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
-    <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>
+    <box height={1} flexShrink={0} flexDirection="row" paddingX={1} overflow="hidden">
       {action(`[${icons.g(full ? showLocations ? '◀' : '▶' : '≡')}]`, toggleSidebar)}
       <text fg={theme.cyan} wrapMode="none">{fitText(`[Repo] ${services.repository!.cwd.split('/').pop()} · ${state.snapshot ? `${state.skills.length} skills` : 'Loading…'}`, Math.max(1, inner - 8))}</text>
     </box>
     {state.notice ? <text fg={theme.amber} wrapMode="word">{state.notice}</text> : null}
-    <box flexDirection="row" flexGrow={1} minHeight={0}>
+    <box flexDirection="row" flexGrow={1} minHeight={0} overflow="hidden">
       {showLocations ? <box width={locationWidth} flexShrink={0} flexDirection="column" backgroundColor={theme.surface2} border={full ? ['right'] : false} borderColor={region === 'locations' ? theme.cyan : theme.border}>
         <box height={1} flexShrink={0} paddingX={1} backgroundColor={region === 'locations' ? theme.surface3 : undefined} onMouseDown={() => { if (focused) setRegion('locations') }}><text fg={theme.cyan}>[1] Locations</text></box>
         <scrollbox ref={locationList} flexGrow={1} minHeight={1}>

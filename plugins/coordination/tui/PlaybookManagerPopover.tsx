@@ -416,13 +416,12 @@ export function PlaybookManagerPopover({
       {...popoverRootProps(docked, { top: Math.max(1, Math.floor((height - overlayHeight) / 2)), left: Math.max(1, Math.floor((width - overlayWidth) / 2)), width: overlayWidth, height: overlayHeight }, 80)}
       // borderStyle alone turns a border on, so a docked popover passes none.
       {...(docked ? {} : { border: true, borderStyle: 'heavy' as const, borderColor: theme.violet })}
-      overflow={docked ? undefined : 'hidden'}
       backgroundColor={theme.surface2}
       flexDirection="column"
       title={docked ? undefined : 'PLAYBOOK MANAGER'}
       titleColor={theme.violet}
     >
-      {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} inside /> : null}
+      {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
       <box height={3} flexShrink={0} paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border} flexDirection="column" justifyContent="center">
         <text fg={theme.text}>REUSABLE COORDINATOR WORKFLOWS</text>
         <text fg={theme.dim} wrapMode="none">{clip(`${cwd}/.agent-viewer/playbooks · ${playbooks.length} valid${invalidCount ? ` · ${invalidCount} invalid` : ''}`, bodyWidth)}</text>

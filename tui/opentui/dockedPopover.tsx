@@ -25,8 +25,9 @@ export function popoverFrameCells(docked: boolean): number {
 
 /**
  * The `⧉ window` title button that breaks a modal popover out into a window. It
- * sits on the top border; `inside` puts it on the first row instead, for a
- * frame that clips (a clipping frame does not paint what is on its border).
+ * sits on the top border. Clip the content of the popover so the frame can
+ * paint and receive clicks on that row. The host's unbordered layer uses
+ * `inside` because the layer itself is already positioned on the border.
  */
 export function PopoverDetachButton({ theme, onPress, inside = false, id = 'popover-detach' }: { theme: TuiThemePalette; onPress: () => void; inside?: boolean; id?: string }) {
   const iconSet = useTuiPopupIconSet()

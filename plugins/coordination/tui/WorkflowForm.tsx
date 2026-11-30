@@ -123,7 +123,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
             titleColor={theme.cyan}
             titleAlignment="left"
           >
-            {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} inside /> : null}
+            {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
             <box
               height={headerHeight}
               paddingX={1}

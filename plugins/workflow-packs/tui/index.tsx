@@ -69,11 +69,11 @@ function WorkflowPacks(props: TuiPluginViewProps) {
   })
   const action = (label: string, run: () => void, enabled = true) => <box flexShrink={0} paddingX={1} onMouseDown={() => { if (focused && !state.busy && enabled) run() }}><text fg={enabled ? theme.cyan : theme.dim} wrapMode="none">{label}</text></box>
   const notice = state.selected === 'import' && !state.json.trim() ? '' : state.notice
-  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={overlay ? ' Workflow Packs ' : undefined}>
+  return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" title={overlay ? ' Workflow Packs ' : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
-    <box height={1} flexShrink={0} flexDirection="row" paddingX={1}>{action(`[${icons.g(narrow ? '≡' : showList ? '◀' : '▶')}]`, toggleSidebar)}<text fg={theme.cyan} wrapMode="none">{fitText(`[Repo] ${services.repository!.cwd.split('/').pop()} · ${WORKFLOW_PACKS.length} bundled packs`, Math.max(1, inner - 8))}</text></box>
+    <box height={1} flexShrink={0} flexDirection="row" paddingX={1} overflow="hidden">{action(`[${icons.g(narrow ? '≡' : showList ? '◀' : '▶')}]`, toggleSidebar)}<text fg={theme.cyan} wrapMode="none">{fitText(`[Repo] ${services.repository!.cwd.split('/').pop()} · ${WORKFLOW_PACKS.length} bundled packs`, Math.max(1, inner - 8))}</text></box>
     {notice ? <text fg={theme.amber} wrapMode="word">{notice}</text> : null}
-    <box flexDirection="row" flexGrow={1} minHeight={0}>
+    <box flexDirection="row" flexGrow={1} minHeight={0} overflow="hidden">
       {showList ? <box width={listWidth} flexShrink={0} flexDirection="column" backgroundColor={theme.surface2} border={!narrow ? ['right'] : false} borderColor={region === 'packs' ? theme.cyan : theme.border}>
         <box height={1} flexShrink={0} paddingX={1} backgroundColor={region === 'packs' ? theme.surface3 : undefined} onMouseDown={() => { if (focused && !editing) setRegion('packs') }}><text fg={theme.cyan}>[1] Packs</text></box>
         <scrollbox ref={list} flexGrow={1} minHeight={1}>

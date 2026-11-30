@@ -8,6 +8,7 @@ import { applyPluginSettings, DEFAULT_PLUGIN_SETTINGS, withPluginEnabled } from 
 import { createTuiRunLaunchService } from './shell/runLaunchService'
 import type { StartProtocolRunParams, StartProtocolRunResult } from '../../lib/agentProtocol'
 import type { TuiPluginKeyHandler } from './shell/pluginTypes'
+import { DETACH_BUTTON_ID } from './shell/overlayDetach'
 import { DARK_THEME as theme } from '../theme'
 
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
@@ -23,6 +24,7 @@ let changePlacement: (value: 'window' | 'overlay') => void = () => {}
 let changeAccount: (value: string) => void = () => {}
 let show: (value: boolean) => void = () => {}
 let lists = 0
+let detachRequests = 0
 const result = (id: string): StartProtocolRunResult => ({ snapshot: { run: { id, status: 'running' }, agents: [] }, sessions: [] } as unknown as StartProtocolRunResult)
 const start = async (params: StartProtocolRunParams) => {
   submissions.push(params)
@@ -40,7 +42,7 @@ function Fixture() {
     provider: 'claude', providerInstanceId: account, model: `model-${account}`, effort: 'high', prompt: 'Captured prompt',
   })
   const host = shown ? <PluginSurfaceHost surfaceId="new-workflow" placement={placement} session={session} sessionKey={`claude@${account}:same-id`} cwd={cwd}
-    theme={theme} width={180} height={44} focused store={store} onClose={() => setShown(false)} onKeyHandlerReady={value => { keys = value }}
+    theme={theme} width={180} height={44} focused store={store} onClose={() => setShown(false)} onDetach={() => { detachRequests++ }} onKeyHandlerReady={value => { keys = value }}
     provided={{ 'run-launch': launch, playbooks: {
       list: async () => { lists++; return { playbooks: [{ name: 'fixture-playbook', path: '/fixture/playbook.json', phaseCount: 1, taskCount: 1, expectsArgs: false }], invalid: [] } },
       read: async () => ({ name: 'fixture-playbook', phases: [{ title: 'Work', tasks: [{ key: 'work', title: 'Work', detail: 'Do work', role: 'teammate' }] }] }),
@@ -61,14 +63,28 @@ const press = async (name: string, ctrl = false) => { await act(async () => { ke
 const type = async (value: string) => { await act(async () => { await setup.mockInput.typeText(value) }); await settle() }
 const launchForm = async () => { await act(async () => { setup.mockInput.pressEnter() }); await settle() }
 const reopen = async () => { await act(async () => { show(true) }); await waitFor('form reopened', () => screen().includes('LAUNCH A WORKFLOW')) }
+const checkWindowButton = async (title: string) => {
+  const row = screen().split('\n').findIndex(line => line.includes(title) && line.includes('⧉ window'))
+  const button = setup.renderer.root.findDescendantById(DETACH_BUTTON_ID)
+  assert(button && row >= 0 && button.y === row, `${title} has a window button on its top border\n${screen()}`)
+  const before = detachRequests
+  await act(async () => {
+    await setup.mockMouse.click(button.x + 1, button.y)
+    await setup.mockMouse.moveTo(0, 0)
+    await setup.flush()
+  })
+  assert.equal(detachRequests, before + 1)
+}
 
 await waitFor('native workflow form', () => screen().includes('LAUNCH A WORKFLOW') && screen().includes('@work'))
+await checkWindowButton('NEW WORKFLOW')
 await type(' NATIVE-DRAFT')
 await waitFor('native prompt typed', () => screen().includes('NATIVE-DRAFT'))
 await act(async () => { changeAccount('personal') })
 assert.ok(screen().includes('@work') && !screen().includes('@personal'), 'open form must retain its captured configured account')
 await act(async () => { changePlacement('window') })
 await waitFor('draft moved into window', () => screen().includes('NATIVE-DRAFT') && screen().includes('@work'))
+assert(!setup.renderer.root.findDescendantById(DETACH_BUTTON_ID), 'the docked form uses window chrome')
 await act(async () => { changePlacement('overlay') })
 await waitFor('draft moved back to overlay', () => screen().includes('NATIVE-DRAFT') && screen().includes('@work'))
 // The nested manager returns to the same form instance, and reloads its listing.
@@ -76,6 +92,7 @@ for (let i = 0; i < 5; i++) await press('tab')
 const beforeManage = lists
 await press('m')
 await waitFor('nested manager', () => screen().includes('REUSABLE COORDINATOR WORKFLOWS') && !screen().includes('LAUNCH A WORKFLOW'))
+await checkWindowButton('PLAYBOOK MANAGER')
 await press('escape')
 await waitFor('nested return and refresh', () => screen().includes('LAUNCH A WORKFLOW') && screen().includes('NATIVE-DRAFT') && lists > beforeManage + 1)
 await press('escape')
