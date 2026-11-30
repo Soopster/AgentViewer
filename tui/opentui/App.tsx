@@ -8132,6 +8132,7 @@ function OpenTuiWorkspace() {
         <PluginSurfaceHost
           surfaceId={worktreeConfirm ? 'worktree-confirm' : 'worktree-new'}
           placement="overlay"
+          zIndex={MODAL_CONTENT_Z_INDEX}
           scrim={false}
           provided={pluginServices}
           runCommand={runCommandForPlugin}
@@ -8150,6 +8151,9 @@ function OpenTuiWorkspace() {
         <PluginSurfaceHost
           surfaceId="teammates"
           placement="overlay"
+          // It turns on the root's modal scrim, so its frame must sit above it, or the
+          // whole panel is dimmed with what is behind it.
+          zIndex={MODAL_CONTENT_Z_INDEX}
           scrim={false}
           provided={pluginServices}
           runCommand={runCommandForPlugin}

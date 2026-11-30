@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import type { GitKeyEvent } from './GitPopover'
@@ -72,6 +73,6 @@ export function GitWorkflowMenu({ initialChoice, focused = true, snapshot, conte
       </>}
     </box>
     {error || localError ? <box height={2} flexShrink={0}><text fg={theme.red} wrapMode="word">{localError ?? error}</text></box> : null}
-    <box height={1} flexShrink={0} onMouseDown={() => { if (!busy) { if (review) void submit(); else if (selected) prepare() } }}><text fg={theme.amber} wrapMode="none">{busy ? 'Git operation running…' : review ? 'Enter confirms · Esc edits' : selected ? 'Tab next field · arrows choose · Ctrl+Enter reviews · Esc back' : '↑/↓ select · Enter opens · Esc closes'}</text></box>
+    <box height={1} flexShrink={0} onMouseDown={() => { if (!busy) { if (review) void submit(); else if (selected) prepare() } }}>{busy ? <text fg={theme.amber} wrapMode="none">Git operation running…</text> : <KeyHints theme={theme} fg={theme.amber} hint={review ? 'Enter confirms · Esc edits' : selected ? 'Tab next field · arrows choose · Ctrl+Enter reviews · Esc back' : '↑/↓ select · Enter opens · Esc closes'} />}</box>
   </box>
 }

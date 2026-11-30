@@ -2,6 +2,7 @@
 // What's new in Agent Viewer: recent features as the list, how to use the
 // selected one as the detail. `/` searches, `f` narrows to an area, `o` runs the
 // feature's own command. Narrow panels show one pane at a time with a way back.
+import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, ShortcutHelp, popoverFrameCells, popoverRootProps, type ShortcutHelpGroup, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
@@ -279,7 +280,7 @@ export function FeatureGuidePopover({ theme, accentColor, width, height, onClose
         {showDetail ? detailPane : null}
       </box>
       <box height={1} flexShrink={0} paddingX={1}>
-        <text fg={theme.dim} wrapMode="none">{fit(footer, innerW)}</text>
+        <KeyHints hint={footer} theme={theme} width={innerW} />
       </box>
       {help ? <ShortcutHelp title="What's new in Agent Viewer" groups={HELP} theme={theme} width={popW - frame} height={popH - frame} scrollRef={helpRef} onClose={() => setHelp(false)} /> : null}
     </box>

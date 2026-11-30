@@ -351,3 +351,43 @@ export function selectMouse(options: { activateOnFirstClick?: boolean } = {}) {
     },
   }
 }
+
+/** Press `keys` one frame apart, starting a frame from now, so each is read against the state the last produced. */
+export function pressKeysLater(keys: ReadonlyArray<string>, dispatch: KeyDispatch = dispatchRootKey, frameMs = 16): void {
+  const steps = keys.map((label) => keyFromLabel(label)).filter((entry): entry is SyntheticKey => Boolean(entry))
+  const run = (index: number) => {
+    if (index >= steps.length) return
+    dispatch(steps[index]!)
+    setTimeout(() => run(index + 1), frameMs)
+  }
+  if (steps.length) setTimeout(() => run(0), frameMs)
+}
+
+/**
+ * Props for a form field driven by a focus cursor: a click moves the focus to
+ * the field, then presses `keys` (a toggle's space, a stepper's arrow). The
+ * keys wait a frame, because the form's key handler reads focus from the render.
+ */
+export function fieldMouse(focus: () => void, keys: ReadonlyArray<string> = [], dispatch?: KeyDispatch) {
+  return {
+    onMouseDown: (event: { button: number; stopPropagation?: () => void }) => {
+      if (event.button !== 0) return
+      event.stopPropagation?.()
+      focus()
+      if (keys.length) pressKeysLater(keys, dispatch)
+    },
+  }
+}
+
+/** One labelled button that presses a key ("Save (^S)" → ⌃S), routed like a hint's key. */
+export const KeyButton = memo(function KeyButton({ text, keyLabel, fg, theme, onKey }: {
+  text: string
+  keyLabel: string
+  fg: string
+  theme: TuiThemePalette
+  onKey?: KeyDispatch | ((key: SyntheticKey) => unknown)
+}) {
+  const scoped = useKeyDispatch()
+  const dispatch = (onKey as KeyDispatch | undefined) ?? scoped
+  return <HintPieceText piece={{ text, key: keyFromLabel(keyLabel) }} fg={fg} keyFg={fg} hoverFg={theme.text} hoverBg={theme.surface3} dispatch={dispatch} />
+})

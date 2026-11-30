@@ -549,7 +549,8 @@ export function PromptLibraryPopover({
             const active = index === fillIndex
             const value = fillValues[name] ?? ''
             return (
-              <box key={name} flexDirection="row" height={1}>
+              <box key={name} flexDirection="row" height={1}
+                onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button === 0) { event.stopPropagation?.(); setFillIndex(index) } }}>
                 <text fg={active ? accentColor : theme.dim} wrapMode="none">{`${active ? `${icons.g('▸')} ` : '  '}{{${name}}}: `}</text>
                 <text fg={theme.text} wrapMode="none">{withCursor(value, active) || (active ? '▏' : '')}</text>
               </box>

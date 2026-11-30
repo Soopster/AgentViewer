@@ -164,14 +164,14 @@ export function DailySummaryPopover({
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
       <box height={headerH} paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border} flexDirection="row">
-        <text wrapMode="none">
-          {DAILY_SUMMARY_RANGES.map((entry, index) => (
-            <span key={entry} fg={entry === range ? accentColor : theme.dim}>
-              {`${index > 0 ? '   ' : ''}${entry === range ? `${icons.g('●')} ` : `${icons.g('○')} `}${RANGE_LABELS[entry]}`}
-            </span>
-          ))}
-          <span fg={theme.dim}>{loading ? '   reading…' : ''}</span>
-        </text>
+        {/* One text per range, so each is its own click target. */}
+        {DAILY_SUMMARY_RANGES.map((entry) => (
+          <text key={entry} fg={entry === range ? accentColor : theme.dim} wrapMode="none" selectable={false} flexShrink={0}
+            onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); setRange(entry) }}>
+            {`${entry === range ? `${icons.g('●')} ` : `${icons.g('○')} `}${RANGE_LABELS[entry]}   `}
+          </text>
+        ))}
+        <text fg={theme.dim} wrapMode="none">{loading ? 'reading…' : ''}</text>
       </box>
 
       <scrollbox

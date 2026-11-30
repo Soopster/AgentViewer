@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyButton } from '../../../tui/opentui/shell/sdk'
 import { useCodeSeenGroups } from '../../../lib/comprehension/useCodeSeen'
 import { PopoverDetachButton, createScrollVelocityState, velocityScrollStep, tuiIcons, useTuiIcons, type TuiIcons, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -1337,9 +1338,9 @@ export function PullRequestPopover({
         <box height={1} flexShrink={0} flexDirection="row">
           <text fg={theme.dim} wrapMode="none">{composer.mode === 'note' ? 'local note' : 'posts to GitHub'}</text>
           <box flexGrow={1} />
-          <text fg={theme.green} wrapMode="none">Enter submit</text>
-          <text fg={theme.dim} wrapMode="none">  Shift+Enter newline  </text>
-          <text fg={theme.muted} wrapMode="none">Esc cancel</text>
+          <KeyButton text="Enter submit  " keyLabel="enter" fg={theme.green} theme={theme} />
+          <text fg={theme.dim} wrapMode="none">Shift+Enter newline  </text>
+          <KeyButton text="Esc cancel" keyLabel="esc" fg={theme.muted} theme={theme} />
         </box>
       </box>
     )

@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { ScheduleListing } from '../../../lib/schedules/service'
 import { describeSchedule, formatCountdown, outcomeGlyph } from '../../../lib/schedules/describe'
-import { fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse } from '../../../tui/opentui/shell/sdk'
+import { fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse, useKeyDispatch, wheelKeys } from '../../../tui/opentui/shell/sdk'
 
 const REFRESH_MS = 5000
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
 function SchedulesSurface({ services, theme, width, height, placement, zIndex, registerKeys, close }: TuiPluginViewProps) {
+  const wheel = wheelKeys(useKeyDispatch())
   const service = services.schedules!
   const [rows, setRows] = useState<ScheduleListing[] | null>(null)
   const [index, setIndex] = useState(0)
@@ -83,6 +84,7 @@ function SchedulesSurface({ services, theme, width, height, placement, zIndex, r
         : { position: 'absolute' as const, top: 4, left: Math.max(Math.floor((width - overlayW) / 2), 2), width: overlayW, zIndex, border: true, borderStyle: 'single' as const, borderColor: theme.cyan })}
       backgroundColor={theme.surface}
       flexDirection="column"
+      {...wheel}
     >
       <box paddingX={1} paddingTop={docked ? 0 : 1} backgroundColor={theme.surface2}>
         <text fg={theme.cyan}>{fitText(`⏱ SCHEDULES  ·  ${rows ? `${list.length} total` : 'loading…'}`, rowW)}</text>

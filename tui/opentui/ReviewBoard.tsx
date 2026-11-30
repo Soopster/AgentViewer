@@ -75,7 +75,7 @@ export function ReviewBoard({ review, theme, width, height, keyRef, onClose, onN
     </text>)}
     <box flexGrow={1} />
     <text fg={theme.text} height={4} wrapMode="word">{detail}</text>
-    {draft ? <text fg={theme.cyan} height={2} wrapMode="word">{draft.kind}: {draft.text}▏ (enter save · esc cancel)</text> : null}
+    {draft ? <box height={2} flexDirection="column"><text fg={theme.cyan} wrapMode="word">{draft.kind}: {draft.text}▏</text><KeyHints hint="enter save · esc cancel" theme={theme} onKey={press} /></box> : null}
     {review.error ? <text fg={theme.red} wrapMode="word">{review.error}</text> : null}
   </box>
 }

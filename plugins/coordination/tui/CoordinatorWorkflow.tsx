@@ -7,7 +7,7 @@ import { workflowArguments, workflowPreviewLines } from '../../../lib/coordinato
 import { listTuiRunPlaybooks, previewTuiInteractiveWorkflow } from '../../../lib/tui/service'
 import { runInteractiveCoordinatorAction } from '../../../tui/opentui/shell/sdkCoordination'
 import type { TuiThemePalette } from '../../../tui/theme'
-import { MODAL_CONTENT_Z_INDEX, KeyHints } from '../../../tui/opentui/shell/sdk'
+import { MODAL_CONTENT_Z_INDEX, KeyHints, keyFromLabel } from '../../../tui/opentui/shell/sdk'
 
 type Key = { name: string; sequence: string; ctrl: boolean; shift: boolean }
 export function CoordinatorWorkflow({ cwd, provider, theme, width, height, onClose, onKeyHandlerReady }: {
@@ -69,7 +69,7 @@ export function CoordinatorWorkflow({ cwd, provider, theme, width, height, onClo
   }, [busy, editing, preview, recipe, recipes.length, rows, cwd, provider, args, onClose])
   useEffect(() => onKeyHandlerReady(handleKey), [handleKey, onKeyHandlerReady])
   return <box position="absolute" left={2} top={2} width={width - 4} height={height - 4} border borderStyle="single" borderColor={theme.border2} backgroundColor={theme.surface} zIndex={MODAL_CONTENT_Z_INDEX} flexDirection="column" title=" Team workflow ">
-    <box flexDirection="column" height={rows} paddingX={1}>{lines.slice(top, top + rows).map((line, index) => <text key={top + index} fg={theme.text} wrapMode="none">{line}</text>)}</box>
+    <box flexDirection="column" height={rows} paddingX={1} onMouseScroll={(event: { scroll?: { direction?: string }; stopPropagation?: () => void }) => { event.stopPropagation?.(); const d = event.scroll?.direction === 'up' ? -1 : 1; handleKey(keyFromLabel(d < 0 ? 'k' : 'j')!) }}>{lines.slice(top, top + rows).map((line, index) => <text key={top + index} fg={theme.text} wrapMode="none">{line}</text>)}</box>
     <text fg={theme.red} wrapMode="word">{error}</text>
     <KeyHints hint={busy ? 'Working…' : editing ? 'Enter finish args · Esc finish args' : preview ? 's start team · j/k scroll · Esc back' : 'j/k recipe · a args · Enter preview · Esc back'} theme={theme} fg={theme.dim} wrap />
   </box>

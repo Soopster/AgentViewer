@@ -4,7 +4,7 @@
 // over the same `session-fleet` service the Web dashboard reads. Keys: j/k or
 // ↑↓ move, ⏎ opens the run, f cycles the filter, Esc closes. Rows are clickable.
 import { useEffect, useMemo, useState } from 'react'
-import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons, KeyHints, useKeyDispatch, wheelKeys } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { Session } from '../../../lib/types'
 import { fitText, getProviderAccent, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, sessionIdentityKey, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
@@ -31,6 +31,7 @@ export function runStatus(state: 'needs-input' | 'running' | 'waiting' | undefin
 }
 
 function RunDashboard({ services, theme, accent, width, height, placement, registerKeys, close }: TuiPluginViewProps) {
+  const wheel = wheelKeys(useKeyDispatch())
   const icons = useTuiIcons()
   const fleet = services['session-fleet']!
   const docked = placement !== 'overlay'
@@ -98,7 +99,7 @@ function RunDashboard({ services, theme, accent, width, height, placement, regis
           <span fg={theme.cyan}>{filter}</span>
         </text>
       </box>
-      <box height={bodyRows} flexDirection="column" paddingX={1}>
+      <box height={bodyRows} flexDirection="column" paddingX={1} {...wheel}>
         {rows.length === 0 ? <text fg={theme.dim}>{filter === 'all' ? 'No sessions in scope.' : 'No run matches this filter · f cycles it'}</text>
           : rows.slice(start, start + bodyRows).map((row, offset) => {
             const index = start + offset

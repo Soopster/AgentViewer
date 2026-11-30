@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useState } from 'react'
-import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { secondOpinionGlyph, secondOpinionLabel, latestReviewFor, type SecondOpinionFinding, type SecondOpinionRecord } from '../../../lib/plugins/secondOpinion'
 import { popoverRootProps, PopoverDetachButton, fitText, type TuiPluginView, type TuiPluginViewProps, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
@@ -169,7 +169,7 @@ function SecondOpinion(props: TuiPluginViewProps) {
         <Findings state={state} theme={theme} width={split ? Math.max(1, inner - TURN_PANE_WIDTH - 2) : inner} rows={findingRows} focused={pane === 'findings' && focused} />
       </box>
     </box>
-    <text fg={theme.dim} wrapMode="none">{fitHints(hints, inner)}</text>
+    <KeyHints hint={fitHints(hints, inner)} theme={theme} width={inner} />
   </box>
 }
 

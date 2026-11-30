@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyHints } from '../../mouseKeys'
 import type { TuiThemePalette } from '../../../theme'
 import { type RunningSessionRef, type SendState } from '../../../../lib/types'
 import { fitText } from '../../textLayout'
@@ -29,7 +30,7 @@ export function ExitConfirmOverlay({ exitConfirmOpen, width, composerSendState, 
           : ''
         const exitActionText = exitCleanupInProgress
           ? 'Cleaning up...'
-          : 'Enter/Y quit  ·  Esc/N cancel'
+          : 'Enter/y quit · Esc/n cancel'
         return (
           <box
             position="absolute"
@@ -56,9 +57,9 @@ export function ExitConfirmOverlay({ exitConfirmOpen, width, composerSendState, 
               <text fg={theme.muted} wrapMode="none">{fitText(exitHintText, overlayWidth - 4)}</text>
             </box>
             <box paddingX={1} marginTop={1}>
-              <text fg={theme.red} wrapMode="none">
-                {fitText(exitActionText, overlayWidth - 4)}
-              </text>
+              {exitCleanupInProgress
+                ? <text fg={theme.red} wrapMode="none">{fitText(exitActionText, overlayWidth - 4)}</text>
+                : <KeyHints hint={exitActionText} theme={theme} fg={theme.red} keyFg={theme.red} width={overlayWidth - 4} />}
             </box>
           </box>
         )

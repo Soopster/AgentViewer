@@ -46,14 +46,28 @@ await settle(300)
 act(() => { setup.mockInput.pressEnter() })
 await settle(1500)
 const guideFrame = setup.captureCharFrame()
-const guideRow = guideFrame.split('\n').findIndex((line) => line.includes('Agents remember the project'))
-if (guideRow < 0) fail(`the palette did not open What's new in Agent Viewer:\n${guideFrame}`)
+// The guide's entries change with every feature; its footer does not.
+if (!guideFrame.includes('o try it')) fail(`the palette did not open What's new in Agent Viewer:\n${guideFrame}`)
 // The scrim's colour pass does not run under the test renderer, so the order is asserted, not the pixels.
 const { MODAL_SCRIM_Z_INDEX } = await import('./layers')
 const guideFrameBox = setup.renderer.root.findDescendantById('plugin-overlay-frame:feature-guide')
 if (!guideFrameBox) fail('the plugin overlay frame did not mount with its id')
 if ((guideFrameBox?.zIndex ?? 0) <= MODAL_SCRIM_Z_INDEX) {
   fail(`a modal plugin surface renders at z-index ${guideFrameBox?.zIndex}, at or below the modal scrim's ${MODAL_SCRIM_Z_INDEX}`)
+}
+act(() => { setup.mockInput.pressEscape() })
+await settle(600)
+
+// Teammates (⌃K t) turns the scrim on too, and its host wraps it in a frame
+// that can be detached; at the plugin layer that frame put the panel under the scrim.
+act(() => { setup.mockInput.pressKey('k', { ctrl: true }) })
+await settle(150)
+act(() => { setup.mockInput.pressKey('t') })
+await settle(1200)
+const teammatesFrame = setup.renderer.root.findDescendantById('plugin-overlay-frame:teammates')
+if (!teammatesFrame) fail(`⌃K t did not open Teammates in a detachable frame:\n${setup.captureCharFrame()}`)
+if ((teammatesFrame?.zIndex ?? 0) <= MODAL_SCRIM_Z_INDEX) {
+  fail(`Teammates renders at z-index ${teammatesFrame?.zIndex}, at or below the modal scrim's ${MODAL_SCRIM_Z_INDEX}`)
 }
 act(() => { setup.mockInput.pressEscape() })
 await settle(600)

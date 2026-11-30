@@ -293,7 +293,7 @@ export function WindowLayoutPicker({
       {saved.map((row, index) => listRow(`window-layout:saved:${row.id}`, ICONS.length + 1 + index, (
         <>
           {armedDelete === row.id
-            ? <text fg={theme.red} width={MENU_WIDTH - 16} flexShrink={0} wrapMode="none">{fitText(`  Delete "${row.name}"? x again deletes · esc keeps`, MENU_WIDTH - 16)}</text>
+            ? <box width={MENU_WIDTH - 16} flexShrink={0} paddingLeft={2}><KeyHints hint={`Delete "${row.name}"? x again deletes · esc keeps`} theme={theme} fg={theme.red} width={MENU_WIDTH - 18} /></box>
             : <text fg={theme.text} width={MENU_WIDTH - 16} flexShrink={0} wrapMode="none">{fitText(`  ${row.name} · ${row.detail}`, MENU_WIDTH - 16)}</text>}
           {onRename ? <WindowButton id={`window-layout:rename:${row.id}`} label=" r " theme={theme} onPress={() => rename(row.id)} /> : null}
           {onUpdate ? <WindowButton id={`window-layout:update:${row.id}`} label=" u " theme={theme} onPress={() => onUpdate(row.id)} /> : null}
@@ -317,7 +317,7 @@ export function WindowLayoutPicker({
           <text fg={theme.dim} wrapMode="none">Numbers identify panes · placement uses focus · ⏎ applies</text>
         </box>
       ) : null}
-      <text fg={theme.dim} wrapMode="none">{hint}</text>
+      <KeyHints hint={hint} theme={theme} />
     </box>
   )
 }

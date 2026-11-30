@@ -1738,6 +1738,7 @@ second renderer; TRANSCRIPT is the opencode-styled sibling and keeps its cursor.
 - **Menus moved by arrows are picked by pressing the arrows**, a frame apart: they read their index from the render, so a burst of presses in one tick all see the old index.
 - **Write a hint so its first word is the key.** `parseKeyHints` splits on ` · ` and double spaces; `j/k`, `1/2/3` and `↑↓` give each alternative its own button, and "Delete it? y yes" keeps the question as text. Capitalised `Delete`/`End`/`Home` are prose, not keys. Don't feed arbitrary text (git output, notices) through `KeyHints`: a leading single letter becomes a button.
 - In a row of `<text>`s OpenTUI drops a text's leading space, so pieces keep their spaces at the end.
+- **A form driven by a focus cursor uses `fieldMouse`**: a click moves the focus to the field, then presses that field's key (a toggle's space, a stepper's ←/→) a frame later, because the form reads focus from the render. `KeyButton` is one labelled button ("Save (^S)"). New Workflow's fields, Daily summary's ranges and the Git source menu were the gaps an audit found; hint text drawn as a plain `<text>` was the other.
 
 #### Clickable transcript targets (load-bearing)
 
@@ -1987,6 +1988,10 @@ which mirror `app/api/sessions/[sessionId]/coordination/route.ts` action for act
   way — only the colours differ — so `teammatesPopoverSmoke.tsx` asserts the ORDER, not the pixels
   (verified to fail when the panel is put back below the scrim). Adding a modal to the scrim's
   condition without raising its panel is the whole bug; use the constants rather than a literal.
+  **A `PluginSurfaceHost` overlay that can be detached is wrapped in a frame at the host's `zIndex`**
+  (default 50), and a z-index only ranks siblings: the panel's own 70 then ranks it inside a frame
+  that sits under the scrim. Every host whose surface turns the scrim on passes
+  `zIndex={MODAL_CONTENT_Z_INDEX}` (Teammates did not, and read as disabled); `modalScrimSmoke` checks it.
 - **The spaces bars sit just under the modal scrim** (`NAVIGATION_Z_INDEX`, `layers.ts`): above the
   composer window, so a workspace can be switched with a draft open, and below the scrim, which
   must dim every cell behind a modal (`modalScrimSmoke`). Full-screen popovers (editor, Git, pull

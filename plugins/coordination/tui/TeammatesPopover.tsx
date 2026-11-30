@@ -9,7 +9,7 @@
 // It takes only layout props and reads everything else from
 // `interactiveCoordinatorStore`, which is what lets the `memo` hold — a
 // coordinator refresh repaints these rows and nothing else.
-import { keyFromLabel, rowMouse } from '../../../tui/opentui/shell/sdk'
+import { KeyHints, keyFromLabel, rowMouse } from '../../../tui/opentui/shell/sdk'
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps, useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { TextAttributes } from '@opentui/core'
 import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
@@ -1019,10 +1019,8 @@ export const TeammatesPopover = memo(function TeammatesPopover({
           {unconfirmedBlock}
 
           {roster.counts.all > 0 ? <box flexDirection="column" paddingTop={0}>
-            <text fg={searching ? theme.cyan : theme.muted} wrapMode="none">
-              {fitText(`TEAMMATES  ${COORDINATOR_ROSTER_LABELS[rosterFilter]} ${teammates.length}/${roster.counts.all} · / find · t state${rosterQuery ? ' · ctrl+u clear' : ''}`, innerW - 1).trimEnd()}
-            </text>
-            {searching || rosterQuery ? <text fg={theme.text} wrapMode="word" width={innerW}>{`Find: ${rosterQuery}${searching ? '▏ · enter/esc finish' : ''}`}</text> : null}
+            <KeyHints theme={theme} fg={searching ? theme.cyan : theme.muted} width={innerW - 1} hint={`TEAMMATES  ${COORDINATOR_ROSTER_LABELS[rosterFilter]} ${teammates.length}/${roster.counts.all} · / find · t state${rosterQuery ? ' · ctrl+u clear' : ''}`} />
+            {searching || rosterQuery ? <box flexDirection="row" width={innerW}><text fg={theme.text} wrapMode="none" flexShrink={1}>{`Find: ${rosterQuery}${searching ? '▏ · ' : ''}`}</text>{searching ? <KeyHints hint="enter/esc finish" theme={theme} /> : null}</box> : null}
             {!teammates.length ? <text fg={theme.dim}>No teammates match these filters.</text> : null}
           </box> : null}
           {teammates.length > 0 ? (

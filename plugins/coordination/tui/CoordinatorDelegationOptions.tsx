@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TuiThemePalette } from '../../../tui/theme'
-import { fitText, KeyHints } from '../../../tui/opentui/shell/sdk'
+import { fitText, KeyHints, rowMouse } from '../../../tui/opentui/shell/sdk'
 import type { AgentProvider } from '../../../lib/types'
 import type { CoordinatorCapabilities } from '../../../lib/coordinatorCapabilities'
 import { readTuiCoordinatorCapabilities } from '../../../lib/tui/service'
@@ -70,7 +70,7 @@ export function CoordinatorDelegationOptions({ value, session, targetProvider, t
   const inner = Math.max(12, width - 8)
   return <box position="absolute" top={2} left={2} width={width - 4} height={Math.min(height - 4, 15)} border borderStyle="single" borderColor={theme.border2} backgroundColor={theme.surface} zIndex={MODAL_CONTENT_Z_INDEX} flexDirection="column" paddingX={1} title=" Task model and effort ">
     <text fg={theme.muted} wrapMode="word">Use IDs supported by the teammate provider. Blank uses team defaults. Applies only to delegated tasks; messages keep the active turn’s settings.</text>
-    {fields.map((text, row) => <text key={row} fg={index === row ? theme.cyan : theme.text} wrapMode="none">{fitText(`${index === row ? '›' : ' '} ${row === 0 ? 'Model ID' : row === 1 ? 'Effort' : 'Instance ID'}: ${text || 'team default'}${editing && index === row ? '▏' : ''}`, inner)}</text>)}
+    {fields.map((text, row) => <text key={row} fg={index === row ? theme.cyan : theme.text} wrapMode="none" {...rowMouse({ index: row, selected: index === row && !editing, select: (next) => { setEditing(false); setIndex(next) }, activate: () => setEditing(true) })}>{fitText(`${index === row ? '›' : ' '} ${row === 0 ? 'Model ID' : row === 1 ? 'Effort' : 'Instance ID'}: ${text || 'team default'}${editing && index === row ? '▏' : ''}`, inner)}</text>)}
     <text fg={theme.muted} wrapMode="word">{catalogStatus}</text>
     <box flexGrow={1} />
     <KeyHints hint={editing ? 'Type · ctrl+u clear · Enter finish' : 'Tab field · Enter edit · s save · Esc cancel'} theme={theme} fg={theme.dim} wrap />

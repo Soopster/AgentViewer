@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { groupComprehension, unseenShare, type ComprehensionReport } from '../../../lib/comprehension/model'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
-import { fitText, KeyHints, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
+import { fitText, KeyHints, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps, useKeyDispatch, wheelKeys } from '../../../tui/opentui/shell/sdk'
 
 type Row = { key: string; label: string; agentLines: number; unseenLines: number; path: string | null; line: number | null; age: string }
 
@@ -17,6 +17,7 @@ function age(ms: number | null): string {
 }
 
 function Comprehension({ services, theme, accent, width, height, placement, registerKeys, close }: TuiPluginViewProps) {
+  const wheel = wheelKeys(useKeyDispatch())
   const service = services.comprehension
   const cwd = services.repository?.cwd ?? services.session?.session?.cwd ?? null
   const openFile = services['open-file']
@@ -102,7 +103,7 @@ function Comprehension({ services, theme, accent, width, height, placement, regi
       <box paddingX={1}>
         <text fg={theme.dim} wrapMode="none" selectable={false}>{fitText(`${(dirs ? ' directory' : ' file').padEnd(innerW - numbers)}${'unread'.padStart(9)}${'of'.padStart(8)}${'share'.padStart(7)}${'newest'.padStart(9)}`, innerW)}</text>
       </box>
-      <box paddingX={1} flexDirection="column" height={listRows}>
+      <box paddingX={1} flexDirection="column" height={listRows} {...wheel}>
         {error ? <text fg={theme.red} wrapMode="word" width={innerW}>{error}</text>
           : !service ? <text fg={theme.dim}>This host offers no comprehension service.</text>
           : !report ? null

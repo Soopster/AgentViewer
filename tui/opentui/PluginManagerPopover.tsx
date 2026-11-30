@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyHints } from './mouseKeys'
 import { useTuiPopupTitle } from './iconContext'
 // The plugin manager: every bundled feature plugin, what it adds, and whether
 // it is on. Host code, not a plugin — turning plugins off must not depend on one.
@@ -174,7 +175,7 @@ export function PluginManagerPopover({ theme, width, height, onClose, onKeyHandl
       ))}
       <text fg={theme.dim} width="100%" wrapMode="word" selectable={false}>{`Local mods: ${local.dir}`}</text>
       </scrollbox>
-      <text height={footerRows} flexShrink={0} fg={theme.muted} wrapMode="word" selectable={false}>{footer}</text>
+      <box height={footerRows} flexShrink={0}><KeyHints hint={footer} theme={theme} fg={theme.muted} width={Math.max(1, panelWidth - 4)} wrap /></box>
     </box>
   )
 }

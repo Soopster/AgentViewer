@@ -13,7 +13,7 @@ function displayPath(filePath: string, cwd: string | null): string {
   const root = cwd.endsWith('/') ? cwd : `${cwd}/`
   return filePath.startsWith(root) ? filePath.slice(root.length) : filePath
 }
-import { fitText, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps, KeyHints } from '../../../tui/opentui/shell/sdk'
+import { fitText, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps, KeyHints, useKeyDispatch, wheelKeys } from '../../../tui/opentui/shell/sdk'
 
 function age(ms: number | null): string {
   if (!ms) return ''
@@ -22,6 +22,7 @@ function age(ms: number | null): string {
 }
 
 function Provenance({ services, theme, accent, width, height, placement, registerKeys, close }: TuiPluginViewProps) {
+  const wheel = wheelKeys(useKeyDispatch())
   const session = services.session?.session ?? null
   const service = services.provenance
   const navigation = services['session-navigation']
@@ -89,7 +90,7 @@ function Provenance({ services, theme, accent, width, height, placement, registe
       {...(docked ? {} : { border: true, borderStyle: 'single' as const, borderColor: theme.border2 })}
       backgroundColor={theme.surface} flexDirection="column" title={docked ? undefined : ' Code provenance '} titleColor={accent}>
       <box paddingX={1} backgroundColor={theme.surface2}><text fg={accent} wrapMode="none">{fitText(header, innerW)}</text></box>
-      <box paddingX={1} flexDirection="column" height={rows}>
+      <box paddingX={1} flexDirection="column" height={rows} {...wheel}>
         {error ? <text fg={theme.red} wrapMode="word" width={innerW}>{error}</text>
           : !service ? <text fg={theme.dim}>This host offers no provenance service.</text>
           : blame ? segments.slice(start, start + rows).map((segment, offset) => {

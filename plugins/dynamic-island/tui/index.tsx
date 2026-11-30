@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
-import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
+import { KeyHints, useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import { tuiActivityFeed as feed } from '../../../lib/plugins/activityFeed'
 import { useObservedTranscripts } from '../../../lib/plugins/observedTranscripts'
@@ -116,7 +116,7 @@ function useBarFrame(moving: boolean): string {
   return BAR_FRAMES[frame]!
 }
 
-function IslandSurface({ services, width, height, registerKeys, close }: TuiPluginViewProps) {
+function IslandSurface({ services, theme, width, height, registerKeys, close }: TuiPluginViewProps) {
   const items = useExpandedActivity(feed)
   useLayoutEffect(claimExpanded, [])
   useEffect(() => tuiNotifications.hold(), [])
@@ -214,7 +214,9 @@ function IslandSurface({ services, width, height, registerKeys, close }: TuiPlug
           </box>) : null}
         </box>
       })}
-      <text fg={status ? (status.failed ? statusColors.error : statusColors.success) : ISLAND.dim} wrapMode="none" selectable={false}>{fitText(status ? ` ${status.text}` : actions.armed ? ' Press again to confirm · Esc cancels' : ' ↑↓ select · Esc close', Math.max(0, inner - 2))}</text>
+      {status
+        ? <text fg={status.failed ? statusColors.error : statusColors.success} wrapMode="none" selectable={false}>{fitText(` ${status.text}`, Math.max(0, inner - 2))}</text>
+        : <box paddingLeft={1} flexShrink={0}><KeyHints hint={actions.armed ? 'Press again to confirm · Esc cancels' : '↑↓ select · Esc close'} theme={theme} fg={ISLAND.dim} keyFg={ISLAND.text} width={Math.max(1, inner - 3)} /></box>}
     </box>
     <text fg={ISLAND.bg} height={1} flexShrink={0} wrapMode="none" selectable={false}>{`▝${'▀'.repeat(Math.max(0, popWidth - 2))}▘`}</text>
   </box>

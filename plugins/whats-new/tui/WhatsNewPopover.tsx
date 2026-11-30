@@ -3,6 +3,7 @@
 // and the files each change touched. Revisions and their highlights are the list;
 // the selected one is the detail, with the files it changed. Narrow panels show
 // one pane at a time with a way back.
+import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, ShortcutHelp, popoverFrameCells, popoverRootProps, type ShortcutHelpGroup, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -297,7 +298,7 @@ export function WhatsNewPopover({ theme, accentColor, width, height, read, onClo
         {showDetail ? detailPane : null}
       </box>
       <box height={1} flexShrink={0} paddingX={1}>
-        <text fg={theme.dim} wrapMode="none">{fit(footer, innerW)}</text>
+        <KeyHints hint={footer} theme={theme} width={innerW} />
       </box>
       {help ? <ShortcutHelp title="What's new" groups={HELP} theme={theme} width={popW - frame} height={popH - frame} scrollRef={helpRef} onClose={() => setHelp(false)} /> : null}
     </box>

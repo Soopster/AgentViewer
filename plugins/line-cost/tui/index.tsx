@@ -7,13 +7,14 @@ import { costLabel, coverageNote, keptShare, sortFileCosts, SORT_LABELS, type Li
 import { groupFiles } from '../../../lib/lineCost/groups'
 import type { LineCostReport } from '../../../lib/lineCost/model'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
-import { fitText, KeyHints, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
+import { fitText, KeyHints, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps, useKeyDispatch, wheelKeys } from '../../../tui/opentui/shell/sdk'
 
 type Mode = 'files' | 'dirs' | 'models'
 type Row = { key: string; label: string; spent: number; surviving: number; discarded: number; rewrites: number; unpriced: number; model: string | null; path: string | null }
 const SORTS: LineCostSort[] = ['spent', 'discarded', 'rewrites']
 
 function LineCost({ services, theme, accent, width, height, placement, registerKeys, close }: TuiPluginViewProps) {
+  const wheel = wheelKeys(useKeyDispatch())
   const service = services['line-cost']
   const cwd = services.repository?.cwd ?? services.session?.session?.cwd ?? null
   const openFile = services['open-file']
@@ -93,7 +94,7 @@ function LineCost({ services, theme, accent, width, height, placement, registerK
       <box paddingX={1}>
         <text fg={theme.dim} wrapMode="none" selectable={false}>{fitText(`${(mode === 'models' ? ' model' : mode === 'dirs' ? ' directory' : ' file').padEnd(innerW - numbers)}${'spent'.padStart(9)}${'kept'.padStart(6)}${'thrown'.padStart(9)}${'rewr'.padStart(6)}  ${mode === 'models' ? '' : 'mostly'}`, innerW)}</text>
       </box>
-      <box paddingX={1} flexDirection="column" height={listRows}>
+      <box paddingX={1} flexDirection="column" height={listRows} {...wheel}>
         {error ? <text fg={theme.red} wrapMode="word" width={innerW}>{error}</text>
           : !service ? <text fg={theme.dim}>This host offers no cost-of-code service.</text>
           : !report ? null

@@ -30,4 +30,4 @@ export { toBmpSafe } from '../bmp'
 
 export { ShortcutHelp, type ShortcutHelpGroup } from './ShortcutHelp'
 
-export { ClickableTabs, KeyDispatchProvider, KeyHints, KeyPrompt, menuRowMouse, pickByArrows, selectMouse, keyFromLabel, parseKeyHints, rowMouse, useKeyDispatch, wheelKeys, type KeyDispatch, type SyntheticKey } from '../mouseKeys'
+export { ClickableTabs, fieldMouse, KeyButton, KeyDispatchProvider, KeyHints, KeyPrompt, menuRowMouse, pressKeysLater, pickByArrows, selectMouse, keyFromLabel, parseKeyHints, rowMouse, useKeyDispatch, wheelKeys, type KeyDispatch, type SyntheticKey } from '../mouseKeys'

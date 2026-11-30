@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyButton } from '../../../tui/opentui/shell/sdk'
 import { useWindowVisible } from '../../../tui/opentui/shell/sdkDiff'
 import { GitDivider } from './GitDivider'
 import { GitBrowser } from './GitBrowser'
@@ -369,9 +370,8 @@ function renderNoteDraft(draft: DraftNote, width: number, filePath: string | nul
       </box>
       <box flexDirection="row" paddingY={0}>
         <box flexGrow={1} />
-        <text fg={theme.green} wrapMode="none">Save (^S)</text>
-        <text fg={theme.dim} wrapMode="none">{'  '}</text>
-        <text fg={theme.muted} wrapMode="none">Cancel (Esc)</text>
+        <KeyButton text="Save (^S)  " keyLabel="^s" fg={theme.green} theme={theme} />
+        <KeyButton text="Cancel (Esc)" keyLabel="esc" fg={theme.muted} theme={theme} />
       </box>
     </box>
   )
@@ -2177,7 +2177,13 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
               const room = Math.max(menuW - 4 - head.length - detail.length - 1, 0)
               const secondary = item.secondary && room > 3 ? ` ${fitTerminalText(item.secondary, room)}` : ''
               return (
-                <box key={item.label} paddingX={1} backgroundColor={isCursor ? theme.cyan : undefined}>
+                <box key={item.label} paddingX={1} backgroundColor={isCursor ? theme.cyan : undefined}
+                  onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
+                    if (event.button !== 0) return
+                    event.stopPropagation?.()
+                    setSourceSelection(item.selection)
+                    closeSourceMenu()
+                  }}>
                   <text fg={isCursor ? theme.surface : isActive ? theme.cyan : theme.text} wrapMode="none">
                     {fitTerminalText(`${head}${secondary}${detail}`, menuW - 3)}
                   </text>

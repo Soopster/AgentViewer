@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyButton } from '../mouseKeys'
 import { type TuiPierreDiffRow, type TuiPierreSplitRow } from '../pierreDiffView'
 import { type SelectedLineRange } from '@pierre/diffs'
 import { type TuiThemePalette } from '../../theme'
@@ -179,9 +180,8 @@ export function renderTranscriptDiffNoteDraft(draft: TranscriptDiffNoteDraft, wi
       </box>
       <box flexDirection="row" paddingY={0}>
         <box flexGrow={1} />
-        <text fg={theme.green} wrapMode="none">Save (^S)</text>
-        <text fg={theme.dim} wrapMode="none">{'  '}</text>
-        <text fg={theme.muted} wrapMode="none">Cancel (Esc)</text>
+        <KeyButton text="Save (^S)  " keyLabel="^s" fg={theme.green} theme={theme} />
+        <KeyButton text="Cancel (Esc)" keyLabel="esc" fg={theme.muted} theme={theme} />
       </box>
     </box>
   )

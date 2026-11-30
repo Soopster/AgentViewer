@@ -66,6 +66,10 @@ await act(async () => { await setup.mockMouse.click(summary, chordRow) })
 await settle()
 await waitFor('the daily summary opened from the chord hint', () => screen().includes('Esc close') && /today|Today/.test(screen()))
 
+// The range choices above the summary are buttons too.
+await click('yesterday', 0, false)
+await waitFor('the yesterday range picked by a click', () => /●\s*yesterday/.test(screen()))
+
 // 2. A popover footer: "Esc close" closes it.
 await click('Esc close', 1)
 await waitFor('the daily summary closed by its footer', () => !screen().includes('copy markdown') && !screen().includes('t/y/w'))

@@ -4,6 +4,7 @@
 // is drawn with the draft, so every change is seen on the real conversation,
 // and the specimen at the bottom shows the style fields on a fixed sample even
 // when the open session has no prompt, thinking or tool call to show them on.
+import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import { isStripStat, orderStripGroups, shapeStripSegments, stripBadgeSegment, stripFolderLabel, stripSeparatorText, type ComposerStripPart } from '../../../tui/opentui/shell/sdkViews'
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BoxRenderable, MouseEvent } from '@opentui/core'
@@ -219,7 +220,7 @@ export function ViewStudioOverlay(props: Props) {
       </box>
       <Rule theme={theme} width={inner} />
       <box height={1} paddingX={1} flexDirection="row">
-        {footerHint ? <text fg={theme.amber} wrapMode="none">{footerHint}</text> : (
+        {footerHint ? <KeyHints hint={footerHint} theme={theme} fg={theme.amber} width={inner - 2} /> : (
           <>
             <WindowButton id="view-studio-save" label={dirty || !saved ? ' s save ' : ' s saved '} theme={theme} background={theme.surface} foreground={dirty || !saved ? theme.cyan : theme.muted} onPress={() => props.onSave(false)} />
             {saved ? <WindowButton id="view-studio-save-as" label=" S copy " theme={theme} background={theme.surface} foreground={theme.muted} onPress={() => props.onSave(true)} /> : null}

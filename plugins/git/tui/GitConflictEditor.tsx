@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { TextareaRenderable } from '@opentui/core'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
@@ -77,11 +78,11 @@ export function GitConflictEditor({ focused = true, cwd, path, theme, width, hei
           {section('>>> incoming (theirs)', theme.cyan, block.theirs)}
         </>
       })() : <>
-        <text fg={theme.cyan}>{`${version} · b/o/t versions · v conflicts · e edit result`}</text>
+        <KeyHints hint={`${version} · b/o/t versions · v conflicts · e edit result`} theme={theme} fg={theme.cyan} />
         {lines.slice(offset, offset + Math.max(1, h - 9)).map((line, index) => <text key={offset + index} fg={theme.text} wrapMode="none">{line || ' '}</text>)}
       </>}
     </box>
     {loadError || error ? <box height={2} flexShrink={0}><text fg={theme.red} wrapMode="word">{loadError ?? error}</text></box> : null}
-    <box height={1} flexShrink={0} onMouseDown={() => { if (!busy && pending) void submit() }}><text fg={theme.amber} wrapMode="none">{busy ? 'Git operation running…' : pending ? 'Enter confirms resolution · Esc edits' : editing ? 'Ctrl+Enter saves/stages after all blocks resolved · Esc back' : 'c/i/a choose · O ours file · T theirs file · w mark working resolved · s save · Esc closes'}</text></box>
+    <box height={1} flexShrink={0} onMouseDown={() => { if (!busy && pending) void submit() }}>{busy ? <text fg={theme.amber} wrapMode="none">Git operation running…</text> : <KeyHints theme={theme} fg={theme.amber} hint={pending ? 'Enter confirms resolution · Esc edits' : editing ? 'Ctrl+Enter saves/stages after all blocks resolved · Esc back' : 'c/i/a choose · O ours file · T theirs file · w mark working resolved · s save · Esc closes'} />}</box>
   </box>
 }

@@ -64,7 +64,7 @@ export function ToolTimingPopover({ theme, width, height, cards, loading, onClos
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
       <text fg={theme.muted} wrapMode="none">{clip(summary)}</text>
-      <box flexDirection="column" height={listRows}>
+      <box flexDirection="column" height={listRows} onMouseScroll={(event: { scroll?: { direction?: string }; stopPropagation?: () => void }) => { event.stopPropagation?.(); const d = event.scroll?.direction === 'up' ? -1 : 1; setTop((value) => Math.max(0, Math.min(value + d, maxTop))) }}>
         {rows.slice(top, top + listRows).map((row) => row.call ? (
           <text key={row.key} fg={row.call.durationMs >= SLOW_TOOL_MS ? theme.amber : theme.text} wrapMode="none">
             {clip(`  ${durationBar(row.call.durationMs, row.turn.maxMs, BAR_CELLS)} ${formatDurationMs(row.call.durationMs).padStart(6)}  ${row.call.label}`)}

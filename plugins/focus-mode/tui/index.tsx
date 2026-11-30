@@ -82,7 +82,7 @@ function Focus({ services, theme, width, height, placement, registerKeys, close,
         {fitText(`${item.title}${item.detail ? ` — ${item.detail.replace(/\s+/g, ' ')}` : ''}`, Math.max(1, inner - 16))}
       </text>)}
     </scrollbox>
-    <text fg={theme.dim} wrapMode="none">{fitText(hints.join(' · '), inner)}</text>
+    <KeyHints hint={hints.join(' · ')} theme={theme} width={inner} />
   </box>
 }
 

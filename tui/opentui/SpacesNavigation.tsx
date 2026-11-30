@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { KeyHints } from './mouseKeys'
 import { sidebarQuietColor } from './app/SidebarChrome'
 import { mixHexColor } from './app/transcriptStyle'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
@@ -292,6 +293,6 @@ export function SpacesManager({ controller, theme, width, height, initialId: req
     {switchOnly ? <box id="spaces-manager:manage" height={1} onMouseDown={event => {
       if (event.button === 0) { event.stopPropagation(); manageSpaces() }
     }}><text fg={theme.cyan}>Ctrl+G Manage Spaces</text></box> : null}
-    <text fg={theme.dim} wrapMode="word">{confirm ? 'Enter/y close · Escape/n cancel' : edit ? edit.kind === 'space' && onBrowseFolder ? 'Enter add · Tab browse folders · Escape cancel' : 'Enter save · Escape cancel' : switchOnly ? '↑↓ select · Enter switch · Esc close' : SPACES_MANAGER_HINT}</text>
+    <KeyHints theme={theme} wrap hint={confirm ? 'Enter/y close · Escape/n cancel' : edit ? edit.kind === 'space' && onBrowseFolder ? 'Enter add · Tab browse folders · Escape cancel' : 'Enter save · Escape cancel' : switchOnly ? '↑↓ select · Enter switch · Esc close' : SPACES_MANAGER_HINT} />
   </box>
 }

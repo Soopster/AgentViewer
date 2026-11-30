@@ -559,8 +559,8 @@ export function CoordinationControlCenter({
   const promptHint = run?.status === 'blocked' && run.resumeCapsule?.nextAction
     ? fit(`NEXT · ${run.resumeCapsule.nextAction}`, innerW - 2)
     : canRerunTask
-    ? '[R] rerun failed/blocked  [M] broadcast  [m] message focused agent'
-    : 'Message the current context…  [M] broadcast  [m] message focused agent'
+    ? 'R rerun failed/blocked · M broadcast · m message focused agent'
+    : 'Message the current context… · M broadcast · m message focused agent'
   const activityFooterText = rightW >= 40 ? '4 focus  ·  g tail  ·  / filter  ·  m message' : '4 focus  ·  g tail'
   const metricWidth = Math.max(14, Math.floor((innerW - 4) / 5))
   const attentionCount = hasRunAttention ? Math.max(1, fleet.attention) : fleet.attention
@@ -987,7 +987,7 @@ export function CoordinationControlCenter({
           <>
             <text fg={theme.cyan} wrapMode="none">{'>'}</text>
             <text fg={theme.muted} wrapMode="none">{' '}</text>
-            {pendingLabel ? <KeyHints hint={pendingLabel} theme={theme} width={innerW - 4} fg={theme.amber} /> : <text fg={theme.muted} wrapMode="none">{fit(promptHint, innerW - 4)}</text>}
+            {pendingLabel ? <KeyHints hint={pendingLabel} theme={theme} width={innerW - 4} fg={theme.amber} /> : <KeyHints hint={promptHint} theme={theme} fg={theme.muted} width={innerW - 4} />}
             <text fg={theme.cyan} wrapMode="none">{' ▌'}</text>
           </>
         )}

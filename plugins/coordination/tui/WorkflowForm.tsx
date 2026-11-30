@@ -3,7 +3,7 @@ import type { AgentProvider } from '../../../lib/types'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import React from 'react'
 import { type TextareaRenderable } from '@opentui/core'
-import { getProviderAccent, KeyHints } from '../../../tui/opentui/shell/sdk'
+import { fieldMouse, getProviderAccent, KeyHints, pickByArrows, useKeyDispatch } from '../../../tui/opentui/shell/sdk'
 import { type PlaybookSummary, type ProtocolAutonomy } from '../../../lib/agentProtocol'
 import { type ProviderSelection, type Session } from '../../../lib/types'
 import { fitText, PopoverDetachButton, popoverRootProps, useTuiIcons } from '../../../tui/opentui/shell/sdk'
@@ -62,6 +62,9 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
   coordBusy: boolean
 }) {
   const icons = useTuiIcons()
+  const dispatch = useKeyDispatch()
+  // A click focuses the field it lands on, then presses the key that field takes.
+  const field = (focus: CoordModalFocus, keys: string[] = []) => fieldMouse(() => setCoordModalFocus(focus), keys, dispatch)
   return (
     coordModalOpen ? (() => {
         const overlayWidth = docked ? width : Math.max(20, Math.min(Math.max(width - 2, 20), Math.max(92, Math.min(160, Math.floor(width * 0.96)))))
@@ -147,6 +150,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
                 <box flexGrow={1} />
                 <text fg={theme.dim} wrapMode="none">{`${coordDraft.length} chars`}</text>
               </box>
+              <box {...field('prompt')}>
               <textarea
                 ref={coordTextareaRef}
                 focused={focused && coordModalFocus === 'prompt'}
@@ -159,26 +163,27 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
                 onSubmit={() => { void submitCoordinatedRun() }}
                 style={composerBaseTextareaStyle}
               />
+              </box>
               <text fg={theme.violet} wrapMode="none">CONTRACT  ·  one line or semicolon separated</text>
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('acceptance')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('acceptance')} {...field('acceptance')}>
                 <box width={20} flexShrink={0}><text fg={coordModalFocus === 'acceptance' ? theme.text : theme.dim} wrapMode="none">Acceptance checks</text></box>
                 <box flexGrow={1} backgroundColor={coordModalFocus === 'acceptance' ? theme.surface3 : theme.surface2}>
                   <input width="100%" focused={focused && coordModalFocus === 'acceptance'} value={coordAcceptanceDraft} placeholder="checks the team must satisfy" maxLength={300} onInput={(value: string) => setCoordAcceptanceDraft(value)} />
                 </box>
               </box>
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('nonGoals')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('nonGoals')} {...field('nonGoals')}>
                 <box width={20} flexShrink={0}><text fg={coordModalFocus === 'nonGoals' ? theme.text : theme.dim} wrapMode="none">Non-goals</text></box>
                 <box flexGrow={1} backgroundColor={coordModalFocus === 'nonGoals' ? theme.surface3 : theme.surface2}>
                   <input width="100%" focused={focused && coordModalFocus === 'nonGoals'} value={coordNonGoalsDraft} placeholder="areas to leave unchanged" maxLength={240} onInput={(value: string) => setCoordNonGoalsDraft(value)} />
                 </box>
               </box>
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('manualQa')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('manualQa')} {...field('manualQa')}>
                 <box width={20} flexShrink={0}><text fg={coordModalFocus === 'manualQa' ? theme.text : theme.dim} wrapMode="none">Manual QA</text></box>
                 <box flexGrow={1} backgroundColor={coordModalFocus === 'manualQa' ? theme.surface3 : theme.surface2}>
                   <input width="100%" focused={focused && coordModalFocus === 'manualQa'} value={coordManualQaDraft} placeholder="manual checks before completion" maxLength={240} onInput={(value: string) => setCoordManualQaDraft(value)} />
                 </box>
               </box>
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('escalation')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('escalation')} {...field('escalation')}>
                 <box width={20} flexShrink={0}><text fg={coordModalFocus === 'escalation' ? theme.text : theme.dim} wrapMode="none">Escalation</text></box>
                 <box flexGrow={1} backgroundColor={coordModalFocus === 'escalation' ? theme.surface3 : theme.surface2}>
                   <input width="100%" focused={focused && coordModalFocus === 'escalation'} value={coordEscalationDraft} placeholder="security, data loss, API risk" maxLength={240} onInput={(value: string) => setCoordEscalationDraft(value)} />
@@ -201,13 +206,15 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
               <text fg={theme.cyan} wrapMode="none">02  RUNTIME AND CONTROLS</text>
               <box flexShrink={0} flexDirection="column">
               <text fg={theme.violet} wrapMode="none">WORKFLOW</text>
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('playbook')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('playbook')} {...field('playbook')}>
                 <text fg={coordModalFocus === 'playbook' ? theme.text : theme.dim} wrapMode="none">{'Playbook      '}</text>
-                <text fg={selectedPlaybook ? theme.violet : theme.dim} wrapMode="none">{`‹ ${selectedPlaybook?.name ?? 'none'} ›`}</text>
+                <text fg={selectedPlaybook ? theme.violet : theme.dim} wrapMode="none" {...field('playbook', ['left'])}>{'‹ '}</text>
+                <text fg={selectedPlaybook ? theme.violet : theme.dim} wrapMode="none">{selectedPlaybook?.name ?? 'none'}</text>
+                <text fg={selectedPlaybook ? theme.violet : theme.dim} wrapMode="none" {...field('playbook', ['right'])}>{' ›'}</text>
                 <box flexGrow={1} />
                 <text fg={coordModalFocus === 'playbook' ? theme.cyan : theme.dim} wrapMode="none">{coordModalFocus === 'playbook' ? '←/→ select · Enter/M manage' : selectedPlaybook ? `${selectedPlaybook.phaseCount} phases · ${selectedPlaybook.taskCount} tasks` : `${coordPlaybooks.length} available`}</text>
               </box>
-              <box height={2} flexDirection="column" backgroundColor={focusBackground('playbookArgs')}>
+              <box height={2} flexDirection="column" backgroundColor={focusBackground('playbookArgs')} {...field('playbookArgs')}>
                 <box height={1} flexDirection="row">
                   <text fg={coordModalFocus === 'playbookArgs' ? theme.text : theme.dim} wrapMode="none">Arguments</text>
                   <text fg={selectedPlaybook?.expectsArgs ? theme.amber : selectedPlaybook ? theme.cyan : theme.dim} wrapMode="none">
@@ -234,13 +241,15 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
                 </box>
               </box>
               <text fg={theme.violet} wrapMode="none">TEAM</text>
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('provider')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('provider')} {...field('provider')}>
                 <text fg={coordModalFocus === 'provider' ? theme.text : theme.dim} wrapMode="none">{'Lead provider  '}</text>
-                <text fg={getProviderAccent(targetProvider)} wrapMode="none">{`‹ ${`${targetProvider.toUpperCase()}${targetProvider === provider && accountId ? ` @${accountId}` : ''}`} ›`}</text>
+                <text fg={getProviderAccent(targetProvider)} wrapMode="none" {...field('provider', ['left'])}>{'‹ '}</text>
+                <text fg={getProviderAccent(targetProvider)} wrapMode="none">{`${targetProvider.toUpperCase()}${targetProvider === provider && accountId ? ` @${accountId}` : ''}`}</text>
+                <text fg={getProviderAccent(targetProvider)} wrapMode="none" {...field('provider', ['right'])}>{' ›'}</text>
                 <box flexGrow={1} />
                 <text fg={coordModalFocus === 'provider' ? theme.cyan : theme.dim} wrapMode="none">{coordModalFocus === 'provider' ? '←/→ choose' : 'coordinates the team'}</text>
               </box>
-              <box height={2} flexDirection="column" backgroundColor={focusBackground('pool')} overflow="hidden">
+              <box height={2} flexDirection="column" backgroundColor={focusBackground('pool')} overflow="hidden" {...field('pool')}>
                 <box height={1} flexDirection="row">
                   <text fg={coordModalFocus === 'pool' ? theme.text : theme.dim} wrapMode="none">Teammate provider pool</text>
                   <box flexGrow={1} />
@@ -256,6 +265,9 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
                         fg={cursor ? theme.surface : selected ? getProviderAccent(providerName) : theme.dim}
                         bg={cursor ? theme.cyan : undefined}
                         wrapMode="none"
+                        // Focus the pool, walk its cursor to this provider, then toggle it.
+                        {...fieldMouse(() => setCoordModalFocus('pool'), [], dispatch)}
+                        onMouseUp={() => setTimeout(() => pickByArrows(coordProviderPoolIndex, index, 'space', dispatch, 16, 'horizontal'), 16)}
                       >
                         {`${cursor ? '›' : ' '}${selected ? '[x]' : '[ ]'}${providerName.toUpperCase()}${cursor ? '‹' : ' '} `}
                       </text>
@@ -263,32 +275,34 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
                   })}
                 </box>
               </box>
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('agents')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('agents')} {...field('agents')}>
                 <text fg={coordModalFocus === 'agents' ? theme.text : theme.dim} wrapMode="none">{'Agent limit   '}</text>
-                <text fg={theme.cyan} wrapMode="none">{`−  ${coordMaxAgents} total  +`}</text>
+                <text fg={theme.cyan} wrapMode="none" {...field('agents', ['left'])}>{'−  '}</text>
+                <text fg={theme.cyan} wrapMode="none">{`${coordMaxAgents} total`}</text>
+                <text fg={theme.cyan} wrapMode="none" {...field('agents', ['right'])}>{'  +'}</text>
                 <box flexGrow={1} />
                 <text fg={coordModalFocus === 'agents' ? theme.cyan : theme.dim} wrapMode="none">{coordModalFocus === 'agents' ? '←/→ adjust' : 'includes the lead'}</text>
               </box>
               <box height={1} flexDirection="row" backgroundColor={focusBackground(coordModalFocus === 'durationBudget' ? 'durationBudget' : 'tokenBudget')}>
-                <text fg={coordModalFocus === 'tokenBudget' ? theme.text : theme.dim} wrapMode="none">Tokens </text>
+                <text fg={coordModalFocus === 'tokenBudget' ? theme.text : theme.dim} wrapMode="none" {...field('tokenBudget')}>Tokens </text>
                 {coordModalFocus === 'tokenBudget'
                   ? <input width={Math.max(10, Math.floor(runtimePaneWidth * 0.2))} focused value={coordMaxTokens} placeholder="optional" maxLength={12} onInput={(value: string) => setCoordMaxTokens(value.replace(/[^0-9]/g, ''))} />
-                  : <text fg={coordMaxTokens ? theme.text : theme.dim} wrapMode="none">{coordMaxTokens || '—'}</text>}
-                <text fg={theme.dim} wrapMode="none">  ·  Minutes </text>
+                  : <text fg={coordMaxTokens ? theme.text : theme.dim} wrapMode="none" {...field('tokenBudget')}>{coordMaxTokens || '—'}</text>}
+                <text fg={theme.dim} wrapMode="none" {...field('durationBudget')}>  ·  Minutes </text>
                 {coordModalFocus === 'durationBudget'
                   ? <input width={Math.max(8, Math.floor(runtimePaneWidth * 0.16))} focused value={coordMaxDurationMinutes} placeholder="optional" maxLength={8} onInput={(value: string) => setCoordMaxDurationMinutes(value.replace(/[^0-9]/g, ''))} />
-                  : <text fg={coordMaxDurationMinutes ? theme.text : theme.dim} wrapMode="none">{coordMaxDurationMinutes || '—'}</text>}
+                  : <text fg={coordMaxDurationMinutes ? theme.text : theme.dim} wrapMode="none" {...field('durationBudget')}>{coordMaxDurationMinutes || '—'}</text>}
                 <box flexGrow={1} />
                 <text fg={coordModalFocus === 'tokenBudget' || coordModalFocus === 'durationBudget' ? theme.cyan : theme.dim} wrapMode="none">{coordModalFocus === 'tokenBudget' || coordModalFocus === 'durationBudget' ? 'Enter next' : 'optional'}</text>
               </box>
               <text fg={theme.violet} wrapMode="none">EXECUTION</text>
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('worktrees')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('worktrees')} {...field('worktrees', ['space'])}>
                 <text fg={coordUseWorktrees ? theme.green : theme.amber} wrapMode="none">{coordUseWorktrees ? '[x]' : '[ ]'}</text>
                 <text fg={coordModalFocus === 'worktrees' ? theme.text : theme.dim} wrapMode="none">{' Use separate teammate checkouts'}</text>
                 <box flexGrow={1} />
                 <text fg={coordModalFocus === 'worktrees' ? theme.cyan : theme.dim} wrapMode="none">{coordUseWorktrees ? 'isolated' : 'shared checkout'}</text>
               </box>
-              <box height={2} flexDirection="column" backgroundColor={focusBackground('gate')}>
+              <box height={2} flexDirection="column" backgroundColor={focusBackground('gate')} {...field('gate')}>
                 <box height={1} flexDirection="row">
                   <text fg={coordModalFocus === 'gate' ? theme.text : theme.dim} wrapMode="none">Completion gate</text>
                   <text fg={theme.dim} wrapMode="none">  optional</text>
@@ -312,19 +326,21 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
                   </box>
                 </box>
               </box>
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('plans')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('plans')} {...field('plans', ['space'])}>
                 <text fg={coordRequirePlanApproval ? theme.amber : theme.dim} wrapMode="none">{coordRequirePlanApproval ? '[x]' : '[ ]'}</text>
                 <text fg={coordModalFocus === 'plans' ? theme.text : theme.dim} wrapMode="none">{' Review the lead plan before implementation'}</text>
                 <box flexGrow={1} />
                 <text fg={coordModalFocus === 'plans' ? theme.cyan : theme.dim} wrapMode="none">{coordRequirePlanApproval ? 'required' : 'automatic'}</text>
               </box>
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('autonomy')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('autonomy')} {...field('autonomy')}>
                 <text fg={coordModalFocus === 'autonomy' ? theme.text : theme.dim} wrapMode="none">Autonomy      </text>
-                <text fg={coordAutonomy === 'high' ? theme.amber : theme.cyan} wrapMode="none">{`‹ ${coordAutonomy.toUpperCase()} ›`}</text>
+                <text fg={coordAutonomy === 'high' ? theme.amber : theme.cyan} wrapMode="none" {...field('autonomy', ['left'])}>{'‹ '}</text>
+                <text fg={coordAutonomy === 'high' ? theme.amber : theme.cyan} wrapMode="none">{coordAutonomy.toUpperCase()}</text>
+                <text fg={coordAutonomy === 'high' ? theme.amber : theme.cyan} wrapMode="none" {...field('autonomy', ['right'])}>{' ›'}</text>
                 <box flexGrow={1} />
                 <text fg={coordModalFocus === 'autonomy' ? theme.cyan : theme.dim} wrapMode="none">{coordModalFocus === 'autonomy' ? '←/→ choose' : 'decision threshold'}</text>
               </box>
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('review')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('review')} {...field('review', ['space'])}>
                 <text fg={coordRequireReview ? theme.amber : theme.dim} wrapMode="none">{coordRequireReview ? '[x]' : '[ ]'}</text>
                 <text fg={coordModalFocus === 'review' ? theme.text : theme.dim} wrapMode="none"> Judgment review before synthesis</text>
                 <box flexGrow={1} />
@@ -376,7 +392,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
                   {!compact ? <text fg={theme.dim} wrapMode="none">{fitText(`Brief: ${briefPreview}`, sidePaneWidth - 2)}</text> : null}
                 </>
               )}
-              <box height={1} flexDirection="row" backgroundColor={focusBackground('launch')}>
+              <box height={1} flexDirection="row" backgroundColor={focusBackground('launch')} {...field('launch', ['enter'])}>
                 <text fg={launchReady ? (coordModalFocus === 'launch' ? theme.surface : theme.green) : theme.dim} bg={launchReady && coordModalFocus === 'launch' ? theme.green : undefined} wrapMode="none">
                   {coordBusy ? ` ${icons.g('◇')} LAUNCHING WORKFLOW… ` : ` ${icons.g('▶')} LAUNCH WORKFLOW `}
                 </text>

@@ -69,7 +69,7 @@ export function CoordinatorRecovery({ state, sessionId, provider, pendingRequest
   }, [confirm, row, disabled, busy, rows.length, bodyRows, refresh, onClose, onInspect])
   useEffect(() => onKeyHandlerReady(handleKey), [handleKey, onKeyHandlerReady])
   return <box position="absolute" left={2} top={2} width={width - 4} height={height - 4} border borderStyle="single" borderColor={theme.border2} backgroundColor={theme.surface} zIndex={MODAL_CONTENT_Z_INDEX} flexDirection="column" title=" Team recovery ">
-    <box height={bodyRows} paddingX={1} flexDirection="column">{lines.slice(top, top + bodyRows).map((line, index) => <text key={top + index} fg={theme.text} wrapMode="none">{line}</text>)}</box>
+    <box height={bodyRows} paddingX={1} flexDirection="column" onMouseScroll={(event: { scroll?: { direction?: string }; stopPropagation?: () => void }) => { event.stopPropagation?.(); const d = event.scroll?.direction === 'up' ? -1 : 1; setOffset(value => Math.max(0, Math.min(value + d, Math.max(0, lines.length - bodyRows)))) }}>{lines.slice(top, top + bodyRows).map((line, index) => <text key={top + index} fg={theme.text} wrapMode="none">{line}</text>)}</box>
     <text fg={theme.red} wrapMode="word">{error}</text>
     <KeyHints hint={busy ? 'Checking saved identities…' : confirm ? row.canReconcile ? 'Acknowledge result without a turn? y yes · Esc back' : 'Resume saved task after inspection? y yes · Esc back' : `Tab item ${selected + 1}/${rows.length} · j/k scroll · u check · Enter inspect${row.canResume && !disabled ? ' · r resume' : row.canReconcile && !disabled ? ' · a acknowledge' : ''} · Esc back`} theme={theme} fg={theme.dim} wrap />
   </box>

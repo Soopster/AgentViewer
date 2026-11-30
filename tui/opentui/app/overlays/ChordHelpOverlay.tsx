@@ -6,6 +6,7 @@
 // Two modes. Opened with `?` (dismissOnKey) it owns the keyboard like the
 // palette. Revealed by hesitating on a prefix, its keys still belong to the
 // pending chord — so there the mouse is how to use it as a palette.
+import { KeyHints } from '../../mouseKeys'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BoxRenderable } from '@opentui/core'
 import { registerTabPaintOccluder } from '../../SessionTabConnection'
@@ -215,7 +216,7 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
           <ListScrollbar id="chord-help-scrollbar" total={lineCount} rows={Math.min(bodyRows, lineCount)} start={startIdx} theme={theme} onJump={setWheelStart} />
         </box>
         <box paddingX={1} backgroundColor={theme.surface2}>
-          <text fg={theme.dim} wrapMode="none" selectable={false}>{fitText(footer, overlayW - 4)}</text>
+          <KeyHints hint={footer} theme={theme} width={overlayW - 4} />
         </box>
       </box>
     </>
