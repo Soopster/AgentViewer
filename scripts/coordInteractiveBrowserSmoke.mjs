@@ -115,10 +115,11 @@ try {
   const dock = page.locator('.av-web-composer-card').first()
   const chatTab = dock.getByRole('tab', { name: 'Chat', exact: true })
   const teamTab = dock.getByRole('tab', { name: /^Teammates/ })
-  await chatTab.click()
   const composer = dock.getByRole('textbox', { name: 'Message', exact: true }).filter({ visible: true }).first()
   await composer.fill('Preserve this lead draft while inspecting reviewer')
-  await teamTab.click()
+  assert.equal(await teamTab.count(), 0, 'no team tab before there is a team')
+  await dock.getByRole('button', { name: 'Add to message', exact: true }).click()
+  await page.getByRole('button', { name: 'Add teammates', exact: true }).click()
   await page.getByRole('button', { name: 'Enable coordinator', exact: true }).click()
   await page.getByText('Coordinator on', { exact: true }).waitFor()
   if (process.env.COORD_SMOKE_CATALOG_ONLY === '1') {

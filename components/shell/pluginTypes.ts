@@ -107,6 +107,8 @@ export type WebPluginServices = {
     readonly returnToChat?: () => void
     /** How many things the team needs from the user, for the host's tab badge. */
     readonly attentionChanged?: (count: number) => void
+    /** Whether the conversation has a team, so the host knows to offer its tab. */
+    readonly teamChanged?: (hasTeam: boolean) => void
   }
 }
 

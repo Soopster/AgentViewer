@@ -31,6 +31,18 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'web-composer-tidy', title: 'A smaller, clearer composer on the Web', added: '2026-11-30', area: 'Composer',
+    summary: 'The composer now has one toolbar and one status line. Settings say what they are, and a risky permission mode turns amber. Attachments and composer tools are listed by name under ＋.',
+    tui: [],
+    web: [
+      '＋ holds attachments, both bridges, the prompt library, Better prompt and Add teammates. The Chat and Teammates tabs appear once there is a team.',
+      '⋯ holds the token budget, Workflow and Codex roll back. One that is on also shows as a chip you can click off.',
+      'To rewind files, use "Rewind files" on one of your messages, then Apply rewind in the preview.',
+      'Keyboard hints show while the empty box has focus.',
+    ],
+    notes: ['The status line follows your view’s strip settings; model and effort are in the toolbar instead.'],
+  },
+  {
     id: 'multiplayer', title: 'Pair on a session: see who else is here, and comment', added: '2026-11-30', area: 'Agents', plugin: 'multiplayer',
     summary: 'Everyone with a session open — in a terminal, a browser or a paired phone — is shown on it, and anyone can leave comments on the session. You get a notice when someone opens the session you are on or comments on it. Turns and approvals were already shared, so anyone here can steer or answer.',
     tui: ['Palette (⌃P) → "Pair on this session". c writes a comment (⏎ sends), n sets the name others see.'],

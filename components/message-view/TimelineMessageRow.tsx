@@ -12,6 +12,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
   bookmarked,
   streamMode,
   onForkFromMessage,
+  onRewindFiles,
   onToggleResume,
   onToggleBookmark,
   onReusePrompt,
@@ -29,6 +30,8 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
   bookmarked: boolean
   streamMode: boolean
   onForkFromMessage: (messageId: string) => void
+  /** Absent when the provider cannot rewind files. */
+  onRewindFiles?: (messageId: string) => void
   onToggleResume: (messageId: string) => void
   onToggleBookmark: (messageId: string) => void
   onReusePrompt: (text: string) => void
@@ -52,6 +55,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
   // The provider's own frame for this message, when the server still holds it.
   const canCopyRaw = canBookmark && !!row.message.sessionId
   const showActions = canCopy || canReuse || canQuote || canReply || canEdit || canBookmark || canCopyRaw || (row.showForkControls && (row.allowFork || row.allowResume))
+  const canRewindFiles = Boolean(onRewindFiles) && canReuse && canBookmark && !copyText.trimStart().startsWith('<task-notification>')
   const handleBookmark = useCallback(() => {
     if (!canBookmark) return
     onToggleBookmark(row.message.uuid)
@@ -257,6 +261,16 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
               onClick={() => onToggleResume(row.message.uuid)}
             >
               {resumeTarget ? 'Resume target' : 'Resume here'}
+            </button>
+          )}
+          {canRewindFiles && (
+            <button
+              type="button"
+              className="timeline-row-action av-hover-control timeline-row-action--resume"
+              onClick={() => onRewindFiles?.(row.message.uuid)}
+              title="Preview restoring files to how they were before this prompt"
+            >
+              Rewind files
             </button>
           )}
           {canEdit && (

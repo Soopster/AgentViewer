@@ -41,6 +41,7 @@ function TeammatesSurface({ services }: WebPluginViewProps) {
       onInspect={coordination.inspectTeammate ?? NOTHING}
       onReturnToChat={coordination.returnToChat ?? NOTHING}
       onAttentionChange={coordination.attentionChanged ?? NOTHING}
+      onTeamChange={coordination.teamChanged ?? NOTHING}
     />
   )
 }

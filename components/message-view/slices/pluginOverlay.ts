@@ -15,13 +15,14 @@ export type UsePluginOverlayGroupContext = {
   onInspectTeammate: ((agent: ProtocolAgent) => void) | undefined
   returnToChat: () => void
   updateTeamAttention: (count: number) => void
+  updateHasTeam: (hasTeam: boolean) => void
   composerSessions: ComposerSessions
   composerOwnerKey: string
 }
 
 export function usePluginOverlayGroup(ctx: UsePluginOverlayGroupContext) {
   const {
-    session, hideCoordinator, onOpenSession, onInspectTeammate, returnToChat, updateTeamAttention,
+    session, hideCoordinator, onOpenSession, onInspectTeammate, returnToChat, updateTeamAttention, updateHasTeam,
     composerSessions, composerOwnerKey,
   } = ctx
 
@@ -39,8 +40,9 @@ export function usePluginOverlayGroup(ctx: UsePluginOverlayGroupContext) {
       ...(onInspectTeammate ? { inspectTeammate: onInspectTeammate } : {}),
       returnToChat,
       attentionChanged: updateTeamAttention,
+      teamChanged: updateHasTeam,
     },
-  }), [session, onOpenSession, onInspectTeammate, returnToChat, updateTeamAttention])
+  }), [session, onOpenSession, onInspectTeammate, returnToChat, updateTeamAttention, updateHasTeam])
   const [exporting, setExporting] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [cliPopoverOpen, setCliPopoverOpen] = useState(false)

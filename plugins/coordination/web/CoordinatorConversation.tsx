@@ -41,9 +41,10 @@ type RequestBody = {
   requestedProviderInstanceId?: string; requestedModel?: string; requestedEffort?: string
 }
 
-export default function CoordinatorConversation({ session, playbooksService, onInspect, onReturnToChat, onAttentionChange }: {
+export default function CoordinatorConversation({ session, playbooksService, onInspect, onReturnToChat, onAttentionChange, onTeamChange }: {
   playbooksService?: PluginPlaybookService
   session: Session; onInspect: (agent: ProtocolAgent) => void; onReturnToChat: () => void; onAttentionChange: (count: number) => void
+  onTeamChange: (hasTeam: boolean) => void
 }) {
   const id = useId()
   const [state, setState] = useState<CoordinatorInteractiveState | null>(null)
@@ -172,6 +173,8 @@ export default function CoordinatorConversation({ session, playbooksService, onI
   }
   const attentionCount = coordinatorAttentionCount(state, seen) + Number(Boolean(error && pending.current))
   useEffect(() => { onAttentionChange(attentionCount) }, [attentionCount, onAttentionChange])
+  const hasTeam = Boolean(state?.interactive.enabled || snapshot?.agents.some(agent => agent.role !== 'lead'))
+  useEffect(() => { onTeamChange(hasTeam) }, [hasTeam, onTeamChange])
   const items = snapshot ? coordinatorAttention(snapshot) : []
   const visible = items.filter(item => item.kind !== 'result' || !seen.includes(item.id))
   const elsewhere = state?.interactive.executionElsewhere === true

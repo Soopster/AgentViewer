@@ -5,7 +5,7 @@ import { TimelineMessageRow } from './TimelineMessageRow'
 import type { TimelineRow } from './types'
 
 export const VirtualTimelineRow = memo(function VirtualTimelineRow({
-  row, top, highlighted, forking, resumeTarget, bookmarked, streamMode, placeholder, placeholderHeight, onMeasure, onForkFromMessage, onToggleResume, onToggleBookmark, onReusePrompt, onQuoteMessage, onReplyMessage, onEditFromMessage,
+  row, top, highlighted, forking, resumeTarget, bookmarked, streamMode, placeholder, placeholderHeight, onMeasure, onForkFromMessage, onRewindFiles, onToggleResume, onToggleBookmark, onReusePrompt, onQuoteMessage, onReplyMessage, onEditFromMessage,
 }: {
   row: TimelineRow
   top: number
@@ -22,6 +22,7 @@ export const VirtualTimelineRow = memo(function VirtualTimelineRow({
   placeholderHeight: number
   onMeasure: (key: string, height: number) => void
   onForkFromMessage: (messageId: string) => void
+  onRewindFiles?: (messageId: string) => void
   onToggleResume: (messageId: string) => void
   onToggleBookmark: (messageId: string) => void
   onReusePrompt: (text: string) => void
@@ -78,6 +79,7 @@ export const VirtualTimelineRow = memo(function VirtualTimelineRow({
           bookmarked={bookmarked}
           streamMode={streamMode}
           onForkFromMessage={onForkFromMessage}
+          onRewindFiles={onRewindFiles}
           onToggleResume={onToggleResume}
           onToggleBookmark={onToggleBookmark}
           onReusePrompt={onReusePrompt}

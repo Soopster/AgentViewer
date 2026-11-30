@@ -201,7 +201,7 @@ function MessageViewInner({
   onToggleRightPanel,
 }: Props) {
   const {
-    teamAttention, updateTeamAttention, setComposerDock, composerTab, returnToChat,
+    teamAttention, updateTeamAttention, hasTeam, updateHasTeam, setComposerDock, composerTab, returnToChat,
     composerSessions, composerOwnerKey, activeWebComposerOwnerRef,
   } = useTeamAttentionGroup({
     session,
@@ -361,7 +361,7 @@ function MessageViewInner({
     optimisticContextText, setOptimisticContextText, optimisticUserText, setOptimisticUserText,
     steeredUserTexts, setSteeredUserTexts, steeredUserTextsRef,
   } = usePluginOverlayGroup({
-    session, hideCoordinator, onOpenSession, onInspectTeammate, returnToChat, updateTeamAttention,
+    session, hideCoordinator, onOpenSession, onInspectTeammate, returnToChat, updateTeamAttention, updateHasTeam,
     composerSessions, composerOwnerKey,
   })
   useEffect(() => { steeredUserTextsRef.current = steeredUserTexts }, [steeredUserTexts])
@@ -1339,7 +1339,6 @@ function MessageViewInner({
         timestamp: msg.timestamp,
       }))
  , [messages, sessionCapabilities?.fileRewind])
-  const selectedRewindTarget = rewindCandidates.find((candidate) => candidate.uuid === rewindTargetId) ?? null
   const rollbackCandidates = useMemo(() => {
     if (!sessionCapabilities?.rollback) return []
     const turns = new Map<string, { turnId: string; preview: string }>()
@@ -1889,6 +1888,20 @@ function MessageViewInner({
   // every composer keystroke. Every handler below is a stable useCallback;
   // none depends on composer state.
   const fullRenderedRowKeysRef = useLazyRef(() => new Set<string>())
+  // Held in a ref so the callback every memoized row receives never changes.
+  const rewindFilesRef = useRef<(messageId: string) => void>(() => {})
+  rewindFilesRef.current = (messageId) => {
+    setRewindTargetId(messageId)
+    setComposerCollapsed(false)
+    void runHandleRewind({
+      session, selectedRewindTarget: rewindCandidates.find((candidate) => candidate.uuid === messageId) ?? null,
+      previewingRewind, applyingRewind, setPreviewingRewind,
+      setSessionActionError, setSessionActionNotice, selectedModel, setRewindPreview,
+    })
+  }
+  const handleRewindFiles = useCallback((messageId: string) => rewindFilesRef.current(messageId), [])
+  const onRewindFiles = sessionCapabilities?.fileRewind && !isProject ? handleRewindFiles : undefined
+
   const timelineRowElements = useMemo(() => {
     const streamMode = viewMode === 'stream' || viewMode === 'agents'
     // During fast scrolls, rows that were already rendered full keep their
@@ -1919,6 +1932,7 @@ function MessageViewInner({
           placeholderHeight={placeholder ? height : 0}
           onMeasure={handleTimelineRowMeasure}
           onForkFromMessage={handleForkFromMessage}
+          onRewindFiles={onRewindFiles}
           onToggleResume={toggleResumeFromMessage}
           onToggleBookmark={toggleBookmark}
           onReusePrompt={handleReusePrompt}
@@ -1936,6 +1950,7 @@ function MessageViewInner({
     forkingMessageId,
     handleEditFromMessage,
     handleForkFromMessage,
+    onRewindFiles,
     handleQuoteMessage,
     handleReusePrompt,
     handleTimelineRowMeasure,
@@ -2008,11 +2023,6 @@ function MessageViewInner({
     const fallbackId = rewindCandidates.at(-1)?.uuid ?? ''
     setRewindTargetId((prev) => rewindCandidates.some((candidate) => candidate.uuid === prev) ? prev : fallbackId)
   }, [messages, session?.sessionId])
-
-  const handleRewind = useCallback(async () => runHandleRewind({
-    session, selectedRewindTarget, previewingRewind, applyingRewind, setPreviewingRewind,
-    setSessionActionError, setSessionActionNotice, selectedModel, setRewindPreview,
-  }), [applyingRewind, previewingRewind, selectedModel, selectedRewindTarget, session])
 
   const handleApplyRewind = useCallback(async () => runHandleApplyRewind({
     session, rewindPreview, applyingRewind, setApplyingRewind, setSessionActionError,
@@ -2295,6 +2305,7 @@ function MessageViewInner({
         composerTab={composerTab}
         setComposerDock={setComposerDock}
         teamAttention={teamAttention}
+        hasTeam={hasTeam}
         activeProvider={activeProvider}
         selectedModelValue={selectedModelValue}
         commitClaudeModelSelection={commitClaudeModelSelection}
@@ -2320,10 +2331,6 @@ function MessageViewInner({
         enableWorkflow={enableWorkflow}
         setEnableWorkflow={setEnableWorkflow}
         sessionCapabilities={sessionCapabilities}
-        rewindCandidates={rewindCandidates}
-        rewindTargetId={rewindTargetId}
-        setRewindTargetId={setRewindTargetId}
-        handleRewind={handleRewind}
         previewingRewind={previewingRewind}
         applyingRewind={applyingRewind}
         rollbackCandidates={rollbackCandidates}
