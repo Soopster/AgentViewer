@@ -31,6 +31,20 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'omni-bar-every-command', title: 'Every command is in the Omni bar search, and long results scroll', added: '2026-12-01', area: 'Workspace', plugin: 'omni-bar', command: 'omni-bar-search',
+    summary: 'Typing > in the Omni bar search now finds every command the command palette has, not just the ones that open a view. Each row shows its category and key. Results are no longer cut off at eight rows: the list scrolls and has a scrollbar.',
+    tui: ['Palette → "Search sessions by title" (or click the search box), type > and part of a command\'s name, category or key, then Enter.', '↑↓ moves through the whole list, and ↑ from the top goes to the last result. The wheel or a click on the scrollbar scrolls it. The title shows where you are, such as "Search · 14 of 40".'],
+    web: ['Click the search box in the header and type >. The palette\'s own actions are there too: sidebar, right-panel views, maximize and fullscreen, scope, worktrees, providers and spaces.', 'The arrow keys keep the highlighted row in view as the list scrolls.'],
+    notes: ['A command runs exactly as it does from the palette.', 'Searches return up to 200 commands or sessions, and up to 50 files or history matches.'],
+  },
+  {
+    id: 'adaptive-ui-paging', title: 'Page through Adaptive UI from the keyboard', added: '2026-12-01', area: 'Customize', plugin: 'adaptive-ui', command: 'adaptive-ui',
+    summary: 'PgUp, PgDn, Home and End now move through whichever Adaptive UI pane has focus, and the selected rule stays in view as the list changes.',
+    tui: ['Palette → "Adaptive UI". In the list, PgUp/PgDn move a page of rules and Home/End go to the first or last. With the detail focused (Tab), they scroll the detail.'],
+    web: [],
+    notes: ['Its ⧉ window button now stays on the top border and takes clicks.'],
+  },
+  {
     id: 'correction-memory', title: 'Correction Memory: agents learn from the times you pushed back', added: '2026-12-01', area: 'Agents', plugin: 'corrections', command: 'corrections',
     summary: 'When you correct an agent ("no, use the existing helper"), that prompt is noted, whichever provider you were using. Learning turns those prompts into rules. A rule two sessions agree on is shown to every provider before a turn it applies to, and the panel counts whether the mistake comes back.',
     tui: ['Palette → "Correction Memory". Press l twice to learn from the prompts waiting there.', 'a accepts a proposed rule, m mutes, e edits, g switches between this repository and everywhere, ⏎ opens the session it came from.', 'A ▲ rule is not working: agents were shown it and still had to be corrected. Press p twice to write it into CLAUDE.md or AGENTS.md.'],
@@ -116,6 +130,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     notes: ['The status line follows your view’s strip settings; model and effort are in the toolbar instead.'],
   },
   {
+    id: 'popover-mouse', title: 'Every popover\'s controls take clicks', added: '2026-11-30', area: 'Workspace',
+    summary: 'The rest of the terminal app\'s panels can be driven with the mouse too: form fields, steppers, checkboxes, date ranges and Save/Cancel buttons all respond to clicks, and long lists scroll with the wheel.',
+    tui: ['In New Workflow, click a field to focus it, click ‹ › or − + to step a value, and click a checkbox or provider chip to toggle it.', 'In Daily summary, click today, yesterday or this week.', 'Hint lines in What\'s new, chord help, View Studio, Teammates, Focus mode, Second opinion and the other panels are buttons.'],
+    web: [],
+    notes: ['The Teammates panel no longer looks dimmed and disabled when it opens.'],
+  },
+  {
     id: 'multiplayer', title: 'Pair on a session: see who else is here, and comment', added: '2026-11-30', area: 'Agents', plugin: 'multiplayer',
     summary: 'Everyone with a session open — in a terminal, a browser or a paired phone — is shown on it, and anyone can leave comments on the session. You get a notice when someone opens the session you are on or comments on it. Turns and approvals were already shared, so anyone here can steer or answer.',
     tui: ['Palette (⌃P) → "Pair on this session". c writes a comment (⏎ sends), n sets the name others see.'],
@@ -167,6 +188,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     tui: ['Click a key in any footer ("r refresh", "esc close"), the status bar (⌃K commands, ? help) or a pending ⌃K/⌃B hint.', 'Click a row to select it and click it again to open it; the wheel moves through lists.', 'Click a / command, @ file, history or stash entry to insert it; click an option on an approval or question card to choose it.'],
     web: ['The Web app was already mouse-driven.'],
     notes: ['A click presses the same key a typed one would, so it does exactly what the hint says.'],
+  },
+  {
+    id: 'activity-log-view', title: 'Activity Log: a transcript that reads like a work log', added: '2026-11-29', area: 'Customize', plugin: 'view-studio',
+    summary: 'A dense transcript view that turns runs of tool calls into single summary lines, such as "Ran 3 commands" or "Explored 5 files", with > before your prompts and failures summarized inline.',
+    tui: ['Press v and choose Activity Log.', 'Click a summary line to expand the calls under it. A failed call is summarized in its row; expand it to see the full output.', 'To adjust it, press v then c to clone it into your own view.'],
+    web: [],
+    notes: ['Any view can use the same rows: View Studio → Tool rows → activity log.'],
   },
   {
     id: 'rail-sections', title: 'Session rail sections with an activity bar', added: '2026-11-29', area: 'Customize',
