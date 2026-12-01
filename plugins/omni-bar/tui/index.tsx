@@ -1,20 +1,20 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons, KeyHints, wheelKeys } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import type { GitSummary } from '../../../lib/gitProvider'
 import { fitText, MODAL_CONTENT_Z_INDEX, iconSetSegmentCaps, tuiIcon, type TuiPluginView, type TuiPluginViewProps, type TuiPluginWidget, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
 import { availableActions, orderWaiting, READING_MIN_COLUMNS, overviewSegments, runOmniAction } from '../model'
 import { useOmniLive, useStopArm } from '../useOmniLive'
 import { useOmniSearch } from '../useOmniSearch'
-import { SEARCH_PLACEHOLDER } from '../search'
+import { SEARCH_LIST_LIMIT, SEARCH_PLACEHOLDER } from '../search'
 import { gitActions } from '../gitActions'
 import { isPinned, isPinnedId, mergeVisibleLayout, moveLayoutItem, omniGlyph, omniItemLabel, togglePin, toggleLayoutItem, useOmniLayout, visibleLayout, type OmniLayout } from '../layout'
 import { omniLayoutStore } from './storage'
 import { sessionTrail } from '../navigation'
 import { useSessionTrail } from '../useSessionTrail'
 
-const SEARCH_ROWS = 8
+const SEARCH_ROWS = 12
 /** Items drawn with another surface's icon in the view's icon set. */
 const ICON_IDS: Record<string, string> = {
   'search-box': 'index-search', history: 'index-search', spaces: 'layout', 'linked-pr': 'pull-requests', usage: 'analytics', waiting: 'attention', 'omni-bar-git': 'dropdown',
@@ -202,8 +202,19 @@ export function OmniSearch({ services, theme, width, height, registerKeys, close
   useSyncExternalStore(sessionTrail.subscribe, sessionTrail.version, sessionTrail.version)
   const popWidth = Math.max(1, Math.min(width - 4, 90))
   const popHeight = Math.max(4, Math.min(height, SEARCH_ROWS + 4))
-  const { rows, empty } = useOmniSearch(overview, query, popHeight - 4)
+  const { rows, empty } = useOmniSearch(overview, query, SEARCH_LIST_LIMIT)
   const selected = Math.max(0, Math.min(cursor, rows.length - 1))
+  // The list scrolls: the window follows the cursor, and the wheel moves the window.
+  const visibleRows = Math.max(1, popHeight - 4)
+  const [top, setTop] = useState(0)
+  const maxTop = Math.max(0, rows.length - visibleRows)
+  const start = Math.min(maxTop, Math.max(selected - visibleRows + 1, Math.min(top, selected)))
+  if (start !== top) setTop(start)
+  const scroll = (direction: -1 | 1) => {
+    const next = Math.max(0, Math.min(maxTop, start + direction * 3))
+    setTop(next)
+    setCursor(Math.max(next, Math.min(next + visibleRows - 1, selected)))
+  }
   const activate = (index: number) => {
     const row = rows[index]
     if (!row) return
@@ -223,17 +234,38 @@ export function OmniSearch({ services, theme, width, height, registerKeys, close
     })
     return () => registerKeys(null)
   })
-  const detailWidth = Math.min(28, Math.floor(popWidth / 3))
+  // A scrollbar column appears only when the results overflow.
+  const overflowing = rows.length > visibleRows
+  const listWidth = popWidth - 2 - (overflowing ? 1 : 0)
+  const thumbRows = overflowing ? Math.max(1, Math.round(visibleRows * visibleRows / rows.length)) : 0
+  const thumbTop = overflowing && maxTop > 0 ? Math.round(start / maxTop * (visibleRows - thumbRows)) : 0
+  const jumpTo = (trackRow: number) => {
+    const next = Math.max(0, Math.min(maxTop, Math.round(trackRow / Math.max(1, visibleRows - 1) * maxTop)))
+    setTop(next)
+    setCursor(Math.max(next, Math.min(next + visibleRows - 1, selected)))
+  }
+  const detailWidth = Math.min(28, Math.floor(listWidth / 3))
   return <box id="omni-bar-search" position="absolute" top={0} left={Math.max(0, Math.floor((width - popWidth) / 2))}
-    width={popWidth} height={popHeight} zIndex={MODAL_CONTENT_Z_INDEX} border borderStyle="single" borderColor={theme.cyan} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title=" Search ">
+    width={popWidth} height={popHeight} zIndex={MODAL_CONTENT_Z_INDEX} border borderStyle="single" borderColor={theme.cyan} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title={rows.length > visibleRows ? ` Search · ${selected + 1} of ${rows.length} ` : ' Search '}>
     <text fg={theme.text} wrapMode="none" selectable={false}>{fitText(` ${icons.g('⌕')} ${query}▏${query ? '' : SEARCH_PLACEHOLDER}`, popWidth - 2)}</text>
-    {rows.length === 0 ? <text fg={theme.muted} wrapMode="none">{fitText(`   ${empty}`, popWidth - 2)}</text> : rows.map((row, index) =>
+    {rows.length === 0 ? <text fg={theme.muted} wrapMode="none">{fitText(`   ${empty}`, popWidth - 2)}</text> : <box id="omni-bar-search:results" height={Math.min(visibleRows, rows.length)} flexShrink={0} flexDirection="row" {...wheelKeys(() => {}, scroll)}>
+      <box width={listWidth} flexShrink={0} flexDirection="column">
+      {rows.slice(start, start + visibleRows).map((row, offset) => { const index = start + offset; return (
       <box key={row.key} id={`omni-bar-search:result:${index}`} height={1} flexShrink={0} flexDirection="row" backgroundColor={selected === index ? theme.surface2 : theme.surface}
         onMouseOver={() => setCursor(index)}
         onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); activate(index) } }}>
-        <box width={popWidth - 2 - detailWidth} flexShrink={0}><text fg={selected === index ? theme.cyan : theme.text} wrapMode="none" selectable={false}>{fitText(` ${selected === index ? '›' : ' '} ${row.title}`, popWidth - 2 - detailWidth)}</text></box>
+        <box width={listWidth - detailWidth} flexShrink={0}><text fg={selected === index ? theme.cyan : theme.text} wrapMode="none" selectable={false}>{fitText(` ${selected === index ? '›' : ' '} ${row.title}`, listWidth - detailWidth)}</text></box>
         <text fg={theme.muted} wrapMode="none" selectable={false}>{fitText(` ${row.detail}`, detailWidth)}</text>
-      </box>)}
+      </box>) })}
+      </box>
+      {overflowing ? <box id="omni-bar-search:scrollbar" width={1} flexShrink={0} flexDirection="column">
+        {Array.from({ length: visibleRows }, (_, row) => {
+          const thumb = row >= thumbTop && row < thumbTop + thumbRows
+          return <text key={row} fg={thumb ? theme.cyan : theme.border2} wrapMode="none" selectable={false}
+            onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); jumpTo(row) } }}>{thumb ? '┃' : '│'}</text>
+        })}
+      </box> : null}
+    </box>}
     <KeyHints hint={' ↑↓ select · Enter open · Esc close'} theme={theme} fg={theme.dim} width={popWidth - 2} />
   </box>
 }

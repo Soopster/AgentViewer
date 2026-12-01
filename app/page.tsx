@@ -54,6 +54,7 @@ import type { WebPluginServices } from '@/components/shell/pluginTypes'
 import { isPluginEnabled } from '@/lib/plugins/enablement'
 import { usePluginSettingsSync } from '@/components/shell/usePluginSettingsSync'
 
+import { PaletteActionsPublisher, type PaletteActionsInput } from '@/components/command-palette/paletteActions'
 const CommandPalette = dynamic(() => import('@/components/CommandPalette'), { ssr: false })
 const PluginSurfaceHost = dynamic(() => import('@/components/shell/PluginSurfaceHost'), { ssr: false })
 const PluginManager = dynamic(() => import('@/components/shell/PluginManager'), { ssr: false })
@@ -457,6 +458,35 @@ export default function Home() {
       select: selectSession,
     },
   }), [selectedSession, dashboardCoordinationServices, openSessionFromPlugin, sessions, messages, loadingSessions, provider, sessionScope, activeProjectName, selectSession])
+  const openPluginManager = useCallback(() => setPluginManagerOpen(true), [])
+  // The palette's props, shared with the publisher that offers its actions to the Omni bar.
+  const paletteActionProps: PaletteActionsInput = {
+    selectedSession: selectedSession,
+    selectedProject: selectedProject,
+    provider: provider,
+    providerInstanceId: providerInstanceId,
+    providerInstances: providerInstances,
+    scopeMode: sessionScope,
+    scopeProjectName: activeProjectName,
+    includeWorktrees: includeWorktrees,
+    messagePaneCollapsed: messagePaneCollapsed,
+    messageViewMaximized: isMessageViewMaximized,
+    messageViewFullscreen: messageViewFullscreen,
+    canMaximizeMessageView: canMaximizeMessageView,
+    canOpenGit: !!activeProjectDir,
+    onChangeProvider: handleChangeProvider,
+    onChangeScope: setSessionScope,
+    onToggleWorktrees: setIncludeWorktrees,
+    onToggleMessagePane: toggleMessagePane,
+    rightPanelOpen: rightPanel.open,
+    rightPanelAvailability: rightPanelAvailability,
+    onToggleRightPanel: rightPanel.toggle,
+    onOpenRightPanelSurface: rightPanel.openSurface,
+    onToggleMessageViewMaximized: toggleMessageViewMaximized,
+    onEnterMessageViewFullscreen: enterMessageViewFullscreen,
+    onOpenPlugins: openPluginManager,
+    spacesCommands: spacesCommands,
+  }
   // What the Terminal and Browser views are given: a way to attach what they
   // show to the message being written, when there is one.
   const contextServices = useMemo<WebPluginServices>(() => (!selectedProject && selectedSession ? {
@@ -553,38 +583,15 @@ export default function Home() {
                 )}
               </ViewTransition>
               {spacesManager ? <SpacesManager spaces={spaces} request={spacesManager} projectDirs={spaceProjectDirs} onClose={() => setSpacesManager(null)} /> : null}
+              <PaletteActionsPublisher {...paletteActionProps} />
               {commandPaletteOpen ? (
                 <CommandPalette
+                  {...paletteActionProps}
                   open={commandPaletteOpen}
                   onOpenChange={setCommandPaletteOpen}
                   sessions={sessions}
-                  selectedSession={selectedSession}
-                  selectedProject={selectedProject}
-                  provider={provider}
-                  providerInstanceId={providerInstanceId}
-                  providerInstances={providerInstances}
-                  scopeMode={sessionScope}
-                  scopeProjectName={activeProjectName}
-                  includeWorktrees={includeWorktrees}
-                  messagePaneCollapsed={messagePaneCollapsed}
-                  messageViewMaximized={isMessageViewMaximized}
-                  messageViewFullscreen={messageViewFullscreen}
-                  canMaximizeMessageView={canMaximizeMessageView}
-                  canOpenGit={!!activeProjectDir}
                   onSelectSession={selectCommandPaletteSession}
                   onSelectProject={selectProject}
-                  onChangeProvider={handleChangeProvider}
-                  onChangeScope={setSessionScope}
-                  onToggleWorktrees={setIncludeWorktrees}
-                  onToggleMessagePane={toggleMessagePane}
-                  rightPanelOpen={rightPanel.open}
-                  rightPanelAvailability={rightPanelAvailability}
-                  onToggleRightPanel={rightPanel.toggle}
-                  onOpenRightPanelSurface={rightPanel.openSurface}
-                  onToggleMessageViewMaximized={toggleMessageViewMaximized}
-                  onEnterMessageViewFullscreen={enterMessageViewFullscreen}
-                  onOpenPlugins={() => setPluginManagerOpen(true)}
-                  spacesCommands={spacesCommands}
                 />
               ) : null}
           </ReaderPane>

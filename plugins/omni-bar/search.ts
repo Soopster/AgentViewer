@@ -6,6 +6,8 @@ import { searchSessions, SEARCH_RESULT_LIMIT, sessionTrail } from './navigation'
 export type OmniSearchMode = 'sessions' | 'commands' | 'files' | 'history'
 const PREFIXES: Record<string, OmniSearchMode> = { '>': 'commands', '@': 'files', '#': 'history' }
 export const SEARCH_PLACEHOLDER = 'Title or project · > commands · @ files · # history'
+/** How many rows a search returns; the list scrolls, so this is not what fits on screen. */
+export const SEARCH_LIST_LIMIT = 200
 /** The index matches words, so one letter finds nearly everything. */
 export const HISTORY_MIN_CHARS = 2
 
@@ -35,10 +37,10 @@ export function localRows(overview: PluginShellOverview, query: string, limit = 
   const words = term.toLowerCase().split(/\s+/).filter(Boolean)
   const lead = words.join(' ')
   return (overview.commands?.list?.() ?? [])
-    .filter(command => words.every(word => `${command.label} ${command.id}`.toLowerCase().includes(word)))
+    .filter(command => words.every(word => `${command.label} ${command.id} ${command.detail ?? ''}`.toLowerCase().includes(word)))
     .sort((a, b) => Number(!a.label.toLowerCase().startsWith(lead)) - Number(!b.label.toLowerCase().startsWith(lead)) || a.label.localeCompare(b.label))
     .slice(0, limit)
-    .map(command => ({ key: command.id, title: command.label, detail: 'command', run: () => overview.commands!.run(command.id) }))
+    .map(command => ({ key: command.id, title: command.label, detail: command.detail || 'command', run: command.run ?? (() => overview.commands!.run(command.id)) }))
 }
 
 /** Rows the host has to fetch, or null when this query needs none. */

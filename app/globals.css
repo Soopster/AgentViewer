@@ -1238,6 +1238,11 @@ body {
 ::-webkit-scrollbar-track    { background: transparent; }
 ::-webkit-scrollbar-thumb    { background: color-mix(in srgb, var(--text-3) 45%, transparent); border-radius: 2px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-2); }
+/* The Omni bar's search results: a list you scroll through, so its bar is wide enough to see and grab. */
+.av-omni-search-results { scrollbar-gutter: stable; }
+.av-omni-search-results::-webkit-scrollbar { width: 8px; }
+.av-omni-search-results::-webkit-scrollbar-track { background: var(--surface-2, transparent); border-radius: 4px; }
+.av-omni-search-results::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text-2) 60%, transparent); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
 
 /* ── Animations ──────────────────────────────────────────────────────────── */
 @keyframes live-pulse {

@@ -3035,7 +3035,8 @@ function OpenTuiWorkspace() {
     setCommandPaletteIndex(0)
   }, [])
 
-  const filteredCommands = useMemo(() => {
+  // Every command the palette can run right now; the Omni bar's `>` search lists the same set.
+  const availablePaletteCommands = useMemo(() => {
     // One entry per custom view, so a view is reachable by name.
     const withViews = allCustomViews.length
       ? [...COMMANDS, ...allCustomViews.map((view): PaletteCommand => ({ id: `view:${view.id}`, label: `View: ${view.name}`, key: '', category: 'View' }))]
@@ -3046,9 +3047,12 @@ function OpenTuiWorkspace() {
     const bridgeFiltered = canUseChannelBridge
       ? enabledCommands
       : enabledCommands.filter((cmd) => cmd.id !== 'channel-bridge')
-    const availableCommands = canUseIdeBridge
+    return canUseIdeBridge
       ? bridgeFiltered
       : bridgeFiltered.filter((cmd) => cmd.id !== 'ide-bridge')
+  }, [canUseChannelBridge, canUseIdeBridge, disabledPlugins, allCustomViews])
+  const filteredCommands = useMemo(() => {
+    const availableCommands = availablePaletteCommands
     const q = commandPaletteQuery.toLowerCase()
     if (!q) {
       // Keyboard selection indexes this array, so keep it in the exact same
@@ -3058,7 +3062,7 @@ function OpenTuiWorkspace() {
       ))
     }
     return availableCommands.filter((cmd) => `${cmd.label} ${cmd.key} ${cmd.category}`.toLowerCase().includes(q))
-  }, [canUseChannelBridge, canUseIdeBridge, commandPaletteQuery, disabledPlugins, allCustomViews])
+  }, [availablePaletteCommands, commandPaletteQuery])
 
   useEffect(() => runExitConfirmOpenEffect({
     currentThemeRef, themeMode,
@@ -5539,10 +5543,10 @@ function OpenTuiWorkspace() {
     const held = overviewFiles.current
     const files = held && held.cwd === overviewCwd && Date.now() - held.at < 10_000 ? held.files : listProjectFiles(overviewCwd, runGitCommand)
     if (files !== held?.files) overviewFiles.current = { cwd: overviewCwd, at: Date.now(), files }
-    return (await filterComposerMentionFilesAsync(await files, query, 8, undefined, `omni:${overviewCwd}`)).map(entry => entry.path)
+    return (await filterComposerMentionFilesAsync(await files, query, 50, undefined, `omni:${overviewCwd}`)).map(entry => entry.path)
   })
   const openOverviewFile = useStableEvent((file: string) => openEditorAt(resolve(overviewCwd, file), null))
-  const searchOverviewHistory = useStableEvent(async (query: string) => (await searchTuiSessionIndex({ query, limit: 8 })).results.map(({ session, matches, nativeSnippet }) => {
+  const searchOverviewHistory = useStableEvent(async (query: string) => (await searchTuiSessionIndex({ query, limit: 50 })).results.map(({ session, matches, nativeSnippet }) => {
     const listed = sessions.find(candidate => candidate.sessionId === session.sessionId && (candidate.provider ?? 'claude') === session.provider)
     return {
       session: overviewEntry(listed ?? { sessionId: session.sessionId, provider: session.provider, cwd: session.cwd, summary: session.summary || session.title, customTitle: session.customTitle, firstPrompt: session.firstPrompt, lastModified: session.lastModified } as Session),
@@ -5621,11 +5625,12 @@ function OpenTuiWorkspace() {
         && (command.requires !== 'session' || selectedSession)
         && (command.requires !== 'repository' || gitRepoCwd || workspaceCwd)).map(command => command.id),
       run: runPluginCommandId,
-      list: () => listPluginCommands('tui').filter(command => command.opens && !command.handler && !disabledPlugins.has(command.pluginId)
-        && (command.requires !== 'session' || selectedSession)
-        && (command.requires !== 'repository' || gitRepoCwd || workspaceCwd)).map(({ id, label }) => ({ id, label })),
+      // The whole palette, host commands included, each run as the palette runs it.
+      list: () => availablePaletteCommands.map(({ id, label, key, category }) => ({
+        id, label, detail: [category, key].filter(Boolean).join(' · '), run: () => executeCommandPalette(id),
+      })),
     },
-  }), [toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, visibleLiveToolActivities, composerActivityVisible, composerSendStartedAt, runningSessions.length, attentionNeedsInputCount, overviewSpace, overviewWorkspaceName, readOverviewGit, runShellOverviewAction, runPluginCommandId, disabledPlugins, sessions, overviewWaiting, overviewContextPercent, overviewCostUsd, overviewLimit?.label, overviewLimit?.percent, overviewPullRequest, openOverviewWaiting, overviewBarItems])
+  }), [toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, visibleLiveToolActivities, composerActivityVisible, composerSendStartedAt, runningSessions.length, attentionNeedsInputCount, overviewSpace, overviewWorkspaceName, readOverviewGit, runShellOverviewAction, runPluginCommandId, availablePaletteCommands, disabledPlugins, sessions, overviewWaiting, overviewContextPercent, overviewCostUsd, overviewLimit?.label, overviewLimit?.percent, overviewPullRequest, openOverviewWaiting, overviewBarItems])
   const pluginServices = useMemo((): TuiProvidedPluginServices => ({
     ...(subagentTranscriptSelection ? { 'subagent-transcript': {
       label: subagentTranscriptSelection.agent.taskDescription || subagentTranscriptSelection.agent.agentId,

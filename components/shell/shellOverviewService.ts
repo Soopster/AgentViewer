@@ -5,6 +5,7 @@
 // the cwd, sessions with their activity, the selection, the available
 // commands), with actions that go back through that host. The TUI builds the
 // same contract from its root.
+import { readPublishedPaletteActions } from '@/components/command-palette/paletteActions'
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
 import { modAppStore } from '../../lib/plugins/modApp'
 import { useBarItems } from '../../lib/plugins/useBarItems'
@@ -169,7 +170,7 @@ export function useWebShellOverview(actions: WebShellActions): PluginShellOvervi
       insertText: actions.insertText,
       searchFiles: app.cwd ? async query => (await readJson<{ files: { path: string }[] }>(`/api/files?${new URLSearchParams({ cwd: app.cwd!, q: query })}`)).files.map(file => file.path) : undefined,
       openFile: app.cwd ? file => openProjectFile(app.cwd!, file) : undefined,
-      searchHistory: async query => (await readJson<PersistedSearchResponse>(`/api/session-index/search?${new URLSearchParams({ q: query, limit: '8' })}`)).results.map(({ session, matches, nativeSnippet }) => ({
+      searchHistory: async query => (await readJson<PersistedSearchResponse>(`/api/session-index/search?${new URLSearchParams({ q: query, limit: '50' })}`)).results.map(({ session, matches, nativeSnippet }) => ({
         session: {
           key: session.key, title: session.title, provider: session.provider, project: session.cwd?.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) ?? '',
           target: { provider: session.provider, sessionId: session.sessionId } satisfies PluginSessionRef,
@@ -190,7 +191,11 @@ export function useWebShellOverview(actions: WebShellActions): PluginShellOvervi
       } : undefined,
       commands: {
         ids: available, run: (id: string) => { modAppStore.host()?.runCommand(id) },
-        list: () => app.commands.filter(command => command.available).map(({ id, label }) => ({ id, label })),
+        // Plugin and mod commands, then the palette's own actions (its plugin entries are the same commands).
+        list: () => [
+          ...app.commands.filter(command => command.available).map(({ id, label }) => ({ id, label })),
+          ...readPublishedPaletteActions().filter(action => !action.id.startsWith('plugin:')),
+        ],
       },
     }
   }, [app, run, openSession, openWaiting, pullRequest, usage, barItems, actions.spaces, actions.insertText])

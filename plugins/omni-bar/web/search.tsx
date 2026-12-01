@@ -8,7 +8,7 @@ import { Search } from 'lucide-react'
 import type { PluginShellOverview } from '@/lib/plugins/shellOverview'
 import type { WebPluginViewProps } from '@/components/shell/pluginTypes'
 import { sessionTrail } from '../navigation'
-import { SEARCH_PLACEHOLDER, type OmniSearchRow } from '../search'
+import { SEARCH_LIST_LIMIT, SEARCH_PLACEHOLDER, type OmniSearchRow } from '../search'
 import { useOmniSearch } from '../useOmniSearch'
 
 type FieldProps = { overview: PluginShellOverview; onDone: () => void }
@@ -27,8 +27,11 @@ function SearchField({ overview, onDone }: FieldProps) {
     window.addEventListener('resize', measure)
     return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', measure) }
   }, [])
-  const { rows, empty } = useOmniSearch(overview, query)
+  const { rows, empty } = useOmniSearch(overview, query, SEARCH_LIST_LIMIT)
+  const list = useRef<HTMLDivElement>(null)
   const selected = Math.max(0, Math.min(cursor, rows.length - 1))
+  // Arrow keys move past the visible rows, so the list follows the cursor.
+  useEffect(() => { list.current?.querySelector(`[data-index="${selected}"]`)?.scrollIntoView({ block: 'nearest' }) }, [selected])
   const open = (row: OmniSearchRow) => {
     onDone()
     row.run()
@@ -47,9 +50,9 @@ function SearchField({ overview, onDone }: FieldProps) {
         }}
         style={{ width: '100%', minWidth: 0, height: 22, padding: '0 8px', border: '1px solid var(--border-2)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)', fontSize: 12, outline: 'none' }} />
       {anchor && createPortal(
-        <div id="omni-search-results" role="listbox" style={{ position: 'fixed', top: anchor.bottom + 4, left: anchor.left, width: Math.max(anchor.width, Math.min(420, window.innerWidth - anchor.left - 8)), maxHeight: '60vh', overflowY: 'auto', zIndex: 80, background: 'var(--surface)', border: '1px solid var(--border-2)', borderRadius: 8, boxShadow: '0 16px 48px var(--shadow, rgba(0,0,0,0.3))' }}>
+        <div ref={list} id="omni-search-results" role="listbox" className="av-omni-search-results" style={{ position: 'fixed', top: anchor.bottom + 4, left: anchor.left, width: Math.max(anchor.width, Math.min(420, window.innerWidth - anchor.left - 8)), maxHeight: '60vh', overflowY: 'auto', zIndex: 80, background: 'var(--surface)', border: '1px solid var(--border-2)', borderRadius: 8, boxShadow: '0 16px 48px var(--shadow, rgba(0,0,0,0.3))' }}>
           {rows.length === 0 ? <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text-2)' }}>{empty}</div> : rows.map((row, index) => (
-            <button key={row.key} type="button" role="option" aria-selected={index === selected} onMouseEnter={() => setCursor(index)}
+            <button key={row.key} data-index={index} type="button" role="option" aria-selected={index === selected} onMouseEnter={() => setCursor(index)}
               onMouseDown={event => event.preventDefault()} onClick={() => open(row)}
               style={{ display: 'flex', gap: 12, justifyContent: 'space-between', width: '100%', textAlign: 'left', padding: '6px 12px', border: 'none', background: index === selected ? 'var(--surface-3)' : 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 12 }}>
               <span style={{ flexShrink: 0, maxWidth: '60%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.title}</span>

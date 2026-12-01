@@ -78,7 +78,10 @@ export type PluginShellOverview = {
   readonly commands?: {
     readonly ids: readonly string[]
     readonly run: (id: string) => void
-    /** The same commands with their names, read only when asked. */
-    readonly list?: () => readonly { readonly id: string; readonly label: string }[]
+    /**
+     * Every command the host's palette can run, read only when asked (the Omni bar's `>` search).
+     * An entry with its own `run` runs that way; otherwise through `run(id)` above.
+     */
+    readonly list?: () => readonly { readonly id: string; readonly label: string; readonly detail?: string; readonly run?: () => void }[]
   }
 }

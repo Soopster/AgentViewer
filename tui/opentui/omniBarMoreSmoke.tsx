@@ -25,7 +25,7 @@ import type { ViewIconSet } from '../viewSpec'
 const log: string[] = []
 const snapshot = { cwd: '/repo', sessionKey: 'a', sessionTitle: 'Test', activity: 'Working', running: true, startedAt: null, runningCount: 1, attentionCount: 0, spaces: { id: 'space-1', name: 'One' } }
 const git = { branch: 'feature/x', modified: 2, untracked: 1, stashes: 0 }
-const commandList = [{ id: 'daily-summary', label: 'Daily summary of agent work' }, { id: 'demo:deploy', label: 'Deploy preview' }]
+const commandList: { id: string; label: string }[] = [{ id: 'daily-summary', label: 'Daily summary of agent work' }, { id: 'demo:deploy', label: 'Deploy preview' }]
 const base: PluginShellOverview = {
   snapshot,
   readGit: async () => git,
@@ -110,6 +110,17 @@ assert(!bar({ ...base, commands: { ids: [], run: () => {} } }).some(segment => s
 // Search prefixes.
 assert.deepEqual(['x', '>x', '@ x', '#x'].map(query => parseSearch(query).mode), ['sessions', 'commands', 'files', 'history'])
 assert.deepEqual(localRows(base, '>deploy').map(row => row.title), ['Deploy preview'])
+// Host palette commands carry their own runner and detail, and match on the detail (category, key).
+{
+  const ran: string[] = []
+  const host = { ...base, commands: { ...base.commands!, list: () => [...commandList, { id: 'toggle-fleet', label: 'Toggle fleet strip', detail: 'View · ⇧A', run: () => ran.push('toggle-fleet') }] } }
+  const [row] = localRows(host, '>view fleet')
+  assert.equal(row?.title, 'Toggle fleet strip')
+  assert.equal(row?.detail, 'View · ⇧A')
+  row!.run()
+  assert.deepEqual(ran, ['toggle-fleet'], 'a host command ran through commands.run instead of its own runner')
+  assert.equal(localRows(host, '>deploy')[0]?.detail, 'command')
+}
 assert.equal(remoteRows(base, '#a'), null, 'one letter searched the whole history')
 assert.equal(remoteRows({ ...base, searchFiles: undefined }, '@x'), null)
 const hit = (await remoteRows(base, '#parser')!())[0]!
@@ -164,6 +175,19 @@ try {
   assert(screen().includes('Deploy preview'))
   await press('return')
   assert.equal(log.at(-1), 'command demo:deploy')
+  // More results than fit: the list scrolls with the cursor instead of cutting rows off.
+  const extras = Array.from({ length: 30 }, (_, n) => ({ id: `demo:zz${n}`, label: `Zz command ${String(n).padStart(2, '0')}` }))
+  commandList.push(...extras)
+  await open('search')
+  await type('>zz')
+  assert(screen().includes('Zz command 00') && !screen().includes('Zz command 29'))
+  await press('up')
+  assert(screen().includes('Zz command 29') && !screen().includes('Zz command 00'), 'the cursor moved past the visible rows')
+  assert(screen().includes('30 of 30'), 'the position is not shown')
+  assert(setup.renderer.root.findDescendantById('omni-bar-search:scrollbar'), 'an overflowing list has no scrollbar')
+  await press('return')
+  assert.equal(log.at(-1), 'command demo:zz29')
+  commandList.splice(2)
   await open('search')
   await type('@pars')
   await settle(300)
