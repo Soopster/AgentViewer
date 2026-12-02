@@ -1,0 +1,92 @@
+/* After the Mac's Dynamic Island: a black notch hanging from the top edge that
+   grows into a panel. It is black in every theme, as the hardware is. */
+.activity-island-pill, .activity-island-dialog {
+  --island-bg: #000;
+  --text: #fff;
+  --text-2: rgba(255, 255, 255, .6);
+  --border: rgba(255, 255, 255, .12);
+}
+.activity-island-pill {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-width: 190px; max-width: min(360px, calc(100vw - 32px)); height: 30px; padding: 0 18px;
+  border: 0; border-radius: 0 0 16px 16px; background: var(--island-bg); color: var(--text);
+  font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  animation: activity-island-enter 260ms cubic-bezier(.3, 1.3, .5, 1);
+  transition: min-width 260ms cubic-bezier(.3, 1.3, .5, 1), height 160ms;
+}
+/* The curves where the notch meets the edge it hangs from. */
+.activity-island-pill::before, .activity-island-pill::after,
+.activity-island-dialog::before, .activity-island-dialog::after {
+  content: ""; position: absolute; top: 0; width: 10px; height: 10px; pointer-events: none;
+}
+.activity-island-pill::before, .activity-island-dialog::before { right: 100%; background: radial-gradient(circle at 0 100%, transparent 9.5px, #000 10px); }
+.activity-island-pill::after, .activity-island-dialog::after { left: 100%; background: radial-gradient(circle at 100% 100%, transparent 9.5px, #000 10px); }
+.activity-island-pill:hover { min-width: 204px; height: 33px; }
+.activity-island-pill[data-compact] { min-width: 72px; padding: 0 12px; }
+.activity-island-pill:focus-visible { outline: 2px solid var(--cyan, #619cf4); outline-offset: -4px; }
+.activity-island-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-island-dot { display: inline-block; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--text-2); }
+[data-activity-status="needs-input"] > .activity-island-dot, [data-activity-status="waiting"] > .activity-island-dot { background: #ffb340; box-shadow: 0 0 8px #ffb340; }
+[data-activity-status="error"] > .activity-island-dot { background: #ff5f57; box-shadow: 0 0 8px #ff5f57; }
+[data-activity-status="success"] > .activity-island-dot { background: #32d74b; }
+
+.activity-island-bars { display: inline-flex; flex-shrink: 0; align-items: center; gap: 2px; height: 14px; }
+.activity-island-bars i { width: 2px; height: 100%; border-radius: 2px; background: #ff9f0a; transform: scaleY(.35); animation: activity-island-bar 900ms ease-in-out infinite; }
+.activity-island-bars i:nth-child(2) { animation-delay: -600ms; }
+.activity-island-bars i:nth-child(3) { animation-delay: -250ms; }
+.activity-island-bars i:nth-child(4) { animation-delay: -750ms; }
+@keyframes activity-island-bar { 50% { transform: scaleY(1); } }
+
+/* Docked: the header keeps room for it, so it never covers another control. */
+.av-header-status { display: flex; flex-shrink: 0; align-self: flex-start; justify-content: center; padding: 0 12px; }
+
+.activity-island-dialog {
+  position: fixed; inset: 0 auto auto 50%; translate: -50% 0; margin: 0; overflow: visible;
+  width: min(480px, calc(100vw - 24px)); max-width: none; max-height: min(72dvh, 620px);
+  padding: 0; border: 0; border-radius: 0 0 28px 28px; background: var(--island-bg); color: var(--text);
+  box-shadow: 0 18px 50px #0007;
+  animation: activity-island-enter 260ms cubic-bezier(.3, 1.3, .5, 1);
+}
+.activity-island-dialog[data-from-notch] { translate: none; animation: activity-island-grow 320ms cubic-bezier(.25, 1, .4, 1); }
+@keyframes activity-island-grow {
+  from { clip-path: inset(0 var(--island-from-right) calc(100% - var(--island-from-height)) var(--island-from-left) round 0 0 16px 16px); }
+  to { clip-path: inset(0 -20px -60px -20px round 0 0 28px 28px); }
+}
+.activity-island-dialog::backdrop { background: transparent; }
+.activity-island-panel { display: flex; flex-direction: column; max-height: inherit; padding: 10px 16px 16px; font-size: 12px; }
+.activity-island-panel header { display: flex; flex-shrink: 0; align-items: center; gap: 8px; padding: 0 2px 8px; }
+.activity-island-panel header > span { color: var(--text-2); }
+.activity-island-panel header > button { margin-left: auto; }
+.activity-island-panel header > .activity-island-dismiss-all { color: var(--text-2); font-size: 11px; }
+.activity-island-panel header > .activity-island-dismiss-all + button { margin-left: 0; }
+.activity-island-panel button { cursor: pointer; color: inherit; background: transparent; border: 0; border-radius: 999px; padding: 4px 8px; }
+.activity-island-panel button:hover { background: rgba(255, 255, 255, .16); }
+.activity-island-panel ul { min-height: 0; overflow-y: auto; list-style: none; padding: 0; margin: 0; }
+.activity-island-panel li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 2px; border-top: 1px solid var(--border); }
+/* The row's artwork: what state it is in, at a glance. */
+.activity-island-tile { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(145deg, #4a4a4f, #232326); font-size: 16px; font-weight: 700; }
+[data-activity-status="running"] > .activity-island-tile { background: linear-gradient(145deg, #3f8cff, #1d4fb8); }
+[data-activity-status="needs-input"] > .activity-island-tile, [data-activity-status="waiting"] > .activity-island-tile { background: linear-gradient(145deg, #ffb340, #b56a00); }
+[data-activity-status="error"] > .activity-island-tile { background: linear-gradient(145deg, #ff6b61, #a82018); }
+[data-activity-status="success"] > .activity-island-tile { background: linear-gradient(145deg, #40d962, #137a2c); }
+.activity-island-panel li > .activity-island-bars { margin-top: 3px; }
+.activity-island-body { min-width: 0; flex: 1; }
+.activity-island-row-title { font-weight: 600; }
+.activity-island-detail, .activity-island-empty { color: var(--text-2); font-size: 11px; line-height: 1.6; }
+/* A long command is a hint here, not the content: two lines, the rest on hover. */
+.activity-island-row-title, .activity-island-detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.activity-island-body progress { display: block; width: 100%; height: 4px; margin-top: 8px; accent-color: #fff; }
+.activity-island-dismiss { flex-shrink: 0; color: var(--text-2) !important; }
+
+@keyframes activity-island-enter { from { opacity: 0; transform: scaleX(.6); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .activity-island-pill, .activity-island-dialog, .activity-island-dialog[data-from-notch], .activity-island-bars i { animation: none; transition: none; }
+}
+
+.activity-island-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.activity-island-actions button { background: rgba(255, 255, 255, .1) !important; padding: 4px 12px !important; }
+.activity-island-actions button:hover { background: rgba(255, 255, 255, .2) !important; }
+.activity-island-actions button[data-tone="primary"] { font-weight: 600; background: #fff !important; color: #000 !important; }
+.activity-island-actions button[data-tone="danger"] { color: #ff6b61; }
+.activity-island-done { font-size: 11px; color: #32d74b; }
+.activity-island-error { font-size: 11px; color: #ff6b61; }
