@@ -212,6 +212,7 @@ function TabStrip(props: RightPanelProps) {
           onClick={() => setAddOpen((open) => !open)}
           title="Open a surface"
           aria-label="Open a surface"
+          aria-expanded={addOpen}
           className="av-hover-control"
           style={iconButtonStyle}
         >
@@ -225,6 +226,8 @@ function TabStrip(props: RightPanelProps) {
               right: 0,
               zIndex: 120,
               minWidth: 190,
+              maxHeight: 'calc(100dvh - 46px)',
+              overflowY: 'auto',
               padding: '5px 0',
               borderRadius: 8,
               border: '1px solid var(--border)',
@@ -260,7 +263,7 @@ function TabStrip(props: RightPanelProps) {
                 >
                   <Icon size={13} aria-hidden />
                   <span style={{ flex: 1 }}>{surfaceKindLabel(kind)}</span>
-                  <kbd style={kbdStyle}>{surfaceKindShortcut(kind)}</kbd>
+                  {surfaceKindShortcut(kind) ? <kbd style={kbdStyle}>{surfaceKindShortcut(kind)}</kbd> : null}
                 </button>
               )
             })}
@@ -366,13 +369,12 @@ function Launcher(props: RightPanelProps) {
         flex: 1,
         minHeight: 0,
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        flexDirection: 'column',
         overflowY: 'auto',
         padding: '24px 20px',
       }}
     >
-      <div style={{ width: '100%', maxWidth: 520 }}>
+      <div style={{ width: '100%', maxWidth: 520, flexShrink: 0, margin: 'auto' }}>
         <div style={{ textAlign: 'center', marginBottom: 18 }}>
           <h3 style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>Open a surface</h3>
           <p style={{ margin: '5px 0 0', fontSize: 11.5, color: 'var(--text-3)' }}>
@@ -397,8 +399,8 @@ function Launcher(props: RightPanelProps) {
             }
             const body = (
               <>
-                <kbd style={{ ...kbdStyle, position: 'absolute', top: 11, right: 11 }}>{action.shortcut}</kbd>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8, paddingRight: 28 }}>
+                {action.shortcut ? <kbd style={{ ...kbdStyle, position: 'absolute', top: 11, right: 11 }}>{action.shortcut}</kbd> : null}
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, paddingRight: action.shortcut ? 28 : 0 }}>
                   <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
                     <Icon size={15} aria-hidden />
                     {action.badge > 0 ? (

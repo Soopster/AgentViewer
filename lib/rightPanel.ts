@@ -126,7 +126,7 @@ export function nextSurfaceId(kind: RightPanelSurfaceKind): string {
 export function surfaceKindLabel(kind: RightPanelSurfaceKind): string {
   if (!isPluginPanelSurfaceId(kind)) return kind === 'agents' ? 'Agents' : kind
   const surface = getPluginSurface(kind as PluginPanelSurfaceId)
-  return (surface.windowTitle ?? surface.title).replace(/^\S+\s*/, '')
+  return (surface.windowTitle ?? surface.title).replace(/^[^\p{L}\p{N}\s]+\s+/u, '')
 }
 
 /** Letter shortcut shown on the launcher card and honoured while it is visible. */

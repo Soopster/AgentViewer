@@ -10,6 +10,7 @@ import type { DashboardTab } from '@/components/viewer-navigation/model'
 import { DashboardViews, DashboardView } from '@/components/shell/DashboardViews'
 import { ReaderPane, ReaderPaneCollapseButton, CollapsedReaderPane } from '@/components/shell/ReaderPane'
 import { PanelPluginSurface } from '@/components/shell/PanelPluginSurface'
+import { createWebTaskControls } from '@/components/shell/taskControls'
 import { panelSurfaceTitle } from '@/components/right-panel/presentation'
 import { RightPanelContent } from '@/components/right-panel/RightPanelContent'
 import { useSessionCreation } from '@/components/session-creation/useSessionCreation'
@@ -30,9 +31,6 @@ import { useSessionCatalogQuery } from '@/components/session-catalog/useSessionC
 import { ApplicationPluginHost } from '@/components/shell/ApplicationPluginHost'
 import type { PluginSessionRef } from '@/lib/plugins/bookmarks'
 
-import { panelSurfaceAvailability } from '@/lib/rightPanel'
-
-
 import { useState, useEffect, useRef, useCallback, useMemo, startTransition, ViewTransition } from 'react'
 import type { PluginSessionTabs } from '@/lib/plugins/sessionTabs'
 import { WebTopBar } from '@/components/shell/WebTopBar'
@@ -46,9 +44,9 @@ import { pathBasename } from '@/lib/projectPaths'
 import { startClientPerf } from '@/lib/clientPerf'
 import type { ProviderSelection, Session } from '@/lib/types'
 import { useRightPanel } from '@/components/useRightPanel'
-import { RIGHT_PANEL_SURFACE_KINDS, type RightPanelSurfaceKind } from '@/lib/rightPanel'
+import { panelSurfaceAvailability, RIGHT_PANEL_SURFACE_KINDS, type RightPanelSurfaceKind } from '@/lib/rightPanel'
 import { WEB_VIEW_PANELS_EVENT, type WebViewPanelsDetail } from '@/components/message-view/webViewStyle'
-import { getPluginCommand, getPluginSurface, isPluginSurfaceId, type PluginSurfaceId } from '@/lib/plugins/catalog'
+import { getPluginCommand, getPluginSurface, isPluginPanelSurfaceId, isPluginSurfaceId, type PluginSurfaceId } from '@/lib/plugins/catalog'
 import { dispatchPluginCommand, subscribePluginCommands } from '@/lib/plugins/commandBus'
 import type { WebPluginServices } from '@/components/shell/pluginTypes'
 import { isPluginEnabled } from '@/lib/plugins/enablement'
@@ -414,23 +412,23 @@ export default function Home() {
   }, [clearCreationError, invalidateIntent, clearTranscripts, selectProvider, clearNavigation])
 
   // ── Right-hand surface panel ────────────────────────────────────────────────
-  // Additive: every surface here is the same component the full-screen overlay
-  // renders, in a docked shell. The overlay entry points (⌃G, ⌃F, the command
-  // palette) are untouched.
-  const rightPanelAvailability = useMemo<Record<RightPanelSurfaceKind, boolean>>(() => panelSurfaceAvailability('web', {
-    browser: true,
-    terminal: true,
-    files: !!activeProjectDir,
-    diff: !!activeProjectDir,
-    'pull-request': !!activeProjectDir,
-    agents: true,
-  }), [activeProjectDir])
-
-  const rightPanelHints = useMemo<Partial<Record<RightPanelSurfaceKind, string>>>(() => ({
-    files: 'Available when a project is open.',
-    diff: 'Available for Git repositories.',
-    'pull-request': 'Available when a project is open.',
-  }), [])
+  // A docked view uses the plugin's shared component and the current reader target.
+  const panelSession = selectedProject ? null : selectedSession
+  const { rightPanelAvailability, rightPanelHints } = useMemo(() => {
+    const availability = panelSurfaceAvailability('web', { browser: true, terminal: true, agents: true })
+    const hints: Partial<Record<RightPanelSurfaceKind, string>> = {}
+    for (const kind of RIGHT_PANEL_SURFACE_KINDS) {
+      if (!isPluginPanelSurfaceId(kind)) continue
+      const spec = getPluginSurface(kind)
+      if (!panelSession && (spec.pin === 'session' || spec.services.includes('session') || spec.services.includes('session-transcript'))) {
+        hints[kind] = 'Select a session to open this surface.'
+      } else if (!activeProjectDir && spec.services.includes('repository')) {
+        hints[kind] = 'Open a project to use this surface.'
+      }
+      if (hints[kind]) availability[kind] = false
+    }
+    return { rightPanelAvailability: availability, rightPanelHints: hints }
+  }, [activeProjectDir, panelSession])
 
   // The control center (Coordination plugin) in the side panel and the run dashboard.
   const panelCoordinationServices = useMemo<WebPluginServices>(() => ({
@@ -487,14 +485,20 @@ export default function Home() {
     onOpenPlugins: openPluginManager,
     spacesCommands: spacesCommands,
   }
-  // What the Terminal and Browser views are given: a way to attach what they
-  // show to the message being written, when there is one.
-  const contextServices = useMemo<WebPluginServices>(() => (!selectedProject && selectedSession ? {
-    composer: {
-      insertPath: insertFilePathToComposer,
-      attachContext: (attachment) => { window.dispatchEvent(new CustomEvent('agent-viewer:insert-context', { detail: attachment })) },
-    },
-  } : {}), [selectedProject, selectedSession, insertFilePathToComposer])
+  const contextServices = useMemo<WebPluginServices>(() => {
+    const navigation = { 'session-navigation': { open: openSessionFromPlugin } }
+    if (!panelSession) return navigation
+    const jumpTo = (uuid: string) => selectCommandPaletteSession(panelSession, uuid)
+    return {
+      ...navigation,
+      session: { session: panelSession },
+      composer: {
+        insertPath: insertFilePathToComposer,
+        attachContext: (attachment) => { window.dispatchEvent(new CustomEvent('agent-viewer:insert-context', { detail: attachment })) },
+      },
+      'task-control': panelSession.isPending ? { jumpTo } : createWebTaskControls(panelSession, () => isCurrentSession(panelSession), jumpTo),
+    }
+  }, [panelSession, openSessionFromPlugin, insertFilePathToComposer, isCurrentSession, selectCommandPaletteSession])
 
   return (
     <CodeThemeProvider>
@@ -615,7 +619,8 @@ export default function Home() {
           >
             {rightPanel.surfaces.map(surface => <RightPanelContent key={surface.id} surfaceId={surface.id}>
               <PanelPluginSurface surface={surface} repositoryServices={repositoryServices} contextServices={contextServices}
-                coordinationServices={panelCoordinationServices} onClose={rightPanel.close} onBrowserNavigate={rightPanel.setBrowserUrl} />
+                coordinationServices={panelCoordinationServices} sessionMessages={sessionMessages} unavailableHint={rightPanelHints[surface.kind]}
+                onClose={rightPanel.close} onBrowserNavigate={rightPanel.setBrowserUrl} />
             </RightPanelContent>)}
           </RightPanel>
         ) : null}

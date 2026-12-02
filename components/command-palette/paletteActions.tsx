@@ -133,7 +133,7 @@ export function usePaletteActions(input: PaletteActionsInput, index: PaletteInde
       {
         id: 'toggle-right-panel',
         label: rightPanelOpen ? 'Hide right panel' : 'Show right panel',
-        description: 'Browser, terminal, files, diff, pull request and agents beside the transcript',
+        description: 'Open surfaces beside the transcript',
         icon: <PanelRight size={16} />,
         shortcut: 'Ctrl B',
         group: 'actions',
@@ -141,10 +141,10 @@ export function usePaletteActions(input: PaletteActionsInput, index: PaletteInde
         score: 0,
         run: onToggleRightPanel,
       },
-      ...RIGHT_PANEL_SURFACE_KINDS.map((kind) => ({
+      ...RIGHT_PANEL_SURFACE_KINDS.filter(kind => rightPanelAvailability[kind]).map((kind) => ({
         id: `right-panel-${kind}`,
         label: `Open ${surfaceKindLabel(kind).toLowerCase()} in the right panel`,
-        description: rightPanelAvailability[kind] ? surfaceKindDescription(kind) : 'Not available right now',
+        description: surfaceKindDescription(kind),
         icon: <PanelRight size={16} />,
         shortcut: surfaceKindShortcut(kind),
         group: 'actions' as const,
