@@ -57,6 +57,8 @@
 .activity-island-panel header { display: flex; flex-shrink: 0; align-items: center; gap: 8px; padding: 0 2px 8px; }
 .activity-island-panel header > span { color: var(--text-2); }
 .activity-island-panel header > button { margin-left: auto; }
+.activity-island-panel header > .activity-island-dismiss-all { color: var(--text-2); font-size: 11px; }
+.activity-island-panel header > .activity-island-dismiss-all + button { margin-left: 0; }
 .activity-island-panel button { cursor: pointer; color: inherit; background: transparent; border: 0; border-radius: 999px; padding: 4px 8px; }
 .activity-island-panel button:hover { background: rgba(255, 255, 255, .16); }
 .activity-island-panel ul { min-height: 0; overflow-y: auto; list-style: none; padding: 0; margin: 0; }

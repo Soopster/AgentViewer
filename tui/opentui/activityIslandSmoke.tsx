@@ -124,6 +124,18 @@ try {
   assert.deepEqual(controlled, ['stop:work', 'draft:work:'])
   await waitFor('leaving actions close the list', () => !screen().includes('Activity ·'))
   await act(async () => { tuiActivityFeed.remove('session:fixture') })
+  // D dismisses every row at once.
+  await act(async () => {
+    tuiActivityFeed.publish({ id: 'bulk:a', source: 'bulk', status: 'info', title: 'Bulk row A' })
+    tuiActivityFeed.publish({ id: 'bulk:b', source: 'bulk', status: 'error', title: 'Bulk row B' })
+  })
+  await act(async () => { show(true) })
+  await waitFor('dismiss all offered', () => screen().includes('Bulk row A') && screen().includes('dismiss all'))
+  await press('D')
+  await waitFor('dismiss all clears the list', () => !screen().includes('Bulk row A') && !screen().includes('Bulk row B'))
+  assert(!tuiActivityFeed.getSnapshot().some(item => item.source === 'bulk'), 'dismiss all dismisses in the feed')
+  await press('escape')
+  await act(async () => { tuiActivityFeed.removeSource('bulk') })
   await act(async () => { resize(24) })
   await settle()
   assert(screen().includes('READER CONTENT'), 'narrow geometry preserves the reader')

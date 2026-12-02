@@ -139,6 +139,7 @@ function IslandSurface({ services, theme, width, height, registerKeys, close }: 
       else if (key.name === 'return' || key.sequence === 'o') actions.open(item)
       else if (key.name === 'down') move(selected + 1)
       else if (key.name === 'up') move(selected - 1)
+      else if (pressed === 'D' && !key.ctrl) actions.dismissAll()
       else if (key.name === 'delete' || key.name === 'backspace' || key.sequence === 'd') { if (item) actions.dismiss(item) }
       else actions.disarm()
       return true
@@ -187,8 +188,13 @@ function IslandSurface({ services, theme, width, height, registerKeys, close }: 
     <box height={panelHeight} flexShrink={0} backgroundColor={ISLAND.bg} flexDirection="column" overflow="hidden" paddingX={1}>
       <box height={1} flexShrink={0} flexDirection="row" justifyContent="space-between">
         <text fg={ISLAND.text} wrapMode="none" selectable={false}><b>{` Activity · ${items.length}`}</b></text>
-        <box id="activity-island-close" flexShrink={0} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); close() } }}>
-          <text fg={ISLAND.dim} selectable={false}>{'× '}</text>
+        <box flexShrink={0} flexDirection="row">
+          {items.length > 0 ? <box id="activity-island-dismiss-all" flexShrink={0} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); actions.dismissAll() } }}>
+            <text fg={ISLAND.dim} selectable={false}>{'D dismiss all  '}</text>
+          </box> : null}
+          <box id="activity-island-close" flexShrink={0} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); close() } }}>
+            <text fg={ISLAND.dim} selectable={false}>{'× '}</text>
+          </box>
         </box>
       </box>
       {items.length === 0 ? <text fg={ISLAND.dim}> All quiet.</text> : null}

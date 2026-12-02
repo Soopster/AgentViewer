@@ -94,7 +94,7 @@ function IslandSurface({ services, close }: WebPluginViewProps) {
   return <dialog ref={dialog} className="activity-island-dialog" aria-label="Activity island"
     onCancel={event => { event.preventDefault(); close() }}>
     <section className="activity-island-panel">
-      <header><strong>Activity</strong><span>{items.length}</span><button type="button" autoFocus onClick={close} aria-label="Close activity island">×</button></header>
+      <header><strong>Activity</strong><span>{items.length}</span>{items.length > 0 ? <button type="button" className="activity-island-dismiss-all" onClick={actions.dismissAll}>Dismiss all</button> : null}<button type="button" autoFocus onClick={close} aria-label="Close activity island">×</button></header>
       {items.length === 0 ? <p className="activity-island-empty">All quiet. New activity will appear here.</p> : null}
       <ul>{items.map(item => <li key={item.id} data-activity-status={item.status}>
         <span className="activity-island-tile" aria-hidden="true">{TILE_GLYPH[item.status]}</span>

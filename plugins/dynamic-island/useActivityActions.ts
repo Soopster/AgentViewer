@@ -60,5 +60,6 @@ export function useActivityActions({ feed, notifications, control, navigation, c
     ...(item.target && navigation ? [{ id: 'open', label: openLabel(item), armed: false, busy: false, press: () => open(item) }] : []),
   ]
   const dismiss = (item: AppActivity) => { disarm(); feed.dismiss(item.id) }
-  return { buttons, open, dismiss, disarm, armed: armed !== null, status }
+  const dismissAll = () => { disarm(); feed.dismissAll() }
+  return { buttons, open, dismiss, dismissAll, disarm, armed: armed !== null, status }
 }

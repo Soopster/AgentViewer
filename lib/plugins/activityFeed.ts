@@ -174,6 +174,13 @@ export function createActivityFeed(clock: () => number = Date.now) {
       if (!item) return
       dismissed.set(id, { key: dismissal(item), at: clock() }); persist(); emit()
     },
+    /** Dismisses every row currently shown, as one change. */
+    dismissAll() {
+      if (!snapshot.length) return
+      const at = clock()
+      for (const item of snapshot) dismissed.set(item.id, { key: dismissal(item), at })
+      persist(); emit()
+    },
     hold() {
       if (!holds) heldOrder = snapshot.map(item => item.id)
       holds++; schedule()
