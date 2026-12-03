@@ -30,6 +30,7 @@ export const manifest = {
     opens: 'session-alerts',
     scope: 'application',
     requires: null,
+    viewStudio: { label: 'Session Alerts', description: 'Choose in-app alerts, desktop notifications, or off.' },
     renderers: ['web', 'tui'],
     keywords: ['notify', 'notification', 'bell', 'alert', 'finished', 'approval', 'blurred'],
   }],

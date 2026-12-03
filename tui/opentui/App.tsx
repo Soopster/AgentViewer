@@ -6883,13 +6883,14 @@ function OpenTuiWorkspace() {
     if (handleTurnOutlineKey(key)) { handled(() => {}); return }
     // A plugin settings overlay opened from the studio takes focus until it closes.
     if (viewDraft) {
+      if (pluginOverlay) {
+        const handler = pluginOverlayKeyHandlerRef.current
+        if (handler) {
+          if (handler(key) !== false) handled(() => {})
+        } else if (key.name === 'escape') handled(closePluginOverlay)
+        return
+      }
       handled(() => {
-        if (pluginOverlay) {
-          const handler = pluginOverlayKeyHandlerRef.current
-          if (handler) handler(key)
-          else if (key.name === 'escape') closePluginOverlay()
-          return
-        }
         viewStudioKeyHandlerRef.current?.({ name: key.name, sequence: key.sequence, ctrl: key.ctrl, meta: key.meta, shift: key.shift })
       })
       return
@@ -7880,7 +7881,7 @@ function OpenTuiWorkspace() {
         width={width}
         height={height}
         closePluginOverlay={closePluginOverlay}
-        offerPopoverPlacement={offerPopoverPlacement}
+        offerPopoverPlacement={viewDraft ? undefined : offerPopoverPlacement}
         registerPluginOverlayKeys={registerPluginOverlayKeys}
       />
 

@@ -128,7 +128,7 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
 
   return (
     <aside data-testid="web-view-studio" style={{
-      position: 'fixed', top: 56, right: 16, bottom: 16, width: 'min(400px, calc(100vw - 32px))', zIndex: showingPlugins ? 55 : 80, display: 'flex', flexDirection: 'column',
+      position: 'fixed', top: 56, right: 16, bottom: 16, width: 'min(400px, calc(100vw - 32px))', zIndex: showingPlugins ? 49 : 80, display: 'flex', flexDirection: 'column',
       background: 'var(--surface-2)', border: '1px solid var(--cyan)', borderRadius: 10, boxShadow: '0 8px 40px rgba(0,0,0,0.45)', overflow: 'hidden',
     }}>
       <header style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>

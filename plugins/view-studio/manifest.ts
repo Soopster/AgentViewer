@@ -32,5 +32,17 @@ export const manifest = {
       scrollbar: 'plain', stickyHeaders: false, composerSize: 'compact',
       stripBadge: 'text', stripColor: 'muted', liveReasoning: true,
     } },
+    { id: 'my-default', name: 'My Default', base: 'scrollback', overrides: {
+      idleTicker: true, readerHeader: true, promptNavigation: true, scrollMarkerJump: true, appTabs: true,
+      turnBoundaries: 'rules', diffLayout: 'split', liveReasoning: true, liveText: true,
+      composerTitle: true, composerWidth: 'reader', composerFill: 'deep',
+      stripSeparator: '/', stripContextStyle: 'bar', stripFolderStyle: 'parent',
+      stripTokens: true, stripLines: true, stripDuration: true, stripRows: 'two',
+      borderTheme: 'rounded', workspaceTabStyle: 'slant', tabWidth: 'fit', tabHover: 'pill',
+      tabStyle: 'bubbles', tabStripFill: 'deep', iconSet: 'slant',
+      showThinking: false, messageLayout: 'continuous', promptBand: 'continuous', textWidth: 'full',
+      sidebarView: 'sessions', showToolCalls: true, transcriptFill: 'deep',
+      railSections: 'top', scrollbar: 'plain', railStyle: 'explorer',
+    } },
   ],
 } as const satisfies PluginManifest

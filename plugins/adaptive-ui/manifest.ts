@@ -18,7 +18,11 @@ export const manifest = {
   description: 'Design, review and reuse transcript cards for tool calls that nothing draws specially.',
   renderers: ['web', 'tui'], stateVersion: 1,
   surfaces: [{ id: 'adaptive-ui', title: 'Adaptive UI', pin: null, single: true, keys: 'window', placements: ['overlay', 'window', 'panel'], panelOrder: 230, windowLabel: 'Adaptive UI in a window', services: ['adaptive-ui'], optionalServices: ['composer', 'notices'] }],
-  commands: [{ id: 'adaptive-ui', label: 'Adaptive UI cards', category: 'View', opens: 'adaptive-ui', requires: null, scope: 'application', renderers: ['web', 'tui'], keywords: ['cards', 'render', 'recipes', 'adaptive', 'tool', 'transcript', 'design'] }],
+  commands: [{
+    id: 'adaptive-ui', label: 'Adaptive UI cards', category: 'View', opens: 'adaptive-ui', requires: null, scope: 'application',
+    viewStudio: { label: 'Adaptive UI', description: 'Preview and manage how tool calls appear as cards in the transcript.' },
+    renderers: ['web', 'tui'], keywords: ['cards', 'render', 'recipes', 'adaptive', 'tool', 'transcript', 'design'],
+  }],
   behavior: { hooks: ['toolCard', 'transcriptCard', 'runtimeEvent'], order: 90 },
   tools: TOOLS,
 } as const satisfies PluginManifest

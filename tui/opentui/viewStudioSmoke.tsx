@@ -18,6 +18,8 @@ import { streamLineMarker } from './app/transcriptStyle'
 const workdir = path.join(mkdtempSync(path.join(tmpdir(), 'agent-viewer-view-studio-')), 'studio')
 mkdirSync(path.join(workdir, '.agent-viewer-data'), { recursive: true })
 process.chdir(workdir)
+process.env.AGENT_VIEWER_UI_RECIPES_DIR = path.join(workdir, 'recipes')
+process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR = path.join(workdir, 'adaptive-ui')
 const stateFile = path.join(workdir, '.agent-viewer-data', 'tui.json')
 // A view saved by an earlier run, carrying a field and a value this build does not know.
 writeFileSync(stateFile, JSON.stringify({
@@ -106,6 +108,11 @@ mock.module('../../lib/tui/service', () => ({ ...service,
 const { default: App } = await import('./App')
 const { installTuiPluginTranscriptViews } = await import('./shell/pluginTranscriptViews')
 installTuiPluginTranscriptViews()
+const sharedDefault = getPluginViews().find(view => view.id === 'view-studio.my-default')
+assert.ok(sharedDefault)
+assert.equal(sharedDefault.name, 'My Default')
+assert.equal(customViewSpec(sharedDefault).messageLayout, 'continuous')
+assert.equal(customViewSpec(sharedDefault).iconSet, 'slant')
 for (const iconSet of ['nerd-font', 'powerline'] as const) {
   const preset = getPluginViews().find(view => view.id === `view-studio.${iconSet}`)
   assert.ok(preset)
@@ -163,6 +170,7 @@ try {
   // Plugin settings get the keys while open and preserve the transcript draft.
   await press('9')
   if (!setup.renderer.root.findDescendantById('view-studio-plugin:omni-bar-settings')) fail('the studio does not offer Omni Bar settings')
+  await press('j')
   await pressEnter()
   if (!setup.renderer.root.findDescendantById('omni-bar-settings')) fail('View Studio did not open the Omni Bar editor')
   await pressEnter()
@@ -176,7 +184,8 @@ try {
   const pluginSettings = readPluginSettings()
   await act(async () => applyPluginSettings(withPluginEnabled(pluginSettings, 'omni-bar', false)))
   await settle()
-  assert.equal(setup.renderer.root.findDescendantById('view-studio-tab:Plugins'), undefined)
+  assert.equal(setup.renderer.root.findDescendantById('view-studio-plugin:omni-bar-settings'), undefined)
+  assert.ok(setup.renderer.root.findDescendantById('view-studio-plugin:session-alerts'))
   await act(async () => applyPluginSettings(pluginSettings))
   await settle()
   const pluginsTab = setup.renderer.root.findDescendantById('view-studio-tab:Plugins')!
@@ -188,6 +197,33 @@ try {
   await settle()
   assert.ok(setup.renderer.root.findDescendantById('omni-bar-settings'))
   await pressEscape()
+
+  const clickPlugin = async (id: string) => {
+    const entry = setup.renderer.root.findDescendantById(`view-studio-plugin:${id}`)
+    assert.ok(entry, `View Studio did not list ${id}`)
+    await act(async () => { await setup.mockMouse.click(entry.x + 1, entry.y) })
+    await settle(500)
+  }
+  const { writeCardRule } = await import('../../lib/adaptiveUi/store')
+  writeCardRule({ id: 'studio-card', status: 'draft', match: { tool: 'StudioTool' }, title: 'Studio card', blocks: [{ type: 'text', text: 'Test card' }] })
+  await clickPlugin('adaptive-ui')
+  if (!frame().includes('studio-card')) fail('View Studio did not open Adaptive UI')
+  await press('c')
+  await press('q')
+  const cardInput = setup.renderer.root.findDescendantById('adaptive-ui-change-input') as TextareaRenderable | undefined
+  assert.equal(cardInput?.plainText, 'q', 'the Adaptive UI input did not receive a key its overlay declined')
+  await pressEscape()
+  await pressEscape()
+  if (!frame().includes('STREAM copy')) fail('Adaptive UI did not return to the draft')
+
+  const { readSessionAlertMode } = await import('../../plugins/session-alerts/tui/modeStore')
+  await clickPlugin('session-alerts')
+  if (!frame().includes('Session alerts')) fail('View Studio did not open Session Alerts')
+  const initialAlertMode = readSessionAlertMode()
+  await pressEnter()
+  assert.notEqual(readSessionAlertMode(), initialAlertMode, 'the alert editor did not receive Enter')
+  await pressEscape()
+  if (!frame().includes('STREAM copy')) fail('Session Alerts did not return to the draft')
 
   // Style → Prompt marker: cycle to › and watch the live transcript change.
   await press('3')

@@ -287,7 +287,7 @@ function AdaptiveUi(props: TuiPluginViewProps) {
           </scrollbox>
           {changing ? <box flexShrink={0} flexDirection="column" backgroundColor={theme.surface2} paddingX={1}>
             <KeyHints hint={'Change this card: say what you want · Enter applies as a draft · Esc cancels'} theme={theme} fg={theme.cyan} width={Math.max(1, detailWidth - 2)} />
-            <box height={3} flexShrink={0}><textarea ref={changeInput} initialValue="" focused={focused} width="100%" /></box>
+            <box height={3} flexShrink={0}><textarea id="adaptive-ui-change-input" ref={changeInput} initialValue="" focused={focused} width="100%" /></box>
           </box> : null}
           <box flexShrink={0} flexDirection="row" flexWrap="wrap" backgroundColor={theme.surface2}>
             {itemActions.map(entry => <box key={entry.key} flexShrink={0}>{button(`[${entry.key}] ${entry.label}`, entry.run, entry.enabled)}</box>)}

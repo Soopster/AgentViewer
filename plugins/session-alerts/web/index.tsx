@@ -8,7 +8,11 @@ function SessionAlertsSurface({ placement, close }: WebPluginViewProps) {
   const mode = useSessionAlertMode()
   const [permission, setPermission] = useState(() => typeof Notification === 'undefined' ? 'unavailable' : Notification.permission)
   const initialFocus = useRef<HTMLButtonElement>(null)
-  useEffect(() => { initialFocus.current?.focus() }, [])
+  useEffect(() => {
+    const opener = document.activeElement
+    initialFocus.current?.focus()
+    return () => { if (placement === 'overlay' && opener instanceof HTMLElement && opener.isConnected) opener.focus() }
+  }, [placement])
   const content = <div role="dialog" aria-label="Session alerts" aria-modal={placement === 'overlay'}
     onKeyDown={event => { if (event.key === 'Escape') close() }}
     style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, padding: 20, color: 'var(--text)', maxWidth: 500 }}>

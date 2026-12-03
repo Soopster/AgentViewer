@@ -35,7 +35,7 @@ type PluginOverlayHostProps = {
   width: number
   height: number
   closePluginOverlay: () => void
-  offerPopoverPlacement: (kind: WindowSurfaceKind) => void
+  offerPopoverPlacement?: (kind: WindowSurfaceKind) => void
   registerPluginOverlayKeys: (handler: (key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => boolean | void) => void
 }
 
@@ -79,7 +79,7 @@ export function PluginOverlayHost(props: PluginOverlayHostProps) {
           zIndex={getPluginSurface(pluginOverlay).scrim ? MODAL_CONTENT_Z_INDEX : undefined}
           scrim={!getPluginSurface(pluginOverlay).scrim}
           onClose={closePluginOverlay}
-          onDetach={() => offerPopoverPlacement(pluginOverlay)}
+          onDetach={offerPopoverPlacement ? () => offerPopoverPlacement(pluginOverlay) : undefined}
           onKeyHandlerReady={registerPluginOverlayKeys}
         />
       ) : null

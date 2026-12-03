@@ -334,6 +334,8 @@ The strip can also show Claude plan limits (closest to full, or all), the linked
 
 The web View Studio draws the strip too, along with the composer frame, transcript styling, session tabs, borders and rail settings. Fields marked **terminal** in the web Studio (icon sets, the card cursor and other terminal-only features) are saved with the view but only change the terminal.
 
+**View Studio → Plugins** opens settings from enabled plugins such as Omni Bar, Adaptive UI and Session Alerts. Closing the plugin editor returns you to your transcript view draft.
+
 **View Studio → Panels → Border theme** picks the lines a view's window borders are drawn with: square, rounded, heavy, double, double rails, dashed, heavy dashed, dotted or ASCII, or **none** to hide borders. Focus and emphasis frames keep their heavy or double lines in every theme. These need no Nerd Font.
 
 The segmented sets follow the separator families of [Oh My Posh themes](https://ohmyposh.dev/docs/themes): Powerline arrows (agnoster, paradox), Diamond caps (atomic, bubbles), Slanted (blue-owl), Pixelated (slimfat) and Flame (nu4a). Chosen as the toolbar's icon set, each joins the Omni Bar's segments with its separator. Under **Tabs → Tab style**, **Powerline**, **Bubbles**, **Slanted**, **Pixelated** and **Flame** draw the same shapes on the session tabs. **Tabs → Workspace switcher** can follow that choice or use its own style. **Composer icons** covers the prompt and the footer’s model, effort, folder, and Git labels.

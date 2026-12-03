@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PluginCardBlocks } from '@/components/shell/PluginCardBlocks'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
@@ -77,6 +77,13 @@ function AdaptiveUi({ services, placement, close, useState: scoped }: WebPluginV
   const [selectedKey, setSelectedKey] = scoped<string>('selected', '')
   const [tab, setTab] = scoped<RuleTab>('tab', 'preview')
   const [narrowDetail, setNarrowDetail] = useState(false)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (placement !== 'overlay') return
+    const opener = document.activeElement
+    closeButton.current?.focus()
+    return () => { if (opener instanceof HTMLElement && opener.isConnected) opener.focus() }
+  }, [placement])
   useEffect(() => {
     if (placement !== 'overlay') return
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) { if (narrowDetail) setNarrowDetail(false); else close() } }
@@ -92,7 +99,7 @@ function AdaptiveUi({ services, placement, close, useState: scoped }: WebPluginV
       <label className="flex items-center gap-1 text-xs" title={`Draft a card for a tool drawn generically ${state.snapshot?.settings.autoDraftAfter ?? 5}+ times, unprompted, at most ${state.snapshot?.settings.autoDraftDaily ?? 3} a day. Drafts only: nothing is enabled for you.`}><input type="checkbox" checked={state.snapshot?.settings.autoDraft ?? false} disabled={state.busy || !state.snapshot} onChange={event => void state.setAutoDraft(event.target.checked)} />Draft cards automatically</label>
       <Button size="sm" variant="outline" disabled={state.busy} title="Read past sessions to learn how tools are used and what they return; run again to read more" onClick={() => void state.learn()}>Learn from past sessions</Button>
       <Button size="sm" variant="outline" disabled={state.busy} onClick={() => void state.refresh()}>Refresh</Button>
-      {placement === 'overlay' ? <Button size="sm" variant="outline" onClick={close}>Close</Button> : null}
+      {placement === 'overlay' ? <Button ref={closeButton} size="sm" variant="outline" onClick={close}>Close</Button> : null}
     </header>
     <div role="tablist" aria-label="Show" className="flex flex-wrap gap-1">
       {ADAPTIVE_FILTERS.map(entry => <button key={entry.id} role="tab" type="button" aria-selected={filter === entry.id} className={`rounded px-2 py-1 text-xs ${filter === entry.id ? 'bg-muted font-semibold' : 'text-muted-foreground'}`} onClick={() => setFilter(entry.id)}>{entry.label} {countAdaptive(state.items, entry.id)}</button>)}
