@@ -448,6 +448,17 @@ export function buildTaskRegistry(messages: ThreadedMessage[]): TaskRegistry {
         continue
       }
 
+      // History records a finished background task as the notification the model was sent,
+      // not as the system event the live stream carries.
+      if (block.type === 'task_notification') {
+        if (registry.has(block.taskId)) {
+          const status = normalizeStatus(block.status) ?? 'completed'
+          const summary = cleanString(block.summary)
+          upsert(registry, block.taskId, { status, ...(summary ? { summary } : {}) }, uuid, ts, { kind: 'notified', status, summary })
+        }
+        continue
+      }
+
       if (message.provider === 'codex' && block.type === 'text') {
         const items = parseCodexTodoMarkdown(block.text)
         if (items.length > 0) {
@@ -479,6 +490,12 @@ export function buildTaskRegistry(messages: ThreadedMessage[]): TaskRegistry {
             toolUseId: thread.toolUse.id, status: 'in_progress',
           }, uuid, ts, { kind: 'started', status: 'in_progress', toolName: 'Bash' })
         }
+        continue
+      }
+
+      if ((name === 'TaskStop' || name === 'KillShell') && thread.result && !thread.result.is_error) {
+        const id = readStringField(thread.toolUse.input, 'task_id', 'shell_id')
+        if (id && registry.has(id)) upsert(registry, id, { status: 'stopped' }, uuid, ts, { kind: 'updated', status: 'stopped', toolName: name })
         continue
       }
 

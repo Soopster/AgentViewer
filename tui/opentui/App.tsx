@@ -3767,13 +3767,20 @@ function OpenTuiWorkspace() {
   const { publish: publishApplicationActivity, observesActivity } = useApplicationPlugins('tui', tuiApplicationPlugins, applicationServices)
   useEffect(() => {
     if (!runningRegistryReady || !observesActivity) return
+    // A turn in another workspace may be in neither this listing nor these tabs: it is named from that
+    // workspace's open sessions, and failing that by the registry's own reference, so it can still be opened.
+    const listed = new Map([...otherWorkspaceOpenSessions, ...openTabSessions, ...sessions].map(session => [sessionKey(session), { key: sessionKey(session), title: formatSessionTitle(session), target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } }]))
+    for (const ref of [...runningSessions, ...waitingSessions, ...viewerAttentionNotes]) {
+      const key = sessionKey(ref)
+      if (!listed.has(key)) listed.set(key, { key, title: '', target: { provider: ref.provider ?? 'claude', providerInstanceId: ref.providerInstanceId, sessionId: ref.sessionId } })
+    }
     publishApplicationActivity({
       now: Date.now(), activity: sidebarSessionActivity,
-      sessions: [...sessions, ...openTabSessions].map(session => ({ key: sessionKey(session), title: formatSessionTitle(session), target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } })),
+      sessions: [...listed.values()],
       selectedKey: selectedSessionKey, focused: terminalFocusedRef.current,
       cwd: gitRepoCwd || workspaceCwd || null, pending: pendingAsksByKey, teams: teamAttention,
     })
-  }, [runningRegistryReady, observesActivity, sidebarSessionActivity, sessions, openTabSessions, selectedSessionKey, publishApplicationActivity, pendingAsksByKey, teamAttention, gitRepoCwd, workspaceCwd])
+  }, [runningRegistryReady, observesActivity, sidebarSessionActivity, sessions, openTabSessions, selectedSessionKey, publishApplicationActivity, pendingAsksByKey, teamAttention, gitRepoCwd, workspaceCwd, otherWorkspaceOpenSessions, runningSessions, waitingSessions, viewerAttentionNotes])
 
   useEffect(() => runRendererListenersEffect({
     terminalFocusedRef, renderer, showNotice, notifyTeamEvent,

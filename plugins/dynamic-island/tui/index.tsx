@@ -1,10 +1,11 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
-import { KeyHints, useTuiIcons } from '../../../tui/opentui/shell/sdk'
+import { KeyHints, SEGMENT_CAPS, useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import { tuiActivityFeed as feed } from '../../../lib/plugins/activityFeed'
 import { useObservedTranscripts } from '../../../lib/plugins/observedTranscripts'
 import type { ActivityInput, ActivityStatus } from '../../../lib/plugins/activityFeed'
+import { retainTaskActivities, subscribeActiveSessions } from '../retained'
 import { useActivityActions } from '../useActivityActions'
 import { shortenScratchPaths, summarizeActivities } from '../summary'
 import { tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
@@ -60,24 +61,29 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
     try { worker = new Worker(tuiWorkerUrl('plugins/dynamic-island/tui/taskWorker'), { type: 'module' }) }
     catch (error) { console.error('Activity task worker unavailable:', error); return }
     let busy = false
+    let sent = latest.current
+    let answered: readonly ActivityInput[] = []
     let dirty = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const send = () => {
       if (busy) { dirty = true; return }
-      busy = true; dirty = false; worker.postMessage(latest.current)
+      busy = true; dirty = false; sent = latest.current; worker.postMessage(sent)
     }
     request.current = () => { if (!timer) timer = setTimeout(() => { timer = undefined; send() }, 200) }
     worker.onmessage = (event: MessageEvent<{ items?: ActivityInput[]; error?: string }>) => {
       busy = false
       if (event.data.items) {
-        feed.replaceSource('background-tasks', event.data.items)
+        answered = event.data.items
+        feed.replaceSource('background-tasks', retainTaskActivities(sent, answered))
       }
       if (event.data.error) console.error('Activity task summary failed:', event.data.error)
       if (dirty) request.current?.()
     }
     worker.onerror = event => { busy = false; console.error('Activity task worker failed:', event) }
     send()
-    return () => { request.current = null; clearTimeout(timer); worker.onmessage = null; worker.onerror = null; worker.terminate() }
+    // A session that stops running gives up the rows kept for it.
+    const unsubscribe = subscribeActiveSessions(() => feed.replaceSource('background-tasks', retainTaskActivities(sent, answered)))
+    return () => { unsubscribe(); request.current = null; clearTimeout(timer); worker.onmessage = null; worker.onerror = null; worker.terminate() }
   }, [])
   useEffect(() => { latest.current = transcripts; request.current?.() }, [transcripts])
   const providers = useSyncExternalStore(subscribeLoadingProviders, getLoadingProviders, getServerLoadingProviders)
@@ -91,17 +97,19 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
   const roomy = width >= 22
   const label = roomy ? summary.label : width >= 8 ? String(summary.count) : ''
   const pad = roomy ? '  ' : ' '
-  // Quadrant blocks round off the bottom corners of a notch hanging from the top edge.
+  // A Nerd Font set rounds both ends of the island. Standard rounds off the bottom corners
+  // of a notch with quadrant blocks.
+  const caps = icons.nerd ? SEGMENT_CAPS.diamond : { left: '▜', right: '▛' }
   return <box id="activity-island-compact" height={1} maxWidth={width} flexShrink={0} flexDirection="row" overflow="hidden"
     onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)}
     onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); setHovered(false); runCommand?.('activity-island') } }}>
-    {width >= 8 ? <text fg={fill} flexShrink={0} selectable={false}>{icons.g('▜')}</text> : null}
+    {width >= 8 ? <text fg={fill} flexShrink={0} selectable={false}>{caps.left}</text> : null}
     <box height={1} minWidth={0} flexShrink={1} flexDirection="row" backgroundColor={fill}>
       <text fg={summary.status === 'running' ? ISLAND.bars : colour} flexShrink={0} wrapMode="none" selectable={false}>{summary.status === 'running' ? `${width >= 8 ? pad : ''}${BAR_FRAMES[0]}` : `${width >= 8 ? pad : ''}${icons.g('●')}`}</text>
       {label ? <text fg={summary.status === 'needs-input' || summary.status === 'error' ? colour : ISLAND.text} flexShrink={1} minWidth={0} wrapMode="none" truncate selectable={false}><b>{` ${label}`}</b></text> : null}
       {width >= 8 ? <text flexShrink={0} selectable={false}>{pad}</text> : null}
     </box>
-    {width >= 8 ? <text fg={fill} flexShrink={0} selectable={false}>{icons.g('▛')}</text> : null}
+    {width >= 8 ? <text fg={fill} flexShrink={0} selectable={false}>{caps.right}</text> : null}
   </box>
 }
 

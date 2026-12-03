@@ -1,0 +1,71 @@
+// What the island must remember when the reader that supplied it goes away. A workspace switch remounts
+// the whole app, and a session running in another workspace has no listing or open transcript here.
+import type { ActivityInput } from '../../lib/plugins/activityFeed'
+import type { PluginActivitySnapshot } from '../../lib/plugins/application'
+import { sessionIdentityKey } from '../../lib/sessionIdentity'
+
+type KnownSession = PluginActivitySnapshot['sessions'][number]
+const KNOWN_LIMIT = 500
+const known = new Map<string, KnownSession>()
+/** Null until the host has said what is running; nothing is judged before that. */
+let active: ReadonlySet<string> | null = null
+// A task cannot outlive its session's runtime: one still listed as running after the session has
+// been idle this long lost its completion record, and stays gone when the session runs again.
+const IDLE_GRACE_MS = 10_000
+const idleSince = new Map<string, number>()
+const ended = new Set<string>()
+const listeners = new Set<() => void>()
+const tasks = new Map<string, readonly ActivityInput[]>()
+
+/** The listed sessions, plus the last listing of any running one this snapshot has no name for. */
+export function recallSessions(snapshot: PluginActivitySnapshot): KnownSession[] {
+  const result = new Map<string, KnownSession>()
+  for (const session of snapshot.sessions) {
+    const previous = known.get(session.key)
+    const next = session.title || !previous?.title ? session : { ...session, title: previous.title }
+    known.delete(session.key); known.set(session.key, next); result.set(session.key, next)
+  }
+  for (const key of snapshot.activity.keys()) {
+    const previous = known.get(key)
+    if (previous && !result.has(key)) result.set(key, previous)
+  }
+  for (const key of known.keys()) {
+    if (known.size <= KNOWN_LIMIT) break
+    if (!snapshot.activity.has(key)) known.delete(key)
+  }
+  return [...result.values()]
+}
+
+export function noteActiveSessions(keys: Iterable<string>): void {
+  const next = new Set(keys)
+  if (active && next.size === active.size && [...next].every(key => active!.has(key))) return
+  active = next
+  for (const listener of listeners) listener()
+}
+
+export function subscribeActiveSessions(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+/**
+ * `rows` describe the observed sessions; one no longer observed keeps its rows while it is still active.
+ * A transcript can claim a task is running long after it died, so only an active session has running work.
+ */
+export function retainTaskActivities(observed: ReadonlyArray<{ readonly target: Parameters<typeof sessionIdentityKey>[0] }>, rows: readonly ActivityInput[], now = Date.now()): ActivityInput[] {
+  const seen = new Set(observed.map(entry => sessionIdentityKey(entry.target)))
+  for (const key of seen) tasks.set(key, rows.filter(row => row.target && sessionIdentityKey(row.target) === key))
+  const result: ActivityInput[] = []
+  for (const [key, kept] of tasks) {
+    const running = !active || active.has(key)
+    if (!kept.length || (!seen.has(key) && !running)) { tasks.delete(key); continue }
+    for (const row of kept) {
+      if (row.status === 'error') { result.push(row); continue }
+      const since = idleSince.get(row.id)
+      if (since !== undefined && now - since >= IDLE_GRACE_MS) ended.add(row.id)
+      if (running) { idleSince.delete(row.id); if (!ended.has(row.id)) result.push(row) }
+      else if (since === undefined) idleSince.set(row.id, now)
+    }
+  }
+  return result
+}

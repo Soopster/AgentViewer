@@ -6,6 +6,7 @@ import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } fr
 import { webActivityFeed as feed, type ActivityStatus } from '../../../lib/plugins/activityFeed'
 import { useObservedTranscripts } from '../../../lib/plugins/observedTranscripts'
 import { taskActivities } from '../taskActivities'
+import { retainTaskActivities, subscribeActiveSessions } from '../retained'
 import { useActivityActions } from '../useActivityActions'
 import { webNotifications } from '../../../lib/plugins/notifications'
 import { useActivitySource } from '../../../lib/plugins/useActivityFeed'
@@ -23,14 +24,16 @@ function IslandWidget() {
   useActivitySource(feed, 'notifications', notices.map(item => ({ ...item, id: `notification:${item.id}`, source: 'notifications' })))
   const transcripts = useObservedTranscripts('web')
   const lastTaskUpdate = useRef(0)
+  const [activeRevision, setActiveRevision] = useState(0)
+  useEffect(() => subscribeActiveSessions(() => setActiveRevision(value => value + 1)), [])
   useEffect(() => {
     // Keep a fixed deadline during a stream so updates cannot starve the summary.
     const timer = setTimeout(() => {
       lastTaskUpdate.current = Date.now()
-      feed.replaceSource('background-tasks', taskActivities(transcripts))
+      feed.replaceSource('background-tasks', retainTaskActivities(transcripts, taskActivities(transcripts)))
     }, Math.max(0, 200 - (Date.now() - lastTaskUpdate.current)))
     return () => clearTimeout(timer)
-  }, [transcripts])
+  }, [transcripts, activeRevision])
   const summary = summarizeActivities(items)
   if (!summary) return null
   return <PillButton summary={summary} />

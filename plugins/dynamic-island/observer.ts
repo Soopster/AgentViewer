@@ -2,10 +2,15 @@ import { PLUGIN_API_VERSION } from '../../lib/plugins/types'
 import type { PluginApplicationModule, PluginSessionActivity } from '../../lib/plugins/application'
 import type { GitSummary } from '../../lib/gitProvider'
 import type { ProofSnapshot } from '../../lib/plugins/proof'
+import { noteActiveSessions, recallSessions } from './retained'
 import { REPO_SOURCE, repoActivities } from './insights/repo'
 import { HEALTH_SOURCE, healthActivities } from './insights/health'
 import { TEAM_SOURCE, teamActivities } from './insights/team'
 import { APPROVALS_SOURCE, approvalActivities } from './insights/approvals'
+
+// First sighting of a running turn, for hosts that cannot say when it began. Outside the activation,
+// so a workspace switch does not restart every running turn's clock.
+const firstSeen = new Map<string, number>()
 
 export const application: PluginApplicationModule = {
   apiVersion: PLUGIN_API_VERSION, pluginId: 'dynamic-island',
@@ -18,8 +23,6 @@ export const application: PluginApplicationModule = {
     let repoRead: { cwd: string; git: GitSummary | null; proof: ProofSnapshot | null; at: number } | null = null
     let repoReading = false
     let previous = new Map<string, PluginSessionActivity>()
-    // First sighting of a running turn, for hosts that cannot say when it began.
-    const firstSeen = new Map<string, number>()
     defer(() => { feed.removeSource('sessions'); feed.removeSource(APPROVALS_SOURCE); feed.removeSource(TEAM_SOURCE); feed.removeSource(HEALTH_SOURCE); feed.removeSource(REPO_SOURCE) })
     const refreshRepo = (cwd: string, at: number) => {
       repoReading = true
@@ -29,10 +32,12 @@ export const application: PluginApplicationModule = {
     }
     return {
       onSessionActivity(snapshot) {
-        const sessions = new Map(snapshot.sessions.map(session => [session.key, session]))
+        const listed = recallSessions(snapshot)
+        noteActiveSessions(snapshot.activity.keys())
+        const sessions = new Map(listed.map(session => [session.key, session]))
         const pending = snapshot.pending ?? new Map()
-        const titles = new Map(snapshot.sessions.map(session => [session.key, session.title]))
-        const targets = new Map(snapshot.sessions.flatMap(session => session.target ? [[session.key, session.target] as const] : []))
+        const titles = new Map(listed.flatMap(session => session.title ? [[session.key, session.title] as const] : []))
+        const targets = new Map(listed.flatMap(session => session.target ? [[session.key, session.target] as const] : []))
         // Replacing the source also resolves asks that were answered elsewhere.
         feed.replaceSource(APPROVALS_SOURCE, approvalActivities(pending, titles, targets, permissions, snapshot.now))
         if (snapshot.teams) feed.replaceSource(TEAM_SOURCE, teamActivities(snapshot.teams, titles, targets, snapshot.now))
