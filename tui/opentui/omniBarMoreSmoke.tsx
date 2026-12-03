@@ -148,7 +148,7 @@ function Harness() {
   useIconSet = setIconSet
   const props = { services: { 'shell-overview': base }, theme: DARK_THEME, width: 180, height: 20, close: () => { log.push('close'); setView('bar') }, registerKeys: (handler: TuiPluginKeyHandler | null) => { keys = handler } } as unknown as TuiPluginViewProps
   return <box flexDirection="column" width={180} height={22}>
-    <OmniBar slot="top-bar" theme={DARK_THEME} width={180} height={1} services={{ 'shell-overview': { ...base, terminalIconSet: iconSet, commands: { ...base.commands!, ids: [...base.commands!.ids, ...OMNI_COMMAND_SHORTCUTS.map(shortcut => shortcut.id)] } } }} />
+    <OmniBar slot="top-bar" theme={DARK_THEME} width={180} height={2} services={{ 'shell-overview': { ...base, terminalIconSet: iconSet, commands: { ...base.commands!, ids: [...base.commands!.ids, ...OMNI_COMMAND_SHORTCUTS.map(shortcut => shortcut.id)] } } }} />
     <box width={180} height={20}>
       {view === 'search' ? <OmniSearch {...props} /> : view === 'pin' ? <OmniPin {...props} /> : view === 'git' ? <OmniGit {...props} /> : view === 'settings' ? <OmniSettings {...props} /> : null}
     </box>
@@ -240,6 +240,23 @@ try {
   await press('d')
   await press('F')
   assert.deepEqual(omniLayoutStore.getProfile('space-1').appearance, { fill: 'default', separators: true })
+  await press('b')
+  await act(async () => { useIconSet('standard') })
+  await settle()
+  const borderRow = () => setup.captureSpans().lines[barNode.y + 1]!.spans
+  const borderBefore = borderRow()
+  assert.equal(borderBefore.map(span => span.text).join(''), '─'.repeat(barNode.width))
+  assert(borderBefore.every(span => span.fg.equals(RGBA.fromHex(DARK_THEME.border)) && span.bg.equals(RGBA.fromHex(DARK_THEME.surface2))))
+  const commandsSegment = setup.renderer.root.findDescendantById('omni-bar:commands') as BoxRenderable
+  const idleFill = commandsSegment.backgroundColor
+  await act(async () => { await setup.mockMouse.moveTo(commandsSegment.x + 1, commandsSegment.y) })
+  await settle()
+  assert(!commandsSegment.backgroundColor.equals(idleFill), 'the pointer did not highlight an item')
+  assert.deepEqual(borderRow(), borderBefore, 'hovering an item changed the bottom border')
+  await act(async () => { await setup.mockMouse.moveTo(commandsSegment.x + 1, barNode.y + 1) })
+  await settle()
+  assert.deepEqual(borderRow(), borderBefore, 'hovering the bottom border changed its paint')
+  await press('b')
   // Walk to the pin and remove it from this Space only.
   const at = visibleLayout(omniLayoutStore.get('space-1')).findIndex(item => item.id === 'command:demo:deploy')
   for (let index = 0; index < at; index++) await press('down')

@@ -77,7 +77,6 @@ export function OmniBar({ services, theme, width, height }: TuiPluginWidgetProps
   const customize = () => { if (overview.commands?.ids.includes('omni-bar-settings')) overview.commands.run('omni-bar-settings') }
   const border = appearance.border === true && height >= 2
   return <box id="omni-bar" width={width} height={border ? 2 : 1} flexShrink={0} flexDirection="row" backgroundColor={fill} overflow="hidden"
-    border={border ? ['bottom'] : []} borderColor={theme.border}
     onMouseDown={event => { if (event.button === 2) { event.stopPropagation(); customize() } }}>
     {segments.map((segment, index) => {
       const cells = cellsOf[index]!
@@ -93,6 +92,8 @@ export function OmniBar({ services, theme, width, height }: TuiPluginWidgetProps
         </text>
       </box>
     })}
+    {border ? <text id="omni-bar:border" position="absolute" top={1} left={0} width={width} height={1}
+      fg={theme.border} bg={fill} wrapMode="none" selectable={false}>{'─'.repeat(width)}</text> : null}
   </box>
 }
 
