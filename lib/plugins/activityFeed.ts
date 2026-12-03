@@ -22,6 +22,8 @@ export type ActivityContext = {
   readonly turn?: 'running' | 'needs-input' | 'waiting' | 'ended'
   /** A finished Proof run with failing or stale checks, and the configuration to rerun them under. */
   readonly checks?: { readonly cwd: string; readonly ids: readonly string[]; readonly version: string; readonly failing: readonly string[] }
+  /** An ended turn nobody has looked at yet. */
+  readonly unread?: boolean
   /** A background task of the target session. */
   readonly taskId?: string
 }

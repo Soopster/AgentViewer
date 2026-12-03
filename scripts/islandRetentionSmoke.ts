@@ -44,6 +44,13 @@ retainTaskActivities([{ target }], [stale], 0)
 second.publish({})
 assert.equal(retainTaskActivities([{ target }], [stale], 60_000).length, 0)
 assert.equal(retainTaskActivities([{ target }], [stale, task], 60_000).length, 1, 'a new task of the same session shows')
+// A paused session holds exactly the tasks its runtime says it does.
+const other = { ...task, id: `task:${key}:gone`, context: { taskId: 'gone' } }
+const kept = { ...task, id: `task:${key}:kept`, context: { taskId: 'kept' } }
+second.publish({ activity: new Map([[key, 'waiting']]), waiting: new Map([[key, { tasks: [{ id: 'kept', description: 'x' }], wakeups: 0 }]]) })
+assert.deepEqual(retainTaskActivities([{ target }], [kept, other], 60_000).map(row => row.id), [kept.id])
+second.publish({})
+assert.equal(retainTaskActivities([{ target }], [kept, other], 60_000).length, 2)
 second.dispose()
 
 // History closes a background command with the notification the model was sent, or a TaskStop.

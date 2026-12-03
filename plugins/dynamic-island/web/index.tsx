@@ -66,6 +66,7 @@ function PillButton({ summary }: { summary: NonNullable<ReturnType<typeof summar
     onClick={() => dispatchPluginCommand('activity-island')}>
     <IslandSignal status={summary.status} />
     <span className="activity-island-title">{compact ? summary.count : summary.label}</span>
+    {!compact && summary.brief !== summary.label ? <span className="activity-island-more">{summary.brief.slice(summary.label.length)}</span> : null}
   </button>
 }
 
@@ -83,6 +84,9 @@ function IslandSurface({ services, close }: WebPluginViewProps) {
     // Grow out of the notch: same centre, from its size. Without one (opened from
     // the palette) the panel hangs from the top centre of the window.
     const pill = document.querySelector('.activity-island-pill')?.getBoundingClientRect()
+    // A resized window leaves the notch's position meaningless; the stylesheet's centring takes over.
+    const recentre = () => { node?.style.removeProperty('left'); node?.removeAttribute('data-from-notch') }
+    window.addEventListener('resize', recentre)
     if (node && pill) {
       const width = node.offsetWidth
       const left = Math.max(8, Math.min(pill.left + pill.width / 2 - width / 2, window.innerWidth - width - 8))
@@ -92,7 +96,7 @@ function IslandSurface({ services, close }: WebPluginViewProps) {
       node.style.setProperty('--island-from-height', `${pill.height}px`)
       node.setAttribute('data-from-notch', '')
     }
-    return () => { node?.removeEventListener('click', outside); node?.close(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus() }
+    return () => { window.removeEventListener('resize', recentre); node?.removeEventListener('click', outside); node?.close(); if (previous instanceof HTMLElement && previous.isConnected) previous.focus() }
   }, [close])
   return <dialog ref={dialog} className="activity-island-dialog" aria-label="Activity island"
     onCancel={event => { event.preventDefault(); close() }}>

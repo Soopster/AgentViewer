@@ -9,6 +9,7 @@ import { manifest } from '../plugins/dynamic-island/manifest'
 import { application } from '../plugins/dynamic-island/observer'
 import { DEFAULT_PLUGIN_SETTINGS, applyPluginSettings, withPluginEnabled } from '../lib/plugins/enablement'
 import { taskActivities } from '../plugins/dynamic-island/taskActivities'
+import { summarizeActivities } from '../plugins/dynamic-island/summary'
 import { activityActions } from '../plugins/dynamic-island/actions'
 import type { ThreadedMessage } from '../lib/threading'
 
@@ -105,7 +106,30 @@ await host.publish(event([['codex@work:same', 'running'], ['codex@personal:same'
 assert.equal(observed.getSnapshot().length, 2)
 assert.equal(observed.getSnapshot()[0].target?.providerInstanceId, 'personal')
 await host.publish(event([]))
-assert(observed.getSnapshot().every(item => item.detail === 'Turn ended' && item.status === 'info'))
+assert(observed.getSnapshot().every(item => item.detail!.startsWith('Turn ended') && item.status === 'info'))
+// A turn that ends where nobody is looking stays until its session is shown, and rows say which session they are.
+const seenFeed = createActivityFeed(() => now)
+const seenHost = createPluginApplicationHost('web', [manifest], { 'dynamic-island': async () => application }, { activity: seenFeed, repository: { readGit: async () => null, readProof: async () => null }, permissions: { respond: async () => {}, answer: async () => {} } })
+const listing = [{ key: 'codex@work:unseen', title: 'Work', target: { ...target, sessionId: 'unseen' }, cwd: '/work/app' }]
+const at = (activity: [string, 'running' | 'waiting'][], extra: Partial<PluginActivitySnapshot> = {}): PluginActivitySnapshot => ({ ...event([]), activity: new Map(activity), sessions: listing, ...extra })
+const unseen = () => seenFeed.getSnapshot().find(item => item.id === 'session:codex@work:unseen')
+await seenHost.publish(at([['codex@work:unseen', 'running']], { started: new Map([['codex@work:unseen', now - 3 * 60_000]]) }))
+assert.equal(unseen()?.detail, 'Running 3m · app · codex')
+await seenHost.publish(at([['codex@work:unseen', 'waiting']], { waiting: new Map([['codex@work:unseen', { tasks: [{ id: 't1', description: 'npm test' }, { id: 't2', description: 'lint' }], wakeups: 0 }]]) }))
+assert.equal(unseen()?.detail, 'Waiting on npm test +1 more · app · codex')
+await seenHost.publish(at([]))
+now += 60_000
+await seenHost.publish(at([], { sessions: [] }))
+assert.equal(unseen()?.context?.unread, true, 'an unseen finished turn does not expire')
+assert.equal(unseen()?.expiresAt, undefined)
+assert.equal(unseen()?.title, 'Work', 'and keeps its name once no listing holds it')
+assert.equal(summarizeActivities([{ status: 'running' }, unseen()!])?.brief, '1 running · 1 to review')
+await seenHost.publish(at([], { selectedKey: 'codex@work:unseen', focused: false }))
+assert(unseen(), 'a blurred app has not shown it')
+await seenHost.publish(at([], { selectedKey: 'codex@work:unseen' }))
+assert(!unseen(), 'showing the session reviews it')
+seenHost.dispose()
+
 // Approvals: one row per ask, replacing the session's bare "Needs input"; Reject leads when the ask must not be one keystroke from approved.
 const ask = (id: string, extra = {}) => ({ id, title: 'Run command', toolName: 'Bash', command: 'rm -rf build', provider: 'codex' as const, sessionId: 'same', ...extra })
 const withAsks = (asks: ReturnType<typeof ask>[]): PluginActivitySnapshot => ({ ...event([['codex@work:same', 'needs-input']]), pending: new Map([['codex@work:same', asks]]) })

@@ -31,6 +31,13 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'activity-island-across-sessions', title: 'The activity island keeps track of every session you have going', added: '2026-12-03', area: 'Workspace', plugin: 'dynamic-island', command: 'activity-island',
+    summary: 'A turn that ends in a session you are not looking at stays in the island as "to review" until you open it. Each row says which project and agent it is, how long it has run, and what a paused session is waiting on. The capsule shows the two most urgent counts, such as "1 needs input · 2 running".',
+    tui: ['Click the island, or Palette → "Toggle activity island".', '↑↓ picks a row and ⏎ opens that session, in whichever workspace you are in. m replies, v reviews its changes, d dismisses and D dismisses everything.'],
+    web: ['Click the capsule in the header, then use a row\'s buttons.'],
+    notes: ['"Turn ended" does not claim the turn succeeded.', 'Background commands show only for sessions that are running or waiting.'],
+  },
+  {
     id: 'omni-bar-every-command', title: 'Every command is in the Omni bar search, and long results scroll', added: '2026-12-01', area: 'Workspace', plugin: 'omni-bar', command: 'omni-bar-search',
     summary: 'Typing > in the Omni bar search now finds every command the command palette has, not just the ones that open a view. Each row shows its category and key. Results are no longer cut off at eight rows: the list scrolls and has a scrollbar.',
     tui: ['Palette → "Search sessions by title" (or click the search box), type > and part of a command\'s name, category or key, then Enter.', '↑↓ moves through the whole list, and ↑ from the top goes to the last result. The wheel or a click on the scrollbar scrolls it. The title shows where you are, such as "Search · 14 of 40".'],

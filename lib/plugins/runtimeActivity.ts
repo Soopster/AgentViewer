@@ -1,6 +1,7 @@
 import { isAgentProvider } from '../provider'
 import { sessionIdentityKey } from '../sessionIdentity'
-import type { PluginSessionActivity } from './application'
+import type { PluginSessionActivity, PluginWaiting } from './application'
+import type { PluginSessionRef } from './bookmarks'
 import { extractPendingPermissions, type PendingPermission } from '../permissions'
 
 /** Normalize the shared runtime endpoint without conflating configured accounts. */
@@ -38,6 +39,36 @@ export function pluginPendingAsks(value: unknown): ReadonlyMap<string, readonly 
     const payloads = [...(Array.isArray(row.pendingPermissions) ? row.pendingPermissions : []), ...(Array.isArray(row.pendingPrompts) ? row.pendingPrompts : [])]
     const asks = extractPendingPermissions(payloads, { sessionId: row.sessionId, provider: row.provider })
     if (asks.length) result.set(key, asks)
+  }
+  return result
+}
+
+function runtimeRef(row: unknown): PluginSessionRef | null {
+  const entry = row as Record<string, unknown> | null
+  return entry && typeof entry.sessionId === 'string' && isAgentProvider(entry.provider)
+    ? { sessionId: entry.sessionId, provider: entry.provider, ...(typeof entry.providerInstanceId === 'string' ? { providerInstanceId: entry.providerInstanceId } : {}) } : null
+}
+
+/** Background work and scheduled wake-ups of each paused session, from the registry's waiting rows. */
+export function pluginWaiting(rows: unknown): ReadonlyMap<string, PluginWaiting> {
+  const result = new Map<string, PluginWaiting>()
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const ref = runtimeRef(row)
+    if (!ref) continue
+    const { backgroundTasks, sessionCrons } = row as { backgroundTasks?: unknown; sessionCrons?: unknown }
+    const tasks = (Array.isArray(backgroundTasks) ? backgroundTasks as Record<string, unknown>[] : [])
+      .flatMap(task => typeof task?.id === 'string' ? [{ id: task.id, description: typeof task.description === 'string' ? task.description : '' }] : [])
+    result.set(sessionIdentityKey(ref), { tasks, wakeups: Array.isArray(sessionCrons) ? sessionCrons.length : 0 })
+  }
+  return result
+}
+
+/** Every session the runtime read names, so one no listing holds can still be opened. */
+export function pluginRuntimeRefs(value: unknown): ReadonlyMap<string, PluginSessionRef> {
+  const data = (value ?? {}) as Record<string, unknown>
+  const result = new Map<string, PluginSessionRef>()
+  for (const rows of [data.running, data.waiting, data.attention]) {
+    for (const row of Array.isArray(rows) ? rows : []) { const ref = runtimeRef(row); if (ref) result.set(sessionIdentityKey(ref), ref) }
   }
   return result
 }

@@ -1,11 +1,14 @@
 import type { PLUGIN_API_VERSION } from './types'
 
 export type PluginSessionActivity = 'needs-input' | 'running' | 'waiting'
+export type PluginWaiting = { readonly tasks: readonly { readonly id: string; readonly description: string }[]; readonly wakeups: number }
 export type PluginActivitySnapshot = {
   readonly now: number
   /** Canonical host identities, including configured provider instances. */
   readonly activity: ReadonlyMap<string, PluginSessionActivity>
-  readonly sessions: readonly { readonly key: string; readonly title: string; readonly target?: import('./bookmarks').PluginSessionRef }[]
+  readonly sessions: readonly { readonly key: string; readonly title: string; readonly target?: import('./bookmarks').PluginSessionRef; readonly cwd?: string | null }[]
+  /** What each paused session is waiting on, from the runtime's own record. */
+  readonly waiting?: ReadonlyMap<string, PluginWaiting>
   readonly selectedKey: string | null
   readonly focused: boolean | null
   /** Unanswered asks by session key. Absent when the host cannot read them. */

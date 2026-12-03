@@ -9,6 +9,9 @@ const KNOWN_LIMIT = 500
 const known = new Map<string, KnownSession>()
 /** Null until the host has said what is running; nothing is judged before that. */
 let active: ReadonlySet<string> | null = null
+/** For a paused session, exactly which tasks the runtime still holds. */
+let held: ReadonlyMap<string, ReadonlySet<string>> = new Map()
+let signature = ''
 // A task cannot outlive its session's runtime: one still listed as running after the session has
 // been idle this long lost its completion record, and stays gone when the session runs again.
 const IDLE_GRACE_MS = 10_000
@@ -36,10 +39,11 @@ export function recallSessions(snapshot: PluginActivitySnapshot): KnownSession[]
   return [...result.values()]
 }
 
-export function noteActiveSessions(keys: Iterable<string>): void {
+export function noteActiveSessions(keys: Iterable<string>, waitingTasks: ReadonlyMap<string, ReadonlySet<string>> = new Map()): void {
   const next = new Set(keys)
-  if (active && next.size === active.size && [...next].every(key => active!.has(key))) return
-  active = next
+  const described = JSON.stringify([[...next].sort(), [...waitingTasks].map(([key, ids]) => [key, [...ids].sort()]).sort()])
+  if (described === signature) return
+  signature = described; active = next; held = waitingTasks
   for (const listener of listeners) listener()
 }
 
@@ -63,7 +67,9 @@ export function retainTaskActivities(observed: ReadonlyArray<{ readonly target: 
       if (row.status === 'error') { result.push(row); continue }
       const since = idleSince.get(row.id)
       if (since !== undefined && now - since >= IDLE_GRACE_MS) ended.add(row.id)
-      if (running) { idleSince.delete(row.id); if (!ended.has(row.id)) result.push(row) }
+      const ids = held.get(key)
+      const dropped = ids !== undefined && row.context?.taskId !== undefined && !ids.has(row.context.taskId)
+      if (running) { idleSince.delete(row.id); if (!ended.has(row.id) && !dropped) result.push(row) }
       else if (since === undefined) idleSince.set(row.id, now)
     }
   }

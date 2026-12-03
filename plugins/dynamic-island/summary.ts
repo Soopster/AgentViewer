@@ -11,12 +11,19 @@ const BY_URGENCY: ReadonlyArray<[ActivityStatus, (count: number) => string]> = [
   ['info', count => `${count} ${count === 1 ? 'update' : 'updates'}`],
 ]
 
-export function summarizeActivities(items: ReadonlyArray<{ status: ActivityStatus }>): { status: ActivityStatus; count: number; label: string; full: string } | null {
+export function summarizeActivities(items: ReadonlyArray<{ status: ActivityStatus; context?: { readonly unread?: boolean } }>): { status: ActivityStatus; count: number; label: string; brief: string; full: string } | null {
+  const unread = items.filter(item => item.context?.unread).length
   const parts = BY_URGENCY.flatMap(([status, words]) => {
-    const count = items.filter(item => item.status === status).length
+    const count = items.filter(item => item.status === status && !item.context?.unread).length
     return count ? [{ status, count, label: words(count) }] : []
   })
-  return parts[0] ? { ...parts[0], full: parts.map(part => part.label).join(', ') } : null
+  // Turns that ended unseen are the person's next thing to do, after anything still live.
+  if (unread) {
+    const at = parts.findIndex(part => part.status === 'success' || part.status === 'info')
+    parts.splice(at < 0 ? parts.length : at, 0, { status: 'success', count: unread, label: `${unread} to review` })
+  }
+  // The two most urgent states: what needs you, and what is still going.
+  return parts[0] ? { ...parts[0], brief: parts.slice(0, 2).map(part => part.label).join(' · '), full: parts.map(part => part.label).join(', ') } : null
 }
 
 /** An agent's scratch folder, which would otherwise be most of a command's length. */

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { pluginWaiting } from '../../lib/plugins/runtimeActivity'
 import { isClaudeComposerPermissionMode } from '../../lib/claudePermissionMode'
 import { isStripStat, joinStripSegments, shapeStripSegments } from './composerStrip'
 import { useSessionPrActions, useSessionPrAutoLink } from './app/slices/sessionPr'
@@ -3769,17 +3770,26 @@ function OpenTuiWorkspace() {
     if (!runningRegistryReady || !observesActivity) return
     // A turn in another workspace may be in neither this listing nor these tabs: it is named from that
     // workspace's open sessions, and failing that by the registry's own reference, so it can still be opened.
-    const listed = new Map([...otherWorkspaceOpenSessions, ...openTabSessions, ...sessions].map(session => [sessionKey(session), { key: sessionKey(session), title: formatSessionTitle(session), target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } }]))
+    const listed = new Map([...otherWorkspaceOpenSessions, ...openTabSessions, ...sessions].map(session => [sessionKey(session), { key: sessionKey(session), title: formatSessionTitle(session), cwd: session.cwd ?? null as string | null, target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } }]))
     for (const ref of [...runningSessions, ...waitingSessions, ...viewerAttentionNotes]) {
       const key = sessionKey(ref)
-      if (!listed.has(key)) listed.set(key, { key, title: '', target: { provider: ref.provider ?? 'claude', providerInstanceId: ref.providerInstanceId, sessionId: ref.sessionId } })
+      if (!listed.has(key)) listed.set(key, { key, title: '', cwd: null, target: { provider: ref.provider ?? 'claude', providerInstanceId: ref.providerInstanceId, sessionId: ref.sessionId } })
     }
-    publishApplicationActivity({
+    const publish = () => publishApplicationActivity({
       now: Date.now(), activity: sidebarSessionActivity,
       sessions: [...listed.values()],
       selectedKey: selectedSessionKey, focused: terminalFocusedRef.current,
       cwd: gitRepoCwd || workspaceCwd || null, pending: pendingAsksByKey, teams: teamAttention,
+      waiting: pluginWaiting(waitingSessions),
+      started: new Map([...runningRegistryByKeyRef.current].flatMap(([key, entry]) => entry.startedAt ? [[key, entry.startedAt] as const] : [])),
     })
+    publish()
+    // Coming back to the terminal is seeing the conversation in front of you.
+    const focused = () => { terminalFocusedRef.current = true; publish() }
+    renderer.on('focus', focused)
+    // Running times and long-turn rows move with the clock, not with any state here.
+    const timer = sidebarSessionActivity.size ? setInterval(publish, 30_000) : undefined
+    return () => { renderer.off('focus', focused); clearInterval(timer) }
   }, [runningRegistryReady, observesActivity, sidebarSessionActivity, sessions, openTabSessions, selectedSessionKey, publishApplicationActivity, pendingAsksByKey, teamAttention, gitRepoCwd, workspaceCwd, otherWorkspaceOpenSessions, runningSessions, waitingSessions, viewerAttentionNotes])
 
   useEffect(() => runRendererListenersEffect({

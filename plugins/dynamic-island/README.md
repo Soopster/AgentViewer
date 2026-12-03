@@ -6,7 +6,11 @@ inspect the list. New arrivals never take focus. Escape closes the expanded list
 In the terminal, arrows select a row and show its buttons (clickable, or by key); Enter opens the session and `d` dismisses.
 
 The shared model combines observed session activity, Pi startup, provider startup,
-observed background tasks and notifications. Background-task summaries use the
+observed background tasks and notifications.
+Every session row names its project and agent. A turn that ends out of sight stays
+as "to review" until its session is shown (and the app is not blurred), or it is
+dismissed. A waiting row says what the runtime is holding; only running or waiting
+sessions have running background tasks. Background-task summaries use the
 reader's existing data, with computation in a worker on OpenTUI. They do not scan
 unopened transcripts. Progress appears only when supplied by a producer. Leaving
 the running registry says "Turn ended", without claiming a successful outcome.
@@ -24,7 +28,7 @@ checks, repo, health and tasks.
 | Longer question, plan, elicitation | Needs the transcript's picker. | Answer in session / Review plan. |
 | Running turn | | Message `m`, Stop turn `s` (confirm). |
 | Needs input / waiting | | Reply or Message `m`; Stop turn `s` when it needs input. |
-| Turn ended | | Reply `m`, Review changes `v`. |
+| Turn ended | Stays until seen if the session was not shown. | Reply `m`, Review changes `v`. |
 | Long turn (20m+) | | Ask for status `p`, Stop turn `s` (confirm). |
 | Team | Teammates are waiting on the lead. | Open Teammates `t`. |
 | Failing checks | Latest finished Proof run. | Draft fix `f`, Rerun failed `c`, Open Proof `v`. |

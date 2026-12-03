@@ -95,7 +95,7 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
   const fill = hovered ? ISLAND.raised : ISLAND.bg
   const colour = statusColors[summary.status]
   const roomy = width >= 22
-  const label = roomy ? summary.label : width >= 8 ? String(summary.count) : ''
+  const label = roomy ? (width >= summary.brief.length + 12 ? summary.brief : summary.label) : width >= 8 ? String(summary.count) : ''
   const pad = roomy ? '  ' : ' '
   // A Nerd Font set rounds both ends of the island. Standard rounds off the bottom corners
   // of a notch with quadrant blocks.

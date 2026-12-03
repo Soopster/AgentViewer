@@ -4,11 +4,11 @@ import { useModAppHost } from '../../lib/plugins/useModAppHost'
 import { useModSurfaces } from '../../lib/plugins/modSurfaces'
 import { getCurrentTheme, subscribeTheme } from '../../lib/themes'
 import { dispatchPluginCommand, dispatchPluginCommandWhenShown } from '../../lib/plugins/commandBus'
-import type { PluginSessionActivity } from '../../lib/plugins/application'
+import type { PluginSessionActivity, PluginActivitySnapshot } from '../../lib/plugins/application'
 import type { Session } from '../../lib/types'
 import { sessionIdentityKey } from '../../lib/sessionIdentity'
 import { useApplicationPlugins } from '../../lib/plugins/useApplicationPlugins'
-import { pluginRuntimeActivity } from '../../lib/plugins/runtimeActivity'
+import { pluginRuntimeActivity, pluginRuntimeRefs, pluginWaiting } from '../../lib/plugins/runtimeActivity'
 import { getPluginCommand, isPluginSurfaceId, type PluginSurfaceId } from '../../lib/plugins/catalog'
 import { subscribePluginCommands } from '../../lib/plugins/commandBus'
 import { isPluginEnabled } from '../../lib/plugins/enablement'
@@ -134,11 +134,16 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
   }, [])
   const executeCommand = usePluginCommands('web', webPluginCommands, 'application')
   const executeRepositoryCommand = usePluginCommands('web', webPluginCommands, cwd)
-  const acceptActivity = useCallback((activity: ReadonlyMap<string, PluginSessionActivity>, pending?: ReadonlyMap<string, readonly PendingPermission[]>, started?: ReadonlyMap<string, number>) => {
+  const acceptActivity = useCallback((activity: ReadonlyMap<string, PluginSessionActivity>, pending?: ReadonlyMap<string, readonly PendingPermission[]>, started?: ReadonlyMap<string, number>, runtime?: unknown) => {
     setModActivity(previous => JSON.stringify([...previous]) === JSON.stringify([...activity]) ? previous : activity)
     const current = context.current
     publish({ activity, now: Date.now(),
-      sessions: current.sessions.map(session => ({ key: sessionIdentityKey(session), title: session.customTitle || session.summary || session.firstPrompt || session.sessionId, target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } })),
+      sessions: [...new Map<string, PluginActivitySnapshot['sessions'][number]>([
+        // A running session outside this listing is still openable.
+        ...[...pluginRuntimeRefs(runtime)].map(([key, target]) => [key, { key, title: '', target }] as const),
+        ...current.sessions.map(session => [sessionIdentityKey(session), { key: sessionIdentityKey(session), title: session.customTitle || session.summary || session.firstPrompt || session.sessionId, cwd: session.cwd ?? null, target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } }] as const),
+      ]).values()],
+      waiting: pluginWaiting((runtime as { waiting?: unknown } | undefined)?.waiting),
       selectedKey: current.selectedSession ? sessionIdentityKey(current.selectedSession) : null,
       focused: document.visibilityState !== 'hidden' && document.hasFocus(),
       cwd: current.cwd, ...(pending ? { pending } : {}), ...(started ? { started } : {}),
@@ -160,7 +165,7 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
         if (cancelled || controller.signal.aborted) return
         const since = new Map<string, number>((Array.isArray(body?.running) ? body.running : []).flatMap((entry: { sessionId?: string; provider?: string; providerInstanceId?: string; startedAt?: number }) =>
           typeof entry.sessionId === 'string' && typeof entry.startedAt === 'number' ? [[sessionIdentityKey({ sessionId: entry.sessionId, provider: entry.provider as Session['provider'], providerInstanceId: entry.providerInstanceId }), entry.startedAt] as const] : []))
-        acceptActivity(activity, pluginPendingAsks(body), since)
+        acceptActivity(activity, pluginPendingAsks(body), since, body)
         setRunningSince(previous => JSON.stringify([...previous]) === JSON.stringify([...since]) ? previous : since)
       } catch { /* retain observer baseline through transient failures */ }
       finally { inFlight = false }

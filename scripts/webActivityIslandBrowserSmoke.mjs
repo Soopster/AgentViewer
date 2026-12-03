@@ -27,7 +27,8 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   const posts = []
   await page.route('**/api/**', route => route.request().method() === 'POST'
-    ? (posts.push([new URL(route.request().url()).pathname, route.request().postDataJSON()]), route.fulfill({ json: {} }))
+    // The presence heartbeat is another plugin's; only what a person did is counted.
+    ? (route.request().url().includes('/multiplayer/') || posts.push([new URL(route.request().url()).pathname, route.request().postDataJSON()]), route.fulfill({ json: {} }))
     : route.fulfill({ json: { running: [{ provider: 'codex', providerInstanceId: 'work', sessionId: 'same' }], attention: [{ provider: 'codex', providerInstanceId: 'personal', sessionId: 'same' }], waiting: [] } }))
   await page.goto(`http://127.0.0.1:${server.address().port}`)
   await page.waitForFunction(() => !!window.activityFixture)

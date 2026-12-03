@@ -25,6 +25,7 @@
 .activity-island-pill[data-compact] { min-width: 72px; padding: 0 12px; }
 .activity-island-pill:focus-visible { outline: 2px solid var(--cyan, #619cf4); outline-offset: -4px; }
 .activity-island-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-island-more { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.65; min-width: 0; }
 .activity-island-dot { display: inline-block; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--text-2); }
 [data-activity-status="needs-input"] > .activity-island-dot, [data-activity-status="waiting"] > .activity-island-dot { background: #ffb340; box-shadow: 0 0 8px #ffb340; }
 [data-activity-status="error"] > .activity-island-dot { background: #ff5f57; box-shadow: 0 0 8px #ff5f57; }
