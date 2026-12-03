@@ -9,6 +9,7 @@ import { isStripStat, orderStripGroups, shapeStripSegments, stripBadgeSegment, s
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BoxRenderable, MouseEvent } from '@opentui/core'
 import { TextAttributes } from '@opentui/core'
+import { useViewStudioPlugins } from '../../../lib/plugins/useViewStudioPlugins'
 import {
   BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, EMPTY_EXPANDED_KEYS, IDLE_TICKER_PHRASES, ScrollbarThumb, TRANSCRIPT_VIEW_LABELS, TranscriptCard, VIEW_SPEC_BASES,
   VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, WindowButton, buildThreadedMessages, computeAllLandmarks, customViewSpec, cycleViewSpecValue, densityConfig,
@@ -34,6 +35,7 @@ type Props = {
   onSave: (asNew: boolean) => void
   onDiscard: () => void
   onDelete: () => void
+  runCommand: (id: string) => boolean
   keyHandlerRef: React.MutableRefObject<ViewStudioKeyHandler | null>
 }
 
@@ -42,6 +44,7 @@ const FIELDS_BY_SECTION = new Map(VIEW_SPEC_SECTIONS.map((section) => [section, 
 const SPECIMEN_MIN_ROWS = 12
 const SPECIMEN_MAX_ROWS = 26
 const MOST_FIELDS = Math.max(...[...FIELDS_BY_SECTION.values()].map((fields) => fields.length))
+const PLUGINS_SECTION = VIEW_SPEC_SECTIONS.length
 
 function setField(draft: CustomView, key: ViewSpecKey, value: ViewSpec[ViewSpecKey]): CustomView {
   const overrides: Record<string, unknown> = { ...draft.overrides }
@@ -61,6 +64,8 @@ export function ViewStudioOverlay(props: Props) {
   const [rowIndex, setRowIndex] = useState(0)
   const [renaming, setRenaming] = useState(false)
   const [confirm, setConfirm] = useState<'discard' | 'delete' | null>(null)
+  const plugins = useViewStudioPlugins('tui')
+  const sectionCount = VIEW_SPEC_SECTIONS.length + Number(plugins.length > 0)
   // The tab strip's outline is painted after the frame; tell it where the panel is.
   const boxRef = useRef<BoxRenderable | null>(null)
   useLayoutEffect(() => registerTabPaintOccluder((): TabPaintOccluder | null => {
@@ -69,8 +74,9 @@ export function ViewStudioOverlay(props: Props) {
   }), [])
   const spec = customViewSpec(draft)
   const base = BUILTIN_VIEW_SPECS[draft.base]
-  const section = VIEW_SPEC_SECTIONS[sectionIndex]!
-  const fields = FIELDS_BY_SECTION.get(section) ?? []
+  const activeSection = sectionIndex < sectionCount ? sectionIndex : 0
+  const showingPlugins = activeSection === PLUGINS_SECTION
+  const fields = showingPlugins ? [] : FIELDS_BY_SECTION.get(VIEW_SPEC_SECTIONS[activeSection]!) ?? []
   const row = Math.min(rowIndex, fields.length - 1)
   const focused = fields[row]
   // A new view with nothing changed has nothing to lose.
@@ -82,7 +88,11 @@ export function ViewStudioOverlay(props: Props) {
     const index = VIEW_SPEC_BASES.indexOf(draft.base)
     props.onChange({ ...draft, base: VIEW_SPEC_BASES[(index + step + VIEW_SPEC_BASES.length) % VIEW_SPEC_BASES.length]! })
   }
-  const switchSection = (index: number) => { setSectionIndex((index + VIEW_SPEC_SECTIONS.length) % VIEW_SPEC_SECTIONS.length); setRowIndex(0) }
+  const switchSection = (index: number) => {
+    setSectionIndex((index + sectionCount) % sectionCount)
+    setRowIndex(0)
+    setConfirm(null)
+  }
   const resetField = () => { if (focused) props.onChange(setField(draft, focused.key, base[focused.key])) }
   const resetAll = () => props.onChange({ ...draft, overrides: {} })
   const requestDiscard = () => { if (dirty && confirm !== 'discard') setConfirm('discard'); else props.onDiscard() }
@@ -100,6 +110,16 @@ export function ViewStudioOverlay(props: Props) {
     }
     const wasConfirm = confirm
     if (wasConfirm) setConfirm(null)
+    if (key.name === 'tab') { switchSection(activeSection + (key.shift ? -1 : 1)); return true }
+    if (/^[1-9]$/.test(key.sequence) && Number(key.sequence) <= sectionCount) { switchSection(Number(key.sequence) - 1); return true }
+    if (showingPlugins) {
+      const selected = Math.min(rowIndex, plugins.length - 1)
+      if (key.name === 'escape') switchSection(0)
+      if (key.name === 'up' || key.sequence === 'k') setRowIndex(Math.max(0, selected - 1))
+      if (key.name === 'down' || key.sequence === 'j') setRowIndex(Math.min(plugins.length - 1, selected + 1))
+      if (key.name === 'return' || key.name === 'space') props.runCommand(plugins[selected]!.id)
+      return true
+    }
     if (key.name === 'escape') { if (wasConfirm === 'discard') props.onDiscard(); else requestDiscard(); return true }
     if (key.name === 's' && !key.ctrl) { props.onSave(key.shift || key.sequence === 'S'); return true }
     if (key.sequence === 'x') { if (wasConfirm === 'delete') props.onDelete(); else requestDelete(); return true }
@@ -107,8 +127,6 @@ export function ViewStudioOverlay(props: Props) {
     if (key.name === 'down' || key.sequence === 'j') { setRowIndex(Math.min(row + 1, fields.length - 1)); return true }
     if (key.name === 'left' || key.sequence === 'h') { if (focused) cycle(focused, -1); return true }
     if (key.name === 'right' || key.sequence === 'l' || key.name === 'space' || key.name === 'return') { if (focused) cycle(focused, 1); return true }
-    if (key.name === 'tab') { switchSection(sectionIndex + (key.shift ? -1 : 1)); return true }
-    if (/^[1-8]$/.test(key.sequence)) { switchSection(Number(key.sequence) - 1); return true }
     // A built-in keeps its name and is its own base.
     if (key.sequence === 'r') { if (!draft.builtin) setRenaming(true); return true }
     if (key.sequence === 'b') { if (!draft.builtin) cycleBase(1); return true }
@@ -134,21 +152,32 @@ export function ViewStudioOverlay(props: Props) {
     : confirm === 'delete' ? draft.builtin ? `Reset ${draft.name} to its defaults? x again · esc keeps` : `Delete "${draft.name}"? x again deletes · esc keeps`
     : null
 
+  const pluginRow = Math.min(rowIndex, plugins.length - 1)
+  // The plugin list shares the name, base and tabs, and has its own help and footer.
+  const pluginRows = Math.max(1, panelHeight - 11)
+  const pluginStart = Math.max(0, pluginRow - pluginRows + 1)
   return (
     <box ref={boxRef} id="view-studio" position="absolute" top={top} right={1} width={width} height={panelHeight}
       border borderStyle="rounded" borderColor={theme.cyan} backgroundColor={theme.surface}
       zIndex={22} flexDirection="column" title=" VIEW STUDIO " titleColor={theme.cyan}
       onMouseScroll={(event: MouseEvent) => {
         const direction = event.scroll?.direction
-        if (direction === 'up') setRowIndex(Math.max(row - 1, 0))
-        else if (direction === 'down') setRowIndex(Math.min(row + 1, fields.length - 1))
+        const selected = showingPlugins ? pluginRow : row
+        const count = showingPlugins ? plugins.length : fields.length
+        if (direction === 'up') setRowIndex(Math.max(selected - 1, 0))
+        else if (direction === 'down') setRowIndex(Math.min(selected + 1, count - 1))
       }}>
-      <box id="view-studio-name" height={1} paddingX={1} flexDirection="row" onMouseDown={() => { if (!draft.builtin) setRenaming(true) }}>
+      <box id="view-studio-name" height={1} paddingX={1} flexDirection="row">
         <text fg={theme.muted} width={6} wrapMode="none">Name</text>
-        <text fg={renaming ? theme.text : theme.cyan} bg={renaming ? theme.surface3 : undefined} wrapMode="none">
-          {renaming ? `${draft.name}▏` : draft.name}
-        </text>
-        <text fg={theme.dim} wrapMode="none">{draft.builtin ? '  built-in view' : renaming ? '  ⏎ done' : '  r rename'}</text>
+        <box flexGrow={1} minWidth={0} overflow="hidden" flexDirection="row" onMouseDown={() => { if (!draft.builtin && !showingPlugins) setRenaming(true) }}>
+          <text fg={renaming ? theme.text : theme.cyan} bg={renaming ? theme.surface3 : undefined} wrapMode="none">
+            {renaming ? `${draft.name}▏` : draft.name}
+          </text>
+          <text fg={theme.dim} wrapMode="none">{draft.builtin ? '  built-in view' : renaming ? '  ⏎ done' : '  r rename'}</text>
+        </box>
+        {plugins.length ? <WindowButton id="view-studio-tab:Plugins" label="9 Plugins" theme={theme}
+          background={showingPlugins ? theme.surface3 : theme.surface} foreground={showingPlugins ? theme.cyan : theme.muted}
+          onPress={() => { setRenaming(false); switchSection(PLUGINS_SECTION) }} /> : null}
       </box>
       <box id="view-studio-base" height={1} paddingX={1} flexDirection="row">
         {draft.builtin ? (
@@ -167,13 +196,34 @@ export function ViewStudioOverlay(props: Props) {
       <box id="view-studio-tabs" height={1} paddingX={1} flexDirection="row">
         {VIEW_SPEC_SECTIONS.map((name, index) => (
           <box key={name} id={`view-studio-tab:${name}`} marginRight={index === VIEW_SPEC_SECTIONS.length - 1 ? 0 : 1} onMouseDown={() => switchSection(index)}>
-            <text fg={index === sectionIndex ? theme.cyan : theme.muted} bg={index === sectionIndex ? theme.surface3 : undefined} wrapMode="none">
+            <text fg={index === activeSection ? theme.cyan : theme.muted} bg={index === activeSection ? theme.surface3 : undefined} wrapMode="none">
               {inner < 54 && name === 'Composer' ? 'Compose' : name}
             </text>
           </box>
         ))}
       </box>
       <Rule theme={theme} width={inner} />
+      {showingPlugins ? <>
+        <box id="view-studio-plugins" flexGrow={1} minHeight={0} overflow="hidden" flexDirection="column">
+          {plugins.slice(pluginStart, pluginStart + pluginRows).map((plugin, offset) => {
+            const selected = pluginRow === pluginStart + offset
+            return <box key={plugin.id} id={`view-studio-plugin:${plugin.id}`} height={1} flexShrink={0} paddingX={1}
+              backgroundColor={selected ? theme.surface3 : undefined}
+              onMouseDown={(event: MouseEvent) => {
+                if (event.button !== 0) return
+                setRowIndex(pluginStart + offset)
+                props.runCommand(plugin.id)
+              }}>
+              <text fg={selected ? theme.cyan : theme.text} wrapMode="none">{`${selected ? '▸' : ' '} ${plugin.label}`}</text>
+            </box>
+          })}
+        </box>
+        <Rule theme={theme} width={inner} />
+        <box height={2} paddingX={1}>
+          <text fg={theme.muted} wrapMode="word">{plugins[pluginRow]?.description}</text>
+        </box>
+        <KeyHints hint=" ↑↓ select · Enter open · Esc back" theme={theme} fg={theme.muted} width={inner} />
+      </> : <>
       <box id="view-studio-fields" height={listRows} flexDirection="column">
         {visibleFields.map((field, offset) => {
           const index = listStart + offset
@@ -231,6 +281,7 @@ export function ViewStudioOverlay(props: Props) {
           </>
         )}
       </box>
+      </>}
     </box>
   )
 }

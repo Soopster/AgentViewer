@@ -7,6 +7,7 @@ import path from 'node:path'
 // Layouts are saved under the working directory; keep the smoke out of the real one.
 process.chdir(mkdtempSync(path.join(tmpdir(), 'omni-bar-more-')))
 import { useState } from 'react'
+import { BoxRenderable, RGBA } from '@opentui/core'
 import { act, testRender } from './testRender'
 import { DARK_THEME } from '../theme'
 import { OmniBar, OmniGit, OmniPin, OmniSearch, OmniSettings } from '../../plugins/omni-bar/tui'
@@ -21,6 +22,7 @@ import { getPluginCommand } from '../../lib/plugins/catalog'
 import type { PluginShellOverview } from '../../lib/plugins/shellOverview'
 import type { TuiPluginKeyHandler, TuiPluginViewProps } from './shell/pluginTypes'
 import type { ViewIconSet } from '../viewSpec'
+import { iconSetSegmentCaps } from './icons'
 
 const log: string[] = []
 const snapshot = { cwd: '/repo', sessionKey: 'a', sessionTitle: 'Test', activity: 'Working', running: true, startedAt: null, runningCount: 1, attentionCount: 0, spaces: { id: 'space-1', name: 'One' } }
@@ -93,8 +95,18 @@ assert(filesOn('s1') && !filesOn() && !filesOn('s2'), 'one Space\'s change reach
 assert.equal(store.get('s1'), store.get('s1'), 'a read must be stable for useSyncExternalStore')
 const reread = createLayoutStore(storage)
 assert(reread.hasOwn('s1') && reread.get('s1').find(item => item.id === 'files')!.enabled)
+assert.deepEqual(reread.getProfile('s1').appearance, { fill: 'default', separators: true })
+store.setAppearance({ fill: 'deep' })
+assert.equal(store.getProfile('s1').appearance.fill, 'default', 'shared fill reached a Space with its own layout')
+store.setAppearance({ separators: false, border: true }, 's1')
+const restored = createLayoutStore(storage)
+assert.deepEqual(restored.getProfile().appearance, { fill: 'deep', separators: true })
+assert.deepEqual(restored.getProfile('s1').appearance, { fill: 'default', separators: false, border: true })
+assert(filesOn('s1') && !filesOn(), 'updating appearance changed item visibility')
 store.reset('s1')
 assert(store.hasOwn('s1') && !filesOn(), 'resetting one Space touched the shared layout')
+assert.deepEqual(store.getProfile('s1').appearance, { fill: 'default', separators: true })
+store.setAppearance({ fill: 'default' })
 store.setOwn('s1', false)
 assert(!filesOn('s1') && Array.isArray(saved))
 
@@ -154,7 +166,7 @@ try {
   const stops = () => log.filter(entry => entry === 'stop').length
   await click('omni-bar:stop')
   assert.equal(stops(), 0, 'one click stopped the turn')
-  assert(screen().includes('Stop?'))
+  assert(screen().includes('Stop?'), screen().split('\n')[0])
   await click('omni-bar:stop')
   assert.equal(stops(), 1)
   await click('omni-bar:stop')
@@ -213,6 +225,21 @@ try {
   await open('settings')
   await press('s')
   assert(omniLayoutStore.hasOwn('space-1') && screen().includes('[x] s  This Space has its own layout'))
+  await act(async () => { useIconSet('slant') })
+  await press('f')
+  assert.equal(omniLayoutStore.getProfile('space-1').appearance.fill, 'surface')
+  const separator = iconSetSegmentCaps('slant')!.right
+  assert(screen().split('\n')[0]!.includes(separator))
+  await click('omni-bar-settings:separators')
+  assert(!screen().split('\n')[0]!.includes(separator), 'the selected icon set still paints separators')
+  const barNode = setup.renderer.root.findDescendantById('omni-bar') as BoxRenderable
+  const expectedFill = RGBA.fromHex(DARK_THEME.surface)
+  assert(barNode.backgroundColor.equals(expectedFill), 'the bar does not use the selected fill')
+  assert(barNode.getChildren().every(child => child instanceof BoxRenderable && child.backgroundColor.equals(expectedFill)),
+    'segments broke the continuous fill')
+  await press('d')
+  await press('F')
+  assert.deepEqual(omniLayoutStore.getProfile('space-1').appearance, { fill: 'default', separators: true })
   // Walk to the pin and remove it from this Space only.
   const at = visibleLayout(omniLayoutStore.get('space-1')).findIndex(item => item.id === 'command:demo:deploy')
   for (let index = 0; index < at; index++) await press('down')
@@ -233,6 +260,6 @@ try {
     assert(setup.renderer.root.findDescendantById('omni-bar:stop') && setup.renderer.root.findDescendantById('omni-bar:omni-bar-git'))
     assert(!screen().split('\n')[0]!.includes('undefined'), `${iconSet} drew a missing icon`)
   }
-  console.log('Omni bar more: two-click Stop, pins, Git actions, search prefixes, shortcuts and per-Space layouts passed')
+console.log('Omni bar more: appearance and per-Space layouts, two-click Stop, pins, Git actions, search prefixes and shortcuts passed')
 } finally { await act(async () => { setup.renderer.destroy() }) }
 process.exit(0)

@@ -8,7 +8,6 @@ import { tuiProof } from './proofService'
 import { tuiFocus } from './focusService'
 import { tuiSchedules } from './schedulesService'
 import { tuiNotifications } from '../../../lib/plugins/notifications'
-import { tuiActivityFeed } from '../../../lib/plugins/activityFeed'
 import React, { memo, useEffect, useSyncExternalStore } from 'react'
 import { usePluginWidgets } from '../../../lib/plugins/usePluginWidgets'
 import { useLocalPluginWidgets } from '../../../lib/plugins/useLocalPluginWidgets'
@@ -28,40 +27,30 @@ class WidgetBoundary extends React.Component<{ id: string; children: React.React
 
 export const CORNER_WIDGET_MAX_WIDTH = 76
 
-/** Cells for the activity capsule inside the bar: its longest summary, or just a count when narrow. */
-const centerCells = (width: number) => width >= 100 ? 24 : 10
-const hasActivity = () => tuiActivityFeed.getSnapshot().length > 0
-
-/** A reserved shell row, never an overlay over reader headers or prompts. */
-export function TopBarWidgetHost({ widgets, center, ...props }: Omit<TuiPluginWidgetProps, 'slot' | 'center'> & {
+/** Reserves the rows drawn by the top-bar widgets. */
+export function TopBarWidgetHost({ widgets, onRowsChange, ...props }: Omit<TuiPluginWidgetProps, 'slot'> & {
   widgets: readonly LoadedPluginWidget<TuiPluginWidget>[]
-  /** The top-center widgets, when a widget in this row leaves room for them. */
-  center?: React.ReactNode
+  onRowsChange: (rows: number) => void
 }) {
-  // Only whether there is anything to show, so activity updates do not redraw the bar.
-  const active = useSyncExternalStore(tuiActivityFeed.subscribe, hasActivity, () => false)
   if (!widgets.length) return null
   const width = Math.floor(props.width / widgets.length)
-  const centerHost = center ? widgets.find(widget => widget.hostsCenter) : undefined
-  return <box id="plugin-widget-slot:top-bar" width={props.width} height={1} flexShrink={0} flexDirection="row" overflow="hidden">
+  return <box id="plugin-widget-slot:top-bar" width={props.width} minHeight={1} maxHeight={props.height}
+    flexShrink={0} flexDirection="row" overflow="hidden" onSizeChange={function () { onRowsChange(this.height) }}>
     {widgets.map(widget => { const { pluginId, id, view: Widget } = widget; return <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
-      <Widget {...props} services={{ notifications: tuiNotifications.service, ...props.services }} width={width} height={1} slot="top-bar"
-        center={widget === centerHost ? { node: center, width: active ? centerCells(width) : 0 } : undefined} />
+      <Widget {...props} services={{ notifications: tuiNotifications.service, ...props.services }} width={width} slot="top-bar" />
     </WidgetBoundary> })}
   </box>
 }
 
-export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, width, height, zIndex, runCommand, reserveRows = false, inline = false, onRowsChange }: {
+export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, width, height, zIndex, runCommand, reserveRows = false, onRowsChange }: {
   slot: PluginWidgetSlot
   theme: TuiThemePalette
   width: number
   height: number
   zIndex: number
   runCommand?: (id: string) => void
-  /** Centered widgets can sit in a dedicated row when there is navigation below them. */
+  /** Local widget cards can sit in dedicated rows when there is navigation below them. */
   reserveRows?: boolean
-  /** Drawn inside another row's one-line gap: `width` is that gap. */
-  inline?: boolean
   onRowsChange?: (rows: number) => void
 }) {
   const app = useSyncExternalStore(modAppStore.subscribe, modAppStore.getSnapshot, modAppStore.getSnapshot)
@@ -69,18 +58,19 @@ export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, wi
   const widgets = usePluginWidgets('tui', tuiPluginWidgets, slot)
   // Mods' widgets are content from their server module; the shell draws them.
   const local = useLocalPluginWidgets(slot !== 'top-bar', slot === 'top-bar' ? undefined : slot)
+  const centered = slot === 'top-center'
   // A box emptied to no height reports no size change, so the last row it took has to be given back here.
-  const empty = widgets.length === 0 && local.length === 0
-  useEffect(() => { if (empty) onRowsChange?.(0) }, [empty, onRowsChange])
-  if (empty && !onRowsChange) return null
-  if (inline) return <box id={`plugin-widget-slot:${slot}`} width={width} height={1} flexShrink={0} flexDirection="row" justifyContent="center" overflow="hidden">
-    {widgets.map(({ pluginId, id, view: Widget }) => (
-      <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
-        <Widget services={{ notifications: tuiNotifications.service, 'plan-review': tuiPlanReview, proof: tuiProof, schedules: tuiSchedules, 'focus-mode': tuiFocus, repository }} runCommand={runCommand} slot={slot} theme={theme} width={width} height={height} />
-      </WidgetBoundary>
-    ))}
-  </box>
-  const slotWidth = Math.max(1, Math.min(width - 4, slot === 'top-center' ? 56 : CORNER_WIDGET_MAX_WIDTH))
+  const emptyCards = local.length === 0 && (centered || widgets.length === 0)
+  useEffect(() => { if (emptyCards || !reserveRows) onRowsChange?.(0) }, [emptyCards, reserveRows, onRowsChange])
+  if (widgets.length === 0 && local.length === 0) return null
+  const slotWidth = Math.max(1, Math.min(width - 4, centered ? 56 : CORNER_WIDGET_MAX_WIDTH))
+  const widgetWidth = centered ? Math.min(width, width >= 100 ? 24 : 10) : slot === 'viewport' ? width : slotWidth
+  const views = widgets.map(({ pluginId, id, view: Widget }) => (
+    <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
+      <Widget services={{ notifications: tuiNotifications.service, 'plan-review': tuiPlanReview, proof: tuiProof, schedules: tuiSchedules, 'focus-mode': tuiFocus, repository }}
+        runCommand={runCommand} slot={slot} theme={theme} width={widgetWidth} height={height} zIndex={slot === 'viewport' ? zIndex : undefined} />
+    </WidgetBoundary>
+  ))
   const localCards = local.map(entry => {
     const tone = entry.tone === 'error' ? theme.red : entry.tone === 'warning' ? theme.amber : entry.tone === 'success' ? theme.green : theme.cyan
     return <box key={`local:${entry.pluginId}:${entry.id}`} id={`plugin-widget:${entry.pluginId}:${entry.id}`} width={slotWidth} border borderStyle="single" borderColor={tone}
@@ -89,22 +79,21 @@ export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, wi
     </box>
   })
   if (slot === 'viewport') return <>
-    {widgets.map(({ pluginId, id, view: Widget }) => <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}><Widget services={{ notifications: tuiNotifications.service, 'plan-review': tuiPlanReview, proof: tuiProof, schedules: tuiSchedules, 'focus-mode': tuiFocus, repository }} slot={slot} theme={theme} width={width} height={height} zIndex={zIndex} runCommand={runCommand} /></WidgetBoundary>)}
+    {views}
     {localCards.length ? <box id="plugin-widget-slot:viewport-local" position="absolute" top={1} left={Math.max(0, width - slotWidth - 2)} width={slotWidth} zIndex={zIndex} flexDirection="column">{localCards}</box> : null}
   </>
   return (
-    <box id={`plugin-widget-slot:${slot}`} position={reserveRows ? 'relative' : 'absolute'}
-      top={slot === 'top-center' ? 0 : 1} left={slot === 'top-center' ? Math.max(0, Math.floor((width - slotWidth) / 2)) : Math.max(0, width - slotWidth - 2)}
-      width={slotWidth} zIndex={zIndex} flexShrink={0} flexDirection="column" alignItems={slot === 'top-center' ? 'center' : undefined}
-      maxHeight={reserveRows ? Math.max(1, height - 9) : undefined} overflow={reserveRows ? 'hidden' : 'visible'}
-      // An empty host (the island draws nothing when idle) still lays out a row; it must reserve none.
-      onSizeChange={onRowsChange && function () { onRowsChange(this.getChildren().length ? this.height : 0) }}>
-      {widgets.map(({ pluginId, id, view: Widget }) => (
-        <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
-          <Widget services={{ notifications: tuiNotifications.service, 'plan-review': tuiPlanReview, proof: tuiProof, schedules: tuiSchedules, 'focus-mode': tuiFocus, repository }} runCommand={runCommand} slot={slot} theme={theme} width={slotWidth} height={height} />
-        </WidgetBoundary>
-      ))}
-      {localCards}
-    </box>
+    <>
+      {centered && widgets.length > 0 ? <box id="plugin-widget-slot:top-center" position="absolute" top={0} alignSelf="center" maxWidth={widgetWidth}
+        zIndex={zIndex} flexDirection="column" alignItems="center">{views}</box> : null}
+      {!emptyCards ? <box id={centered ? 'plugin-widget-slot:top-center-local' : `plugin-widget-slot:${slot}`} position={reserveRows ? 'relative' : 'absolute'}
+        top={centered ? 0 : 1} left={centered ? Math.max(0, Math.floor((width - slotWidth) / 2)) : Math.max(0, width - slotWidth - 2)}
+        width={slotWidth} zIndex={centered ? zIndex - 1 : zIndex} flexShrink={0} flexDirection="column" alignItems={centered ? 'center' : undefined}
+        maxHeight={reserveRows ? Math.max(1, height - 9) : undefined} overflow={reserveRows ? 'hidden' : 'visible'}
+        onSizeChange={reserveRows && onRowsChange ? function () { onRowsChange(this.height) } : undefined}>
+        {centered ? null : views}
+        {localCards}
+      </box> : null}
+    </>
   )
 })

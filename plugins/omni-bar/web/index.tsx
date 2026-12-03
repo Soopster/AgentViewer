@@ -11,7 +11,7 @@ import type { GitSummary } from '@/lib/gitProvider'
 import { availableActions, orderWaiting, READING_MIN_COLUMNS, overviewSegments, runOmniAction } from '../model'
 import { useOmniLive, useStopArm } from '../useOmniLive'
 import { gitActions } from '../gitActions'
-import { isPinned, isPinnedId, mergeVisibleLayout, moveLayoutItem, omniGlyph, omniItemLabel, togglePin, toggleLayoutItem, useOmniLayout, visibleLayout, type OmniLayout } from '../layout'
+import { isPinned, isPinnedId, mergeVisibleLayout, moveLayoutItem, OMNI_BACKGROUND_FILLS, omniGlyph, omniItemLabel, togglePin, toggleLayoutItem, useOmniLayout, useOmniLayoutProfile, visibleLayout, type OmniAppearance, type OmniLayout } from '../layout'
 import { omniLayoutStore } from './storage'
 import { OmniSearchOverlay, OmniSearchBox } from './search'
 import { useSessionTrail } from '../useSessionTrail'
@@ -31,9 +31,19 @@ function useColumns(bar: RefObject<HTMLElement | null>, visible: boolean): numbe
   return columns
 }
 
+const OMNI_BACKGROUND_COLORS: Record<OmniAppearance['fill'], string> = {
+  default: 'var(--surface-2)',
+  surface: 'var(--surface)',
+  blend: 'color-mix(in srgb, var(--surface), var(--bg))',
+  bg: 'var(--bg)',
+  raised: 'color-mix(in srgb, var(--surface-2) 60%, var(--surface))',
+  tinted: 'color-mix(in srgb, var(--cyan) 10%, var(--bg))',
+  deep: 'light-dark(color-mix(in srgb, black 6%, var(--bg)), color-mix(in srgb, black 30%, var(--bg)))',
+}
+
 function OmniBar({ services }: WebPluginWidgetProps) {
   const overview = services?.['shell-overview']
-  const layout = useOmniLayout(omniLayoutStore, overview?.snapshot.spaces?.id)
+  const { items: layout, appearance } = useOmniLayoutProfile(omniLayoutStore, overview?.snapshot.spaces?.id)
   const stopArm = useStopArm(overview?.snapshot.sessionKey ?? null, overview?.snapshot.running ?? false)
   const cwd = overview?.snapshot.cwd ?? ''
   const readGit = overview?.readGit
@@ -70,7 +80,7 @@ function OmniBar({ services }: WebPluginWidgetProps) {
     { ...live, stop: overview.stop && overview.snapshot.running ? stopArm.armed ? 'armed' : 'ready' : undefined })
   return (
     <nav ref={bar} id="omni-bar" aria-label="Omni bar" title="Right-click to customize"
-      onContextMenu={event => { event.preventDefault(); if (overview.commands?.ids.includes('omni-bar-settings')) overview.commands.run('omni-bar-settings') }} style={{ display: 'flex', alignItems: 'center', gap: 2, height: 28, padding: '0 8px', background: 'var(--surface-2)', borderBottom: '1px solid var(--border)', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+      onContextMenu={event => { event.preventDefault(); if (overview.commands?.ids.includes('omni-bar-settings')) overview.commands.run('omni-bar-settings') }} style={{ display: 'flex', alignItems: 'center', gap: 2, height: 28, padding: '0 8px', background: OMNI_BACKGROUND_COLORS[appearance.fill], borderBottom: appearance.border === false ? 'none' : '1px solid var(--border)', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden' }}>
       {segments.map(segment => {
         if (segment.action === 'search') return <OmniSearchBox key="search" overview={overview} />
         const context = segment.action === 'repository' || segment.action === 'session'
@@ -244,13 +254,19 @@ function OmniPin({ services, close }: WebPluginViewProps) {
 function OmniSettings({ services, close }: WebPluginViewProps) {
   const overview = services['shell-overview']
   const spaceId = overview?.snapshot.spaces?.id
-  const stored = useOmniLayout(omniLayoutStore, spaceId)
+  const { items: stored, appearance } = useOmniLayoutProfile(omniLayoutStore, spaceId)
   const own = spaceId ? omniLayoutStore.hasOwn(spaceId) : false
   const offered = overview?.barItems ?? []
   const layout = visibleLayout(stored, offered)
   const commands = overview?.commands?.list?.() ?? []
   const save = (next: OmniLayout) => omniLayoutStore.set(mergeVisibleLayout(stored, next, offered), spaceId)
   const glyphOf = (id: string) => offered.find(item => item.key === id)?.glyph ?? omniGlyph(id)
+  const done = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const opener = document.activeElement
+    done.current?.focus()
+    return () => { if (opener instanceof HTMLElement && opener.isConnected) opener.focus() }
+  }, [])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close() }
     window.addEventListener('keydown', onKey)
@@ -265,6 +281,20 @@ function OmniSettings({ services, close }: WebPluginViewProps) {
           {overview?.commands?.ids.includes('omni-bar-pin') && <button type="button" data-omni-pin-open onClick={() => { close(); overview.commands!.run('omni-bar-pin') }} style={{ ...small, marginLeft: 'auto', marginRight: 6 }}>Pin a command…</button>}
           <button type="button" onClick={() => omniLayoutStore.reset(spaceId)} style={small}>Reset</button>
         </div>
+        <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 12px', fontSize: 13, color: 'var(--text-2)' }}>
+          Background fill
+          <select value={appearance.fill} onChange={event => {
+            const fill = OMNI_BACKGROUND_FILLS.find(option => option.value === event.target.value)
+            if (fill) omniLayoutStore.setAppearance({ fill: fill.value }, spaceId)
+          }} style={{ ...small, background: 'var(--surface-2)' }}>
+            {OMNI_BACKGROUND_FILLS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', fontSize: 13, color: 'var(--text-2)' }}>
+          <input type="checkbox" checked={appearance.border ?? true}
+            onChange={event => omniLayoutStore.setAppearance({ border: event.target.checked }, spaceId)} />
+          Bottom border
+        </label>
         {spaceId && (
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 12px', fontSize: 13, borderBottom: '1px solid var(--border)', cursor: 'pointer' }}>
             <input type="checkbox" data-omni-own-layout checked={own} onChange={() => omniLayoutStore.setOwn(spaceId, !own)} />
@@ -284,7 +314,10 @@ function OmniSettings({ services, close }: WebPluginViewProps) {
           </div>
         ))}
         </div>
-        <div style={{ padding: '6px 12px', borderTop: '1px solid var(--border)', color: 'var(--text-3)', fontSize: 11 }}>Commands… is always shown, last. Esc closes.</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 12px', borderTop: '1px solid var(--border)', color: 'var(--text-3)', fontSize: 11 }}>
+          <span>Commands… is always shown, last. Esc closes.</span>
+          <button type="button" ref={done} onClick={close} style={small}>Done</button>
+        </div>
       </div>
     </div>
   )

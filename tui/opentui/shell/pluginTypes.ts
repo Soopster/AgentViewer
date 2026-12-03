@@ -288,7 +288,5 @@ export type TuiPluginWidgetProps = {
   readonly width: number
   readonly height: number
   readonly slot: import('../../../lib/plugins/types').PluginWidgetSlot
-  /** Top bar only: room to leave in the middle of the row, and what to draw there. Zero width still mounts it. */
-  readonly center?: { readonly width: number; readonly node: ReactNode }
 }
 export type TuiPluginWidget = (props: TuiPluginWidgetProps) => ReactNode

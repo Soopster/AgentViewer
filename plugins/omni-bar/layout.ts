@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { VIEW_SURFACE_FILLS, type ViewSurfaceFill } from '../../tui/viewSpec'
 
 /** Everything the bar can show, in its default order. `commands` is not here: it is the bar's way back to everything else, so it is always last and always on. */
 export const OMNI_ITEMS = [
@@ -121,20 +122,54 @@ export function moveLayoutItem(layout: OmniLayout, index: number, delta: number)
 }
 
 export type OmniLayoutStorage = { read(): unknown; write(value: unknown): void }
+export const OMNI_BACKGROUND_FILLS = [{ value: 'default', label: 'default' }, ...VIEW_SURFACE_FILLS] as const
+export type OmniAppearance = {
+  readonly fill: 'default' | ViewSurfaceFill
+  readonly separators: boolean
+  /** Omitted to use the renderer's default. */
+  readonly border?: boolean
+}
+const DEFAULT_APPEARANCE: OmniAppearance = { fill: 'default', separators: true }
+type OmniLayoutProfile = { readonly items: OmniLayout; readonly appearance: OmniAppearance }
+
 /** `scope` is a Space's id. A Space uses the shared layout until it is given its own. */
 export type OmniLayoutStore = {
   get(scope?: string): OmniLayout
+  getProfile(scope?: string): OmniLayoutProfile
   set(next: OmniLayout, scope?: string): void
+  setAppearance(patch: Partial<OmniAppearance>, scope?: string): void
   reset(scope?: string): void
   hasOwn(scope: string): boolean
   setOwn(scope: string, own: boolean): void
   subscribe(listener: () => void): () => void
 }
 
-type Stored = { shared: OmniLayout; spaces: Map<string, OmniLayout> }
+type Stored = { shared: OmniLayoutProfile; spaces: Map<string, OmniLayoutProfile> }
+
+function readProfile(raw: unknown, defaults: OmniLayout): OmniLayoutProfile {
+  const profile = raw && typeof raw === 'object' && !Array.isArray(raw)
+    ? raw as { items?: unknown; appearance?: { fill?: unknown; separators?: unknown; border?: unknown } }
+    : null
+  return {
+    items: normalizeLayout(profile ? profile.items : raw, defaults),
+    appearance: {
+      fill: OMNI_BACKGROUND_FILLS.find(option => option.value === profile?.appearance?.fill)?.value ?? DEFAULT_APPEARANCE.fill,
+      separators: profile?.appearance?.separators !== false,
+      ...(typeof profile?.appearance?.border === 'boolean' ? { border: profile.appearance.border } : {}),
+    },
+  }
+}
+
+/** Keep the compact layout format for profiles using the default appearance. */
+function writeProfile(profile: OmniLayoutProfile): OmniLayoutProfile | OmniLayout {
+  return profile.appearance.fill === DEFAULT_APPEARANCE.fill && profile.appearance.separators === DEFAULT_APPEARANCE.separators && profile.appearance.border === undefined
+    ? profile.items
+    : profile
+}
 
 /** One store per renderer, shared by the bar and its settings view; storage is the renderer's own. */
 export function createLayoutStore(storage: OmniLayoutStorage, defaults: OmniLayout = DEFAULT_OMNI_LAYOUT): OmniLayoutStore {
+  const defaultProfile: OmniLayoutProfile = { items: defaults, appearance: DEFAULT_APPEARANCE }
   let current: Stored | null = null
   const listeners = new Set<() => void>()
   const load = (): Stored => {
@@ -142,37 +177,46 @@ export function createLayoutStore(storage: OmniLayoutStorage, defaults: OmniLayo
     try {
       const raw = storage.read()
       // Saved before Spaces could differ, the file is the shared layout alone.
-      const record = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as { shared?: unknown; spaces?: unknown } : null
+      const record = raw && typeof raw === 'object' && 'shared' in raw ? raw as { shared: unknown; spaces?: unknown } : null
       const spaces = record?.spaces && typeof record.spaces === 'object' ? Object.entries(record.spaces) : []
       current = {
-        shared: normalizeLayout(record ? record.shared : raw, defaults),
-        spaces: new Map(spaces.map(([id, layout]) => [id, normalizeLayout(layout, defaults)])),
+        shared: readProfile(record ? record.shared : raw, defaults),
+        spaces: new Map(spaces.map(([id, layout]) => [id, readProfile(layout, defaults)])),
       }
-    } catch { current = { shared: defaults, spaces: new Map() } }
+    } catch { current = { shared: defaultProfile, spaces: new Map() } }
     return current
   }
   const commit = (next: Stored) => {
     current = next
-    try { storage.write(next.spaces.size ? { shared: next.shared, spaces: Object.fromEntries(next.spaces) } : next.shared) } catch { /* the layout still holds for this session */ }
+    try {
+      const shared = writeProfile(next.shared)
+      const spaces = [...next.spaces].map(([id, profile]) => [id, writeProfile(profile)] as const)
+      storage.write(spaces.length ? { shared, spaces: Object.fromEntries(spaces) } : shared)
+    } catch { /* the layout still holds for this session */ }
     for (const listener of listeners) listener()
   }
   const hasOwn = (scope: string) => load().spaces.has(scope)
-  const set = (next: OmniLayout, scope?: string) => {
+  const getProfile = (scope?: string) => (scope ? load().spaces.get(scope) : undefined) ?? load().shared
+  const setProfile = (profile: OmniLayoutProfile, scope?: string) => {
     const { shared, spaces } = load()
-    const layout = normalizeLayout(next, defaults)
-    commit(scope && spaces.has(scope) ? { shared, spaces: new Map(spaces).set(scope, layout) } : { shared: layout, spaces })
+    commit(scope && spaces.has(scope) ? { shared, spaces: new Map(spaces).set(scope, profile) } : { shared: profile, spaces })
   }
   return {
-    get: scope => (scope ? load().spaces.get(scope) : undefined) ?? load().shared,
-    set,
-    reset: scope => set(defaults, scope),
+    get: scope => getProfile(scope).items,
+    getProfile,
+    set: (items, scope) => setProfile({ ...getProfile(scope), items: normalizeLayout(items, defaults) }, scope),
+    setAppearance: (patch, scope) => {
+      const profile = getProfile(scope)
+      setProfile({ ...profile, appearance: { ...profile.appearance, ...patch } }, scope)
+    },
+    reset: scope => setProfile(defaultProfile, scope),
     hasOwn,
     setOwn(scope, own) {
       if (own === hasOwn(scope)) return
       const { shared, spaces } = load()
       const next = new Map(spaces)
       // A copy, so a view reading this Space sees a new value and redraws.
-      if (own) next.set(scope, [...shared])
+      if (own) next.set(scope, { ...shared, items: [...shared.items] })
       else next.delete(scope)
       commit({ shared, spaces: next })
     },
@@ -182,5 +226,10 @@ export function createLayoutStore(storage: OmniLayoutStorage, defaults: OmniLayo
 
 export function useOmniLayout(store: OmniLayoutStore, scope?: string): OmniLayout {
   const read = () => store.get(scope)
+  return useSyncExternalStore(store.subscribe, read, read)
+}
+
+export function useOmniLayoutProfile(store: OmniLayoutStore, scope?: string): OmniLayoutProfile {
+  const read = () => store.getProfile(scope)
   return useSyncExternalStore(store.subscribe, read, read)
 }

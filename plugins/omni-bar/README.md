@@ -69,9 +69,15 @@ The Web's box is the input itself; the TUI drops its field and results over the 
 also in the actions menu, and *Search sessions by title* is a command. History lasts until the
 app closes and is recorded while the bar is shown.
 
-**Customize omni bar** (command palette, or the actions menu) lists every item with a
+**View Studio → Plugins → Omni Bar**, the command palette, and the actions menu open
+**Customize omni bar**. The editor saves layout changes as you make them, independently
+of the transcript view draft. It lists every item with a
 checkbox and an order: Space toggles, ⇧↑/⇧↓ move (the Web has checkboxes and ↑/↓
 buttons), `r` resets. Opt-in items (Editor, PRs, GitHub, Checkpoints, Analytics) start off.
+**Background fill** uses the same theme options as the Studio's other fill controls.
+In OpenTUI, **Icon set separators** switches between shaped segments and one
+continuous fill while keeping the chosen icons. **Bottom border** adds a rule
+under the bar. Appearance settings follow the shared or current Space layout.
 Enable **Spaces and workspaces** to show the active Space and workspace in the
 bar. Select it to search and switch Spaces. **Manage Spaces** in the switcher
 opens the full manager. In View Studio, **Tabs → Show workspace switcher**
@@ -79,3 +85,8 @@ controls the standalone workspace tab row independently of the Omni bar.
 The layout is per renderer — the TUI in `.agent-viewer-data/omni-bar.json`, the Web in
 localStorage — and unknown or newly added items are reconciled on read (`normalizeLayout`).
 **Commands…** cannot be disabled or moved: it is the way back to everything else.
+
+The Omni Bar declares its View Studio entry using `viewStudio: { label, description }`
+on the settings command in its manifest. Other bundled plugins can use the same
+contribution on an application command that opens an overlay without session or
+repository requirements. Each Studio lists the enabled contributions for its renderer.

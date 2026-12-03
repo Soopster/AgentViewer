@@ -160,6 +160,35 @@ try {
   if (!frame().includes('Base  ‹')) fail('the studio shows no base')
   if (!frame().includes('STREAM copy')) fail('a view cloned from STREAM is not named after it')
 
+  // Plugin settings get the keys while open and preserve the transcript draft.
+  await press('9')
+  if (!setup.renderer.root.findDescendantById('view-studio-plugin:omni-bar-settings')) fail('the studio does not offer Omni Bar settings')
+  await pressEnter()
+  if (!setup.renderer.root.findDescendantById('omni-bar-settings')) fail('View Studio did not open the Omni Bar editor')
+  await pressEnter()
+  const { omniLayoutStore } = await import('../../plugins/omni-bar/tui/storage')
+  assert.equal(omniLayoutStore.get().find(item => item.id === 'history')?.enabled, true)
+  assert.match(readFileSync(path.join(workdir, '.agent-viewer-data', 'omni-bar.json'), 'utf8'), /"id": "history",\s*"enabled": true/)
+  await press('r')
+  await pressEscape()
+  if (setup.renderer.root.findDescendantById('omni-bar-settings') || !frame().includes('STREAM copy')) fail('closing plugin settings lost the View Studio draft')
+  const { applyPluginSettings, readPluginSettings, withPluginEnabled } = await import('../../lib/plugins/enablement')
+  const pluginSettings = readPluginSettings()
+  await act(async () => applyPluginSettings(withPluginEnabled(pluginSettings, 'omni-bar', false)))
+  await settle()
+  assert.equal(setup.renderer.root.findDescendantById('view-studio-tab:Plugins'), undefined)
+  await act(async () => applyPluginSettings(pluginSettings))
+  await settle()
+  const pluginsTab = setup.renderer.root.findDescendantById('view-studio-tab:Plugins')!
+  assert.ok(pluginsTab, 're-enabling the plugin restores its Studio section')
+  await act(async () => { await setup.mockMouse.click(pluginsTab.x + 1, pluginsTab.y) })
+  await settle()
+  const omniEntry = setup.renderer.root.findDescendantById('view-studio-plugin:omni-bar-settings')!
+  await act(async () => { await setup.mockMouse.click(omniEntry.x + 1, omniEntry.y) })
+  await settle()
+  assert.ok(setup.renderer.root.findDescendantById('omni-bar-settings'))
+  await pressEscape()
+
   // Style → Prompt marker: cycle to › and watch the live transcript change.
   await press('3')
   await press('j')
@@ -463,5 +492,5 @@ try {
 } finally {
   await act(async () => setup.renderer.destroy())
 }
-console.log('View studio smoke passed: Activity Log expand/fold, icon widths, Nerd Font and Powerline previews and persistence, boot restore, clone, live markers and cursor, rename, save, discard, delete, built-in reset, chrome settings and mouse')
+console.log('View studio smoke passed: plugin settings, Activity Log expand/fold, icon widths, Nerd Font and Powerline previews and persistence, boot restore, clone, live markers and cursor, rename, save, discard, delete, built-in reset, chrome settings and mouse')
 process.exit(0)

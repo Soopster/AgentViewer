@@ -162,15 +162,19 @@ try {
     const omni = setup.renderer.root.findDescendantById('omni-bar')
     if (!omni || omni.y !== 0 || omni.height !== 1) fail('Omni bar did not reserve exactly the top row')
     const enabledViewport = scroll().viewport.height
+    const { omniLayoutStore } = await import('../../plugins/omni-bar/tui/storage')
+    await act(async () => { omniLayoutStore.setAppearance({ border: true }) })
+    await settle()
+    if (setup.renderer.root.findDescendantById('omni-bar')?.height !== 2 || !setup.captureCharFrame().split('\n')[1]?.includes('────')) fail('Omni bar did not paint its bottom border')
+    if (scroll().viewport.height !== enabledViewport - 1) fail('Omni bar border did not reserve one extra row')
+    await act(async () => { omniLayoutStore.setAppearance({ border: false }) })
+    await settle()
+    if (scroll().viewport.height !== enabledViewport) fail('Hiding the Omni bar border did not give the row back')
     const enabledSettings = readPluginSettings()
     await act(async () => { applyPluginSettings(withPluginEnabled(enabledSettings, 'omni-bar', false)) })
     await settle()
     if (setup.renderer.root.findDescendantById('omni-bar')) fail('Disabled omni bar remained mounted')
-    // The activity island shares the Omni bar's row; with the bar gone it takes a row of its own
-    // (01584c2f), so the transcript gets the row back only when no island is drawn.
-    const island = setup.renderer.root.findDescendantById('activity-island-compact') as unknown as { y: number; height: number } | null
-    const islandRows = island && island.height > 0 ? 1 : 0
-    if (scroll().viewport.height !== enabledViewport + 1 - islandRows) fail(`Disabling omni bar did not return its row to the transcript (${enabledViewport} → ${scroll().viewport.height}, island ${islandRows})`)
+    if (scroll().viewport.height !== enabledViewport + 1) fail(`Disabling omni bar did not return its row to the transcript (${enabledViewport} → ${scroll().viewport.height})`)
     if (!rowWith('▌ PROMPT  Explain the pool.')) fail('Disabling omni bar lost the sticky prompt')
     if (!followsTail()) fail('Disabling omni bar lost follow-tail')
     await act(async () => { applyPluginSettings(enabledSettings) })

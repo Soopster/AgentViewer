@@ -12,6 +12,8 @@ import {
 } from '@/tui/viewSpec'
 import type { TuiTranscriptView } from '@/tui/theme'
 import type { WebViewLibrary, WebViewRef } from './useWebViews'
+import { dispatchPluginCommand } from '@/lib/plugins/commandBus'
+import { useViewStudioPlugins } from '@/lib/plugins/useViewStudioPlugins'
 
 const VIEW_LABELS = TRANSCRIPT_VIEW_DISPLAY_NAMES
 
@@ -43,6 +45,9 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
   const [section, setSection] = useState<ViewSpecSection>('Layout')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [webOnly, setWebOnly] = useState(false)
+  const [pluginSection, setPluginSection] = useState(false)
+  const plugins = useViewStudioPlugins('web')
+  const showingPlugins = pluginSection && plugins.length > 0
   const active = library.active
 
   const rows = useMemo(() => [
@@ -123,17 +128,31 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
 
   return (
     <aside data-testid="web-view-studio" style={{
-      position: 'fixed', top: 56, right: 16, bottom: 16, width: 400, zIndex: 80, display: 'flex', flexDirection: 'column',
+      position: 'fixed', top: 56, right: 16, bottom: 16, width: 'min(400px, calc(100vw - 32px))', zIndex: showingPlugins ? 55 : 80, display: 'flex', flexDirection: 'column',
       background: 'var(--surface-2)', border: '1px solid var(--cyan)', borderRadius: 10, boxShadow: '0 8px 40px rgba(0,0,0,0.45)', overflow: 'hidden',
     }}>
       <header style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
         <strong style={{ color: 'var(--cyan)', fontSize: 13, letterSpacing: 0.4 }}>VIEW STUDIO</strong>
-        <span style={{ color: 'var(--text-3)', fontSize: 11 }}>shared with the terminal</span>
-        <button type="button" onClick={draft ? cancel : onClose} aria-label="Close" style={{ ...button(), marginLeft: 'auto', padding: '2px 8px' }}>×</button>
+        {plugins.length > 0 ? (
+          <button type="button" aria-pressed={showingPlugins} onClick={() => setPluginSection(!showingPlugins)}
+            style={{ ...button(showingPlugins ? 'primary' : 'plain'), marginLeft: 'auto' }}>Plugins</button>
+        ) : null}
+        <button type="button" onClick={showingPlugins ? () => setPluginSection(false) : draft ? cancel : onClose}
+          aria-label={showingPlugins ? 'Back to views' : 'Close'} style={{ ...button(), marginLeft: plugins.length ? 0 : 'auto', padding: '2px 8px' }}>{showingPlugins ? '←' : '×'}</button>
       </header>
       {library.error ? <div style={{ padding: '6px 14px', color: 'var(--red)', fontSize: 12 }}>{library.error}</div> : null}
 
-      {!draft ? (
+      {showingPlugins ? (
+        <div style={{ overflowY: 'auto', padding: '8px 14px', display: 'grid', gap: 8 }}>
+          {plugins.map(plugin => (
+            <button key={plugin.id} type="button" onClick={() => dispatchPluginCommand(plugin.id)}
+              style={{ ...button(), textAlign: 'left' }}>
+              <strong>{plugin.label}</strong>
+              <span style={{ display: 'block', color: 'var(--text-3)', marginTop: 3 }}>{plugin.description}</span>
+            </button>
+          ))}
+        </div>
+      ) : !draft ? (
         <div style={{ overflowY: 'auto', padding: '8px 0' }}>
           {rows.map((row) => (
             <div key={row.ref.kind === 'builtin' ? row.ref.view : row.ref.id} className="av-hover-control"

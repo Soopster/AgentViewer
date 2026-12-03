@@ -103,6 +103,10 @@ for (const manifest of PLUGIN_MANIFESTS as readonly PluginManifest[]) {
     surfaces.set(surface.id, { ...surface, pluginId: manifest.id as PluginId, stateVersion: manifest.stateVersion })
   }
   for (const command of manifest.commands) {
+    if (command.viewStudio && (command.scope !== 'application' || command.requires !== null || !command.opens
+      || (command.placement ?? 'overlay') !== 'overlay' || command.webReader || command.webDashboard)) {
+      throw new Error(`View Studio command ${command.id} must open an application settings overlay`)
+    }
     if (command.composerSlash) {
       const { name, description } = command.composerSlash
       if (!/^[a-z][a-z0-9-]*$/.test(name) || !description.trim() || !command.handler || command.requires !== 'session' || command.scope !== 'session') throw new Error(`Invalid plugin composer slash command: ${command.id}`)

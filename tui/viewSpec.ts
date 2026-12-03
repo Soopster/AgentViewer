@@ -35,7 +35,11 @@ export type ViewDiffLayout = 'stack' | 'split'
 export type ViewTabStyle = 'chrome' | 'underline' | 'pills' | 'boxed' | 'minimal' | 'windows' | 'powerline' | 'bubbles' | 'slant' | 'pixel' | 'flame'
 export type ViewTabWidth = 'fill' | 'fit' | 'compact' | 'wide'
 /** A panel background: halfway to the window surface, the surface, the app background, raised, accent-tinted, or deep. */
-export type ViewSurfaceFill = 'blend' | 'surface' | 'bg' | 'raised' | 'tinted' | 'deep'
+export const VIEW_SURFACE_FILLS = [
+  { value: 'surface', label: 'surface' }, { value: 'blend', label: 'blend' }, { value: 'bg', label: 'background' },
+  { value: 'raised', label: 'raised' }, { value: 'tinted', label: 'tinted' }, { value: 'deep', label: 'deep' },
+] as const
+export type ViewSurfaceFill = typeof VIEW_SURFACE_FILLS[number]['value']
 
 export type ViewSpec = {
   // Layout
@@ -381,7 +385,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'composerWidth', section: 'Composer', label: 'Dock width', help: 'Span the terminal, or only the reader column beside the rail.',
     options: [{ value: 'full', label: 'full' }, { value: 'reader', label: 'reader column' }] },
   { key: 'composerFill', section: 'Composer', label: 'Dock fill', help: 'Behind the docked composer: the window\'s surface, a step down from it, the app background, a step above the window, a wash of the accent, or darker than the background.',
-    options: [{ value: 'surface', label: 'surface' }, { value: 'blend', label: 'blend' }, { value: 'bg', label: 'background' }, { value: 'raised', label: 'raised' }, { value: 'tinted', label: 'tinted' }, { value: 'deep', label: 'deep' }] },
+    options: VIEW_SURFACE_FILLS },
   { key: 'stripBadge', section: 'Composer', label: 'Strip badge', help: 'The provider chip at the start of the bottom strip.',
     options: [{ value: 'filled', label: 'filled' }, { value: 'brackets', label: '[brackets]' }, { value: 'dot', label: '● dot' }, { value: 'text', label: 'text' }, { value: 'off', label: 'off' }] },
   { key: 'stripSeparator', section: 'Composer', label: 'Strip separator', help: 'What divides the bottom strip\'s entries.',
@@ -456,9 +460,9 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'railSections', section: 'Panels', label: 'Rail sections', help: 'Split the rail into sections picked from an activity bar, as an editor does: Sessions, Search, Open, Needs you and running, Spaces and Coordinator, each with its count.',
     options: [{ value: 'off', label: 'off' }, { value: 'bottom', label: 'bar at bottom' }, { value: 'top', label: 'bar at top' }] },
   { key: 'railFill', section: 'Panels', label: 'Rail fill', help: 'Behind the session rail: the window\'s surface, a step down from it, the app background, a step above the window, a wash of the accent, or darker than the background.',
-    options: [{ value: 'surface', label: 'surface' }, { value: 'blend', label: 'blend' }, { value: 'bg', label: 'background' }, { value: 'raised', label: 'raised' }, { value: 'tinted', label: 'tinted' }, { value: 'deep', label: 'deep' }] },
+    options: VIEW_SURFACE_FILLS },
   { key: 'transcriptFill', section: 'Panels', label: 'Transcript fill', help: 'Behind transcript windows: the window\'s surface, a step down from it, the app background, a step above the window, a wash of the accent, or darker than the background.',
-    options: [{ value: 'surface', label: 'surface' }, { value: 'blend', label: 'blend' }, { value: 'bg', label: 'background' }, { value: 'raised', label: 'raised' }, { value: 'tinted', label: 'tinted' }, { value: 'deep', label: 'deep' }] },
+    options: VIEW_SURFACE_FILLS },
   { key: 'focusMode', section: 'Panels', label: 'Focus mode', help: 'Pin focus mode: rail and header chrome hidden.',
     options: [INHERIT, { value: true, label: 'on' }, { value: false, label: 'off' }] },
   { key: 'borders', section: 'Panels', label: 'Borders', help: 'Pin window borders drawn or hidden.',

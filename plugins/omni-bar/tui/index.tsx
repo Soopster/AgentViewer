@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTuiIcons, KeyHints, wheelKeys } from '../../../tui/opentui/shell/sdk'
+import { mixHexColor, railFillColor } from '../../../tui/opentui/shell/sdkViews'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import type { GitSummary } from '../../../lib/gitProvider'
 import { fitText, MODAL_CONTENT_Z_INDEX, iconSetSegmentCaps, tuiIcon, type TuiPluginView, type TuiPluginViewProps, type TuiPluginWidget, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
@@ -9,7 +10,7 @@ import { useOmniLive, useStopArm } from '../useOmniLive'
 import { useOmniSearch } from '../useOmniSearch'
 import { SEARCH_LIST_LIMIT, SEARCH_PLACEHOLDER } from '../search'
 import { gitActions } from '../gitActions'
-import { isPinned, isPinnedId, mergeVisibleLayout, moveLayoutItem, omniGlyph, omniItemLabel, togglePin, toggleLayoutItem, useOmniLayout, visibleLayout, type OmniLayout } from '../layout'
+import { isPinned, isPinnedId, mergeVisibleLayout, moveLayoutItem, OMNI_BACKGROUND_FILLS, omniGlyph, omniItemLabel, togglePin, toggleLayoutItem, useOmniLayout, useOmniLayoutProfile, visibleLayout, type OmniLayout } from '../layout'
 import { omniLayoutStore } from './storage'
 import { sessionTrail } from '../navigation'
 import { useSessionTrail } from '../useSessionTrail'
@@ -19,12 +20,9 @@ const SEARCH_ROWS = 12
 const ICON_IDS: Record<string, string> = {
   'search-box': 'index-search', history: 'index-search', spaces: 'layout', 'linked-pr': 'pull-requests', usage: 'analytics', waiting: 'attention', 'omni-bar-git': 'dropdown',
 }
-/** A repository or session narrower than this says nothing, so the middle sits off centre instead. */
-const MIN_CONTEXT_CELLS = 14
-
-export function OmniBar({ services, theme, width: rowWidth, center }: TuiPluginWidgetProps) {
+export function OmniBar({ services, theme, width, height }: TuiPluginWidgetProps) {
   const overview = services?.['shell-overview']
-  const layout = useOmniLayout(omniLayoutStore, overview?.snapshot.spaces?.id)
+  const { items: layout, appearance } = useOmniLayoutProfile(omniLayoutStore, overview?.snapshot.spaces?.id)
   const stopArm = useStopArm(overview?.snapshot.sessionKey ?? null, overview?.snapshot.running ?? false)
   const cwd = overview?.snapshot.cwd ?? ''
   const readGit = overview?.readGit
@@ -53,13 +51,11 @@ export function OmniBar({ services, theme, width: rowWidth, center }: TuiPluginW
     return () => clearInterval(timer)
   }, [running, startedAt])
   const nav = useSessionTrail(overview, layout)
-  const live = useOmniLive(overview, layout, rowWidth >= READING_MIN_COLUMNS)
-  if (!overview) return center ? <box width={rowWidth} height={1} flexDirection="row" justifyContent="center">{center.node}</box> : null
-  // The segments share what the middle of the row does not take.
-  const gap = center ? Math.min(center.width, rowWidth) : 0
-  const width = rowWidth - gap
-  const caps = iconSetSegmentCaps(overview.terminalIconSet)
-  const powerline = caps !== null
+  const live = useOmniLive(overview, layout, width >= READING_MIN_COLUMNS)
+  if (!overview) return null
+  const caps = appearance.separators ? iconSetSegmentCaps(overview.terminalIconSet) : null
+  const fill = appearance.fill === 'default' ? theme.surface2 : railFillColor(theme, appearance.fill)
+  const raised = appearance.fill === 'default' ? theme.surface3 : mixHexColor(theme.surface3, fill, 0.4) ?? theme.surface3
   const segments = overviewSegments(overview.snapshot, gitState?.cwd === cwd ? gitState.summary : null, width, now, overview.commands?.ids, layout,
     id => tuiIcon(overview.terminalIconSet, (ICON_IDS[id] ?? id) as Parameters<typeof tuiIcon>[1], omniGlyph(id)), nav,
     { ...live, stop: overview.stop && overview.snapshot.running ? stopArm.armed ? 'armed' : 'ready' : undefined })
@@ -72,48 +68,32 @@ export function OmniBar({ services, theme, width: rowWidth, center }: TuiPluginW
   const cellsOf = segments.map(segment => flexible(segment) ? 0 : Math.min(width, segment.text.length + 2))
   const flexibleAt = segments.flatMap((segment, index) => flexible(segment) ? [index] : [])
   flexibleAt.forEach((index, order) => { cellsOf[index] = Math.floor(contextWidth / flexibleCount) + (order === 0 ? contextWidth % flexibleCount : 0) })
-  // The middle goes after the first context segment, which is sized to put it dead centre when there is room.
-  const firstFlexible = flexibleAt[0]
-  let gapBefore = segments.length
-  if (firstFlexible !== undefined) {
-    gapBefore = firstFlexible + 1
-    const leading = cellsOf.slice(0, firstFlexible).reduce((sum, cells) => sum + cells, 0)
-    const wanted = Math.floor((rowWidth - gap) / 2) - leading
-    const others = contextWidth - wanted
-    if (gap && flexibleCount > 1 && wanted >= MIN_CONTEXT_CELLS && others >= MIN_CONTEXT_CELLS * (flexibleCount - 1)) {
-      cellsOf[firstFlexible] = wanted
-      flexibleAt.slice(1).forEach((index, order) => { cellsOf[index] = Math.floor(others / (flexibleCount - 1)) + (order === 0 ? others % (flexibleCount - 1) : 0) })
-    }
-  } else {
-    let used = 0
-    gapBefore = cellsOf.findIndex(cells => (used += cells) > width / 2)
-    if (gapBefore < 0) gapBefore = segments.length
-  }
-  const backgrounds = segments.map((segment, index) =>
-    (hovered === segment.action && !segment.disabled) || (powerline && index % 2 === 0) ? theme.surface3 : segment.action === 'search' ? theme.bg : theme.surface2)
+  const backgrounds = segments.map((segment, index) => {
+    if (!appearance.separators) return fill
+    if ((hovered === segment.action && !segment.disabled) || (caps && index % 2 === 0)) return raised
+    return segment.action === 'search' && appearance.fill === 'default' ? theme.bg : fill
+  })
   // A right click anywhere on the bar (segments let it bubble) opens its customization.
   const customize = () => { if (overview.commands?.ids.includes('omni-bar-settings')) overview.commands.run('omni-bar-settings') }
-  return <box id="omni-bar" width={rowWidth} height={1} flexShrink={0} flexDirection="row" backgroundColor={theme.surface2} overflow="hidden"
+  const border = appearance.border === true && height >= 2
+  return <box id="omni-bar" width={width} height={border ? 2 : 1} flexShrink={0} flexDirection="row" backgroundColor={fill} overflow="hidden"
+    border={border ? ['bottom'] : []} borderColor={theme.border}
     onMouseDown={event => { if (event.button === 2) { event.stopPropagation(); customize() } }}>
-    {withCenter(segments.map((segment, index) => {
+    {segments.map((segment, index) => {
       const cells = cellsOf[index]!
+      const nextFill = backgrounds[index + 1] ?? fill
       return <box key={segment.action} id={`omni-bar:${segment.action}`} width={cells} height={1} flexShrink={0}
         backgroundColor={backgrounds[index]}
         onMouseOver={() => setHovered(segment.action)} onMouseOut={() => setHovered(current => current === segment.action ? null : current)}
         onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); if (segment.disabled) return; if (segment.action === 'stop') stopArm.press(() => runOmniAction(overview, 'stop')); else runOmniAction(overview, segment.action) } }}>
         <text fg={segment.tone === 'bad' ? theme.red : segment.tone === 'warn' ? theme.amber : segment.tone === 'good' ? theme.green : segment.disabled ? theme.dim : segment.action === 'search' && hovered !== 'search' ? theme.muted : segment.action === 'attention' && overview.snapshot.attentionCount ? theme.amber : segment.action === 'commands' || hovered === segment.action ? theme.cyan : theme.text} wrapMode="none" selectable={false}>
-          {cells > 1 && powerline && backgrounds[index] !== (backgrounds[index + 1] ?? theme.surface2)
-            ? <>{fitText(` ${segment.text}`, cells - 1)}<span fg={backgrounds[index]} bg={backgrounds[index + 1] ?? theme.surface2}>{caps?.right ?? ' '}</span></>
+          {cells > 1 && caps && backgrounds[index] !== nextFill
+            ? <>{fitText(` ${segment.text}`, cells - 1)}<span fg={backgrounds[index]} bg={nextFill}>{caps.right}</span></>
             : fitText(` ${segment.text} `, cells)}
         </text>
       </box>
-    }), gapBefore, center ? <box key="center" width={gap} height={1} flexShrink={0} flexDirection="row" overflow="hidden">{center.node}</box> : null)}
+    })}
   </box>
-}
-
-/** Always present once offered, even at no width, so the widgets inside it keep running. */
-function withCenter(segments: ReactNode[], at: number, center: ReactNode): ReactNode[] {
-  return center ? [...segments.slice(0, at), center, ...segments.slice(at)] : segments
 }
 
 export function OmniActions({ services, theme, width, height, registerKeys, close }: TuiPluginViewProps) {
@@ -361,7 +341,14 @@ export function OmniPin({ services, theme, width, height, registerKeys, close }:
 export function OmniSettings({ services, theme, width, height, registerKeys, close }: TuiPluginViewProps) {
   const overview = services['shell-overview']
   const spaceId = overview?.snapshot.spaces?.id
-  const stored = useOmniLayout(omniLayoutStore, spaceId)
+  const { items: stored, appearance } = useOmniLayoutProfile(omniLayoutStore, spaceId)
+  const fillIndex = OMNI_BACKGROUND_FILLS.findIndex(option => option.value === appearance.fill)
+  const cycleFill = (step: number) => {
+    const next = OMNI_BACKGROUND_FILLS[(fillIndex + step + OMNI_BACKGROUND_FILLS.length) % OMNI_BACKGROUND_FILLS.length]!
+    omniLayoutStore.setAppearance({ fill: next.value }, spaceId)
+  }
+  const toggleSeparators = () => omniLayoutStore.setAppearance({ separators: !appearance.separators }, spaceId)
+  const toggleBorder = () => omniLayoutStore.setAppearance({ border: !appearance.border }, spaceId)
   const own = spaceId ? omniLayoutStore.hasOwn(spaceId) : false
   const offered = overview?.barItems ?? []
   const layout = visibleLayout(stored, offered)
@@ -388,6 +375,9 @@ export function OmniSettings({ services, theme, width, height, registerKeys, clo
       }
       if (key.name === 'return' || key.sequence === ' ') { save(toggleLayoutItem(layout, selected)); return true }
       if (key.sequence === 'r') { omniLayoutStore.reset(spaceId); return true }
+      if (key.sequence === 'f' || key.sequence === 'F') cycleFill(key.sequence === 'F' ? -1 : 1)
+      if (key.sequence === 'd') toggleSeparators()
+      if (key.sequence === 'b') toggleBorder()
       if (key.sequence === 's') toggleOwn()
       if (key.sequence === 'p') pin()
       if (key.sequence === 'x') unpin(selected)
@@ -396,12 +386,27 @@ export function OmniSettings({ services, theme, width, height, registerKeys, clo
     return () => registerKeys(null)
   })
   const popWidth = Math.max(1, Math.min(width - 2, 60))
-  const footerRows = spaceId ? 5 : 4
-  const popHeight = Math.min(height, layout.length + footerRows)
-  const visibleRows = Math.max(0, popHeight - footerRows)
+  const fixedRows = spaceId ? 8 : 7
+  const popHeight = Math.min(height, layout.length + fixedRows)
+  const visibleRows = Math.max(0, popHeight - fixedRows)
   const start = Math.max(0, Math.min(selected - visibleRows + 1, layout.length - visibleRows))
   return <box id="omni-bar-settings" position="absolute" top={Math.max(0, Math.floor((height - popHeight) / 2))} left={Math.max(0, Math.floor((width - popWidth) / 2))}
     width={popWidth} height={popHeight} zIndex={MODAL_CONTENT_Z_INDEX} border borderStyle="single" borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" overflow="hidden" title=" Customize omni bar ">
+    <box id="omni-bar-settings:fill" height={1} flexShrink={0} onMouseDown={event => {
+      if (event.button === 0 || event.button === 2) { event.stopPropagation(); cycleFill(event.button === 2 ? -1 : 1) }
+    }}>
+      <text fg={theme.cyan} wrapMode="none" selectable={false}>{fitText(` f/F  Background fill  ‹ ${OMNI_BACKGROUND_FILLS[fillIndex]?.label} ›`, popWidth - 2)}</text>
+    </box>
+    <box id="omni-bar-settings:separators" height={1} flexShrink={0} onMouseDown={event => {
+      if (event.button === 0) { event.stopPropagation(); toggleSeparators() }
+    }}>
+      <text fg={theme.cyan} wrapMode="none" selectable={false}>{fitText(` [${appearance.separators ? 'x' : ' '}] d  Icon set separators`, popWidth - 2)}</text>
+    </box>
+    <box id="omni-bar-settings:border" height={1} flexShrink={0} onMouseDown={event => {
+      if (event.button === 0) { event.stopPropagation(); toggleBorder() }
+    }}>
+      <text fg={theme.cyan} wrapMode="none" selectable={false}>{fitText(` [${appearance.border ? 'x' : ' '}] b  Bottom border`, popWidth - 2)}</text>
+    </box>
     {layout.slice(start, start + visibleRows).map((item, offset) => {
       const index = start + offset
       return <box key={item.id} height={1} flexShrink={0} backgroundColor={selected === index ? theme.surface2 : theme.surface}

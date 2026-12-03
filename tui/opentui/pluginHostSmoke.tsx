@@ -211,29 +211,35 @@ await waitFor('the transcript on alpha', () => screen().includes('PLUG-ALPHA-BOD
 // Focused full-shell route for the activity/notification plugins.
 if (process.argv.includes('--activity-island')) {
   const { tuiNotifications } = await import('../../lib/plugins/notifications')
-  const { applyPluginSettings, DEFAULT_PLUGIN_SETTINGS, withPluginEnabled } = await import('../../lib/plugins/enablement')
+  const { applyPluginSettings, DEFAULT_PLUGIN_SETTINGS, readPluginSettings, withPluginEnabled } = await import('../../lib/plugins/enablement')
   const { tuiActivityFeed } = await import('../../lib/plugins/activityFeed')
   const { tuiPluginWidgets } = await import('./shell/widgetPlugins')
   await waitFor('island widget activation', () => tuiActivityFeed.isPresented())
   await act(async () => { for (const item of tuiNotifications.getSnapshot()) tuiNotifications.service.dismiss(item.id) })
   await act(async () => { tuiNotifications.service.show('info', 'FULL SHELL NOTICE', { durationMs: 0 }) })
-  await waitFor('both presentations in the full app', () => (screen().match(/FULL SHELL NOTICE/g) || []).length === 2)
+  await waitFor('both presentations in the full app', () => screen().includes('FULL SHELL NOTICE') && screen().split('\n')[0]!.includes('1 update'))
   const capsule = setup.renderer.root.findDescendantById('activity-island-compact')!
+  const capsuleX = capsule.x
   check(capsule.y === 0, `the island must be at terminal row zero, got ${capsule.y}`)
   check(capsule.width < 56 && Math.abs(capsule.x - (230 - capsule.width) / 2) <= 1, 'compact island must size to its text and center on the screen')
-  await key('?')
-  await act(async () => { await setup.mockInput.typeText('Toggle activity island') })
-  await key('return')
-  await waitFor('island opened by the real palette', () => screen().includes('Activity') && screen().includes('d dismiss'))
+  const omni = setup.renderer.root.findDescendantById('omni-bar')!
+  check(omni.getChildren().some(segment => segment.x <= 115 && segment.x + segment.width > 115), 'the Omni Bar should render under the notch')
+  await act(async () => { await setup.mockMouse.click(Math.floor(capsule.x + capsule.width / 2), capsule.y) })
+  await waitFor('island opens when clicked over the Omni Bar', () => Boolean(setup.renderer.root.findDescendantById('activity-island-expanded')))
   await key('escape')
-  await waitFor('Escape closes the real overlay', () => !screen().includes('d dismiss'))
+  await waitFor('Escape closes the real overlay', () => !setup.renderer.root.findDescendantById('activity-island-expanded'))
   await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'toasts', false)) })
-  await waitFor('island alone', () => (screen().match(/FULL SHELL NOTICE/g) || []).length === 1 && !tuiPluginWidgets.isLoaded('toasts'))
+  await waitFor('island alone', () => !screen().includes('FULL SHELL NOTICE') && screen().split('\n')[0]!.includes('1 update') && !tuiPluginWidgets.isLoaded('toasts'))
+  await act(async () => { applyPluginSettings(withPluginEnabled(readPluginSettings(), 'omni-bar', false)) })
+  await waitFor('island still overlays the top center with the bar off', () => {
+    const floating = setup.renderer.root.findDescendantById('activity-island-compact')
+    return !setup.renderer.root.findDescendantById('omni-bar') && floating?.x === capsuleX && floating.y === 0
+  })
   await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'dynamic-island', false)) })
   await waitFor('toasts alone', () => (screen().match(/FULL SHELL NOTICE/g) || []).length === 1 && !tuiActivityFeed.isPresented())
   await act(async () => { applyPluginSettings(DEFAULT_PLUGIN_SETTINGS) })
-  await waitFor('both restored', () => (screen().match(/FULL SHELL NOTICE/g) || []).length === 2)
-  console.log('Full TUI shell activity: PASS (independent island/toast enablement, shared notification fan-out, real palette opening and Escape routing)')
+  await waitFor('both restored', () => screen().includes('FULL SHELL NOTICE') && screen().split('\n')[0]!.includes('1 update'))
+  console.log('Full TUI shell activity: PASS (centered overlay with or without Omni Bar, mouse hit routing, Escape, independent island/toast enablement)')
   await act(async () => { setup.renderer.destroy() })
   process.exit(0)
 }

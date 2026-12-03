@@ -113,6 +113,8 @@ type PluginCommandCommon = {
   readonly webReader?: string
   readonly webReaderAction?: 'open' | 'toggle'
   readonly webViewMenuLabel?: string
+  /** Expose an application settings overlay from View Studio's Plugins section. */
+  readonly viewStudio?: { readonly label: string; readonly description: string }
   /** Also offered in a session's context menu when the session has a working directory (a repository-scoped command about that session's folder). Session-scoped commands are always offered there. */
   readonly sessionMenu?: boolean
   /** A composer action button which dispatches this command through the host. */
@@ -190,10 +192,9 @@ export type PluginManifest = {
    * corner badge). Unlike a surface it is not opened by a command: the shell's
    * slot host loads it at boot, so a widget module must stay small.
    */
-  /** `hostsCenter`: a top-bar widget that leaves room in its row for the top-center widgets. */
   /** Segments offered to a host status bar. */
   readonly barItems?: readonly PluginBarItemSpec[]
-  readonly widgets?: readonly { readonly id: string; readonly slot: PluginWidgetSlot; readonly order?: number; readonly hostsCenter?: boolean }[]
+  readonly widgets?: readonly { readonly id: string; readonly slot: PluginWidgetSlot; readonly order?: number }[]
   /**
    * Terminal transcript views this plugin offers: a built-in `base` plus the
    * fields to change (tui/viewSpec.ts). Shown read-only beside the user's own.
