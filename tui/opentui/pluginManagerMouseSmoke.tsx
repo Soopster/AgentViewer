@@ -17,7 +17,10 @@ const sorted = groupPluginEntries(filterPluginManagerEntries([...PLUGIN_MANIFEST
 const { isPluginEnabled, readPluginSettings } = await import('../../lib/plugins/enablement')
 for (const width of [52, 90]) {
   let key!: (key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void
-  const setup = await testRender(<PluginManagerPopover theme={DARK_THEME} width={width} height={22} onClose={() => {}} onNotice={() => {}} onKeyHandlerReady={handler => { key = handler }} />, { width, height: 22 })
+  const opened: string[] = []
+  const setup = await testRender(<PluginManagerPopover theme={DARK_THEME} width={width} height={22}
+    context={{ hasSession: true, hasRepository: true, provider: 'claude' }} onOpenCommand={id => { opened.push(id) }}
+    onClose={() => {}} onNotice={() => {}} onKeyHandlerReady={handler => { key = handler }} />, { width, height: 22 })
   const list = () => setup.renderer.root.findDescendantById('plugin-manager-scroll') as ScrollBoxRenderable
   const settle = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); await setup.flush() }) }
   try {
@@ -49,6 +52,15 @@ for (const width of [52, 90]) {
     assert.equal(setup.renderer.root.findDescendantById(`plugin-row:${sorted[0].id}`), undefined, 'search removes unrelated rows')
     await press('return')
     const analyticsOn = isPluginEnabled('analytics')
+    if (!analyticsOn) await press('space', ' ')
+    await press('return')
+    assert.deepEqual(opened, ['analytics'], 'Enter opens the filtered plugin')
+    const launch = setup.renderer.root.findDescendantById('plugin-open:analytics')!
+    await act(async () => { await setup.mockMouse.click(launch.x + 1, launch.y) })
+    await settle()
+    assert.deepEqual(opened, ['analytics', 'analytics'], 'clicking Open dispatches the same command')
+    assert.equal(isPluginEnabled('analytics'), true, 'clicking Open does not toggle the plugin')
+    if (!analyticsOn) await press('space', ' ')
     await press('space', ' ')
     assert.equal(isPluginEnabled('analytics'), !analyticsOn, 'keyboard toggles the filtered plugin, not its old row index')
     await press('2')
@@ -68,6 +80,8 @@ for (const width of [52, 90]) {
     assert.ok(setup.captureCharFrame().includes('No matching plugins.'), 'empty result is explicit')
     await press('return')
     const before = readPluginSettings()
+    await press('return')
+    assert.deepEqual(opened, ['analytics', 'analytics'], 'an empty result cannot open a stale selection')
     await press('space', ' ')
     assert.deepEqual(readPluginSettings(), before, 'empty result cannot toggle a stale selection')
     await press('u', 'u', true)

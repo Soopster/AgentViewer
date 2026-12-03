@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { filterPluginManagerEntries, matchesPluginSearch } from '../lib/plugins/managerSearch'
+import { filterPluginManagerEntries, matchesPluginSearch, pluginManagerOpenCommand } from '../lib/plugins/managerSearch'
 import { PLUGIN_MANIFESTS } from '../lib/plugins/catalog'
 import { PROVIDER_PLUGINS } from '../lib/plugins/providerPlugins'
 import { PLUGIN_API_VERSION } from '../lib/plugins/types'
@@ -23,4 +23,13 @@ assert.equal(filterPluginManagerEntries(entries, '', 'enabled', disabled).length
 assert.equal(filterPluginManagerEntries(entries, '', 'disabled', disabled).length, disabled.size)
 assert.equal(filterPluginManagerEntries(entries, '', 'all', disabled).length, entries.length)
 assert.equal(entries.length, PLUGIN_MANIFESTS.length + PROVIDER_PLUGINS.length + 1, 'filtering leaves the catalog intact')
+const noTarget = { hasSession: false, hasRepository: false, provider: undefined }
+const manifest = (id: string) => PLUGIN_MANIFESTS.find(entry => entry.id === id)!
+assert.equal(pluginManagerOpenCommand(manifest('omni-bar'), 'web', noTarget)?.id, 'omni-bar-settings')
+assert.equal(pluginManagerOpenCommand(manifest('analytics'), 'tui', noTarget), undefined)
+assert.equal(pluginManagerOpenCommand(manifest('analytics'), 'tui', { ...noTarget, hasSession: true })?.id, 'analytics')
+assert.equal(pluginManagerOpenCommand(manifest('git'), 'web', noTarget), undefined)
+assert.equal(pluginManagerOpenCommand(manifest('git'), 'web', { ...noTarget, hasRepository: true })?.id, 'git')
+assert.equal(pluginManagerOpenCommand(PROVIDER_PLUGINS[0]!, 'tui', noTarget), undefined)
+assert.equal(pluginManagerOpenCommand(local, 'web', noTarget), undefined, 'opening a plugin never runs a headless action')
 console.log('Plugin manager search: PASS (case-insensitive terms, names, descriptions, commands, providers, local mods, refused diagnostics and immutable catalogs)')

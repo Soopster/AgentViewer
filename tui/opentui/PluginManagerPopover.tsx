@@ -10,7 +10,7 @@ import { useModDiagnostics } from '../../lib/plugins/useModDiagnostics'
 import { useEffect, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import { allPluginManifests } from '../../lib/plugins/catalog'
-import { filterPluginManagerEntries, matchesPluginSearch, PLUGIN_ENABLEMENT_FILTERS, type PluginEnablementFilter } from '../../lib/plugins/managerSearch'
+import { filterPluginManagerEntries, matchesPluginSearch, PLUGIN_ENABLEMENT_FILTERS, pluginManagerOpenCommand, type PluginEnablementFilter, type PluginManagerContext } from '../../lib/plugins/managerSearch'
 import { isLocalManifest } from '../../lib/plugins/localManifest'
 import { groupPluginEntries } from '../../lib/plugins/managerCategories'
 import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
@@ -28,6 +28,8 @@ export type PluginManagerPopoverProps = {
   theme: TuiThemePalette
   width: number
   height: number
+  context: PluginManagerContext
+  onOpenCommand: (id: string) => void
   onClose: () => void
   onKeyHandlerReady: (handler: (key: Key) => void) => void
   onNotice: (tone: 'info' | 'error', text: string) => void
@@ -46,7 +48,7 @@ function pluginSummary(manifest: PluginManifest | ProviderPlugin): string {
   return `${renderers}${commands ? ` · ${commands}` : ''}`
 }
 
-export function PluginManagerPopover({ theme, width, height, onClose, onKeyHandlerReady, onNotice }: PluginManagerPopoverProps) {
+export function PluginManagerPopover({ theme, width, height, context, onOpenCommand, onClose, onKeyHandlerReady, onNotice }: PluginManagerPopoverProps) {
   const title = useTuiPopupTitle('Plugins', 'popup')
   const diagnostics = useModDiagnostics()
   const manifests: readonly (PluginManifest | ProviderPlugin)[] = [...allPluginManifests(), ...PROVIDER_PLUGINS]
@@ -62,7 +64,12 @@ export function PluginManagerPopover({ theme, width, height, onClose, onKeyHandl
     .sort((a, b) => (a.id ?? a.dir).localeCompare(b.id ?? b.dir))
   const [cursor, setCursor] = useState(0)
   const selectedIndex = Math.min(cursor, Math.max(0, matches.length - 1))
-  const selectedId = matches[selectedIndex]?.id
+  const selected = matches[selectedIndex]
+  const selectedId = selected?.id
+  const openCommand = (manifest: PluginManifest | ProviderPlugin) =>
+    disabled.has(manifest.id) ? undefined : pluginManagerOpenCommand(manifest, 'tui', context)
+  const selectedCommand = selected && openCommand(selected)
+  const open = (commandId: string) => { onClose(); onOpenCommand(commandId) }
   const scroll = useRef<ScrollBoxRenderable>(null)
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -107,14 +114,16 @@ export function PluginManagerPopover({ theme, width, height, onClose, onKeyHandl
       else if (key.name === 'pageup') setCursor(Math.max(0, selectedIndex - Math.max(1, Math.floor((height - 9) / 3))))
       else if (key.name === 'home') setCursor(0)
       else if (key.name === 'end') setCursor(Math.max(0, matches.length - 1))
-      else if (key.name === 'space' || key.sequence === ' ' || key.name === 'return') { const manifest = matches[selectedIndex]; if (manifest) toggle(manifest) }
+      else if (key.name === 'return' && selectedCommand) open(selectedCommand.id)
+      else if ((key.name === 'space' || key.sequence === ' ') && selected) toggle(selected)
     })
   })
 
   const panelWidth = Math.min(Math.max(width - 6, 40), 76)
   // Allow descriptions and command summaries to wrap inside the scroll area.
   const panelHeight = Math.min(height - 2, (manifests.length + local.refused.length) * 3 + groups.length + 8)
-  const footer = searching ? 'Type to filter · enter browse · ctrl+u clear · esc done' : '/ search · ↑↓ move · space toggle · ctrl+u clear · esc close'
+  const footer = searching ? 'Type to filter · enter browse · ctrl+u clear · esc done'
+    : `/ search · ↑↓ move · ${selectedCommand ? 'enter open · ' : ''}space toggle · ctrl+u clear · esc close`
   const footerRows = Math.ceil(footer.length / Math.max(1, panelWidth - 4))
   return (
     <box
@@ -151,14 +160,21 @@ export function PluginManagerPopover({ theme, width, height, onClose, onKeyHandl
         {group.entries.map((manifest) => {
         const index = matches.indexOf(manifest)
         const on = !disabled.has(manifest.id)
-        const selected = index === selectedIndex
+        const active = index === selectedIndex
+        const command = openCommand(manifest)
         return (
-          <box key={manifest.id} id={`plugin-row:${manifest.id}`} flexDirection="column" flexShrink={0} backgroundColor={selected ? theme.surface2 : undefined} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); setCursor(index); toggle(manifest) } }}>
-            <text width="100%" wrapMode="word" selectable={false}>
-              <span fg={on ? theme.green : theme.dim}>{on ? '●' : '○'} </span>
-              <span fg={theme.text}>{manifest.title}</span>
-              <span fg={on ? theme.green : theme.muted}>{on ? '  on' : '  off'}</span>
-            </text>
+          <box key={manifest.id} id={`plugin-row:${manifest.id}`} flexDirection="column" flexShrink={0} backgroundColor={active ? theme.surface2 : undefined} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); setCursor(index); toggle(manifest) } }}>
+            <box flexDirection="row">
+              <text flexGrow={1} flexShrink={1} minWidth={0} wrapMode="word" selectable={false}>
+                <span fg={on ? theme.green : theme.dim}>{on ? '●' : '○'} </span>
+                <span fg={theme.text}>{manifest.title}</span>
+                <span fg={on ? theme.green : theme.muted}>{on ? '  on' : '  off'}</span>
+              </text>
+              {command ? <box id={`plugin-open:${manifest.id}`} height={1} flexShrink={0} paddingX={1}
+                onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); open(command.id) } }}>
+                <text fg={theme.cyan} wrapMode="none" selectable={false}>↵ Open</text>
+              </box> : null}
+            </box>
             <text fg={theme.muted} width="100%" wrapMode="word" selectable={false}>{`  ${manifest.description}`}</text>
             {diagnostics.filter(entry => entry.pluginId === manifest.id).slice(-3).map(entry => <text key={`${entry.contribution}:${entry.message}`} fg={theme.red} wrapMode="word">{`${entry.contribution}: ${entry.message}`}</text>)}
             <text fg={theme.dim} width="100%" wrapMode="word" selectable={false}>{`  ${pluginSummary(manifest)}`}</text>

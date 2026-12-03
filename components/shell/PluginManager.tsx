@@ -7,11 +7,12 @@ import { useModDiagnostics } from '../../lib/plugins/useModDiagnostics'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Puzzle, Search, X } from 'lucide-react'
 import { groupPluginEntries } from '@/lib/plugins/managerCategories'
-import { filterPluginManagerEntries, matchesPluginSearch, PLUGIN_ENABLEMENT_FILTERS, type PluginEnablementFilter } from '@/lib/plugins/managerSearch'
+import { filterPluginManagerEntries, matchesPluginSearch, PLUGIN_ENABLEMENT_FILTERS, pluginManagerOpenCommand, type PluginEnablementFilter, type PluginManagerContext } from '@/lib/plugins/managerSearch'
 import { allPluginManifests, localPluginsVersion, subscribeLocalPlugins } from '@/lib/plugins/catalog'
 import { isLocalManifest } from '@/lib/plugins/localManifest'
 import { webLocalPluginReport } from './localPlugins'
 import { applyPluginSettings, decodePluginSettings } from '@/lib/plugins/enablement'
+import { dispatchPluginCommand } from '@/lib/plugins/commandBus'
 import { useDisabledPlugins } from '@/lib/plugins/useDisabledPlugins'
 import { PROVIDER_PLUGINS, type ProviderPlugin } from '@/lib/plugins/providerPlugins'
 import type { PluginManifest } from '@/lib/plugins/types'
@@ -19,7 +20,7 @@ import { readJsonResponse } from '@/lib/httpResponse'
 
 const RENDERER_LABELS = { tui: 'TUI', web: 'Web' } as const
 
-export default function PluginManager({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function PluginManager({ open, onClose, context }: { open: boolean; onClose: () => void; context: PluginManagerContext }) {
   const diagnostics = useModDiagnostics()
   const disabled = useDisabledPlugins()
   useSyncExternalStore(subscribeLocalPlugins, localPluginsVersion, localPluginsVersion)
@@ -62,7 +63,7 @@ export default function PluginManager({ open, onClose }: { open: boolean; onClos
       })
       applyPluginSettings(decodePluginSettings(await readJsonResponse<unknown>(response)))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause))
+      setError(`Could not save: ${cause instanceof Error ? cause.message : String(cause)}`)
     } finally {
       setSaving(null)
     }
@@ -82,7 +83,6 @@ export default function PluginManager({ open, onClose }: { open: boolean; onClos
           <Puzzle size={18} style={{ color: 'var(--violet)' }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 600, color: 'var(--text)' }}>Plugins</div>
-            <div style={{ fontSize: 12, color: 'var(--text-2)' }}>Turn features on or off here and in the terminal app.</div>
           </div>
           <button type="button" aria-label="Close" onClick={onClose} style={{ color: 'var(--text-2)', background: 'none', border: 0, cursor: 'pointer' }}><X size={16} /></button>
         </div>
@@ -107,6 +107,7 @@ export default function PluginManager({ open, onClose }: { open: boolean; onClos
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {group.entries.map((manifest: PluginManifest | ProviderPlugin) => {
             const enabled = !disabled.has(manifest.id)
+            const command = enabled ? pluginManagerOpenCommand(manifest, 'web', context) : undefined
             const switchId = `plugin-switch-${manifest.id}`
             return (
               <li key={manifest.id} data-plugin-row={manifest.id} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 8px', borderRadius: 8 }}>
@@ -122,6 +123,15 @@ export default function PluginManager({ open, onClose }: { open: boolean; onClos
                       : 'Provider'}
                   </div>
                 </div>
+                {command ? <button type="button" aria-label={`Open ${manifest.title}`} title={command.label}
+                  disabled={saving === manifest.id}
+                  onClick={() => {
+                    if (dispatchPluginCommand(command.id)) onClose()
+                    else setError(`Could not open ${manifest.title} from this workspace.`)
+                  }}
+                  style={{ flexShrink: 0, padding: '2px 6px', fontSize: 12, color: 'var(--text-2)', background: 'transparent', border: '1px solid var(--border)', borderRadius: 5, cursor: 'pointer' }}>
+                  Open
+                </button> : null}
                 <button
                   id={switchId}
                   type="button"
@@ -146,7 +156,7 @@ export default function PluginManager({ open, onClose }: { open: boolean; onClos
           ))}
           {localReport?.dir ? <li style={{ padding: '8px', fontSize: 11, color: 'var(--text-3, var(--text-2))' }}>Local mods: {localReport.dir}</li> : null}
         </ul>
-        {error ? <div role="alert" style={{ padding: '8px 16px 12px', fontSize: 12, color: 'var(--red, #e5484d)' }}>Could not save: {error}</div> : null}
+        {error ? <div role="alert" style={{ padding: '8px 16px 12px', fontSize: 12, color: 'var(--red, #e5484d)' }}>{error}</div> : null}
       </div>
     </div>
   )

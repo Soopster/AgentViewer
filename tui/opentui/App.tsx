@@ -8217,6 +8217,8 @@ function OpenTuiWorkspace() {
           theme={theme}
           width={width}
           height={height}
+          context={{ hasSession: Boolean(selectedSession), hasRepository: Boolean(gitRepoCwd), provider: selectedSession?.provider ?? (provider === 'all' ? undefined : provider) }}
+          onOpenCommand={runPluginCommandId}
           onClose={() => setPluginManagerOpen(false)}
           onKeyHandlerReady={(handler) => { pluginManagerKeyHandlerRef.current = handler }}
           onNotice={showNotice}

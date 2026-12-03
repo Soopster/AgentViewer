@@ -634,7 +634,8 @@ export default function Home() {
             onClose={() => setRepositoryOverlay(null)}
           />
         ) : null}
-        {pluginManagerOpen ? <PluginManager open onClose={() => setPluginManagerOpen(false)} /> : null}
+        {pluginManagerOpen ? <PluginManager open onClose={() => setPluginManagerOpen(false)}
+          context={{ hasSession: Boolean(liveSession && !selectedProject && !dashboardSelected), hasRepository: Boolean(activeProjectDir), provider: selectedSession?.provider ?? (provider === 'all' ? undefined : provider) }} /> : null}
         <PluginWidgetHost slot="top-center" />
         <PluginWidgetHost slot="viewport" />
         {!isMessageViewMaximized ? <PluginWidgetHost slot="corner" /> : null}

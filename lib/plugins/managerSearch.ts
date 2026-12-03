@@ -1,4 +1,5 @@
-import type { PluginManifest } from './types'
+import type { AgentProvider } from '../types'
+import type { PluginManifest, PluginRenderer } from './types'
 import type { ProviderPlugin } from './providerPlugins'
 import { isLocalManifest } from './localManifest'
 import { pluginCategory } from './managerCategories'
@@ -10,6 +11,29 @@ export const PLUGIN_ENABLEMENT_FILTERS = [
 ] as const
 export type PluginEnablementFilter = typeof PLUGIN_ENABLEMENT_FILTERS[number]['id']
 const NO_DISABLED: ReadonlySet<string> = new Set()
+
+export type PluginManagerContext = {
+  readonly hasSession: boolean
+  readonly hasRepository: boolean
+  readonly provider: AgentProvider | undefined
+}
+
+/** Choose the plugin's settings or main surface before its auxiliary views. */
+export function pluginManagerOpenCommand(entry: PluginManifest | ProviderPlugin, renderer: PluginRenderer, context: PluginManagerContext) {
+  if (!('renderers' in entry) || !entry.renderers.includes(renderer)) return undefined
+  const commands = entry.commands.filter(command => {
+    if (!command.opens || !command.renderers.includes(renderer)) return false
+    const surface = entry.surfaces.find(candidate => candidate.id === command.opens)
+    if (!surface) return false
+    const needsSession = command.requires === 'session' || command.scope === 'session' || surface.pin === 'session'
+    const needsRepository = command.requires === 'repository' || command.scope === 'repository' || surface.pin === 'cwd' || surface.pin === 'path'
+    return (!needsSession || context.hasSession) && (!needsRepository || context.hasRepository)
+      && (!command.providers || (context.provider !== undefined && command.providers.includes(context.provider)))
+  })
+  return commands.find(command => command.viewStudio)
+    ?? commands.find(command => command.id === entry.id || command.opens === entry.id)
+    ?? commands[0]
+}
 
 export function matchesPluginSearch(query: string, fields: readonly (string | undefined | null)[]): boolean {
   const tokens = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
