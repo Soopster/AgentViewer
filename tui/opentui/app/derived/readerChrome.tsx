@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { ViewWorkingAnimation } from '../../../viewSpec'
 import type { TuiThemePalette } from '../../../theme'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -314,6 +315,7 @@ export type ReaderFooterChromeContext = {
   composerSendStartedAt: number | null
   composerWaitingStatusSeed: string
   composerWaitingSuffix: string | null
+  workingAnimation?: ViewWorkingAnimation
   composerWaitingOnUser: 'Waiting for your answer' | 'Waiting for your approval' | null
   visibleAwaitingPersistedTurn: boolean
   followTail: boolean
@@ -328,7 +330,7 @@ export function runReaderFooterChrome(ctx: ReaderFooterChromeContext) {
   const {
     chatTurnStatusRows, idleTickerShown, embeddedComposerChrome, densityState, theme,
     visibleComposerSending, composerSendStartedAt, composerWaitingStatusSeed,
-    composerWaitingSuffix, composerWaitingOnUser, visibleAwaitingPersistedTurn, followTail,
+    composerWaitingSuffix, workingAnimation, composerWaitingOnUser, visibleAwaitingPersistedTurn, followTail,
     visibleTranscriptCards, turnRunningForComposer, embeddedComposer, idleTickerOff,
     selectedSessionKey,
   } = ctx
@@ -353,6 +355,7 @@ return {
               suffix={composerWaitingSuffix}
               theme={theme}
               width={Math.max(chromeWidth - densityState.bodyIndent - 6, 16)}
+              animation={workingAnimation}
               message={composerWaitingOnUser}
             />
           ) : (

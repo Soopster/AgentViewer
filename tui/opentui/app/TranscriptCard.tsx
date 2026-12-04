@@ -25,6 +25,7 @@ import { type CardDisplayData, type DensityState } from './types'
 import { EMPTY_EXPANDED_KEYS, NOOP_SELECT_AGENT_TOOL } from './timing'
 import { clamp } from './util'
 import { type InlineTextSegment, renderInlineTextSegments, renderInlineMarkdownSpans, hasInlineSpans, renderInlineMarkdownClipped } from './inlineText'
+import { useVisibleElapsed } from './chrome'
 import { formatCopilotTimestamp } from './format'
 import { streamStatusColor, transcriptColor, streamToolGroupMarker, diffRowColor, formatDiffLineNumber, diffRowIndicator, terminalSelectionColors, turnSummaryMouseProps, streamLandmarkText, streamLineMarker, mixHexColor, continuousUserBackground, streamUserBackground, streamContinuationMarker, transcriptBackground, diffRowBackground, diffGutterBar, diffHoverBackground, SplitDiffSide } from './transcriptStyle'
 import { extractDiffText } from './diffCache'
@@ -32,11 +33,27 @@ import { cardDiffText, diffMetaFilePath, filePathFromDiffText, shouldCenterTrans
 import { formatDurationMs } from '../../format'
 import { subagentMouseProps } from './subagentMouse'
 import { streamDiffPreviewData, StreamDiffPreview } from './StreamDiffPreview'
-import { activityLogDiffSummary, isActivityLogCompaction } from './transcriptRows'
+import { activityLogDiffSummary, compactActivitySummary, isActivityLogCompaction } from './transcriptRows'
 import { type TranscriptDiffNoteDraft, type TranscriptDiffNote, type TranscriptDiffSelectionSpan, transcriptDiffStackRowAnchor, transcriptDiffSplitRowAnchor, transcriptDiffSelectionPointForStackRow, transcriptDiffSelectionPointForSplitRow, transcriptDiffCardNamespace, transcriptDiffSelectionKey, transcriptDiffSelectionSpanFromRowRange, transcriptDiffSelectionSpanFromSelection, renderTranscriptDiffNoteDraft, renderTranscriptDiffNoteCard } from './transcriptDiffSelection'
 import { highlightToolOutput, toolOutputContext } from './codeHighlight'
 import { ansiRunSegments } from './ansiSegments'
 import { subscribeToolOutputSyntax, toolOutputSyntaxVersion } from './toolOutputSyntax'
+
+function RunningToolRow({ card, theme, width, active }: {
+  card: TuiTranscriptCard; theme: TuiThemePalette; width: number; active: boolean
+}) {
+  const elapsed = useVisibleElapsed(active ? card.timestampMs ?? null : null)
+  const detail = agentsToolSummaryLine(card).text.replace(/^tool\s+/i, '').replace(/\s+/g, ' ').trim()
+  return (
+    <text fg={theme.muted} wrapMode="none" selectable {...terminalSelectionColors(theme)}>
+      {renderInlineTextSegments([
+        { text: active ? '○ Running' : '○ Awaiting result', fg: theme.amber },
+        ...(elapsed ? [{ text: ` · ${elapsed}`, fg: theme.dim }] : []),
+        { text: ` · ${detail}`, fg: theme.muted },
+      ], width, theme.muted)}
+    </text>
+  )
+}
 
 const noopSubscribe = () => () => {}
 const zeroVersion = () => 0
@@ -77,6 +94,7 @@ export type TranscriptCardProps = {
   streamMode: boolean
   /** How the view draws a stream card: markers, prompt band, thinking, tool rows (tui/viewSpec.ts). */
   viewStyle: ViewCardStyle
+  pendingToolActive?: boolean
   /**
    * The line under a turn's last reply — who answered and how long it took —
    * set only on that card and only in the continuous view. A card cannot know
@@ -234,6 +252,7 @@ export function TranscriptCardInner({
   transcriptWidth,
   streamMode,
   viewStyle,
+  pendingToolActive = false,
   turnFooter,
   agentsMode,
   agentToolCursorKey,
@@ -519,8 +538,10 @@ export function TranscriptCardInner({
         : theme.userBg
       : undefined
     const activityLog = streamMode && viewStyle.toolRows === 'activity-log'
-    const contentWidth = activityLog ? agentWidth : Math.max(agentWidth - 2, 16)
-    const agentBodyWidth = activityLog ? contentWidth : Math.max(contentWidth - 2, 12)
+    const compactCounts = streamMode && viewStyle.toolRows === 'compact-counts'
+    const compactTools = activityLog || compactCounts
+    const contentWidth = compactTools ? agentWidth : Math.max(agentWidth - 2, 16)
+    const agentBodyWidth = compactTools ? contentWidth : Math.max(contentWidth - 2, 12)
     const agentMarkdownBody = renderCardMarkdownBody({
       markdownContent: card.markdownContent,
       markdownFallbackLines,
@@ -569,11 +590,14 @@ export function TranscriptCardInner({
         })
       : []
     const rendersCollapsedStreamTools = streamMode && operationalCard && !isExpanded
-    const activityRows = rendersCollapsedStreamTools && activityLog
+    const compactSummary = rendersCollapsedStreamTools && compactCounts ? compactActivitySummary(toolCards) : null
+    const runningTool = rendersCollapsedStreamTools && compactCounts && toolCards.length === 1 && toolCards[0].pending
+      ? toolCards[0] : null
+    const activityRows = rendersCollapsedStreamTools && (activityLog || compactCounts && operationFailed)
       ? activityLogRows(toolCards, theme)
       : null
     const collapsedStreamToolCards = toolCards
-    const streamActivitySegments = rendersCollapsedStreamTools && !activityRows
+    const streamActivitySegments = rendersCollapsedStreamTools && !activityRows && !compactSummary && !runningTool
       ? streamActivitySummarySegments(collapsedStreamToolCards, theme)
       : null
     const streamDetailToolCards = collapsedStreamToolCards
@@ -605,7 +629,7 @@ export function TranscriptCardInner({
             <box key={`${card.key}:agent-landmark:${landmarkIndex}`} paddingX={1}>
               <text fg={color} width={landmarkWidth} wrapMode="none" selectable {...selectionColors} {...turnSummaryMouseProps(landmark)}>
                 {streamMode
-                  ? streamLandmarkText(landmark, landmarkWidth)
+                  ? streamLandmarkText(landmark, landmarkWidth, viewStyle.plainTurnSummary)
                   : fitText(landmark.text, landmarkWidth)}
               </text>
             </box>
@@ -632,7 +656,7 @@ export function TranscriptCardInner({
           <box
             flexDirection="column"
             width={contentWidth}
-            paddingX={activityLog ? 0 : 1}
+            paddingX={compactTools ? 0 : 1}
             paddingBottom={streamMode ? 0 : densityState.bodyPad}
           >
             {streamAskUserCard ? (
@@ -664,6 +688,12 @@ export function TranscriptCardInner({
                   </text>
                 ))}
               </box>
+            ) : compactSummary ? (
+              <text fg={theme.muted} wrapMode="none" selectable {...selectionColors}>
+                {fitText(`  ${compactSummary}`, agentBodyWidth)}
+              </text>
+            ) : runningTool ? (
+              <RunningToolRow card={runningTool} theme={theme} width={agentBodyWidth} active={pendingToolActive} />
             ) : activityRows ? (
               <box flexDirection="column">
                 {activityRows.map((segments, index) => (
@@ -908,7 +938,7 @@ export function TranscriptCardInner({
       : Math.max(streamWidth - 4, 10)
     // Turn separators are the rule the band replaces: a prompt on its own
     // panel already says where a turn starts.
-    const streamLandmarks = !viewStyle.turnRules ? landmarks.filter((landmark) => landmark.kind !== 'turn') : landmarks
+    const streamLandmarks = !viewStyle.turnRules && !viewStyle.plainTurnSummary ? landmarks.filter((landmark) => landmark.kind !== 'turn') : landmarks
     const plainPrompt = card.role === 'user' && viewStyle.promptBand === 'plain'
     const firstLine = bodyLines[0]
     const activityToolHeader = viewStyle.toolRows === 'activity-log' && firstLine?.tone === 'tool'
@@ -1037,7 +1067,7 @@ export function TranscriptCardInner({
               selectable
               {...turnSummaryMouseProps(landmark)}
             >
-              {streamLandmarkText(landmark, streamLandmarkWidth)}
+              {streamLandmarkText(landmark, streamLandmarkWidth, viewStyle.plainTurnSummary)}
             </text>
           )
         })}

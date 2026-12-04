@@ -12,7 +12,7 @@ import { TextAttributes } from '@opentui/core'
 import { useViewStudioPlugins } from '../../../lib/plugins/useViewStudioPlugins'
 import {
   BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, EMPTY_EXPANDED_KEYS, IDLE_TICKER_PHRASES, ScrollbarThumb, TRANSCRIPT_VIEW_LABELS, TranscriptCard, VIEW_SPEC_BASES,
-  VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, WindowButton, buildThreadedMessages, computeAllLandmarks, customViewSpec, cycleViewSpecValue, densityConfig,
+  ComposerWaitingStatus, historicalTurnSummaries, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, WindowButton, buildThreadedMessages, computeAllLandmarks, customViewSpec, cycleViewSpecValue, densityConfig,
   formatTranscriptCards, railFillColor, registerTabPaintOccluder, renderedBodyLines, streamCompletedTurnHint, streamLandmarkText, transcriptAccent,
   mixHexColor, scrollMarkerGlyph, tabSegmentCaps, tuiIcon, iconSetSegmentCaps, usesAgentCardPresentation, viewCardStyle, viewQuietTurns, viewSpecField, viewSpecValueLabel, visibleCardsForTranscriptView,
   type CustomView, type ScrollMarkerKind, type SessionMessage, type TabPaintOccluder, type TranscriptCardProps, type TuiDensity, type TuiThemePalette,
@@ -317,7 +317,10 @@ const NO_SET = new Set<string>()
 
 function ViewSpecimen({ spec, theme, width, density, cursor }: { spec: ViewSpec; theme: TuiThemePalette; width: number; density: TuiDensity; cursor: boolean }) {
   const cards = useMemo(() => visibleCardsForTranscriptView(specimenSource(), spec), [spec])
-  const landmarks = useMemo(() => computeAllLandmarks(cards, -1, -1, 0, null, spec.flow === 'stream', viewQuietTurns(spec), spec.timeMarkers), [cards, spec])
+  const landmarks = useMemo(() => computeAllLandmarks(
+    cards, -1, -1, 0, null, spec.flow === 'stream', viewQuietTurns(spec), spec.timeMarkers, undefined,
+    spec.turnBoundaries === 'summary-line' ? historicalTurnSummaries(cards) : undefined,
+  ), [cards, spec])
   const densityState = densityConfig(density)
   const stream = spec.flow === 'stream'
   return (
@@ -366,7 +369,7 @@ const FIELD_REGION: Partial<Record<ViewSpecKey, MockRegion>> = {
   appTabs: 'tabs', readerHeader: 'header', completedTurnHint: 'hint', liveReasoning: 'reasoning', idleTicker: 'ticker',
   composer: 'composer', contextSidebar: 'sidebar', scrollbar: 'scrollbar', scrollMarkerJump: 'scrollbar',
   scrollbarStyle: 'scrollbar', scrollbarIconSet: 'scrollbar',
-  liveText: 'livetext', composerStatus: 'status',
+  liveText: 'livetext', composerStatus: 'status', workingAnimation: 'status',
   stripBadge: 'strip', stripSeparator: 'strip', stripColor: 'strip', stripLabels: 'strip', stripContextStyle: 'strip', stripOrder: 'strip', stripFolderStyle: 'strip', stripLimits: 'strip', stripPr: 'strip', stripTokens: 'strip', stripCache: 'strip', stripLines: 'strip', stripDuration: 'strip', stripRows: 'strip', stripModel: 'strip', stripEffort: 'strip', stripContext: 'strip',
   stripCost: 'strip', stripFolder: 'strip', stripGit: 'strip', stripHints: 'strip', composerTitle: 'composer', composerBorder: 'composer', composerSize: 'composer', composerWidth: 'composer', composerFill: 'composer', cursor: 'keys', stickyHeaders: 'header',
   sessionRail: 'rail', sidebarView: 'rail', railStyle: 'rail', railSections: 'rail', railFill: 'rail', transcriptFill: 'cards', tabs: 'tabstrip', tabOrientation: 'tabstrip',
@@ -382,7 +385,7 @@ function regionOf(key: ViewSpecKey | null): MockRegion | null {
 /** A row of the mock, marked with an amber rule when the focused field changes it. */
 function MockRow({ theme, marked, children }: { theme: TuiThemePalette; marked: boolean; children: React.ReactNode }) {
   return (
-    <box flexDirection="column" border={marked ? ['left'] : []} borderStyle="heavy" borderColor={theme.amber} paddingLeft={marked ? 0 : 1}>
+    <box flexDirection="column" flexShrink={0} border={marked ? ['left'] : []} borderStyle="heavy" borderColor={theme.amber} paddingLeft={marked ? 0 : 1}>
       {children}
     </box>
   )
@@ -415,7 +418,9 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
   const scrollbarMarkersOn = spec.scrollbar === 'markers' || focus === 'scrollbarIconSet'
   const scrollbarWidth = scrollbarOn ? (scrollbarMarkersOn ? 2 : 1) : 0
   const columnWidth = Math.max(width - railWidth - verticalTabsWidth - rightWidth - 3 - scrollbarWidth, 16)
-  const hint = useMemo(() => spec.completedTurnHint ? streamCompletedTurnHint(visibleCardsForTranscriptView(specimenSource(), spec)) : null, [spec])
+  const hint = useMemo(() => spec.completedTurnHint
+    ? streamCompletedTurnHint(visibleCardsForTranscriptView(specimenSource(), spec), spec.turnBoundaries === 'summary-line')
+    : null, [spec])
   const sideLabel = sidePanel ? (viewSpecField('sidePanel')?.options.find((option) => option.value === sidePanel)?.label ?? sidePanel) : ''
   const toolbarIcons = spec.toolbarIconSet ?? spec.iconSet
   const toolbarCaps = iconSetSegmentCaps(toolbarIcons)
@@ -429,7 +434,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
     </box>
   )
   return (
-    <box flexDirection="column">
+    <box flexDirection="column" flexShrink={0}>
       {marked('icons') ? <MockRow theme={theme} marked>
         <text id="view-studio-icon-sample" fg={theme.text} wrapMode="none">
           <span bg={toolbarCaps ? theme.surface3 : undefined}>{` ${tuiIcon(toolbarIcons, 'repository', '⎇')} Git `}</span>
@@ -495,7 +500,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
                 <ViewSpecimen spec={spec} theme={theme} width={columnWidth} density={density} cursor={spec.cursor === 'card'} />
               </MockRow>
               {hint
-                ? <MockRow theme={theme} marked={marked('hint')}><text fg={theme.dim} wrapMode="none">{streamLandmarkText(hint, columnWidth)}</text></MockRow>
+                ? <MockRow theme={theme} marked={marked('hint')}><text fg={theme.dim} wrapMode="none">{streamLandmarkText(hint, columnWidth, spec.turnBoundaries === 'summary-line')}</text></MockRow>
                 : marked('hint') ? <Placeholder theme={theme} text="turn-done hint off" /> : null}
               {spec.liveReasoning
                 ? <MockRow theme={theme} marked={marked('reasoning')}><text fg={theme.muted} attributes={TextAttributes.ITALIC} wrapMode="none">∴ checking lockfile hashes… <span fg={theme.dim}>(thinking)</span></text></MockRow>
@@ -545,9 +550,12 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
         ? <MockRow theme={theme} marked={marked('livetext')}><text fg={theme.text} wrapMode="none">The cache is cold after… <span fg={theme.dim}>(streaming)</span></text></MockRow>
         : marked('livetext') ? <Placeholder theme={theme} text="live reply drawn in the transcript" /> : null}
       <MockRow theme={theme} marked={marked('status')}>
-        {spec.composerStatus === 'dot'
-          ? <text fg={theme.cyan} wrapMode="none">{'● '}<span fg={theme.muted}>Working · 12s</span></text>
-          : <text fg={theme.cyan} bg={theme.surface2} wrapMode="none">{'▌ '}<span fg={theme.muted}>Working · 12s</span></text>}
+        <box backgroundColor={spec.composerStatus === 'rail' ? theme.surface2 : undefined}>
+          <ComposerWaitingStatus
+            startedAt={null} seed="view-studio" suffix={null} theme={theme} width={Math.max(1, width - 3)}
+            animation={spec.workingAnimation} marker={spec.composerStatus === 'dot' ? '●' : '▌'} preview
+          />
+        </box>
       </MockRow>
       {spec.composer === 'docked'
         ? <box backgroundColor={railFillColor(theme, spec.composerFill)} border borderStyle={spec.composerBorder === 'square' ? 'single' : spec.composerBorder} borderColor={marked('composer') ? theme.amber : theme.border2}

@@ -5,7 +5,11 @@
 // flow row one line above it, and the only symptom of getting it wrong is a
 // wasted row of draft area. This pins both halves — the row lands on the
 // border, and the dock spends no height on it.
-import React from 'react'
+import React, { useState } from 'react'
+import assert from 'node:assert/strict'
+import { ComposerWaitingStatus } from './app/chrome'
+import { WindowVisibleContext } from './windowActivity'
+import { DARK_THEME } from '../theme'
 import { testRender, act } from './testRender'
 import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
@@ -171,6 +175,65 @@ const focusedEnd = hintEndOf('newline')
 if (focusedEnd > statusRight) {
   throw new Error(`Focused hint runs past the border run's end ${statusRight} (ends ${focusedEnd})`)
 }
+
+act(() => { setup.renderer.destroy() })
+
+let setCase: React.Dispatch<React.SetStateAction<'pulse' | 'steady' | 'waiting' | 'hidden' | 'settled'>>
+const startedAt = Date.now()
+function AnimationFixture() {
+  const [mode, setMode] = useState<'pulse' | 'steady' | 'waiting' | 'hidden' | 'settled'>('pulse')
+  setCase = setMode
+  return (
+    <WindowVisibleContext value={mode !== 'hidden'}>
+      {mode === 'settled' ? <text>Settled</text> : (
+        <ComposerWaitingStatus
+          startedAt={startedAt} theme={DARK_THEME} seed="test" suffix="12 tokens" width={58}
+          animation={mode === 'steady' ? 'steady' : 'pulse'}
+          message={mode === 'waiting' ? 'Waiting for your approval' : null}
+        />
+      )}
+    </WindowVisibleContext>
+  )
+}
+const animationTest = await testRender(<AnimationFixture />, { width: 60, height: 6 })
+const waitForFrame = async (ms: number) => {
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
+  await animationTest.flush()
+}
+const statusColor = () => animationTest.captureSpans().lines[0]?.spans.find(span => span.text.includes('●'))?.fg.toInts().join(',')
+const statusRow = () => animationTest.captureCharFrame().split('\n')[0]
+const show = async (mode: Parameters<typeof setCase>[0]) => {
+  await act(async () => { setCase(mode) })
+  await animationTest.flush()
+}
+await waitForFrame(20)
+const initialColor = statusColor()
+const initialRow = statusRow()
+await waitForFrame(410)
+assert.ok(initialColor)
+assert.notEqual(statusColor(), initialColor, 'pulse changes the indicator color')
+assert.equal(statusRow(), initialRow, 'a pulse frame does not change the status text or width')
+await show('steady')
+const steadyColor = statusColor()
+const steadyRow = statusRow()
+await waitForFrame(1050)
+assert.equal(statusColor(), steadyColor, 'steady mode keeps the indicator color')
+assert.notEqual(statusRow(), steadyRow, 'steady mode still updates elapsed time')
+assert.match(statusRow(), /12 tokens/)
+for (const mode of ['waiting', 'hidden'] as const) {
+  await show(mode)
+  const pausedColor = statusColor()
+  const pausedRow = statusRow()
+  await waitForFrame(410)
+  assert.equal(statusColor(), pausedColor, `pulse stops while ${mode}`)
+  if (mode === 'hidden') assert.equal(statusRow(), pausedRow, 'hidden status clock stops')
+  else assert.match(statusRow(), /Waiting for your approval/)
+}
+await show('settled')
+await waitForFrame(410)
+assert.match(statusRow(), /Settled/)
+assert.equal(statusColor(), undefined)
+act(() => { animationTest.renderer.destroy() })
 
 console.log('composerStatusRowSmoke: ok')
 process.exit(0)

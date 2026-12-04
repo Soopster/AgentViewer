@@ -355,19 +355,26 @@ export function turnSummaryMouseProps(landmark: CardLandmark) {
     },
   }
 }
-export function streamLandmarkText(landmark: CardLandmark, width: number): string {
+const completedTimeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+
+export function streamLandmarkText(landmark: CardLandmark, width: number, plainTurnSummary = false): string {
   if (landmark.kind === 'break') return ' '
   if (landmark.kind === 'turn') {
+    if (plainTurnSummary) return fitText(`· ${landmark.text}`, width)
     return landmark.text
       ? fitText(`─ ${landmark.text} `, width).padEnd(width, '─')
       : '─'.repeat(Math.max(width, 1))
   }
   return fitText(`─ ${landmark.text} `, width).padEnd(width, '─')
 }
+function isTranscriptTimestamp(timestamp: number | undefined): timestamp is number {
+  return timestamp !== undefined && Math.abs(timestamp) <= 8_640_000_000_000_000
+}
+
 function streamCardLatestTimestampMs(card: TuiTranscriptCard): number | null {
-  let latest = card.timestampMs ?? null
+  let latest = isTranscriptTimestamp(card.timestampMs) ? card.timestampMs : null
   for (const toolCard of (card as AgentToolGroupCard).agentToolCards ?? []) {
-    if (toolCard.timestampMs != null && (latest == null || toolCard.timestampMs > latest)) {
+    if (isTranscriptTimestamp(toolCard.timestampMs) && (latest == null || toolCard.timestampMs > latest)) {
       latest = toolCard.timestampMs
     }
   }
@@ -379,28 +386,35 @@ function streamCardLatestTimestampMs(card: TuiTranscriptCard): number | null {
 export function turnSummaryText(cards: readonly TuiTranscriptCard[], promptIndex: number, endIndex: number, elapsedMs: number | null): string | null {
   return turnDigestText(turnDigest(cards, promptIndex, endIndex, elapsedMs))
 }
-export function streamCompletedTurnHint(cards: TuiTranscriptCard[]): CardLandmark | null {
-  let userIndex = -1
-  for (let index = cards.length - 1; index >= 0; index -= 1) {
-    if (cards[index].role === 'user') {
-      userIndex = index
-      break
-    }
+export function transcriptTurnLandmark(
+  cards: readonly TuiTranscriptCard[],
+  promptIndex: number,
+  endIndex: number,
+  showCompletionTime = false,
+): CardLandmark | null {
+  if (endIndex <= promptIndex + 1) return null
+  const startedAt = cards[promptIndex].timestampMs
+  let completedAtMs: number | undefined
+  for (let index = promptIndex + 1; index < endIndex; index += 1) {
+    const timestamp = streamCardLatestTimestampMs(cards[index])
+    if (timestamp != null && (completedAtMs == null || timestamp > completedAtMs)) completedAtMs = timestamp
   }
-  if (userIndex < 0 || userIndex === cards.length - 1) return null
+  const elapsedMs = isTranscriptTimestamp(startedAt) && completedAtMs != null && completedAtMs >= startedAt
+    ? completedAtMs - startedAt : null
+  const digest = turnDigest(cards, promptIndex, endIndex, elapsedMs)
+  const text = showCompletionTime
+    ? [
+        elapsedMs != null && elapsedMs >= 1000 ? `Worked for ${formatElapsedClock(elapsedMs)}` : null,
+        completedAtMs != null ? `done ${completedTimeFormat.format(completedAtMs)}` : null,
+        turnDigestText({ ...digest, elapsedMs: null }),
+      ].filter(Boolean).join(' · ')
+    : turnDigestText(digest)
+  return text ? { kind: 'turn', text, promptKey: cards[promptIndex].key, failureKey: digest.firstFailureKey ?? undefined } : null
+}
 
-  const startedAt = cards[userIndex].timestampMs
-  let elapsedMs: number | null = null
-  if (startedAt != null) {
-    let completedAt = startedAt
-    for (let index = userIndex + 1; index < cards.length; index += 1) {
-      completedAt = Math.max(completedAt, streamCardLatestTimestampMs(cards[index]) ?? completedAt)
-    }
-    elapsedMs = completedAt - startedAt
-  }
-  const digest = turnDigest(cards, userIndex, cards.length, elapsedMs)
-  const text = turnDigestText(digest)
-  return text ? { kind: 'turn', text, promptKey: cards[userIndex].key, failureKey: digest.firstFailureKey ?? undefined } : null
+export function streamCompletedTurnHint(cards: TuiTranscriptCard[], showCompletionTime = false): CardLandmark | null {
+  const promptIndex = cards.findLastIndex(card => card.role === 'user')
+  return promptIndex < 0 ? null : transcriptTurnLandmark(cards, promptIndex, cards.length, showCompletionTime)
 }
 export function transcriptBackground(line: TuiTranscriptCardLine, theme: TuiThemePalette): string | undefined {
   switch (line.tone) {

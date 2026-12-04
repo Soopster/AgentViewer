@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { setHeaderStatusSlot, useHeaderSlot } from '../shell/headerSlot'
 import { useOptionalSidebar } from '@/components/ui/sidebar'
-import { webSettingsFromSpec, type ViewSpec } from '@/tui/viewSpec'
+import { webSettingsFromSpec, type CustomViewOverrides, type ViewSpec } from '@/tui/viewSpec'
 import { WEB_VIEW_PANELS_EVENT, publishWebViewStyle, webViewStyleOf } from './webViewStyle'
 import { useWebViews } from './useWebViews'
 import { WebViewStudio } from './WebViewStudio'
@@ -94,12 +94,12 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
   const viewLibrary = useWebViews()
   const [viewStudioOpen, setViewStudioOpen] = useState(false)
   const sidebar = useOptionalSidebar()
-  const applyView = (spec: ViewSpec, base: ViewSpec) => {
+  const applyView = (spec: ViewSpec, base: ViewSpec, overrides?: CustomViewOverrides) => {
     publishWebViewStyle(webViewStyleOf(spec, base))
     if (spec.sidebarView !== base.sidebarView || spec.sidePanel !== base.sidePanel) {
       window.dispatchEvent(new CustomEvent(WEB_VIEW_PANELS_EVENT, { detail: { sidebarView: spec.sidebarView, sidePanel: spec.sidePanel } }))
     }
-    const web = webSettingsFromSpec(spec)
+    const web = webSettingsFromSpec(spec, base, overrides)
     props.setViewMode(web.viewMode)
     if (web.density) props.setDensity(web.density)
     if (web.timelineWidth) props.setTimelineWidth(web.timelineWidth)

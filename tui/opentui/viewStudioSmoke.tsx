@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { measureEditText, type ScrollBoxRenderable, type TextareaRenderable } from '@opentui/core'
 import { testRender, act } from './testRender'
-import { customViewSpec, getPluginViews, normalizeCustomViews, VIEW_SPEC_FIELDS, type ViewSpecKey } from '../viewSpec'
+import { BUILTIN_VIEW_SPECS, customViewSpec, getPluginViews, normalizeCustomViews, webSettingsFromSpec, VIEW_SPEC_FIELDS, type ViewSpecKey } from '../viewSpec'
 import { NERD_FONT_ICONS } from './icons'
 import { streamLineMarker } from './app/transcriptStyle'
 
@@ -118,6 +118,23 @@ for (const iconSet of ['nerd-font', 'powerline'] as const) {
   assert.ok(preset)
   assert.equal(customViewSpec(preset).iconSet, iconSet)
 }
+const claudePreset = BUILTIN_VIEW_SPECS['claude-code']
+assert.equal(claudePreset.toolRows, 'compact-counts')
+assert.equal(claudePreset.turnBoundaries, 'summary-line')
+assert.equal(claudePreset.workingAnimation, 'pulse')
+assert.equal(webSettingsFromSpec(claudePreset, claudePreset).density, null)
+assert.equal(webSettingsFromSpec(claudePreset, claudePreset).timelineWidth, null)
+assert.equal(webSettingsFromSpec(claudePreset, claudePreset, { density: 'dense' }).density, 'dense')
+assert.equal(webSettingsFromSpec(claudePreset, claudePreset, { textWidth: 'full' }).timelineWidth, 'full')
+assert.equal(webSettingsFromSpec({ ...claudePreset, density: 'comfortable', transcriptWidth: 'centered' }, claudePreset).timelineWidth, 'centered')
+assert.equal(BUILTIN_VIEW_SPECS.scrollback.workingAnimation, 'spinner')
+const [savedClaude] = normalizeCustomViews([{ id: 'claude-custom', name: 'Claude custom', base: 'claude-code', overrides: {
+  workingAnimation: 'steady', toolRows: 'dim',
+} }])
+assert.equal(customViewSpec(savedClaude!).workingAnimation, 'steady')
+assert.equal(customViewSpec(savedClaude!).toolRows, 'dim')
+assert.equal(customViewSpec(savedClaude!).turnBoundaries, 'summary-line')
+
 const setup = await testRender(<App />, { width: 150, height: 44, kittyKeyboard: true })
 const settle = async (ms = 250) => {
   await act(async () => {
@@ -151,6 +168,29 @@ try {
   await settle(2500)
   await pressEnter()
   if (!/› Why does the pool respawn\?/.test(promptRow())) fail('the stored custom view (codex markers) was not restored at boot')
+
+  if (process.env.VIEW_STUDIO_CASE === 'claude') {
+    await press('v')
+    for (let i = 0; i < 4; i += 1) { act(() => { setup.mockInput.pressArrow('up') }); await settle(100) }
+    await press('n')
+    if (!studioOpen() || !frame().includes('CLAUDE copy')) fail('View Studio did not open the Claude draft')
+    if (!frame().includes('Ran 1 shell command')) fail('the specimen did not preview compact counts')
+    if (!frame().includes(' · done ')) fail('the specimen did not preview the new turn summary')
+    await press('4')
+    const animation = VIEW_SPEC_FIELDS.filter(field => field.section === 'Composer').findIndex(field => field.key === 'workingAnimation')
+    for (let i = 0; i < animation; i += 1) await press('j')
+    if (!frame().includes('preview · working animation') || !frame().includes('subtle pulse')) fail('Studio did not preview the Claude animation setting')
+    await press('l')
+    if (!frame().includes('steady')) fail('Studio did not offer the steady indicator')
+    await press('s')
+    const saved = stored().customViews?.find(view => view.name === 'CLAUDE copy')
+    if (saved?.overrides.workingAnimation !== 'steady') fail('Studio did not save the working animation override')
+    const restored = normalizeCustomViews(stored().customViews).find(view => view.id === saved?.id)
+    if (!restored || customViewSpec(restored).workingAnimation !== 'steady') fail('Studio did not restore the animation override')
+    console.log('View Studio Claude preset preview and save smoke passed')
+    await act(async () => setup.renderer.destroy())
+    process.exit(0)
+  }
 
   // ── the menu lists it, checked ──
   await press('v')

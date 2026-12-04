@@ -43,7 +43,8 @@ import { type CardLandmark, type AgentToolGroupCard, type DensityState } from '.
 import { EMPTY_EXPANDED_KEYS } from './timing'
 import { DOUBLE_CLICK_MS, READER_SCROLL_POLL_MS, SPLIT_PANE_CARD_WINDOW, READER_FIXUP_RETRY_MS, FLOATING_PANE_INDEX, MESSAGE_SCROLL_ACCEL } from './layoutConstants'
 import { clamp } from './util'
-import { Spinner, TuiErrorBoundary } from './chrome'
+import { liveHookStatus } from './derived/composerStatus'
+import { ComposerWaitingStatus, Spinner, TuiErrorBoundary } from './chrome'
 import { isDurableSessionMessage, isLiveAssistantTextMessage } from './liveStream'
 import { sessionKey } from './sessionList'
 import { transcriptAccent, mixHexColor, diffHoverBackground, turnSummaryMouseProps, streamLandmarkText, streamCompletedTurnHint } from './transcriptStyle'
@@ -211,12 +212,13 @@ export function StickyPromptHeader({ card, theme, accent, width }: { card: TuiTr
 
 // The rule under a finished turn at the tail of a stream view: the closing
 // "Worked for … · n files" summary, clickable like the ones between turns.
-export function StreamTurnFooter({ landmark, theme, densityState, transcriptWidth, width }: {
+export function StreamTurnFooter({ landmark, theme, densityState, transcriptWidth, width, plainTurnSummary }: {
   landmark: CardLandmark
   theme: TuiThemePalette
   densityState: DensityState
   transcriptWidth: TuiTranscriptWidth
   width: number
+  plainTurnSummary?: boolean
 }) {
   // The same box a stream card draws its own turn rule in, so the closing rule
   // shares the column's edge instead of hugging the pane's while the text
@@ -234,7 +236,7 @@ export function StreamTurnFooter({ landmark, theme, densityState, transcriptWidt
       alignSelf={transcriptWidth === 'centered' ? 'center' : undefined}
     >
       <text fg={theme.dim} width={footerWidth} wrapMode="none" selectable {...turnSummaryMouseProps(landmark)}>
-        {streamLandmarkText(landmark, footerWidth)}
+        {streamLandmarkText(landmark, footerWidth, plainTurnSummary)}
       </text>
     </box>
   )
@@ -450,7 +452,7 @@ export function SplitTranscriptPaneInner({
   const fullPaneCards = useMemo(() => {
     const liveKeys = new Set(liveCards.map(card => card.key))
     const merged = liveCards.length ? [...cards.filter(card => !liveKeys.has(card.key)), ...liveCards] : cards
-    return lightView
+    return lightView && viewSpec.toolRows !== 'compact-counts'
       ? groupStreamToolCards(mergeSubagentCards(merged.filter(card => card.category !== 'system'))).filter(card => !isStreamGhostCard(card))
       : visibleCardsForTranscriptView(merged, viewSpec)
   }, [cards, liveCards, viewSpec, lightView])
@@ -484,7 +486,7 @@ export function SplitTranscriptPaneInner({
   // default, so cards that arrive later fold or open by that default.
   const [expandedCardKeys, setExpandedCardKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.state.expandedKeys))
   const [collapsedCardKeys, setCollapsedCardKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.state.collapsedKeys))
-  const compactToolFailures = paneStreamLike && viewSpec.agentCards !== 'none' && viewSpec.toolRows === 'activity-log'
+  const compactToolFailures = paneStreamLike && (viewSpec.toolRows === 'compact-counts' || viewSpec.agentCards !== 'none' && viewSpec.toolRows === 'activity-log')
   const expandedKeys = useMemo(
     () => resolveExpandedCardKeys(allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures),
     [allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures],
@@ -999,8 +1001,8 @@ export function SplitTranscriptPaneInner({
   }
   const stickyKey = useStickyPromptKey(scrollRef, allPaneCards, visible && (stickyHeaders || viewSpec.promptNavigation) && !lightView, viewSpec.promptNavigation)
   const turnFooter = useMemo(
-    () => (!running && viewSpec.completedTurnHint ? streamCompletedTurnHint(allPaneCards) : null),
-    [running, viewSpec.completedTurnHint, allPaneCards],
+    () => (!running && viewSpec.completedTurnHint ? streamCompletedTurnHint(allPaneCards, viewSpec.turnBoundaries === 'summary-line') : null),
+    [running, viewSpec.completedTurnHint, viewSpec.turnBoundaries, allPaneCards],
   )
   const stickyCard = stickyKey ? allPaneCards.find((card) => card.key === stickyKey) ?? null : null
 
@@ -1158,7 +1160,7 @@ export function SplitTranscriptPaneInner({
     resolvedExpandedKeys: expandedKeys, thinkingFullKeys, expandedCardKeys, collapsedCardKeys,
     transcriptView, viewSpec, focused, isPreviewMode: false,
     isChatLikeView: paneStreamLike, isContinuousView: viewSpec.messageLayout === 'continuous',
-    groupedToolView: viewSpec.toolGrouping !== 'none', liveCardCount: liveCards.length,
+    groupedToolView: viewSpec.toolGrouping !== 'none' || viewSpec.toolRows === 'compact-counts', liveCardCount: liveCards.length, turnRunning: running,
     resumeMarkerIndex: -1, unreadBoundaryIndex: sinceIndex, pendingNewCount: 0, unreadLabel: since?.label,
     provider: session.provider ?? 'claude', shouldEnableSyntaxHighlighting,
     searchMatches: searchMatchIndexes, searchMatchIndex: Math.max(activeMatch, 0), bookmarkKeys: bookmarkedKeys,
@@ -1270,7 +1272,7 @@ export function SplitTranscriptPaneInner({
                 </box>
               ) : null}
               <TranscriptWindowBody inputs={windowInputs} />
-              {turnFooter ? <StreamTurnFooter landmark={turnFooter} theme={theme} densityState={densityState} transcriptWidth={transcriptWidth} width={width} /> : null}
+              {turnFooter ? <StreamTurnFooter landmark={turnFooter} theme={theme} densityState={densityState} transcriptWidth={transcriptWidth} width={width} plainTurnSummary={viewSpec.turnBoundaries === 'summary-line'} /> : null}
             </TuiErrorBoundary>
           </scrollbox>
         )}
@@ -1287,7 +1289,13 @@ export function SplitTranscriptPaneInner({
         </box>
       ) : running && allPaneCards.length > 0 ? (
         <box paddingX={1} height={1}>
-          <Spinner label={fitText('working…', Math.max(innerWidth - 2, 8))} fg={theme.dim} />
+          {viewSpec.workingAnimation === 'spinner'
+            ? <Spinner label={fitText('working…', Math.max(innerWidth - 2, 8))} fg={theme.dim} />
+            : <ComposerWaitingStatus
+              startedAt={null} seed={key} suffix={liveHookStatus(liveMessages, key)} theme={theme}
+              width={Math.max(innerWidth - 2, 8)} animation={viewSpec.workingAnimation}
+              message={attentionBadge?.includes('? input') ? 'Waiting for your input' : null}
+            />}
         </box>
       ) : null}
       {footer ? <box flexDirection="column" flexShrink={0}>{footer.render(width)}</box> : null}

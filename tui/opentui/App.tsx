@@ -403,7 +403,7 @@ import { runFooterSegments } from './app/derived/footer'
 import { runAttentionItems } from './app/derived/attention'
 import { runQuestionPickerPlan } from './app/derived/questionPicker'
 import { runFleetEntries } from './app/derived/fleet'
-import { runComposerKnobSegments, runComposerStatusBlockHeight } from './app/derived/composerStatus'
+import { liveHookStatus, runComposerKnobSegments, runComposerStatusBlockHeight } from './app/derived/composerStatus'
 import { runTranscriptCards, runBaseTranscriptCards } from './app/derived/transcriptCards'
 import { railThemeFor, runTabOptions } from './app/derived/tabs'
 import { runSidebarSessionActivity } from './app/derived/sidebar'
@@ -1861,6 +1861,10 @@ function OpenTuiWorkspace() {
     if (composerSendState === 'sending' && liveOutputTokens > 0) {
       parts.push(`↓ ${formatLiveOutputTokens(liveOutputTokens)} tokens`)
     }
+    if (composerSendState === 'sending' && viewSpec.workingAnimation !== 'spinner') {
+      const hook = liveHookStatus(liveTranscriptMessages, composerActivitySessionKey)
+      if (hook) parts.push(hook)
+    }
     // Native CLIs keep the interrupt affordance inside the live status line,
     // not only in the footer — the user's eye is on the spinner, not the hint
     // bar. Mirrors the two-press arm/confirm the ⌃C handler implements.
@@ -1869,7 +1873,7 @@ function OpenTuiWorkspace() {
     }
     if (canBackgroundClaudeCommand) parts.push('⌃B ⌃B background')
     return parts.length > 0 ? parts.join(' · ') : null
-  }, [canBackgroundClaudeCommand, composerSendState, interruptPressActive, liveOutputTokens])
+  }, [canBackgroundClaudeCommand, composerSendState, interruptPressActive, liveOutputTokens, liveTranscriptMessages, composerActivitySessionKey, viewSpec.workingAnimation])
 
   useEffect(() => {
     if (!modelPickerOpen) return
@@ -7057,7 +7061,7 @@ function OpenTuiWorkspace() {
       showNotice, sequence, executeCommandPalette, setChordHelp, setSplitChordPending, isShifted,
       toggleFullscreenMode, focusedWindowSurface, popoverTabFocused, focusReaderFromSplit,
       windowSurfaceKeysRef, focusedWindowItem, composeToSplitPaneSession, openComposerWindow,
-      toggleTranscriptDetails: isScrollbackView && viewSpec.toolRows === 'activity-log'
+      toggleTranscriptDetails: isScrollbackView && (viewSpec.toolRows === 'activity-log' || viewSpec.toolRows === 'compact-counts')
         ? (splitFocusIndex !== null
           ? splitPaneHandlesRef.current.get(splitFocusIndex)
           : selectedWindowHandleRef.current?.())?.toggleScrollbackAll
@@ -7212,7 +7216,7 @@ function OpenTuiWorkspace() {
     readerContextMeta, fleetStripSegments, setShowToolCalls, setError, searchQuery, searchMatches,
     searchMatchIndex, visibleTranscriptCards, turnRunningForComposer, chatTurnStatusRows,
     densityState, composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix,
-    composerWaitingOnUser, visibleAwaitingPersistedTurn, selectedSessionKey,
+    workingAnimation: viewSpec.workingAnimation, composerWaitingOnUser, visibleAwaitingPersistedTurn, selectedSessionKey,
   })
   // A window drawing the selected transcript as a pane takes it from here.
   useTranscriptWindowChromeHost(readerHeaderChrome, readerFooterChrome)
@@ -7737,13 +7741,14 @@ function OpenTuiWorkspace() {
           composerSendStartedAt={composerSendStartedAt}
           composerWaitingStatusSeed={composerWaitingStatusSeed}
           composerWaitingSuffix={composerWaitingSuffix}
+          workingAnimation={viewSpec.workingAnimation}
           composerWaitingOnUser={composerWaitingOnUser}
           reattachedRunning={reattachedRunning}
           visibleAwaitingPersistedTurn={visibleAwaitingPersistedTurn}
           composerTargetSession={composerTargetSession}
           sessionDetail={sessionDetail}
           visibleLiveToolActivities={visibleLiveToolActivities}
-          runningToolsOnly={viewSpec.toolRows === 'activity-log'}
+          runningToolsOnly={viewSpec.toolRows === 'activity-log' || viewSpec.toolRows === 'compact-counts'}
           visibleRunningToolCount={visibleRunningToolCount}
           composerActivityVisible={composerActivityVisible}
           liveSubagentText={liveSubagentText}
@@ -7799,6 +7804,7 @@ function OpenTuiWorkspace() {
         composerSendStartedAt={composerSendStartedAt}
         composerWaitingStatusSeed={composerWaitingStatusSeed}
         composerWaitingSuffix={composerWaitingSuffix}
+        workingAnimation={viewSpec.workingAnimation}
         composerWaitingOnUser={composerWaitingOnUser}
         renderComposerTextarea={renderComposerTextarea}
         submitComposerFromDock={submitComposerFromDock}

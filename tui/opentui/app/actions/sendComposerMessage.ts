@@ -949,6 +949,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         setLiveTranscriptMessages((prev) => upsertThreadedMessage(prev, {
           role: 'assistant',
           uuid: `live-tool:${claudeToolUse.id}`,
+          timestamp: new Date().toISOString(),
           sessionId: targetSession.sessionId,
           providerInstanceId: targetSession.providerInstanceId,
           provider: targetSession.provider ?? 'claude',

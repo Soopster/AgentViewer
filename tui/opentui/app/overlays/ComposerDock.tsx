@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { ViewWorkingAnimation } from '../../../viewSpec'
 import type { TuiThemePalette } from '../../../theme'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -49,6 +50,7 @@ type ComposerDockProps = {
   composerSendStartedAt: number | null
   composerWaitingStatusSeed: string
   composerWaitingSuffix: string | null
+  workingAnimation?: ViewWorkingAnimation
   composerWaitingOnUser: 'Waiting for your answer' | 'Waiting for your approval' | null
   renderComposerTextarea: (onSubmit: () => void, options?: { height?: number; width?: number; variant?: 'chat'; background?: string; }) => React.ReactNode
   submitComposerFromDock: () => void
@@ -80,7 +82,7 @@ export function ComposerDock(props: ComposerDockProps) {
     composerTurnStatusInBorder, composerTargetMessage, composerDockTitleWidth,
     composerDockBorderTitle, composerDockHeight, surfacePanelFocused, setSurfacePanelFocused,
     composerActive, setComposerActive, composerTextareaRef, composerDockTextareaWidth,
-    composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix, composerWaitingOnUser,
+    composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix, workingAnimation, composerWaitingOnUser,
     renderComposerTextarea, submitComposerFromDock, composerDockTextareaHeight,
     composerDockFooterStatsWidth, voiceStatus, composerSlashHint, clickComposerStatus,
     dockFooterStatsFor, composerDraftState, hoverComposerStatus, setComposerStatusHover,
@@ -149,6 +151,7 @@ export function ComposerDock(props: ComposerDockProps) {
                   suffix={composerWaitingSuffix}
                   theme={theme}
                   width={Math.max(1, composerDockTextareaWidth - (composerTargetMessage ? Math.min(36, Math.floor(composerDockTextareaWidth / 4)) + 3 : 0))}
+                  animation={workingAnimation}
                   message={composerWaitingOnUser}
                 />
               </box>

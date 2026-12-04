@@ -13,6 +13,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { TuiTranscriptCard } from '../format'
+import type { TuiDensity } from '../theme'
 import { applyPluginSettings, readPluginSettings, withPluginEnabled } from '../../lib/plugins/enablement'
 
 process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-scrollback-smoke-')))
@@ -57,8 +58,12 @@ const REPLIES = Array.from({ length: 20 }, (_, reply) => card(
   'assistant',
   Array.from({ length: REPLY_ROWS }, (_, row) => `reply ${String(reply).padStart(2, '0')} row ${row}`),
 ))
-const USER = card('scrollback-user', 'user', ['Explain the pool.'])
-const LAST = card('scrollback-last', 'assistant', ['That is the whole pool.'])
+const USER = { ...card('scrollback-user', 'user', ['Explain the pool.']), timestampMs: SESSION.lastModified }
+const lastReply = ['That is the whole pool.']
+// Keep the clicked command high enough to show its expanded lines without
+// moving the click anchor, even with Claude's extra completion row.
+if (view === 'claude-code') lastReply.push('A few final notes.', 'Workers are shared.', 'Idle workers return to the pool.', 'Done.')
+const LAST = { ...card('scrollback-last', 'assistant', lastReply), timestampMs: SESSION.lastModified + 18_000 }
 // A tool row folds to its first line of output; only an expanded card shows
 // the second.
 const TOOL: TuiTranscriptCard = {
@@ -75,7 +80,7 @@ const DETAIL = {
   rawMessages: [],
   threadedMessages: [],
   transcriptCards: [USER, ...REPLIES, TOOL, LAST],
-  transcriptCardsDensity: 'balanced' as const,
+  transcriptCardsDensity: view === 'claude-code' ? 'dense' as const : 'balanced' as const,
   transcriptCardsShowToolCalls: true,
   contextUsage: null,
 }
@@ -84,7 +89,7 @@ const detailClient = await import('./sessionDetailWorkerClient')
 mock.module('./sessionDetailWorkerClient', () => ({
   ...detailClient,
   readTuiSessionsAsync: async () => [SESSION],
-  readTuiSessionDetailAsync: async () => DETAIL,
+  readTuiSessionDetailAsync: async (_session: typeof SESSION, density: TuiDensity) => ({ ...DETAIL, transcriptCardsDensity: density }),
 }))
 const metadataClient = await import('./metadataWorkerClient')
 mock.module('./metadataWorkerClient', () => ({
@@ -341,15 +346,28 @@ try {
   const { index: target, cut } = topReplyRow()
   if (!cut) fail('No reply is cut by the top edge; the click would prove nothing')
   const beforeClick = scroll().scrollTop
-  await act(async () => { await setup.mockMouse.click(60, target) })
+  // The dense/full-width Claude pane puts the initial row inside the scrollbox
+  // selection edge. Use the same reply's interior to isolate focus behavior.
+  const clickRow = view === 'claude-code' ? target + 2 : target
+  await act(async () => { await setup.mockMouse.click(60, clickRow) })
   await settle(400)
-  if (scroll().scrollTop !== beforeClick) fail('A click in SCROLLBACK moved the transcript')
+  if (scroll().scrollTop !== beforeClick) fail(`A click in SCROLLBACK moved the transcript: ${beforeClick} → ${scroll().scrollTop}`)
 
   // ── e unfolds the whole transcript, and folds it again ───────────────────
   // There is no cursor card for `e` to act on, so it acts on all of them.
   await press('G')
   await settle(400)
   if (rowWith('second-output-row')) fail('SCROLLBACK showed full tool output before anything was expanded')
+  if (view === 'claude-code') {
+    if (!rowWith('Ran 1 shell command')) fail('Claude did not summarize a folded shell call')
+    if (!rowWith('Worked for 18s · done')) fail('Claude did not show the settled turn summary')
+    act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
+    await settle(600)
+    if (!rowWith('second-output-row')) fail('Ctrl+O did not expand the Claude transcript')
+    act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
+    await settle(600)
+    if (rowWith('second-output-row')) fail('Ctrl+O did not refold the Claude transcript')
+  }
   await press('e')
   await settle(600)
   if (process.env.DUMP_FRAME) console.log(setup.captureCharFrame())
@@ -362,10 +380,11 @@ try {
   const rowIndex = (needle: string) => setup.captureCharFrame().split('\n').findIndex((row) => row.includes(needle))
   const column = (needle: string) => setup.captureCharFrame().split('\n')[rowIndex(needle)]!.indexOf(needle)
   {
+    const foldedToolLabel = view === 'claude-code' ? 'Ran 1 shell command' : 'Ran pwd'
     // A drag that starts on the row is a text selection.
-    const y = rowIndex('Ran pwd')
+    const y = rowIndex(foldedToolLabel)
     if (y < 0) fail('No folded tool row on screen to click')
-    const x = column('Ran pwd')
+    const x = column(foldedToolLabel)
     await act(async () => { await setup.mockMouse.drag(x, y, x + 6, y) })
     await settle(400)
     if (rowWith('second-output-row')) fail('A drag across a folded tool row expanded it')
@@ -387,7 +406,7 @@ try {
     if (rowWith('second-output-row')) fail('A click on an expanded item\'s first row did not fold it')
 
     // And `e` still means everything, whatever was clicked before.
-    await act(async () => { await setup.mockMouse.click(column('Ran pwd'), rowIndex('Ran pwd')) })
+    await act(async () => { await setup.mockMouse.click(column(foldedToolLabel), rowIndex(foldedToolLabel)) })
     await settle(600)
     await press('e')
     await settle(600)

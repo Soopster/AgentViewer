@@ -8,7 +8,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import {
   BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, TRANSCRIPT_VIEW_DISPLAY_NAMES, VIEW_SPEC_BASES, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, WEB_VIEW_FIELDS,
   builtinDraftId, customViewSpec, newCustomViewId, viewSpecValueLabel,
-  type CustomView, type ViewSpec, type ViewSpecField, type ViewSpecSection,
+  type CustomView, type CustomViewOverrides, type ViewSpec, type ViewSpecField, type ViewSpecSection,
 } from '@/tui/viewSpec'
 import type { TuiTranscriptView } from '@/tui/theme'
 import type { WebViewLibrary, WebViewRef } from './useWebViews'
@@ -20,7 +20,7 @@ const VIEW_LABELS = TRANSCRIPT_VIEW_DISPLAY_NAMES
 type Props = {
   library: WebViewLibrary
   /** Apply a spec to the web's display settings (the live preview, and choosing a view). */
-  apply: (spec: ViewSpec, base: ViewSpec) => void
+  apply: (spec: ViewSpec, base: ViewSpec, overrides?: CustomViewOverrides) => void
   onClose: () => void
 }
 
@@ -59,12 +59,17 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
     ? active.kind === 'builtin' && active.view === ref.view
     : active.kind === 'custom' && active.id === ref.id)
 
+  const applyRef = (ref: WebViewRef, spec: ViewSpec) => {
+    const custom = ref.kind === 'custom' ? library.views.find(view => view.id === ref.id) : undefined
+    const base = ref.kind === 'builtin' ? ref.view : custom?.base ?? 'conversation'
+    const overrides = ref.kind === 'builtin' ? library.builtins[base] : custom?.overrides
+    apply(spec, BUILTIN_VIEW_SPECS[base], overrides)
+  }
   const choose = (ref: WebViewRef) => {
     const spec = library.specFor(ref)
     if (!spec) return
     library.choose(ref)
-    const base = ref.kind === 'builtin' ? ref.view : library.views.find((view) => view.id === ref.id)?.base
-    apply(spec, BUILTIN_VIEW_SPECS[base ?? 'conversation'])
+    applyRef(ref, spec)
   }
   const edit = (ref: WebViewRef, clone: boolean) => {
     setConfirmDelete(false)
@@ -81,12 +86,11 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
         : { ...view, overrides: { ...view.overrides } })
     }
   }
-  const change = (next: CustomView) => { setDraft(next); apply(customViewSpec(next), BUILTIN_VIEW_SPECS[next.base]) }
+  const change = (next: CustomView) => { setDraft(next); apply(customViewSpec(next), BUILTIN_VIEW_SPECS[next.base], next.overrides) }
   const restoreActive = () => {
     const spec = active ? library.specFor(active) : null
     if (!active || !spec) { apply(BUILTIN_VIEW_SPECS[draft?.base ?? 'conversation'], BUILTIN_VIEW_SPECS[draft?.base ?? 'conversation']); return }
-    const base = active.kind === 'builtin' ? active.view : library.views.find((view) => view.id === active.id)?.base
-    apply(spec, BUILTIN_VIEW_SPECS[base ?? 'conversation'])
+    applyRef(active, spec)
   }
   const cancel = () => { setDraft(null); restoreActive() }
   const save = async () => {
@@ -199,6 +203,8 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
             {fields.map((field) => {
               const changed = spec![field.key] !== base![field.key]
               const here = WEB_VIEW_FIELDS.has(field.key)
+              const options = webOnly ? field.options.filter(option => !option.terminalOnly) : field.options
+              const current = field.options.find(option => option.value === spec![field.key])
               return (
                 <label key={field.key} title={field.help} style={{ display: 'grid', gridTemplateColumns: '1fr 150px', gap: 8, alignItems: 'center', padding: '4px 14px' }}>
                   <span style={{ fontSize: 12, color: here ? 'var(--text-1)' : 'var(--text-2)' }}>
@@ -209,9 +215,13 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
                   <select aria-label={field.label} value={JSON.stringify(spec![field.key])}
                     onChange={(event) => change(setField(draft, field, JSON.parse(event.target.value)))}
                     style={{ fontSize: 12, padding: '3px 4px', background: 'var(--surface-1)', border: `1px solid ${changed ? 'var(--amber)' : 'var(--border)'}`, borderRadius: 4, color: 'var(--text-1)' }}>
-                    {field.options.map((option) => <option key={JSON.stringify(option.value)} value={JSON.stringify(option.value)}>{option.label}</option>)}
-                    {field.options.some((option) => option.value === spec![field.key]) ? null
-                      : <option value={JSON.stringify(spec![field.key])}>{viewSpecValueLabel(spec!, field.key)}</option>}
+                    {options.map((option) => <option key={JSON.stringify(option.value)} value={JSON.stringify(option.value)}>
+                      {option.label}{option.terminalOnly ? ' (terminal)' : ''}
+                    </option>)}
+                    {options.some((option) => option.value === spec![field.key]) ? null
+                      : <option value={JSON.stringify(spec![field.key])} disabled={current?.terminalOnly}>
+                        {viewSpecValueLabel(spec!, field.key)}{current?.terminalOnly ? ' (terminal)' : ''}
+                      </option>}
                   </select>
                 </label>
               )

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { ViewWorkingAnimation } from '../../../viewSpec'
 import { dispatchRootKey, keyFromLabel, KeyHints } from '../../mouseKeys'
 import type { AgentProvider } from '../../../../lib/types'
 import type { TuiThemePalette } from '../../../theme'
@@ -33,6 +34,7 @@ type ComposerStatusStackProps = {
   composerSendStartedAt: number | null
   composerWaitingStatusSeed: string
   composerWaitingSuffix: string | null
+  workingAnimation?: ViewWorkingAnimation
   composerWaitingOnUser: 'Waiting for your answer' | 'Waiting for your approval' | null
   reattachedRunning: boolean
   visibleAwaitingPersistedTurn: boolean
@@ -59,7 +61,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
     composerLiveReasoning, hideLiveReasoning, composerProvider, tuiEffort, composerThinkingTokens, codexThinking,
     liveReasoningPreviewLines, embeddedComposer, composerTurnStatusInBorder, dotStatus, hideLiveText,
     densityState, composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix,
-    composerWaitingOnUser, reattachedRunning, visibleAwaitingPersistedTurn, composerTargetSession,
+    workingAnimation, composerWaitingOnUser, reattachedRunning, visibleAwaitingPersistedTurn, composerTargetSession,
     sessionDetail, visibleLiveToolActivities, visibleRunningToolCount, composerActivityVisible, runningToolsOnly,
     liveSubagentText, livePromptSuggestion, composerSendState, composerStatusMessage,
     visibleComposerLiveText, visibleComposerError, liveAssistantTextCardVisible,
@@ -111,6 +113,8 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
               suffix={composerWaitingSuffix}
               theme={theme}
               width={Math.max(width - 6, 16)}
+              animation={workingAnimation}
+              marker={dotStatus ? '●' : '▌'}
               message={composerWaitingOnUser}
             />
           </box>

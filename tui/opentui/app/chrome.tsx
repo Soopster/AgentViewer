@@ -1,5 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import React, { useState, useEffect } from 'react'
+import type { ViewWorkingAnimation } from '../../viewSpec'
+import { mixHexColor } from './transcriptStyle'
 import type { TuiThemePalette } from '../../theme'
 import { contextBarColor } from './contextMeter'
 import { stableHash, formatElapsedClock } from './format'
@@ -134,8 +136,28 @@ export function IdleTicker({ seed, theme }: { seed: string; theme: TuiThemePalet
       intervalMs={IDLE_TICKER_FRAME_MS} />
   )
 }
+export function useVisibleElapsed(startedAt: number | null): string | null {
+  const visible = useWindowVisible()
+  const hasStart = startedAt !== null && Number.isFinite(startedAt)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!visible || !hasStart) return
+    const tick = () => setNow(Date.now())
+    const id = setInterval(tick, 1000)
+    // Refresh promptly when a hidden pane reappears.
+    const refresh = setTimeout(tick, 0)
+    return () => {
+      clearInterval(id)
+      clearTimeout(refresh)
+    }
+  }, [visible, hasStart])
+  return hasStart ? formatElapsedClock(now - startedAt) : null
+}
+
+const WORKING_PULSE_WEIGHTS = [0.55, 0.66, 0.79, 0.91, 1, 0.91, 0.79, 0.66]
+
 export function ComposerWaitingStatus({
-  startedAt, seed, suffix, theme, width, message: messageOverride,
+  startedAt, seed, suffix, theme, width, message: messageOverride, animation = 'spinner', marker = '●', preview = false,
 }: {
   startedAt: number | null
   seed: string
@@ -144,31 +166,33 @@ export function ComposerWaitingStatus({
   width: number
   /** What the turn is actually waiting on, when that is the user. */
   message?: string | null
+  animation?: ViewWorkingAnimation
+  marker?: '●' | '▌'
+  preview?: boolean
 }) {
   const visible = useWindowVisible()
   const [frame, setFrame] = useState(0)
-  const [now, setNow] = useState(() => Date.now())
+  const elapsed = useVisibleElapsed(startedAt) ?? (preview ? '12s' : animation === 'spinner' ? '0s' : null)
   const hash = stableHash(seed)
   const frames = COMPOSER_WAITING_SPINNER_FRAMES[hash % COMPOSER_WAITING_SPINNER_FRAMES.length] ?? COMPOSER_WAITING_SPINNER_FRAMES[0]
-  const message = messageOverride ?? COMPOSER_WAITING_MESSAGES[hash % COMPOSER_WAITING_MESSAGES.length] ?? COMPOSER_WAITING_MESSAGES[0]
+  const message = preview ? 'Working' : messageOverride ?? COMPOSER_WAITING_MESSAGES[hash % COMPOSER_WAITING_MESSAGES.length] ?? COMPOSER_WAITING_MESSAGES[0]
+  const animate = visible && animation !== 'steady' && (!messageOverride || animation === 'spinner')
 
   useEffect(() => {
-    if (!visible) return
-    const id = setInterval(() => {
-      setFrame((current) => current + 1)
-      setNow(Date.now())
-    }, 120)
+    if (!animate) return
+    const id = setInterval(() => setFrame(current => current + 1), animation === 'pulse' ? 180 : 120)
     return () => clearInterval(id)
-  }, [visible])
+  }, [animate, animation, seed])
 
-  const elapsed = formatElapsedClock(startedAt == null ? 0 : Math.max(now - startedAt, 0))
-  // Segment the status so the live metadata reads as labelled chips: spinner +
-  // message in accent, elapsed bright, then each "key:value" pair with a dim
-  // key and a brighter value (ctx % colored by pressure).
+  const pulse = animation === 'pulse' && animate
+  const accent = pulse
+    ? mixHexColor(theme.cyan, theme.muted, WORKING_PULSE_WEIGHTS[frame % WORKING_PULSE_WEIGHTS.length]!) ?? theme.cyan
+    : theme.cyan
+  const glyph = animation === 'spinner' ? frames[frame % frames.length] : marker
   const segs: InlineTextSegment[] = [
-    { text: `${frames[frame % frames.length]} `, fg: theme.cyan },
-    { text: `${message}…`, fg: theme.text },
-    { text: `  ${elapsed}`, fg: theme.cyan },
+    { text: `${glyph} `, fg: accent },
+    { text: preview ? message : `${message}…`, fg: pulse ? accent : theme.text },
+    ...(elapsed ? [{ text: `  ${elapsed}`, fg: theme.cyan }] : []),
   ]
   if (suffix) {
     for (const chip of suffix.split(' · ')) {

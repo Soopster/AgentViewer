@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import type { ThreadedMessage } from '../../../../lib/threading'
+import { liveMessageSessionKey } from '../../liveTranscriptState'
 import type { TuiThemePalette } from '../../../theme'
 import { type ClaudePlanLimits } from '../../../../lib/claudePlanLimits'
 import { type ContextUsage, type Session } from '../../../../lib/types'
@@ -14,6 +16,29 @@ import { type TuiSessionDetail } from '../../../../lib/tui/service'
 import { type SendState } from '../../../../lib/types'
 import { type TuiLiveToolActivity } from '../types'
 import { LIVE_PREVIEW_HEIGHT } from '../inlineText'
+
+export function liveHookStatus(messages: readonly ThreadedMessage[], targetKey: string | null): string | null {
+  if (!targetKey) return null
+  const seen = new Set<string>()
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (liveMessageSessionKey(message) !== targetKey) continue
+    if (message.role === 'user' && message.blocks.some(block => block.type === 'text')) break
+    for (const block of message.blocks) {
+      if (block.type !== 'claude_system' || !['hook_started', 'hook_progress', 'hook_response'].includes(block.subtype)) continue
+      const { hook_id, hook_name, hook_event } = block.payload
+      if (hook_event === 'SessionStart') continue
+      const id = typeof hook_id === 'string' ? hook_id : String(hook_name ?? hook_event ?? 'hook')
+      if (seen.has(id)) continue
+      seen.add(id)
+      if (block.subtype === 'hook_response') continue
+      const rawLabel = typeof hook_event === 'string' ? hook_event : typeof hook_name === 'string' ? hook_name : ''
+      const label = rawLabel.replace(/[^\p{L}\p{N}_ .-]/gu, '').trim().slice(0, 60)
+      return label ? `Running ${label} hook` : 'Running hook'
+    }
+  }
+  return null
+}
 
 export type ComposerKnobSegmentsContext = {
   composerTargetSession: Session | null

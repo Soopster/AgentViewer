@@ -15,7 +15,7 @@ export type ViewCardFilter = 'all' | 'prose' | 'no-system' | 'prompts'
 export type ViewToolGrouping = 'none' | 'agents' | 'stream'
 export type ViewAgentCards = 'none' | 'operational' | 'all'
 export type ViewFoldDefault = 'default' | 'expand-all'
-export type ViewTurnBoundaries = 'rules' | 'summary-only' | 'gaps' | 'none'
+export type ViewTurnBoundaries = 'rules' | 'summary-only' | 'summary-line' | 'gaps' | 'none'
 export type ViewMessageLayout = 'markers' | 'continuous'
 // Window border glyphs (tui/opentui/borderThemes.ts draws them); 'none' hides borders.
 export const VIEW_BORDER_THEMES = ['square', 'rounded', 'heavy', 'double', 'mixed', 'dashed', 'heavy-dashed', 'dotted', 'ascii'] as const
@@ -28,7 +28,8 @@ export type ViewReplyMarker = 'tone' | '•' | '●' | '◦' | '·' | '▹'
 export type ViewMarkerColor = 'role' | 'plain' | 'cyan'
 export type ViewPromptBand = 'stream' | 'continuous' | 'surface' | 'soft' | 'faint' | 'plain'
 export type ViewThinking = 'tone' | 'muted-italic' | 'amber-italic' | 'compact'
-export type ViewToolRows = 'default' | 'dim' | 'shell-bold' | 'dollar-shell' | 'activity-log'
+export type ViewToolRows = 'default' | 'dim' | 'shell-bold' | 'dollar-shell' | 'activity-log' | 'compact-counts'
+export type ViewWorkingAnimation = 'spinner' | 'pulse' | 'steady'
 export type ViewTextWidth = 'measure' | 'full'
 export type ViewTranscriptWidth = 'readable' | 'centered' | 'full'
 export type ViewDiffLayout = 'stack' | 'split'
@@ -99,6 +100,7 @@ export type ViewSpec = {
   composerTitle: boolean
   /** The turn-status row above the composer: a ▌ rail on a raised band, or a ● dot inline with the text. */
   composerStatus: 'rail' | 'dot'
+  workingAnimation: ViewWorkingAnimation
   composerBorder: 'rounded' | 'square' | 'heavy'
   /** The dock's resting height: grows with the draft, or keeps a floor of rows. */
   composerSize: 'auto' | 'compact' | 'tall'
@@ -198,6 +200,7 @@ export type ViewCardStyle = Pick<ViewSpec, 'iconSet' | 'messageLayout' | 'prompt
   | 'userBold' | 'thinking' | 'toolRows' | 'promptTimestamps' | 'replyTimestamps' | 'diffPreview' | 'textWidth'> & {
   /** Turn rules drawn between messages (false drops `turn` landmarks; `break` gaps stay). */
   turnRules: boolean
+  plainTurnSummary?: boolean
 }
 
 // ── built-in presets ───────────────────────────────────────────────────────
@@ -206,7 +209,7 @@ const CARDS: ViewSpec = {
   flow: 'cards', cursor: 'card', readerHeader: true, composer: 'docked', idleTicker: true, liveReasoning: true,
   completedTurnHint: false, appTabs: false, contextSidebar: false, promptNavigation: false, scrollMarkerJump: false, scrollbar: 'markers',
   scrollbarStyle: 'solid',
-  liveText: true, composerTitle: true, composerStatus: 'rail', composerBorder: 'rounded', composerSize: 'auto', composerWidth: 'full',
+  liveText: true, composerTitle: true, composerStatus: 'rail', workingAnimation: 'spinner', composerBorder: 'rounded', composerSize: 'auto', composerWidth: 'full',
   stripBadge: 'filled', stripSeparator: '·', stripColor: 'default', stripLabels: 'full', stripContextStyle: 'default', stripOrder: 'settings', stripFolderStyle: 'name', stripModel: true, stripEffort: true, stripContext: true, stripCost: true,
   stripFolder: true, stripGit: 'full', stripHints: true,
   stripLimits: 'tightest', stripPr: false, stripTokens: false, stripCache: false, stripLines: false, stripDuration: false, stripRows: 'one',
@@ -260,7 +263,11 @@ const BUILTIN_VIEWS: readonly { readonly id: TuiTranscriptView; readonly label: 
   { id: 'codex', label: 'Codex', description: 'Codex CLI-style scrollback with shaded prompts and compact activity',
     spec: { ...SCROLLBACK_CLI, promptMarker: '›', replyMarker: '•', promptBand: 'surface' } },
   { id: 'claude-code', label: 'Claude', description: 'Claude Code-style scrollback with slim prompts and muted tool activity',
-    spec: { ...SCROLLBACK_CLI, promptMarker: '❯', replyMarker: '•', markerColor: 'plain', promptBand: 'soft', toolRows: 'dim' } },
+    spec: {
+      ...SCROLLBACK_CLI, promptMarker: '❯', replyMarker: '•', markerColor: 'plain', promptBand: 'soft',
+      toolRows: 'compact-counts', turnBoundaries: 'summary-line', thinking: 'compact', timeMarkers: false,
+      density: 'dense', textWidth: 'full', transcriptWidth: 'full', showToolCalls: true, workingAnimation: 'pulse',
+    } },
   { id: 'copilot', label: 'Copilot', description: 'GitHub Copilot CLI-style transcript with app tabs and timestamps',
     spec: {
     ...SCROLLBACK_CLI, promptMarker: '❯', replyMarker: '●', markerColor: 'cyan', promptBand: 'faint', thinking: 'muted-italic',
@@ -290,7 +297,7 @@ export const VIEW_SPEC_BASES: readonly TuiTranscriptView[] = BUILTIN_VIEWS.filte
 export type ViewSpecSection = 'Layout' | 'Content' | 'Style' | 'Composer' | 'Tabs' | 'Panels' | 'Pins' | 'Icons'
 export const VIEW_SPEC_SECTIONS: readonly ViewSpecSection[] = ['Layout', 'Content', 'Style', 'Composer', 'Tabs', 'Panels', 'Pins', 'Icons']
 
-export type ViewSpecFieldOption = { value: ViewSpec[ViewSpecKey]; label: string }
+export type ViewSpecFieldOption = { value: ViewSpec[ViewSpecKey]; label: string; terminalOnly?: boolean }
 export type ViewSpecField = {
   key: ViewSpecKey
   section: ViewSpecSection
@@ -343,7 +350,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'default', label: 'tools folded' }, { value: 'expand-all', label: 'expand all' }] },
   { key: 'dimAutoFolded', section: 'Content', label: 'Dim folded tools', help: 'Folded technical cards drawn in the quiet style.', options: ON_OFF },
   { key: 'turnBoundaries', section: 'Content', label: 'Turn boundaries', help: 'What separates one turn from the next.',
-    options: [{ value: 'rules', label: 'rules' }, { value: 'summary-only', label: 'summary rules' }, { value: 'gaps', label: 'blank gaps' }, { value: 'none', label: 'none' }] },
+    options: [{ value: 'rules', label: 'rules' }, { value: 'summary-only', label: 'summary rules' }, { value: 'summary-line', label: 'summary line', terminalOnly: true }, { value: 'gaps', label: 'blank gaps' }, { value: 'none', label: 'none' }] },
   { key: 'showThinking', section: 'Content', label: 'Thinking', help: 'Show or hide the model\'s reasoning blocks.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
   { key: 'showSubagents', section: 'Content', label: 'Subagent messages', help: 'Show or hide what spawned subagents said.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
   { key: 'timeMarkers', section: 'Content', label: 'Dates and gaps', help: 'Day separators and "2h later" rules between messages.', options: ON_OFF },
@@ -363,8 +370,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'userBold', section: 'Style', label: 'Bold prompts', help: 'Draw your prompts in bold.', options: ON_OFF },
   { key: 'thinking', section: 'Style', label: 'Thinking', help: 'How reasoning lines are drawn.',
     options: [{ value: 'tone', label: 'tone colour' }, { value: 'muted-italic', label: 'muted italic' }, { value: 'amber-italic', label: 'amber italic' }, { value: 'compact', label: 'one-line preview' }] },
-  { key: 'toolRows', section: 'Style', label: 'Tool rows', help: 'How a folded tool call reads.',
-    options: [{ value: 'default', label: 'default' }, { value: 'dim', label: 'muted' }, { value: 'shell-bold', label: 'bold name' }, { value: 'dollar-shell', label: '$ Shell' }, { value: 'activity-log', label: 'activity log' }] },
+  { key: 'toolRows', section: 'Style', label: 'Tool rows', help: 'How a folded tool call reads in a stream view.',
+    options: [{ value: 'default', label: 'default' }, { value: 'dim', label: 'muted' }, { value: 'shell-bold', label: 'bold name' }, { value: 'dollar-shell', label: '$ Shell' }, { value: 'activity-log', label: 'activity log' }, { value: 'compact-counts', label: 'compact counts', terminalOnly: true }] },
   { key: 'promptTimestamps', section: 'Style', label: 'Prompt times', help: 'HH:MM at the end of each prompt.', options: ON_OFF },
   { key: 'replyTimestamps', section: 'Style', label: 'Reply times', help: 'HH:MM at the end of each reply\'s first line.', options: ON_OFF },
   { key: 'diffPreview', section: 'Style', label: 'Diff previews', help: 'A few changed lines under a folded edit, or its heading alone.', options: ON_OFF },
@@ -378,6 +385,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'composerTitle', section: 'Composer', label: 'Dock title', help: 'Who the draft goes to, on the dock\'s border.', options: ON_OFF },
   { key: 'composerStatus', section: 'Composer', label: 'Turn status', help: 'The working row above the composer: a ▌ rail on a raised band, or a ● dot in line with the text.',
     options: [{ value: 'rail', label: '▌ rail' }, { value: 'dot', label: '● dot' }] },
+  { key: 'workingAnimation', section: 'Composer', label: 'Working animation', help: 'How the active turn indicator moves.',
+    options: [{ value: 'spinner', label: 'spinner' }, { value: 'pulse', label: 'subtle pulse' }, { value: 'steady', label: 'steady' }] },
   { key: 'composerBorder', section: 'Composer', label: 'Dock border', help: 'The dock\'s frame.',
     options: [{ value: 'rounded', label: 'rounded' }, { value: 'square', label: 'square' }, { value: 'heavy', label: 'heavy' }] },
   { key: 'composerSize', section: 'Composer', label: 'Dock height', help: 'Grow with the draft from the smallest dock, or keep a compact or tall floor.',
@@ -658,6 +667,7 @@ export function viewCardStyle(spec: ViewSpec): ViewCardStyle {
       promptRule: spec.promptRule, userBold: spec.userBold, thinking: spec.thinking, toolRows: spec.toolRows,
       promptTimestamps: spec.promptTimestamps, replyTimestamps: spec.replyTimestamps, diffPreview: spec.diffPreview, textWidth: spec.textWidth,
       turnRules: spec.turnBoundaries === 'rules' || spec.turnBoundaries === 'summary-only',
+      plainTurnSummary: spec.turnBoundaries === 'summary-line',
     }
     cardStyleCache.set(spec, style)
   }
@@ -666,7 +676,7 @@ export function viewCardStyle(spec: ViewSpec): ViewCardStyle {
 
 /** Turn landmarks: a rule only where it carries a summary, else a blank `break`. */
 export function viewQuietTurns(spec: ViewSpec): boolean {
-  return spec.turnBoundaries === 'summary-only' || spec.turnBoundaries === 'gaps'
+  return spec.turnBoundaries === 'summary-only' || spec.turnBoundaries === 'summary-line' || spec.turnBoundaries === 'gaps'
 }
 
 const nestedStyleCache = new WeakMap<ViewCardStyle, ViewCardStyle>()
@@ -741,16 +751,21 @@ export type WebViewSettings = {
 }
 
 /** What applying `spec` sets on the web: its message mode, then the settings it pins. */
-export function webSettingsFromSpec(spec: ViewSpec): WebViewSettings {
+export function webSettingsFromSpec(spec: ViewSpec, base?: ViewSpec, overrides?: CustomViewOverrides): WebViewSettings {
   const viewMode: WebViewModeName = spec.toolGrouping === 'agents' || spec.agentCards === 'all' ? 'agents'
     : spec.flow === 'stream' ? 'stream'
     : spec.cardFilter === 'prose' ? 'continue'
     : spec.foldDefault === 'expand-all' ? 'full'
     : 'conversation'
-  const width = spec.transcriptWidth ?? (spec.textWidth === 'full' ? 'full' : null)
+  // The Claude refresh pins these defaults only in the terminal. Web edits
+  // still apply, including stored values that match the new terminal defaults.
+  const claudeBase = base === BUILTIN_VIEW_SPECS['claude-code'] ? base : null
+  const transcriptWidth = claudeBase?.transcriptWidth === spec.transcriptWidth && overrides?.transcriptWidth === undefined ? null : spec.transcriptWidth
+  const textWidth = claudeBase?.textWidth === spec.textWidth && overrides?.textWidth === undefined ? 'measure' : spec.textWidth
+  const width = transcriptWidth ?? (textWidth === 'full' ? 'full' : null)
   return {
     viewMode,
-    density: spec.density,
+    density: claudeBase?.density === spec.density && overrides?.density === undefined ? null : spec.density,
     timelineWidth: width === null ? null : width === 'full' ? 'full' : 'centered',
     stickyHeaders: spec.promptNavigation ? true : spec.stickyHeaders,
     diffStyle: spec.diffLayout === null ? null : spec.diffLayout === 'split' ? 'split' : 'stacked',

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { ViewWorkingAnimation } from '../../../viewSpec'
 import type { AgentProvider } from '../../../../lib/types'
 import type { RefObject } from 'react'
 import type { Dispatch } from 'react'
@@ -118,6 +119,7 @@ export type UseSubmitComposerFromDockGroupContext = {
   composerSendStartedAt: number | null
   composerWaitingStatusSeed: string
   composerWaitingSuffix: string | null
+  workingAnimation?: ViewWorkingAnimation
   composerWaitingOnUser: 'Waiting for your answer' | 'Waiting for your approval' | null
   visibleAwaitingPersistedTurn: boolean
   selectedSessionKey: string | null
@@ -147,7 +149,7 @@ export function useSubmitComposerFromDockGroup(ctx: UseSubmitComposerFromDockGro
     readerContextMeta, fleetStripSegments, setShowToolCalls, setError, searchQuery, searchMatches,
     searchMatchIndex, visibleTranscriptCards, turnRunningForComposer, chatTurnStatusRows,
     densityState, composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix,
-    composerWaitingOnUser, visibleAwaitingPersistedTurn, selectedSessionKey,
+    workingAnimation, composerWaitingOnUser, visibleAwaitingPersistedTurn, selectedSessionKey,
   } = ctx
 
   const submitComposerFromDock = () => {
@@ -228,7 +230,7 @@ export function useSubmitComposerFromDockGroup(ctx: UseSubmitComposerFromDockGro
   const readerFooterChrome: WindowChrome = runReaderFooterChrome({
     chatTurnStatusRows, idleTickerShown, embeddedComposerChrome, densityState, theme,
     visibleComposerSending, composerSendStartedAt, composerWaitingStatusSeed,
-    composerWaitingSuffix, composerWaitingOnUser, visibleAwaitingPersistedTurn, followTail,
+    composerWaitingSuffix, workingAnimation, composerWaitingOnUser, visibleAwaitingPersistedTurn, followTail,
     visibleTranscriptCards, turnRunningForComposer, embeddedComposer, idleTickerOff: !viewIdleTicker,
     selectedSessionKey,
   })

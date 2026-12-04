@@ -35,6 +35,7 @@ const OTHER_SESSION = {
   firstPrompt: 'Unrelated idle tab',
   lastModified: 1_699_999_999_000,
 }
+const compactClaude = process.env.LIVE_TOOL_VIEW === 'claude-code'
 const COMMAND = 'git status --short'
 const OUTPUT = 'M  tui/opentui/App.tsx\nM  tui/format.ts\n'
 const INTRO = 'I will inspect the working tree first.'
@@ -71,6 +72,7 @@ mock.module('./metadataWorkerClient', () => ({
 const service = await import('../../lib/tui/service')
 mock.module('../../lib/tui/service', () => ({
   ...service,
+  readTuiTranscriptView: compactClaude ? async () => 'claude-code' : service.readTuiTranscriptView,
   readTuiSessions: async () => [SESSION, OTHER_SESSION],
   readTuiSessionDetail: async () => EMPTY_DETAIL,
   readTuiSessionMetadata: async () => ({ models: [], currentModel: null, contextUsage: null }),
@@ -190,6 +192,12 @@ try {
   await emitFrame({ type: 'stream_event', event: { type: 'content_block_stop', index: 1 } })
 
   const runningFrame = setup.captureCharFrame()
+  if (compactClaude && !runningFrame.split('\n').some(row => /Running · \d+s/.test(row) && row.includes(COMMAND))) {
+    throw new Error(`Claude compact view did not show the tool's elapsed time and command:\n${runningFrame}`)
+  }
+  if (compactClaude && runningFrame.includes(' · done ')) {
+    throw new Error(`Claude compact view showed a completion hint during an active turn:\n${runningFrame}`)
+  }
   if (!runningFrame.includes('git status')) {
     throw new Error(`Live card never rendered the streamed command:\n${runningFrame}`)
   }
@@ -217,11 +225,48 @@ try {
   if (!/\d+s\s+·/.test(runningFrame)) {
     throw new Error(`Turn status line lost its elapsed clock while streaming:\n${runningFrame}`)
   }
-  if (runningFrame.indexOf(INTRO) > runningFrame.indexOf('tool Bash')) {
+  if (runningFrame.indexOf(INTRO) > runningFrame.indexOf(compactClaude ? '○ Running' : 'tool Bash')) {
     throw new Error(`Claude text did not stream into the conversation before its tool call:\n${runningFrame}`)
   }
   if ((runningFrame.match(new RegExp(INTRO.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) ?? []).length !== 1) {
     throw new Error(`Claude text rendered outside the transcript or more than once:\n${runningFrame}`)
+  }
+
+  if (compactClaude) {
+    const hook = { type: 'system', session_id: SESSION_ID, hook_id: 'hook-1', hook_event: 'PostToolUse', hook_name: 'fixture' }
+    await emitFrame({ ...hook, uuid: 'hook-progress-1', subtype: 'hook_progress' })
+    if (!setup.captureCharFrame().includes('Running PostToolUse hook')) {
+      throw new Error(`Claude status did not surface hook progress:\n${setup.captureCharFrame()}`)
+    }
+    await emitFrame({ ...hook, uuid: 'hook-response-1', subtype: 'hook_response', outcome: 'success' })
+    if (setup.captureCharFrame().includes('Running PostToolUse hook')) {
+      throw new Error('Claude status retained a finished hook')
+    }
+    await emitFrame({ type: 'user', message: {
+      role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_smoke_1', content: OUTPUT }],
+    } })
+    if (!setup.captureCharFrame().includes('Ran 1 shell command')) {
+      throw new Error(`The running command did not settle into a count:\n${setup.captureCharFrame()}`)
+    }
+    await emitFrame({
+      type: 'stream_event',
+      event: {
+        type: 'content_block_start', index: 2,
+        content_block: { type: 'tool_use', id: 'toolu_smoke_error', name: 'Bash', input: { command: 'fixture-fail' } },
+      },
+    })
+    await emitFrame({ type: 'user', message: {
+      role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_smoke_error', content: 'fixture failed', is_error: true }],
+    } })
+    const settled = setup.captureCharFrame()
+    if (!settled.includes('Ran 1 shell command') || !settled.split('\n').some(row => row.includes('ERROR') && row.includes('fixture-fail'))) {
+      throw new Error(`Claude folded away a failed command or miscounted successful commands:\n${settled}`)
+    }
+    console.log('OpenTUI live Claude compact tool stream smoke passed')
+    closeStream()
+    streamClosed = true
+    act(() => { setup.renderer.destroy() })
+    process.exit(0)
   }
 
   // Navigate to a different session while the first session's stream remains

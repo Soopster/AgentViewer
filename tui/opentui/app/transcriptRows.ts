@@ -5,6 +5,7 @@ import type { TuiTranscriptWidth } from '../../../lib/tuiState'
 import { mergeFileEditStats } from '../../../lib/turnEditStats'
 import type { ProviderSelection } from '../../../lib/types'
 import type { TuiTranscriptCard, TuiTranscriptCardLine, TuiTranscriptCodeBlock } from '../../format'
+import { canonicalToolName, normalizedToolKey } from '../../format/tools'
 import { BASH_OK_LINE } from '../../format/types'
 import type { TuiTranscriptView, TuiThemePalette } from '../../theme'
 import { extractDiffText, PIERRE_DIFF_CACHE } from './diffCache'
@@ -12,7 +13,7 @@ import type { InlineTextSegment } from './inlineText'
 import { formatTimeGap } from './liveStream'
 import { readerRowCard } from './readerRows'
 import { MAX_CODE_BLOCK_RENDER_LINES, MAX_MARKDOWN_SYNTAX_CHARS } from './timing'
-import { EMPTY_LANDMARKS, transcriptToolColor, streamToolCardMarker, streamStatusColor, toolNameFromTranscriptLine, transcriptColor, streamToolGroupMarker, transcriptAccent } from './transcriptStyle'
+import { EMPTY_LANDMARKS, transcriptToolColor, streamToolCardMarker, streamStatusColor, toolNameFromTranscriptLine, transcriptColor, streamToolGroupMarker, transcriptAccent, transcriptTurnLandmark } from './transcriptStyle'
 import { turnDigest, turnDigestText } from './turnDigest'
 import { mergeSubagentCards } from './subagentCards'
 import type { CardLandmark, AgentToolGroupCard, CardDisplayData } from './types'
@@ -45,14 +46,18 @@ export function computeAllLandmarks(
   streamMode: boolean,
   quietTurns = false,
   timeMarkers = true,
-  unreadLabel?: string): CardLandmark[][] {
+  unreadLabel?: string,
+  turnSummaries?: ReadonlyMap<string, CardLandmark>): CardLandmark[][] {
   const result: CardLandmark[][] = new Array(cards.length)
   for (let i = 0; i < cards.length; i++) {
     const card = cards[i]
     const prev = i > 0 ? cards[i - 1] : null
     let landmarks: CardLandmark[] | null = null
 
-    if (streamMode
+    if (streamMode && turnSummaries) {
+      const summary = turnSummaries.get(card.key)
+      if (summary) landmarks = [summary]
+    } else if (streamMode
       && prev
       && (
         card.role === 'user'
@@ -371,7 +376,7 @@ export function visibleCardsForTranscriptView(cards: TuiTranscriptCard[], view: 
   const spec = specOf(view)
   const filtered = spec.cardFilter === 'prose' ? cards.filter(card => !card.autoFold)
     : spec.cardFilter === 'no-system' ? cards.filter(card => card.category !== 'system'
-      || (spec.toolRows === 'activity-log' && card.lines.some(line => line.tone === 'result_error')))
+      || (['activity-log', 'compact-counts'].includes(spec.toolRows) && card.lines.some(line => line.tone === 'result_error')))
     : spec.cardFilter === 'prompts' ? cards.filter(card => card.role === 'user' && card.category === 'conversation')
     : cards
   const shown = spec.showThinking && spec.showSubagents ? filtered : filtered.filter(card =>
@@ -380,6 +385,9 @@ export function visibleCardsForTranscriptView(cards: TuiTranscriptCard[], view: 
   // Agents view drops the empty assistant shells a tool-only message leaves
   // behind (a header and a "No visible content" row each) before grouping, so
   // the tool calls either side of one merge into a single group.
+  if (spec.flow === 'stream' && spec.toolRows === 'compact-counts') {
+    return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => compactActivityKind(card) !== null)
+  }
   if (spec.toolGrouping === 'agents') return groupAgentsToolCards(merged.filter(card => !isStreamGhostCard(card)))
   // Ghosts go first: an empty assistant shell between two tool calls would
   // otherwise split them into two groups.
@@ -402,6 +410,65 @@ function canSummarizeActivity(card: TuiTranscriptCard): boolean {
   return !card.pending && hasActivityLogHeader(card) && streamToolCardMarker(card) === '●'
 }
 
+type CompactActivityKind = 'search' | 'read' | 'directory' | 'shell'
+
+function compactActivityKind(card: TuiTranscriptCard): CompactActivityKind | null {
+  if (!canSummarizeActivity(card) || card.fileEdits?.length || card.editDiff || (card.toolNames?.length ?? 0) > 1) return null
+  const name = card.toolNames?.[0] ?? streamToolSummaryName(card)
+  const key = normalizedToolKey(name)
+  if (['ls', 'list_dir', 'list_directory', 'listdirectory'].includes(key)) return 'directory'
+  switch (canonicalToolName(name)) {
+    case 'Bash': {
+      const summary = agentsToolSummaryLine(card).text
+      const command = summary.slice(summary.indexOf(':') + 1).trim()
+      // Classify single shell lookups using the same recognition as the expanded row.
+      const lookup = summarizeShellCommand(command)
+      if (!lookup || / · \d+ more$/.test(lookup.detail)) return 'shell'
+      if (lookup.verb === 'Listed') return 'directory'
+      if (lookup.verb === 'Read') return 'read'
+      if (lookup.verb === 'Searched') return 'search'
+      return lookup.verb === 'Edited' ? null : 'shell'
+    }
+    case 'Read': return 'read'
+    case 'Grep':
+    case 'Glob': return 'search'
+    default: return null
+  }
+}
+
+export function compactActivitySummary(cards: TuiTranscriptCard[]): string | null {
+  const labels = {
+    search: ['Searched for', 'pattern', 'patterns'],
+    read: ['Read', 'file', 'files'],
+    directory: ['Listed', 'directory', 'directories'],
+    shell: ['Ran', 'shell command', 'shell commands'],
+  }
+  const counts = new Map<CompactActivityKind, number>()
+  for (const card of cards) {
+    const kind = compactActivityKind(card)
+    if (!kind) return null
+    counts.set(kind, (counts.get(kind) ?? 0) + 1)
+  }
+  return [...counts].map(([kind, count], index) => {
+    const [verb, singular, plural] = labels[kind]
+    return `${index ? verb.toLowerCase() : verb} ${count} ${count === 1 ? singular : plural}`
+  }).join(' · ') || null
+}
+
+export function historicalTurnSummaries(cards: readonly TuiTranscriptCard[]): ReadonlyMap<string, CardLandmark> {
+  const summaries = new Map<string, CardLandmark>()
+  let promptIndex = -1
+  cards.forEach((card, index) => {
+    if (card.role !== 'user') return
+    if (promptIndex >= 0) {
+      const summary = transcriptTurnLandmark(cards, promptIndex, index, true)
+      if (summary) summaries.set(card.key, summary)
+    }
+    promptIndex = index
+  })
+  return summaries
+}
+
 export function isActivityLogCompaction(card: TuiTranscriptCard): boolean {
   return card.provider === 'codex' && card.lines.length === 1 && card.lines[0]?.text === 'Context compaction completed.'
 }
@@ -422,8 +489,8 @@ export function usesAgentCardPresentation(
   card: TuiTranscriptCard,
   view: TranscriptViewLike,
 ): boolean {
-  const { agentCards } = specOf(view)
-  return agentCards === 'all' || (agentCards === 'operational' && isStreamOperationalCard(card))
+  const { agentCards, flow, toolRows } = specOf(view)
+  return agentCards === 'all' || ((agentCards === 'operational' || flow === 'stream' && toolRows === 'compact-counts') && isStreamOperationalCard(card))
 }
 
 export function shouldCenterTranscriptCard(

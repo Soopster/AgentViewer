@@ -23,7 +23,7 @@ import { CARD_PROFILE } from './perf'
 import { sessionKey } from './sessionList'
 import { EMPTY_LANDMARKS, transcriptAccent, continuousTurnFooter } from './transcriptStyle'
 import { findReaderCard, readerLayoutOffset, readerRowKey } from './readerRows'
-import { cardDiffView, agentToolCardsFor, countCodeBlockLines, usesAgentCardPresentation, renderedBodyLines, computeAllLandmarks } from './transcriptRows'
+import { cardDiffView, agentToolCardsFor, countCodeBlockLines, usesAgentCardPresentation, renderedBodyLines, computeAllLandmarks, historicalTurnSummaries } from './transcriptRows'
 import { type TranscriptCardSelectionVariants, type TranscriptCardVariantCacheEntry, cachedTranscriptCardSelectionVariants, selectTranscriptCardVariants } from './TranscriptCard'
 
 // The mounted slice of the transcript: the window derivation and the whole
@@ -83,6 +83,7 @@ export type TranscriptWindowInputs = Pick<TranscriptCardVariantInputs,
   isContinuousView: boolean
   groupedToolView: boolean
   liveCardCount: number
+  turnRunning: boolean
   resumeMarkerIndex: number
   unreadBoundaryIndex: number
   pendingNewCount: number
@@ -298,7 +299,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   const renderer = useRenderer()
   const windowVisible = useWindowVisible()
   const {
-    visibleTranscriptCards, followTail, isScrollbackView, scrollbackExpanded, scrollbackToggledKeys,
+    visibleTranscriptCards, followTail, isScrollbackView, scrollbackExpanded, scrollbackToggledKeys, turnRunning,
     resolvedExpandedKeys, thinkingFullKeys, expandedCardKeys, collapsedCardKeys, viewSpec, focused, transcriptView,
     isPreviewMode, isChatLikeView, isContinuousView, groupedToolView, liveCardCount, resumeMarkerIndex,
     unreadBoundaryIndex, pendingNewCount, unreadLabel, provider, shouldEnableSyntaxHighlighting, searchMatches, searchMatchIndex,
@@ -334,6 +335,10 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // render collapsed (see expandedKeysForRender), so what a mounted card costs
   // there is bounded by density, not by how many are mounted..
   const totalTranscriptCards = visibleTranscriptCards.length
+  const activePromptIndex = useMemo(
+    () => turnRunning && viewSpec.toolRows === 'compact-counts' ? visibleTranscriptCards.findLastIndex(card => card.role === 'user') : null,
+    [turnRunning, viewSpec.toolRows, visibleTranscriptCards],
+  )
   const { windowStore } = inputs
   const readerWindowStart = useSyncExternalStore(windowStore.subscribe, windowStore.get, windowStore.get)
   // Six viewport heights give wheel flings room to advance before a slide.
@@ -602,6 +607,10 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // with a landmark got a fresh one — and a fresh display object, and a
   // re-render — on a commit that had only moved the window.
   const landmarksByCardRef = useRef(new WeakMap<TuiTranscriptCard, CardLandmark[]>())
+  const turnSummaries = useMemo(
+    () => viewSpec.turnBoundaries === 'summary-line' ? historicalTurnSummaries(visibleTranscriptCards) : undefined,
+    [viewSpec.turnBoundaries, visibleTranscriptCards],
+  )
   const allLandmarks = useMemo(() => {
     const byCard = landmarksByCardRef.current
     // Marker indices are absolute; shift them into window space. A marker that
@@ -616,10 +625,11 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
       viewQuietTurns(viewSpec),
       viewSpec.timeMarkers,
       unreadLabel,
+      turnSummaries,
     )
     renderedTranscriptCards.forEach((card, index) => byCard.set(card, next[index]))
     return next
-  }, [renderedTranscriptCards, transcriptRenderStart, resumeMarkerIndex, unreadBoundaryIndex, pendingNewCount, unreadLabel, viewSpec, isChatLikeView])
+  }, [renderedTranscriptCards, transcriptRenderStart, resumeMarkerIndex, unreadBoundaryIndex, pendingNewCount, unreadLabel, viewSpec, isChatLikeView, turnSummaries])
   const cardDisplayCacheRef = useRef(new WeakMap<TuiTranscriptCard, {
     inputs: {
       isExpanded: boolean
@@ -788,6 +798,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
         imessageStyle,
         transcriptWidth,
         streamMode: isChatLikeView,
+        pendingToolActive: card.pending && activePromptIndex !== null && absoluteIndex > activePromptIndex,
         viewStyle: viewCardStyle(viewSpec),
         turnFooter: viewSpec.turnFooter ? continuousTurnFooter(card, visibleTranscriptCards[absoluteIndex + 1]) : null,
         agentsMode: usesAgentCardPresentation(card, viewSpec),
@@ -856,6 +867,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     setTranscriptDiffSelectionAnchorForCard,
     setTranscriptDiffRowCursorForCard,
     transcriptLinkCwd,
+    activePromptIndex,
   ])
   // Delete only departed cards after the window commits. Overlap keeps its
   // identities and ordinary selection/typing renders do no cache bookkeeping.
