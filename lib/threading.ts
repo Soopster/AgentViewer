@@ -1,4 +1,4 @@
-import { findPluginBlockRegions, type PluginBlock } from './blockRegistry'
+import { blockParsersVersion, findPluginBlockRegions, type PluginBlock } from './blockRegistry'
 import type { PluginToolCard } from './types'
 import { findCoordinatorRegions, type CoordinatorMailMessage, type CoordinatorTranscriptRegion } from './coordinatorTranscript'
 import type {
@@ -492,6 +492,7 @@ export function buildThreadedMessages(messages: SessionMessage[]): ThreadedMessa
 export type IncrementalThreadingCache = {
   messages: SessionMessage[]
   threaded: ThreadedMessage[]
+  parserVersion: number
 }
 
 /**
@@ -511,6 +512,7 @@ export function buildThreadedMessagesIncremental(
   messages: SessionMessage[],
   cache: IncrementalThreadingCache,
 ): ThreadedMessage[] | null {
+  if (cache.parserVersion !== blockParsersVersion()) return null
   const { messages: prevMessages, threaded: prevThreaded } = cache
 
   // Only useful when messages grew

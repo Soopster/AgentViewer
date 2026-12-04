@@ -2,6 +2,7 @@ import { readSessionSearchStream, sessionSearchQuery } from '../session-index/se
 import type { PluginSessionInsightsService } from '../plugins/sessionInsights'
 import { beginProviderLoading } from '../providerLoading'
 import { timeSendPhase } from '../sendPhaseTrace'
+import { blockParsersVersion } from '../blockRegistry'
 import {
   buildThreadedMessages,
   buildThreadedMessagesIncremental,
@@ -576,7 +577,7 @@ function threadMessages(session: Session, messages: SessionMessage[]): ThreadedM
   let threaded: ThreadedMessage[] | null = null
   if (cached) threaded = buildThreadedMessagesIncremental(messages, cached)
   const nextThreaded = threaded ?? buildThreadedMessages(messages)
-  touchThreadingCache(key, { messages, threaded: nextThreaded })
+  touchThreadingCache(key, { messages, threaded: nextThreaded, parserVersion: blockParsersVersion() })
   return nextThreaded
 }
 

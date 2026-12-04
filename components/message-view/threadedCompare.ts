@@ -47,7 +47,10 @@ function threadedBlockEqual(a: ThreadedMessage['blocks'][number], b: ThreadedMes
         && a.stdout === b.stdout
         && a.stderr === b.stderr
     case 'plugin_block':
-      return b.type === 'plugin_block' && a.kind === b.kind && a.text === b.text
+      return b.type === 'plugin_block'
+        && a.kind === b.kind
+        && a.text === b.text
+        && compactStableFingerprint(a.card) === compactStableFingerprint(b.card)
     case 'coordinator_brief':
       return b.type === 'coordinator_brief' && a.text === b.text
     case 'coordinator_mail':

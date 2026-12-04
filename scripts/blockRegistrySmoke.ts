@@ -4,8 +4,12 @@
 import assert from 'node:assert/strict'
 import { parseLocalPluginManifest } from '../lib/plugins/localManifest'
 import { syncBlocksFrom } from '../lib/plugins/blockContributions'
-import { blockPatternProblem, findPluginBlockRegions, registerBlockParser } from '../lib/blockRegistry'
-import { buildThreadedMessages } from '../lib/threading'
+import { blockParsersVersion, blockPatternProblem, findPluginBlockRegions, registerBlockParser, subscribeBlockParsers } from '../lib/blockRegistry'
+import { buildThreadedMessages, buildThreadedMessagesIncremental } from '../lib/threading'
+import { applyPluginSettings, readPluginSettings, withPluginEnabled } from '../lib/plugins/enablement'
+import compactMemory from '../plugins/compact-memory-transcript/plugin.json'
+import { manifest as projectMemory } from '../plugins/project-memory/manifest'
+import { manifest as corrections } from '../plugins/corrections/manifest'
 import { formatTranscriptCards, formatTranscriptExpandedText } from '../tui/format'
 import { registerTuiToolFormatter } from '../tui/format/registry'
 import { exportSessionToHtml } from '../lib/export'
@@ -39,6 +43,35 @@ assert.ok(html.includes('Ticket 7') && html.includes('data-kind="tickets.ref"'),
 // Withdrawn with its plugin; nothing changes for text no parser claims.
 syncBlocksFrom([])
 assert.deepEqual(withBlock('before TICKET-42 after')[0]!.blocks.map(block => block.type), ['text'])
+
+const memoryManifest = parseLocalPluginManifest(compactMemory, new Set()).manifest!
+const memoryManifests = [projectMemory, corrections, memoryManifest]
+const settings = readPluginSettings()
+const prompt = [
+  'Review the changes.',
+  '<agent_viewer_project_memory>\nProject memory notes.\n\n### Check the relevant smoke\nNote body.\n</agent_viewer_project_memory>',
+  '<agent_viewer_corrections>\nPrior corrections.\n- Check both renderers.\n</agent_viewer_corrections>',
+].join('\n\n')
+const messages = [message('user', [{ type: 'text', text: prompt }]), message('assistant', [{ type: 'text', text: 'Reviewing.' }])]
+const cards = () => buildThreadedMessages(messages)[0]!.blocks.flatMap(block => block.type === 'plugin_block' ? [block.card] : [])
+syncBlocksFrom(memoryManifests)
+assert.deepEqual(cards().map(card => card.lines), [['Check the relevant smoke'], ['Check both renderers.']])
+const cache = { messages, threaded: buildThreadedMessages(messages), parserVersion: blockParsersVersion() }
+const appended = [...messages, message('user', [{ type: 'text', text: 'Continue.' }])]
+assert.ok(buildThreadedMessagesIncremental(appended, cache))
+let observedVersion = cache.parserVersion
+const stopObserving = subscribeBlockParsers(() => { observedVersion = blockParsersVersion() })
+applyPluginSettings(withPluginEnabled(settings, compactMemory.id, false))
+syncBlocksFrom(memoryManifests)
+assert.ok(observedVersion > cache.parserVersion)
+assert.equal(buildThreadedMessagesIncremental(appended, cache), null, 'parser changes invalidate an otherwise reusable transcript')
+assert.deepEqual(cards().map(card => card.title), ['Project memory recalled', 'Learned corrections shown'])
+applyPluginSettings(withPluginEnabled(settings, compactMemory.id, true))
+syncBlocksFrom(memoryManifests)
+assert.deepEqual(cards().map(card => card.lines), [['Check the relevant smoke'], ['Check both renderers.']])
+applyPluginSettings(settings)
+stopObserving()
+syncBlocksFrom([])
 
 // Bounded patterns, refused up front.
 for (const bad of [{ pattern: '' }, { pattern: 'x'.repeat(201) }, { pattern: '(a+)+$' }, { pattern: '(' }, { pattern: 'a', flags: 'g' }]) assert.ok(blockPatternProblem(bad), `refused ${bad.pattern.slice(0, 12)}`)

@@ -26,6 +26,16 @@ try {
     return route.fulfill({ json: requested === '/fixture' ? { kind: 'directory', path: '/fixture', parent: '/', entries, parentEntries: [], truncated: false } : { kind: 'text', path: requested, size: 8, content: requested.endsWith('z.md') ? 'SECOND FILE CONTENT' : 'FIRST FILE CONTENT', truncated: false } })
   })
   await page.goto(`http://127.0.0.1:${server.address().port}`)
+  const transcript = page.getByRole('region', { name: 'Memory transcript' })
+  const compactCards = transcript.getByRole('checkbox', { name: 'Compact memory cards' })
+  for (const [enabled, titles] of [
+    [true, ['Check the relevant smoke', 'Check both renderers.']],
+    [false, ['Project memory recalled', 'Learned corrections shown']],
+    [true, ['Check the relevant smoke', 'Check both renderers.']],
+  ]) {
+    await compactCards.setChecked(enabled)
+    for (const title of titles) await transcript.getByText(title, { exact: true }).waitFor()
+  }
   await page.getByText('Live board', { exact: true }).waitFor()
   await page.getByText('Meter 0 running', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Increment', exact: true }).click()
@@ -47,5 +57,5 @@ try {
   await page.getByRole('button', { name: 'Close views', exact: true }).click()
   assert.match(await page.evaluate(async () => { try { await window.savedApp.commands.run('git'); return 'unexpected' } catch (error) { return error.message } }), /closed/)
   assert.deepEqual(errors, [])
-  console.log('Web mod app: PASS (StrictMode subscriptions, live data/component updates, component state, qualified navigation, retargeted/closed actions and file destination changes)')
+  console.log('Web mod app: PASS (StrictMode subscriptions, live data/component updates, component state, qualified navigation, retargeted/closed actions, file destination changes and live transcript card toggles)')
 } finally { await browser?.close(); if (server) await new Promise(resolve => server.close(resolve)); await rm(directory, { recursive: true, force: true }) }

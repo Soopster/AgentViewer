@@ -1,0 +1,40 @@
+{
+  "id": "compact-memory-transcript",
+  "title": "Compact Memory Transcript",
+  "description": "Shows project memory and learned corrections as compact cards in the transcript.",
+  "blocks": [
+    {
+      "kind": "memory-preview",
+      "pattern": "[\\r\\n \\t]{0,4}<agent_viewer_project_memory>\\r?\\n[^\\r\\n]{1,200}\\r?\\n[\\r\\n \\t]{0,8}(?:### |- )([^\\r\\n]{1,250})[\\s\\S]{0,30000}?</agent_viewer_project_memory>",
+      "title": "Project memory",
+      "lines": [
+        "{1}"
+      ]
+    },
+    {
+      "kind": "memory",
+      "pattern": "[\\r\\n \\t]{0,4}<agent_viewer_project_memory>[\\s\\S]{0,30000}?</agent_viewer_project_memory>",
+      "title": "Project memory"
+    },
+    {
+      "kind": "correction-preview",
+      "pattern": "[\\r\\n \\t]{0,4}<agent_viewer_corrections>\\r?\\n[^\\r\\n]{1,200}\\r?\\n[\\r\\n \\t]{0,8}- ([^\\r\\n]{1,250})[\\s\\S]{0,4000}?</agent_viewer_corrections>",
+      "title": "Learned corrections",
+      "lines": [
+        "{1}"
+      ]
+    },
+    {
+      "kind": "corrections",
+      "pattern": "[\\r\\n \\t]{0,4}<agent_viewer_corrections>[\\s\\S]{0,4000}?</agent_viewer_corrections>",
+      "title": "Learned corrections"
+    }
+  ],
+  "views": [
+    {
+      "id": "preview",
+      "title": "Compact Memory Transcript"
+    }
+  ],
+  "version": "1.0.0"
+}

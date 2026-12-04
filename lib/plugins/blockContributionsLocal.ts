@@ -1,7 +1,7 @@
-// The TUI transcript worker threads transcripts but holds no plugin catalog, so
-// it reads the user's mods directly: only mods can declare blocks there, and a
-// reload re-registers them. Idempotent; call once at worker boot.
+// The TUI transcript worker uses the blocks declared by shipped and user mods.
+// Idempotent; call once at worker boot.
 import { localPluginDiscovery, subscribeLocalPluginReload } from './localPlugins'
+import { subscribePluginEnablement } from './enablement'
 import { syncBlocksFrom } from './blockContributions'
 
 let installed = false
@@ -11,5 +11,6 @@ export function installLocalPluginBlocks(): void {
   if (installed) return
   installed = true
   subscribeLocalPluginReload(sync)
+  subscribePluginEnablement(sync)
   sync()
 }

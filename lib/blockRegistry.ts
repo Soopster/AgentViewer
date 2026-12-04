@@ -26,17 +26,31 @@ export type BlockRegionParser = {
 
 const parsers = new Map<string, BlockRegionParser>()
 let version = 0
+const listeners = new Set<() => void>()
+
+function notifyParsersChanged(): void {
+  version++
+  for (const listener of listeners) listener()
+}
 
 export function registerBlockParser(parser: BlockRegionParser): () => void {
   parsers.set(parser.id, parser)
-  version++
+  notifyParsersChanged()
   return () => {
-    if (parsers.get(parser.id) === parser) { parsers.delete(parser.id); version++ }
+    if (parsers.get(parser.id) === parser) {
+      parsers.delete(parser.id)
+      notifyParsersChanged()
+    }
   }
 }
 
 /** Changes whenever parsers change, so a cache of threaded transcripts can tell it is stale. */
 export function blockParsersVersion(): number { return version }
+
+export function subscribeBlockParsers(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
 
 /** Every plugin region in `text`, a parser that throws or answers badly contributing none. */
 export function findPluginBlockRegions(text: string): PluginBlockRegion[] {

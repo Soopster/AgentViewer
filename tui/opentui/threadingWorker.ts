@@ -1,6 +1,8 @@
-import { patternBlockParser, registerBlockParser } from '../../lib/blockRegistry'
+import { blockParsersVersion, patternBlockParser, registerBlockParser } from '../../lib/blockRegistry'
 import { SPEC_KIT_BLOCK } from '../../lib/specKit/block'
+import { applyPluginSettings, type PluginSettings } from '../../lib/plugins/enablement'
 import { installLocalPluginBlocks } from '../../lib/plugins/blockContributionsLocal'
+import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
 import { SessionCacheBudget } from './sessionCacheBudget'
 import { transcriptPayloadBytes } from './transcriptPayloadSize'
@@ -119,7 +121,7 @@ type SubagentsRequest = {
 }
 type RetainRequest = { kind: 'retain'; id: number; session: Session; retain: boolean }
 type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; session: Session; agentId: string; density: TuiDensity }
-type WorkerRequest = SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest
+type WorkerRequest = { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest
 
 type WorkerResponse = (
   | {
@@ -376,7 +378,9 @@ function threadMessages(
   messages: SessionMessage[],
 ): { threaded: ThreadedMessage[]; messages: SessionMessage[] } {
   const key = cacheKey(session)
-  const cached = threadingCacheByKey.get(key)
+  const parserVersion = blockParsersVersion()
+  const previous = threadingCacheByKey.get(key)
+  const cached = previous?.parserVersion === parserVersion ? previous : undefined
 
   if (cached && sameMessageSequence(messages, cached.messages)) {
     touchThreadingCache(key, cached)
@@ -395,7 +399,7 @@ function threadMessages(
   }
 
   const nextThreaded = threaded ?? buildThreadedMessages(messages)
-  touchThreadingCache(key, { messages: cacheMessages, threaded: nextThreaded })
+  touchThreadingCache(key, { messages: cacheMessages, threaded: nextThreaded, parserVersion })
   return { threaded: nextThreaded, messages: cacheMessages }
 }
 
@@ -564,6 +568,10 @@ function densityCardDelivery(card: TuiTranscriptCard, previous: TuiTranscriptCar
 
 self.onmessage = async (event) => {
   const data = event.data
+  if (data.kind === 'plugin-settings') {
+    applyPluginSettings(data.settings)
+    return
+  }
   reportWorkerHeap('threading')
   try {
     if (data.kind === 'retain') {
@@ -588,6 +596,7 @@ self.onmessage = async (event) => {
     }
     if (data.kind === 'subagent-transcript') {
       const raw = await readTuiSubagentMessages(data.session, data.agentId)
+      localPluginDiscovery()
       const threaded = buildThreadedMessages(raw)
       const subagentCards = threaded.map(message => formatTranscriptCard(message, data.density))
       self.postMessage({ id: data.id, ok: true, subagentCards })
@@ -737,6 +746,7 @@ self.onmessage = async (event) => {
       return
     }
     const { info, rawMessages, externalWriter } = await readTuiSessionDetailSource(data.session)
+    localPluginDiscovery()
     const sessionCacheKey = cacheKey(data.session)
     const separateTurnDurations = data.separateTurnDurations === true
     if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? -1) > data.id) {

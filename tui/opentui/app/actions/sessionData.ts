@@ -122,7 +122,8 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
   // refresh catches us up.
   if (!foreground && !sessionIsRunning && !awaitingPersistedTurnRef.current && typeof sessionLastModified === 'number') {
     const recordedMtime = sessionDetailMtimeRef.current.get(cacheKeyForGuards)
-    if (recordedMtime != null && recordedMtime >= sessionLastModified) return
+    if (recordedMtime != null && recordedMtime >= sessionLastModified
+      && loader.hasCurrentParsers(sessionDetailCacheRef.current.get(cacheKeyForGuards))) return
   }
   // Cache-first for foreground loads — show the last-known detail immediately
   // rather than flashing a spinner while disk IO / JSON parsing runs. A
@@ -174,6 +175,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
         typeof sessionLastModified === 'number'
         && recordedMtime != null
         && recordedMtime >= sessionLastModified
+        && loader.hasCurrentParsers(cached)
         && !awaitingPersistedTurnRef.current
         && !liveTranscriptBaselineRef.current.has(cacheKeyForGuards)
         && !sessionIsRunning
@@ -284,6 +286,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
       // once, which is the safe direction.
       const unchanged = displayedDetail !== null
         && sessionDetailOwnerKeys.get(displayedDetail) === cacheKey
+        && displayedDetail.threadedMessages === detail.threadedMessages
         && displayedDetail.rawMessages.length === detail.rawMessages.length
         && sessionMessageFingerprint(displayedDetail.rawMessages.at(-1)) === sessionMessageFingerprint(detail.rawMessages.at(-1))
         && sessionMessageSequenceFingerprint(displayedDetail.rawMessages) === sessionMessageSequenceFingerprint(detail.rawMessages)
@@ -293,7 +296,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
       if (unchanged) {
         // Keep the displayed and cached identities aligned so cache-first
         // revisits do not trigger a full transcript reformat on idle polls.
-        touchMapEntry(sessionDetailCacheRef.current, cacheKey, displayedDetail)
+        if (loader.hasCurrentParsers(displayedDetail)) touchMapEntry(sessionDetailCacheRef.current, cacheKey, displayedDetail)
       } else {
         setSessionDetail(detail)
       }

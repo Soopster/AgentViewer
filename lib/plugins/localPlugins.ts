@@ -8,9 +8,11 @@
 // would run its author's code the first time a turn was sent there — the same
 // rule keys.json and the Coordinator's command hooks follow.
 //
+// App-shipped mods use explicit imports alongside config-directory mods.
 // Discovery is synchronous and cached per explicit reload revision. Web/TUI
 // inspection heartbeats observe reload markers without scanning project folders.
 // Refused declarations are reported without loading executable code.
+import compactMemoryTranscript from '../../plugins/compact-memory-transcript/plugin.json'
 import { readModReloadRequest } from './modReload'
 import { ensureModWatcher } from './modWatch'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -21,7 +23,25 @@ import { parseLocalPluginManifest, localManifestNeedsServer, type LocalPluginMan
 
 const SERVER_ENTRIES = ['server.mjs', 'server.js', 'server.ts']
 
-export type LocalPlugin = { readonly manifest: LocalPluginManifest; readonly dir: string; readonly entry: string | null }
+type InstalledMod = { readonly manifest: LocalPluginManifest; readonly dir: string; readonly entry: string | null }
+type BundledMod = {
+  readonly manifest: LocalPluginManifest
+  readonly loadServerModule: () => Promise<Record<string, unknown>>
+}
+export type LocalPlugin = InstalledMod | BundledMod
+
+// Explicit imports include these files in the npm, standalone Web and desktop
+// builds without ever resolving an executable relative to the user's cwd.
+const BUNDLED_MODS = [{
+  raw: compactMemoryTranscript,
+  loadServerModule: () => import('../../plugins/compact-memory-transcript/server.mjs'),
+}] as const
+
+const bundledMods: readonly BundledMod[] = BUNDLED_MODS.map(({ raw, loadServerModule }) => {
+  const { manifest, problems } = parseLocalPluginManifest(raw, new Set(PLUGIN_MANIFESTS.map(plugin => plugin.id)))
+  if (!manifest) throw new Error(`Invalid bundled mod ${raw.id}: ${problems.join(', ')}`)
+  return { manifest, loadServerModule }
+})
 export type LocalPluginProblem = { readonly dir: string; readonly id: string | null; readonly problems: readonly string[] }
 export type LocalPluginDiscovery = { readonly revision?: string; readonly dir: string; readonly plugins: readonly LocalPlugin[]; readonly refused: readonly LocalPluginProblem[] }
 
@@ -78,7 +98,10 @@ export function localPluginDiscovery(): LocalPluginDiscovery {
   ensureModWatcher(() => [dir, ...readModReloadRequest().developmentDirs])
   const previous = globalThis.__agentViewerLocalPlugins
   if (previous?.revision === request.revision && previous.dir === dir) return previous
-  const next = discoverDirectories(dir, [...installedDirectories(dir), ...request.developmentDirs], request.revision)
+  const discovered = discoverDirectories(dir, [...installedDirectories(dir), ...request.developmentDirs], request.revision)
+  const configuredIds = new Set(discovered.plugins.map(plugin => plugin.manifest.id))
+  // Keep any existing user-installed or development copy and its saved settings.
+  const next = { ...discovered, plugins: [...discovered.plugins, ...bundledMods.filter(plugin => !configuredIds.has(plugin.manifest.id))] }
   globalThis.__agentViewerLocalPlugins = next
   if (previous) for (const listener of [...reloadListeners]) { try { listener(previous, next) } catch (error) { console.error('Mod reload cleanup failed:', error) } }
   return next

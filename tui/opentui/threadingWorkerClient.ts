@@ -8,6 +8,7 @@ import { readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands } 
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
 import { threadedMessageFingerprint } from './messageFingerprint'
 import { tuiWorkerUrl } from './workerUrl'
+import { readPluginSettings, subscribePluginEnablement } from '../../lib/plugins/enablement'
 import { restoreDeliveredPrefix } from './transcriptDelivery'
 
 export type SessionDetailPayload = {
@@ -140,6 +141,7 @@ type WorkerResponse = (
 ) & { estimatedRetainedBytes?: number }
 
 let worker: Worker | null = null
+subscribePluginEnablement(() => worker?.postMessage({ kind: 'plugin-settings', settings: readPluginSettings() }))
 let requestCounter = 0
 const sessionBudget = mainTranscriptBudget
 const estimatesBySession = new Map<string, number>()
@@ -502,6 +504,7 @@ function ensureWorker(): Worker {
     worker = null
   }
   worker = w
+  w.postMessage({ kind: 'plugin-settings', settings: readPluginSettings() })
   for (const { session } of retainedSessions.values()) w.postMessage({ kind: 'retain', id: ++requestCounter, session, retain: true })
   return w
 }

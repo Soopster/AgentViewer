@@ -81,7 +81,10 @@ subscribeLocalPluginReload(() => {
 function loadServerModule(plugin: LocalPlugin): Promise<LocalServerModule> {
   let pending = loaded.get(plugin.manifest.id)
   if (!pending) {
-    pending = importAtRuntime(pathToFileURL(snapshotLocalModEntry(plugin.dir, plugin.entry!, localPluginDiscovery().revision ?? 'initial')).href).then((exported) => {
+    const importing = 'loadServerModule' in plugin
+      ? plugin.loadServerModule()
+      : importAtRuntime(pathToFileURL(snapshotLocalModEntry(plugin.dir, plugin.entry!, localPluginDiscovery().revision ?? 'initial')).href)
+    pending = importing.then((exported) => {
       const base = (exported.default && typeof exported.default === 'object' ? exported.default : exported) as LocalServerModule & { pluginId?: unknown }
       if (base.pluginId !== undefined && base.pluginId !== plugin.manifest.id) throw new Error(`Local plugin ${plugin.manifest.id} exports pluginId ${String(base.pluginId)}`)
       for (const hook of plugin.manifest.behavior?.hooks ?? []) if (typeof base[hook] !== 'function') throw new Error(`Missing ${hook} export`)
@@ -206,7 +209,7 @@ export function listLocalPluginViews(): Array<{ pluginId: string; viewId: string
 /** The file holding a mod's components for a renderer: `<renderer>.mjs` or `<renderer>.js`. */
 export function localPluginComponentFile(pluginId: string, renderer: 'web' | 'tui'): string | null {
   const plugin = localPluginDiscovery().plugins.find(entry => entry.manifest.id === pluginId)
-  if (!plugin || !isPluginEnabled(pluginId)) return null
+  if (!plugin || !('dir' in plugin) || !isPluginEnabled(pluginId)) return null
   for (const name of [`${renderer}.mjs`, `${renderer}.js`]) {
     const file = path.join(plugin.dir, name)
     if (existsSync(file)) return file

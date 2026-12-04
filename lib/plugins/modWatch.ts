@@ -15,7 +15,7 @@ const SOURCE = /\.(?:json|[cm]?[jt]sx?|css|md)$/i
 const IGNORED = new Set(['node_modules', '.git', '.next', '.turbo'])
 const DEBOUNCE_MS = 400
 const MIN_INTERVAL_MS = 3_000
-const ROOTS_POLL_MS = 10_000
+const POLL_MS = 3_000
 const MAX_FILES = 4_000
 
 /** A fingerprint of a mod tree's source files: what a reload would pick up. Bounded, and never follows symlinks. */
@@ -26,6 +26,7 @@ export function modTreeSignature(root: string): string {
     let names: import('node:fs').Dirent[]
     try { names = readdirSync(dir, { withFileTypes: true }) } catch { return }
     for (const entry of names) {
+      if (entries.length >= MAX_FILES) return
       if (IGNORED.has(entry.name) || entry.isSymbolicLink()) continue
       const full = path.join(dir, entry.name)
       if (entry.isDirectory()) walk(full, depth + 1)
@@ -52,19 +53,27 @@ export function ensureModWatcher(roots: () => readonly string[]): void {
   if (!modWatchEnabled()) return
   const current = globalThis.__agentViewerModWatch
   if (current) return
-  const state: Watching = { retry: false, roots: [], watchers: [], signatures: new Map(), timer: null, lastReload: 0, poll: setInterval(() => sync(), ROOTS_POLL_MS) }
+  // Watch events provide low latency; some filesystems and sandboxes silently
+  // drop them. Periodically check signatures even when watch() succeeded.
+  const state: Watching = {
+    retry: false, roots: [], watchers: [], signatures: new Map(), timer: null, lastReload: 0,
+    poll: setInterval(() => {
+      sync()
+      if (!state.timer) fire()
+    }, POLL_MS),
+  }
   state.poll.unref?.()
   globalThis.__agentViewerModWatch = state
   const fire = () => {
     state.timer = null
+    const wait = state.lastReload + MIN_INTERVAL_MS - Date.now()
+    if (wait > 0) { state.timer = setTimeout(fire, wait); state.timer.unref?.(); return }
     let changed = false
     for (const root of state.roots) {
       const signature = modTreeSignature(root)
       if (state.signatures.get(root) !== signature) { state.signatures.set(root, signature); changed = true }
     }
     if (!changed) return
-    const wait = state.lastReload + MIN_INTERVAL_MS - Date.now()
-    if (wait > 0) { state.timer = setTimeout(fire, wait); state.timer.unref?.(); return }
     state.lastReload = Date.now()
     try { requestModReload(readModReloadRequest().developmentDirs) } catch (error) { console.error('Mod auto-reload failed:', error) }
   }
@@ -74,8 +83,11 @@ export function ensureModWatcher(roots: () => readonly string[]): void {
     if (!state.retry && wanted.length === state.roots.length && wanted.every((root, i) => root === state.roots[i])) return
     for (const watcher of state.watchers) watcher.close()
     state.watchers = []; state.roots = wanted; state.retry = false
+    for (const root of state.signatures.keys()) {
+      if (!wanted.includes(root)) state.signatures.delete(root)
+    }
     for (const root of wanted) {
-      state.signatures.set(root, modTreeSignature(root))
+      if (!state.signatures.has(root)) state.signatures.set(root, modTreeSignature(root))
       try {
         const watcher = watch(root, { recursive: true }, (_event, name) => { if (!name || (!String(name).split(path.sep).some(part => IGNORED.has(part)) && SOURCE.test(String(name)))) schedule() })
         watcher.on('error', () => { /* the directory went away; the next roots poll re-establishes it */ state.retry = true })

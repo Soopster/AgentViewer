@@ -23,7 +23,7 @@ writeFileSync(path.join(dev, 'plugin.json'), JSON.stringify(manifest)); writeFil
 const run = () => runLocalPluginCommand({ pluginId: manifest.id, commandId: 'value', target: { session: null, cwd: null } }, new AbortController().signal)
 try {
   resetLocalPluginDiscovery()
-  assert.equal(localPluginDiscovery().plugins.length, 0, 'project/dev source never auto-discovers')
+  assert(!localPluginDiscovery().plugins.some(plugin => plugin.manifest.id === manifest.id), 'project/dev source never auto-discovers')
   const initial = requestModReload([dev]); assert.equal(localPluginDiscovery().revision, initial.revision)
   pluginBehaviorHost()
   assert.equal((await run()).notice?.text, 'first')
@@ -48,7 +48,7 @@ try {
   assert.equal(report.local.plugins[0].id, manifest.id)
   const unchanged = await inspect(new NextRequest('http://localhost/api/plugins/inspection', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ app: { ...EMPTY_MOD_APP, instanceId: 'web-reload-fixture' }, modRevision: next.revision }) }))
   assert.equal((await unchanged.json()).local, undefined, 'unchanged heartbeats do not churn registries')
-  requestModReload([]); assert.equal(localPluginDiscovery().plugins.length, 0)
+  requestModReload([]); assert(!localPluginDiscovery().plugins.some(plugin => plugin.manifest.id === manifest.id))
   await assert.rejects(run(), /No local plugin/)
   console.log('Mod reload: PASS (explicit dev directory, fresh entry code, single deactivation, stale effect refusal, Web heartbeat revisions, re-armed runtime observers, clear dev)')
 } finally {

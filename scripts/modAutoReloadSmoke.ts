@@ -1,7 +1,7 @@
 // Editing a mod reloads it with no restart and no explicit reload: the watcher writes the same
 // revision marker `mods reload` writes, discovery applies it, and the new server code runs.
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 const temp = mkdtempSync(path.join(tmpdir(), 'mod-auto-reload-'))
@@ -22,7 +22,7 @@ const until = async (label: string, test: () => boolean | Promise<boolean>, ms =
 try {
   resetLocalPluginDiscovery()
   requestModReload([dev])
-  assert.equal(localPluginDiscovery().plugins.length, 1)      // starts the watcher
+  assert(localPluginDiscovery().plugins.some(plugin => plugin.manifest.id === manifest.id)) // starts the watcher
   assert.equal(await run(), 'first')
   const revision = readModReloadRequest().revision
 
@@ -34,9 +34,8 @@ try {
   assert.equal(await run(), 'second', 'the new code runs without a restart')
   assert.deepEqual(readModReloadRequest().developmentDirs, [dev], 'the explicit development directory survives an automatic reload')
 
-  // 2. A change to a manifest is picked up too (a new command appears).
+  // 2. A second edit during the reload cooldown is picked up too.
   const afterCode = readModReloadRequest().revision
-  await new Promise(resolve => setTimeout(resolve, 3_300))
   writeFileSync(path.join(dev, 'plugin.json'), JSON.stringify({ ...manifest, commands: [{ id: 'value' }, { id: 'extra' }] }))
   await until('a changed manifest requests a reload', () => readModReloadRequest().revision !== afterCode)
   assert.deepEqual(localPluginDiscovery().plugins[0]!.manifest.commands.map(command => command.id), ['auto-fixture:value', 'auto-fixture:extra'])
@@ -59,5 +58,8 @@ try {
   assert.equal(readModReloadRequest().revision, burst, 'one reload for the burst')
   localPluginDiscovery(); assert.equal(await run(), 'burst-4')
   console.log('modAutoReloadSmoke: ok')
-} finally { stopModWatcher() }
+} finally {
+  stopModWatcher()
+  rmSync(temp, { recursive: true, force: true })
+}
 process.exit(0)

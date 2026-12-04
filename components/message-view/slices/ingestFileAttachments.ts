@@ -12,8 +12,9 @@ import type { OpenCodeTodo } from '../../../lib/taskRegistry'
 import type { CodexPlanStep } from '../../../lib/taskRegistry'
 import { type ContextComposerHandle } from '../../ContextComposer'
 import { createContextAttachment, readComposerContext, restoreContextAttachments, removeContextReference } from '@/lib/composerContext'
-import { useState, useRef, useCallback, useMemo } from 'react'
+import { useState, useRef, useCallback, useMemo, useSyncExternalStore } from 'react'
 import { type SendAttachment } from '@/lib/types'
+import { blockParsersVersion, subscribeBlockParsers } from '@/lib/blockRegistry'
 import { readJsonResponse } from '@/lib/httpResponse'
 import { buildThreadedMessages, buildThreadedMessagesIncremental, computeTurnDurationsMs, stripToolCallBlocks, type IncrementalThreadingCache, type ThreadedMessage } from '@/lib/threading'
 import { measureSync } from '@/lib/clientPerf'
@@ -69,6 +70,29 @@ export type UseIngestFileAttachmentsGroupContext = {
   bridgeTranscriptEntries: { kind: 'sent' | 'reply'; text: string; timestamp: string; }[]
   taskActiveFormsRef: { current: Map<string, string>; }
   projectView: { key: string; sessionCount: number; providerMode: 'current' | 'all'; } | undefined
+}
+
+export function useThreadedTranscript(
+  messages: SessionMessage[],
+  prevThreadingRef: UseIngestFileAttachmentsGroupContext['prevThreadingRef'],
+  threadedCacheRef: UseIngestFileAttachmentsGroupContext['threadedCacheRef'],
+) {
+  const parserVersion = useSyncExternalStore(subscribeBlockParsers, blockParsersVersion, blockParsersVersion)
+  return useMemo(() => measureSync('threading.build', () => {
+    const prev = prevThreadingRef.current
+    const nextMessages = (prev ? buildThreadedMessagesIncremental(messages, prev) : null)
+      ?? buildThreadedMessages(messages)
+    const previous = threadedCacheRef.current
+    const stabilized = nextMessages.map((message) => {
+      const cached = previous.get(threadedMessageKey(message))
+      return cached && threadedMessageEqual(cached, message) ? cached : message
+    })
+    const nextCache = new Map<string, ThreadedMessage>()
+    for (const message of stabilized) nextCache.set(threadedMessageKey(message), message)
+    threadedCacheRef.current = nextCache
+    prevThreadingRef.current = { messages, threaded: stabilized, parserVersion }
+    return stabilized
+  }), [messages, parserVersion, prevThreadingRef, threadedCacheRef])
 }
 
 export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroupContext) {
@@ -299,21 +323,7 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
     focusComposer()
   }, [focusComposer, sessionCapabilities?.resumeAtMessage, inputTextRef, setInputText, setAttachments])
 
-  const threadedFull = useMemo(() => measureSync('threading.build', () => {
-    const prev = prevThreadingRef.current
-    const nextMessages = (prev ? buildThreadedMessagesIncremental(messages, prev) : null)
-      ?? buildThreadedMessages(messages)
-    const previous = threadedCacheRef.current
-    const stabilized = nextMessages.map((message) => {
-      const cached = previous.get(threadedMessageKey(message))
-      return cached && threadedMessageEqual(cached, message) ? cached : message
-    })
-    const nextCache = new Map<string, ThreadedMessage>()
-    for (const message of stabilized) nextCache.set(threadedMessageKey(message), message)
-    threadedCacheRef.current = nextCache
-    prevThreadingRef.current = { messages, threaded: stabilized }
-    return stabilized
-  }), [messages])
+  const threadedFull = useThreadedTranscript(messages, prevThreadingRef, threadedCacheRef)
   const threaded = useMemo(
     () => (showTools ? threadedFull : stripToolCallBlocks(threadedFull)),
     [threadedFull, showTools],

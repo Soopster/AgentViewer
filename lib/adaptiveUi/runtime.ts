@@ -137,7 +137,11 @@ export function noteToolCompleted(tool: string, failed: boolean): void {
 /** The rules in force: the person's, plus those of enabled mods that ship a `ui-recipes/` folder. */
 export function effectiveRules() {
   let mods: { id: string; dir: string }[] = []
-  try { mods = localPluginDiscovery().plugins.filter(plugin => isPluginEnabled(plugin.manifest.id)).map(plugin => ({ id: plugin.manifest.id, dir: plugin.dir })) } catch { /* discovery unavailable: the person's own rules still apply */ }
+  try {
+    for (const plugin of localPluginDiscovery().plugins) {
+      if ('dir' in plugin && isPluginEnabled(plugin.manifest.id)) mods.push({ id: plugin.manifest.id, dir: plugin.dir })
+    }
+  } catch { /* discovery unavailable: the person's own rules still apply */ }
   return loadEffectiveCardRules(mods)
 }
 

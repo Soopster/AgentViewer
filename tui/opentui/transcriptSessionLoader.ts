@@ -1,11 +1,12 @@
 import { sessionIdentityKey } from './sessionIdentity'
+import { blockParsersVersion } from '../../lib/blockRegistry'
 import type { Session } from '../../lib/types'
 import type { TuiSessionDetail } from '../../lib/tui/service'
 import type { TuiDensity } from '../theme'
 import { transcriptPayloadBytes } from './transcriptPayloadSize'
 import type { SessionCacheBudget } from './sessionCacheBudget'
 
-type Entry = { owner: string; detail: TuiSessionDetail; revision: number | undefined; bytes: number; readAt: number }
+type Entry = { owner: string; detail: TuiSessionDetail; revision: number | undefined; parserVersion: number; bytes: number; readAt: number }
 type Read = (session: Session, density: TuiDensity, tools: boolean) => Promise<TuiSessionDetail>
 const identity = sessionIdentityKey
 const variant = (session: Session, density: TuiDensity, tools: boolean) => JSON.stringify([identity(session), density, tools])
@@ -29,7 +30,8 @@ type Watch = { observers: Set<TranscriptObserver>; due: number; loading: boolean
  */
 export class TranscriptSessionLoader {
   private entries = new Map<string, Entry>()
-  private flights = new Map<string, { owner: string; revision: number | undefined; promise: Promise<TuiSessionDetail>; token: object }>()
+  private detailParserVersions = new WeakMap<TuiSessionDetail, number>()
+  private flights = new Map<string, { owner: string; revision: number | undefined; parserVersion: number; promise: Promise<TuiSessionDetail>; token: object }>()
   private watches = new Map<string, Watch>()
   private timer: ReturnType<typeof setTimeout> | undefined
   private retainedBytes = 0
@@ -38,18 +40,25 @@ export class TranscriptSessionLoader {
   peek(session: Session, density: TuiDensity, tools: boolean): Entry | undefined {
     const key = variant(session, density, tools)
     const entry = this.entries.get(key)
-    if (entry) { this.entries.delete(key); this.entries.set(key, entry) }
+    if (!entry || entry.parserVersion !== blockParsersVersion()) return undefined
+    this.entries.delete(key)
+    this.entries.set(key, entry)
     return entry
+  }
+  hasCurrentParsers(detail: TuiSessionDetail | undefined): boolean {
+    return detail !== undefined && this.detailParserVersions.get(detail) === blockParsersVersion()
   }
   read(session: Session, density: TuiDensity, tools: boolean, revision: number | undefined): Promise<TuiSessionDetail> {
     const key = variant(session, density, tools)
+    const parserVersion = blockParsersVersion()
     const current = this.flights.get(key)
-    if (current && current.revision === revision) return current.promise
+    if (current && current.revision === revision && current.parserVersion === parserVersion) return current.promise
     const token = {}
     const promise = Promise.resolve().then(() => this.fetch(session, density, tools)).then(detail => {
+      this.detailParserVersions.set(detail, parserVersion)
       if (this.flights.get(key)?.token === token) {
         this.drop(key)
-        const entry = { owner: identity(session), detail, revision, bytes: detail.estimatedRetainedBytes ?? transcriptPayloadBytes(detail), readAt: Date.now() }
+        const entry = { owner: identity(session), detail, revision, parserVersion, bytes: detail.estimatedRetainedBytes ?? transcriptPayloadBytes(detail), readAt: Date.now() }
         this.entries.set(key, entry)
         this.retainedBytes += entry.bytes
         this.budget?.touch(entry.owner, entry.bytes)
@@ -61,7 +70,7 @@ export class TranscriptSessionLoader {
     }).finally(() => {
       if (this.flights.get(key)?.token === token) this.flights.delete(key)
     })
-    this.flights.set(key, { owner: identity(session), revision, promise, token })
+    this.flights.set(key, { owner: identity(session), revision, parserVersion, promise, token })
     return promise
   }
   /** Subscribe once on mount/resume; release when hidden. No per-window timer. */
@@ -129,11 +138,12 @@ export class TranscriptSessionLoader {
         const revisions = observers.map(item => item.revision()).filter((value): value is number => value !== undefined)
         const revision = revisions.length ? Math.max(...revisions) : undefined
         const cached = this.entries.get(key)
-        const changed = !cached || revision === undefined || cached.revision === undefined || revision > cached.revision
+        const parsersChanged = cached !== undefined && cached.parserVersion !== blockParsersVersion()
+        const changed = !cached || parsersChanged || revision === undefined || cached.revision === undefined || revision > cached.revision
         const refreshing = observers.some(item => item.active())
         const oldEnough = !cached || now - cached.readAt >= this.interval
         watch.due = now + this.interval
-        if (!changed && !refreshing || cached && !oldEnough && (revision === undefined || revision === cached.revision)) continue
+        if (!parsersChanged && (!changed && !refreshing || cached && !oldEnough && (revision === undefined || revision === cached.revision))) continue
         watch.loading = true
         try { await this.read(observer.session, observer.density, observer.tools, revision) }
         catch (error) { for (const item of watch.observers) item.onError(error) }
