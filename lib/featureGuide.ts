@@ -31,6 +31,13 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'spec-kit', title: 'Spec Kit, built in', added: '2026-12-04', area: 'Agents', plugin: 'spec-kit', command: 'spec-kit-open',
+    summary: "GitHub's spec-driven flow (specify, plan, tasks, implement) for every provider, with no CLI to install. A strip above the composer shows the feature and the next step.",
+    tui: ['/speckit <what to build> writes the spec; the strip composes or sends the next stage.', 'Palette → "Spec Kit" for the board: tick tasks, answer clarifications, e edits any artifact, t plans a team run.', '/speckit /run <feature> runs specify → plan → tasks → implement, stopping at each gate for /speckit /next.'],
+    web: ['The same /speckit commands and strip; Spec Kit under the composer\'s + button or in the command palette.'],
+    notes: ['Uses upstream\'s .specify/ and specs/ layout, so it works beside the specify CLI. Presets, extension templates and workflow files are not applied.', 'A team run starts agents only after you launch it.'],
+  },
+  {
     id: 'activity-island-across-sessions', title: 'The activity island keeps track of every session you have going', added: '2026-12-03', area: 'Workspace', plugin: 'dynamic-island', command: 'activity-island',
     summary: 'A turn that ends in a session you are not looking at stays in the island as "to review" until you open it. Each row says which project and agent it is, how long it has run, and what a paused session is waiting on. The capsule shows the two most urgent counts, such as "1 needs input · 2 running".',
     tui: ['Click the island, or Palette → "Toggle activity island".', '↑↓ picks a row and ⏎ opens that session, in whichever workspace you are in. m replies, v reviews its changes, d dismisses and D dismisses everything.'],

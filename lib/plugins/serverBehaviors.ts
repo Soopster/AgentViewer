@@ -41,6 +41,7 @@ const BUNDLED_BEHAVIORS: Record<string, () => Promise<PluginBehaviorModule>> = {
   'plan-review': async () => (await import('../../plugins/plan-review/server')).behavior,
   pstack: async () => (await import('../../plugins/pstack/server')).behavior,
   'matt-skills': async () => (await import('../../plugins/matt-skills/server')).behavior,
+  'spec-kit': async () => (await import('../../plugins/spec-kit/server')).behavior,
   'chief-of-staff': async () => (await import('../../plugins/chief-of-staff/server')).behavior,
   'second-opinion': async () => (await import('../../plugins/second-opinion/server')).behavior,
   'chestertons-fence': async () => (await import('../../plugins/chestertons-fence/server')).behavior,

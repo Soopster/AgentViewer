@@ -375,6 +375,7 @@ export type PluginServiceId =
   | 'pstack'
   /** Matt Pocock's bundled skills and the repository's setup for them. */
   | 'matt-skills'
+  | 'spec-kit'
   | 'view-studio'
   | 'worktree-tasks'
   /** Open a session in the reader, optionally at a message. */

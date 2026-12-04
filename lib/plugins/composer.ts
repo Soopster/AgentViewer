@@ -12,6 +12,8 @@ export type ComposerTurnContext = {
   readonly needsAttention: boolean
 }
 export type ComposerAccessoryServices = {
+  /** Open one of the host's commands by id (a view the accessory points at). */
+  readonly commands?: { readonly run: (commandId: string) => void }
   readonly composer?: {
     readonly sendDraft: (text: string) => void | Promise<void>
     /** Stage a reviewed rewrite; preserve text typed since `original` was captured. Never sends. */

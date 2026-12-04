@@ -40,6 +40,7 @@
     "channels",
     "src-tauri",
     "plugins/pstack/vendor",
-    "plugins/matt-skills/vendor"
+    "plugins/matt-skills/vendor",
+    "plugins/spec-kit/vendor"
   ]
 }

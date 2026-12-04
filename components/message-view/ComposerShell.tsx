@@ -278,7 +278,7 @@ export function ComposerShell(props: ComposerShellProps) {
     if (session.providerInstanceId) params.set('providerInstanceId', session.providerInstanceId)
     void fetch(`/api/sessions/${encodeURIComponent(session.sessionId)}/recap?${params}`, { method: 'DELETE' }).catch(() => undefined)
   }
-  const accessoryServices = useMemo(() => ({ composer: { sendDraft: (text: string) => {
+  const accessoryServices = useMemo(() => ({ commands: { run: (commandId: string) => { dispatchPluginCommand(commandId) } }, composer: { sendDraft: (text: string) => {
     const capturedAttachments = attachments
     setInputText(''); inputTextRef.current = ''; setAttachments([]); resizeComposer()
     return sendMessage({ text, attachments: capturedAttachments })

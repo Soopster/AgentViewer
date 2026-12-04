@@ -334,6 +334,7 @@ import { tuiSchedules } from './shell/schedulesService'
 import { tuiChiefOfStaff } from './shell/chiefOfStaffService'
 import { tuiPstack } from './shell/pstackService'
 import { tuiMattSkills } from './shell/mattSkillsService'
+import { tuiSpecKit } from './shell/specKitService'
 import { tuiProvenance } from './shell/provenanceService'
 import { tuiLineCost } from './shell/lineCostService'
 import { tuiComprehension } from './shell/comprehensionService'
@@ -5369,7 +5370,7 @@ function OpenTuiWorkspace() {
     (visibleComposerSending || reattachedRunning) && !visibleAwaitingPersistedTurn,
     pendingPermissions.length > 0 || Boolean(visibleComposerError) || composerInterruptPendingRef.current,
     composerSendStartedAt)
-  const composerAccessoryServices = useMemo(() => ({ composer: { sendDraft: sendAccessoryDraft, stageDraft: stageAccessoryDraft } }), [sendAccessoryDraft, stageAccessoryDraft])
+  const composerAccessoryServices = useMemo(() => ({ composer: { sendDraft: sendAccessoryDraft, stageDraft: stageAccessoryDraft }, commands: { run: runDeferredSessionCommand } }), [sendAccessoryDraft, stageAccessoryDraft, runDeferredSessionCommand])
   const executeSessionPluginAction = usePluginCommands('tui', tuiPluginCommands, composerOwnerKey)
   const executeApplicationPluginAction = usePluginCommands('tui', tuiPluginCommands, 'application')
   const executeRepositoryPluginAction = usePluginCommands('tui', tuiPluginCommands, gitRepoCwd)
@@ -5715,6 +5716,7 @@ function OpenTuiWorkspace() {
     'chief-of-staff': tuiChiefOfStaff,
     pstack: tuiPstack,
     'matt-skills': tuiMattSkills,
+    'spec-kit': tuiSpecKit,
     'session-navigation': { open: openSessionAtMessage },
     'activity-control': activityControl,
     provenance: tuiProvenance,

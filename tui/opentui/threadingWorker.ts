@@ -1,3 +1,5 @@
+import { patternBlockParser, registerBlockParser } from '../../lib/blockRegistry'
+import { SPEC_KIT_BLOCK } from '../../lib/specKit/block'
 import { installLocalPluginBlocks } from '../../lib/plugins/blockContributionsLocal'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
 import { SessionCacheBudget } from './sessionCacheBudget'
@@ -190,6 +192,7 @@ declare const self: {
 // itself and the prefetch becomes a pure cost.
 // The worker threads transcripts, so it knows the mods' block patterns too.
 installLocalPluginBlocks()
+registerBlockParser(patternBlockParser('spec-kit.context', SPEC_KIT_BLOCK, 'spec-kit')!)
 
 const THREADING_CACHE_LIMIT = 6
 const threadingCacheByKey = new Map<string, IncrementalThreadingCache>()
