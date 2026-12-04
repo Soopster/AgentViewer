@@ -16,7 +16,7 @@ export type BarItemReading = { readonly text: string; readonly tone?: BarItemTon
 export type BarItemContext = {
   readonly cwd: string
   readonly sessionKey: string | null
-  readonly services: { readonly schedules?: PluginSchedulesService; readonly 'focus-mode'?: FocusService }
+  readonly services: { readonly beads?: import('./beads').PluginBeadsService; readonly schedules?: PluginSchedulesService; readonly 'focus-mode'?: FocusService }
 }
 /** Starts reading and returns how to stop. One source serves both renderers. */
 export type BarItemSource = (context: BarItemContext, emit: (reading: BarItemReading | null) => void) => () => void

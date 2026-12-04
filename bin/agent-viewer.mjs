@@ -31,6 +31,8 @@ scrubInheritedAgentIdentity()
 process.env.AGENT_VIEWER_PSTACK_DIR ||= fileURLToPath(new URL('../plugins/pstack', import.meta.url))
 process.env.AGENT_VIEWER_MATT_SKILLS_DIR ||= fileURLToPath(new URL('../plugins/matt-skills', import.meta.url))
 process.env.AGENT_VIEWER_SPEC_KIT_DIR ||= fileURLToPath(new URL('../plugins/spec-kit', import.meta.url))
+// How an agent's shell reaches this copy's CLI (Beads priming names it).
+process.env.AGENT_VIEWER_BIN ||= fileURLToPath(import.meta.url)
 process.env.AGENT_VIEWER_COORD_SKILL_PATH ||= fileURLToPath(new URL('../.agents/skills/coordinate-agents/SKILL.md', import.meta.url))
 
 const args = process.argv.slice(2)
@@ -198,6 +200,7 @@ Modes:
   pair       Mint a pairing code for a phone against a running web daemon
   machines   List, add or remove other machines whose teams the TUI shows
   review     Inspect and annotate live code reviews (read/apply)
+  beads      Dependency-aware issues for this repository: ready, claim, close, graph
   mcp        Run the Claude/Codex stdio MCP bridge
   ahp        Run the published AHP JSON-RPC host over stdio, TCP, or WebSocket
   acp        Run an ACP (agentclientprotocol.com) Agent over stdio
@@ -642,6 +645,15 @@ if (command === '-h' || command === '--help' || command === 'help') {
   if (!bunLauncher.command) failMissingBun()
   else {
     const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-mod-packages.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
+    child.on('error', error => { throw error })
+    forwardSignals(child)
+    trackExit(child)
+  }
+} else if (command === 'beads') {
+  const bunLauncher = resolveBunLauncher()
+  if (!bunLauncher.command) failMissingBun()
+  else {
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-beads.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
     child.on('error', error => { throw error })
     forwardSignals(child)
     trackExit(child)

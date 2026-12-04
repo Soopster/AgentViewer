@@ -222,6 +222,8 @@ export type PluginManifest = {
   readonly themes?: readonly PluginThemeSpec[]
   /** Operations for agents, called through the agent-viewer MCP bridge (lib/plugins/pluginTools.ts). The handlers are the behavior module's `tools`. */
   readonly tools?: readonly import('./pluginTools').PluginToolSpec[]
+  /** Bundled plugins: also give these tools to in-app Claude sessions, not only to CLIs on the MCP bridge. */
+  readonly inAppTools?: boolean
   /** Headless server contributions, loaded on the shared send path, never by listing views. */
   /**
    * Slash commands that are part of the prompt: listed in the composer's `/` menu but sent like any
@@ -371,6 +373,8 @@ export type PluginServiceId =
   | 'schedules'
   /** A repository's Chief of Staff: read it, start it, hand it a request. */
   | 'chief-of-staff'
+  /** A repository's dependency-aware issues (Beads): read, change, dispatch, hand to a team. */
+  | 'beads'
   /** pstack's bundled skills and the user's model roles. */
   | 'pstack'
   /** Matt Pocock's bundled skills and the repository's setup for them. */

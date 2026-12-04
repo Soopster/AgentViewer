@@ -3052,6 +3052,30 @@ extension against a stand-in `vscode` module and the real server (`vscodeAgentBl
 The .vsix was installed by real VS Code into a scratch extensions directory; hovers inside a running VS Code were not checked. It was also
 checked live against the dev server, and was not tried inside a real editor.
 
+### Beads (`lib/beads/`, `plugins/beads`) (load-bearing)
+
+A native, dependency-aware issue tracker per repository, modelled on gastownhall/beads (no `bd` interop). See `docs/beads.md`.
+
+- **State is derived** (`indexBeads` in `lib/beads/model.ts`, browser-safe): ready/blocked/waiting are never stored.
+  All changes go through `applyBeadOperation`; the store (`store.ts`) is a locked read-modify-write, one file per repository root.
+- **Plugin MCP tools do not reach in-app agents**, so `beforeTurn` briefs them to use the daemon-free `agent-viewer beads`
+  CLI (`AGENT_VIEWER_BIN`). It stays quiet until a repository has open issues, and briefs a session once per set of linked issues.
+- **The Coordinator bridge** (`coordinate.ts`) layers a playbook from `index.blockers`, which includes blockers inherited
+  from parent epics; layers computed from direct edges alone put a dependency in its own wave. Team results are written
+  back by task title `[id]`, read through the read-only ledger.
+
+- **A silent claim earns one follow-up** (`session.ts`, `afterTurn`): once per claim, never after another follow-up, an
+  interrupt or a reply ending in a question, never for a person's or a team's claim; `AGENT_VIEWER_BEADS_REMIND=0` turns it off.
+  A compaction since the briefing, or a typed `/compact`, briefs again. Claude's SDK history shows compaction only as the
+  "continued from a previous conversation" user row; Copilot's automatic compaction is not detected.
+- **In-app Claude sessions get the tools** (`inAppTools` → `lib/claudePluginTools.ts`), called through the plugin host with the
+  session, so claims and new issues link themselves. Servers are spawn-time: a warm session keeps what it started with.
+- **Outside the panel:** board calls are summarised in both transcripts (`activity.ts`, same tokenizer as GitHub's), linked
+  sessions carry `◈` in both rails (`marks.ts`, re-parsing only changed boards), and commands hand drafts to an open or
+  opening panel through `plugins/beads/seed.ts`.
+
+`npm run beads:smoke`. Not verified live: a real dispatch, a real team, a real `gh:pr` gate, the Web view in a browser.
+
 ### Multiplayer sessions (`lib/multiplayer/`, `plugins/multiplayer`)
 
 Who has which session open, and comments on a session, shared by every client on the machine and every paired

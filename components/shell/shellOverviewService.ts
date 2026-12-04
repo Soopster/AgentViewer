@@ -9,6 +9,7 @@ import { readPublishedPaletteActions } from '@/components/command-palette/palett
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
 import { modAppStore } from '../../lib/plugins/modApp'
 import { useBarItems } from '../../lib/plugins/useBarItems'
+import { webBeads } from './beadsService'
 import { webSchedules } from './schedulesService'
 import { webFocus } from './focusService'
 import { shellUsageStore, shellStopStore } from '../../lib/plugins/shellUsage'
@@ -137,7 +138,7 @@ export function useWebShellOverview(actions: WebShellActions): PluginShellOvervi
     if (detail && next && next !== 'ready' && next !== 'merge' && insertText) insertText(buildPrHandoffPrompt(next, detail))
     else modAppStore.host()?.runCommand('pull-requests')
   }) : undefined, [linkedPr, insertText])
-  const barServices = useMemo(() => ({ schedules: webSchedules, 'focus-mode': webFocus }), [])
+  const barServices = useMemo(() => ({ beads: webBeads, schedules: webSchedules, 'focus-mode': webFocus }), [])
   const barItems = useBarItems('web', app.cwd ?? '', app.selectedKey, barServices, id => { modAppStore.host()?.runCommand(id) })
   return useMemo(() => {
     const toEntry = (session: (typeof app.sessions)[number]): ShellOverviewSession => ({

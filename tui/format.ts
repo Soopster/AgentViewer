@@ -2,6 +2,7 @@ import { checkDigest } from './format/checkDigest'
 import { isScratchDir, SCRATCH_PROJECT_LABEL } from '../lib/scratchPaths'
 import { formatRegisteredToolExpanded, formatRegisteredToolPreview } from './format/registry'
 import { formatGithubTool } from './format/github'
+import { formatBeadsTool } from './format/beads'
 import { summarizeKind, normalizeUnifiedDiff, previewDiff, previewFileChange, synthesizeEditDiff } from './format/diffs'
 import { extractMarkdownContent, extractCodeBlocksFromBlocks } from './format/code'
 import { formatAskUserQuestionTool } from './format/questions'
@@ -288,6 +289,10 @@ function githubToolLines(thread: ToolThread, expanded: boolean): TuiTranscriptCa
   return formatGithubTool(thread, expanded, command, resultRawTextOf(thread) ?? '')
 }
 
+function beadsToolLines(thread: ToolThread, expanded: boolean): TuiTranscriptCardLine[] | null {
+  return formatBeadsTool(thread, expanded, toolInputRecord(thread), resultRawTextOf(thread) ?? '')
+}
+
 function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry): TuiTranscriptCardLine[] {
   const normalizedThread = normalizeToolThreadForTui(thread)
   const toolName = normalizedThread.toolUse.name
@@ -300,6 +305,8 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
 
   const githubLines = githubToolLines(normalizedThread, false)
   if (githubLines) return githubLines
+  const beadsLines = beadsToolLines(normalizedThread, false)
+  if (beadsLines) return beadsLines
 
   if (toolName === 'FileChange') {
     return previewFileChange(normalizedThread)
@@ -1176,6 +1183,8 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
 
       const githubLines = githubToolLines(normalizedBlock, true)
       if (githubLines) return githubLines
+      const beadsLines = beadsToolLines(normalizedBlock, true)
+      if (beadsLines) return beadsLines
 
       if (TASK_TOOL_NAMES.has(toolName)) {
         return formatTaskTool(normalizedBlock, true, activeForms, taskRegistry)

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 
 import { providerChipStyle, providerLabel } from './presentation'
 import { ShowProviderContext } from './contexts'
+import { SessionBeadMark } from './SessionBeadMark'
 import { SessionInboxControls } from './SessionInboxControls'
 import type { useSessionRowEditing } from './useSessionRowEditing'
 
@@ -64,6 +65,7 @@ export function SessionRowMetadata({ session, selected, hovered, editor }: {
             {providerLabel(session.provider)}
           </span>
         )}
+        <SessionBeadMark session={session} />
         {editing === 'tag' ? (
           <Input
             ref={inputRef}

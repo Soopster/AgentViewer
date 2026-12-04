@@ -38,6 +38,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     notes: ['Uses upstream\'s .specify/ and specs/ layout, so it works beside the specify CLI. Presets, extension templates and workflow files are not applied.', 'A team run starts agents only after you launch it.'],
   },
   {
+    id: 'beads', title: 'Beads: issues your agents can plan with', added: '2026-12-04', area: 'Agents', plugin: 'beads', command: 'beads',
+    summary: 'A dependency-aware issue tracker per repository, inspired by gastownhall/beads: ready work, a kanban board, a dependency graph, epics, a burn-up timeline, formulas and gates. Agents are briefed on it, and an issue can be dispatched to a new chat or a whole epic handed to a Coordinator team.',
+    tui: ['⌃K j, or the palette: “Beads”.', '1-4 switch board, graph, epics and timeline. n creates, c claims, x closes, ? lists every key.', 'd dispatches an issue to a new chat; t hands an epic to a team (both press twice).', '/beads <title> starts an issue; the palette can draft one from the last reply. e/E edit, B removes a blocker.', 'From a shell: agent-viewer beads ready, create, graph, prime.'],
+    web: ['Command palette or toolbar: “Beads”.', 'Drag cards between board lanes; open one for dependencies, comments and dispatch.', 'On the graph, drag one issue onto another to add a dependency.', 'Pour a formula to create a ready-made dependency graph.'],
+    notes: ['Boards live in ~/.agent-viewer/beads, outside the checkout. In-app agents are only briefed once a repository has open issues.', 'It does not read or write a bd database; use export/import (JSONL) to move issues.'],
+  },
+  {
     id: 'activity-island-across-sessions', title: 'The activity island keeps track of every session you have going', added: '2026-12-03', area: 'Workspace', plugin: 'dynamic-island', command: 'activity-island',
     summary: 'A turn that ends in a session you are not looking at stays in the island as "to review" until you open it. Each row says which project and agent it is, how long it has run, and what a paused session is waiting on. The capsule shows the two most urgent counts, such as "1 needs input · 2 running".',
     tui: ['Click the island, or Palette → "Toggle activity island".', '↑↓ picks a row and ⏎ opens that session, in whichever workspace you are in. m replies, v reviews its changes, d dismisses and D dismisses everything.'],

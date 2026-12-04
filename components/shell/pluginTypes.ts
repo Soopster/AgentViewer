@@ -41,6 +41,7 @@ export type WebPluginServices = {
   pstack?: import('../../lib/plugins/pstack').PluginPstackService
   'matt-skills'?: import('../../lib/plugins/mattSkills').PluginMattSkillsService
   'spec-kit'?: import('../../lib/plugins/specKit').PluginSpecKitService
+  beads?: import('../../lib/plugins/beads').PluginBeadsService
   'chief-of-staff'?: import('../../lib/plugins/chiefOfStaff').PluginChiefOfStaffService
   'activity-control'?: import('../../lib/plugins/activityControl').PluginActivityControl
   'session-navigation'?: import('../../lib/plugins/bookmarks').PluginSessionNavigation

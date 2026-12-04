@@ -8,6 +8,7 @@ import type { TuiThemePalette } from '../../../theme'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { TeamAttention } from '../../teamAttentionStore'
+import type { BeadMarks } from '../../beadMarkStore'
 import React from 'react'
 import { TextAttributes } from '@opentui/core'
 import { formatProviderLabel, formatSessionTitle } from '../../../format'
@@ -56,6 +57,7 @@ export type BuildSidebarRowContext = {
   setPluginOverlay: React.Dispatch<React.SetStateAction<PluginSurfaceId | null>>
   recentlyWrittenKeys: ReadonlySet<string>
   teamAttention: TeamAttention
+  beadMarks?: BeadMarks
   density: TuiDensity
   renameSessionKey: string | null
   childrenByParentId: Map<string, SidebarSubagentEntry[]>
@@ -72,7 +74,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   const {
     sidebarEntries, sidebarInnerWidth, firstSidebarEntryKey, theme, iconSet, sidebarSessionActivity,
     showProviderInSessionRows, isLiftedFromOtherSpace, selectSidebarSession, setSidebarSubagentCursor,
-    setSubagentTranscriptSelection, setPluginOverlay, recentlyWrittenKeys, teamAttention, density,
+    setSubagentTranscriptSelection, setPluginOverlay, recentlyWrittenKeys, teamAttention, beadMarks, density,
     renameSessionKey, childrenByParentId, splitPaneActions, sessionDragHandlers, renameDraft,
     setRenameDraft, commitRename, toggleSidebarSubagents, collapsedSubagentSet,
   } = ctx
@@ -205,6 +207,9 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   // teammate, a result only waits to be read.
   const team = teamAttention.get(sessionKey(entry.session))
   const teamMark = team ? (team.waiting > 0 ? ` !${team.waiting}` : ` ✓${team.finished}`) : ''
+  const heldBeads = beadMarks?.get(sessionKey(entry.session))
+  const beadMark = heldBeads ? ` ${heldBeads}` : ''
+  const beadText = beadMark ? <text id={`sidebar-beads:${sessionKey(entry.session)}`} fg={theme.cyan} wrapMode="none" selectable={false}>{beadMark}</text> : null
   // Comfortable keeps a separate metadata row; balanced and dense align
   // activity and age alongside the title to fit more sessions.
   const singleRow = (Boolean(explorer) || density !== 'comfortable') && sessionKey(entry.session) !== renameSessionKey
@@ -233,11 +238,11 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   const openGlyph = openMark === 'here' ? tuiIcon(iconSet, 'open-here', '▣') : openMark === 'elsewhere' ? tuiIcon(iconSet, 'open-elsewhere', '▢') : null
   const openMarkText = openGlyph ? <text id={`sidebar-open:${openMark}:${sessionKey(entry.session)}`} fg={openMark === 'here' ? theme.cyan : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{` ${openGlyph}${glyphGap}`}</text> : null
   const rowTitleWidth = Math.max(
-    innerWidth - 3 - subagentDisclosureWidth - pinWidth - (rowMeta ? rowMeta.length + 1 : 0) - teamMark.length - (rowGlyph ? 2 + glyphGap.length : 0) - (openGlyph ? 2 + glyphGap.length : 0) - (pr ? 2 : 0),
+    innerWidth - 3 - subagentDisclosureWidth - pinWidth - (rowMeta ? rowMeta.length + 1 : 0) - teamMark.length - beadMark.length - (rowGlyph ? 2 + glyphGap.length : 0) - (openGlyph ? 2 + glyphGap.length : 0) - (pr ? 2 : 0),
     4,
   )
 
-  const metaWidth = innerWidth - 3 - (activityGlyph ? 2 + glyphGap.length : 0) - (openGlyph ? 2 + glyphGap.length : 0) - teamMark.length
+  const metaWidth = innerWidth - 3 - (activityGlyph ? 2 + glyphGap.length : 0) - (openGlyph ? 2 + glyphGap.length : 0) - teamMark.length - beadMark.length
   return (
     <SidebarSessionRow preview={{ key: entry.key, title: retitleCoordinatorSession(formatSessionTitle(entry.session), ctx.coordinatorRunGoals), width: singleRow ? rowTitleWidth : innerWidth - 3 - subagentDisclosureWidth - pinWidth }} selected={selected}
       key={entry.key}
@@ -301,6 +306,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
             <>
               {openMarkText}
               {teamMark ? <text fg={team!.waiting > 0 ? theme.amber : theme.green} wrapMode="none" selectable={false}>{teamMark}</text> : null}
+              {beadText}
               {pr ? <text fg={pullRequestColor(pr.state, theme)} wrapMode="none" selectable={false}>{` ${PR_STATE_GLYPH}`}</text> : null}
               {rowGlyph ? <text fg={activity ? activityColor : snoozed ? theme.dim : theme.green} wrapMode="none" selectable={false}>{` ${rowGlyph}${glyphGap}`}</text> : null}
               {rowMeta ? <text fg={activity === 'needs-input' ? theme.amber : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{` ${rowMeta}`}</text> : null}
@@ -320,6 +326,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
             : null}
         </text>
         {teamMark ? <text fg={team!.waiting > 0 ? theme.amber : theme.green} wrapMode="none" selectable={false}>{teamMark}</text> : null}
+        {beadText}
         {pr ? <text fg={pullRequestColor(pr.state, theme)} wrapMode="none" selectable={false}>{` ${PR_STATE_GLYPH}`}</text> : null}
         {activityGlyph ? <text fg={activityColor} wrapMode="none" selectable={false}>{` ${activityGlyph}${glyphGap}`}</text> : null}
         {openMarkText}

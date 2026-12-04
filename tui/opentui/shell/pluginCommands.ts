@@ -3,6 +3,7 @@ import type { PluginCommandLoaders } from '../../../lib/plugins/commandHost'
 export const tuiPluginCommands: PluginCommandLoaders = {
   bridges: async () => (await import('../../../plugins/bridges/commands')).commands,
   better: async () => (await import('../../../plugins/better/commands')).commands,
+  beads: async () => (await import('../../../plugins/beads/commands')).commands,
   schedules: async () => (await import('../../../plugins/schedules/commands')).commands,
   'chief-of-staff': async () => (await import('../../../plugins/chief-of-staff/commands')).commands,
   'focus-mode': async () => (await import('../../../plugins/focus-mode/commands')).commands,

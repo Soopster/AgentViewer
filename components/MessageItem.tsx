@@ -29,6 +29,8 @@ import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import { codexThreadIdFromLink } from '@/lib/codexThreadLinks'
 import { detectGithubActivities, describeGithubActivity } from '@/lib/github/activity'
 import { GithubActivityCard } from './github/GithubActivityCard'
+import { detectBeadActivities } from '@/lib/beads/activity'
+import { BeadsActivityCard } from './beads/BeadsActivityCard'
 import { githubAnchor } from './github/GithubLink'
 import { useTranscriptRemarkPlugins } from './github/repoContext'
 import remarkGfm from 'remark-gfm'
@@ -3781,13 +3783,22 @@ function threadGithubActivities(thread: ToolThread) {
   return detectGithubActivities(native.toolUse.name, native.toolUse.input, resultToString(thread.result.content), !!thread.result.is_error)
 }
 
+/** A finished call that worked the Beads board. */
+function threadBeadActivities(thread: ToolThread) {
+  if (thread.toolUse.pluginCard || !thread.result) return []
+  const native = normalizeToolThreadForNativeCard(thread)
+  return detectBeadActivities(native.toolUse.name, native.toolUse.input, resultToString(thread.result.content), !!thread.result.is_error)
+}
+
 function ToolThreadCard({ thread }: { thread: ToolThread }) {
   const { pluginCardDraft } = thread.toolUse
   const github = useMemo(() => threadGithubActivities(thread), [thread])
+  const beads = useMemo(() => threadBeadActivities(thread), [thread])
   return (
     <>
       {github.length
         ? <GithubActivityCard activities={github} pending={!thread.result}><ToolThreadCardBase thread={thread} /></GithubActivityCard>
+        : beads.length ? <BeadsActivityCard activities={beads}><ToolThreadCardBase thread={thread} /></BeadsActivityCard>
         : <ToolThreadCardBase thread={thread} />}
       {thread.result?.tool_result_meta?.rewritten_by_plugin === true ? (
         <div style={{ fontSize: 12, color: 'var(--text-2)' }}>Result rewritten by a Claude plugin</div>

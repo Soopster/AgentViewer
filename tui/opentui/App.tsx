@@ -228,6 +228,7 @@ import {
 import { getCoordinatorRunGoals, requestCoordinatorRunGoals, subscribeCoordinatorRunGoals } from './coordinatorRunGoalStore'
 import { parseCoordinatorSessionTitle } from '../../lib/coordinatorSessionTitle'
 import { getTeamAttention, startTeamAttentionFeed, subscribeTeamAttention } from './teamAttentionStore'
+import { getBeadMarks, startBeadMarkFeed, subscribeBeadMarks } from './beadMarkStore'
 import type { CoordinatorPickerFilter } from '../../lib/coordinatorSignals'
 import { AttentionInboxPopover, attentionItemNeedsInput, type AttentionItem } from './AttentionInboxPopover'
 import type { RemoteCoordinatorTarget } from '../../lib/tui/remoteCoordinator'
@@ -331,6 +332,7 @@ import { createTuiRunLaunchService } from './shell/runLaunchService'
 import { tuiHandoff } from './shell/handoffService'
 import { tuiBookmarks } from './shell/bookmarksService'
 import { tuiSchedules } from './shell/schedulesService'
+import { tuiBeads } from './shell/beadsService'
 import { tuiChiefOfStaff } from './shell/chiefOfStaffService'
 import { tuiPstack } from './shell/pstackService'
 import { tuiMattSkills } from './shell/mattSkillsService'
@@ -1220,6 +1222,8 @@ function OpenTuiWorkspace() {
   // store commits only on a changed mark, so this subscription re-renders the
   // root on a change and never on its 5s poll.
   useEffect(() => startTeamAttentionFeed(), [])
+  useEffect(() => startBeadMarkFeed(), [])
+  const beadMarks = useSyncExternalStore(subscribeBeadMarks, getBeadMarks, getBeadMarks)
   useEffect(() => tuiActivityFeed.attachDismissals(tuiIslandDismissals), [])
   const teamAttention = useSyncExternalStore(subscribeTeamAttention, getTeamAttention, getTeamAttention)
 
@@ -3948,10 +3952,10 @@ function OpenTuiWorkspace() {
   const buildSidebarRow = useCallback((entry: typeof sidebarEntries[number], selected: boolean) => runBuildSidebarRow({
     pinnedSessionKeys: sidebarPinnedKeys, toggleSessionPin: toggleSidebarPin, sessionInsightsOn, toggleDateGroup, coordinatorRunGoals, sidebarEntries, sidebarInnerWidth, firstSidebarEntryKey, theme: railTheme, iconSet: railIconSet, sidebarSessionActivity,
     explorer: explorerFolders, explorerBadges, openSessionMarks, showProviderInSessionRows, selectSidebarSession: openRailSession, setSidebarSubagentCursor, isLiftedFromOtherSpace,
-    setSubagentTranscriptSelection, setPluginOverlay, recentlyWrittenKeys, teamAttention, density,
+    setSubagentTranscriptSelection, setPluginOverlay, recentlyWrittenKeys, teamAttention, beadMarks, density,
     renameSessionKey, childrenByParentId, splitPaneActions, sessionDragHandlers, renameDraft,
     setRenameDraft, commitRename, toggleSidebarSubagents, collapsedSubagentSet,
-  }, entry, selected), [explorerBadges, explorerFolders, openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, openRailSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, sessionDragHandlers, splitPaneActions])
+  }, entry, selected), [explorerBadges, explorerFolders, openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, openRailSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, beadMarks, sessionDragHandlers, splitPaneActions])
 
 
   // Per-row element cache. Moving the selection highlight only changes TWO rows
@@ -5595,7 +5599,7 @@ function OpenTuiWorkspace() {
     },
     act: actOnOverviewPr,
   } : undefined, [overviewLinkedPr?.url, overviewLinkedPr?.number, overviewPrCwd, actOnOverviewPr])
-  const overviewBarItems = useBarItems('tui', gitRepoCwd || workspaceCwd || process.cwd(), selectedSessionKey, { schedules: tuiSchedules, 'focus-mode': tuiFocus }, runPluginCommandId)
+  const overviewBarItems = useBarItems('tui', gitRepoCwd || workspaceCwd || process.cwd(), selectedSessionKey, { beads: tuiBeads, schedules: tuiSchedules, 'focus-mode': tuiFocus }, runPluginCommandId)
   const toolbarIconSet = viewSpec.toolbarIconSet ?? viewSpec.iconSet
   const popupIconSet = viewSpec.popupIconSet ?? viewSpec.iconSet
   const overviewSpace = workspaceContext?.space
@@ -5713,6 +5717,7 @@ function OpenTuiWorkspace() {
     playbooks: tuiPlaybooks,
     bookmarks: tuiBookmarks,
     schedules: tuiSchedules,
+    beads: tuiBeads,
     'chief-of-staff': tuiChiefOfStaff,
     pstack: tuiPstack,
     'matt-skills': tuiMattSkills,

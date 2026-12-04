@@ -124,6 +124,7 @@ import { claudeSessionPersistenceQueryOptions } from './claudeSessionStore'
 import { claudeProcessSpawnOptions } from './claudeProcessSpawner'
 import { getClaudeDynamicMcpServers } from './claudeDynamicMcp'
 import { createMessagingMcpServer } from './claudeMessagingMcp'
+import { createClaudePluginMcpServers } from './claudePluginTools'
 import { currentProviderEnvironment, currentProviderExecutable, currentProviderInstanceId } from './providerInstances'
 import { selectIdleProviderPoolEvictions } from './providerPoolPolicy'
 import { providerStartupTimeoutMs } from './providerWarmup'
@@ -143,6 +144,7 @@ export function claudeIntegratedMcpServers(context: {
     ...(viewer.mcpServers ?? {}),
     ...(coordinator.mcpServers ?? {}),
     'agent-viewer-messaging': createMessagingMcpServer(sessionId),
+    ...createClaudePluginMcpServers(context),
     ...getClaudeDynamicMcpServers(sessionId),
   }
 }

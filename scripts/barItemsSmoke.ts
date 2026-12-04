@@ -35,9 +35,9 @@ const read = async (item: ShellOverviewBarItem) => {
 // Declaring an item without a loader fails at load, not on first show.
 assert.throws(() => createBarItemRegistry({}, PLUGIN_MANIFESTS), /has no bar item loader/)
 const items = list()
-assert.deepEqual(items.map(item => item.key).sort(), ['focus-mode:remaining', 'schedules:next-run'])
+assert.deepEqual(items.map(item => item.key).sort(), ['beads:ready', 'focus-mode:remaining', 'schedules:next-run'])
 assert(items.every(item => !item.enabled), 'an item whose corner widget already shows it must start off')
-assert.deepEqual(list(['schedules']).map(item => item.key), ['focus-mode:remaining'], 'a disabled plugin still offered its item')
+assert.deepEqual(list(['schedules']).map(item => item.key).sort(), ['beads:ready', 'focus-mode:remaining'], 'a disabled plugin still offered its item')
 assert.equal(barItemPlugins.peek('schedules'), undefined, 'listing items loaded a plugin')
 
 const byKey = (key: string) => items.find(item => item.key === key)!
@@ -87,7 +87,7 @@ assert.deepEqual([listLocalPluginManifests()[0]?.barItems, listLocalPluginManife
 const stored = normalizeLayout([...DEFAULT_OMNI_LAYOUT, { id: 'gone:item', enabled: true }, { id: 'schedules:next-run', enabled: true }, { id: 'Bad Id', enabled: true }])
 assert.deepEqual(stored.slice(-2).map(item => item.id), ['gone:item', 'schedules:next-run'])
 assert(!visibleLayout(stored, items).some(item => item.id === 'gone:item'))
-assert.equal(withBarItems(DEFAULT_OMNI_LAYOUT, items).length, DEFAULT_OMNI_LAYOUT.length + 2)
+assert.equal(withBarItems(DEFAULT_OMNI_LAYOUT, items).length, DEFAULT_OMNI_LAYOUT.length + 3)
 const visible = visibleLayout(stored, items)
 const moved = mergeVisibleLayout(stored, moveLayoutItem(visible, visible.length - 1, -1), items)
 assert.equal(moved.findIndex(item => item.id === 'gone:item'), stored.findIndex(item => item.id === 'gone:item'), 'editing moved a hidden item')
