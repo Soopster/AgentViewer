@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { SessionPrStrip } from './SessionPrStrip'
-import type { ViewSpec } from '../../viewSpec'
+import { viewPlainTurnSummary, type ViewSpec } from '../../viewSpec'
 import { indexComposerMessages, visibleComposerMessages } from '../../../lib/composerTranscript'
 import { foldTurnActivity } from './turnActivity'
 import { toggleFullToolOutput } from './fullToolOutput'
@@ -218,7 +218,7 @@ export function StreamTurnFooter({ landmark, theme, densityState, transcriptWidt
   densityState: DensityState
   transcriptWidth: TuiTranscriptWidth
   width: number
-  plainTurnSummary?: boolean
+  plainTurnSummary?: boolean | 'clock'
 }) {
   // The same box a stream card draws its own turn rule in, so the closing rule
   // shares the column's edge instead of hugging the pane's while the text
@@ -452,7 +452,7 @@ export function SplitTranscriptPaneInner({
   const fullPaneCards = useMemo(() => {
     const liveKeys = new Set(liveCards.map(card => card.key))
     const merged = liveCards.length ? [...cards.filter(card => !liveKeys.has(card.key)), ...liveCards] : cards
-    return lightView && viewSpec.toolRows !== 'compact-counts'
+    return lightView && !['compact-counts', 'command-previews'].includes(viewSpec.toolRows)
       ? groupStreamToolCards(mergeSubagentCards(merged.filter(card => card.category !== 'system'))).filter(card => !isStreamGhostCard(card))
       : visibleCardsForTranscriptView(merged, viewSpec)
   }, [cards, liveCards, viewSpec, lightView])
@@ -486,7 +486,7 @@ export function SplitTranscriptPaneInner({
   // default, so cards that arrive later fold or open by that default.
   const [expandedCardKeys, setExpandedCardKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.state.expandedKeys))
   const [collapsedCardKeys, setCollapsedCardKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.state.collapsedKeys))
-  const compactToolFailures = paneStreamLike && (viewSpec.toolRows === 'compact-counts' || viewSpec.agentCards !== 'none' && viewSpec.toolRows === 'activity-log')
+  const compactToolFailures = paneStreamLike && (['compact-counts', 'command-previews'].includes(viewSpec.toolRows) || viewSpec.agentCards !== 'none' && viewSpec.toolRows === 'activity-log')
   const expandedKeys = useMemo(
     () => resolveExpandedCardKeys(allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures),
     [allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures],
@@ -870,10 +870,26 @@ export function SplitTranscriptPaneInner({
   // expands it. Like a link it acts on mouse UP with the pointer unmoved, so a
   // drag is still a text selection. Folding again takes a click on the item's
   // first row only — an expanded diff has its own click targets below it.
-  const transcriptPressRef = useRef<{ x: number; y: number } | null>(null)
+  const transcriptCardAtMouse = (event: MouseEvent): Renderable | undefined => {
+    const sb = scrollRef.current
+    if (!sb) return undefined
+    // Native hit testing already resolves overlap at zero-height and clipped
+    // rows. Walk out to the group card so nested tool folding still works.
+    let target: Renderable | undefined
+    for (let node = event.target; node && node !== sb; node = node.parent) {
+      if (node.id?.startsWith('card:')) target = node
+    }
+    if (target) return target
+    for (const row of sb.content.getChildren()) {
+      const card = readerRowCard(row as Renderable)
+      if (card && event.y >= card.y && event.y < card.y + card.height) return card
+    }
+    return undefined
+  }
+  const transcriptPressRef = useRef<{ x: number; y: number; card?: Renderable } | null>(null)
   const pressTranscript = (event: MouseEvent) => {
     clearTranscriptHover()
-    transcriptPressRef.current = event.button === 0 ? { x: event.x, y: event.y } : null
+    transcriptPressRef.current = event.button === 0 ? { x: event.x, y: event.y, card: transcriptCardAtMouse(event) } : null
     onTranscriptPress(event)
   }
   // Hover marks what a click would fold or open. It paints the renderable
@@ -896,16 +912,7 @@ export function SplitTranscriptPaneInner({
     if ((!paneScrollbackLike && !paneStreamLike) || event.isDragging) return clearTranscriptHover()
     const expandedHeader = expandedDiffHeaderAt(event)
     if (!paneScrollbackLike && !expandedHeader) return clearTranscriptHover()
-    const sb = scrollRef.current
-    if (!sb) return
-    let hit: Renderable | undefined
-    for (const row of sb.content.getChildren()) {
-      const child = readerRowCard(row as Renderable)
-      if (child && event.y >= child.y && event.y < child.y + child.height) {
-        hit = child
-        break
-      }
-    }
+    const hit = transcriptCardAtMouse(event)
     let target: (Renderable & { backgroundColor?: unknown }) | undefined
     if (hit) {
       const cardKey = hit.id.slice('card:'.length)
@@ -938,16 +945,7 @@ export function SplitTranscriptPaneInner({
     if (onTranscriptRelease(event, session)) return
     if ((!paneScrollbackLike && !paneStreamLike) || event.button !== 0 || !press || press.x !== event.x || press.y !== event.y) return
     if (!paneScrollbackLike && !expandedDiffHeaderAt(event)) return
-    const sb = scrollRef.current
-    if (!sb) return
-    let hit: Renderable | undefined
-    for (const row of sb.content.getChildren()) {
-      const child = readerRowCard(row as Renderable)
-      if (child && event.y >= child.y && event.y < child.y + child.height) {
-        hit = child
-        break
-      }
-    }
+    const hit = press.card ?? transcriptCardAtMouse(event)
     if (!hit) return
     const cardKey = hit.id.slice('card:'.length)
     const card = allPaneCards.find((entry) => entry.key === cardKey)
@@ -1001,7 +999,7 @@ export function SplitTranscriptPaneInner({
   }
   const stickyKey = useStickyPromptKey(scrollRef, allPaneCards, visible && (stickyHeaders || viewSpec.promptNavigation) && !lightView, viewSpec.promptNavigation)
   const turnFooter = useMemo(
-    () => (!running && viewSpec.completedTurnHint ? streamCompletedTurnHint(allPaneCards, viewSpec.turnBoundaries === 'summary-line') : null),
+    () => (!running && viewSpec.completedTurnHint ? streamCompletedTurnHint(allPaneCards, viewPlainTurnSummary(viewSpec)) : null),
     [running, viewSpec.completedTurnHint, viewSpec.turnBoundaries, allPaneCards],
   )
   const stickyCard = stickyKey ? allPaneCards.find((card) => card.key === stickyKey) ?? null : null
@@ -1024,7 +1022,8 @@ export function SplitTranscriptPaneInner({
   // A frameless window lends its border's two columns and rows to the transcript.
   const frameExtent = frameless ? 0 : 2
   const innerWidth = Math.max(width - 2 - frameExtent, 12)
-  const statusRowCount = (liveText || (running && allPaneCards.length > 0)) ? 1 : 0
+  const showRunningRow = running && allPaneCards.length > 0 && !(selected && viewSpec.workingAnimation === 'status-text')
+  const statusRowCount = liveText || showRunningRow ? 1 : 0
   // Exact row budget, or the frame shrinks: border (2) + meta row (1) + the
   // body box's own paddingBottom (1) + the optional live row + one action row.
   // The action row is reserved in every pane so focus never changes viewport
@@ -1272,7 +1271,7 @@ export function SplitTranscriptPaneInner({
                 </box>
               ) : null}
               <TranscriptWindowBody inputs={windowInputs} />
-              {turnFooter ? <StreamTurnFooter landmark={turnFooter} theme={theme} densityState={densityState} transcriptWidth={transcriptWidth} width={width} plainTurnSummary={viewSpec.turnBoundaries === 'summary-line'} /> : null}
+              {turnFooter ? <StreamTurnFooter landmark={turnFooter} theme={theme} densityState={densityState} transcriptWidth={transcriptWidth} width={width} plainTurnSummary={viewPlainTurnSummary(viewSpec)} /> : null}
             </TuiErrorBoundary>
           </scrollbox>
         )}
@@ -1287,7 +1286,7 @@ export function SplitTranscriptPaneInner({
         <box paddingX={1} height={1}>
           <text fg={accent} wrapMode="none">{fitText(`● ${liveText.replace(/\s+/g, ' ')}`, innerWidth)}</text>
         </box>
-      ) : running && allPaneCards.length > 0 ? (
+      ) : showRunningRow ? (
         <box paddingX={1} height={1}>
           {viewSpec.workingAnimation === 'spinner'
             ? <Spinner label={fitText('working…', Math.max(innerWidth - 2, 8))} fg={theme.dim} />

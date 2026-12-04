@@ -62,25 +62,35 @@ const USER = { ...card('scrollback-user', 'user', ['Explain the pool.']), timest
 const lastReply = ['That is the whole pool.']
 // Keep the clicked command high enough to show its expanded lines without
 // moving the click anchor, even with Claude's extra completion row.
-if (view === 'claude-code') lastReply.push('A few final notes.', 'Workers are shared.', 'Idle workers return to the pool.', 'Done.')
+if (view !== 'scrollback') lastReply.push('A few final notes.', 'Workers are shared.', 'Idle workers return to the pool.', 'Done.')
 const LAST = { ...card('scrollback-last', 'assistant', lastReply), timestampMs: SESSION.lastModified + 18_000 }
 // A tool row folds to its first line of output; only an expanded card shows
 // the second.
+const PREVIEW_LINES = view === 'codex' ? ['preview row two', 'preview row three'] : []
 const TOOL: TuiTranscriptCard = {
   ...card('scrollback-tool', 'assistant', ['tool Bash: pwd']),
   label: 'Bash',
   category: 'technical',
   autoFold: true,
   lines: [{ text: 'tool Bash: pwd', tone: 'tool' }],
-  expandedLines: [{ text: 'tool Bash: pwd', tone: 'tool' }, { text: '/srv/pool-checkout', tone: 'result_ok' }, { text: 'second-output-row', tone: 'result_ok' }],
+  expandedLines: [{ text: 'tool Bash: pwd', tone: 'tool' }, { text: '/srv/pool-checkout', tone: 'result_ok' }, ...PREVIEW_LINES.map(text => ({ text, tone: 'muted' as const })), { text: 'second-output-row', tone: 'result_ok' }],
+}
+
+const REASONING: TuiTranscriptCard = {
+  ...card('scrollback-reasoning', 'assistant', ['Reasoning fixture']),
+  category: 'technical',
+  thinkingTranscript: true,
+  autoFold: true,
+  lines: [{ text: 'Thought for 2s', tone: 'thinking' }],
+  expandedLines: [{ text: 'Thought for 2s', tone: 'thinking' }, { text: 'Reasoning fixture', tone: 'thinking' }],
 }
 
 const DETAIL = {
   info: null,
   rawMessages: [],
   threadedMessages: [],
-  transcriptCards: [USER, ...REPLIES, TOOL, LAST],
-  transcriptCardsDensity: view === 'claude-code' ? 'dense' as const : 'balanced' as const,
+  transcriptCards: [USER, ...REPLIES, ...(view === 'codex' ? [REASONING] : []), TOOL, LAST],
+  transcriptCardsDensity: view !== 'scrollback' ? 'dense' as const : 'balanced' as const,
   transcriptCardsShowToolCalls: true,
   contextUsage: null,
 }
@@ -348,7 +358,7 @@ try {
   const beforeClick = scroll().scrollTop
   // The dense/full-width Claude pane puts the initial row inside the scrollbox
   // selection edge. Use the same reply's interior to isolate focus behavior.
-  const clickRow = view === 'claude-code' ? target + 2 : target
+  const clickRow = view !== 'scrollback' ? target + 2 : target
   await act(async () => { await setup.mockMouse.click(60, clickRow) })
   await settle(400)
   if (scroll().scrollTop !== beforeClick) fail(`A click in SCROLLBACK moved the transcript: ${beforeClick} → ${scroll().scrollTop}`)
@@ -358,6 +368,18 @@ try {
   await press('G')
   await settle(400)
   if (rowWith('second-output-row')) fail('SCROLLBACK showed full tool output before anything was expanded')
+  if (view === 'codex') {
+    if (rowWith('Thought for 2s')) fail('Codex showed collapsed reasoning')
+    if (!rowWith('Ran pwd') || !rowWith('preview row three') || !rowWith('+ 1 line (click to expand)')) fail('Codex did not render the bounded command preview')
+    const completion = rowWith('Worked for 18s ·')
+    if (!completion || completion.includes('done') || completion.includes('tool calls')) fail('Codex did not render the duration and clock line')
+    act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
+    await settle(600)
+    if (!rowWith('second-output-row') || !rowWith('Reasoning fixture')) fail('Ctrl+O did not reveal the Codex command and reasoning')
+    act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
+    await settle(600)
+    if (rowWith('second-output-row') || rowWith('Reasoning fixture')) fail('Ctrl+O did not restore the Codex command preview')
+  }
   if (view === 'claude-code') {
     if (!rowWith('Ran 1 shell command')) fail('Claude did not summarize a folded shell call')
     if (!rowWith('Worked for 18s · done')) fail('Claude did not show the settled turn summary')
@@ -382,14 +404,17 @@ try {
   {
     const foldedToolLabel = view === 'claude-code' ? 'Ran 1 shell command' : 'Ran pwd'
     // A drag that starts on the row is a text selection.
-    const y = rowIndex(foldedToolLabel)
-    if (y < 0) fail('No folded tool row on screen to click')
+    const dragRow = rowIndex(foldedToolLabel)
+    if (dragRow < 0) fail('No folded tool row on screen to click')
     const x = column(foldedToolLabel)
-    await act(async () => { await setup.mockMouse.drag(x, y, x + 6, y) })
+    await act(async () => { await setup.mockMouse.drag(x, dragRow, x + 6, dragRow) })
     await settle(400)
     if (rowWith('second-output-row')) fail('A drag across a folded tool row expanded it')
 
-    await act(async () => { await setup.mockMouse.click(x, y) })
+    // Selection can scroll the native viewport. Click where the heading is now.
+    const y = rowIndex(foldedToolLabel)
+    if (y < 0) fail('Selection scrolled away the folded command')
+    await act(async () => { await setup.mockMouse.click(column(foldedToolLabel), y) })
     await settle(600)
     if (!rowWith('second-output-row')) fail('A click on a folded tool row did not expand it')
     // Sticking to the bottom would push the clicked item up by what it grew.

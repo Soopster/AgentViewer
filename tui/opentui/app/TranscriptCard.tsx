@@ -33,7 +33,7 @@ import { cardDiffText, diffMetaFilePath, filePathFromDiffText, shouldCenterTrans
 import { formatDurationMs } from '../../format'
 import { subagentMouseProps } from './subagentMouse'
 import { streamDiffPreviewData, StreamDiffPreview } from './StreamDiffPreview'
-import { activityLogDiffSummary, compactActivitySummary, isActivityLogCompaction } from './transcriptRows'
+import { activityLogDiffSummary, commandActivityPreview, compactActivitySummary, isActivityLogCompaction } from './transcriptRows'
 import { type TranscriptDiffNoteDraft, type TranscriptDiffNote, type TranscriptDiffSelectionSpan, transcriptDiffStackRowAnchor, transcriptDiffSplitRowAnchor, transcriptDiffSelectionPointForStackRow, transcriptDiffSelectionPointForSplitRow, transcriptDiffCardNamespace, transcriptDiffSelectionKey, transcriptDiffSelectionSpanFromRowRange, transcriptDiffSelectionSpanFromSelection, renderTranscriptDiffNoteDraft, renderTranscriptDiffNoteCard } from './transcriptDiffSelection'
 import { highlightToolOutput, toolOutputContext } from './codeHighlight'
 import { ansiRunSegments } from './ansiSegments'
@@ -539,7 +539,8 @@ export function TranscriptCardInner({
       : undefined
     const activityLog = streamMode && viewStyle.toolRows === 'activity-log'
     const compactCounts = streamMode && viewStyle.toolRows === 'compact-counts'
-    const compactTools = activityLog || compactCounts
+    const commandPreviews = streamMode && viewStyle.toolRows === 'command-previews'
+    const compactTools = activityLog || compactCounts || commandPreviews
     const contentWidth = compactTools ? agentWidth : Math.max(agentWidth - 2, 16)
     const agentBodyWidth = compactTools ? contentWidth : Math.max(contentWidth - 2, 12)
     const agentMarkdownBody = renderCardMarkdownBody({
@@ -590,6 +591,7 @@ export function TranscriptCardInner({
         })
       : []
     const rendersCollapsedStreamTools = streamMode && operationalCard && !isExpanded
+    const commandPreview = rendersCollapsedStreamTools && commandPreviews ? commandActivityPreview(toolCards, theme) : null
     const compactSummary = rendersCollapsedStreamTools && compactCounts ? compactActivitySummary(toolCards) : null
     const runningTool = rendersCollapsedStreamTools && compactCounts && toolCards.length === 1 && toolCards[0].pending
       ? toolCards[0] : null
@@ -597,7 +599,7 @@ export function TranscriptCardInner({
       ? activityLogRows(toolCards, theme)
       : null
     const collapsedStreamToolCards = toolCards
-    const streamActivitySegments = rendersCollapsedStreamTools && !activityRows && !compactSummary && !runningTool
+    const streamActivitySegments = rendersCollapsedStreamTools && !activityRows && !compactSummary && !runningTool && !commandPreview
       ? streamActivitySummarySegments(collapsedStreamToolCards, theme)
       : null
     const streamDetailToolCards = collapsedStreamToolCards
@@ -613,7 +615,7 @@ export function TranscriptCardInner({
     return (
       <box
         flexDirection="column"
-        marginBottom={streamMode ? densityState.streamGap : densityState.cardGap}
+        marginBottom={streamMode ? Math.max(densityState.streamGap, commandPreviews && operationalCard ? 1 : 0) : densityState.cardGap}
         width={agentWidth}
         alignSelf={centeredCard ? 'center' : undefined}
       >
@@ -687,6 +689,29 @@ export function TranscriptCardInner({
                         : fitText(line.text, agentBodyWidth)}
                   </text>
                 ))}
+              </box>
+            ) : commandPreview ? (
+              <box flexDirection="column">
+                <text fg={theme.text} wrapMode="none" selectable {...selectionColors}>
+                  {renderInlineTextSegments([
+                    { text: '• ', fg: commandPreview.status === 'failed' ? theme.red : commandPreview.status === 'running' ? theme.amber : commandPreview.status === 'complete' ? theme.green : theme.text },
+                    ...commandPreview.heading,
+                  ], agentBodyWidth, theme.text)}
+                </text>
+                {commandPreview.output.map((line, index) => (
+                  <text key={index} fg={theme.muted} wrapMode="none" selectable {...selectionColors}>
+                    {renderInlineTextSegments([
+                      { text: index === 0 ? '  └ ' : '    ', fg: theme.dim },
+                      ...(highlightedToolOutput(card, line, theme, syntaxStyle) ?? [{ text: line.text, fg: line.tone === 'result_error' ? theme.red : theme.muted }]),
+                    ], agentBodyWidth, theme.muted)}
+                  </text>
+                ))}
+                {commandPreview.hidden > 0 ? (
+                  <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
+                    {fitText(commandPreview.status === 'explored' ? '    + Show details' :
+                      `    + ${commandPreview.hidden} ${commandPreview.hidden === 1 ? 'line' : 'lines'} (click to expand)`, agentBodyWidth)}
+                  </text>
+                ) : null}
               </box>
             ) : compactSummary ? (
               <text fg={theme.muted} wrapMode="none" selectable {...selectionColors}>
@@ -940,7 +965,9 @@ export function TranscriptCardInner({
     // panel already says where a turn starts.
     const streamLandmarks = !viewStyle.turnRules && !viewStyle.plainTurnSummary ? landmarks.filter((landmark) => landmark.kind !== 'turn') : landmarks
     const plainPrompt = card.role === 'user' && viewStyle.promptBand === 'plain'
-    const firstLine = bodyLines[0]
+    const reasoningInDetails = viewStyle.thinking === 'details-only' && !isExpanded && !thinkingMode
+      && (card.thinkingTranscript || bodyLines.length > 0 && bodyLines.every(line => line.tone === 'thinking'))
+    const firstLine = reasoningInDetails ? undefined : bodyLines[0]
     const activityToolHeader = viewStyle.toolRows === 'activity-log' && firstLine?.tone === 'tool'
       ? activityLogToolHeader(card, firstLine, theme)
       : null
@@ -980,7 +1007,7 @@ export function TranscriptCardInner({
       : firstLine
         ? thinkingColor(firstLine, viewStyle, theme) ?? transcriptColor(firstLine, theme)
         : theme.dim
-    const remainingLines = compactReasoning ? [] : bodyLines.slice(1)
+    const remainingLines = compactReasoning || reasoningInDetails ? [] : bodyLines.slice(1)
     const streamDiffPreview = card.category === 'diff' && viewStyle.diffPreview ? streamDiffPreviewData(card) : null
     const activityDiff = viewStyle.toolRows === 'activity-log' && card.category === 'diff'
     const compaction = viewStyle.toolRows === 'activity-log' && isActivityLogCompaction(card)
@@ -1033,6 +1060,7 @@ export function TranscriptCardInner({
         // Keep the stream/chat edge set explicit so returning here clears the
         // native frame instead of leaving the previous view's border painted.
         border={[]}
+        height={streamRendersSomething ? undefined : 0}
         marginBottom={streamRendersSomething
           // The continuous view never lets two messages touch: the rule is its
           // only separator, and two abutting rules read as one message with a

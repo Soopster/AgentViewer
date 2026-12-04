@@ -7061,7 +7061,7 @@ function OpenTuiWorkspace() {
       showNotice, sequence, executeCommandPalette, setChordHelp, setSplitChordPending, isShifted,
       toggleFullscreenMode, focusedWindowSurface, popoverTabFocused, focusReaderFromSplit,
       windowSurfaceKeysRef, focusedWindowItem, composeToSplitPaneSession, openComposerWindow,
-      toggleTranscriptDetails: isScrollbackView && (viewSpec.toolRows === 'activity-log' || viewSpec.toolRows === 'compact-counts')
+      toggleTranscriptDetails: isScrollbackView && ['activity-log', 'compact-counts', 'command-previews'].includes(viewSpec.toolRows)
         ? (splitFocusIndex !== null
           ? splitPaneHandlesRef.current.get(splitFocusIndex)
           : selectedWindowHandleRef.current?.())?.toggleScrollbackAll

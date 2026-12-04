@@ -385,6 +385,9 @@ export function visibleCardsForTranscriptView(cards: TuiTranscriptCard[], view: 
   // Agents view drops the empty assistant shells a tool-only message leaves
   // behind (a header and a "No visible content" row each) before grouping, so
   // the tool calls either side of one merge into a single group.
+  if (spec.flow === 'stream' && spec.toolRows === 'command-previews') {
+    return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => commandExplorations(card).length > 0)
+  }
   if (spec.flow === 'stream' && spec.toolRows === 'compact-counts') {
     return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => compactActivityKind(card) !== null)
   }
@@ -455,13 +458,72 @@ export function compactActivitySummary(cards: TuiTranscriptCard[]): string | nul
   }).join(' · ') || null
 }
 
-export function historicalTurnSummaries(cards: readonly TuiTranscriptCard[]): ReadonlyMap<string, CardLandmark> {
+type CommandExploration = { verb: string; detail: string }
+
+function commandExplorations(card: TuiTranscriptCard): CommandExploration[] {
+  if (!canSummarizeActivity(card) || card.fileEdits?.length || card.editDiff) return []
+  if (card.commandActions) {
+    if (card.commandActions.some(action => action.type !== 'read' && action.type !== 'listFiles' && action.type !== 'search')) return []
+    return card.commandActions.map(action => {
+      switch (action.type) {
+        case 'read': return { verb: 'Read', detail: action.name ?? action.path ?? '' }
+        case 'listFiles': return { verb: 'List', detail: action.path ?? '' }
+        case 'search': return { verb: 'Search', detail: action.query ?? action.path ?? '' }
+        default: return { verb: 'Command', detail: action.command }
+      }
+    })
+  }
+  const kind = compactActivityKind(card)
+  if (kind == null || kind === 'shell') return []
+  const summary = agentsToolSummaryLine(card).text
+  const detail = summary.slice(summary.indexOf(':') + 1).trim()
+  if (streamToolSummaryName(card) === 'bash') {
+    const shell = summarizeShellCommand(detail)
+    if (shell?.verb === 'Read') return [{ verb: 'Read', detail: shell.detail }]
+    if (shell?.verb === 'Searched') return [{ verb: 'Search', detail: shell.detail }]
+    return []
+  }
+  return [{ verb: kind === 'read' ? 'Read' : kind === 'directory' ? 'List' : 'Search', detail }]
+}
+
+export function commandActivityPreview(cards: TuiTranscriptCard[], theme: TuiThemePalette) {
+  const first = cards[0]
+  if (!first) return null
+  const explorations = cards.map(commandExplorations)
+  if (explorations.every(entries => entries.length > 0)) {
+    const entries = explorations.flat()
+    return {
+      heading: [{ text: 'Explored', fg: theme.text, attributes: TextAttributes.BOLD }],
+      output: entries.slice(0, 2).map(({ verb, detail }): TuiTranscriptCardLine => ({ tone: 'muted', text: detail ? `${verb} ${detail}` : verb })),
+      hidden: Math.max(0, entries.length - 2),
+      status: 'explored' as const,
+    }
+  }
+  if (cards.length !== 1 || !hasActivityLogHeader(first) || streamToolSummaryName(first) !== 'bash') return null
+  const command = first.commandText || agentsToolSummaryLine(first).text.replace(/^tool Bash:\s*(?:\$\s*)?/i, '')
+  const marker = streamToolCardMarker(first)
+  const failure = first.expandedLines.find(line => line.tone === 'result_error')
+  const code = failure?.text.match(/^✗ exit (-?\d+)/)?.[1]
+  const output = first.expandedLines.filter(line => line.tone !== 'tool' && line.tone !== 'result_error'
+    && !isPlainOkLine(line) && line.text.trim() !== '… running')
+  const preview = failure && !code ? [failure, ...output] : output
+  const label = first.pending ? 'Running' : code ? `Exited (status ${code})` : marker === '×' ? 'Failed' : 'Ran'
+  return {
+    heading: [{ text: `${label} `, fg: theme.text, attributes: TextAttributes.BOLD }, ...bashCommandSegments(command, theme)],
+    output: first.pending ? preview.slice(-3) : preview.length > 0 ? preview.slice(0, 3)
+      : [{ text: '(no output)', tone: 'muted' as const }],
+    hidden: Math.max(0, preview.length - 3),
+    status: first.pending ? 'running' as const : marker === '×' ? 'failed' as const : 'complete' as const,
+  }
+}
+
+export function historicalTurnSummaries(cards: readonly TuiTranscriptCard[], clockOnly = false): ReadonlyMap<string, CardLandmark> {
   const summaries = new Map<string, CardLandmark>()
   let promptIndex = -1
   cards.forEach((card, index) => {
     if (card.role !== 'user') return
     if (promptIndex >= 0) {
-      const summary = transcriptTurnLandmark(cards, promptIndex, index, true)
+      const summary = transcriptTurnLandmark(cards, promptIndex, index, clockOnly ? 'clock' : true)
       if (summary) summaries.set(card.key, summary)
     }
     promptIndex = index
@@ -490,7 +552,8 @@ export function usesAgentCardPresentation(
   view: TranscriptViewLike,
 ): boolean {
   const { agentCards, flow, toolRows } = specOf(view)
-  return agentCards === 'all' || ((agentCards === 'operational' || flow === 'stream' && toolRows === 'compact-counts') && isStreamOperationalCard(card))
+  if (flow === 'stream' && toolRows === 'command-previews' && isThinkingOnlyCard(card)) return false
+  return agentCards === 'all' || ((agentCards === 'operational' || flow === 'stream' && ['compact-counts', 'command-previews'].includes(toolRows)) && isStreamOperationalCard(card))
 }
 
 export function shouldCenterTranscriptCard(

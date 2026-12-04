@@ -14,7 +14,7 @@ import {
   BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, EMPTY_EXPANDED_KEYS, IDLE_TICKER_PHRASES, ScrollbarThumb, TRANSCRIPT_VIEW_LABELS, TranscriptCard, VIEW_SPEC_BASES,
   ComposerWaitingStatus, historicalTurnSummaries, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, WindowButton, buildThreadedMessages, computeAllLandmarks, customViewSpec, cycleViewSpecValue, densityConfig,
   formatTranscriptCards, railFillColor, registerTabPaintOccluder, renderedBodyLines, streamCompletedTurnHint, streamLandmarkText, transcriptAccent,
-  mixHexColor, scrollMarkerGlyph, tabSegmentCaps, tuiIcon, iconSetSegmentCaps, usesAgentCardPresentation, viewCardStyle, viewQuietTurns, viewSpecField, viewSpecValueLabel, visibleCardsForTranscriptView,
+  mixHexColor, scrollMarkerGlyph, tabSegmentCaps, tuiIcon, iconSetSegmentCaps, usesAgentCardPresentation, viewCardStyle, viewPlainTurnSummary, viewQuietTurns, viewSpecField, viewSpecValueLabel, visibleCardsForTranscriptView,
   type CustomView, type ScrollMarkerKind, type SessionMessage, type TabPaintOccluder, type TranscriptCardProps, type TuiDensity, type TuiThemePalette,
   type ViewSpec, type ViewSpecField, type ViewSpecKey,
 } from '../../../tui/opentui/shell/sdkViews'
@@ -319,7 +319,7 @@ function ViewSpecimen({ spec, theme, width, density, cursor }: { spec: ViewSpec;
   const cards = useMemo(() => visibleCardsForTranscriptView(specimenSource(), spec), [spec])
   const landmarks = useMemo(() => computeAllLandmarks(
     cards, -1, -1, 0, null, spec.flow === 'stream', viewQuietTurns(spec), spec.timeMarkers, undefined,
-    spec.turnBoundaries === 'summary-line' ? historicalTurnSummaries(cards) : undefined,
+    viewPlainTurnSummary(spec) ? historicalTurnSummaries(cards, spec.turnBoundaries === 'timed-line') : undefined,
   ), [cards, spec])
   const densityState = densityConfig(density)
   const stream = spec.flow === 'stream'
@@ -419,7 +419,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
   const scrollbarWidth = scrollbarOn ? (scrollbarMarkersOn ? 2 : 1) : 0
   const columnWidth = Math.max(width - railWidth - verticalTabsWidth - rightWidth - 3 - scrollbarWidth, 16)
   const hint = useMemo(() => spec.completedTurnHint
-    ? streamCompletedTurnHint(visibleCardsForTranscriptView(specimenSource(), spec), spec.turnBoundaries === 'summary-line')
+    ? streamCompletedTurnHint(visibleCardsForTranscriptView(specimenSource(), spec), viewPlainTurnSummary(spec))
     : null, [spec])
   const sideLabel = sidePanel ? (viewSpecField('sidePanel')?.options.find((option) => option.value === sidePanel)?.label ?? sidePanel) : ''
   const toolbarIcons = spec.toolbarIconSet ?? spec.iconSet
@@ -500,7 +500,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
                 <ViewSpecimen spec={spec} theme={theme} width={columnWidth} density={density} cursor={spec.cursor === 'card'} />
               </MockRow>
               {hint
-                ? <MockRow theme={theme} marked={marked('hint')}><text fg={theme.dim} wrapMode="none">{streamLandmarkText(hint, columnWidth, spec.turnBoundaries === 'summary-line')}</text></MockRow>
+                ? <MockRow theme={theme} marked={marked('hint')}><text fg={theme.dim} wrapMode="none">{streamLandmarkText(hint, columnWidth, viewPlainTurnSummary(spec))}</text></MockRow>
                 : marked('hint') ? <Placeholder theme={theme} text="turn-done hint off" /> : null}
               {spec.liveReasoning
                 ? <MockRow theme={theme} marked={marked('reasoning')}><text fg={theme.muted} attributes={TextAttributes.ITALIC} wrapMode="none">∴ checking lockfile hashes… <span fg={theme.dim}>(thinking)</span></text></MockRow>

@@ -169,25 +169,32 @@ try {
   await pressEnter()
   if (!/› Why does the pool respawn\?/.test(promptRow())) fail('the stored custom view (codex markers) was not restored at boot')
 
-  if (process.env.VIEW_STUDIO_CASE === 'claude') {
+  const cliCase = process.env.VIEW_STUDIO_CASE
+  if (cliCase === 'claude' || cliCase === 'codex') {
+    const isCodex = cliCase === 'codex'
+    const label = cliCase.toUpperCase()
+    if (isCodex) {
+      await act(async () => { setup.resize(150, 60) })
+      await settle()
+    }
     await press('v')
-    for (let i = 0; i < 4; i += 1) { act(() => { setup.mockInput.pressArrow('up') }); await settle(100) }
+    for (let i = 0; i < (isCodex ? 5 : 4); i += 1) { act(() => { setup.mockInput.pressArrow('up') }); await settle(100) }
     await press('n')
-    if (!studioOpen() || !frame().includes('CLAUDE copy')) fail('View Studio did not open the Claude draft')
-    if (!frame().includes('Ran 1 shell command')) fail('the specimen did not preview compact counts')
-    if (!frame().includes(' · done ')) fail('the specimen did not preview the new turn summary')
+    if (!studioOpen() || !frame().includes(`${label} copy`)) fail(`View Studio did not open the ${label} draft`)
+    if (!frame().includes(isCodex ? 'Ran npm run build' : 'Ran 1 shell command')) fail('the specimen did not preview the tool row style')
+    if (!frame().includes(isCodex ? 'Worked for 2m' : ' · done ')) fail('the specimen did not preview the new turn summary')
     await press('4')
     const animation = VIEW_SPEC_FIELDS.filter(field => field.section === 'Composer').findIndex(field => field.key === 'workingAnimation')
     for (let i = 0; i < animation; i += 1) await press('j')
-    if (!frame().includes('preview · working animation') || !frame().includes('subtle pulse')) fail('Studio did not preview the Claude animation setting')
-    await press('l')
+    if (!frame().includes('preview · working animation') || !frame().includes(isCodex ? 'status text' : 'subtle pulse')) fail('Studio did not preview the working animation setting')
+    await press(isCodex ? 'h' : 'l')
     if (!frame().includes('steady')) fail('Studio did not offer the steady indicator')
     await press('s')
-    const saved = stored().customViews?.find(view => view.name === 'CLAUDE copy')
+    const saved = stored().customViews?.find(view => view.name === `${label} copy`)
     if (saved?.overrides.workingAnimation !== 'steady') fail('Studio did not save the working animation override')
     const restored = normalizeCustomViews(stored().customViews).find(view => view.id === saved?.id)
     if (!restored || customViewSpec(restored).workingAnimation !== 'steady') fail('Studio did not restore the animation override')
-    console.log('View Studio Claude preset preview and save smoke passed')
+    console.log(`View Studio ${label} preset preview and save smoke passed`)
     await act(async () => setup.renderer.destroy())
     process.exit(0)
   }

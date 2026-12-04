@@ -44,6 +44,9 @@ export type TuiTranscriptCard = {
   asyncQuestions?: import('../../lib/permissions').PendingQuestion[]
   /** The tools this message called, by their real names (at most 12): what a card interaction is about. */
   toolNames?: string[]
+  /** The Codex command parser's recorded classification for an individual shell call. */
+  commandText?: string
+  commandActions?: readonly import('../../lib/codex-schema/v2/CommandAction').CommandAction[]
   key: string
   role: ThreadedMessage['role']
   provider?: ThreadedMessage['provider']

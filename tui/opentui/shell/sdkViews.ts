@@ -2,7 +2,7 @@
 // card pipeline it previews on, and the tab strip's paint hook.
 export {
   BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, TRANSCRIPT_VIEW_LABELS, VIEW_SPEC_BASES, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS,
-  customViewSpec, cycleViewSpecValue, viewCardStyle, viewQuietTurns, viewSpecField, viewSpecValueLabel,
+  customViewSpec, cycleViewSpecValue, viewCardStyle, viewPlainTurnSummary, viewQuietTurns, viewSpecField, viewSpecValueLabel,
   type CustomView, type ViewSpec, type ViewSpecField, type ViewSpecKey,
 } from '../../viewSpec'
 export { registerTabPaintOccluder, type TabPaintOccluder } from '../SessionTabConnection'

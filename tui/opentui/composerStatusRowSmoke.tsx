@@ -178,17 +178,17 @@ if (focusedEnd > statusRight) {
 
 act(() => { setup.renderer.destroy() })
 
-let setCase: React.Dispatch<React.SetStateAction<'pulse' | 'steady' | 'waiting' | 'hidden' | 'settled'>>
+let setCase: React.Dispatch<React.SetStateAction<'pulse' | 'steady' | 'status-text' | 'waiting' | 'hidden' | 'settled'>>
 const startedAt = Date.now()
 function AnimationFixture() {
-  const [mode, setMode] = useState<'pulse' | 'steady' | 'waiting' | 'hidden' | 'settled'>('pulse')
+  const [mode, setMode] = useState<'pulse' | 'steady' | 'status-text' | 'waiting' | 'hidden' | 'settled'>('pulse')
   setCase = setMode
   return (
     <WindowVisibleContext value={mode !== 'hidden'}>
       {mode === 'settled' ? <text>Settled</text> : (
         <ComposerWaitingStatus
           startedAt={startedAt} theme={DARK_THEME} seed="test" suffix="12 tokens" width={58}
-          animation={mode === 'steady' ? 'steady' : 'pulse'}
+          animation={mode === 'steady' || mode === 'status-text' ? mode : 'pulse'}
           message={mode === 'waiting' ? 'Waiting for your approval' : null}
         />
       )}
@@ -229,6 +229,9 @@ for (const mode of ['waiting', 'hidden'] as const) {
   if (mode === 'hidden') assert.equal(statusRow(), pausedRow, 'hidden status clock stops')
   else assert.match(statusRow(), /Waiting for your approval/)
 }
+await show('status-text')
+assert.match(statusRow(), /^Working \(\d+s · 12 tokens\)/)
+assert.equal(statusColor(), undefined, 'status text does not draw a spinner glyph')
 await show('settled')
 await waitForFrame(410)
 assert.match(statusRow(), /Settled/)

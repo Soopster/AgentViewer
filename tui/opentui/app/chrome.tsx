@@ -176,13 +176,21 @@ export function ComposerWaitingStatus({
   const hash = stableHash(seed)
   const frames = COMPOSER_WAITING_SPINNER_FRAMES[hash % COMPOSER_WAITING_SPINNER_FRAMES.length] ?? COMPOSER_WAITING_SPINNER_FRAMES[0]
   const message = preview ? 'Working' : messageOverride ?? COMPOSER_WAITING_MESSAGES[hash % COMPOSER_WAITING_MESSAGES.length] ?? COMPOSER_WAITING_MESSAGES[0]
-  const animate = visible && animation !== 'steady' && (!messageOverride || animation === 'spinner')
+  const animate = visible && (animation === 'spinner' || animation === 'pulse' && !messageOverride)
 
   useEffect(() => {
     if (!animate) return
     const id = setInterval(() => setFrame(current => current + 1), animation === 'pulse' ? 180 : 120)
     return () => clearInterval(id)
   }, [animate, animation, seed])
+
+  if (animation === 'status-text') {
+    const metadata = [elapsed, suffix].filter(Boolean).join(' · ')
+    return <text wrapMode="none">{renderInlineTextSegments([
+      { text: messageOverride ?? 'Working', fg: theme.text },
+      ...(metadata ? [{ text: ` (${metadata})`, fg: theme.dim }] : []),
+    ], width, theme.dim)}</text>
+  }
 
   const pulse = animation === 'pulse' && animate
   const accent = pulse

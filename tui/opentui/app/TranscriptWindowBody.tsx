@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { viewCardStyle, viewQuietTurns, type ViewSpec } from '../../viewSpec'
+import { viewCardStyle, viewQuietTurns, viewPlainTurnSummary, type ViewSpec } from '../../viewSpec'
 import { readReaderLayout, measureReaderRowHeights } from '../readerLayout'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { logCardRecompute } from '../metricsLogger'
@@ -608,8 +608,8 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // re-render — on a commit that had only moved the window.
   const landmarksByCardRef = useRef(new WeakMap<TuiTranscriptCard, CardLandmark[]>())
   const turnSummaries = useMemo(
-    () => viewSpec.turnBoundaries === 'summary-line' ? historicalTurnSummaries(visibleTranscriptCards) : undefined,
-    [viewSpec.turnBoundaries, visibleTranscriptCards],
+    () => viewPlainTurnSummary(viewSpec) ? historicalTurnSummaries(visibleTranscriptCards, viewSpec.turnBoundaries === 'timed-line') : undefined,
+    [viewSpec, visibleTranscriptCards],
   )
   const allLandmarks = useMemo(() => {
     const byCard = landmarksByCardRef.current

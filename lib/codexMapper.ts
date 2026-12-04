@@ -263,6 +263,7 @@ function mapItemToMessages(
         name: 'Bash',
         input: {
           command: unwrapCodexShellCommand(item.command),
+          commandActions: item.commandActions,
           cwd: item.cwd,
           status: item.status,
           source: item.source,

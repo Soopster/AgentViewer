@@ -839,6 +839,10 @@ function analyzeCardBlocks(message: ThreadedMessage): CardBlockAnalysis {
       hasDiff ||= DIFF_TOOL_NAMES.has(toolName)
       hasSyntheticEdit ||= toolName === 'Edit' || toolName === 'MultiEdit' || toolName === 'Write'
       pending ||= !block.result
+      if (!pending && message.provider === 'codex' && toolName === 'Bash') {
+        const status = toolInputRecord(block).status
+        pending = status === 'inProgress' || status === 'running'
+      }
       hasOperationalBlock = true
       continue
     }
@@ -1002,6 +1006,8 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
   const searchText = deferSearchText ? '' : cardSearchText(expandedLines)
   return {
     toolNames: toolNamesOf(message.blocks),
+    ...(message.provider === 'codex' && message.blocks.length === 1 && message.blocks[0].type === 'tool_thread'
+      ? codexCommandForCard(message.blocks[0]) : {}),
     asyncQuestions: asyncQuestions ? message.blocks.flatMap(block => block.type === 'tool_thread' ? readAsyncQuestions(block.toolUse.input) : []) : undefined,
     images: images.length ? [...new Set(images)] : undefined,
     key: message.uuid,
@@ -1689,6 +1695,17 @@ export function formatSessionMeta(session: Session, info: SessionInfo | null): s
     truncateLine(`model: ${model}`),
     truncateLine(`tag: ${tag}`),
   ]
+}
+
+function codexCommandForCard(block: ToolThread): Pick<TuiTranscriptCard, 'commandText' | 'commandActions'> {
+  if (canonicalToolName(block.toolUse.name) !== 'Bash') return {}
+  const { command, commandActions } = toolInputRecord(block)
+  return {
+    commandText: typeof command === 'string' ? sanitizeLine(command).replace(/\n/g, ' ').trim() : undefined,
+    commandActions: Array.isArray(commandActions)
+      && commandActions.every(action => action && typeof action === 'object' && typeof action.type === 'string')
+      ? commandActions : undefined,
+  }
 }
 
 /** The distinct tool names a message's blocks called, in order, bounded; undefined when it called none. */

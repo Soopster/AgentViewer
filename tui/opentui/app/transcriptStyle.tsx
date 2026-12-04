@@ -357,10 +357,10 @@ export function turnSummaryMouseProps(landmark: CardLandmark) {
 }
 const completedTimeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 
-export function streamLandmarkText(landmark: CardLandmark, width: number, plainTurnSummary = false): string {
+export function streamLandmarkText(landmark: CardLandmark, width: number, plainTurnSummary: boolean | 'clock' = false): string {
   if (landmark.kind === 'break') return ' '
   if (landmark.kind === 'turn') {
-    if (plainTurnSummary) return fitText(`· ${landmark.text}`, width)
+    if (plainTurnSummary) return fitText(plainTurnSummary === 'clock' ? landmark.text : `· ${landmark.text}`, width)
     return landmark.text
       ? fitText(`─ ${landmark.text} `, width).padEnd(width, '─')
       : '─'.repeat(Math.max(width, 1))
@@ -390,7 +390,7 @@ export function transcriptTurnLandmark(
   cards: readonly TuiTranscriptCard[],
   promptIndex: number,
   endIndex: number,
-  showCompletionTime = false,
+  completionStyle: boolean | 'clock' = false,
 ): CardLandmark | null {
   if (endIndex <= promptIndex + 1) return null
   const startedAt = cards[promptIndex].timestampMs
@@ -402,19 +402,20 @@ export function transcriptTurnLandmark(
   const elapsedMs = isTranscriptTimestamp(startedAt) && completedAtMs != null && completedAtMs >= startedAt
     ? completedAtMs - startedAt : null
   const digest = turnDigest(cards, promptIndex, endIndex, elapsedMs)
-  const text = showCompletionTime
+  const time = completionStyle && completedAtMs != null ? completedTimeFormat.format(completedAtMs) : null
+  const text = completionStyle
     ? [
         elapsedMs != null && elapsedMs >= 1000 ? `Worked for ${formatElapsedClock(elapsedMs)}` : null,
-        completedAtMs != null ? `done ${completedTimeFormat.format(completedAtMs)}` : null,
-        turnDigestText({ ...digest, elapsedMs: null }),
+        time && (completionStyle === 'clock' ? time : `done ${time}`),
+        completionStyle === 'clock' ? null : turnDigestText({ ...digest, elapsedMs: null }),
       ].filter(Boolean).join(' · ')
     : turnDigestText(digest)
   return text ? { kind: 'turn', text, promptKey: cards[promptIndex].key, failureKey: digest.firstFailureKey ?? undefined } : null
 }
 
-export function streamCompletedTurnHint(cards: TuiTranscriptCard[], showCompletionTime = false): CardLandmark | null {
+export function streamCompletedTurnHint(cards: TuiTranscriptCard[], completionStyle: boolean | 'clock' = false): CardLandmark | null {
   const promptIndex = cards.findLastIndex(card => card.role === 'user')
-  return promptIndex < 0 ? null : transcriptTurnLandmark(cards, promptIndex, cards.length, showCompletionTime)
+  return promptIndex < 0 ? null : transcriptTurnLandmark(cards, promptIndex, cards.length, completionStyle)
 }
 export function transcriptBackground(line: TuiTranscriptCardLine, theme: TuiThemePalette): string | undefined {
   switch (line.tone) {
