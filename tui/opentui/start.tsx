@@ -42,9 +42,18 @@ const renderer = await createCliRenderer({
     alternateKeys: true,
     allKeysAsEscapes: true,
   },
-  onDestroy: () => {
-    process.exit(0)
-  },
+})
+
+renderer.once('destroy', () => {
+  // The destroy event fires before native terminal teardown has finished.
+  // Keep the process alive until mouse reporting and raw input are restored.
+  void renderer.closed.then(
+    () => process.exit(0),
+    (error) => {
+      console.error('Failed to restore the terminal:', error)
+      process.exit(1)
+    },
+  )
 })
 
 // The native renderer sends only the cells that changed since the last frame.

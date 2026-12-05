@@ -400,7 +400,6 @@ export function runConfirmExit(ctx: ConfirmExitContext) {
     }
     persistTheme()
     renderer.destroy()
-    process.exit(0)
   })()
 }
 
