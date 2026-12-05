@@ -6,6 +6,7 @@ import { listProviderInstances, type ProviderInstance } from '../providerInstanc
 import { isPluginEnabled } from '../plugins/enablement'
 import { pstackSkillsDir } from '../pstack/library'
 import { mattLibrary } from '../mattSkills/service'
+import { compoundLibrary } from '../compound/library'
 import type { SkillRoot } from '../plugins/skillsManager'
 export const skillDigest = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex')
 export type SkillsContext = { home: string; environment: Record<string, string | undefined>; instances: Pick<ProviderInstance, 'id' | 'provider' | 'displayName' | 'environment'>[]; dataDir: string; bundled?: readonly { path: string; label: string }[] }
@@ -13,6 +14,7 @@ export async function skillsContext(): Promise<SkillsContext> {
   const bundled = [
     ...isPluginEnabled('pstack') ? [{ path: pstackSkillsDir(), label: 'pstack (bundled)' }] : [],
     ...isPluginEnabled('matt-skills') ? [{ path: mattLibrary.skillsDir(), label: 'Matt Pocock skills (bundled)' }] : [],
+    ...isPluginEnabled('compound-engineering') ? [{ path: compoundLibrary.skillsDir(), label: 'Compound Engineering (bundled)' }] : [],
   ]
   return { bundled, home: homedir(), environment: process.env, instances: await listProviderInstances(), dataDir: process.env.AGENT_VIEWER_SKILLS_DATA_DIR || path.join(homedir(), '.agent-viewer', 'skills-manager') }
 }

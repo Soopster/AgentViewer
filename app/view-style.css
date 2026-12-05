@@ -20,6 +20,7 @@
 :root[data-view-composer-border='square'] .av-web-composer-card { border-radius: 0 !important; }
 :root[data-view-composer-border='rounded'] .av-web-composer-card { border-radius: 16px !important; }
 :root[data-view-composer-border='heavy'] .av-web-composer-card { border-width: 2px !important; border-radius: 4px !important; }
+:root[data-view-composer-border='rules'] .av-web-composer-card { border-radius: 0 !important; border-left: 0 !important; border-right: 0 !important; background: transparent !important; box-shadow: none !important; }
 :root[data-view-composer-size='compact'] .av-web-composer-textarea { min-height: 40px !important; }
 :root[data-view-composer-size='tall'] .av-web-composer-textarea { min-height: 150px !important; }
 :root[data-view-composer-status='rail'] .av-web-composer-status > [role='status'] { border-left: 3px solid var(--cyan); background: var(--surface-2); padding: 2px 8px; }

@@ -7,7 +7,7 @@ export type BuiltinTuiThemeMode = 'terminal-palette' | 'light' | 'dark'
 export type TuiThemeMode = string
 
 export type TuiDensity = 'comfortable' | 'balanced' | 'dense'
-export type TuiTranscriptView = 'conversation' | 'full' | 'continue' | 'stream' | 'agents' | 'chat' | 'transcript' | 'scrollback' | 'codex' | 'claude-code' | 'copilot' | 'opencode' | 'engineering'
+export type TuiTranscriptView = 'conversation' | 'full' | 'continue' | 'stream' | 'agents' | 'chat' | 'transcript' | 'scrollback' | 'codex' | 'claude-code' | 'antigravity' | 'copilot' | 'opencode' | 'engineering'
 
 export type TuiThemePalette = {
   bg: string

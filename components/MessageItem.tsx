@@ -4323,6 +4323,33 @@ function RenderText({ block }: { block: TextBlock }) {
 }
 
 function RenderThinking({ block }: { block: ThinkingBlock }) {
+  const viewStyle = useWebViewStyle()
+  const [open, setOpen] = useState(false)
+  if (viewStyle.thinking === 'duration' && !open) {
+    return (
+      <div className="av-thinking">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            border: 0,
+            padding: 0,
+            background: 'transparent',
+            color: 'var(--text-3)',
+            fontSize: 12,
+            cursor: 'pointer',
+            fontFamily: "'IBM Plex Mono', monospace",
+          }}
+        >
+          <span>•</span>
+          <span>Thought</span>
+        </button>
+      </div>
+    )
+  }
   // A wrapper the shown view can hide or restyle (app/view-style.css).
   return <div className="av-thinking">{block.reasoning ? <ThinkingSummary block={block} /> : <LegacyThinking block={block} />}</div>
 }
@@ -4966,6 +4993,7 @@ function StreamToolRow({
   compactActivity?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const viewStyle = useWebViewStyle()
   const spacing = streamDensitySpacing(use(MessageDensityContext))
   const name = canonicalToolName(thread.toolUse.name)
   const status = streamToolStatus(thread)
@@ -4980,6 +5008,49 @@ function StreamToolRow({
       <div className="av-stream-expanded-tool">
         <button type="button" className="av-stream-collapse av-hover-control" onClick={() => setOpen(false)}>‹ collapse details</button>
         <ToolThreadCard thread={thread} />
+      </div>
+    )
+  }
+  if (viewStyle.toolRows === 'tree-previews' && !treePosition) {
+    const isBash = name === 'Bash'
+    const heading = isBash
+      ? thread.result ? 'Ran 1 command' : 'Running 1 command'
+      : `${label} 1 call`
+    const dotColor = status.rank >= 2 ? status.color : viewStyle.markerColor === 'cyan' ? 'var(--cyan)' : status.color
+    return (
+      <div>
+        <button
+          type="button"
+          className="av-stream-tool-row av-hover-control"
+          onClick={() => setOpen(true)}
+          aria-expanded={open}
+          style={{
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 2,
+            minWidth: 0,
+            padding: `${spacing.toolRowPaddingY}px ${spacing.paddingX}px`,
+            border: 0,
+            borderRadius: 4,
+            background: 'transparent',
+            color: 'var(--text-2)',
+            cursor: 'pointer',
+            textAlign: 'left',
+            fontFamily: "'IBM Plex Mono', monospace",
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 7 }}>
+            <span style={{ color: dotColor }}>•</span>
+            <strong style={{ color: 'var(--text)', fontWeight: 600 }}>{heading}</strong>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 6, paddingLeft: 12, color: 'var(--text-3)', fontSize: 12 }}>
+            <span aria-hidden="true">└</span>
+            <span style={{ color: 'var(--text-2)' }}>{summary || label}</span>
+            <span style={{ color: 'var(--text-3)' }}>(click to expand)</span>
+          </span>
+        </button>
       </div>
     )
   }

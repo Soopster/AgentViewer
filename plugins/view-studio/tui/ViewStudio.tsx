@@ -371,7 +371,7 @@ const FIELD_REGION: Partial<Record<ViewSpecKey, MockRegion>> = {
   scrollbarStyle: 'scrollbar', scrollbarIconSet: 'scrollbar',
   liveText: 'livetext', composerStatus: 'status', workingAnimation: 'status',
   stripBadge: 'strip', stripSeparator: 'strip', stripColor: 'strip', stripLabels: 'strip', stripContextStyle: 'strip', stripOrder: 'strip', stripFolderStyle: 'strip', stripLimits: 'strip', stripPr: 'strip', stripTokens: 'strip', stripCache: 'strip', stripLines: 'strip', stripDuration: 'strip', stripRows: 'strip', stripModel: 'strip', stripEffort: 'strip', stripContext: 'strip',
-  stripCost: 'strip', stripFolder: 'strip', stripGit: 'strip', stripHints: 'strip', composerTitle: 'composer', composerBorder: 'composer', composerSize: 'composer', composerWidth: 'composer', composerFill: 'composer', cursor: 'keys', stickyHeaders: 'header',
+  stripCost: 'strip', stripFolder: 'strip', stripGit: 'strip', stripHints: 'strip', stripLayout: 'strip', composerTitle: 'composer', composerBorder: 'composer', composerSize: 'composer', composerWidth: 'composer', composerFill: 'composer', cursor: 'keys', stickyHeaders: 'header',
   sessionRail: 'rail', sidebarView: 'rail', railStyle: 'rail', railSections: 'rail', railFill: 'rail', transcriptFill: 'cards', tabs: 'tabstrip', tabOrientation: 'tabstrip',
   tabStyle: 'tabstrip', tabWidth: 'tabstrip', tabClose: 'tabstrip', tabNumbers: 'tabstrip', tabIcons: 'tabstrip', tabSeparators: 'tabstrip', tabTitle: 'tabstrip',
   tabStripFill: 'tabstrip', tabHover: 'tabstrip', tabAccent: 'tabstrip', tabActivity: 'tabstrip', tabOverflow: 'tabstrip', tabTruncate: 'tabstrip', focusMode: 'header',
@@ -558,7 +558,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
         </box>
       </MockRow>
       {spec.composer === 'docked'
-        ? <box backgroundColor={railFillColor(theme, spec.composerFill)} border borderStyle={spec.composerBorder === 'square' ? 'single' : spec.composerBorder} borderColor={marked('composer') ? theme.amber : theme.border2}
+        ? <box backgroundColor={railFillColor(theme, spec.composerFill)} border={spec.composerBorder === 'rules' ? ['top', 'bottom'] : true} borderStyle={spec.composerBorder === 'square' || spec.composerBorder === 'rules' ? 'single' : spec.composerBorder} borderColor={marked('composer') ? theme.amber : theme.border2}
             title={spec.composerTitle ? ' To: build · CLAUDE ' : undefined} titleColor={theme.dim}
             height={spec.composerSize === 'tall' ? 5 : 3} marginLeft={spec.composerWidth === 'reader' ? railWidth : 0} paddingX={1}>{composerRow}</box>
         : null}

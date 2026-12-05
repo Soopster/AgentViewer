@@ -38,6 +38,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     notes: ['One companion is shared across sessions on the same Agent Viewer installation. It naps without losing progress.', 'Check reactions use supported results already recorded in your sessions. Check in uses that local history.'],
   },
   {
+    id: 'compound-engineering', title: 'Compound Engineering, built in', added: '2026-12-06', area: 'Agents', plugin: 'compound-engineering', command: 'compound-open',
+    summary: "Every's brainstorm, plan, work, review and compound loop for every provider, with nothing to install. Plans and learnings stay in your repository.",
+    tui: ['/ce <idea> brainstorms it; /ce /plan, /ce /work, /ce /code-review and /ce /compound run the loop.', 'Palette → "Compound Engineering" for plans, ideas, learnings (/ filters), strategy and every skill; t plans a team run, e edits a document.', '/ce /run <idea> runs the gated pipeline; approve each gate with /ce /next.'],
+    web: ['The same /ce commands and composer strip; Compound Engineering under the composer\'s + button or in the command palette.'],
+    notes: ['Upstream\'s scripts are not shipped: peer-model passes, session-history mining and Compound Packs are skipped. A team run starts agents only after you launch it.'],
+  },
+  {
     id: 'spec-kit', title: 'Spec Kit, built in', added: '2026-12-04', area: 'Agents', plugin: 'spec-kit', command: 'spec-kit-open',
     summary: "GitHub's spec-driven flow (specify, plan, tasks, implement) for every provider, with no CLI to install. A strip above the composer shows the feature and the next step.",
     tui: ['/speckit <what to build> writes the spec; the strip composes or sends the next stage.', 'Palette → "Spec Kit" for the board: tick tasks, answer clarifications, e edits any artifact, t plans a team run.', '/speckit /run <feature> runs specify → plan → tasks → implement, stopping at each gate for /speckit /next.'],

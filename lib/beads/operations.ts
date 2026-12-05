@@ -131,7 +131,7 @@ export function createBead(board: BeadBoard, input: NewBead, context: BeadContex
 }
 
 function close(board: BeadBoard, bead: Bead, context: BeadContext, reason: string, failed: boolean) {
-  bead.status = 'closed'; bead.closedAt = context.now; bead.closedBy = context.by; bead.failed = failed || undefined
+  bead.status = 'closed'; delete bead.claimedBy; bead.closedAt = context.now; bead.closedBy = context.by; bead.failed = failed || undefined
   if (reason) bead.closeReason = reason
   delete bead.deferUntil
   touch(bead, context)
@@ -149,6 +149,52 @@ function removeBeads(board: BeadBoard, ids: Set<string>, context: BeadContext) {
   for (const id of ids) record(board, context, id, 'removed')
 }
 
+const BEAD_ID = /^[a-z]{1,8}-[a-z0-9]+(\.\d+)*$/
+
+/**
+ * Adds exported issues the board does not already hold. A file is not an operation, so
+ * every rule an operation enforces is checked here: a throw leaves the caller to discard the board.
+ */
+export function importBeads(board: BeadBoard, values: readonly unknown[], context: BeadContext): number {
+  const known = new Set(board.issues.map(bead => bead.id))
+  const added = values.flatMap((value, at) => {
+    const raw = value as Partial<Bead> | null
+    const fail = (why: string): never => { throw new Error(`Issue ${at + 1}${typeof raw?.id === 'string' ? ` (${raw.id.slice(0, 40)})` : ''}: ${why}`) }
+    if (!raw || typeof raw.id !== 'string' || !BEAD_ID.test(raw.id) || typeof raw.title !== 'string' || !oneLine(raw.title, 200)) fail('is not an issue')
+    const source = raw as Bead
+    if (known.has(source.id)) return []
+    known.add(source.id)
+    if (source.status !== undefined && !(BEAD_STATUSES as readonly unknown[]).includes(source.status)) fail(`status is one of ${BEAD_STATUSES.join(', ')}`)
+    const deps = Array.isArray(source.deps) ? source.deps : []
+    if (deps.some(dep => typeof dep?.on !== 'string' || !(DEP_TYPES as readonly unknown[]).includes(dep.type))) fail(`dependency type is one of ${DEP_TYPES.join(', ')}`)
+    const bead: Bead = {
+      ...source, title: oneLine(source.title, 200), description: clip(source.description, 8000), type: typeOf(source.type, 'task'),
+      status: source.status ?? 'open', priority: priorityOf(source.priority, 2), labels: labelsOf(source.labels),
+      assignee: oneLine(source.assignee, 80) || undefined, deps,
+      comments: (Array.isArray(source.comments) ? source.comments : []).map(item => ({ at: Number(item?.at) || context.now, by: oneLine(item?.by, 80), text: clip(item?.text, 4000) })).filter(item => item.text).slice(-100),
+      sessions: (Array.isArray(source.sessions) ? source.sessions : []).flatMap(item => sessionOf(item) ?? []).slice(-20),
+      createdAt: Number(source.createdAt) || context.now, updatedAt: Number(source.updatedAt) || context.now, createdBy: oneLine(source.createdBy, 80) || context.by,
+    }
+    return [bead]
+  })
+  if (board.issues.length + added.length > BEADS_ISSUE_LIMIT) throw new Error(`The board holds ${BEADS_ISSUE_LIMIT} issues. Compact or remove closed ones first.`)
+  const edges = added.map(bead => ({ bead, parent: bead.parent, deps: bead.deps }))
+  for (const { bead } of edges) { delete bead.parent; bead.deps = []; board.issues.push(bead) }
+  // Edges go in one at a time, each checked against those already there.
+  for (const { bead, parent, deps } of edges) {
+    if (typeof parent === 'string' && parent) {
+      if (parent === bead.id || findCycle(board.issues, bead.id, parent)) throw new Error(`${bead.id}: parent ${parent} would make a cycle`)
+      bead.parent = parent
+    }
+    for (const dep of deps) {
+      if ((BLOCKING_DEP_TYPES as readonly string[]).includes(dep.type) && (dep.on === bead.id || findCycle(board.issues, bead.id, dep.on))) throw new Error(`${bead.id}: depending on ${dep.on} would make a cycle`)
+      bead.deps.push({ on: dep.on, type: dep.type })
+    }
+  }
+  for (const { bead } of edges) record(board, context, bead.id, 'created', bead.title)
+  return added.length
+}
+
 /** Mutates `board` in place. Throws, leaving the caller to discard the board, on anything invalid. */
 export function applyBeadOperation(board: BeadBoard, operation: BeadOperation, context: BeadContext): BeadResult {
   switch (operation.type) {
@@ -161,14 +207,14 @@ export function applyBeadOperation(board: BeadBoard, operation: BeadOperation, c
       if (patch.status !== undefined) {
         if (!(BEAD_STATUSES as readonly string[]).includes(patch.status)) throw new Error(`Status is one of ${BEAD_STATUSES.join(', ')}`)
         if (patch.status === 'closed') close(board, bead, context, '', false)
-        else { bead.status = patch.status; delete bead.closedAt; delete bead.closedBy; delete bead.closeReason; delete bead.failed; if (patch.status !== 'deferred') delete bead.deferUntil }
+        else { bead.status = patch.status; delete bead.claimedBy; delete bead.closedAt; delete bead.closedBy; delete bead.closeReason; delete bead.failed; if (patch.status !== 'deferred') delete bead.deferUntil }
       }
       if (patch.title !== undefined) { const title = oneLine(patch.title, 200); if (!title) throw new Error('An issue needs a title'); bead.title = title }
       if (patch.description !== undefined) bead.description = clip(patch.description, 8000)
       if (patch.type !== undefined) bead.type = typeOf(patch.type, bead.type)
       if (patch.priority !== undefined) bead.priority = priorityOf(patch.priority, bead.priority)
       if (patch.labels !== undefined) bead.labels = labelsOf(patch.labels)
-      if (patch.assignee !== undefined) { const name = oneLine(patch.assignee, 80); if (name) bead.assignee = name; else delete bead.assignee }
+      if (patch.assignee !== undefined) { delete bead.claimedBy; const name = oneLine(patch.assignee, 80); if (name) bead.assignee = name; else delete bead.assignee }
       if (patch.parent !== undefined) {
         if (!patch.parent) delete bead.parent
         else {
@@ -185,17 +231,20 @@ export function applyBeadOperation(board: BeadBoard, operation: BeadOperation, c
       const bead = resolveBeadId(board, operation.id), index = indexBeads(board.issues, context.now), state = index.state.get(bead.id)
       if (state === 'closed') throw new Error(`${bead.id} is closed; reopen it first`)
       if (bead.type === 'gate') throw new Error(`${bead.id} is a gate; resolve it by closing it`)
-      if (bead.status === 'in_progress' && bead.assignee && bead.assignee !== context.by && !operation.force) throw new Error(`${bead.id} is already claimed by ${bead.assignee}`)
+      const session = sessionOf(operation.session)
+      const elsewhere = !!bead.claimedBy && bead.claimedBy !== session?.sessionId
+      if (bead.status === 'in_progress' && bead.assignee && (bead.assignee !== context.by || elsewhere) && !operation.force) throw new Error(`${bead.id} is already claimed by ${bead.assignee}${elsewhere ? ` in session ${bead.claimedBy}` : ''}`)
       if (!operation.force && state !== 'ready' && state !== 'active') throw new Error(state === 'deferred' ? `${bead.id} is deferred` : `${bead.id} is blocked by ${index.blockers.get(bead.id)!.join(', ')}`)
       bead.status = 'in_progress'; bead.assignee = context.by; delete bead.deferUntil
-      link(bead, sessionOf(operation.session)); touch(bead, context)
+      if (session) bead.claimedBy = session.sessionId; else delete bead.claimedBy
+      link(bead, session); touch(bead, context)
       record(board, context, bead.id, 'claimed')
       return { id: bead.id, message: `${context.by} claimed ${bead.id}: ${bead.title}` }
     }
     case 'release': {
       const bead = resolveBeadId(board, operation.id)
       if (bead.status === 'closed') throw new Error(`${bead.id} is closed`)
-      bead.status = 'open'; delete bead.assignee; touch(bead, context); record(board, context, bead.id, 'updated', 'released')
+      bead.status = 'open'; delete bead.assignee; delete bead.claimedBy; touch(bead, context); record(board, context, bead.id, 'updated', 'released')
       return { id: bead.id, message: `Released ${bead.id}` }
     }
     case 'close': {
@@ -210,7 +259,7 @@ export function applyBeadOperation(board: BeadBoard, operation: BeadOperation, c
     }
     case 'reopen': {
       const bead = resolveBeadId(board, operation.id)
-      bead.status = 'open'; delete bead.closedAt; delete bead.closedBy; delete bead.closeReason; delete bead.failed; delete bead.assignee; delete bead.deferUntil
+      bead.status = 'open'; delete bead.closedAt; delete bead.closedBy; delete bead.closeReason; delete bead.failed; delete bead.assignee; delete bead.claimedBy; delete bead.deferUntil
       if (bead.gate?.kind === 'timer') bead.gate = { kind: 'human' }
       touch(bead, context); record(board, context, bead.id, 'reopened')
       return { id: bead.id, message: `Reopened ${bead.id}` }

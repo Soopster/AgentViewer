@@ -337,6 +337,7 @@ import { tuiChiefOfStaff } from './shell/chiefOfStaffService'
 import { tuiPstack } from './shell/pstackService'
 import { tuiMattSkills } from './shell/mattSkillsService'
 import { tuiSpecKit } from './shell/specKitService'
+import { tuiCompound } from './shell/compoundService'
 import { tuiProvenance } from './shell/provenanceService'
 import { tuiLineCost } from './shell/lineCostService'
 import { tuiComprehension } from './shell/comprehensionService'
@@ -5730,6 +5731,7 @@ function OpenTuiWorkspace() {
     pstack: tuiPstack,
     'matt-skills': tuiMattSkills,
     'spec-kit': tuiSpecKit,
+    compound: tuiCompound,
     'session-navigation': { open: openSessionAtMessage },
     'activity-control': activityControl,
     provenance: tuiProvenance,
@@ -7065,7 +7067,7 @@ function OpenTuiWorkspace() {
       showNotice, sequence, executeCommandPalette, setChordHelp, setSplitChordPending, isShifted,
       toggleFullscreenMode, focusedWindowSurface, popoverTabFocused, focusReaderFromSplit,
       windowSurfaceKeysRef, focusedWindowItem, composeToSplitPaneSession, openComposerWindow,
-      toggleTranscriptDetails: isScrollbackView && ['activity-log', 'compact-counts', 'command-previews'].includes(viewSpec.toolRows)
+      toggleTranscriptDetails: isScrollbackView && ['activity-log', 'compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows)
         ? (splitFocusIndex !== null
           ? splitPaneHandlesRef.current.get(splitFocusIndex)
           : selectedWindowHandleRef.current?.())?.toggleScrollbackAll
@@ -7790,7 +7792,9 @@ function OpenTuiWorkspace() {
         composerDockRouted={composerDockRouted}
         hideDockTitle={!viewSpec.composerTitle}
         stripStatRow={stripStatRow}
-        dockBorderStyle={viewSpec.composerBorder === 'square' ? 'single' : viewSpec.composerBorder}
+        dockBorderStyle={viewSpec.composerBorder === 'square' || viewSpec.composerBorder === 'rules' ? 'single' : viewSpec.composerBorder}
+        dockBorderRules={viewSpec.composerBorder === 'rules'}
+        stripLayout={viewSpec.stripLayout}
         composerDockEmphasized={composerDockEmphasized}
         composerAccentColor={composerAccentColor}
         theme={theme}

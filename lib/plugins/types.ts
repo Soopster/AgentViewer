@@ -163,6 +163,8 @@ export type PluginManifest = {
   readonly renderers: readonly PluginRenderer[]
   readonly surfaces: readonly PluginSurfaceSpec[]
   readonly commands: readonly PluginCommandSpec[]
+  /** Optional bundled screen shown while OpenTUI loads the workspace. */
+  readonly tuiStartupScreen?: true
   /** Optional reader-side surfaces, sized by the host. */
   readonly reader?: readonly { readonly id: string; readonly surface: string; readonly width: number; readonly order?: number }[]
   /** Web dashboard pages and navigation entries, rendered by the generic shell. */
@@ -380,6 +382,8 @@ export type PluginServiceId =
   /** Matt Pocock's bundled skills and the repository's setup for them. */
   | 'matt-skills'
   | 'spec-kit'
+  /** A repository's Compound Engineering plans, learnings and pipeline. */
+  | 'compound'
   | 'view-studio'
   | 'worktree-tasks'
   /** Open a session in the reader, optionally at a message. */

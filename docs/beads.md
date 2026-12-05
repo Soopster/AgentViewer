@@ -32,6 +32,9 @@ step. Gates wait for a person, a timer or a pull request (`gh`, checked on reque
   (`AGENT_VIEWER_BEADS_REMIND=0` turns this off).
 - External CLIs get `beads_*` tools through `agent-viewer mcp`.
 - Dispatch starts a new chat on a ready issue. "Hand to a team" turns an epic into a Coordinator playbook.
+- A claim belongs to one session; a second session needs `--force`, even under the same agent name.
+- `agent-viewer beads dispatch` stays until the turn ends. It refuses any approval, since nobody there can answer,
+  and says so on the issue. `coordinate` stays until you stop it, and the team stops with it.
 
 ## Storage
 

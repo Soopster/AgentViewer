@@ -2,7 +2,7 @@
 import React from 'react'
 import { createCliRenderer } from '@opentui/core'
 import { createRoot } from '@opentui/react'
-import OpenTuiApp from './App'
+import { openTuiStartupScreen } from './shell/startupPlugins'
 import { TUI_RENDER_POLICY } from './renderPolicy'
 import { createCompactingStdout } from './compactStdout'
 import { startRawHeapSampler, reportWorkerHeap } from './workerHeapProbe'
@@ -44,7 +44,7 @@ const renderer = await createCliRenderer({
   },
 })
 
-renderer.once('destroy', () => {
+const exitAfterClose = () => {
   // The destroy event fires before native terminal teardown has finished.
   // Keep the process alive until mouse reporting and raw input are restored.
   void renderer.closed.then(
@@ -54,7 +54,8 @@ renderer.once('destroy', () => {
       process.exit(1)
     },
   )
-})
+}
+renderer.once('destroy', exitAfterClose)
 
 // The native renderer sends only the cells that changed since the last frame.
 // Some hosts (Windows Terminal and other ConPTY terminals) coalesce those
@@ -89,7 +90,20 @@ if (process.env.AGENT_VIEWER_TERMINAL_CONTROL !== '0') {
   void import('./terminalControl').then(({ startTerminalControl }) => startTerminalControl()).catch(() => {})
 }
 
-createRoot(renderer).render(<OpenTuiApp />)
+const closeStartup = await openTuiStartupScreen(renderer)
+try {
+  if (!renderer.isDestroyed) {
+    const { default: OpenTuiApp } = await import('./App')
+    closeStartup?.()
+    if (!renderer.isDestroyed) createRoot(renderer).render(<OpenTuiApp />)
+  }
+} catch (error) {
+  closeStartup?.()
+  renderer.off('destroy', exitAfterClose)
+  renderer.destroy()
+  await renderer.closed.catch(() => {})
+  throw error
+}
 
 // Boot footprint of the main isolate (AGENT_VIEWER_TUI_MEM=1 only).
 setTimeout(() => reportWorkerHeap('main', true), 4000)

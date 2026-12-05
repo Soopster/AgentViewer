@@ -24,6 +24,8 @@ type BehaviorState = {
   host: ReturnType<typeof createPluginBehaviorHost> | null
   installed: boolean
   followUps: Map<string, number>
+  /** The directory each session's last sent turn ran in. */
+  directories?: Map<string, string>
   timers: Map<string, ReturnType<typeof setTimeout>>
 }
 
@@ -44,6 +46,7 @@ const BUNDLED_BEHAVIORS: Record<string, () => Promise<PluginBehaviorModule>> = {
   pstack: async () => (await import('../../plugins/pstack/server')).behavior,
   'matt-skills': async () => (await import('../../plugins/matt-skills/server')).behavior,
   'spec-kit': async () => (await import('../../plugins/spec-kit/server')).behavior,
+  'compound-engineering': async () => (await import('../../plugins/compound-engineering/server')).behavior,
   'chief-of-staff': async () => (await import('../../plugins/chief-of-staff/server')).behavior,
   'second-opinion': async () => (await import('../../plugins/second-opinion/server')).behavior,
   'chestertons-fence': async () => (await import('../../plugins/chestertons-fence/server')).behavior,
@@ -97,6 +100,11 @@ export async function applyPluginBeforeTurn(context: PluginBeforeTurnContext): P
   if (!fromPlugin) state().followUps.delete(targetKey(context.target))
   const body = await host().beforeTurn(context)
   delete body[PLUGIN_FOLLOW_UP_FIELD]
+  if (typeof body.cwd === 'string' && body.cwd.trim()) {
+    const directories = (state().directories ??= new Map())
+    directories.set(targetKey(context.target), body.cwd)
+    if (directories.size > 500) directories.delete(directories.keys().next().value!)
+  }
   return body
 }
 
@@ -116,6 +124,18 @@ function installSettledTurnObserver(): void {
     if (typeof timer === 'object' && timer && 'unref' in timer) (timer as { unref: () => void }).unref()
     current.timers.set(key, timer)
   }))
+}
+
+/**
+ * The turn a follow-up is sent as. It carries the directory the session runs in: without
+ * one a provider falls back to this process's own, and the agent's tools act on the wrong repository.
+ */
+export async function pluginFollowUpBody(target: PluginTurnTarget, pluginId: string, message: string): Promise<Record<string, unknown>> {
+  let cwd = state().directories?.get(targetKey(target))
+  if (!cwd) {
+    try { cwd = (await (await import('../sessionReads')).readViewSessionInfo(target.sessionId, target.provider))?.cwd ?? undefined } catch { /* sent without one */ }
+  }
+  return { message, [PLUGIN_FOLLOW_UP_FIELD]: pluginId, ...(cwd ? { cwd } : {}) }
 }
 
 async function runAfterTurn(target: PluginTurnTarget, startedAt?: number): Promise<void> {
@@ -148,7 +168,7 @@ async function runAfterTurn(target: PluginTurnTarget, startedAt?: number): Promi
         sessionId: target.sessionId,
         provider: target.provider,
         signal: new AbortController().signal,
-        body: { message: followUp.message, [PLUGIN_FOLLOW_UP_FIELD]: followUp.pluginId },
+        body: await pluginFollowUpBody(target, followUp.pluginId, followUp.message),
       })
       if (!response.ok) throw new Error((await response.text().catch(() => '')) || `Follow-up rejected (${response.status})`)
       // Drain the stream so the provider actually runs the turn.

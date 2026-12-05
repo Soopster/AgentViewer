@@ -46,7 +46,7 @@ export function GraphView({ issues, index, root, shown, selected, select, link, 
           const faded = lit && !(lit.has(edge.from) && lit.has(edge.to))
           return <path key={`${edge.from}>${edge.to}`} d={`M${x1} ${y1}C${x1 + bend} ${y1},${x2 - bend} ${y2},${x2} ${y2}`} fill="none"
             stroke={edge.critical ? '#f59e0b' : 'var(--muted-foreground)'} strokeWidth={edge.critical ? 2.5 : 1.4} opacity={faded ? 0.15 : 0.85}
-            strokeDasharray={edge.type === 'conditional-blocks' ? '6 4' : edge.type === 'waits-for' ? '2 3' : undefined} markerEnd="url(#beads-arrow)" className="cursor-pointer" onClick={() => setEdge({ from: edge.from, to: edge.to })}><title>{`${edge.to} ${edge.type} ${edge.from} (click to remove)`}</title></path>
+            strokeDasharray={edge.type === 'conditional-blocks' ? '6 4' : edge.type === 'waits-for' ? '2 3' : undefined} markerEnd="url(#beads-arrow)" className="cursor-pointer" onClick={() => setEdge({ from: edge.from, to: edge.to })}><title>{`${edge.to} waits on ${edge.from}${edge.type === 'blocks' ? '' : ` (${edge.type})`} (click to remove)`}</title></path>
         })}
         {[...at].map(([id, position]) => {
           const bead = index.byId.get(id)!, state = index.state.get(id)!, color = STATE_COLOR[state]

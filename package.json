@@ -40,6 +40,7 @@
     "project-memory:smoke": "bun scripts/projectMemorySmoke.ts",
     "corrections:smoke": "bun scripts/correctionsSmoke.ts && bun tui/opentui/correctionsViewSmoke.tsx",
     "spec-kit:smoke": "bun scripts/specKitSmoke.ts && bun tui/opentui/specKitViewSmoke.tsx",
+    "compound:smoke": "bun scripts/compoundSmoke.ts && bun tui/opentui/compoundViewSmoke.tsx",
     "matt-skills:smoke": "bun scripts/mattSkillsSmoke.ts && bun tui/opentui/mattSkillsViewSmoke.tsx",
     "pstack:smoke": "bun scripts/pstackSmoke.ts && bun tui/opentui/pstackViewSmoke.tsx",
     "workflow-packs:smoke": "bun scripts/workflowPacksSmoke.ts",

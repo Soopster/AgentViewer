@@ -41,6 +41,7 @@
     "src-tauri",
     "plugins/pstack/vendor",
     "plugins/matt-skills/vendor",
-    "plugins/spec-kit/vendor"
+    "plugins/spec-kit/vendor",
+    "plugins/compound-engineering/vendor"
   ]
 }

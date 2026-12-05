@@ -34,6 +34,8 @@ export type Bead = {
   priority: number
   labels: string[]
   assignee?: string
+  /** The session holding the claim. Two agents of one provider share an assignee name. */
+  claimedBy?: string
   parent?: string
   deps: BeadDep[]
   comments: BeadComment[]

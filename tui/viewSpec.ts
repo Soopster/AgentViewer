@@ -27,8 +27,8 @@ export type ViewPromptMarker = '❯' | '›' | '>' | '▸' | '$'
 export type ViewReplyMarker = 'tone' | '•' | '●' | '◦' | '·' | '▹'
 export type ViewMarkerColor = 'role' | 'plain' | 'cyan'
 export type ViewPromptBand = 'stream' | 'continuous' | 'surface' | 'soft' | 'faint' | 'plain'
-export type ViewThinking = 'tone' | 'muted-italic' | 'amber-italic' | 'compact' | 'details-only'
-export type ViewToolRows = 'default' | 'dim' | 'shell-bold' | 'dollar-shell' | 'activity-log' | 'compact-counts' | 'command-previews'
+export type ViewThinking = 'tone' | 'muted-italic' | 'amber-italic' | 'compact' | 'details-only' | 'duration'
+export type ViewToolRows = 'default' | 'dim' | 'shell-bold' | 'dollar-shell' | 'activity-log' | 'compact-counts' | 'command-previews' | 'tree-previews'
 export type ViewWorkingAnimation = 'spinner' | 'pulse' | 'steady' | 'status-text'
 export type ViewTextWidth = 'measure' | 'full'
 export type ViewTranscriptWidth = 'readable' | 'centered' | 'full'
@@ -101,7 +101,7 @@ export type ViewSpec = {
   /** The turn-status row above the composer: a ▌ rail on a raised band, or a ● dot inline with the text. */
   composerStatus: 'rail' | 'dot'
   workingAnimation: ViewWorkingAnimation
-  composerBorder: 'rounded' | 'square' | 'heavy'
+  composerBorder: 'rounded' | 'square' | 'heavy' | 'rules'
   /** The dock's resting height: grows with the draft, or keeps a floor of rows. */
   composerSize: 'auto' | 'compact' | 'tall'
   /** The dock spans the terminal, or only the reader column beside the rail. */
@@ -135,6 +135,8 @@ export type ViewSpec = {
   stripRows: 'one' | 'two'
   /** The idle key hints at the strip's right end. */
   stripHints: boolean
+  /** Whether stats lead on the left or key hints lead on the left (with stats right-aligned). */
+  stripLayout: 'stats-left' | 'hints-left'
   // Tabs: how the session tab strip draws.
   tabStyle: ViewTabStyle
   workspaceSwitcher: boolean
@@ -211,7 +213,7 @@ const CARDS: ViewSpec = {
   scrollbarStyle: 'solid',
   liveText: true, composerTitle: true, composerStatus: 'rail', workingAnimation: 'spinner', composerBorder: 'rounded', composerSize: 'auto', composerWidth: 'full',
   stripBadge: 'filled', stripSeparator: '·', stripColor: 'default', stripLabels: 'full', stripContextStyle: 'default', stripOrder: 'settings', stripFolderStyle: 'name', stripModel: true, stripEffort: true, stripContext: true, stripCost: true,
-  stripFolder: true, stripGit: 'full', stripHints: true,
+  stripFolder: true, stripGit: 'full', stripHints: true, stripLayout: 'stats-left',
   stripLimits: 'tightest', stripPr: false, stripTokens: false, stripCache: false, stripLines: false, stripDuration: false, stripRows: 'one',
   cardFilter: 'all', toolGrouping: 'none', agentCards: 'none', foldDefault: 'default', dimAutoFolded: false,
   turnBoundaries: 'rules', turnFooter: false, showThinking: true, showSubagents: true, timeMarkers: true,
@@ -271,6 +273,16 @@ const BUILTIN_VIEWS: readonly { readonly id: TuiTranscriptView; readonly label: 
       ...SCROLLBACK_CLI, promptMarker: '❯', replyMarker: '•', markerColor: 'plain', promptBand: 'soft',
       toolRows: 'compact-counts', turnBoundaries: 'summary-line', thinking: 'compact', timeMarkers: false,
       density: 'dense', textWidth: 'full', transcriptWidth: 'full', showToolCalls: true, workingAnimation: 'pulse',
+    } },
+  { id: 'antigravity', label: 'Antigravity', description: 'Antigravity CLI-style scrollback with Thought duration, tree tool previews and ruled composer',
+    spec: {
+      ...SCROLLBACK_CLI, promptMarker: '>', replyMarker: '•', markerColor: 'cyan', promptBand: 'surface',
+      toolRows: 'tree-previews', turnBoundaries: 'gaps', thinking: 'duration', timeMarkers: false, completedTurnHint: false, stickyHeaders: false,
+      density: 'dense', textWidth: 'full', transcriptWidth: 'full', showToolCalls: true, workingAnimation: 'spinner',
+      composerBorder: 'rules', composerTitle: false, composerStatus: 'dot',
+      stripLayout: 'hints-left', stripBadge: 'off', stripLabels: 'none', stripSeparator: '·',
+      stripModel: true, stripEffort: true, stripContext: false, stripCost: false,
+      stripFolder: false, stripGit: 'off', stripLimits: 'off', stripHints: true,
     } },
   { id: 'copilot', label: 'Copilot', description: 'GitHub Copilot CLI-style transcript with app tabs and timestamps',
     spec: {
@@ -373,9 +385,9 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'promptRule', section: 'Style', label: 'Prompt rule', help: 'A heavy rule left of prompts, with replies indented to match.', options: ON_OFF },
   { key: 'userBold', section: 'Style', label: 'Bold prompts', help: 'Draw your prompts in bold.', options: ON_OFF },
   { key: 'thinking', section: 'Style', label: 'Thinking', help: 'How reasoning lines are drawn.',
-    options: [{ value: 'tone', label: 'tone colour' }, { value: 'muted-italic', label: 'muted italic' }, { value: 'amber-italic', label: 'amber italic' }, { value: 'compact', label: 'one-line preview' }, { value: 'details-only', label: 'expanded only', terminalOnly: true }] },
+    options: [{ value: 'tone', label: 'tone colour' }, { value: 'muted-italic', label: 'muted italic' }, { value: 'amber-italic', label: 'amber italic' }, { value: 'compact', label: 'one-line preview' }, { value: 'duration', label: 'duration (Thought for Ns)' }, { value: 'details-only', label: 'expanded only', terminalOnly: true }] },
   { key: 'toolRows', section: 'Style', label: 'Tool rows', help: 'How a folded tool call reads in a stream view.',
-    options: [{ value: 'default', label: 'default' }, { value: 'dim', label: 'muted' }, { value: 'shell-bold', label: 'bold name' }, { value: 'dollar-shell', label: '$ Shell' }, { value: 'activity-log', label: 'activity log' }, { value: 'compact-counts', label: 'compact counts', terminalOnly: true }, { value: 'command-previews', label: 'command previews', terminalOnly: true }] },
+    options: [{ value: 'default', label: 'default' }, { value: 'dim', label: 'muted' }, { value: 'shell-bold', label: 'bold name' }, { value: 'dollar-shell', label: '$ Shell' }, { value: 'activity-log', label: 'activity log' }, { value: 'compact-counts', label: 'compact counts', terminalOnly: true }, { value: 'command-previews', label: 'command previews', terminalOnly: true }, { value: 'tree-previews', label: 'tree previews' }] },
   { key: 'promptTimestamps', section: 'Style', label: 'Prompt times', help: 'HH:MM at the end of each prompt.', options: ON_OFF },
   { key: 'replyTimestamps', section: 'Style', label: 'Reply times', help: 'HH:MM at the end of each reply\'s first line.', options: ON_OFF },
   { key: 'diffPreview', section: 'Style', label: 'Diff previews', help: 'A few changed lines under a folded edit, or its heading alone.', options: ON_OFF },
@@ -392,7 +404,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'workingAnimation', section: 'Composer', label: 'Working animation', help: 'Choose the movement and appearance of the active turn indicator.',
     options: [{ value: 'spinner', label: 'spinner' }, { value: 'pulse', label: 'subtle pulse' }, { value: 'steady', label: 'steady' }, { value: 'status-text', label: 'status text' }] },
   { key: 'composerBorder', section: 'Composer', label: 'Dock border', help: 'The dock\'s frame.',
-    options: [{ value: 'rounded', label: 'rounded' }, { value: 'square', label: 'square' }, { value: 'heavy', label: 'heavy' }] },
+    options: [{ value: 'rounded', label: 'rounded' }, { value: 'square', label: 'square' }, { value: 'heavy', label: 'heavy' }, { value: 'rules', label: 'top & bottom rules' }] },
   { key: 'composerSize', section: 'Composer', label: 'Dock height', help: 'Grow with the draft from the smallest dock, or keep a compact or tall floor.',
     options: [{ value: 'auto', label: 'grow' }, { value: 'compact', label: 'compact' }, { value: 'tall', label: 'tall' }] },
   { key: 'composerWidth', section: 'Composer', label: 'Dock width', help: 'Span the terminal, or only the reader column beside the rail.',
@@ -430,6 +442,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'stripRows', section: 'Composer', label: 'Strip rows', help: 'One row, or a second one for limits, the pull request and session readings.',
     options: [{ value: 'one', label: 'one' }, { value: 'two', label: 'two' }] },
   { key: 'stripHints', section: 'Composer', label: 'Strip key hints', help: 'The idle key hints on the right. Hints for a running turn and the reader\'s status bar stay.', options: ON_OFF },
+  { key: 'stripLayout', section: 'Composer', label: 'Strip layout', help: 'Put stats on the left and hints on the right, or hints on the left and stats on the right.',
+    options: [{ value: 'stats-left', label: 'stats left · hints right' }, { value: 'hints-left', label: 'hints left · stats right' }] },
   // Tabs
   { key: 'tabs', section: 'Tabs', label: 'Session tabs', help: 'Pin the session tab strip on or off.',
     options: [INHERIT, { value: true, label: 'on' }, { value: false, label: 'off' }] },
@@ -736,7 +750,7 @@ export const WEB_VIEW_FIELDS: ReadonlySet<ViewSpecKey> = new Set<ViewSpecKey>([
   'flow', 'toolGrouping', 'agentCards', 'foldDefault', 'cardFilter', 'density', 'transcriptWidth', 'textWidth',
   'diffLayout', 'stickyHeaders', 'promptNavigation', 'sessionRail', 'contextSidebar', 'composerWidth',
   'composer', 'composerStatus', 'composerBorder', 'composerSize',
-  'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints',
+  'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
   'showThinking', 'showSubagents', 'turnBoundaries', 'thinking',
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
@@ -767,7 +781,7 @@ export function webSettingsFromSpec(spec: ViewSpec, base?: ViewSpec, overrides?:
     : 'conversation'
   // CLI presets pin these defaults in the terminal. Explicit Web overrides
   // still apply, including values that match the new terminal defaults.
-  const cliBase = base === BUILTIN_VIEW_SPECS['claude-code'] || base === BUILTIN_VIEW_SPECS.codex ? base : null
+  const cliBase = base === BUILTIN_VIEW_SPECS['claude-code'] || base === BUILTIN_VIEW_SPECS.codex || base === BUILTIN_VIEW_SPECS.antigravity ? base : null
   const transcriptWidth = cliBase?.transcriptWidth === spec.transcriptWidth && overrides?.transcriptWidth === undefined ? null : spec.transcriptWidth
   const textWidth = cliBase?.textWidth === spec.textWidth && overrides?.textWidth === undefined ? 'measure' : spec.textWidth
   const width = transcriptWidth ?? (textWidth === 'full' ? 'full' : null)

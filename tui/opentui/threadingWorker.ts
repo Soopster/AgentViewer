@@ -1,5 +1,6 @@
 import { blockParsersVersion, patternBlockParser, registerBlockParser } from '../../lib/blockRegistry'
 import { SPEC_KIT_BLOCK } from '../../lib/specKit/block'
+import { COMPOUND_BLOCK } from '../../lib/compound/block'
 import { applyPluginSettings, type PluginSettings } from '../../lib/plugins/enablement'
 import { installLocalPluginBlocks } from '../../lib/plugins/blockContributionsLocal'
 import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
@@ -195,6 +196,7 @@ declare const self: {
 // The worker threads transcripts, so it knows the mods' block patterns too.
 installLocalPluginBlocks()
 registerBlockParser(patternBlockParser('spec-kit.context', SPEC_KIT_BLOCK, 'spec-kit')!)
+registerBlockParser(patternBlockParser('compound-engineering.context', COMPOUND_BLOCK, 'compound-engineering')!)
 
 const THREADING_CACHE_LIMIT = 6
 const threadingCacheByKey = new Map<string, IncrementalThreadingCache>()

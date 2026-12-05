@@ -12,7 +12,7 @@ const repo = path.join(dir, 'repo')
 execFileSync('git', ['init', '-q', repo])
 
 const { indexBeads, readyBeads, graphLayout, boardColumns, rollup, parseQuickAdd, primeText } = await import('../lib/beads/model')
-const { applyBeadOperation } = await import('../lib/beads/operations')
+const { applyBeadOperation, importBeads } = await import('../lib/beads/operations')
 const { drawGraph } = await import('../lib/beads/graphText')
 const { applyToRepo, readBoardFile } = await import('../lib/beads/store')
 const { distillFormula } = await import('../lib/beads/formulas')
@@ -34,6 +34,35 @@ run({ type: 'claim', id: a }, 'x')
 assert.throws(() => run({ type: 'claim', id: a }, 'y'), /already claimed by x/)
 assert.match(run({ type: 'close', id: a, reason: 'done' }).message, new RegExp(`now ready: ${b}`))
 assert.equal(state(b), 'ready')
+
+// Two sessions of one provider share an assignee name, so the session holds the claim.
+const shared = run({ type: 'create', issue: { title: 'shared' } }).id!
+const mine = { provider: 'claude', sessionId: 'one', at: 1 }, other = { provider: 'claude', sessionId: 'two', at: 1 }
+run({ type: 'claim', id: shared, session: mine }, 'claude')
+run({ type: 'claim', id: shared, session: mine }, 'claude')
+assert.throws(() => run({ type: 'claim', id: shared, session: other }, 'claude'), /already claimed by claude in session one/)
+assert.throws(() => run({ type: 'claim', id: shared }, 'claude'), /already claimed/)
+run({ type: 'claim', id: shared, session: other, force: true }, 'claude')
+run({ type: 'release', id: shared })
+run({ type: 'claim', id: shared, session: mine }, 'claude')
+run({ type: 'close', id: shared }); run({ type: 'reopen', id: shared })
+run({ type: 'claim', id: shared, session: other }, 'claude')
+run({ type: 'update', id: shared, patch: { assignee: 'you' } })
+run({ type: 'claim', id: shared }, 'you')
+run({ type: 'remove', id: shared })
+
+// An imported file is held to the same rules as an operation.
+const scratch = (): import('../lib/beads/model').BeadBoard => ({ version: 1, prefix: 'bd', issues: [], events: [] })
+const issue = (id: string, extra: object = {}) => ({ id, title: id, ...extra })
+const take = (...values: object[]) => importBeads(scratch(), values, { by: 'p', now })
+assert.equal(take(issue('bd-a', { deps: [{ on: 'bd-b', type: 'blocks' }] }), issue('bd-b'), issue('bd-a')), 2)
+assert.throws(() => take(issue('bd-a', { parent: 'bd-b' }), issue('bd-b', { parent: 'bd-a' })), /cycle/)
+assert.throws(() => take(issue('bd-a', { parent: 'bd-a' })), /cycle/)
+assert.throws(() => take(issue('bd-a', { deps: [{ on: 'bd-b', type: 'blocks' }] }), issue('bd-b', { deps: [{ on: 'bd-a', type: 'blocks' }] })), /cycle/)
+assert.throws(() => take(issue('bd-a', { status: 'done' })), /status/)
+assert.throws(() => take(issue('bd-a', { deps: [{ on: 'bd-b', type: 'needs' }] })), /dependency type/)
+assert.throws(() => take(issue('bd-a', { type: 'story' })), /Unknown issue type/)
+assert.throws(() => take(issue('nope')), /not an issue/)
 
 // A conditional blocker lets its dependent run only after a failure.
 const risky = run({ type: 'create', issue: { title: 'try' } }).id!, fallback = run({ type: 'create', issue: { title: 'fallback' } }).id!
@@ -179,6 +208,12 @@ const target2 = (await applyToRepo(repo, { type: 'create', issue: { title: 'via 
 const called = await client.callTool({ name: 'beads_claim', arguments: { id: target2 } }) as { content: Array<{ text: string }>; isError?: boolean }
 assert(!called.isError, called.content[0]!.text)
 assert.equal((await readBoardFile(repo))!.issues.find(bead => bead.id === target2)!.sessions[0]!.sessionId, 'c2')
+
+// A follow-up runs where the user's turn ran, or the agent's tools lose the repository.
+const { applyPluginBeforeTurn, pluginFollowUpBody } = await import('../lib/plugins/serverBehaviors')
+const followed = { provider: 'claude', sessionId: 'c3' } as never
+await applyPluginBeforeTurn({ target: followed, signal, body: { message: '/noop', cwd: repo } })
+assert.deepEqual(await pluginFollowUpBody(followed, 'beads', 'go'), { message: 'go', pluginFollowUp: 'beads', cwd: repo })
 
 console.log('beadsSmoke: ok')
 process.exit(0)

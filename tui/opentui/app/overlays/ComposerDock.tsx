@@ -33,6 +33,8 @@ type ComposerDockProps = {
   /** The view leaves the dock's border untitled. */
   hideDockTitle: boolean
   dockBorderStyle: 'rounded' | 'single' | 'heavy'
+  dockBorderRules?: boolean
+  stripLayout?: 'stats-left' | 'hints-left'
   /** The second strip row's entries; null when the view keeps one row. */
   stripStatRow: InlineTextSegment[] | null
   composerDockEmphasized: boolean
@@ -80,7 +82,7 @@ export function ComposerDock(props: ComposerDockProps) {
   const {
     composerWindowOpen, composerHidden, presentationHidesComposer, embeddedComposer,
     composerAreaOffset, composerAreaWidth, composerDockBackground, fullscreenMode,
-    composerDockRouted, hideDockTitle, dockBorderStyle, stripStatRow, composerDockEmphasized, composerAccentColor, theme,
+    composerDockRouted, hideDockTitle, dockBorderStyle, dockBorderRules = false, stripLayout = 'stats-left', stripStatRow, composerDockEmphasized, composerAccentColor, theme,
     composerTurnStatusInBorder, composerTargetMessage, composerDockTitleWidth,
     composerDockBorderTitle, composerDockHeight, surfacePanelFocused, setSurfacePanelFocused,
     composerActive, setComposerActive, composerTextareaRef, composerDockTextareaWidth,
@@ -92,8 +94,41 @@ export function ComposerDock(props: ComposerDockProps) {
     visibleComposerSending, footerSegments, composerDockSendingHintSegments,
     composerDockFooterHint, onComposerTargetClick, runWidgetCommand,
   } = props
+  const statsBox = (
+    <box width={composerDockFooterStatsWidth} minWidth={0} flexShrink={1} overflow="hidden" backgroundColor={fullscreenMode || dockBorderRules ? undefined : composerDockBackground} onMouseDown={event => { if (!voiceStatus && !composerSlashHint) clickComposerStatus(event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseMove={event => { if (!voiceStatus && !composerSlashHint) hoverComposerStatus('dock', event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseOut={() => setComposerStatusHover(null)}>
+      <text fg={composerSlashHint ? composerAccentColor : theme.dim} wrapMode="none" selectable={false}>
+        {voiceStatus ? fitText(voiceStatus, composerDockFooterStatsWidth) : composerSlashHint
+          ? fitText(composerSlashHint, composerDockFooterStatsWidth)
+          : <DraftLengthSpans draft={composerDraftState} build={dockFooterStatsFor} width={composerDockFooterStatsWidth} padFg={theme.dim} hover={composerStatusHover?.site === 'dock' ? { index: composerStatusHover.index, bg: theme.surface3 } : null} />}
+      </text>
+    </box>
+  )
+  const hintsBox = composerDockFooterHintWidth > 0 ? (
+    <box width={composerDockFooterHintWidth} minWidth={0} flexShrink={0} overflow="hidden" backgroundColor={fullscreenMode || dockBorderRules ? undefined : composerDockBackground}>
+      {!dockShowsStatusBar && !composerDockSendingHintSegments
+        ? <KeyHints hint={composerDockFooterHint} theme={theme} fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} keyFg={theme.text} width={composerDockFooterHintWidth} />
+        : <text fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none"
+          {...inlineSegmentPressProps(dockShowsStatusBar ? footerSegments : composerDockSendingHintSegments ?? [], composerDockFooterHintWidth)}>
+          {dockShowsStatusBar
+            ? renderInlineTextSegments(footerSegments, composerDockFooterHintWidth, theme.dim)
+            : composerDockSendingHintSegments
+            ? renderInlineTextSegments(composerDockSendingHintSegments, composerDockFooterHintWidth, theme.dim)
+            : fitHintText(composerDockFooterHint, composerDockFooterHintWidth)}
+        </text>}
+    </box>
+  ) : null
+  const statusRowContent = (
+    <>
+      {stripLayout === 'hints-left' ? hintsBox : statsBox}
+      {dockShowsStatusBar ? <TeammatesAttention inline theme={theme} width={Math.floor(composerDockTextareaWidth / 3)} session={selectedSession} /> : null}
+      <box flexGrow={1} />
+      {stripLayout === 'hints-left' ? statsBox : hintsBox}
+      <ComposerStatusWidgetHost theme={theme} width={composerDockTextareaWidth} hintWidth={composerDockFooterHintWidth} runCommand={runWidgetCommand} />
+    </>
+  )
   return (
     !composerWindowOpen && !composerHidden && !presentationHidesComposer && !embeddedComposer ? (
+      <box flexDirection="column" flexShrink={0}>
         <SectionFrame
           id="composer-dock"
           theme={theme}
@@ -105,13 +140,13 @@ export function ComposerDock(props: ComposerDockProps) {
           // other shade showed as a padding stripe down each side and, with no
           // border in fullscreen, a band that did not match the draft.
           backgroundColor={composerDockBackground}
-          border={fullscreenMode ? [] : ['top', 'left', 'right', 'bottom']}
+          border={fullscreenMode ? [] : dockBorderRules ? ['top', 'bottom'] : ['top', 'left', 'right', 'bottom']}
           borderStyle={dockBorderStyle}
           borderColor={composerDockEmphasized ? composerAccentColor : theme.border}
           focused={composerDockEmphasized}
-          title={fullscreenMode || composerTurnStatusInBorder ? undefined : composerTargetMessage
+          title={fullscreenMode || composerTurnStatusInBorder || hideDockTitle ? undefined : composerTargetMessage
             ? onComposerTargetClick ? undefined : fitText(composerTargetMessage, composerDockTitleWidth)
-            : hideDockTitle ? undefined : composerDockBorderTitle}
+            : composerDockBorderTitle}
           titleColor={composerTargetMessage ? theme.cyan : composerDockEmphasized ? composerAccentColor : theme.dim}
           titleAlignment="left"
           height={composerDockHeight}
@@ -178,39 +213,34 @@ export function ComposerDock(props: ComposerDockProps) {
               row above it — the same trick the top border's title uses, worth
               a whole row of draft back. Fullscreen has no border to sit in, so
               there it stays an ordinary flow row. */}
+          {!dockBorderRules ? (
+            <box
+              id="composer-dock-status"
+              {...(fullscreenMode
+                // Out through the dock's padding, so the band meets both edges.
+                ? { height: 1, backgroundColor: theme.surface3, marginLeft: -1, marginRight: -1, paddingX: 1 }
+                : { position: 'absolute' as const, bottom: -1, left: 1, width: composerDockTextareaWidth, height: 1 })}
+              flexDirection="row"
+              alignItems="center"
+            >
+              {statusRowContent}
+            </box>
+          ) : null}
+        </SectionFrame>
+        {dockBorderRules ? (
           <box
             id="composer-dock-status"
-            {...(fullscreenMode
-              // Out through the dock's padding, so the band meets both edges.
-              ? { height: 1, backgroundColor: theme.surface3, marginLeft: -1, marginRight: -1, paddingX: 1 }
-              : { position: 'absolute' as const, bottom: -1, left: 1, width: composerDockTextareaWidth, height: 1 })}
+            marginLeft={composerAreaOffset}
+            width={composerAreaWidth}
+            paddingX={1}
+            height={1}
             flexDirection="row"
             alignItems="center"
           >
-            <box width={composerDockFooterStatsWidth} minWidth={0} flexShrink={1} overflow="hidden" backgroundColor={fullscreenMode ? undefined : composerDockBackground} onMouseDown={event => { if (!voiceStatus && !composerSlashHint) clickComposerStatus(event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseMove={event => { if (!voiceStatus && !composerSlashHint) hoverComposerStatus('dock', event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseOut={() => setComposerStatusHover(null)}>
-              <text fg={composerSlashHint ? composerAccentColor : theme.dim} wrapMode="none" selectable={false}>
-                {voiceStatus ? fitText(voiceStatus, composerDockFooterStatsWidth) : composerSlashHint
-                  ? fitText(composerSlashHint, composerDockFooterStatsWidth)
-                  : <DraftLengthSpans draft={composerDraftState} build={dockFooterStatsFor} width={composerDockFooterStatsWidth} padFg={theme.dim} hover={composerStatusHover?.site === 'dock' ? { index: composerStatusHover.index, bg: theme.surface3 } : null} />}
-              </text>
-            </box>
-            {dockShowsStatusBar ? <TeammatesAttention inline theme={theme} width={Math.floor(composerDockTextareaWidth / 3)} session={selectedSession} /> : null}
-            <box flexGrow={1} />
-            {composerDockFooterHintWidth > 0 ? <box width={composerDockFooterHintWidth} minWidth={0} flexShrink={0} overflow="hidden" backgroundColor={fullscreenMode ? undefined : composerDockBackground}>
-              {!dockShowsStatusBar && !composerDockSendingHintSegments
-                ? <KeyHints hint={composerDockFooterHint} theme={theme} fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} keyFg={theme.text} width={composerDockFooterHintWidth} />
-                : <text fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none"
-                  {...inlineSegmentPressProps(dockShowsStatusBar ? footerSegments : composerDockSendingHintSegments ?? [], composerDockFooterHintWidth)}>
-                  {dockShowsStatusBar
-                    ? renderInlineTextSegments(footerSegments, composerDockFooterHintWidth, theme.dim)
-                    : composerDockSendingHintSegments
-                    ? renderInlineTextSegments(composerDockSendingHintSegments, composerDockFooterHintWidth, theme.dim)
-                    : fitHintText(composerDockFooterHint, composerDockFooterHintWidth)}
-                </text>}
-            </box> : null}
-            <ComposerStatusWidgetHost theme={theme} width={composerDockTextareaWidth} hintWidth={composerDockFooterHintWidth} runCommand={runWidgetCommand} />
+            {statusRowContent}
           </box>
-        </SectionFrame>
+        ) : null}
+      </box>
       ) : null
   )
 }

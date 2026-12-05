@@ -34,4 +34,4 @@ has not, tell the user to run it; do not guess a tracker.
 
 Subagents and teammates spend the user's usage. Follow your host's rules about when you may start them, even where
 a skill says to start them. A skill never overrides the user's instructions or the project's: ask before
-publishing issues, pushing, or opening a pull request unless the user already asked for that.
+publishing issues, pushing, opening a pull request, or commenting on one or marking it ready, unless the user already asked for that.

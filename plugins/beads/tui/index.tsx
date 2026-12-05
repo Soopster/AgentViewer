@@ -32,6 +32,8 @@ function Beads(props: TuiPluginViewProps) {
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [armed, setArmed] = useState<string | null>(null)
   const [help, setHelp] = useState(false)
+  // Too narrow for a side pane, details cover the list, so only Enter opens them.
+  const [reading, setReading] = useState(false)
   const [seed, setSeed] = useState<(BeadSeed & { at: number }) | null>(null)
   const seeds = useRef(0)
   useEffect(() => {
@@ -61,7 +63,7 @@ function Beads(props: TuiPluginViewProps) {
     return { layout, drawn: drawGraph(layout, id => { const bead = index.byId.get(id)!; return `${STATE_GLYPH[index.state.get(id)!]} ${id.replace(/^bd-/, '')} ${bead.title}` }, { nodeWidth: 28 }) }
   }, [graphing, issues, index, root])
   const sideDetail = detail && inner >= 100 && selected !== null
-  const fullDetail = detail && inner < 100 && selectedId !== null && prompt === null && selected !== null && tab !== 'Board'
+  const fullDetail = reading && inner < 100 && prompt === null && selected !== null
   const detailWidth = sideDetail ? Math.min(52, Math.floor(inner * .34)) : 0
   const mainWidth = inner - detailWidth
   const counts = useMemo(() => boardColumns(issues, index), [issues, index])
@@ -69,6 +71,8 @@ function Beads(props: TuiPluginViewProps) {
   useEffect(() => { setCapture(focused ? prompt ? 'input' : help : false); return () => setCapture(false) }, [prompt, help, focused, setCapture])
   useEffect(() => { if (cursorRow.current) body.current?.scrollChildIntoView(cursorRow.current.id) }, [selected?.id, tab])
   useEffect(() => { detailBox.current?.scrollTo(0) }, [selected?.id])
+  // A prompt that opens with text is there to be edited: the cursor starts after it.
+  useEffect(() => { if (prompt) input.current?.gotoBufferEnd() }, [prompt, selected?.id, seed?.at])
   useEffect(() => { setArmed(null) }, [selected?.id, tab])
 
   const confirm = (key: string, question: string, act: () => void) => {
@@ -111,7 +115,7 @@ function Beads(props: TuiPluginViewProps) {
       const move = (dx: number, dy: number) => { const next = moveCursor(grid, selected?.id ?? null, dx, dy); if (next) select(next) }
       const need = (act: (bead: Bead) => void) => { if (selected) act(selected) }
       const ask = (kind: Prompt) => { if (kind === 'new' || kind === 'pour' || kind === 'search' || selected) setPrompt(kind) }
-      if (typed === '1' || typed === '2' || typed === '3' || typed === '4') { setTab(TABS[Number(typed) - 1]!); return true }
+      if (typed === '1' || typed === '2' || typed === '3' || typed === '4') { setReading(false); setTab(TABS[Number(typed) - 1]!); return true }
       // Shifted letters and named keys are read by name; everything else by the character typed.
       const named = ['escape', 'return', 'tab', 'pageup', 'pagedown', 'up', 'down', 'left', 'right']
       switch (named.includes(key.name) ? key.name : typed) {
@@ -126,16 +130,17 @@ function Beads(props: TuiPluginViewProps) {
         case 'k': case 'up': move(0, -1); break
         case 'h': case 'left': move(-1, 0); break
         case 'l': case 'right': move(1, 0); break
-        case 'tab': setTab(TABS[(TABS.indexOf(tab) + (key.shift ? 3 : 1)) % 4]!); break
+        case 'tab': setReading(false); setTab(TABS[(TABS.indexOf(tab) + (key.shift ? 3 : 1)) % 4]!); break
         case 'pagedown': detailBox.current?.scrollBy(8); break
         case 'pageup': detailBox.current?.scrollBy(-8); break
         case 'return':
           if (tab === 'Epics' && selected && index.children.get(selected.id)?.length) setFolded(folded.has(selected.id) ? foldedList.filter(id => id !== selected.id) : [...foldedList, selected.id])
+          else if (inner < 100) setReading(!reading)
           else { setDetail(!(detail && selectedId === selected?.id)); if (selected) setSelected(selected.id) }
           break
         case 'escape':
           if (armed) { setArmed(null); view.setNotice(null) }
-          else if (fullDetail) setDetail(false)
+          else if (fullDetail) setReading(false)
           else if (query) setQuery('')
           else if (mine) setMine(false)
           else if (graphRoot) setGraphRoot(null)
@@ -277,7 +282,7 @@ function Beads(props: TuiPluginViewProps) {
   return <box {...popoverRootProps(!overlay, { top: 1, left: 1, width: w, height: h }, props.zIndex ?? 50)} border={overlay} borderColor={theme.border2} backgroundColor={theme.surface} flexDirection="column" title={overlay ? ` ◈ Beads · ${services.repository!.cwd.split('/').pop()} ` : undefined}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
     <box height={1} flexShrink={0} flexDirection="row" paddingX={1} gap={2} overflow="hidden">
-      <ClickableTabs tabs={[...TABS]} active={TABS.indexOf(tab)} theme={theme} onSelect={at => setTab(TABS[at]!)} />
+      <ClickableTabs tabs={[...TABS]} active={TABS.indexOf(tab)} theme={theme} onSelect={at => { setReading(false); setTab(TABS[at]!) }} />
       <text fg={theme.muted} wrapMode="none">{fitText(summary, Math.max(1, inner - 52))}</text>
     </box>
     <box height={1} flexShrink={0} paddingX={1}><text fg={view.notice?.failed ? theme.red : armed ? theme.amber : theme.green} wrapMode="none">{fitText(view.busy ? 'Working…' : view.notice?.text ?? snapshot?.problems[0] ?? '', inner - 2)}</text></box>

@@ -3074,7 +3074,17 @@ A native, dependency-aware issue tracker per repository, modelled on gastownhall
   sessions carry `◈` in both rails (`marks.ts`, re-parsing only changed boards), and commands hand drafts to an open or
   opening panel through `plugins/beads/seed.ts`.
 
-`npm run beads:smoke`. Not verified live: a real dispatch, a real team, a real `gh:pr` gate, the Web view in a browser.
+- **A claim belongs to a session** (`claimedBy`): two agents of one provider share an assignee name. `import` validates
+  like the operations do (enums, parent and blocking cycles).
+- **A plugin follow-up carries the session's directory** (`pluginFollowUpBody`): without it the provider used the
+  server's own, and in-app tools had no repository.
+- **A new team lead is sent a first turn** (`coordinateEpic`): a chat that never had one cannot be woken, and the
+  second wave stalled. A CLI `dispatch` refuses approvals nobody can answer, notes it on the issue, and exits.
+  A CLI `coordinate` stays running until stopped.
+
+`npm run beads:smoke`. Checked live (Dec 2026): CLI, TUI and Web views, real Claude and Codex turns (briefing, claim,
+one follow-up; re-briefing after `/compact` on Claude), dispatch, a two-wave team, external MCP tools and a `gh:pr` gate
+against public pull requests. The team lead turn and the dispatch exit have no smoke.
 
 ### Multiplayer sessions (`lib/multiplayer/`, `plugins/multiplayer`)
 
@@ -3254,6 +3264,26 @@ extension templates, workflow YAML.
 - The transcript card (`lib/specKit/block.ts`) is declared by the manifest and also registered in `threadingWorker.ts`, which holds no catalog.
 
 `npm run spec-kit:smoke`. Not verified live: a real provider following `/speckit`, and a launched team.
+
+### Compound Engineering (`lib/compound/`, `plugins/compound-engineering`) (load-bearing)
+
+EveryInc/compound-engineering-plugin (MIT) run natively. 21 skills are vendored under
+`plugins/compound-engineering/vendor` by `scripts/vendorCompoundEngineering.mjs <clone>`, **without their `scripts/`
+directories**, and never edited; harness differences live in `adapter.md`. No Python, shell or bun CLI from upstream.
+
+- **Four helpers are ported** (`docClaims.ts`, `reviewScope.ts`, `findings.ts`, `frontmatterIssues`), run as
+  `agent-viewer ce <verb>` with upstream's arguments, output and exit codes (82/82 identical to the Python at vendoring;
+  re-compare after a re-vendor). Everything else script-bound is stated unavailable in the adapter.
+- **`/ce` is a prompt command.** `beforeTurn` patches in the context block and `cwd`, or blocks.
+- **The pipeline (brainstorm → plan → work → review → compound) is judged from disk, never the reply**
+  (`pipeline.ts`): a new unified plan, a plan with `U` units, a changed worktree tree, the review's JSON written to a
+  host-named file (one fix round, then a gate). Gates follow brainstorm and plan. `ce-work` commits locally; no stage
+  pushes or opens a PR.
+- **`docs_root` is validated and never silently replaced.** Reads and sha-guarded writes are realpath-confined to it and
+  STRATEGY.md, CONCEPTS.md, CODING_STANDARDS.md (`lib/skillPacks/artifacts.ts`, shared with Spec Kit).
+- The transcript card (`lib/compound/block.ts`) is declared by the manifest and registered in `threadingWorker.ts`.
+
+`npm run compound:smoke`.
 
 ### What's new in Agent Viewer (`lib/featureGuide.ts`, `plugins/feature-guide`)
 

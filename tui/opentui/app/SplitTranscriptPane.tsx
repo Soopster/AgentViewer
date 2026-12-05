@@ -452,7 +452,7 @@ export function SplitTranscriptPaneInner({
   const fullPaneCards = useMemo(() => {
     const liveKeys = new Set(liveCards.map(card => card.key))
     const merged = liveCards.length ? [...cards.filter(card => !liveKeys.has(card.key)), ...liveCards] : cards
-    return lightView && !['compact-counts', 'command-previews'].includes(viewSpec.toolRows)
+    return lightView && !['compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows)
       ? groupStreamToolCards(mergeSubagentCards(merged.filter(card => card.category !== 'system'))).filter(card => !isStreamGhostCard(card))
       : visibleCardsForTranscriptView(merged, viewSpec)
   }, [cards, liveCards, viewSpec, lightView])
@@ -486,7 +486,7 @@ export function SplitTranscriptPaneInner({
   // default, so cards that arrive later fold or open by that default.
   const [expandedCardKeys, setExpandedCardKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.state.expandedKeys))
   const [collapsedCardKeys, setCollapsedCardKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.state.collapsedKeys))
-  const compactToolFailures = paneStreamLike && (['compact-counts', 'command-previews'].includes(viewSpec.toolRows) || viewSpec.agentCards !== 'none' && viewSpec.toolRows === 'activity-log')
+  const compactToolFailures = paneStreamLike && (['compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows) || viewSpec.agentCards !== 'none' && viewSpec.toolRows === 'activity-log')
   const expandedKeys = useMemo(
     () => resolveExpandedCardKeys(allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures),
     [allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures],

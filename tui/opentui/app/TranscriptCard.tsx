@@ -33,7 +33,7 @@ import { cardDiffText, diffMetaFilePath, filePathFromDiffText, shouldCenterTrans
 import { formatDurationMs } from '../../format'
 import { subagentMouseProps } from './subagentMouse'
 import { streamDiffPreviewData, StreamDiffPreview } from './StreamDiffPreview'
-import { activityLogDiffSummary, commandActivityPreview, compactActivitySummary, isActivityLogCompaction } from './transcriptRows'
+import { activityLogDiffSummary, commandActivityPreview, compactActivitySummary, isActivityLogCompaction, treeActivityPreview } from './transcriptRows'
 import { type TranscriptDiffNoteDraft, type TranscriptDiffNote, type TranscriptDiffSelectionSpan, transcriptDiffStackRowAnchor, transcriptDiffSplitRowAnchor, transcriptDiffSelectionPointForStackRow, transcriptDiffSelectionPointForSplitRow, transcriptDiffCardNamespace, transcriptDiffSelectionKey, transcriptDiffSelectionSpanFromRowRange, transcriptDiffSelectionSpanFromSelection, renderTranscriptDiffNoteDraft, renderTranscriptDiffNoteCard } from './transcriptDiffSelection'
 import { highlightToolOutput, toolOutputContext } from './codeHighlight'
 import { ansiRunSegments } from './ansiSegments'
@@ -540,7 +540,8 @@ export function TranscriptCardInner({
     const activityLog = streamMode && viewStyle.toolRows === 'activity-log'
     const compactCounts = streamMode && viewStyle.toolRows === 'compact-counts'
     const commandPreviews = streamMode && viewStyle.toolRows === 'command-previews'
-    const compactTools = activityLog || compactCounts || commandPreviews
+    const treePreviews = streamMode && viewStyle.toolRows === 'tree-previews'
+    const compactTools = activityLog || compactCounts || commandPreviews || treePreviews
     const contentWidth = compactTools ? agentWidth : Math.max(agentWidth - 2, 16)
     const agentBodyWidth = compactTools ? contentWidth : Math.max(contentWidth - 2, 12)
     const agentMarkdownBody = renderCardMarkdownBody({
@@ -591,6 +592,7 @@ export function TranscriptCardInner({
         })
       : []
     const rendersCollapsedStreamTools = streamMode && operationalCard && !isExpanded
+    const treePreview = rendersCollapsedStreamTools && treePreviews ? treeActivityPreview(toolCards) : null
     const commandPreview = rendersCollapsedStreamTools && commandPreviews ? commandActivityPreview(toolCards, theme) : null
     const compactSummary = rendersCollapsedStreamTools && compactCounts ? compactActivitySummary(toolCards) : null
     const runningTool = rendersCollapsedStreamTools && compactCounts && toolCards.length === 1 && toolCards[0].pending
@@ -599,7 +601,7 @@ export function TranscriptCardInner({
       ? activityLogRows(toolCards, theme)
       : null
     const collapsedStreamToolCards = toolCards
-    const streamActivitySegments = rendersCollapsedStreamTools && !activityRows && !compactSummary && !runningTool && !commandPreview
+    const streamActivitySegments = rendersCollapsedStreamTools && !activityRows && !compactSummary && !runningTool && !commandPreview && !treePreview
       ? streamActivitySummarySegments(collapsedStreamToolCards, theme)
       : null
     const streamDetailToolCards = collapsedStreamToolCards
@@ -689,6 +691,37 @@ export function TranscriptCardInner({
                         : fitText(line.text, agentBodyWidth)}
                   </text>
                 ))}
+              </box>
+            ) : treePreview ? (
+              <box flexDirection="column">
+                {treePreview.singleLine ? (
+                  <text fg={theme.text} wrapMode="none" selectable {...selectionColors}>
+                    {renderInlineTextSegments([
+                      { text: '● ', fg: treePreview.status === 'failed' ? theme.red : treePreview.status === 'running' ? theme.amber : theme.green },
+                      { text: `${treePreview.heading} `, fg: theme.text, attributes: TextAttributes.BOLD },
+                      { text: treePreview.detail, fg: theme.muted },
+                      { text: ' (click to expand)', fg: theme.dim },
+                    ], agentBodyWidth, theme.text)}
+                  </text>
+                ) : (
+                  <>
+                    <text fg={theme.text} wrapMode="none" selectable {...selectionColors}>
+                      {renderInlineTextSegments([
+                        { text: '● ', fg: treePreview.status === 'failed' ? theme.red : treePreview.status === 'running' ? theme.amber : theme.green },
+                        { text: treePreview.heading, fg: theme.text, attributes: TextAttributes.BOLD },
+                      ], agentBodyWidth, theme.text)}
+                    </text>
+                    {treePreview.rows.map((row, index) => (
+                      <text key={index} fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
+                        {renderInlineTextSegments([
+                          { text: '  └ ', fg: theme.dim },
+                          { text: row.text, fg: row.failed ? theme.red : theme.muted },
+                          { text: ' (click to expand)', fg: theme.dim },
+                        ], agentBodyWidth, theme.dim)}
+                      </text>
+                    ))}
+                  </>
+                )}
               </box>
             ) : commandPreview ? (
               <box flexDirection="column">
@@ -972,11 +1005,15 @@ export function TranscriptCardInner({
       ? activityLogToolHeader(card, firstLine, theme)
       : null
     const compactReasoning = viewStyle.thinking === 'compact' && card.thinkingTranscript && !isExpanded
-    const reasoningPreview = compactReasoning && card.lines[1]?.text.replace(/\s+/g, ' ').trim()
+    const durationReasoning = viewStyle.thinking === 'duration' && !isExpanded && !thinkingMode
+      && (card.thinkingTranscript || (bodyLines.length > 0 && bodyLines.every(line => line.tone === 'thinking')))
+    const reasoningPreview = (compactReasoning || durationReasoning) && card.lines[1]?.text.replace(/\s+/g, ' ').trim()
     // A fixed reply glyph also fixes the prompt's (no cursor ❯); `tone` reads the reply's first line.
     const toneMarkers = viewStyle.replyMarker === 'tone'
     const streamBaseMarker = continuousMode
       ? ''
+      : durationReasoning
+      ? '○'
       : card.role === 'user' && !(toneMarkers && hasCursor)
       ? viewStyle.promptMarker
       : !toneMarkers
@@ -993,7 +1030,9 @@ export function TranscriptCardInner({
       ? theme.text
       : isSearchHit
         ? theme.cyan
-        : viewStyle.markerColor === 'cyan'
+        : durationReasoning
+          ? theme.dim
+          : viewStyle.markerColor === 'cyan'
           ? card.role === 'user' ? theme.text : theme.cyan
           : card.role === 'user'
             ? viewStyle.markerColor === 'plain' ? theme.text : accent
@@ -1007,7 +1046,7 @@ export function TranscriptCardInner({
       : firstLine
         ? thinkingColor(firstLine, viewStyle, theme) ?? transcriptColor(firstLine, theme)
         : theme.dim
-    const remainingLines = compactReasoning || reasoningInDetails ? [] : bodyLines.slice(1)
+    const remainingLines = compactReasoning || durationReasoning || reasoningInDetails ? [] : bodyLines.slice(1)
     const streamDiffPreview = card.category === 'diff' && viewStyle.diffPreview ? streamDiffPreviewData(card) : null
     const activityDiff = viewStyle.toolRows === 'activity-log' && card.category === 'diff'
     const compaction = viewStyle.toolRows === 'activity-log' && isActivityLogCompaction(card)
@@ -1173,7 +1212,9 @@ export function TranscriptCardInner({
               selectable
               {...selectionColors}
             >
-              {compactReasoning
+              {durationReasoning
+                ? fitText(`Thought${card.durationLabel ? ` for ${card.durationLabel}` : ''}${reasoningPreview ? ` (${reasoningPreview})` : ''}`, streamTextWidth)
+                : compactReasoning
                 ? fitText(reasoningPreview ? `${firstLine.text} · ${reasoningPreview}` : firstLine.text, streamTextWidth)
                 : firstLine.tone === 'tool'
                 ? renderInlineTextSegments(transcriptToolLineSegments(firstLine.text, theme, '', theme.dim, true), streamTextWidth, theme.dim)

@@ -5,9 +5,9 @@ import path from 'node:path'
 import { beadDetail, beadLine, boardColumns, graphLayout, indexBeads, parseQuickAdd, primeText, readyBeads, searchBeads, timeline, closers, BEAD_TYPES, type Bead, type BeadBoard, type BeadGate } from '../lib/beads/model'
 import { drawGraph } from '../lib/beads/graphText'
 import { distillFormula, parseDuration } from '../lib/beads/formulas'
-import { BEADS_EVENT_LIMIT, resolveBeadId, type BeadOperation } from '../lib/beads/operations'
+import { importBeads, resolveBeadId, type BeadOperation } from '../lib/beads/operations'
 import { applyToRepo, beadsRoot, changeBoard, readBoardFile, readFormulas, saveFormula } from '../lib/beads/store'
-import { beadsCommand, checkGates, coordinateEpic, dispatchBead } from '../lib/beads/service'
+import { attendDispatch, beadsCommand, checkGates, coordinateEpic, dispatchBead } from '../lib/beads/service'
 
 const USAGE = `Usage: agent-viewer beads <verb> [options]
 
@@ -129,21 +129,19 @@ export async function runBeadsCli(argv: string[], out: (text: string) => void = 
       }
       case 'prime': out(primeText((await board()).issues, { command: beadsCommand(), cwd: root, session })); break
       case 'dispatch': case 'coordinate': {
-        const run = verb === 'dispatch' ? dispatchBead(root, need(rest[0], 'an id'), flag('provider') ?? 'claude', beadsCommand()) : coordinateEpic(root, need(rest[0], 'an epic'), flag('provider') ?? 'claude')
-        const result = await run
-        out(json ? JSON.stringify({ ...result.result, session: result.session }) : `${result.result.message}\n${result.session.provider}:${result.session.sessionId}\nThis process stays until the turn ends.`)
+        let turn: Promise<void> | undefined
+        const result = await (verb === 'dispatch'
+          ? dispatchBead(root, need(rest[0], 'an id'), flag('provider') ?? 'claude', beadsCommand(), started => { turn = started })
+          : coordinateEpic(root, need(rest[0], 'an epic'), flag('provider') ?? 'claude', null, started => { turn = started }))
+        out(json ? JSON.stringify({ ...result.result, session: result.session }) : `${result.result.message}\n${result.session.provider}:${result.session.sessionId}\nThis process stays ${verb === 'dispatch' ? 'until the turn ends' : 'while the team works; stop it to stop the team'}.`)
+        if (turn) await attendDispatch(root, result.result.id!, result.session, turn, text => process.stderr.write(`${text}\n`))
         break
       }
       case 'export': out((await board()).issues.map(bead => JSON.stringify(bead)).join('\n')); break
       case 'import': {
         const lines = (await readFile(need(rest[0], 'a file'), 'utf8')).split('\n').filter(line => line.trim())
-        const incoming = lines.map((line, at) => { const bead = JSON.parse(line) as Bead; if (!/^[a-z]{1,8}-[a-z0-9]+(\.\d+)*$/.test(bead?.id ?? '') || typeof bead.title !== 'string') throw new Error(`Line ${at + 1} is not an issue`); return { ...bead, description: bead.description ?? '', type: bead.type ?? 'task', status: bead.status ?? 'open', priority: bead.priority ?? 2, labels: bead.labels ?? [], deps: bead.deps ?? [], comments: bead.comments ?? [], sessions: bead.sessions ?? [], createdAt: bead.createdAt ?? Date.now(), updatedAt: bead.updatedAt ?? Date.now(), createdBy: bead.createdBy ?? by } })
-        const { value } = await changeBoard(root, target => {
-          const known = new Set(target.issues.map(bead => bead.id)), added = incoming.filter(bead => !known.has(bead.id))
-          target.issues.push(...added)
-          target.events = [...target.events, ...added.map(bead => ({ at: Date.now(), id: bead.id, kind: 'created' as const, by }))].slice(-BEADS_EVENT_LIMIT)
-          return added.length
-        })
+        const incoming = lines.map((line, at) => { try { return JSON.parse(line) as unknown } catch { throw new Error(`Line ${at + 1} is not JSON`) } })
+        const { value } = await changeBoard(root, target => importBeads(target, incoming, { by, now: Date.now() }))
         out(`Imported ${value} issues; ${incoming.length - value} already existed.`); break
       }
       default: throw new UsageError(`Unknown verb "${verb}"`)
@@ -158,6 +156,7 @@ export async function runBeadsCli(argv: string[], out: (text: string) => void = 
 
 if (import.meta.main) {
   const code = await runBeadsCli(process.argv.slice(2))
-  // A dispatched turn is still running; let it keep the process until it settles.
   process.exitCode = code
+  // Provider runtimes stay warm after a turn and would keep a finished dispatch alive forever.
+  if (process.argv[2] === 'dispatch') process.stdout.write('', () => process.exit(code))
 }

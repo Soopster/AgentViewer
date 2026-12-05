@@ -7,5 +7,6 @@ export const webComposerPlugins = createPluginComposerRegistry<ComponentType<Com
   better: async () => (await import('../../plugins/better/web')).composer,
   'skill-picker': async () => (await import('../../plugins/skill-picker/web/composer')).composer,
   'spec-kit': async () => (await import('../../plugins/spec-kit/web/composer')).composer,
+  'compound-engineering': async () => (await import('../../plugins/compound-engineering/web/composer')).composer,
   goals: async () => (await import('../../plugins/goals/web')).composer,
 })

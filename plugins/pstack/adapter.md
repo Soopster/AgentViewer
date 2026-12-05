@@ -47,5 +47,6 @@ Cursor Automations, Bugbot, cloud agents and the built-in PR tool do not exist h
 
 ## Paths
 
-`.cursor/skills/` is your provider's own skills folder (for example `.agents/skills/`). Cursor transcripts do
+`.cursor/skills/` is your provider's own skills folder (for example `.agents/skills/`), and `.cursor/rules/` is
+wherever the repository keeps its agent rules (`AGENTS.md`, `CLAUDE.md`, `.claude/rules/`). Cursor transcripts do
 not exist: to search past sessions use `search_sessions` and `get_session_transcript` when you have them.

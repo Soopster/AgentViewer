@@ -9,5 +9,6 @@ export const tuiComposerPlugins = createPluginComposerRegistry<ComponentType<Tui
   better: async () => (await import('../../../plugins/better/tui')).composer,
   'skill-picker': async () => (await import('../../../plugins/skill-picker/tui/composer')).composer,
   'spec-kit': async () => (await import('../../../plugins/spec-kit/tui/composer')).composer,
+  'compound-engineering': async () => (await import('../../../plugins/compound-engineering/tui/composer')).composer,
   goals: async () => (await import('../../../plugins/goals/tui')).composer,
 })

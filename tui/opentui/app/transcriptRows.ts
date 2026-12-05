@@ -391,6 +391,9 @@ export function visibleCardsForTranscriptView(cards: TuiTranscriptCard[], view: 
   if (spec.flow === 'stream' && spec.toolRows === 'compact-counts') {
     return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => compactActivityKind(card) !== null)
   }
+  if (spec.flow === 'stream' && spec.toolRows === 'tree-previews') {
+    return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => card.category === 'technical' && !isThinkingOnlyCard(card))
+  }
   if (spec.toolGrouping === 'agents') return groupAgentsToolCards(merged.filter(card => !isStreamGhostCard(card)))
   // Ghosts go first: an empty assistant shell between two tool calls would
   // otherwise split them into two groups.
@@ -486,6 +489,71 @@ function commandExplorations(card: TuiTranscriptCard): CommandExploration[] {
   return [{ verb: kind === 'read' ? 'Read' : kind === 'directory' ? 'List' : 'Search', detail }]
 }
 
+export function treeActivityPreview(cards: TuiTranscriptCard[]) {
+  if (!cards.length) return null
+  const pending = cards.some(card => card.pending)
+  const failed = cards.some(card => streamToolCardMarker(card) === '×')
+  const status = pending ? 'running' as const : failed ? 'failed' as const : 'complete' as const
+  const kinds = cards.map(card => compactActivityKind(card) ?? (streamToolSummaryName(card) === 'bash' ? 'shell' : null))
+  const allShell = kinds.every(kind => kind === 'shell')
+  const allRead = kinds.every(kind => kind === 'read')
+  const allSearch = kinds.every(kind => kind === 'search')
+  const allDir = kinds.every(kind => kind === 'directory')
+  const allEdit = cards.every(card => Boolean(card.fileEdits?.length || card.editDiff))
+  const count = cards.length
+  const noun = (singular: string, plural: string) => count === 1 ? singular : plural
+  const rows = cards.map(card => {
+    const raw = card.commandText
+      || agentsToolSummaryLine(card).text.replace(/^tool\s+[^:]+:\s*(?:\$\s*)?/i, '')
+      || card.label
+    return {
+      text: raw.replace(/\s+/g, ' ').trim(),
+      pending: Boolean(card.pending),
+      failed: streamToolCardMarker(card) === '×',
+    }
+  })
+  if (count === 1) {
+    const detail = rows[0]?.text ?? ''
+    const verb = allShell
+      ? (pending ? 'Running' : failed ? 'Failed' : 'Ran')
+      : allRead || allSearch || allDir
+        ? (pending ? 'Exploring' : 'Explored')
+        : allEdit
+          ? (pending ? 'Editing' : 'Edited')
+          : (pending ? 'Running' : failed ? 'Failed' : 'Ran')
+    const target = allRead ? `1 file${detail ? ` (${detail})` : ''}`
+      : allEdit ? `1 file${detail ? ` (${detail})` : ''}`
+      : allSearch ? `1 search${detail ? ` (${detail})` : ''}`
+      : allDir ? `1 directory${detail ? ` (${detail})` : ''}`
+      : detail ? `(${detail})` : '1 tool'
+    return {
+      singleLine: true,
+      heading: verb,
+      detail: target,
+      rows: [] as typeof rows,
+      status,
+    }
+  }
+  const heading = allShell
+    ? `${pending ? 'Running' : failed ? 'Failed' : 'Ran'} ${count} ${noun('command', 'commands')}`
+    : allRead
+      ? `${pending ? 'Reading' : 'Read'} ${count} ${noun('file', 'files')}`
+      : allSearch
+        ? `${pending ? 'Searching' : 'Searched'} ${count} ${noun('pattern', 'patterns')}`
+        : allDir
+          ? `${pending ? 'Listing' : 'Listed'} ${count} ${noun('directory', 'directories')}`
+          : allEdit
+            ? `${pending ? 'Editing' : 'Edited'} ${count} ${noun('file', 'files')}`
+            : `${pending ? 'Running' : failed ? 'Failed' : 'Ran'} ${count} ${noun('tool', 'tools')}`
+  return {
+    singleLine: false,
+    heading,
+    detail: '',
+    rows,
+    status,
+  }
+}
+
 export function commandActivityPreview(cards: TuiTranscriptCard[], theme: TuiThemePalette) {
   const first = cards[0]
   if (!first) return null
@@ -552,8 +620,8 @@ export function usesAgentCardPresentation(
   view: TranscriptViewLike,
 ): boolean {
   const { agentCards, flow, toolRows } = specOf(view)
-  if (flow === 'stream' && toolRows === 'command-previews' && isThinkingOnlyCard(card)) return false
-  return agentCards === 'all' || ((agentCards === 'operational' || flow === 'stream' && ['compact-counts', 'command-previews'].includes(toolRows)) && isStreamOperationalCard(card))
+  if (flow === 'stream' && (toolRows === 'command-previews' || toolRows === 'tree-previews') && isThinkingOnlyCard(card)) return false
+  return agentCards === 'all' || ((agentCards === 'operational' || flow === 'stream' && ['compact-counts', 'command-previews', 'tree-previews'].includes(toolRows)) && isStreamOperationalCard(card))
 }
 
 export function shouldCenterTranscriptCard(
