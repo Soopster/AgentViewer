@@ -25,7 +25,7 @@ import { useProviderSelection } from '@/components/provider-selection/useProvide
 import { useSessionTranscript } from '@/components/session-reader/useSessionTranscript'
 import { useProjectTranscript } from '@/components/session-reader/useProjectTranscript'
 import { createSessionMetadataCallbacks, createSessionDeleteCallback, patchSessionList, removeSessionFromList, type SessionMetadataPatch } from '@/components/session-catalog/actions'
-import { type SessionIdentity } from '@/lib/sessionIdentity'
+import { sessionIdentityKey, type SessionIdentity } from '@/lib/sessionIdentity'
 import { useSessionCatalog } from '@/components/session-catalog/useSessionCatalog'
 import { useSessionCatalogQuery } from '@/components/session-catalog/useSessionCatalogQuery'
 import { ApplicationPluginHost } from '@/components/shell/ApplicationPluginHost'
@@ -177,7 +177,7 @@ export default function Home() {
   // session-pinned ones are the message view's.
   useEffect(() => subscribePluginCommands((commandId) => {
     const command = getPluginCommand(commandId)
-    if (!command || !command.renderers.includes('web') || !isPluginSurfaceId(command.opens)) return false
+    if (!command || command.placement === 'panel' || !command.renderers.includes('web') || !isPluginSurfaceId(command.opens)) return false
     if (getPluginSurface(command.opens).pin !== 'cwd' || !activeProjectDir || !isPluginEnabled(command.pluginId)) return false
     setRepositoryOverlay(command.opens)
     return true
@@ -430,6 +430,17 @@ export default function Home() {
     return { rightPanelAvailability: availability, rightPanelHints: hints }
   }, [activeProjectDir, panelSession])
 
+  const openRightPanelSurface = rightPanel.openSurface
+  useEffect(() => subscribePluginCommands((commandId, _input, target) => {
+    const command = getPluginCommand(commandId)
+    if (command?.placement !== 'panel' || command.webReader || !command.renderers.includes('web')
+      || !isPluginPanelSurfaceId(command.opens) || !isPluginEnabled(command.pluginId)
+      || !rightPanelAvailability[command.opens]) return false
+    if (target && (!panelSession || sessionIdentityKey(target) !== sessionIdentityKey(panelSession))) return false
+    openRightPanelSurface(command.opens)
+    return true
+  }), [openRightPanelSurface, panelSession, rightPanelAvailability])
+
   // The control center (Coordination plugin) in the side panel and the run dashboard.
   const panelCoordinationServices = useMemo<WebPluginServices>(() => ({
     coordination: {
@@ -486,7 +497,10 @@ export default function Home() {
     spacesCommands: spacesCommands,
   }
   const contextServices = useMemo<WebPluginServices>(() => {
-    const navigation = { 'session-navigation': { open: openSessionFromPlugin } }
+    const navigation = { 'session-navigation': { open: (ref: PluginSessionRef, messageUuid?: string) => {
+      if (messageUuid && rightPanel.expanded) rightPanel.toggleExpanded()
+      openSessionFromPlugin(ref, messageUuid)
+    } } }
     if (!panelSession) return navigation
     const jumpTo = (uuid: string) => selectCommandPaletteSession(panelSession, uuid)
     return {
@@ -498,7 +512,7 @@ export default function Home() {
       },
       'task-control': panelSession.isPending ? { jumpTo } : createWebTaskControls(panelSession, () => isCurrentSession(panelSession), jumpTo),
     }
-  }, [panelSession, openSessionFromPlugin, insertFilePathToComposer, isCurrentSession, selectCommandPaletteSession])
+  }, [panelSession, openSessionFromPlugin, insertFilePathToComposer, isCurrentSession, selectCommandPaletteSession, rightPanel.expanded, rightPanel.toggleExpanded])
 
   return (
     <CodeThemeProvider>

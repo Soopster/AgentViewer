@@ -1217,7 +1217,7 @@ function MessageViewInner({
     if (target && (!session || sessionIdentityKey(target) !== sessionIdentityKey(session))) return false
     const command = getPluginCommand(commandId)
     if (!command || !command.renderers.includes('web') || !isPluginEnabled(command.pluginId)) return false
-    if (command.webDashboard || command.webReader) return false
+    if (command.webDashboard || command.webReader || command.placement === 'panel') return false
     if (command.providers && !command.providers.includes(session?.provider ?? 'claude')) { setSessionActionNotice('This command requires a supported provider session.'); return true }
     if (command.handler) {
       if (command.scope !== 'session' || isProject || !session) return false

@@ -7,6 +7,7 @@ import type { WebPluginView } from './pluginTypes'
 export const WEB_PLUGIN_SERVICES: readonly PluginServiceId[] = ['pstack', 'matt-skills', 'spec-kit', 'instructions-manager', 'project-memory', 'corrections', 'skills-manager', 'adaptive-ui', 'plan-review', 'proof', 'second-opinion', 'focus-mode', 'open-in-ide', 'notifications', 'run-launch', 'playbooks', 'daily-summary', 'line-cost', 'comprehension', 'multiplayer', 'whats-new', 'handoff', 'checkpoints', 'session-insights', 'subagent-transcript', 'session-tabs', 'shell-overview', 'bookmarks', 'schedules', 'chief-of-staff', 'beads', 'session-navigation', 'activity-control', 'session-fleet', 'channel-bridge', 'ide-bridge', 'reader-slot', 'live-transcript', 'task-control', 'messaging', 'page-location', 'session', 'session-diagnostics', 'session-transcript', 'repository', 'composer', 'browser-location', 'session-pull-request', 'coordination']
 
 export const webPluginViews = createPluginViewRegistry<WebPluginView>('web', {
+  'did-you-know': async () => (await import('@/plugins/did-you-know/web')).module,
   'session-alerts': async () => (await import('@/plugins/session-alerts/web')).module,
   'dynamic-island': async () => (await import('../../plugins/dynamic-island/web')).module,
   'prompt-library': async () => (await import('@/plugins/prompt-library/web')).module,

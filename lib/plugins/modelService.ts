@@ -11,6 +11,7 @@ export const MODEL_ASK_MAX_CHARS = 60_000
 export const askModel: ModelAsk = async ({ system, prompt, signal, model }) => {
   if (prompt.length > MODEL_ASK_MAX_CHARS) throw new Error('the request is too large for a one-shot question')
   const [{ query }, { claudeProcessSpawnOptions }] = await Promise.all([import('@anthropic-ai/claude-agent-sdk'), import('../claudeProcessSpawner')])
+  signal?.throwIfAborted()
   const controller = new AbortController()
   const abort = () => controller.abort()
   signal?.addEventListener('abort', abort, { once: true })

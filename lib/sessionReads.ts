@@ -443,13 +443,15 @@ async function deleteSession(provider: AgentProvider, sessionId: string): Promis
   await removePersistedSessionBestEffort(provider, sessionId, currentProviderInstanceId(provider))
 }
 
-export function listViewSessionMessageWindow(sessionId: string, params: MessageListParams, providerOverride?: AgentProvider): Promise<SessionMessageWindow> {
-  return timeAsync('listViewSessionMessageWindow', () => listViewSessionMessageWindowImpl(sessionId, params, providerOverride))
+/** A qualified target bypasses the remembered-instance fallback, even for a default instance. */
+export function listViewSessionMessageWindow(sessionId: string, params: MessageListParams, providerOverride?: AgentProvider, providerInstanceId?: string): Promise<SessionMessageWindow> {
+  return timeAsync('listViewSessionMessageWindow', () => listViewSessionMessageWindowImpl(sessionId, params, providerOverride, providerInstanceId))
 }
 
-async function listViewSessionMessageWindowImpl(sessionId: string, params: MessageListParams, providerOverride?: AgentProvider): Promise<SessionMessageWindow> {
+async function listViewSessionMessageWindowImpl(sessionId: string, params: MessageListParams, providerOverride?: AgentProvider, providerInstanceId?: string): Promise<SessionMessageWindow> {
   const provider = await resolveProvider(providerOverride)
-  return withSessionInstance(provider, sessionId, () => readMessageWindow(provider, sessionId, params))
+  const read = () => readMessageWindow(provider, sessionId, params)
+  return providerInstanceId ? withProviderInstance(providerInstanceId, provider, read) : withSessionInstance(provider, sessionId, read)
 }
 
 async function readMessageWindow(provider: AgentProvider, sessionId: string, params: MessageListParams): Promise<SessionMessageWindow> {
@@ -475,8 +477,8 @@ async function withPluginToolCards(provider: AgentProvider, instanceId: string |
   }
 }
 
-export async function listViewSessionMessages(sessionId: string, params: MessageListParams, providerOverride?: AgentProvider): Promise<SessionMessage[]> {
-  const { messages } = await listViewSessionMessageWindow(sessionId, params, providerOverride)
+export async function listViewSessionMessages(sessionId: string, params: MessageListParams, providerOverride?: AgentProvider, providerInstanceId?: string): Promise<SessionMessage[]> {
+  const { messages } = await listViewSessionMessageWindow(sessionId, params, providerOverride, providerInstanceId)
   return messages
 }
 

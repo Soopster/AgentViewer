@@ -47,6 +47,7 @@ import { manifest as fileHistory } from '../../plugins/file-history/manifest'
 import { manifest as coordination } from '../../plugins/coordination/manifest'
 import { manifest as desk } from '../../plugins/desk/manifest'
 import { manifest as sessionInsights } from '../../plugins/session-insights/manifest'
+import { manifest as didYouKnow } from '../../plugins/did-you-know/manifest'
 import { manifest as tabManager } from '../../plugins/tab-manager/manifest'
 import { manifest as tamagotchi } from '../../plugins/tamagotchi/manifest'
 import { manifest as sessionAlerts } from '../../plugins/session-alerts/manifest'
@@ -79,7 +80,7 @@ import { manifest as piInterview } from '../../plugins/pi-interview/manifest'
 import { manifest as webResults } from '../../plugins/web-results/manifest'
 import type { LocalPluginManifest } from './localManifest'
 
-export const PLUGIN_MANIFESTS = [pstack, mattSkills, specKit, instructionsManager, beads, projectMemory, corrections, workflowPacks, webResults, piInterview, skillsManager, adaptiveUi, planReview, proof, secondOpinion, chestertonsFence, focusMode, openInIde, toasts, dynamicIsland, omniBar, analytics, git, files, editor, messaging, tasks, bridges, diagnostics, terminal, browser, subagents, pullRequests, checkpoints, fileHistory, coordination, desk, recaps, github, dailySummary, whatsNew, featureGuide, handoff, bookmarks, schedules, chiefOfStaff, skillPicker, provenance, lineCost, comprehension, agentBlame, multiplayer, remoteAccess, piActivity, runDashboard, modViews, sessionInsights, tabManager, sessionAlerts, tamagotchi, composerContext, promptLibrary, composerTools, better, goals, tips, themePicker, viewStudio, worktreeTasks, themesClassic, themesBrand, themesMaterial, themesTerminal] as const satisfies readonly PluginManifest[]
+export const PLUGIN_MANIFESTS = [pstack, mattSkills, specKit, instructionsManager, beads, projectMemory, corrections, workflowPacks, webResults, piInterview, skillsManager, adaptiveUi, planReview, proof, secondOpinion, chestertonsFence, focusMode, openInIde, toasts, dynamicIsland, omniBar, analytics, git, files, editor, messaging, tasks, bridges, diagnostics, terminal, browser, subagents, pullRequests, checkpoints, fileHistory, coordination, desk, recaps, github, dailySummary, whatsNew, featureGuide, handoff, bookmarks, schedules, chiefOfStaff, skillPicker, provenance, lineCost, comprehension, agentBlame, multiplayer, remoteAccess, piActivity, runDashboard, modViews, sessionInsights, didYouKnow, tabManager, sessionAlerts, tamagotchi, composerContext, promptLibrary, composerTools, better, goals, tips, themePicker, viewStudio, worktreeTasks, themesClassic, themesBrand, themesMaterial, themesTerminal] as const satisfies readonly PluginManifest[]
 
 type BundledManifest = (typeof PLUGIN_MANIFESTS)[number]
 export type PluginId = BundledManifest['id']
