@@ -5,6 +5,7 @@ import type { WebPluginWidget } from './pluginTypes'
 
 export const webPluginWidgets = createPluginWidgetRegistry<WebPluginWidget>('web', PLUGIN_MANIFESTS, {
   'dynamic-island': async () => (await import('../../plugins/dynamic-island/web')).widgets,
+  tamagotchi: async () => (await import('../../plugins/tamagotchi/web')).widgets,
   'plan-review': async () => (await import('../../plugins/plan-review/web/widget')).widgets,
   proof: async () => (await import('../../plugins/proof/web')).widgets,
   schedules: async () => (await import('../../plugins/schedules/web/widget')).widgets,

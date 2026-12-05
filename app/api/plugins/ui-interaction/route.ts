@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { isAgentProvider } from '@/lib/provider'
+import { pluginBehaviorHost } from '@/lib/plugins/serverBehaviors'
 import { publishPluginRuntimeEvent } from '@/lib/plugins/runtimeEvents'
 import { UI_INTERACTION_SUBJECT } from '@/lib/plugins/uiInteractions'
 
@@ -10,6 +11,7 @@ const ACTIONS = new Set(['expand', 'fold', 'toggle', 'view-switch'])
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as { reports?: unknown } | null
   if (!body || !Array.isArray(body.reports) || body.reports.length > 200) return NextResponse.json({ error: 'reports must be an array of at most 200' }, { status: 400 })
+  pluginBehaviorHost()
   let accepted = 0
   for (const entry of body.reports) {
     const r = entry as { target?: { provider?: unknown; providerInstanceId?: unknown; sessionId?: unknown }; action?: unknown; subject?: unknown; count?: unknown } | null

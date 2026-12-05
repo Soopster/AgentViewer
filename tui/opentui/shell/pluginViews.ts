@@ -22,6 +22,7 @@ export const tuiPluginViews = createPluginViewRegistry<TuiPluginView>('tui', {
   'workflow-packs': async () => (await import('../../../plugins/workflow-packs/tui')).module,
   'skills-manager': async () => (await import('../../../plugins/skills-manager/tui')).module,
   'adaptive-ui': async () => (await import('../../../plugins/adaptive-ui/tui')).module,
+  tamagotchi: async () => (await import('../../../plugins/tamagotchi/tui')).module,
   'plan-review': async () => (await import('../../../plugins/plan-review/tui')).module,
   proof: async () => (await import('../../../plugins/proof/tui')).module,
   'second-opinion': async () => (await import('../../../plugins/second-opinion/tui')).module,

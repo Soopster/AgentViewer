@@ -468,9 +468,9 @@ export function mapCopilotEventsToSessionMessages(sessionId: string, events: Ses
         })
         break
       }
-      case 'tool.execution_complete':
+      case 'tool.execution_complete': {
+        const exitCode = (event.data as { shellExecution?: { exitCode?: number | null } }).shellExecution?.exitCode
         if ((event.data as { isUserRequested?: boolean }).isUserRequested) {
-          const exitCode = (event.data as { shellExecution?: { exitCode?: number | null } }).shellExecution?.exitCode
           const status = event.data.success ? '' : exitCode != null && exitCode !== 0 ? `Exit code ${exitCode}` : 'Failed'
           messages.push({
             type: 'user',
@@ -501,11 +501,13 @@ export function mapCopilotEventsToSessionMessages(sessionId: string, events: Ses
               type: 'tool_result',
               tool_use_id: event.data.toolCallId,
               content: toolResultBlocks(event, assets),
+              ...(typeof exitCode === 'number' ? { shellExitCode: exitCode } : {}),
               is_error: event.data.success ? undefined : true,
             }],
           },
         })
         break
+      }
       case 'session.error':
         messages.push({
           type: 'assistant',

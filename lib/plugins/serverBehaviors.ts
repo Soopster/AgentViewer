@@ -39,6 +39,7 @@ const BUNDLED_BEHAVIORS: Record<string, () => Promise<PluginBehaviorModule>> = {
   'project-memory': async () => (await import('../../plugins/project-memory/server')).behavior,
   corrections: async () => (await import('../../plugins/corrections/server')).behavior,
   'adaptive-ui': async () => (await import('../../plugins/adaptive-ui/server')).behavior,
+  tamagotchi: async () => (await import('../../plugins/tamagotchi/server')).behavior,
   'plan-review': async () => (await import('../../plugins/plan-review/server')).behavior,
   pstack: async () => (await import('../../plugins/pstack/server')).behavior,
   'matt-skills': async () => (await import('../../plugins/matt-skills/server')).behavior,
@@ -111,13 +112,13 @@ function installSettledTurnObserver(): void {
     const key = targetKey(target)
     const existing = current.timers.get(key)
     if (existing) clearTimeout(existing)
-    const timer = setTimeout(() => { current.timers.delete(key); void runAfterTurn(target) }, SETTLE_DELAY_MS)
+    const timer = setTimeout(() => { current.timers.delete(key); void runAfterTurn(target, event.startedAt) }, SETTLE_DELAY_MS)
     if (typeof timer === 'object' && timer && 'unref' in timer) (timer as { unref: () => void }).unref()
     current.timers.set(key, timer)
   }))
 }
 
-async function runAfterTurn(target: PluginTurnTarget): Promise<void> {
+async function runAfterTurn(target: PluginTurnTarget, startedAt?: number): Promise<void> {
   applyPluginSettings(readPluginSettingsFile())
   const { getRunningSession } = await import('../sessionRuntime')
   // Another turn started in the settle window: it will settle again.
@@ -133,7 +134,7 @@ async function runAfterTurn(target: PluginTurnTarget): Promise<void> {
     const { listViewSessionMessages } = await import('../sessionReads')
     return listViewSessionMessages(target.sessionId, { limit: Math.max(1, Math.min(limit, 2_000)), offset: 0, tail: true }, target.provider)
   })
-  const followUp = await host().afterTurn({ target, readMessages, followUps })
+  const followUp = await host().afterTurn({ target, readMessages, followUps, startedAt })
   if (!followUp) return
   if (followUps >= PLUGIN_FOLLOW_UP_LIMIT) {
     console.warn(`[plugins] ${followUp.pluginId} asked for a follow-up after ${followUps} in a row; stopping until the user sends a turn`)

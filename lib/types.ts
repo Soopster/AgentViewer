@@ -45,6 +45,8 @@ export type ToolResultBlock = {
   tool_use_id: string
   content: string | ContentBlock[]
   is_error?: boolean
+  /** Exit status from the provider’s shell execution record, when available. */
+  shellExitCode?: number
   /** MCP result sidecars, preserved independently of model-facing text. */
   resourceLinks?: McpResourceLink[]
   structuredContent?: unknown

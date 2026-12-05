@@ -278,7 +278,10 @@ function mapItemToMessages(
         item.durationMs != null ? `duration_ms: ${item.durationMs}` : '',
       ].filter(Boolean).join('\n')
       const result = makeMessage(threadId, `${baseId}:result`, 'user', [
-        makeToolResult(toolUseId, resultText || 'No output recorded.', item.status === 'failed'),
+        {
+          ...makeToolResult(toolUseId, resultText || 'No output recorded.', item.status === 'failed'),
+          ...(item.exitCode != null && (item.status === 'completed' || (item.status === 'failed' && item.exitCode !== 0)) ? { shellExitCode: item.exitCode } : {}),
+        },
       ], turnId, timestamp)
       return includeToolResults ? [assistant, result] : [assistant]
     }

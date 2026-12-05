@@ -48,6 +48,7 @@ export const webPluginViews = createPluginViewRegistry<WebPluginView>('web', {
   'workflow-packs': async () => (await import('../../plugins/workflow-packs/web')).module,
   'skills-manager': async () => (await import('../../plugins/skills-manager/web')).module,
   'adaptive-ui': async () => (await import('../../plugins/adaptive-ui/web')).module,
+  tamagotchi: async () => (await import('../../plugins/tamagotchi/web')).module,
   'plan-review': async () => (await import('../../plugins/plan-review/web')).module,
   proof: async () => (await import('../../plugins/proof/web')).module,
   'second-opinion': async () => (await import('../../plugins/second-opinion/web')).module,

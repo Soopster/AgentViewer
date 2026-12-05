@@ -273,7 +273,7 @@ export function createPluginBehaviorHost(
           result = await abortable(signal, async () => {
             const module = await registry.get(manifest.id)
             signal.throwIfAborted()
-            return module.afterTurn!({ target, signal, readMessages: context.readMessages, followUps: context.followUps })
+            return module.afterTurn!({ target, signal, readMessages: context.readMessages, followUps: context.followUps, startedAt: context.startedAt })
           })
         } catch (error) {
           if (!(error instanceof Error && error.name === 'AbortError')) console.error(`Plugin ${manifest.id} afterTurn failed:`, error)

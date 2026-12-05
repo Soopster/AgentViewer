@@ -53,6 +53,7 @@ export type TurnSettledEvent = {
   sessionId: string
   provider: AgentProvider
   providerInstanceId?: string
+  startedAt?: number
 }
 
 type TurnSettledListener = (event: TurnSettledEvent) => void
@@ -226,6 +227,7 @@ export function clearRunningSession(sessionId: string, requestId?: string): bool
     notifyTurnSettled({
       sessionId,
       provider: running.provider,
+      startedAt: running.startedAt,
       ...(running.providerInstanceId ? { providerInstanceId: running.providerInstanceId } : {}),
     })
   }

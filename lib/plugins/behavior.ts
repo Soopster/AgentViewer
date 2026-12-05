@@ -33,6 +33,8 @@ export type PluginAfterTurnContext = {
   readonly readMessages: (limit?: number) => Promise<SessionMessage[]>
   /** How many plugin follow-ups have run since the user last sent a turn. */
   readonly followUps: number
+  /** When the settled runtime entry began, if recorded. */
+  readonly startedAt?: number
 }
 
 /**
