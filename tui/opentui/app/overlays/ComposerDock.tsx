@@ -9,6 +9,7 @@ import type { QuietWorkspaceState } from '../../workspaceContext'
 import React from 'react'
 import { type TextareaRenderable } from '@opentui/core'
 import { type Session } from '../../../../lib/types'
+import { ComposerStatusWidgetHost } from '../../shell/PluginWidgetHost'
 import { fitText } from '../../textLayout'
 import { TeammatesAttention } from '../../TeammatesAttention'
 import { type InlineTextSegment, renderInlineTextSegments, inlineSegmentPressProps, DraftLengthSpans } from '../inlineText'
@@ -26,6 +27,7 @@ type ComposerDockProps = {
   composerAreaOffset: number
   composerAreaWidth: number
   composerDockBackground: string
+  runWidgetCommand?: (id: string) => void
   fullscreenMode: boolean
   composerDockRouted: boolean
   /** The view leaves the dock's border untitled. */
@@ -88,7 +90,7 @@ export function ComposerDock(props: ComposerDockProps) {
     dockFooterStatsFor, composerDraftState, hoverComposerStatus, setComposerStatusHover,
     composerStatusHover, dockShowsStatusBar, selectedSession, composerDockFooterHintWidth,
     visibleComposerSending, footerSegments, composerDockSendingHintSegments,
-    composerDockFooterHint, onComposerTargetClick,
+    composerDockFooterHint, onComposerTargetClick, runWidgetCommand,
   } = props
   return (
     !composerWindowOpen && !composerHidden && !presentationHidesComposer && !embeddedComposer ? (
@@ -185,7 +187,7 @@ export function ComposerDock(props: ComposerDockProps) {
             flexDirection="row"
             alignItems="center"
           >
-            <box width={composerDockFooterStatsWidth} overflow="hidden" backgroundColor={fullscreenMode ? undefined : composerDockBackground} onMouseDown={event => { if (!voiceStatus && !composerSlashHint) clickComposerStatus(event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseMove={event => { if (!voiceStatus && !composerSlashHint) hoverComposerStatus('dock', event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseOut={() => setComposerStatusHover(null)}>
+            <box width={composerDockFooterStatsWidth} minWidth={0} flexShrink={1} overflow="hidden" backgroundColor={fullscreenMode ? undefined : composerDockBackground} onMouseDown={event => { if (!voiceStatus && !composerSlashHint) clickComposerStatus(event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseMove={event => { if (!voiceStatus && !composerSlashHint) hoverComposerStatus('dock', event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseOut={() => setComposerStatusHover(null)}>
               <text fg={composerSlashHint ? composerAccentColor : theme.dim} wrapMode="none" selectable={false}>
                 {voiceStatus ? fitText(voiceStatus, composerDockFooterStatsWidth) : composerSlashHint
                   ? fitText(composerSlashHint, composerDockFooterStatsWidth)
@@ -194,7 +196,7 @@ export function ComposerDock(props: ComposerDockProps) {
             </box>
             {dockShowsStatusBar ? <TeammatesAttention inline theme={theme} width={Math.floor(composerDockTextareaWidth / 3)} session={selectedSession} /> : null}
             <box flexGrow={1} />
-            {composerDockFooterHintWidth > 0 ? <box width={composerDockFooterHintWidth} minWidth={0} flexShrink={1} overflow="hidden" backgroundColor={fullscreenMode ? undefined : composerDockBackground}>
+            {composerDockFooterHintWidth > 0 ? <box width={composerDockFooterHintWidth} minWidth={0} flexShrink={0} overflow="hidden" backgroundColor={fullscreenMode ? undefined : composerDockBackground}>
               {!dockShowsStatusBar && !composerDockSendingHintSegments
                 ? <KeyHints hint={composerDockFooterHint} theme={theme} fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} keyFg={theme.text} width={composerDockFooterHintWidth} />
                 : <text fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none"
@@ -206,6 +208,7 @@ export function ComposerDock(props: ComposerDockProps) {
                     : fitHintText(composerDockFooterHint, composerDockFooterHintWidth)}
                 </text>}
             </box> : null}
+            <ComposerStatusWidgetHost theme={theme} width={composerDockTextareaWidth} hintWidth={composerDockFooterHintWidth} runCommand={runWidgetCommand} />
           </box>
         </SectionFrame>
       ) : null

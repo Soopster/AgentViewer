@@ -1,7 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
-import { stripAnsi } from '../../lib/ansiOutput'
+import { sessionDisplayTitle } from '../../lib/sessionDisplayTitle'
 import { modAppStore } from '../../lib/plugins/modApp'
 import type { CareAction, PetService, PetSnapshot } from '../../lib/tamagotchi/model'
 
@@ -89,14 +89,7 @@ function getSelected() {
   const { sessions, selectedKey } = modAppStore.getSnapshot()
   return sessions.find(session => session.key === selectedKey)
 }
-function selectedTitle() {
-  const title = getSelected()?.title
-  if (!title) return undefined
-  const visible = stripAnsi(title).split(/<agent_viewer_[\w-]+\b/i, 1)[0]
-  return visible.split(/\r\n?|[\n\u2028\u2029]/u)
-    .map(line => line.replace(/[\p{Cc}]/gu, ' ').trim())
-    .find(Boolean)
-}
+const selectedTitle = () => sessionDisplayTitle(getSelected()?.title)
 const selectedRunning = () => getSelected()?.activity === 'running'
 const noSession = () => undefined
 const notRunning = () => false

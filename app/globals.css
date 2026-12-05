@@ -2104,6 +2104,17 @@ body {
   min-height: 16px;
 }
 
+.av-web-composer-widget-slot {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.av-web-composer-widget-slot:empty {
+  display: none;
+}
+
 .av-web-composer-context-ring {
   position: relative;
   width: 32px;

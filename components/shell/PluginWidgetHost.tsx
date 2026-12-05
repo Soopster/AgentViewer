@@ -29,6 +29,7 @@ const SLOT_STYLE: Record<Exclude<PluginWidgetSlot, 'top-bar'>, React.CSSProperti
   viewport: { position: 'fixed', right: 16, top: 16, zIndex: 70, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, pointerEvents: 'none' },
   // Only when no header is showing: the maximized transcript, beside its restore button.
   'top-center': { position: 'fixed', left: '50%', top: 0, transform: 'translateX(-50%)', zIndex: 49, maxWidth: 'calc(100vw - 16px)', pointerEvents: 'none' },
+  'composer-status': { display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%' },
   corner: { position: 'fixed', right: 20, bottom: 20, zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, pointerEvents: 'none' },
 }
 
@@ -37,15 +38,19 @@ export function PluginWidgetHost({ slot }: { slot: Exclude<PluginWidgetSlot, 'to
   const repository = app.cwd ? { cwd: app.cwd, sessionId: null } : undefined
   const widgets = usePluginWidgets('web', webPluginWidgets, slot)
   // Mods' widgets are content from their server module; the shell draws them.
-  const local = useLocalPluginWidgets(true, slot)
+  const composerWidget = slot === 'composer-status'
+  const local = useLocalPluginWidgets(!composerWidget, composerWidget ? undefined : slot)
   const headerStatus = useHeaderSlot('status')
+  const composerStatus = useHeaderSlot('composer-status')
   if (widgets.length === 0 && local.length === 0) return null
-  // top-center widgets dock in the header. A mod's card is too tall for it and floats.
-  const dock = slot === 'top-center' && local.length === 0 ? headerStatus : null
+  // A mod's card is too tall for the header and floats.
+  const dock = composerWidget ? composerStatus ?? headerStatus
+    : slot === 'top-center' && local.length === 0 ? headerStatus : null
+  if (composerWidget && !dock) return null
   const content = (
-    <div data-plugin-widget-slot={slot} style={dock ? { display: 'flex', alignItems: 'center', gap: 6 } : SLOT_STYLE[slot]}>
+    <div data-plugin-widget-slot={slot} style={dock && !composerWidget ? { display: 'flex', alignItems: 'center', gap: 6 } : SLOT_STYLE[slot]}>
       {widgets.map(({ pluginId, id, view: Widget }) => (
-        <div key={`${pluginId}:${id}`} data-plugin-widget={`${pluginId}:${id}`} style={{ pointerEvents: 'auto' }}>
+        <div key={`${pluginId}:${id}`} data-plugin-widget={`${pluginId}:${id}`} style={{ pointerEvents: 'auto', ...(composerWidget ? { minWidth: 0, maxWidth: '100%' } : {}) }}>
           <WidgetBoundary id={`${pluginId}:${id}`}><Widget slot={slot} services={{ notifications: webNotifications.service, 'plan-review': webPlanReview, proof: webProof, schedules: webSchedules, 'focus-mode': webFocus, repository }} /></WidgetBoundary>
         </div>
       ))}

@@ -3,6 +3,7 @@ import type { TuiThemePalette } from '../../../theme'
 import type { QuietWorkspaceState } from '../../workspaceContext'
 import React from 'react'
 import { type TextareaRenderable } from '@opentui/core'
+import { ComposerStatusWidgetHost } from '../../shell/PluginWidgetHost'
 import { fitText } from '../../textLayout'
 import { type InlineTextSegment, renderInlineTextSegments, DraftLengthSpans } from '../inlineText'
 import { fitHintText } from '../contextMeter'
@@ -38,6 +39,7 @@ type ComposerWindowProps = {
   composerSlashHint: string
   composerDraftState: QuietWorkspaceState
   composerWindowDraftFor: (draftLength: number) => InlineTextSegment[]
+  runWidgetCommand?: (id: string) => void
   composerWindowFooterHintWidth: number
   composerWindowSendingHintSegments: InlineTextSegment[] | null
   composerWindowFooterHint: string
@@ -53,7 +55,7 @@ export function ComposerWindow(props: ComposerWindowProps) {
     renderComposerMentionPanel, composerHistoryOpen, composerStashOpen, renderComposerSlashPanel,
     renderComposerHistoryPanel, renderComposerStashPanel, renderComposerRewindPanel,
     renderComposerQueuePanel, composerWindowFooterHeight, composerWindowFooterStatsWidth,
-    composerSlashHint, composerDraftState, composerWindowDraftFor, composerWindowFooterHintWidth,
+    composerSlashHint, composerDraftState, composerWindowDraftFor, composerWindowFooterHintWidth, runWidgetCommand,
     composerWindowSendingHintSegments, composerWindowFooterHint,
   } = props
   return (
@@ -124,7 +126,7 @@ export function ComposerWindow(props: ComposerWindowProps) {
             flexDirection="row"
             alignItems="center"
           >
-            <box width={composerWindowFooterStatsWidth} overflow="hidden">
+            <box width={composerWindowFooterStatsWidth} minWidth={0} flexShrink={1} overflow="hidden">
               <text fg={composerSlashHint ? composerAccentColor : theme.dim} wrapMode="none">
                 {composerSlashHint
                   ? fitText(composerSlashHint, composerWindowFooterStatsWidth)
@@ -132,13 +134,14 @@ export function ComposerWindow(props: ComposerWindowProps) {
               </text>
             </box>
             <box flexGrow={1} />
-            <box width={composerWindowFooterHintWidth} overflow="hidden">
+            <box width={composerWindowFooterHintWidth} minWidth={0} flexShrink={0} overflow="hidden">
               <text fg={theme.dim} wrapMode="none">
                 {composerWindowSendingHintSegments
                   ? renderInlineTextSegments(composerWindowSendingHintSegments, composerWindowFooterHintWidth, theme.dim)
                   : fitHintText(composerWindowFooterHint, composerWindowFooterHintWidth)}
               </text>
             </box>
+            <ComposerStatusWidgetHost theme={theme} width={composerWindowContentWidth} hintWidth={composerWindowFooterHintWidth} runCommand={runWidgetCommand} />
           </box>
         </box>
       ) : null

@@ -82,6 +82,7 @@ export type UseSubmitComposerFromDockGroupContext = {
   hoverComposerStatus: (site: 'chat' | 'dock', event: { x: number; currentTarget: { x: number; } | null; }, segments: InlineTextSegment[], width: number) => void
   setComposerStatusHover: React.Dispatch<React.SetStateAction<{ site: 'chat' | 'dock'; index: number; } | null>>
   composerStatusHover: { site: 'chat' | 'dock'; index: number; } | null
+  runWidgetCommand?: (id: string) => void
   chatComposerHintWidth: number
   visibleComposerSending: boolean
   composerDockSendingHintSegments: InlineTextSegment[] | null
@@ -212,7 +213,7 @@ export function useSubmitComposerFromDockGroup(ctx: UseSubmitComposerFromDockGro
     composerDockTextareaHeight, chatComposerStatusWidth, chatComposerStatsWidth, composerSlashHint,
     clickComposerStatus, composerDockStatsFor, composerDraftState, hoverComposerStatus,
     setComposerStatusHover, composerAccentColor, composerStatusHover, chatComposerHintWidth,
-    visibleComposerSending, composerDockSendingHintSegments, chatComposerHintFitted,
+    visibleComposerSending, composerDockSendingHintSegments, chatComposerHintFitted, runWidgetCommand: ctx.runWidgetCommand,
   })
   // The reader's chrome above and below the transcript, as rows the window
   // holding the transcript gives up (counted from the conditions that draw it).

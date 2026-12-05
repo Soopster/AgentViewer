@@ -42,8 +42,29 @@ export function TopBarWidgetHost({ widgets, onRowsChange, ...props }: Omit<TuiPl
   </box>
 }
 
+/** Inline widgets share one existing composer row and yield most of it to status and hints. */
+export const ComposerStatusWidgetHost = memo(function ComposerStatusWidgetHost({ theme, width, hintWidth = 0, runCommand }: {
+  theme: TuiThemePalette
+  width: number
+  hintWidth?: number
+  runCommand?: (id: string) => void
+}) {
+  const widgets = usePluginWidgets('tui', tuiPluginWidgets, 'composer-status')
+  if (!widgets.length) return null
+  // Keep the complete shortcut run and a small stats area. The widget takes
+  // its space from the padded stats side, where the layout can shrink first.
+  const available = width - hintWidth - 8 - widgets.length
+  const widgetWidth = Math.min(32, Math.floor((width - 1) / (2 * widgets.length + 1)), Math.floor(available / widgets.length))
+  if (widgetWidth < 7) return null
+  return <box id="plugin-widget-slot:composer-status" flexShrink={0} flexDirection="row" height={1} marginLeft={1} gap={1}>
+    {widgets.map(({ pluginId, id, view: Widget }) => <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
+      <Widget theme={theme} width={widgetWidth} height={1} slot="composer-status" runCommand={runCommand} />
+    </WidgetBoundary>)}
+  </box>
+})
+
 export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, width, height, zIndex, runCommand, reserveRows = false, onRowsChange }: {
-  slot: PluginWidgetSlot
+  slot: Exclude<PluginWidgetSlot, 'composer-status'>
   theme: TuiThemePalette
   width: number
   height: number

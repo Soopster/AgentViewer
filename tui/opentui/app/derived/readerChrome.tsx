@@ -8,6 +8,7 @@ import { TextAttributes } from '@opentui/core'
 import { type TuiTranscriptView } from '../../../theme'
 import { writeTuiShowToolCalls } from '../../../../lib/tui/service'
 import { type ContextUsage, type Session } from '../../../../lib/types'
+import { ComposerStatusWidgetHost } from '../../shell/PluginWidgetHost'
 import { fitText } from '../../textLayout'
 import { type InlineTextSegment, renderInlineTextSegments } from '../inlineText'
 import { contextBarSegments } from '../contextMeter'
@@ -207,6 +208,7 @@ export type EmbeddedComposerChromeContext = {
   setComposerStatusHover: React.Dispatch<React.SetStateAction<{ site: 'chat' | 'dock'; index: number; } | null>>
   composerAccentColor: string
   composerStatusHover: { site: 'chat' | 'dock'; index: number; } | null
+  runWidgetCommand?: (id: string) => void
   chatComposerHintWidth: number
   visibleComposerSending: boolean
   composerDockSendingHintSegments: InlineTextSegment[] | null
@@ -221,7 +223,7 @@ export function runEmbeddedComposerChrome(ctx: EmbeddedComposerChromeContext) {
     composerDockTextareaHeight, chatComposerStatusWidth, chatComposerStatsWidth, composerSlashHint,
     clickComposerStatus, composerDockStatsFor, composerDraftState, hoverComposerStatus,
     setComposerStatusHover, composerAccentColor, composerStatusHover, chatComposerHintWidth,
-    visibleComposerSending, composerDockSendingHintSegments, chatComposerHintFitted, stripStatRow,
+    visibleComposerSending, composerDockSendingHintSegments, chatComposerHintFitted, stripStatRow, runWidgetCommand,
   } = ctx
 return !composerWindowOpen && !composerHidden && !presentationHidesComposer && embeddedComposer ? {
   rows: composerDockHeight,
@@ -284,7 +286,7 @@ return !composerWindowOpen && !composerHidden && !presentationHidesComposer && e
           flexDirection="row"
           alignItems="center"
         >
-          <box width={chatComposerStatsWidth} overflow="hidden" backgroundColor={theme.surface2} onMouseDown={event => { if (!composerSlashHint) clickComposerStatus(event, composerDockStatsFor(composerDraftState.read().length), chatComposerStatsWidth) }} onMouseMove={event => { if (!composerSlashHint) hoverComposerStatus('chat', event, composerDockStatsFor(composerDraftState.read().length), chatComposerStatsWidth) }} onMouseOut={() => setComposerStatusHover(null)}>
+          <box width={chatComposerStatsWidth} minWidth={0} flexShrink={1} overflow="hidden" backgroundColor={theme.surface2} onMouseDown={event => { if (!composerSlashHint) clickComposerStatus(event, composerDockStatsFor(composerDraftState.read().length), chatComposerStatsWidth) }} onMouseMove={event => { if (!composerSlashHint) hoverComposerStatus('chat', event, composerDockStatsFor(composerDraftState.read().length), chatComposerStatsWidth) }} onMouseOut={() => setComposerStatusHover(null)}>
             <text id="chat-composer-focus-state" fg={composerSlashHint ? composerAccentColor : theme.dim} wrapMode="none" selectable={false}>
               {composerSlashHint
                 ? fitText(composerSlashHint, chatComposerStatsWidth)
@@ -292,13 +294,14 @@ return !composerWindowOpen && !composerHidden && !presentationHidesComposer && e
             </text>
           </box>
           <box flexGrow={1} />
-          <box width={chatComposerHintWidth} overflow="hidden" backgroundColor={theme.surface2}>
+          <box width={chatComposerHintWidth} minWidth={0} flexShrink={0} overflow="hidden" backgroundColor={theme.surface2}>
             <text fg={chatComposerFocused && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none">
               {chatComposerFocused && composerDockSendingHintSegments
                 ? renderInlineTextSegments(composerDockSendingHintSegments, chatComposerHintWidth, theme.dim)
                 : chatComposerHintFitted}
             </text>
           </box>
+          <ComposerStatusWidgetHost theme={theme} width={Math.min(chatComposerStatusWidth, chromeWidth)} hintWidth={chatComposerHintWidth} runCommand={runWidgetCommand} />
         </box>
       </box>
   ),

@@ -28,10 +28,15 @@ function CompanionWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
   const running = useSelectedRunning()
   if (pet === undefined && !readError) return null
   const view = petPresentation(pet ?? null, running, now)
-  const widgetWidth = Math.min(width, 32)
-  return <box height={1} width={widgetWidth} alignSelf="flex-end" backgroundColor={theme.surface}>
-    <text fg={theme[view.accent]} wrapMode="none" onMouseDown={() => runCommand?.('tamagotchi')}>
-      {fitText(`${view.face} ${view.name} · ${readError ? 'Unavailable' : view.mood}`, widgetWidth)}
+  const label = readError ? 'Unavailable' : view.mood
+  const longLabel = `${view.face} ${view.name} · ${label}`
+  const shortLabel = `${view.face} ${view.name}`
+  const text = longLabel.length <= width ? longLabel : shortLabel
+  const widgetWidth = Math.min(width, text.length)
+  return <box height={1} width={widgetWidth} alignSelf="flex-end">
+    <text fg={theme[view.accent]} selectable={false} wrapMode="none"
+      onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); runCommand?.('tamagotchi') } }}>
+      {fitText(text, widgetWidth)}
     </text>
   </box>
 }

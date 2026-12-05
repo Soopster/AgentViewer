@@ -9,6 +9,7 @@ import React, { useState } from 'react'
 import assert from 'node:assert/strict'
 import { ComposerWaitingStatus } from './app/chrome'
 import { WindowVisibleContext } from './windowActivity'
+import { applyPluginSettings, DEFAULT_PLUGIN_SETTINGS, withPluginEnabled } from '../../lib/plugins/enablement'
 import { DARK_THEME } from '../theme'
 import { testRender, act } from './testRender'
 import { mkdtempSync } from 'fs'
@@ -17,6 +18,7 @@ import path from 'path'
 
 // Hermetic: state files resolve from process.cwd(). Import App AFTER chdir.
 process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-composer-status-smoke-')))
+process.env.AGENT_VIEWER_TAMAGOTCHI_DIR = path.join(process.cwd(), 'pet')
 const { default: OpenTuiApp } = await import('./App')
 
 const setup = await testRender(<OpenTuiApp />, { width: 180, height: 40, kittyKeyboard: true })
@@ -57,6 +59,23 @@ if (!textarea) throw new Error('Composer textarea is missing')
 if (dock.height !== textarea.height + 2) {
   throw new Error(`Dock is ${dock.height} rows for a ${textarea.height}-row draft; expected ${textarea.height + 2}`)
 }
+
+// With an enabled companion, its widget sits in the same status row and its
+// click is handled by the plugin command without requiring composer focus.
+await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'tamagotchi', true)) })
+await settle(350)
+const companion = setup.renderer.root.findDescendantById('plugin-widget-slot:composer-status')
+assert(companion && companion.y === status.y, 'the companion shares the composer bottom-border row')
+assert(companion.x + companion.width <= status.x + status.width)
+const baselineHints = drawn.slice(drawn.indexOf('⌃K commands'), status.x + status.width).trimEnd()
+assert(setup.captureCharFrame().split('\n')[status.y]?.includes(baselineHints), 'the widget preserves complete composer shortcuts')
+await act(async () => { await setup.mockMouse.click(companion.x + 4, companion.y) })
+await settle(250)
+assert(setup.captureCharFrame().includes('[Hatch]'), 'clicking the composer widget opens Tamagotchi')
+act(() => { setup.mockInput.pressEscape() })
+await settle(200)
+await act(async () => { applyPluginSettings(DEFAULT_PLUGIN_SETTINGS) })
+await settle(200)
 
 // Fullscreen has no border to hide a mismatch: every cell of the draft rows
 // must be one colour, and the status band must meet both screen edges. The
@@ -175,6 +194,22 @@ const focusedEnd = hintEndOf('newline')
 if (focusedEnd > statusRight) {
   throw new Error(`Focused hint runs past the border run's end ${statusRight} (ends ${focusedEnd})`)
 }
+
+await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'tamagotchi', true)) })
+await settle(350)
+const chatWidget = setup.renderer.root.findDescendantById('plugin-widget-slot:composer-status')
+assert(chatWidget && chatWidget.y === chatStatus.y, 'the embedded composer also reserves a widget slot')
+assert(setup.captureCharFrame().split('\n')[chatStatus.y]?.includes('newline'))
+act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
+await settle(350)
+assert(setup.renderer.root.findDescendantById('composer-backdrop:0'), 'the composer window opened')
+const floatingWidget = setup.renderer.root.findDescendantById('plugin-widget-slot:composer-status')
+assert(floatingWidget, 'the composer window reserves its own widget slot')
+await act(async () => { await setup.mockMouse.click(floatingWidget.x + 4, floatingWidget.y) })
+await settle(300)
+assert(setup.captureCharFrame().includes('[Hatch]'), 'the companion opens above the composer window')
+assert(!setup.renderer.root.findDescendantById('composer-backdrop:0'), 'the composer window dismisses before the companion opens')
+await act(async () => { applyPluginSettings(DEFAULT_PLUGIN_SETTINGS) })
 
 act(() => { setup.renderer.destroy() })
 

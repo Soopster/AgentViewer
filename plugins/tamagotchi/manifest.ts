@@ -9,7 +9,7 @@ export const manifest = {
   enabledByDefault: false,
   stateVersion: 1,
   behavior: { hooks: ['afterTurn', 'runtimeEvent'] },
-  widgets: [{ id: 'companion', slot: 'corner', order: 30 }],
+  widgets: [{ id: 'companion', slot: 'composer-status', order: 30 }],
   surfaces: [{ id: 'tamagotchi', title: '◇ Tamagotchi', pin: null, single: true, keys: 'window',
     placements: ['overlay', 'window'], windowLabel: 'Tamagotchi in a window', services: [] }],
   commands: [{ id: 'tamagotchi', label: 'Tamagotchi', category: 'View', opens: 'tamagotchi', scope: 'application',

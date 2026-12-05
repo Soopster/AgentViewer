@@ -28,10 +28,10 @@ function CompanionWidget() {
   if (pet === undefined && !readError) return null
   const view = petPresentation(pet ?? null, running, now)
   const mood = readError ? 'Unavailable' : view.mood
-  return <Button type="button" size="sm" variant="outline" className="shadow-sm"
+  return <Button type="button" size="sm" variant="outline" className="h-6 max-w-full gap-1.5 px-2 text-[10px] font-medium shadow-none"
     aria-label={`Open Tamagotchi · ${mood}`} title={view.speech || undefined} onClick={() => dispatchPluginCommand('tamagotchi')}>
-    <span aria-hidden="true" className="font-mono" style={{ color: `var(--${view.accent})` }}>{view.face}</span>
-    <span>{pet ? `${view.name} · ${mood}` : mood}</span>
+    <span aria-hidden="true" className="shrink-0 font-mono" style={{ color: `var(--${view.accent})` }}>{view.face}</span>
+    <span className="min-w-0 truncate">{pet ? `${view.name} · ${mood}` : mood}</span>
   </Button>
 }
 

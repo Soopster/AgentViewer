@@ -64,7 +64,7 @@ export type PluginSurfaceSpec = {
  * bottom-right (Web) corner, stacked with the others there. 'top-bar': a
  * reserved one-row strip above the TUI workspace, hidden in fullscreen.
  */
-export type PluginWidgetSlot = 'corner' | 'top-bar' | 'top-center' | 'viewport'
+export type PluginWidgetSlot = 'corner' | 'top-bar' | 'top-center' | 'viewport' | 'composer-status'
 
 export type PluginKeyChord = { readonly name: string; readonly ctrl?: boolean; readonly shift?: boolean; readonly meta?: boolean }
 

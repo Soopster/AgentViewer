@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { sessionDisplayTitle } from '../../../../lib/sessionDisplayTitle'
 import { hideSettledSessions, openTranscriptSessions, sessionHasTag, sessionInProjectScope } from '../../../../lib/sessionSidebarModel'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -119,11 +120,8 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
   )
 
   const readerTitle = useMemo(() => (
-    sessionDetail?.info?.customTitle
-    ?? sessionDetail?.info?.summary
-    ?? selectedSession?.customTitle
-    ?? selectedSession?.summary
-    ?? '(untitled session)'
+    sessionDisplayTitle(sessionDetail?.info?.customTitle, sessionDetail?.info?.summary,
+      selectedSession?.customTitle, selectedSession?.summary) ?? '(untitled session)'
   ), [selectedSession, sessionDetail?.info])
 
   // null (not 'unknown') so joinMeta drops it — a session whose model we can't

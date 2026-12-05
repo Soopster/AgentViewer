@@ -637,6 +637,7 @@ export default function Home() {
         {pluginManagerOpen ? <PluginManager open onClose={() => setPluginManagerOpen(false)}
           context={{ hasSession: Boolean(liveSession && !selectedProject && !dashboardSelected), hasRepository: Boolean(activeProjectDir), provider: selectedSession?.provider ?? (provider === 'all' ? undefined : provider) }} /> : null}
         <PluginWidgetHost slot="top-center" />
+        <PluginWidgetHost slot="composer-status" />
         <PluginWidgetHost slot="viewport" />
         {!isMessageViewMaximized ? <PluginWidgetHost slot="corner" /> : null}
       </div>

@@ -33,8 +33,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'tamagotchi', title: 'Tamagotchi: a companion for your coding sessions', added: '2026-12-05', area: 'Customize', plugin: 'tamagotchi', command: 'tamagotchi',
     summary: 'Hatch an animated companion that grows through conversations, transcript interactions, and observed checks. It reacts to failures and recoveries, and its profile shows the traits you have earned together.',
-    tui: ['Enable Tamagotchi in Plugins, then open it from the palette or click its corner widget. Press Enter to hatch.', 'a pats, f feeds, p plays, and m toggles speech. s opens the profile and i checks in on the latest observed check.', 'Use the window button to keep the companion open beside your work.'],
-    web: ['Enable Tamagotchi in Plugins, then open it from the palette or the corner widget.', 'Use Hatch, Pat, Feed, and Play. Profile shows earned traits, and Check in surfaces the latest observed check.'],
+    tui: ['Enable Tamagotchi in Plugins, then open it from the palette or click it in the composer footer. Press Enter to hatch.', 'a pats, f feeds, p plays, and m toggles speech. s opens the profile and i checks in on the latest observed check.', 'Use the window button to keep the companion open beside your work.'],
+    web: ['Enable Tamagotchi in Plugins, then open it from the palette or the companion in the composer footer.', 'Use Hatch, Pat, Feed, and Play. Profile shows earned traits, and Check in surfaces the latest observed check.'],
     notes: ['One companion is shared across sessions on the same Agent Viewer installation. It naps without losing progress.', 'Check reactions use supported results already recorded in your sessions. Check in uses that local history.'],
   },
   {

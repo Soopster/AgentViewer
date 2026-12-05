@@ -58,6 +58,7 @@ import { dispatchPluginCommand } from '@/lib/plugins/commandBus'
 import { useDisabledPlugins } from '@/lib/plugins/useDisabledPlugins'
 import type { WebPluginServices } from '../shell/pluginTypes'
 import { canOfferWebPluginCommand } from '../shell/commandAvailability'
+import { setComposerStatusSlot } from '../shell/headerSlot'
 import { ComposerAccessoryHost } from '../shell/ComposerAccessoryHost'
 import type { ComposerAccessoryBinding } from '../../lib/plugins/useComposerAccessories'
 import { ReasoningStatus } from './ThinkingSummary'
@@ -1321,6 +1322,7 @@ export function ComposerShell(props: ComposerShellProps) {
                   </span>
                 ) : null}
               </span>
+              {(!teammatesTab || composerTab === 'chat') && <div ref={setComposerStatusSlot} className="av-web-composer-widget-slot" />}
             </div>
             <ComposerAccessoryHost key={`footer:${composerDraftKey}`} placement="footer" visible={!teammatesTab || composerTab === 'chat'} turn={accessoryTurn} session={session} draft={inputText} disabled={sendBusy || !canSubmitMessage}
               controller={composerAccessories.controller} isCurrent={composerAccessories.isCurrent} services={accessoryServices} />

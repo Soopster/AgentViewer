@@ -12,11 +12,15 @@ import { EMPTY_MOD_APP, modAppStore } from '../../lib/plugins/modApp'
 import { PLUGIN_MANIFESTS } from '../../lib/plugins/catalog'
 import { petPresentation } from '../../lib/tamagotchi/model'
 import { petStore } from '../../lib/tamagotchi/store'
+import { formatSessionTitle } from '../format'
 import { DARK_THEME } from '../theme'
 import { act, testRender } from './testRender'
 import { PluginSurfaceHost } from './shell/PluginSurfaceHost'
-import { PluginWidgetHost } from './shell/PluginWidgetHost'
+import { ComposerStatusWidgetHost, PluginWidgetHost } from './shell/PluginWidgetHost'
 import type { TuiPluginKeyHandler } from './shell/pluginTypes'
+
+assert.equal(formatSessionTitle({ sessionId: 'test', summary: 'Hi<agent_viewer_project_memory>Hidden' }), 'Hi')
+assert.equal(formatSessionTitle({ sessionId: 'test', customTitle: 'A chosen title', summary: 'Hi<agent_viewer_project_memory>Hidden' }), 'A chosen title')
 
 const originalAttach = process.env.AGENT_VIEWER_ATTACH
 delete process.env.AGENT_VIEWER_ATTACH
@@ -34,7 +38,17 @@ function Fixture() {
   const [size, setSize] = useState({ width, height })
   resizeView = setSize
   return <>
-    <PluginWidgetHost slot="corner" theme={DARK_THEME} width={size.width} height={size.height} zIndex={48} runCommand={id => { if (id === 'tamagotchi') setOpen(true) }} />
+    <box position="absolute" top={0} left={0} width={size.width} height={4} flexDirection="column">
+    <box id="reader-fixture" width={size.width} height={3}>
+      <text>Previous prompt · Next prompt · Latest</text>
+    </box>
+    <box id="composer-fixture" flexDirection="row" width={size.width} height={1}>
+      <text>Ready</text>
+      <box flexGrow={1} />
+      <ComposerStatusWidgetHost theme={DARK_THEME} width={size.width} runCommand={id => { if (id === 'tamagotchi') setOpen(true) }} />
+    </box>
+    </box>
+    <PluginWidgetHost slot="corner" theme={DARK_THEME} width={size.width} height={size.height} zIndex={48} />
     {open && <PluginSurfaceHost surfaceId="tamagotchi" placement={placement}
       width={size.width} height={size.height} theme={DARK_THEME} focused onDetach={() => setPlacement("window")} onClose={() => setOpen(false)} onKeyHandlerReady={register} />}
   </>
@@ -69,6 +83,9 @@ try {
   await until('Ready to hatch')
   const lines = setup.captureCharFrame().split('\n')
   const y = lines.findIndex(line => line.includes('Tamagotchi'))
+  assert(lines[y].includes('Ready'))
+  assert(lines.some(line => line.includes('Previous prompt · Next prompt · Latest')))
+  assert.equal(lines.filter(line => line.includes('Tamagotchi')).length, 1)
   await act(async () => { await setup.mockMouse.click(lines[y].indexOf('Tamagotchi') + 1, y) })
   await until('[Hatch]')
   await key('return')
@@ -140,7 +157,7 @@ try {
   assert.equal(daemonReads, 1)
   assert.equal(daemonWrites, 1)
   assert.equal((await petStore().read())?.xp, 4)
-  console.log('Tamagotchi OpenTUI: PASS (widget click, care keys, pat, mute, cooldown, enablement and attached daemon care)')
+  console.log('Tamagotchi OpenTUI: PASS (composer widget placement, click, care keys, pat, mute, cooldown, enablement and attached daemon care)')
 } finally {
   await act(async () => { setup.renderer.destroy() })
   globalThis.fetch = fetchOriginal

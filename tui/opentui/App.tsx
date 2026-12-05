@@ -5422,6 +5422,10 @@ function OpenTuiWorkspace() {
     const command = getPluginCommand(id)
     if (command) runPluginCommand(command, session === undefined ? selectedSession : session)
   })
+  const runComposerWindowWidgetCommand = useStableEvent((id: string) => {
+    setComposerWindowOpen(false)
+    runPluginCommandId(id)
+  })
   // The linked pull request: auto-linked when this transcript shows it being
   // opened, and acted on from the window's bottom border, the menu or the palette.
   useSessionPrAutoLink(selectedSession, sessionDetail, setSessions)
@@ -7204,7 +7208,7 @@ function OpenTuiWorkspace() {
     composerHistoryScopeLabel, composerHistoryIndex, composerRewindItems, composerRewindVisibleCount, composerRewindIndex,
     composerStashOpen, composerStashVisibleCount, composerStash, composerStashIndex,
     activeQueuedComposerSends, composerQueueDurable, composerWindowOpen, composerHidden,
-    presentationHidesComposer, embeddedComposer, composerDockHeight, chatComposerFocused, stripStatRow,
+    presentationHidesComposer, embeddedComposer, composerDockHeight, chatComposerFocused, stripStatRow, runWidgetCommand: runPluginCommandId,
     setComposerActive, composerDockTextareaHeight, chatComposerStatusWidth, chatComposerStatsWidth,
     composerSlashHint, clickComposerStatus, composerDockStatsFor, composerDraftState,
     hoverComposerStatus, setComposerStatusHover, composerStatusHover, chatComposerHintWidth,
@@ -7774,6 +7778,7 @@ function OpenTuiWorkspace() {
 
       {composerTerminalTargets.length > 0 && !composerWindowOpen && !composerHidden && !presentationHidesComposer ? <TerminalTargetStrip targets={composerTerminalTargets} theme={theme} left={composerAreaOffset} width={composerAreaWidth} bottom={composerDockHeight + composerAccessoryRows} /> : null}
       <ComposerDock
+        runWidgetCommand={runPluginCommandId}
         composerWindowOpen={composerWindowOpen}
         composerHidden={composerHidden}
         presentationHidesComposer={presentationHidesComposer}
@@ -7983,6 +7988,7 @@ function OpenTuiWorkspace() {
       )) : null}
 
       <ComposerWindow
+        runWidgetCommand={runComposerWindowWidgetCommand}
         composerWindowOpen={composerWindowOpen}
         presentationHidesComposer={presentationHidesComposer}
         composerWindowTop={composerWindowTop}

@@ -1,3 +1,4 @@
+import { sessionDisplayTitle } from '../lib/sessionDisplayTitle'
 import { checkDigest } from './format/checkDigest'
 import { isScratchDir, SCRATCH_PROJECT_LABEL } from '../lib/scratchPaths'
 import { formatRegisteredToolExpanded, formatRegisteredToolPreview } from './format/registry'
@@ -1124,14 +1125,14 @@ export function formatTranscriptCards(messages: ThreadedMessage[], density: TuiD
 }
 
 export function formatSessionLabel(session: Session): string {
-  const title = session.customTitle ?? session.summary ?? '(untitled session)'
+  const title = sessionDisplayTitle(session.customTitle, session.summary) ?? '(untitled session)'
   const provider = session.provider ?? 'claude'
   const project = pathBasename(session.cwd) || 'no-project'
   return truncateLine(`${provider.padEnd(8)} ${title} · ${project}`, 110)
 }
 
 export function formatSessionTitle(session: Session): string {
-  return truncateLine(session.customTitle ?? session.summary ?? '(untitled session)', 72)
+  return truncateLine(sessionDisplayTitle(session.customTitle, session.summary) ?? '(untitled session)', 72)
 }
 
 export function formatSessionProject(session: Session): string {
