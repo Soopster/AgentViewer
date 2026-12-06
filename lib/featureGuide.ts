@@ -31,6 +31,32 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'compound-engineering', title: 'Compound Engineering, built in', added: '2026-12-06', area: 'Agents', plugin: 'compound-engineering', command: 'compound-open',
+    summary: "Every's brainstorm, plan, work, review and compound loop for every provider, with nothing to install. Plans and learnings stay in your repository.",
+    tui: ['/ce <idea> brainstorms it; /ce /plan, /ce /work, /ce /code-review and /ce /compound run the loop.', 'Palette → "Compound Engineering" for plans, ideas, learnings (/ filters), strategy and every skill; t plans a team run, e edits a document.', '/ce /run <idea> runs the gated pipeline; approve each gate with /ce /next.'],
+    web: ['The same /ce commands and composer strip; Compound Engineering under the composer\'s + button or in the command palette.'],
+    notes: ['Upstream\'s scripts are not shipped: peer-model passes, session-history mining and Compound Packs are skipped. A team run starts agents only after you launch it.'],
+  },
+  {
+    id: 'matt-skills', title: 'Updated Matt Pocock skills and code review', added: '2026-12-06', area: 'Agents', plugin: 'matt-skills', command: 'matt-skills-open',
+    summary: 'Use Matt Pocock skills for TDD, debugging, code review, grilling and domain modelling with any provider. The updated two-part review checks coding standards and spec coverage, including untracked files and other uncommitted changes.',
+    tui: ['/matt <task> lets the router pick a skill. /matt /<skill> <task> runs one directly.', 'Open “Matt Pocock skills” from the palette and press Enter on a skill to put its command in the composer.'],
+    web: ['Use the same /matt commands, or open “Matt Pocock skills” from the command palette.'],
+  },
+  {
+    id: 'pstack', title: 'Updated pstack skills and playbooks', added: '2026-12-06', area: 'Agents', plugin: 'pstack', command: 'pstack-open',
+    summary: 'Use pstack engineering skills with your choice of provider and model for each role. The refreshed bundle includes no-prose and updated poteto-mode guidance.',
+    tui: ['Type /pstack <task>, or /pstack /<skill> <task> to pick a skill directly.', 'Open “pstack” from the palette to set model roles or press i to install the Arena and Interrogate Coordinator playbooks.'],
+    web: ['Use the same /pstack commands, or open “pstack” from the command palette to configure roles and install playbooks.'],
+  },
+  {
+    id: 'did-you-know', title: 'Discover project facts from a session', added: '2026-12-05', area: 'Review', plugin: 'did-you-know', command: 'did-you-know',
+    summary: 'Did you know? finds project facts in the selected session and shows the transcript excerpts that support each one.',
+    tui: ['Open a session and choose “Did you know? Project facts” for a popover or “Did you know? Open in side panel” to dock it.', 'Press r to refresh or use a numbered source link to jump to its transcript message.'],
+    web: ['Open a session and choose “Did you know? Project facts” for a popover or “Did you know? Open in side panel” to dock it.', 'Use Refresh now to update the list and View source to jump to a message.'],
+    notes: ['Facts are generated with Claude Haiku from recent messages, even when the session uses another provider. Generating facts requires a Claude login.'],
+  },
+  {
     id: 'tamagotchi', title: 'Tamagotchi: a companion for your coding sessions', added: '2026-12-05', area: 'Customize', plugin: 'tamagotchi', command: 'tamagotchi',
     summary: 'Hatch an animated companion that grows through conversations, transcript interactions, and observed checks. It reacts to failures and recoveries, and its profile shows the traits you have earned together.',
     tui: ['Enable Tamagotchi in Plugins, then open it from the palette or click it in the composer footer. Press Enter to hatch.', 'a pats, f feeds, p plays, and m toggles speech. s opens the profile and i checks in on the latest observed check.', 'Use the window button to keep the companion open beside your work.'],
@@ -38,11 +64,17 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     notes: ['One companion is shared across sessions on the same Agent Viewer installation. It naps without losing progress.', 'Check reactions use supported results already recorded in your sessions. Check in uses that local history.'],
   },
   {
-    id: 'compound-engineering', title: 'Compound Engineering, built in', added: '2026-12-06', area: 'Agents', plugin: 'compound-engineering', command: 'compound-open',
-    summary: "Every's brainstorm, plan, work, review and compound loop for every provider, with nothing to install. Plans and learnings stay in your repository.",
-    tui: ['/ce <idea> brainstorms it; /ce /plan, /ce /work, /ce /code-review and /ce /compound run the loop.', 'Palette → "Compound Engineering" for plans, ideas, learnings (/ filters), strategy and every skill; t plans a team run, e edits a document.', '/ce /run <idea> runs the gated pipeline; approve each gate with /ce /next.'],
-    web: ['The same /ce commands and composer strip; Compound Engineering under the composer\'s + button or in the command palette.'],
-    notes: ['Upstream\'s scripts are not shipped: peer-model passes, session-history mining and Compound Packs are skipped. A team run starts agents only after you launch it.'],
+    id: 'compact-memory-transcript', title: 'Compact cards for project memory and corrections', added: '2026-12-04', area: 'Customize', command: 'plugins',
+    summary: 'Compact Memory Transcript shows recalled project memory and learned corrections as short, labelled cards in the conversation.',
+    tui: ['Search for “Compact Memory Transcript” in Plugins. With it enabled, open a transcript containing recalled memory or corrections to see the cards.'],
+    web: ['The same cards appear in the Web transcript. Find the switch in Plugins.'],
+    notes: ['Open Shared Project Memory or Correction Memory to browse the saved entries.'],
+  },
+  {
+    id: 'cli-transcript-views', title: 'Claude, Codex and Antigravity transcript presets', added: '2026-12-04', area: 'Customize', command: 'view-studio-edit',
+    summary: 'Claude shows slim prompts, compact tool counts and turn summaries. Codex shows shaded prompts, command previews and timed dividers. Antigravity adds tree-style tool previews and thought duration.',
+    tui: ['Press v to choose a preset. Press v then e to customise the active view in View Studio.'],
+    web: ['Open the transcript View menu, choose Views — customise, and select a preset. View Studio marks terminal-specific settings.'],
   },
   {
     id: 'spec-kit', title: 'Spec Kit, built in', added: '2026-12-04', area: 'Agents', plugin: 'spec-kit', command: 'spec-kit-open',
@@ -61,9 +93,29 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'activity-island-across-sessions', title: 'The activity island keeps track of every session you have going', added: '2026-12-03', area: 'Workspace', plugin: 'dynamic-island', command: 'activity-island',
     summary: 'A turn that ends in a session you are not looking at stays in the island as "to review" until you open it. Each row says which project and agent it is, how long it has run, and what a paused session is waiting on. The capsule shows the two most urgent counts, such as "1 needs input · 2 running".',
-    tui: ['Click the island, or Palette → "Toggle activity island".', '↑↓ picks a row and ⏎ opens that session, in whichever workspace you are in. m replies, v reviews its changes, d dismisses and D dismisses everything.'],
-    web: ['Click the capsule in the header, then use a row\'s buttons.'],
+    tui: ['Click the island, or Palette → "Toggle activity island".', '↑↓ picks a row and ⏎ opens that session, in whichever workspace you are in. m replies, v reviews its changes, d dismisses the selected item and D dismisses all visible items.'],
+    web: ['Click the capsule in the header, then use a row\'s buttons. Use Dismiss all to clear the visible items.'],
     notes: ['"Turn ended" does not claim the turn succeeded.', 'Background commands show only for sessions that are running or waiting.'],
+  },
+  {
+    id: 'view-studio-plugin-settings', title: 'Plugin settings and My Default in View Studio', added: '2026-12-03', area: 'Customize', command: 'view-studio-edit',
+    summary: 'View Studio opens settings for enabled plugins such as Omni Bar, Adaptive UI and Session Alerts. My Default is a terminal preset with a two-row composer status strip, an Explorer rail and split diffs.',
+    tui: ['Press v then e and open Plugins. In Omni Bar, choose the background fill, icon set separators and bottom border.', 'Press v and choose My Default to apply the preset.'],
+    web: ['Open View Studio from the transcript View menu, then choose Plugins. Omni Bar settings include its background fill.'],
+    notes: ['Omni Bar changes save as you make them. Closing plugin settings returns you to your transcript view draft.'],
+  },
+  {
+    id: 'plugin-manager-open', title: 'Open a feature from Plugins', added: '2026-12-03', area: 'Customize', command: 'plugins',
+    summary: 'Launch an enabled feature directly from the plugin manager whenever it has an open command available in your current session or repository.',
+    tui: ['Open Plugins from the palette, highlight a plugin and press Enter when Open is shown. Space toggles the selected plugin.'],
+    web: ['Open Plugins from the command palette and click Open on the feature’s row.'],
+  },
+  {
+    id: 'workflow-packs', title: 'Workflow Packs for repository playbooks', added: '2026-12-02', area: 'Automation', plugin: 'workflow-packs', command: 'workflow-packs',
+    summary: 'Add reusable Coordinator playbooks for deliberate development, systematic debugging, test-driven development and independent reviews. You can also import a workflow pack from JSON.',
+    tui: ['Open “Workflow Packs” from the palette, choose a pack, press p to preview and i to install.'],
+    web: ['Open “Workflow Packs” from the command palette, choose a pack, then select Preview installation and Install missing workflows.'],
+    notes: ['Installation keeps existing playbooks. Launch an installed playbook when you are ready to run it.'],
   },
   {
     id: 'omni-bar-every-command', title: 'Every command is in the Omni bar search, and long results scroll', added: '2026-12-01', area: 'Workspace', plugin: 'omni-bar', command: 'omni-bar-search',
@@ -413,18 +465,6 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'A bar above the workspace with the project, session, what needs you, a turn clock, and shortcuts to files, terminal, search and new sessions.',
     tui: ['Click an item to use it; right-click the bar (or palette → "Customize omni bar") to choose what it shows.', 'Customize also offers session Back/Forward arrows and an inline session search box (both off by default).'],
     web: ['Same bar at the top of the Web app.'],
-  },
-  {
-    id: 'matt-skills', title: 'Matt Pocock skills', added: '2026-11-28', area: 'Agents', plugin: 'matt-skills', command: 'matt-skills-open',
-    summary: "mattpocock/skills' 27 skills (TDD, diagnosing bugs, code review, grilling, domain modelling…) for every provider.",
-    tui: ['/matt <task> lets the router pick a skill; /matt /<skill> <task> runs one.', 'Palette → "Matt Pocock skills" lists them; Enter puts the command in the composer.'],
-    web: ['Same /matt command, or palette → "Matt Pocock skills".'],
-  },
-  {
-    id: 'pstack', title: 'pstack', added: '2026-11-28', area: 'Agents', plugin: 'pstack', command: 'pstack-open',
-    summary: "cursor/plugins' pstack skills with model roles you choose, plus arena and interrogate playbooks for the Coordinator.",
-    tui: ['/pstack <task> or /pstack /<skill> <task>.', 'Palette → "pstack" to set which provider and model fill each role.'],
-    web: ['/pstack <task>, or palette → "pstack".'],
   },
   {
     id: 'plugin-manager', title: 'Turn features on or off', added: '2026-11-16', area: 'Customize',
