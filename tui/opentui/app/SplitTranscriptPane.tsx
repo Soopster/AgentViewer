@@ -8,7 +8,7 @@ import { reportCardToolInteraction } from './reportCardInteraction'
 import { transcriptMeasure } from '../engineeringLayout'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { WindowButton } from '../WindowButton'
-import { PromptNavigation, promptNavigationPreview, promptNavigationRows, promptNavigationState } from './PromptNavigation'
+import { PromptNavigation, promptNavigationPreview, promptNavigationRows, promptNavigationState, FULLSCREEN_EXIT_WIDTH } from './PromptNavigation'
 import { latestTurnSubagents, mergeSubagentCards, type SubagentStripEntry } from './subagentCards'
 import { SubagentStrip } from './SubagentStrip'
 import { closeTurnOutline, openTurnOutline, turnOutlineRows } from './turnOutline'
@@ -1038,7 +1038,7 @@ export function SplitTranscriptPaneInner({
   const taskStrip = useMemo(() => (insightsOn ? latestTaskStrip(allPaneCards) : null), [insightsOn, allPaneCards])
   const [taskStripOpen, setTaskStripOpen] = useState(false)
   const stripRows = taskStripRows(taskStrip, taskStripOpen)
-  const navigationRows = viewSpec.promptNavigation && allPaneCards.length ? promptNavigationRows(innerWidth) : 0
+  const navigationRows = viewSpec.promptNavigation && allPaneCards.length ? promptNavigationRows(Math.max(20, innerWidth - (frameless ? FULLSCREEN_EXIT_WIDTH : 0))) : 0
   const subagents = useMemo(() => latestTurnSubagents(allPaneCards, running), [allPaneCards, running])
   const subagentRows = subagents.length ? 1 : 0
   const bodyRows = Math.max(calculateSplitPaneBodyRows(height + 2 - frameExtent, statusRowCount) - (header?.rows ?? 0) - (footer?.rows ?? 0) - stripRows - navigationRows - subagentRows, 1)
@@ -1231,7 +1231,7 @@ export function SplitTranscriptPaneInner({
         <WindowButton id={selected ? 'reader-window-close' : `split-pane-close:${paneIndex}`} label=" × " theme={theme} tone="danger" onPress={closeThisPane} />
       </box>
       {header ? <box flexDirection="column" flexShrink={0}>{header.render(width)}</box> : null}
-      {navigationRows ? <PromptNavigation cards={allPaneCards} currentKey={stickyKey ?? cursorKey} following={followTail} width={innerWidth} theme={theme} onOutline={openOutline}
+      {navigationRows ? <PromptNavigation cards={allPaneCards} currentKey={stickyKey ?? cursorKey} following={followTail} width={innerWidth} reserveRight={frameless ? FULLSCREEN_EXIT_WIDTH : 0} theme={theme} onOutline={openOutline}
         onJump={cardKey => { onActivate(paneIndex); navigationHandle.current?.jumpToKey(cardKey, false) }}
         onLatest={() => { onActivate(paneIndex); const last = allPaneCards.at(-1); if (last) navigationHandle.current?.jumpToKey(last.key, true) }} /> : null}
       {subagentRows ? <SubagentStrip entries={subagents} width={innerWidth} theme={theme} onOpen={openStripEntry} /> : null}

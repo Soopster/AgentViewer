@@ -26,6 +26,8 @@ assert.equal(promptNavigationPreview({ ...cards[0]!, lines: [{ text: 'Run cat fi
 
 assert.equal(promptNavigationPreview({ ...cards[0]!, lines: [{ text: '[local image] /tmp/clipboard.png', tone: 'default' }, { text: 'Make the inspector a window', tone: 'default' }] }), 'Make the inspector a window')
 assert.equal(promptNavigationPreview({ ...cards[0]!, lines: [{ text: '[local image] /tmp/clipboard.png', tone: 'default' }] }), 'Image attachment')
+assert.equal(promptNavigationPreview({ ...cards[0]!, lines: [{ text: 'Whats here?', tone: 'default' }, { text: 'Project memory recalled', tone: 'default' }, { text: '… 13 more', tone: 'dim' }] }), 'Whats here?', 'Attached context and the fold marker are not the request')
+assert.equal(promptNavigationPreview({ ...cards[0]!, lines: [{ text: 'Fix these:', tone: 'default' }, { text: 'the sidebar', tone: 'default' }, { text: '… 4 more', tone: 'dim' }] }), 'Fix these: the sidebar', 'A lead-in line keeps what it introduces')
 
 for (const width of [24, 48, 80, 120]) {
   let jumped: string | null = null

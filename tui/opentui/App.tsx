@@ -74,6 +74,7 @@ import { openExternalUrl } from './terminalBrowser'
 import { parseTuiLinkTarget } from '../../lib/tuiLinkTargets'
 import { SurfacePanel } from './SurfacePanel'
 import { WindowButton } from './WindowButton'
+import { FULLSCREEN_EXIT_LABEL } from './app/PromptNavigation'
 import { useTranscriptWindowPositions } from './transcriptWindowState'
 import { swapPaneSlots, placePaneSlot, adoptPrimaryWindow, arrangePaneTree, movePaneToEdge, replacePrimaryWindow, removePrimaryWindow, placeWindowSplit, validWindowSplitTree, reconcileWindowSplitTree, computeWindowSplitTree, splitTreeFromRects, splitWindowLeaf, splitPath, updateSplitRatio, evenWindowSplitTree, rotateWindowSplitTree, type WindowSplitTree, type WindowSplitNode } from './windowSplitTree'
 import { WINDOW_SURFACE_TITLES, surfaceKindOf, surfaceTitle, type WindowSurfaceKind } from './windowSurfaceNames'
@@ -7524,7 +7525,9 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       <FloatingWindowLayer origin={bodyOrigin} presentationActive={Boolean(windowPresentation)} maximized={windowZoom === FLOATING_PANE_INDEX} floatingItem={floatingItem} floatingWindow={floatingWindow} fullscreenMode={fullscreenMode} windowSurfacePeek={windowSurfacePeek} readerAreaWidth={readerAreaWidth} windowAreaHeight={windowAreaHeight} windowAreaRef={windowAreaRef} sidebarWidth={sidebarWidth} verticalTabsWidth={verticalTabsWidth} tabsEnabled={tabsEnabled} theme={theme} rectOf={rectOf} startFloatGesture={startFloatGesture} moveFloatGesture={moveFloatGesture} endFloatGesture={endFloatGesture} renderSplitPane={renderSplitPane} dockFloatingWindow={dockFloatingWindow} />
           {windowPresentation ? <box id="presentation-restore" position="absolute" top={(windowAreaRef.current?.y ?? bodyOrigin.y) - bodyOrigin.y} right={rightPanelsWidth} height={1} zIndex={60} backgroundColor={theme.surface2}
             onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); restoreWindowPresentation() } }}>
-            <text fg={theme.cyan} selectable={false} wrapMode="none">{fullscreenMode ? ' FULLSCREEN · Shift+Z restore ' : ' ZOOM · Ctrl+B m restore '}</text>
+            {fullscreenMode
+              ? <WindowButton id="presentation-restore-button" label={FULLSCREEN_EXIT_LABEL} theme={theme} foreground={theme.cyan} background={theme.surface2} onPress={restoreWindowPresentation} />
+              : <text fg={theme.cyan} selectable={false} wrapMode="none">{' ZOOM · Ctrl+B m restore '}</text>}
           </box> : null}
       <WorkspaceBody isolatedView={engineeringLayout.active}
         onSidebarFocus={() => { setComposerActive(false); setFocusedPane('sessions') }}

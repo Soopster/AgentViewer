@@ -130,7 +130,7 @@ await act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 100))
 })
 let fullscreenFrame = captureCharFrame()
-if (!fullscreenFrame.includes('FULLSCREEN · Shift+Z restore')) {
+if (!fullscreenFrame.includes('⇧Z exit fullscreen')) {
   throw new Error(`Shift+Z did not expose the fullscreen restore affordance:\n${fullscreenFrame}`)
 }
 if (fullscreenFrame.includes('j/k move') || fullscreenFrame.includes('SESSIONS') || fullscreenFrame.includes('● LIVE')) {
@@ -161,7 +161,7 @@ await act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 100))
 })
 fullscreenFrame = captureCharFrame()
-if (hasDock(fullscreenFrame) || !fullscreenFrame.includes('FULLSCREEN · Shift+Z restore')) {
+if (hasDock(fullscreenFrame) || !fullscreenFrame.includes('⇧Z exit fullscreen')) {
   throw new Error(`Shift+E did not minimize the composer independently in fullscreen:\n${fullscreenFrame}`)
 }
 act(() => {
@@ -173,7 +173,7 @@ await act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 100))
 })
 const restoredFullscreenFrame = captureCharFrame()
-if (restoredFullscreenFrame.includes('FULLSCREEN · Shift+Z restore') || !hasDock(restoredFullscreenFrame)) {
+if (restoredFullscreenFrame.includes('⇧Z exit fullscreen') || !hasDock(restoredFullscreenFrame)) {
   throw new Error(`Shift+Z did not restore normal chrome and composer state:\n${restoredFullscreenFrame}`)
 }
 
@@ -198,7 +198,7 @@ await act(async () => {
   await setup.flush()
 })
 const escapedComposerFrame = captureCharFrame()
-if (!escapedComposerFrame.includes('FULLSCREEN · Shift+Z restore')) {
+if (!escapedComposerFrame.includes('⇧Z exit fullscreen')) {
   throw new Error(`Esc unexpectedly restored normal chrome from fullscreen:\n${escapedComposerFrame}`)
 }
 act(() => {
@@ -214,7 +214,7 @@ await act(async () => {
   await setup.flush()
 })
 const shiftZRestoredFrame = captureCharFrame()
-if (shiftZRestoredFrame.includes('FULLSCREEN · Shift+Z restore') || !shiftZRestoredFrame.includes('SESSIONS')) {
+if (shiftZRestoredFrame.includes('⇧Z exit fullscreen') || !shiftZRestoredFrame.includes('SESSIONS')) {
   throw new Error(`Shift+Z did not restore normal chrome while the composer was active:\n${shiftZRestoredFrame}`)
 }
 act(() => {
