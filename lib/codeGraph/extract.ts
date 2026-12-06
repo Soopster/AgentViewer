@@ -290,9 +290,21 @@ function csNamespace(b: Builder, nodes: readonly TsNode[], scope: Scope, ns: str
 
 // ───────────────────────────── entry ─────────────────────────────
 
-export async function extractFile(relativePath: string, language: CodeGraphLanguage, source: string): Promise<ExtractedFile> {
+/**
+ * The vendored TypeScript grammar cannot parse two things this repository writes: `import('x').Type` as a type, and a
+ * NUL character inside a template literal. Both are replaced by same-length text that parses, so every offset and line
+ * the walkers report stays true and the file is not reported as broken for a construct that is merely newer than the grammar.
+ */
+const IMPORT_TYPE = /(?<=[:<|&,(]\s*|\b(?:readonly|keyof|typeof|extends|as)\s+)import\((['"])[^'"\n]*\1\)(?=\.[\w$]+(?!\s*\())/g
+export function sanitizeForGrammar(language: CodeGraphLanguage, source: string): string {
+  if (language !== 'typescript' && language !== 'tsx') return source
+  return source.replace(/\u0000/g, ' ').replace(IMPORT_TYPE, match => '_'.repeat(match.length))
+}
+
+export async function extractFile(relativePath: string, language: CodeGraphLanguage, rawSource: string): Promise<ExtractedFile> {
+  const source = sanitizeForGrammar(language, rawSource)
   return withParsedTree(language, source, root => {
-    const b = new Builder(relativePath, source)
+    const b = new Builder(relativePath, rawSource)
     const file = b.node(root, { kind: 'file', name: relativePath.split('/').pop() ?? relativePath, qname: relativePath, container: '', ns: '' })
     file.id = b.fileId
     file.signature = relativePath

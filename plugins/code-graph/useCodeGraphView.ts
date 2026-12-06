@@ -4,6 +4,7 @@ import type { CodeGraphStatus } from '../../lib/codeGraph/types'
 import type { CodeGraphHotSpot, CodeGraphService, CodeGraphSymbolRow } from '../../lib/plugins/codeGraph'
 
 export type GraphReportTool = 'node' | 'callers' | 'callees' | 'impact'
+type Channel = 'sync' | 'read'
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export function useCodeGraphView(service: CodeGraphService, cwd: string) {
@@ -11,27 +12,32 @@ export function useCodeGraphView(service: CodeGraphService, cwd: string) {
   const [hotSpots, setHotSpots] = useState<CodeGraphHotSpot[] | null>(null)
   const [results, setResults] = useState<CodeGraphSymbolRow[]>([])
   const [report, setReport] = useState<{ symbol: string; tool: GraphReportTool; text: string } | null>(null)
-  const [busy, setBusy] = useState<string | null>('Reading the index…')
+  const [labels, setLabels] = useState<Record<Channel, string | null>>({ sync: null, read: 'Reading the index…' })
   const [error, setError] = useState<string | null>(null)
-  const alive = useRef(true), generation = useRef(0)
+  const alive = useRef(true), generations = useRef<Record<Channel, number>>({ sync: 0, read: 0 })
+  // A sync is shown while it runs, otherwise whatever is being read.
+  const busy = labels.sync ?? labels.read
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
-  const run = useCallback(async <T,>(label: string, work: () => Promise<T>, done: (value: T) => void) => {
-    const mine = ++generation.current
-    setBusy(label); setError(null)
-    try { const value = await work(); if (alive.current && mine === generation.current) done(value) }
-    catch (cause) { if (alive.current && mine === generation.current) setError(message(cause)) }
-    finally { if (alive.current && mine === generation.current) setBusy(null) }
+  // Reads supersede reads and syncs supersede syncs, never each other: a search typed while a sync runs must not
+  // drop the refresh the sync ends with.
+  const run = useCallback(async <T,>(channel: Channel, label: string, work: () => Promise<T>, done: (value: T) => void) => {
+    const mine = ++generations.current[channel]
+    const current = () => alive.current && mine === generations.current[channel]
+    setLabels(previous => ({ ...previous, [channel]: label })); setError(null)
+    try { const value = await work(); if (current()) done(value) }
+    catch (cause) { if (current()) setError(message(cause)) }
+    finally { if (current()) setLabels(previous => ({ ...previous, [channel]: null })) }
   }, [])
 
-  const refresh = useCallback(() => run('Reading the index…', async () => ({ status: await service.status(cwd), hot: await service.hotSpots(cwd).catch(() => []) }), value => { setStatus(value.status); setHotSpots(value.hot) }), [run, service, cwd])
+  const refresh = useCallback(() => run('read', 'Reading the index…', async () => ({ status: await service.status(cwd), hot: await service.hotSpots(cwd).catch(() => []) }), value => { setStatus(value.status); setHotSpots(value.hot) }), [run, service, cwd])
   useEffect(() => { void refresh() }, [refresh])
 
   return {
     status, hotSpots, results, report, busy, error, refresh,
-    sync: (force = false) => run(force ? 'Rebuilding the index…' : 'Syncing…', () => service.sync(cwd, force), () => { void refresh() }),
-    search: (query: string) => query.trim() ? run('Searching…', () => service.search(cwd, query.trim()), setResults) : (setResults([]), Promise.resolve()),
-    open: (symbol: string, tool: GraphReportTool) => run('Reading…', () => service.report(cwd, tool, symbol), text => setReport({ symbol, tool, text })),
+    sync: (force = false) => run('sync', force ? 'Rebuilding the index…' : 'Syncing…', () => service.sync(cwd, force), () => { void refresh() }),
+    search: (query: string) => query.trim() ? run('read', 'Searching…', () => service.search(cwd, query.trim()), setResults) : (setResults([]), Promise.resolve()),
+    open: (symbol: string, tool: GraphReportTool) => run('read', 'Reading…', () => service.report(cwd, tool, symbol), text => setReport({ symbol, tool, text })),
     closeReport: () => setReport(null),
   }
 }

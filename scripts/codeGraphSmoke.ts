@@ -206,6 +206,17 @@ assert.equal(removal.removed, 1)
 assert.equal(index.resolveSymbol(store, 'Zoo.Models.Dog').length, 0)
 assert.equal(index.callersOf(store, 'Zoo.Util.Helper.Log').rows.some(row => row.node.qname === 'Zoo.Models.Dog.Speak'), false)
 
+// Constructs the vendored grammar cannot parse are rewritten to same-length text first, so a valid file is not reported broken.
+write('src/newer.ts', "export type Held = { readonly list: readonly import('./util').Thing[] }\nexport const key = (a: string) => `${a}\u0000${a}`\nexport function useIt(x: unknown) { return x as import('./util').Thing[] }\n")
+write('src/dyn.ts', "export async function load() { const m = await import('./util').then(mod => mod.helper); return m(1) }\nexport class Buf { trim() {} }\nexport function clean(s: any) { return s.trim() }\n")
+git('add', '-A')
+await index.syncCodeGraph(repo)
+const newer = (await index.codeGraphStatus(repo)).unindexed.map(entry => entry.path)
+assert.ok(!newer.includes('src/newer.ts'), 'import() types and NUL in a template no longer read as syntax errors')
+assert.ok(index.resolveSymbol(store, 'Held')[0].signature.includes("import('./util')"), 'a signature shows the code as written, not the rewritten text')
+assert.ok(index.resolveSymbol(store, 'useIt').length === 1 && index.resolveSymbol(store, 'Held').length === 1, 'symbols after such constructs are indexed')
+assert.equal(index.callersOf(store, 'Buf.trim').rows.length, 0, 'x.trim() on an unknown receiver is not a call of the repository\'s trim')
+
 // Unknown is not clean: a broken file and an oversized one are listed, and explore says callers may be missing.
 write('src/broken.ts', 'export function broken( { \n')
 write('src/huge.ts', `// ${'x'.repeat(1_100_000)}\n`)
@@ -222,7 +233,8 @@ assert.ok(text.includes('Service'), text)
 assert.ok(text.length < 1_000 + 900, `explore returned ${text.length} characters`)
 assert.ok(/could not be indexed/.test(text), 'explore reports files it could not read')
 assert.ok(/omitted/.test(text), 'explore reports symbols dropped by the budget')
-assert.equal((await exploreCodeGraph(repo, 'zzzNoSuchThing', { sync: 'never' })).startsWith('No symbol matches'), true)
+const none = await exploreCodeGraph(repo, 'zzzQqqq', { sync: 'never' })
+assert.equal(none.startsWith('No symbol matches'), true, none.slice(0, 300))
 
 await index.closeCodeGraphs()
 rmSync(scratch, { recursive: true, force: true })

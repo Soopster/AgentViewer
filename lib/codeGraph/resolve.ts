@@ -16,6 +16,10 @@ const TYPE_KINDS = new Set<NodeKind>(['class', 'struct', 'record', 'interface', 
 const CALLABLE: ReadonlySet<NodeKind> = new Set(['function', 'method', 'constructor', 'class', 'struct', 'record'])
 const CONSTRUCTIBLE: ReadonlySet<NodeKind> = new Set(['class', 'struct', 'record'])
 const BASEABLE: ReadonlySet<NodeKind> = new Set(['class', 'struct', 'record', 'interface'])
+/** Member names every runtime object has: `x.trim()` on an unknown receiver is not evidence of one repository's `trim`. */
+const UBIQUITOUS_MEMBERS = new Set(['trim', 'map', 'filter', 'forEach', 'push', 'pop', 'slice', 'splice', 'join', 'split', 'get', 'set', 'has', 'add', 'delete', 'clear', 'keys', 'values', 'entries', 'then', 'catch', 'finally', 'toString', 'includes', 'indexOf', 'find', 'some', 'every', 'reduce', 'replace', 'test', 'exec', 'match', 'now', 'parse', 'stringify', 'number', 'string', 'boolean', 'from', 'of', 'call', 'apply', 'bind', 'assign', 'close', 'on', 'off', 'emit', 'send', 'write', 'read', 'end', 'log', 'error', 'warn', 'length', 'next', 'start', 'stop', 'run', 'open', 'init'])
+/** Receivers that are the language's own objects: `Date.now()` is never the repository's `now`. */
+const GLOBAL_RECEIVERS = new Set(['Date', 'Math', 'JSON', 'Object', 'Array', 'Promise', 'Number', 'String', 'Boolean', 'Map', 'Set', 'WeakMap', 'Symbol', 'Reflect', 'console', 'process', 'Buffer', 'window', 'document'])
 /** Name-only matches beyond this many are noise, not a lead. */
 export const HEURISTIC_MATCH_LIMIT = 8
 
@@ -119,7 +123,8 @@ function resolveTargets(ref: GraphRef, from: GraphNode, world: ResolveWorld): Re
     }
   }
 
-  // 4. Name only.
+  // 4. Name only. A member call on an unknown receiver is evidence only when the name is distinctive.
+  if (ref.kind === 'call' && ref.qualifier && ref.qualifier !== 'this' && ref.qualifier !== 'base' && (GLOBAL_RECEIVERS.has(ref.qualifier) || UBIQUITOUS_MEMBERS.has(ref.name))) return { targets: [], heuristic: true }
   if (named.length > HEURISTIC_MATCH_LIMIT) return { targets: [], heuristic: true }
   const members = ref.kind === 'call' && ref.qualifier && ref.qualifier !== 'this' && ref.qualifier !== 'base'
     ? named.filter(node => node.container !== '' || node.kind === 'class')
