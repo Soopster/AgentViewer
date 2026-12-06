@@ -11,6 +11,9 @@ const USAGE = `Usage: agent-viewer graph <verb> [options]
   search <query> [--kind k] symbols by name
   node <symbol|file>        one symbol's source and members, or a file's outline
   callers <symbol> | callees <symbol> | impact <symbol> [--depth n]
+  path <from> <to>         the shortest chain of links between two symbols
+  changes [base]           what the current git diff touches and reaches, and which tests reach it
+  subsystems               the codebase's natural parts, found from who calls whom
 
 Symbols: Ns.Type.Member, Class.method, a plain name, or src/a.ts#name to pick one of several.
 Options: --cwd dir  --json
@@ -39,6 +42,9 @@ async function main() {
     }
     case 'status': console.log(flags.json ? JSON.stringify(await codeGraphStatus(cwd, { sync: 'if-stale' })) : await statusReport(cwd)); return 0
     case 'explore': if (!text) break; console.log(await exploreCodeGraph(cwd, text)); return 0
+    case 'path': { const [from, to] = rest; if (!from || !to) break; console.log(await runCodeGraphTool('path', { from, to }, cwd)); return 0 }
+    case 'changes': console.log(await runCodeGraphTool('changes', { base: rest[0] }, cwd)); return 0
+    case 'subsystems': console.log(await runCodeGraphTool('subsystems', {}, cwd)); return 0
     case 'search': case 'node': case 'callers': case 'callees': case 'impact': {
       if (!text) break
       const args: Record<string, unknown> = verb === 'search' ? { query: text, kind: flags.kind } : { symbol: text }

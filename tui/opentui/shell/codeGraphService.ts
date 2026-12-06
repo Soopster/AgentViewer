@@ -18,7 +18,8 @@ export const tuiCodeGraph: CodeGraphService = {
   sync: async (cwd, force, signal) => isRemoteAttached()
     ? (await remoteJson<{ result: Awaited<ReturnType<CodeGraphService['sync']>> }>('/api/code-graph', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cwd, action: 'sync', force }), signal })).result
     : syncCodeGraphInWorker(cwd, force === true, signal),
-  search: async (cwd, query, signal) => isRemoteAttached() ? get({ cwd, view: 'search', query }, signal) : (await native()).search(cwd, query, signal),
+  overview: async (cwd, signal) => isRemoteAttached() ? get({ cwd, view: 'overview' }, signal) : (await native()).overview(cwd, signal),
+  search: async (cwd, query, signal, kind) => isRemoteAttached() ? get({ cwd, view: 'search', query, ...(kind ? { kind } : {}) }, signal) : (await native()).search(cwd, query, signal, kind),
   report: async (cwd, tool, symbol, signal) => isRemoteAttached() ? get({ cwd, view: 'report', tool, symbol }, signal) : (await native()).report(cwd, tool, symbol, signal),
-  hotSpots: async (cwd, signal) => isRemoteAttached() ? get({ cwd, view: 'hotspots' }, signal) : (await native()).hotSpots(cwd, signal),
+  hotSpots: async (cwd, signal, options) => isRemoteAttached() ? get({ cwd, view: 'hotspots', ...(options?.includeTests ? { tests: '1' } : {}) }, signal) : (await native()).hotSpots(cwd, signal, options),
 }

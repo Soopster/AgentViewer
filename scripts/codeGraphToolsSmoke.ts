@@ -48,6 +48,13 @@ assert.match(await call('callers', { symbol: 'Nope.thing' }), /No symbol "Nope\.
 assert.match(await call('callees', { symbol: 'Order.place' }), /validate/)
 assert.match(await call('impact', { symbol: 'Order' }), /Cart\.place/)
 assert.match(await call('node', { symbol: 'a.ts' }), /3 symbols/)
+// A symbol reads as a header, location and usage line before its source; impact separates product code from tests.
+assert.match(await call('node', { symbol: 'Order' }), /^Order \[\w+\]\n\S+:\d+/m)
+assert.match(await call('impact', { symbol: 'Order' }), /Product code: \d+ symbols in \d+ files/)
+assert.match(await call('path', { from: 'Cart.place', to: 'Order' }), /hops · weakest link/)
+assert.match(await call('path', { from: 'Order', to: 'Order' }), /0 hops/)
+assert.match(await call('subsystems', {}), /subsystems|No subsystems/)
+assert.match(await call('changes', { base: '--evil' }), /not a usable git ref/)
 assert.match(await call('node', { symbol: 'Shop.Invoice' }), /class Invoice/)
 assert.match(await call('search', { query: 'invoice' }), /Shop\.Invoice \[class\]/)
 assert.match(await call('status', {}), /3 files \(.*typescript 2.*csharp 1/)

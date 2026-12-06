@@ -20,8 +20,9 @@ export async function GET(request: Request) {
     const cwd = params.get('cwd'); check(cwd)
     const view = params.get('view') ?? 'status'
     if (view === 'status') return NextResponse.json({ result: await nativeCodeGraph.status(cwd, request.signal) })
-    if (view === 'hotspots') return NextResponse.json({ result: await nativeCodeGraph.hotSpots(cwd, request.signal) })
-    if (view === 'search') return NextResponse.json({ result: await nativeCodeGraph.search(cwd, (params.get('query') ?? '').slice(0, 300), request.signal) })
+    if (view === 'overview') return NextResponse.json({ result: await nativeCodeGraph.overview(cwd, request.signal) })
+    if (view === 'hotspots') return NextResponse.json({ result: await nativeCodeGraph.hotSpots(cwd, request.signal, { includeTests: params.get('tests') === '1' }) })
+    if (view === 'search') return NextResponse.json({ result: await nativeCodeGraph.search(cwd, (params.get('query') ?? '').slice(0, 300), request.signal, (params.get('kind') ?? '').slice(0, 30) || undefined) })
     if (view === 'report') {
       const tool = REPORTS.find(name => name === params.get('tool')); if (!tool) throw new Error('Unknown report')
       return NextResponse.json({ result: await nativeCodeGraph.report(cwd, tool, (params.get('symbol') ?? '').slice(0, 300), request.signal) })

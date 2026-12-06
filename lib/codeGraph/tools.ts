@@ -2,6 +2,8 @@
 // and an unbounded one is a context-window bug that only shows up on a large repository.
 import { exploreCodeGraph } from './explore'
 import { calleesOf, callersOf, codeGraphStatus, impactOf, readExcerpt, readyCodeGraph, resolveSymbol, searchSymbols, unreadableFiles, type CallRow } from './index'
+import { isTestPath } from './paths'
+import { changesReport, pathReport, subsystemsReport } from './subsystems'
 import type { GraphNode } from './types'
 
 export const TOOL_RESULT_MAX_CHARS = 14_000
@@ -53,12 +55,17 @@ export async function nodeReport(cwd: string, symbol: string): Promise<string> {
   const sections: string[] = []
   for (const node of nodes.slice(0, 4)) {
     const members = store.membersOf(node.qname).filter(member => member.path === node.path)
+    const excerpt = await readExcerpt(root, node, 60)
+    const callers = callersOf(store, node.qname, 0), callees = calleesOf(store, node.qname, 0)
+    const callerFiles = store.filesUsing(node.id)
     sections.push([
-      `## ${describe(node)}`,
-      node.signature,
-      await readExcerpt(root, node, 60),
-      members.length ? `members: ${members.slice(0, 25).map(member => member.name).join(', ')}${members.length > 25 ? ', …' : ''}` : '',
-    ].filter(Boolean).join('\n'))
+      `${node.qname} [${node.kind}]`,
+      `${where(node)}${node.exported ? ' · exported' : ''}${isTestPath(node.path) ? ' · test code' : ''}`,
+      `used by ${callers.total}${callerFiles ? ` (${callerFiles} files)` : ''} · calls ${callees.total}  —  c callers · l callees · i what a change reaches`,
+      excerpt ? '' : node.signature,
+      excerpt,
+      members.length ? `\nmembers: ${members.slice(0, 25).map(member => member.name).join(', ')}${members.length > 25 ? ', …' : ''}` : '',
+    ].filter(part => part !== undefined && !(part === '' && false)).join('\n').replace(/\n{3,}/g, '\n\n'))
   }
   if (nodes.length > 4) sections.push(`(${nodes.length - 4} more declarations of ${nodes[0].qname}, e.g. other parts of a partial type)`)
   return bound(sections.join('\n\n'))
@@ -88,14 +95,23 @@ export async function impactReport(cwd: string, symbol: string, depth?: number):
   const result = impactOf(store, symbol, { depth, limit: 200 })
   const name = resolveSymbol(store, symbol)[0].qname
   if (!result.affected.length) return `Nothing found depends on ${name}. ${unknownNote(result.unknownFiles)}`.trim()
-  const byDepth = new Map<number, typeof result.affected>()
-  for (const entry of result.affected) byDepth.set(entry.depth, [...(byDepth.get(entry.depth) ?? []), entry])
-  const out = [`Changing ${name} can reach ${result.affected.length}${result.truncated ? '+' : ''} symbols (${result.heuristicHops} of them only through name-only links):`]
-  for (const [hop, entries] of byDepth) {
-    out.push(`\nhop ${hop} (${entries.length})`)
-    for (const entry of entries.slice(0, LIST_LIMIT)) out.push(`${mark(entry.heuristic)} ${describe(entry.node)}`)
-    if (entries.length > LIST_LIMIT) out.push(`… and ${entries.length - LIST_LIMIT} more`)
+  const production = result.affected.filter(entry => !isTestPath(entry.node.path)), tests = result.affected.filter(entry => isTestPath(entry.node.path))
+  const byFile = (entries: typeof production) => {
+    const files = new Map<string, typeof production>()
+    for (const entry of entries) files.set(entry.node.path, [...(files.get(entry.node.path) ?? []), entry])
+    return [...files.entries()].sort((a, b) => Math.min(...a[1].map(e => e.depth)) - Math.min(...b[1].map(e => e.depth)) || b[1].length - a[1].length)
   }
+  const out = [`Changing ${name} can reach ${result.affected.length}${result.truncated ? '+' : ''} symbols (${result.heuristicHops} only through name-only links)`]
+  const prodFiles = byFile(production)
+  out.push(`\nProduct code: ${production.length} symbols in ${prodFiles.length} files${production.length ? ' (nearest first; hop 1 = direct callers)' : ''}`)
+  for (const [path, entries] of prodFiles.slice(0, 25)) {
+    const hop = Math.min(...entries.map(entry => entry.depth))
+    const names = entries.slice(0, 4).map(entry => `${mark(entry.heuristic).trim()}${entry.node.qname}`).join(', ')
+    out.push(`  hop ${hop}  ${path}  ×${entries.length}  ${names}${entries.length > 4 ? `, +${entries.length - 4}` : ''}`)
+  }
+  if (prodFiles.length > 25) out.push(`  … ${prodFiles.length - 25} more files`)
+  const testFiles = byFile(tests)
+  if (tests.length) out.push(`\nTests: ${tests.length} symbols in ${testFiles.length} files${testFiles.length ? ` — e.g. ${testFiles.slice(0, 3).map(([path]) => path.split('/').pop()).join(', ')}` : ''}`)
   out.push(LEGEND, unknownNote(result.unknownFiles))
   if (result.truncated) out.push('Stopped at 200 symbols.')
   return bound(out.filter(Boolean).join('\n'))
@@ -117,7 +133,7 @@ export async function statusReport(cwd: string): Promise<string> {
   return bound(lines.filter(Boolean).join('\n'))
 }
 
-export type CodeGraphToolName = 'explore' | 'node' | 'search' | 'callers' | 'callees' | 'impact' | 'status'
+export type CodeGraphToolName = 'explore' | 'node' | 'search' | 'callers' | 'callees' | 'impact' | 'status' | 'path' | 'changes' | 'subsystems'
 
 export async function runCodeGraphTool(name: string, args: Record<string, unknown>, cwd: string): Promise<string> {
   const text = (key: string) => (typeof args[key] === 'string' ? (args[key] as string).trim() : '')
@@ -130,6 +146,9 @@ export async function runCodeGraphTool(name: string, args: Record<string, unknow
     case 'callees': return calleesReport(cwd, need('symbol'))
     case 'impact': return impactReport(cwd, need('symbol'), typeof args.depth === 'number' ? args.depth : undefined)
     case 'status': return statusReport(cwd)
+    case 'path': return bound(await pathReport(cwd, need('from'), need('to')))
+    case 'changes': return bound(await changesReport(cwd, text('base') || undefined))
+    case 'subsystems': return bound(await subsystemsReport(cwd))
     default: throw new Error(`Unknown code graph tool "${name}"`)
   }
 }

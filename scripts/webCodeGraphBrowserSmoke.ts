@@ -51,7 +51,10 @@ try {
 
   // First open: nothing is indexed, then the status read syncs and reports the size.
   await page.getByText(/2 files · \d+ symbols/).waitFor({ timeout: 30_000 })
-  assert.ok(await page.getByText('typescript 2').count(), 'languages are listed')
+  await page.getByText('Biggest areas').waitFor()
+  assert.ok(await page.getByText(/% of links resolved by scope/).count(), 'the trust line is shown')
+  assert.ok(await page.getByText(/typescript/).count(), 'languages are listed')
+  await page.getByRole('cell', { name: /^validate/ }).first().waitFor()
   // Hot spots: validate has three callers (place, checkout, again), resolved by scope and through the import.
   await page.getByRole('button', { name: 'Hot spots' }).click()
   await page.getByRole('cell', { name: /^validate/ }).waitFor()
@@ -79,7 +82,7 @@ try {
   await page.getByRole('cell', { name: /extra/ }).waitFor({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Rebuild' }).click()
   await page.getByText('Rebuilding the index…').waitFor()
-  await page.getByRole('button', { name: 'Status' }).click()
+  await page.getByRole('button', { name: 'Overview' }).click()
   await page.getByText(/2 files · \d+ symbols/).waitFor()
   assert.deepEqual(errors, [], `page errors: ${errors.join('; ')}`)
   console.log('Web Code Graph: status, hot spots, report, search, sync and rebuild through the real route.')

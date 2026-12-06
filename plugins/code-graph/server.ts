@@ -11,7 +11,7 @@ const projectFor = (args: Record<string, unknown>, cwd?: string) => {
 }
 
 const handler = (name: string): PluginToolHandler => (args, { cwd }) => runCodeGraphTool(name, args, projectFor(args, cwd))
-const tools: Record<string, PluginToolHandler> = Object.fromEntries(['explore', 'node', 'search', 'callers', 'callees', 'impact', 'status'].map(name => [name, handler(name)]))
+const tools: Record<string, PluginToolHandler> = Object.fromEntries(['explore', 'node', 'search', 'callers', 'callees', 'impact', 'status', 'path', 'changes', 'subsystems'].map(name => [name, handler(name)]))
 
 export const behavior: PluginBehaviorModule = {
   apiVersion: PLUGIN_API_VERSION, pluginId: 'code-graph',

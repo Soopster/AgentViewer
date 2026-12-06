@@ -1,5 +1,6 @@
 // SQLite persistence: one database per repository. `node:sqlite` / `bun:sqlite` are loaded through an
 // eval'd import because bundling rewrites them (see CLAUDE.md, "Persistent search index").
+import { isTestPath } from './paths'
 import { createHash } from 'node:crypto'
 import { chmod, mkdir } from 'node:fs/promises'
 import path from 'node:path'
@@ -176,10 +177,27 @@ export class CodeGraphStore {
       .map(row => ({ fromId: String(row.from_id), toId: String(row.to_id), kind: row.kind as GraphEdge['kind'], heuristic: Boolean(row.heuristic), line: Number(row.line) }))
   }
 
+  symbolsByFile(): Map<string, number> { return new Map(this.stmt("SELECT path, COUNT(*) n FROM nodes WHERE kind!='file' GROUP BY path").all().map(row => [String(row.path), Number(row.n)])) }
+
   /** The symbols most other code depends on, counted by distinct caller over scope-resolved links only: a name-only match (`.trim()`) would make every builtin-named method a hot spot. */
-  hotSpots(limit: number): Array<{ node: GraphNode; dependents: number }> {
-    return this.stmt("SELECT to_id, COUNT(DISTINCT from_id) n FROM edges WHERE kind IN ('calls','extends','implements') AND heuristic=0 GROUP BY to_id ORDER BY n DESC LIMIT ?").all(limit * 3)
-      .flatMap(row => { const node = this.node(String(row.to_id)); return node && node.kind !== 'file' ? [{ node, dependents: Number(row.n) }] : [] }).slice(0, limit)
+  hotSpots(limit: number, options: { includeTests?: boolean } = {}): Array<{ node: GraphNode; dependents: number; files: number }> {
+    // Callers in test files are not counted either: a helper every smoke test uses is not a hot spot of the product.
+    const counted = options.includeTests
+      ? this.stmt("SELECT to_id, COUNT(DISTINCT from_id) n FROM edges WHERE kind IN ('calls','extends','implements') AND heuristic=0 GROUP BY to_id ORDER BY n DESC LIMIT ?").all(limit * 4)
+      : this.stmt("SELECT e.to_id, COUNT(DISTINCT e.from_id) n FROM edges e JOIN nodes f ON f.id=e.from_id WHERE e.kind IN ('calls','extends','implements') AND e.heuristic=0 AND f.path NOT GLOB '*Smoke*' AND f.path NOT GLOB '*.test.*' AND f.path NOT GLOB '*.spec.*' AND f.path NOT GLOB '*/tests/*' AND f.path NOT GLOB '*/__tests__/*' GROUP BY e.to_id ORDER BY n DESC LIMIT ?").all(limit * 4)
+    return counted
+      .flatMap(row => { const node = this.node(String(row.to_id)); return node && node.kind !== 'file' && (options.includeTests || !isTestPath(node.path)) ? [{ node, dependents: Number(row.n), files: this.filesUsing(node.id) }] : [] }).slice(0, limit)
+  }
+
+  /** Scope-resolved links between different files, weighted by how many symbols-to-symbols links join them. */
+  fileLinks(): Array<{ a: string; b: string; weight: number }> {
+    return this.stmt("SELECT x.path a, y.path b, COUNT(*) n FROM edges e JOIN nodes x ON x.id=e.from_id JOIN nodes y ON y.id=e.to_id WHERE e.heuristic=0 AND e.kind IN ('calls','extends','implements') AND x.path!=y.path GROUP BY x.path, y.path").all()
+      .map(row => ({ a: String(row.a), b: String(row.b), weight: Number(row.n) }))
+  }
+
+  /** How many different files hold a scope-resolved caller of this symbol. */
+  filesUsing(id: string): number {
+    return Number(this.stmt("SELECT COUNT(DISTINCT f.path) n FROM edges e JOIN nodes f ON f.id=e.from_id WHERE e.to_id=? AND e.heuristic=0 AND e.kind IN ('calls','extends','implements')").get(id)?.n ?? 0)
   }
 
   counts() {

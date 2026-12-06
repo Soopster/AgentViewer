@@ -11,7 +11,8 @@ const get = <T,>(query: Record<string, string>, signal?: AbortSignal) => request
 export const webCodeGraph: CodeGraphService = {
   status: (cwd, signal) => get({ cwd, view: 'status' }, signal),
   sync: (cwd, force, signal) => request('/api/code-graph', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cwd, action: 'sync', force }), signal }),
-  search: (cwd, query, signal) => get({ cwd, view: 'search', query }, signal),
+  overview: (cwd, signal) => get({ cwd, view: 'overview' }, signal),
+  search: (cwd, query, signal, kind) => get({ cwd, view: 'search', query, ...(kind ? { kind } : {}) }, signal),
   report: (cwd, tool, symbol, signal) => get({ cwd, view: 'report', tool, symbol }, signal),
-  hotSpots: (cwd, signal) => get({ cwd, view: 'hotspots' }, signal),
+  hotSpots: (cwd, signal, options) => get({ cwd, view: 'hotspots', ...(options?.includeTests ? { tests: '1' } : {}) }, signal),
 }

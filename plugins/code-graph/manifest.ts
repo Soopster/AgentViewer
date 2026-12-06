@@ -11,6 +11,9 @@ const TOOLS: PluginManifest['tools'] = [
   { name: 'callers', scope: 'read', timeoutMs: 60_000, description: 'Who calls or constructs this symbol. Links marked ~ are name-only guesses; files that could not be indexed are named, because callers inside them are unknown rather than absent.', fields: { symbol, project } },
   { name: 'callees', scope: 'read', timeoutMs: 60_000, description: 'What this symbol calls or constructs.', fields: { symbol, project } },
   { name: 'impact', scope: 'read', timeoutMs: 60_000, description: 'Everything a change to this symbol can reach through callers, subclasses and implementers, by distance. For a type it includes its members\' callers.', fields: { symbol, depth: { t: 'number', int: true, min: 1, max: 6, optional: true, description: 'How many hops (default 3)' }, project } },
+  { name: 'path', scope: 'read', timeoutMs: 60_000, description: 'The shortest chain of calls, extends or implements links between two symbols, in either direction, with the weakest link named. Use it to answer "how does A end up reaching B".', fields: { from: symbol, to: symbol, project } },
+  { name: 'changes', scope: 'read', timeoutMs: 90_000, description: 'The symbols the current git diff touches, what each can reach, and which test files reach them. Run it before finishing a change to see what you may have affected. base defaults to HEAD.', fields: { base: { t: 'string', min: 1, max: 100, optional: true }, project } },
+  { name: 'subsystems', scope: 'read', timeoutMs: 90_000, description: 'The codebase\'s natural parts: groups of files that call each other far more than anything else, each with its core symbols. Use it to orient in an unfamiliar repository before exploring.', fields: { project } },
   { name: 'status', scope: 'read', timeoutMs: 120_000, description: 'Size of the index, languages, and files that could not be indexed. Syncs first when the index is stale.', fields: { project } },
 ]
 export const manifest = {

@@ -3016,6 +3016,17 @@ C#, Python, Go and Rust; grammar wasm is the vendored `tui/tree-sitter-assets/`.
   Provenance reads the working tree, so a symbol edited since its sync is attributed by its old range.
 - `web-tree-sitter` is a direct dependency and a `serverExternalPackages` entry (it loads wasm by path).
 
+- **Views lead with what to trust and where to look** (`Overview`, `Hot spots`, `Search`). Hot spots **leave test code out by default** (`isTestPath`,
+  both as the symbol and as its callers; `t` / a checkbox includes it) — a helper every smoke calls (`testRender`, 222 users) is not the product's hot
+  spot — and say how many *files* use a symbol, which separates a shared utility from one used heavily in a single file. Search lists product code
+  before tests. Reports are structured text both UIs colour: a symbol opens as name, location, usage line, source; impact is grouped by file with tests
+  summarised, not 200 flat rows.
+- **Graphify-inspired, local and model-free** (`lib/codeGraph/subsystems.ts`): `code_graph_subsystems` (label-propagation communities over
+  scope-resolved file links, fixed order so the same index gives the same answer; fragments under 3 files fold into their strongest neighbour; core
+  symbols from hot spots), `code_graph_path` (shortest chain between two symbols, scope-resolved links tried first, weakest link reported) and
+  `code_graph_changes` (the current `git diff`'s innermost touched symbols, what they reach at 2 hops by scope-resolved links only, and which test files
+  reach them; the ref is validated, never a flag). Not taken from Graphify: LLM labels, document/PDF/audio nodes, hooks that deny Read/Grep.
+
 `npm run codegraph:smoke` (a real git repo in six languages and a real SQLite index; three mutations verified: alias re-resolution, the explore budget,
 overload arity, plus the language-family filter), `scripts/codeGraphToolsSmoke.ts` and `tui/opentui/codeGraphViewSmoke.tsx`. Checked live on this repo
 (3.8k files, 18s cold, ~150ms idle). Not verified: a real Claude/Codex turn using the tools, C# on a large real project, the Web view in a browser, and
