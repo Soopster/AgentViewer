@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
   // modules (filesystem, process spawning, Koffi) that Turbopack cannot bundle.
   serverExternalPackages: [
     '@lydell/node-pty',
+    // Loads grammar .wasm files by path at runtime (lib/codeGraph/parse.ts); bundling would not carry them.
+    'web-tree-sitter',
     '@anthropic-ai/claude-agent-sdk',
     '@earendil-works/pi-coding-agent',
     '@earendil-works/pi-agent-core',

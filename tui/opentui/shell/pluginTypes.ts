@@ -28,6 +28,7 @@ export type TuiPluginServices = {
   'run-launch'?: import('../../../lib/plugins/runLaunch').PluginRunLaunchService
   playbooks?: import('../../../lib/plugins/playbooks').PluginPlaybookService
   'daily-summary'?: import('../../../lib/plugins/dailySummary').PluginDailySummaryService
+  'code-graph'?: import('../../../lib/plugins/codeGraph').CodeGraphService
   'line-cost'?: import('../../../lib/plugins/lineCost').PluginLineCostService
   comprehension?: import('../../../lib/plugins/comprehension').PluginComprehensionService
   multiplayer?: import('../../../lib/plugins/multiplayer').PluginMultiplayerService

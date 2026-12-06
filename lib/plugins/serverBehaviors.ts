@@ -40,6 +40,7 @@ const BUNDLED_BEHAVIORS: Record<string, () => Promise<PluginBehaviorModule>> = {
   beads: async () => (await import('../../plugins/beads/server')).behavior,
   'project-memory': async () => (await import('../../plugins/project-memory/server')).behavior,
   corrections: async () => (await import('../../plugins/corrections/server')).behavior,
+  'code-graph': async () => (await import('../../plugins/code-graph/server')).behavior,
   'adaptive-ui': async () => (await import('../../plugins/adaptive-ui/server')).behavior,
   tamagotchi: async () => (await import('../../plugins/tamagotchi/server')).behavior,
   'plan-review': async () => (await import('../../plugins/plan-review/server')).behavior,

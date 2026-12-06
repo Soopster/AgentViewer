@@ -103,6 +103,7 @@ function main() {
       'plugins/analytics/tui/analyticsWorker.ts',
       'plugins/dynamic-island/tui/taskWorker.ts',
       'plugins/editor/tui/editorProjectSearchWorker.ts',
+      'lib/codeGraph/indexWorker.ts',
       'plugins/editor/tui/editorHighlightWorker.ts',
       'tui/opentui/composerMentionWorker.ts',
       'tui/opentui/gitDiffHighlightWorker.ts',

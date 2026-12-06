@@ -159,6 +159,9 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      web-tree-sitter:
+        specifier: 0.25.10
+        version: 0.25.10
       yaml:
         specifier: ^2.9.1
         version: 2.9.1

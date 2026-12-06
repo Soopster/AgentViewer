@@ -31,6 +31,18 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'code-graph',
+    title: 'Code Graph: ask who calls it instead of grepping',
+    added: '2026-12-06',
+    area: 'Agents',
+    summary: 'Indexes the repository into a local graph of symbols and who calls whom, so an agent answers "where is X, what calls it, what breaks if I change it" in one tool call. The same graph shows you your hot spots and how much of each an agent wrote.',
+    tui: ['Open it from the palette: "Code Graph — symbols, callers and hot spots".', '1 status, 2 hot spots, 3 search (or /), ⏎ opens a symbol, c callers, l callees, i impact, o opens the file.', 'r syncs changed files; R rebuilds the whole index.'],
+    web: ['Command palette → "Code Graph — symbols, callers and hot spots", then Status, Hot spots or Search; Sync and Rebuild are in the header.'],
+    notes: ['TypeScript, JavaScript, C#, Python, Go and Rust. A link marked ~ is matched by name only; files that failed to parse are listed, and callers inside them are unknown, not absent.', 'Agents get code_graph_explore and friends as tools, and are told once per session when a question looks structural. From a shell: agent-viewer graph explore "<question>".', 'Python, Go and Rust resolve by receiver and container, not by import; expect more ~ links there than in TypeScript and C#.'],
+    plugin: 'code-graph',
+    command: 'open-code-graph',
+  },
+  {
     id: 'herdr', title: 'Herdr: inspect and coordinate your terminal agents', added: '2026-12-06', area: 'Agents', plugin: 'herdr', command: 'herdr',
     summary: 'See the agents running in Herdr beside your Agent Viewer sessions: read a pane\'s conversation, review its worktree in Git, focus it, and start a Coordinator team from it.',
     tui: ['Enable Herdr in Plugins, then palette → "Open Herdr agents".', 'j/k pick an agent, ←/→ switch the conversation, terminal and worktree tabs, / searches, s and t and i cycle session, state and instance, r refreshes, ? lists the keys.', 'f focuses the pane in Herdr; g opens its worktree in Git; Enter opens the conversation in Agent Viewer.'],

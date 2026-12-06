@@ -202,6 +202,7 @@ Modes:
   machines   List, add or remove other machines whose teams the TUI shows
   review     Inspect and annotate live code reviews (read/apply)
   beads      Dependency-aware issues for this repository: ready, claim, close, graph
+  graph      Code Graph of this repository: sync, explore, search, callers, callees, impact
   ce         Compound Engineering helpers its skills call (ce help)
   advisor    Ask the Advisor model for a second opinion from a shell: ask, config, stats
   mcp        Run the Claude/Codex stdio MCP bridge
@@ -675,6 +676,15 @@ if (command === '-h' || command === '--help' || command === 'help') {
   if (!bunLauncher.command) failMissingBun()
   else {
     const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-beads.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
+    child.on('error', error => { throw error })
+    forwardSignals(child)
+    trackExit(child)
+  }
+} else if (command === 'graph') {
+  const bunLauncher = resolveBunLauncher()
+  if (!bunLauncher.command) failMissingBun()
+  else {
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-graph-cli.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
     child.on('error', error => { throw error })
     forwardSignals(child)
     trackExit(child)

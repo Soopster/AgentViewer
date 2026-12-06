@@ -77,6 +77,7 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/session-index/rebuild': { POST: 'write' },
   '/api/bookmarks': { GET: 'read' },
   '/api/provenance/blame': { GET: 'read' },
+  '/api/code-graph': { GET: 'read', POST: 'write' },
   '/api/line-cost': { GET: 'read' },
   '/api/comprehension': { GET: 'read', POST: 'write' },
   // Being present is part of reading a session; commenting is writing.
