@@ -176,9 +176,9 @@ export class CodeGraphStore {
       .map(row => ({ fromId: String(row.from_id), toId: String(row.to_id), kind: row.kind as GraphEdge['kind'], heuristic: Boolean(row.heuristic), line: Number(row.line) }))
   }
 
-  /** The symbols most other code depends on: incoming calls, subclasses and implementers, counted by distinct caller. */
+  /** The symbols most other code depends on, counted by distinct caller over scope-resolved links only: a name-only match (`.trim()`) would make every builtin-named method a hot spot. */
   hotSpots(limit: number): Array<{ node: GraphNode; dependents: number }> {
-    return this.stmt("SELECT to_id, COUNT(DISTINCT from_id) n FROM edges WHERE kind IN ('calls','extends','implements') GROUP BY to_id ORDER BY n DESC LIMIT ?").all(limit * 3)
+    return this.stmt("SELECT to_id, COUNT(DISTINCT from_id) n FROM edges WHERE kind IN ('calls','extends','implements') AND heuristic=0 GROUP BY to_id ORDER BY n DESC LIMIT ?").all(limit * 3)
       .flatMap(row => { const node = this.node(String(row.to_id)); return node && node.kind !== 'file' ? [{ node, dependents: Number(row.n) }] : [] }).slice(0, limit)
   }
 

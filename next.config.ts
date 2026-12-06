@@ -7,8 +7,10 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingIncludes: {
     '/api/proof': ['./lib/proof/*.mjs'],
+    // Code Graph loads its grammar wasm by path at run time.
+    '/api/code-graph': ['./tui/tree-sitter-assets/{typescript,typescriptreact,javascript,csharp,python,go,rust}/*.wasm'],
     // The SDK resolves its optional platform package at runtime.
-    '/api/sessions': [`./node_modules/@microsoft/copilot-sdk-${process.platform}*-${process.arch}/**/*`],
+    '/api/sessions': [`./node_modules/@microsoft/copilot-sdk-${process.platform}*-${process.arch}/**/*`, './tui/tree-sitter-assets/{typescript,typescriptreact,javascript,csharp,python,go,rust}/*.wasm'],
     // The editor resolves this native server at runtime; static tracing cannot
     // infer the platform-specific package name from the native resolver.
     '/api/editor/lsp': [`./node_modules/@typescript/typescript-${process.platform}-${process.arch}/**/*`],

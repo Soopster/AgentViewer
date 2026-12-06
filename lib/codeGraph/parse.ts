@@ -1,5 +1,6 @@
 // Grammar loading. Loaded on first parse, never at boot: web-tree-sitter and the wasm are only
 // pulled in once an index is built or synced.
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { CodeGraphLanguage } from './types'
@@ -7,7 +8,15 @@ import type { CodeGraphLanguage } from './types'
 type TsParser = import('web-tree-sitter').Parser
 export type TsNode = import('web-tree-sitter').Node
 
-const ASSETS = fileURLToPath(new URL('../../tui/tree-sitter-assets/', import.meta.url))
+// The relative path is a variable on purpose: a literal `new URL('…', import.meta.url)` makes Turbopack try to bundle the
+// directory and fail the whole web build. The assets are found at run time: next to this module (the TUI, scripts), else
+// under the working directory (the Next server, where `outputFileTracingIncludes` carries them).
+const ASSETS_RELATIVE = '../../tui/tree-sitter-assets/'
+const assetsDirectory = () => {
+  const candidates = [path.join(process.cwd(), 'tui/tree-sitter-assets')]
+  try { candidates.unshift(fileURLToPath(new URL(ASSETS_RELATIVE, import.meta.url))) } catch { /* a bundled module URL has no file path */ }
+  return candidates.find(candidate => existsSync(path.join(candidate, 'csharp'))) ?? candidates[0]!
+}
 const GRAMMARS: Record<CodeGraphLanguage, string> = {
   typescript: 'typescript/tree-sitter-typescript.wasm',
   tsx: 'typescriptreact/tree-sitter-typescriptreact.wasm',
@@ -42,7 +51,7 @@ async function parserFor(language: CodeGraphLanguage): Promise<TsParser> {
   if (!pending) {
     pending = loadModule().then(async ({ Parser, Language }) => {
       const parser = new Parser()
-      parser.setLanguage(await Language.load(path.join(ASSETS, GRAMMARS[language])))
+      parser.setLanguage(await Language.load(path.join(assetsDirectory(), GRAMMARS[language])))
       return parser
     })
     parsers.set(language, pending)
