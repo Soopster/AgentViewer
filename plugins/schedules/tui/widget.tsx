@@ -3,30 +3,32 @@
 import { useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginWidgetModule } from '../../../lib/plugins/types'
 import { nextRunLine, nextScheduledRun } from '../../../lib/schedules/describe'
-import type { Schedule } from '../../../lib/schedules/types'
 import { fitText, type TuiPluginWidget, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
 
 const POLL_MS = 30_000
 
 function NextRunWidget({ services, theme, width }: TuiPluginWidgetProps) {
   const service = services?.schedules
-  const [schedules, setSchedules] = useState<readonly Schedule[]>([])
-  const [now, setNow] = useState(() => Date.now())
+  // The drawn line is the state, so a poll that changes nothing renders nothing.
+  const [line, setLine] = useState<string | null>(null)
   useEffect(() => {
     if (!service) return
     const controller = new AbortController()
     const load = () => service.list(controller.signal)
-      .then(all => { if (!controller.signal.aborted) { setSchedules(all); setNow(Date.now()) } })
+      .then(all => {
+        if (controller.signal.aborted) return
+        const next = nextScheduledRun(all)
+        setLine(next ? nextRunLine(next, Date.now()) : null)
+      })
       .catch(() => {})
     load()
     const timer = setInterval(load, POLL_MS)
     return () => { controller.abort(); clearInterval(timer) }
   }, [service])
-  const next = nextScheduledRun(schedules)
-  if (!next) return null
+  if (!line) return null
   return (
     <box width={width} height={3} border borderStyle="single" borderColor={theme.dim} backgroundColor={theme.surface} paddingX={1}>
-      <text fg={theme.text} wrapMode="none" selectable={false}>{fitText(`⏱ ${nextRunLine(next, now)}`, width - 4)}</text>
+      <text fg={theme.text} wrapMode="none" selectable={false}>{fitText(`⏱ ${line}`, width - 4)}</text>
     </box>
   )
 }

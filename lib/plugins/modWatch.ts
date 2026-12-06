@@ -16,6 +16,8 @@ const IGNORED = new Set(['node_modules', '.git', '.next', '.turbo'])
 const DEBOUNCE_MS = 400
 const MIN_INTERVAL_MS = 3_000
 const POLL_MS = 3_000
+/** With live watchers the tree walk is only a backstop for dropped events. */
+const HEALTHY_WALK_EVERY = 10
 const MAX_FILES = 4_000
 
 /** A fingerprint of a mod tree's source files: what a reload would pick up. Bounded, and never follows symlinks. */
@@ -55,11 +57,13 @@ export function ensureModWatcher(roots: () => readonly string[]): void {
   if (current) return
   // Watch events provide low latency; some filesystems and sandboxes silently
   // drop them. Periodically check signatures even when watch() succeeded.
+  let ticks = 0
   const state: Watching = {
     retry: false, roots: [], watchers: [], signatures: new Map(), timer: null, lastReload: 0,
     poll: setInterval(() => {
       sync()
-      if (!state.timer) fire()
+      const healthy = !state.retry && state.watchers.length === state.roots.length
+      if (!state.timer && (!healthy || ++ticks % HEALTHY_WALK_EVERY === 0)) fire()
     }, POLL_MS),
   }
   state.poll.unref?.()

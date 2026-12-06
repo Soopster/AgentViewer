@@ -396,7 +396,7 @@ import { runRenderSurfaceBodyInner, runRenderSplitPane, runRenderSurfaceWindow, 
 import { runRenderComposerSlashPanel, runRenderComposerHistoryPanel, runRenderComposerStashPanel, runRenderComposerMentionPanel, runRenderComposerQueuePanel, runRenderComposerRewindPanel, runRenderComposerTextarea } from './app/actions/composerPanels'
 import { runWindowSurfaceFocusEffect, runOpenTabsOrderEffect, runSplitPinnedFillEffect, runWindowAttentionEffect } from './app/effects/windows'
 import { runSurfacePlacementEffect, runThemeFollowEffect, runRendererListenersEffect, runWorktreeTaskSelectionEffect, runExitConfirmOpenEffect, runExitDelayEffect, runMetricsGaugeEffect } from './app/effects/app'
-import { runOptionsEffect, runTranscriptScrollSyncEffect, runExpansionResetEffect, runTranscriptCursorEffect, runSessionPollIntervalEffect, runDetailRefreshIntervalEffect, runOverlaySettleEffect, runSessionDetailLoadEffect, runRunningRegistryEffect, runProviderSubagentSummariesEffect } from './app/effects/session'
+import { runOptionsEffect, runTranscriptScrollSyncEffect, runExpansionResetEffect, runTranscriptCursorEffect, runDetailRefreshIntervalEffect, runOverlaySettleEffect, runSessionDetailLoadEffect, runRunningRegistryEffect, runProviderSubagentSummariesEffect } from './app/effects/session'
 import { runComposerPreferredTargetEffect, runDraftRestoreEffect, runQueuedSendDrainEffect, runComposerDraftPersistEffect, runPlanLimitsEffect, runComposerMentionSearchEffect, runComposerPrewarmEffect, runComposerAffordancesClearEffect, runComposerGitSummaryEffect } from './app/effects/composer'
 import { runCoordWatchEffect } from './app/effects/coordination'
 import { runTranscriptCardsSyncEffect, runLiveOverlayTimeoutEffect, runLiveTranscriptOverlayEffect } from './app/effects/liveTranscript'
@@ -3956,7 +3956,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     return folders
   }, [railExplorer, sidebarEntries, sidebarFilteredSessions, sidebarSessionActivity])
   // Judged over everything listed (folded rows and open tabs too), so folding never changes how rows read.
-  const explorerBadges = railExplorer && hasMixedProviders([...sidebarFilteredSessions, ...openTabSessions])
+  const explorerBadges = useMemo(() => railExplorer && hasMixedProviders([...sidebarFilteredSessions, ...openTabSessions]), [railExplorer, sidebarFilteredSessions, openTabSessions])
   const [explorerOpenCollapsed, setExplorerOpenCollapsed] = useWorkspaceState('explorerOpenSessionsCollapsed', false)
   const buildSidebarRow = useCallback((entry: typeof sidebarEntries[number], selected: boolean) => runBuildSidebarRow({
     pinnedSessionKeys: sidebarPinnedKeys, toggleSessionPin: toggleSidebarPin, sessionInsightsOn, toggleDateGroup, coordinatorRunGoals, sidebarEntries, sidebarInnerWidth, firstSidebarEntryKey, theme: railTheme, iconSet: railIconSet, sidebarSessionActivity,
@@ -4283,11 +4283,6 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     bootstrapped, selectedSessionTarget, selectedSession, providerSwitchRef, composerActiveRef,
     composerDraftRef, searchModeRef, sessionSearchModeRef, refreshSelectedSessionDetail,
   }), [bootstrapped, refreshSelectedSessionDetail, selectedSession?.isPending, selectedSessionIdentity, selectedSessionTarget])
-
-  useEffect(() => runSessionPollIntervalEffect({
-    bootstrapped, tabsEnabled, openTabSessions, providerSwitchRef, selectedSessionKeyRef,
-    openTabSessionsRef, backgroundMetadataCursorRef,
-  }), [bootstrapped, openTabSessions.length, refreshSessionMetadata, tabsEnabled])
 
 
   useEffect(() => runTranscriptCursorEffect({
@@ -5870,6 +5865,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     },
   } : pluginServices), [fleetViewShown, pluginServices, sessions, sidebarSessionActivity, fleetAlerts, selectedSession, fleetDetailOwned, transcriptCards, sessionDetail, attentionItems, visibleTabSessions, pinnedTabs, pinnedTabsRowOption, toggleSessionTabsRow, selectedSessionKey, toggleSessionTabPin, moveSessionTab, closeSessionTab])
   const overviewPluginServices = useMemo(() => ({ ...pluginServices, 'shell-overview': shellOverview }), [pluginServices, shellOverview])
+  const topBarServices = useMemo(() => ({ 'shell-overview': shellOverview }), [shellOverview])
   const pluginServicesFor = (surfaceId: PluginSurfaceId): TuiProvidedPluginServices => (
     pluginSurfaceWants(surfaceId, 'shell-overview') ? overviewPluginServices
       : pluginSurfaceWants(surfaceId, 'session-fleet') || pluginSurfaceWants(surfaceId, 'session-tabs') ? fleetPluginServices : pluginServices
@@ -7483,7 +7479,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     <PluginWidgetHost slot="top-center" theme={theme} width={terminalWidth} height={terminalHeight} zIndex={TOP_CENTER_WIDGET_Z_INDEX}
       runCommand={runPaletteCommand} reserveRows={reserveTopCenter} onRowsChange={setTopCenterRows} />
     {topBarRows ? <TopBarWidgetHost widgets={topBarWidgets} theme={theme} width={terminalWidth} height={topBarLimit}
-      services={{ 'shell-overview': shellOverview }} onRowsChange={setTopBarHeight} /> : null}
+      services={topBarServices} onRowsChange={setTopBarHeight} /> : null}
     <EngineeringFrame
       inspectorWindowOpen={engineeringLayout.preferences.inspectorPlacement === 'window'}
       inspectorWindowExpanded={splitFocusIndex !== null && windowZoom === splitFocusIndex}

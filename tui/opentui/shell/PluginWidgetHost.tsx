@@ -28,7 +28,7 @@ class WidgetBoundary extends React.Component<{ id: string; children: React.React
 export const CORNER_WIDGET_MAX_WIDTH = 76
 
 /** Reserves the rows drawn by the top-bar widgets. */
-export function TopBarWidgetHost({ widgets, onRowsChange, ...props }: Omit<TuiPluginWidgetProps, 'slot'> & {
+export const TopBarWidgetHost = memo(function TopBarWidgetHost({ widgets, onRowsChange, ...props }: Omit<TuiPluginWidgetProps, 'slot'> & {
   widgets: readonly LoadedPluginWidget<TuiPluginWidget>[]
   onRowsChange: (rows: number) => void
 }) {
@@ -40,7 +40,7 @@ export function TopBarWidgetHost({ widgets, onRowsChange, ...props }: Omit<TuiPl
       <Widget {...props} services={{ notifications: tuiNotifications.service, ...props.services }} width={width} slot="top-bar" />
     </WidgetBoundary> })}
   </box>
-}
+})
 
 /** Inline widgets share one existing composer row and yield most of it to status and hints. */
 export const ComposerStatusWidgetHost = memo(function ComposerStatusWidgetHost({ theme, width, hintWidth = 0, runCommand }: {

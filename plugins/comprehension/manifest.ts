@@ -11,7 +11,7 @@ export const manifest = {
   title: 'Comprehension debt',
   description: 'How much of the agents\' code a person has actually read, file by file, and the next unread code to look at.',
   renderers: ['web', 'tui'],
-  application: { events: [], services: [] },
+  application: { events: ['sessionActivity'], services: [] },
   stateVersion: 1,
   surfaces: [{
     id: 'comprehension',

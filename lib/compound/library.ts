@@ -12,14 +12,20 @@ export function parseSkillHeader(name: string, source: string): CeSkill {
   return { name, description: raw.startsWith('"') ? raw.slice(1, -1).replace(/\\"/g, '"') : raw }
 }
 
+// The vendored files never change while the app runs; the state read asks for them every poll.
+const cache = new Map<string, { skills?: CeSkill[]; version?: string }>()
+const cached = () => { const key = pack.libraryDir(); let value = cache.get(key); if (!value) cache.set(key, value = {}); return value }
+
 export const compoundLibrary = {
   dir: pack.dir,
   libraryDir: pack.libraryDir,
   skillsDir: pack.skillsDir,
   list: pack.list,
   adapter: () => path.join(pack.dir(), 'adapter.md'),
-  skills: (): CeSkill[] => pack.list().map(name => parseSkillHeader(name, readFileSync(pack.skillFile(name), 'utf8'))),
+  skills: (): CeSkill[] => cached().skills ??= pack.list().map(name => parseSkillHeader(name, readFileSync(pack.skillFile(name), 'utf8'))),
   version(): string {
-    try { return String((JSON.parse(readFileSync(path.join(pack.libraryDir(), 'VENDOR.json'), 'utf8')) as { version?: string }).version ?? 'unknown') } catch { return 'missing' }
+    const entry = cached()
+    if (entry.version) return entry.version
+    try { return entry.version = String((JSON.parse(readFileSync(path.join(pack.libraryDir(), 'VENDOR.json'), 'utf8')) as { version?: string }).version ?? 'unknown') } catch { return 'missing' }
   },
 }

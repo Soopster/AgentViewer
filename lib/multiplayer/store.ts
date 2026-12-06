@@ -58,17 +58,31 @@ export async function addComment(input: Omit<SessionComment, 'id' | 'at'>): Prom
 
 /** A session's comments, oldest first (the newest `MAX_COMMENTS_READ` overall are read). */
 export async function readComments(sessionKey: string): Promise<SessionComment[]> {
-  let text = ''
-  try { text = await fs.readFile(file('comments.jsonl'), 'utf-8') } catch { return [] }
+  return (await allComments()).filter(comment => comment.sessionKey === sessionKey)
+}
+
+// Every beat asks; the file is parsed again only when it has moved. It is append-only, so size says so.
+let parsed: { stamp: string; comments: SessionComment[] } | null = null
+
+async function allComments(): Promise<SessionComment[]> {
+  const target = file('comments.jsonl')
+  let text = '', stamp = ''
+  try {
+    const info = await fs.stat(target)
+    stamp = `${target}:${info.ino}:${info.size}:${info.mtimeMs}`
+    if (parsed?.stamp === stamp) return parsed.comments
+    text = await fs.readFile(target, 'utf-8')
+  } catch { return [] }
   const comments: SessionComment[] = []
   for (const line of text.split('\n').slice(-MAX_COMMENTS_READ)) {
     if (!line) continue
     try {
       const comment = JSON.parse(line) as SessionComment
-      if (comment.sessionKey === sessionKey && typeof comment.text === 'string') comments.push(comment)
+      if (typeof comment.text === 'string') comments.push(comment)
     } catch {
       // a torn line costs that comment
     }
   }
+  parsed = { stamp, comments }
   return comments
 }

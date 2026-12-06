@@ -46,9 +46,11 @@ function writeScheduleState(state: ScheduleState): void {
 
 export function updateScheduleState(mutate: (state: ScheduleState) => void): ScheduleState {
   const state = readScheduleState()
+  const before = JSON.stringify(state)
   mutate(state)
   if (state.runs.length > SCHEDULE_RUN_HISTORY_MAX) state.runs = state.runs.slice(-SCHEDULE_RUN_HISTORY_MAX)
-  writeScheduleState(state)
+  // The engine passes through here every tick; most passes change nothing.
+  if (JSON.stringify(state) !== before) writeScheduleState(state)
   return state
 }
 

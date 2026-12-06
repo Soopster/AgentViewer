@@ -16,7 +16,11 @@ const scoped = <T>(target: PlanTarget, run: () => Promise<T>): Promise<T> => wit
 async function checkTarget(cwd: string, target: PlanTarget) {
   const info = await scoped(target, () => readViewSessionInfo(target.sessionId, target.provider))
   if (!info?.cwd || await realpath(info.cwd) !== await realpath(cwd)) throw new Error('Choose a session in this repository')
+  return info
 }
+// What each polled session looked like when its transcript was last scanned.
+const scanned = new Map<string, number>()
+const SCANNED_LIMIT = 200
 export async function resolvePlanFile(cwd: string, input: string): Promise<string> {
   const root = await realpath(cwd), file = await realpath(path.resolve(root, input)), relative = path.relative(root, file)
   if (relative.startsWith(`..${path.sep}`) || relative === '..' || path.isAbsolute(relative) || !/\.(md|markdown|mdown)$/i.test(file)) throw new Error('Choose a Markdown file inside this repository')
@@ -147,9 +151,18 @@ export const nativePlanReview: PlanReviewService = {
     signal?.throwIfAborted()
     if (rawTarget) {
       const target = planTargetSchema.parse(rawTarget) as PlanTarget
-      await checkTarget(cwd, target)
-      const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 200 }, target.provider))
-      await discoverPlans(cwd, target, messages, signal)
+      const info = await checkTarget(cwd, target)
+      // A pending gate needs no transcript, and a running turn's transcript is never scanned.
+      if ((await pendingPlans(target)).length) await discoverPlans(cwd, target, [], signal)
+      else if (!getRunningSession(target.sessionId, target)) {
+        const key = JSON.stringify([cwd, target.provider, target.providerInstanceId, target.sessionId])
+        if (!info.lastModified || scanned.get(key) !== info.lastModified) {
+          const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 200 }, target.provider))
+          await discoverPlans(cwd, target, messages, signal)
+          if (scanned.size >= SCANNED_LIMIT) scanned.clear()
+          if (info.lastModified) scanned.set(key, info.lastModified)
+        }
+      }
     }
     signal?.throwIfAborted()
     return { reviews: await readPlans(cwd) }

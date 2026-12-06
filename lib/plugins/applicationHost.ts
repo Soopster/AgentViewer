@@ -41,6 +41,7 @@ export function createPluginApplicationHost(renderer: PluginRenderer, manifests:
         entry = { scope: createPluginResourceScope(manifest.id) }
         entries.set(manifest.id, entry)
       }
+      // Sessions are already frozen copies; each plugin gets only its own maps.
       entry.pending = copySnapshot(captured)
       if (entry.draining) return entry.draining
       const current = entry
@@ -98,8 +99,17 @@ export function createPluginApplicationHost(renderer: PluginRenderer, manifests:
   }
 }
 
+// Session lists this host already copied and froze: copying them again per plugin is pure garbage.
+const frozenSessions = new WeakSet<object>()
+function freezeSessions(sessions: PluginActivitySnapshot['sessions']): PluginActivitySnapshot['sessions'] {
+  if (frozenSessions.has(sessions)) return sessions
+  const copy = Object.freeze(sessions.map(session => Object.freeze({ ...session, ...(session.target ? { target: Object.freeze({ ...session.target }) } : {}) })))
+  frozenSessions.add(copy)
+  return copy
+}
+
 function copySnapshot(snapshot: PluginActivitySnapshot): PluginActivitySnapshot {
-  return Object.freeze({ ...snapshot, activity: new Map(snapshot.activity), sessions: snapshot.sessions.map(session => Object.freeze({ ...session, ...(session.target ? { target: Object.freeze({ ...session.target }) } : {}) })),
+  return Object.freeze({ ...snapshot, activity: new Map(snapshot.activity), sessions: freezeSessions(snapshot.sessions),
     ...(snapshot.cwd !== undefined ? { cwd: snapshot.cwd } : {}), ...(snapshot.teams ? { teams: new Map(snapshot.teams) } : {}), ...(snapshot.started ? { started: new Map(snapshot.started) } : {}),
     ...(snapshot.pending ? { pending: new Map([...snapshot.pending].map(([key, asks]) => [key, Object.freeze([...asks])])) } : {}) })
 }

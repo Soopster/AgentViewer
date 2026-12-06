@@ -3,7 +3,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { PlanReviewService, PlanSnapshot, PlanTarget } from './planReview'
 type State = { snapshot: PlanSnapshot | null; error: string | null }
 const EMPTY: State = { snapshot: null, error: null }
-function createEntry(service: PlanReviewService, cwd: string, target?: PlanTarget) {
+function createEntry(service: PlanReviewService, cwd: string, target: PlanTarget | undefined, dispose: () => void) {
   let state = EMPTY, pending: Promise<void> | null = null, controller: AbortController | undefined, timer: ReturnType<typeof setInterval> | undefined
   const listeners = new Set<() => void>()
   const notify = () => { for (const listener of listeners) listener() }
@@ -27,7 +27,7 @@ function createEntry(service: PlanReviewService, cwd: string, target?: PlanTarge
     subscribe(listener: () => void) {
       listeners.add(listener)
       if (listeners.size === 1) { void refresh(); timer = setInterval(() => { void refresh() }, 5000) }
-      return () => { listeners.delete(listener); if (!listeners.size) { clearInterval(timer); controller?.abort() } }
+      return () => { listeners.delete(listener); if (!listeners.size) { clearInterval(timer); controller?.abort(); dispose() } }
     },
   }
 }
@@ -39,7 +39,12 @@ export function usePlanReviews(service: PlanReviewService | undefined, cwd: stri
     if (!entries) { entries = new Map(); sources.set(service, entries) }
     const key = JSON.stringify([cwd, target?.provider, target?.providerInstanceId ?? target?.provider, target?.sessionId])
     let value = entries.get(key)
-    if (!value) { value = createEntry(service, cwd, target); entries.set(key, value) }
+    if (!value) {
+      const owner = entries
+      // An unwatched session keeps nothing: each snapshot holds every revision of the repository's reviews.
+      value = createEntry(service, cwd, target, () => { owner.delete(key) })
+      entries.set(key, value)
+    }
     return value
   }, [service, cwd, target?.provider, target?.providerInstanceId, target?.sessionId])
   const subscribe = useCallback((listener: () => void) => entry?.subscribe(listener) ?? (() => {}), [entry])

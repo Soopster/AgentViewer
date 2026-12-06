@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { nextTriggerFire, validateTrigger } from './cron'
-import { readScheduleState, runsFor, updateScheduleState } from './store'
+import { readScheduleState, updateScheduleState } from './store'
 import {
   SCHEDULE_MIN_INTERVAL_MS,
   EVERY_UNIT_MS,
@@ -43,7 +43,8 @@ function validate(input: ScheduleInput): void {
 }
 
 export function listSchedulesWithRuns(): ScheduleListing[] {
-  return readScheduleState().schedules.map(schedule => ({ ...schedule, recentRuns: runsFor(schedule.id, 5) }))
+  const state = readScheduleState()
+  return state.schedules.map(schedule => ({ ...schedule, recentRuns: state.runs.filter(run => run.scheduleId === schedule.id).slice(-5).reverse() }))
 }
 
 export function createSchedule(input: ScheduleInput, now = Date.now()): Schedule {

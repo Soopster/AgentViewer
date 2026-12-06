@@ -16,7 +16,7 @@ const FIRST_READ_DELAY_MS = 700
 
 export type SessionPrState = { detail: GithubPrDetail | null; error: string }
 
-type Feed = { state: SessionPrState; fingerprint: string; listeners: Set<() => void>; timer: ReturnType<typeof setTimeout> | null; cwd: string; pr: LinkedPullRequest }
+type Feed = { generation: number; state: SessionPrState; fingerprint: string; listeners: Set<() => void>; timer: ReturnType<typeof setTimeout> | null; cwd: string; pr: LinkedPullRequest }
 
 const EMPTY: SessionPrState = { detail: null, error: '' }
 const MAX_FEEDS = 32
@@ -49,9 +49,11 @@ async function read(feed: Feed): Promise<void> {
 }
 
 function schedule(feed: Feed, delay: number): void {
+  const generation = ++feed.generation
   feed.timer = setTimeout(async () => {
     await read(feed)
-    if (!feed.listeners.size) return
+    // A resubscribe or refresh during the read started its own chain; two would double every `gh` spawn.
+    if (!feed.listeners.size || generation !== feed.generation) return
     const detail = feed.state.detail
     if (detail && detail.state !== 'OPEN') { feed.timer = null; return }
     schedule(feed, detail?.checkRuns.some(check => check.state === 'pending') ? PENDING_POLL_MS : IDLE_POLL_MS)
@@ -62,7 +64,7 @@ export function subscribeSessionPr(cwd: string, pr: LinkedPullRequest, listener:
   const key = keyOf(cwd, pr)
   let feed = feeds.get(key)
   if (!feed) {
-    feed = { state: EMPTY, fingerprint: '', listeners: new Set(), timer: null, cwd, pr }
+    feed = { generation: 0, state: EMPTY, fingerprint: '', listeners: new Set(), timer: null, cwd, pr }
     feeds.set(key, feed)
     for (const [other, entry] of feeds) {
       if (feeds.size <= MAX_FEEDS) break

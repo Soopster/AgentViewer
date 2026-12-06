@@ -29,6 +29,8 @@ const statusColors: Record<ActivityStatus, string> = {
 const tileGlyphs: Record<ActivityStatus, string> = { 'needs-input': '?', error: '!', running: '▶', waiting: '…', success: '✓', info: 'i' }
 const BAR_FRAMES = ['▂▅▃▆', '▅▂▆▃', '▃▆▂▅', '▆▃▅▂'] as const
 const BAR_FRAME_MS = 400
+/** Each send clones every observed transcript, so a streaming turn is summarised once a second, not per delta. */
+const TASK_SUMMARY_MS = 1000
 const expandedListeners = new Set<() => void>()
 let expandedCount = 0
 const isExpanded = () => expandedCount > 0
@@ -69,7 +71,7 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
       if (busy) { dirty = true; return }
       busy = true; dirty = false; sent = latest.current; worker.postMessage(sent)
     }
-    request.current = () => { if (!timer) timer = setTimeout(() => { timer = undefined; send() }, 200) }
+    request.current = () => { if (!timer) timer = setTimeout(() => { timer = undefined; send() }, TASK_SUMMARY_MS) }
     worker.onmessage = (event: MessageEvent<{ items?: ActivityInput[]; error?: string }>) => {
       busy = false
       if (event.data.items) {

@@ -35,6 +35,8 @@ export function createFocusController(service: FocusService, options: { now?: ()
   const emit = () => { snapshot = { state, error, pendingCount: pending.length }; for (const listener of listeners) listener() }
 
   function adopt(next: FocusState) {
+    // Polled every few seconds: an unchanged reading must not re-render whatever shows the block.
+    if (baselined && !error && JSON.stringify(next) === JSON.stringify(state)) return
     state = next
     error = null
     const endedAt = next.last?.endedAt ?? null

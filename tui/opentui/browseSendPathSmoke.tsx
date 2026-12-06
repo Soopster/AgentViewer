@@ -25,7 +25,7 @@ const { Bun } = globalThis as unknown as { Bun: { plugin(plugin: { name: string;
 Bun.plugin({
   name: 'send-path-trace',
   setup(build) {
-    build.onResolve({ filter: /(agentCoordination|sessionBackend|claudePool)(\.ts)?$/ }, (args) => {
+    build.onResolve({ filter: /(agentCoordination|sessionBackend|claudePool|(instructions-manager|skills-manager|project-memory)\/service)(\.ts)?$/ }, (args) => {
       resolved.add(args.path)
       return undefined
     })

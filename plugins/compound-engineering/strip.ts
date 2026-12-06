@@ -9,7 +9,8 @@ import { count, draftSuggestions, pipelineAction, pipelineLine, skillCommand } f
 
 export interface StripAction { id: string; label: string; run: () => void }
 export interface Strip { text: string; warn: boolean; actions: StripAction[]; skills: { name: string; run: () => void }[] }
-const POLL_MS = 5_000
+// Fast only while a pipeline is moving; a repository that never adopted the tool is asked rarely.
+const PIPELINE_POLL_MS = 5_000, ADOPTED_POLL_MS = 15_000, IDLE_POLL_MS = 60_000
 
 export function useCompoundStrip(service: PluginCompoundService, props: ComposerAccessoryProps): Strip | null {
   const [state, setState] = useState<CeState | null>(null)
@@ -20,13 +21,18 @@ export function useCompoundStrip(service: PluginCompoundService, props: Composer
   useEffect(() => {
     if (!cwd || !visible || signal.aborted) return
     let live = true
-    const read = () => service.read(cwd, session, signal)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const read = (): Promise<void> => service.read(cwd, session, signal)
       // An unchanged reading keeps its identity, so an idle composer never re-renders.
-      .then(next => { if (live) setState(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next) })
-      .catch(() => {})
+      .then(next => {
+        if (!live) return
+        setState(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next)
+        schedule(next.pipeline && next.pipeline.status !== 'done' ? PIPELINE_POLL_MS : next.configured ? ADOPTED_POLL_MS : IDLE_POLL_MS)
+      })
+      .catch(() => { if (live) schedule(IDLE_POLL_MS) })
+    const schedule = (delay: number) => { clearTimeout(timer); timer = setTimeout(() => { void read() }, delay) }
     void read()
-    const timer = setInterval(() => { void read() }, POLL_MS)
-    return () => { live = false; clearInterval(timer) }
+    return () => { live = false; clearTimeout(timer) }
   }, [service, cwd, session, visible, signal, tick, typing])
 
   const pipeline = state?.pipeline && state.pipeline.status !== 'done' ? state.pipeline : null

@@ -35,7 +35,8 @@ export function createPetClient(service: PetService) {
     read = request
     try {
       const pet = await service.read(request.signal)
-      if (!request.signal.aborted) publish({ pet, readError: null })
+      // An unchanged pet only needs repainting often enough for its clock to move.
+      if (!request.signal.aborted && (state.readError || Date.now() - state.now >= 30_000 || JSON.stringify(pet) !== JSON.stringify(state.pet))) publish({ pet, readError: null })
     } catch (error) {
       if (!request.signal.aborted) publish({ readError: errorMessage(error) })
     } finally {

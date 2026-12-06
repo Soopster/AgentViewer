@@ -1,6 +1,7 @@
 import { sessionIdentityKey } from './sessionIdentity'
 import type { SpacesController } from './spacesStore'
-import { readTuiRuntimeActivity, readTuiProtocolRun, readTuiSessions } from '../../lib/tui/service'
+import { readTuiRuntimeActivity, readTuiProtocolRun } from '../../lib/tui/service'
+import { readTuiSessionsAsync } from './threadingWorkerClient'
 import { coordinatorWindowBadges, planCoordinatorWorkspace } from './coordinatorWorkspace'
 import { sessionTranscriptUpdatedAt } from './sessionRefreshPolicy'
 import type { Session } from '../../lib/types'
@@ -12,6 +13,8 @@ export function startSpacesBackground(controller: SpacesController): () => void 
   let previousRunning = new Set<string>()
   const unread = new Set<string>()
   const revisions = new Map<string, number>()
+  // Listing sessions is not part of boot: the first looks cover activity and runs only.
+  const listsFrom = Date.now() + 3000
   const poll = async () => {
     if (pending) return
     pending = true
@@ -37,7 +40,7 @@ export function startSpacesBackground(controller: SpacesController): () => void 
         for (const session of sessions) {
           const provider = session.provider ?? 'claude'
           const scope = `${provider}:${session.providerInstanceId ?? ''}`
-          if (!metadata.has(scope)) metadata.set(scope, readTuiSessions(provider, session.providerInstanceId).catch(() => null))
+          if (Date.now() >= listsFrom && !metadata.has(scope)) metadata.set(scope, readTuiSessionsAsync(provider, session.providerInstanceId).catch(() => null))
         }
       }
       await Promise.all([...runs.values(), ...metadata.values()])

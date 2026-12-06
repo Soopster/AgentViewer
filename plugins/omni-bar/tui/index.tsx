@@ -35,12 +35,17 @@ export function OmniBar({ services, theme, width, height }: TuiPluginWidgetProps
     if (!cwd || !readGit) return
     let live = true
     let timer: ReturnType<typeof setTimeout> | undefined
+    // Three git processes a read: back off while the answer does not change, as the composer does.
+    let delay = 5_000, last: string | null = null
     const refresh = async () => {
       try {
         const summary = await readGit(cwd)
-        if (live) setGit(previous => previous?.cwd === cwd && JSON.stringify(previous.summary) === JSON.stringify(summary) ? previous : { cwd, summary })
-      } catch { /* A directory without Git still has workspace context. */ }
-      finally { if (live) timer = setTimeout(() => { void refresh() }, 5_000) }
+        const next = JSON.stringify(summary)
+        delay = next === last ? Math.min(delay * 2, 30_000) : 5_000
+        last = next
+        if (live) setGit(previous => previous?.cwd === cwd && JSON.stringify(previous.summary) === next ? previous : { cwd, summary })
+      } catch { delay = 30_000 /* A directory without Git still has workspace context. */ }
+      finally { if (live) timer = setTimeout(() => { void refresh() }, delay) }
     }
     void refresh()
     return () => { live = false; clearTimeout(timer) }

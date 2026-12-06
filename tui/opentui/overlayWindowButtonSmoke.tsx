@@ -65,7 +65,8 @@ for (const [surface, title] of [
 {
   const { readOverlayDetachAnchor } = await import('./shell/overlayDetach')
   const frame = { x: 10, y: 3, width: 80, height: 20, border: true }
-  const wrapper = (found: unknown, root = frame) => ({ x: 0, y: 0, width: 140, height: 44, getChildren: () => [root], findDescendantById: (id: string) => id === DETACH_BUTTON_ID ? found : null })
+  // The button, when a view drew one, is a descendant of its frame (the host reads a bounded depth, not the whole tree).
+  const wrapper = (found: unknown, root: Record<string, unknown> = frame) => ({ x: 0, y: 0, width: 140, height: 44, getChildren: () => [{ ...root, getChildren: () => found ? [{ id: DETACH_BUTTON_ID, getChildren: () => [] }] : [] }] })
   assert.deepEqual(readOverlayDetachAnchor(wrapper(null)), { left: 10, top: 3, width: 80 })
   assert.equal(readOverlayDetachAnchor(wrapper({})), null, 'a view with its own button gets no second')
   assert.equal(readOverlayDetachAnchor(wrapper(null, { ...frame, border: false })), null, 'a borderless view has no anchor')
