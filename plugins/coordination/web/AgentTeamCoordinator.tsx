@@ -59,6 +59,7 @@ type Props = {
   playbooksService: PluginPlaybookService
   playbookState?: PlaybookScopedState
   instanceId?: string
+  initialRunId?: string
 }
 
 type WorktreeResponse = { tasks?: WorktreeTask[]; error?: string }
@@ -196,9 +197,10 @@ export default function AgentTeamCoordinator({
   runLaunchService,
   playbookState,
   instanceId,
+  initialRunId,
 }: Props) {
   const [runs, setRuns] = useState<ProtocolRun[]>([])
-  const [runId, setRunId] = useState<string | null>(null)
+  const [runId, setRunId] = useState<string | null>(initialRunId ?? null)
   const [snapshot, setSnapshot] = useState<ProtocolRunSnapshot | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)

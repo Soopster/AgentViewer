@@ -387,6 +387,7 @@ export type PluginServiceId =
   | 'view-studio'
   | 'worktree-tasks'
   /** Open a session in the reader, optionally at a message. */
+  | 'workspace-navigation'
   | 'session-navigation'
   /** What the activity list may do: stop work, rerun checks, draft a prompt, open a view. */
   | 'activity-control'

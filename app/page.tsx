@@ -92,7 +92,8 @@ export default function Home() {
   const [includeWorktrees, setIncludeWorktrees] = useState(true)
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   // A repository-pinned plugin surface (Git) open as an overlay on the active project.
-  const [repositoryOverlay, setRepositoryOverlay] = useState<PluginSurfaceId | null>(null)
+  const [repositoryOverlay, setRepositoryOverlay] = useState<{ surface: PluginSurfaceId; cwd: string; launch?: import('../lib/plugins/runLaunch').PluginRunLaunchService } | null>(null)
+  const [dashboardRun, setDashboardRun] = useState<string | null>(null)
   const [composerInsertRequest, setComposerInsertRequest] = useState<ComposerInsertRequest | null>(null)
   const composerInsertRequestRef = useRef(0)
   const [pluginManagerOpen, setPluginManagerOpen] = useState(false)
@@ -179,7 +180,7 @@ export default function Home() {
     const command = getPluginCommand(commandId)
     if (!command || command.placement === 'panel' || !command.renderers.includes('web') || !isPluginSurfaceId(command.opens)) return false
     if (getPluginSurface(command.opens).pin !== 'cwd' || !activeProjectDir || !isPluginEnabled(command.pluginId)) return false
-    setRepositoryOverlay(command.opens)
+    setRepositoryOverlay({ surface: command.opens, cwd: activeProjectDir })
     return true
   }), [activeProjectDir])
 
@@ -207,6 +208,7 @@ export default function Home() {
   const openCoordinator = useCallback(() => {
     clearCreationError()
     clearProjectTranscript()
+    setDashboardRun(null)
     navigateDashboard('agents')
   }, [clearCreationError, clearProjectTranscript, navigateDashboard])
 
@@ -214,6 +216,7 @@ export default function Home() {
   const openPluginDashboard = useCallback((id: PluginDashboardId) => {
     clearCreationError()
     clearProjectTranscript()
+    setDashboardRun(null)
     navigateDashboard(id)
   }, [clearCreationError, clearProjectTranscript, navigateDashboard])
   usePluginDashboardCommands(openPluginDashboard)
@@ -450,23 +453,40 @@ export default function Home() {
       sessionsChanged: () => { void fetchSessions() },
     },
   }), [provider, selectedSession, selectCommandPaletteSession, fetchSessions])
+  const workspaceNavigation = useMemo<NonNullable<WebPluginServices['workspace-navigation']>>(() => ({
+    openGit(cwd) { setRepositoryOverlay({ surface: 'diff', cwd }) },
+    openRun(id) {
+      if (!isPluginEnabled('coordination')) throw new Error('Enable the Coordination plugin to open a team.')
+      setRepositoryOverlay(null)
+      setDashboardRun(id)
+      clearCreationError()
+      clearProjectTranscript()
+      navigateDashboard('agents')
+    },
+    openWorkflow(cwd, launch) {
+      if (!isPluginEnabled('coordination')) throw new Error('Enable the Coordination plugin to start a team.')
+      setRepositoryOverlay({ surface: 'new-workflow', cwd, launch })
+    },
+  }), [navigateDashboard, clearCreationError, clearProjectTranscript])
   const dashboardCoordinationServices = useMemo<WebPluginServices>(() => ({
     coordination: {
       ...panelCoordinationServices.coordination!,
+      initialRunId: dashboardRun ?? undefined,
       sessionsChanged: () => { void fetchSessions(false) },
     },
-  }), [panelCoordinationServices, fetchSessions])
+  }), [panelCoordinationServices, fetchSessions, dashboardRun])
   // What every dashboard plugin may use; each receives only what it declares.
   const dashboardServices = useMemo<WebPluginServices>(() => ({
     session: { session: selectedSession },
     coordination: dashboardCoordinationServices.coordination,
+    'workspace-navigation': workspaceNavigation,
     'session-navigation': { open: openSessionFromPlugin },
     'session-fleet': {
       sessions, selected: selectedSession, selectedMessages: messages, loading: loadingSessions,
       providerLabel: provider, scopeLabel: sessionScope === 'project' ? activeProjectName : null,
       select: selectSession,
     },
-  }), [selectedSession, dashboardCoordinationServices, openSessionFromPlugin, sessions, messages, loadingSessions, provider, sessionScope, activeProjectName, selectSession])
+  }), [selectedSession, dashboardCoordinationServices, workspaceNavigation, openSessionFromPlugin, sessions, messages, loadingSessions, provider, sessionScope, activeProjectName, selectSession])
   const openPluginManager = useCallback(() => setPluginManagerOpen(true), [])
   // The palette's props, shared with the publisher that offers its actions to the Omni bar.
   const paletteActionProps: PaletteActionsInput = {
@@ -639,13 +659,19 @@ export default function Home() {
             </RightPanelContent>)}
           </RightPanel>
         ) : null}
-        {activeProjectDir && repositoryOverlay && repositoryServices ? (
+        {repositoryOverlay ? (
           <PluginSurfaceHost
-            surfaceId={repositoryOverlay}
+            surfaceId={repositoryOverlay.surface}
             placement="overlay"
             sessionKey={null}
-            cwd={activeProjectDir}
-            services={repositoryServices!}
+            cwd={repositoryOverlay.cwd}
+            services={{
+              ...(repositoryOverlay.cwd === activeProjectDir ? repositoryServices : {}),
+              repository: repositoryOverlay.cwd === activeProjectDir && repositoryServices?.repository
+                ? repositoryServices.repository
+                : { cwd: repositoryOverlay.cwd, sessionId: null, provider: null },
+              ...(repositoryOverlay.launch ? { 'run-launch': repositoryOverlay.launch, 'workspace-navigation': workspaceNavigation } : {}),
+            }}
             onClose={() => setRepositoryOverlay(null)}
           />
         ) : null}

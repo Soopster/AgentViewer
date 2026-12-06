@@ -4,13 +4,14 @@ import { createPluginViewRegistry } from '../../../lib/plugins/activation'
 import type { PluginServiceId } from '../../../lib/plugins/types'
 import type { TuiPluginView } from './pluginTypes'
 
-export const TUI_PLUGIN_SERVICES: readonly PluginServiceId[] = ['pstack', 'matt-skills', 'spec-kit', 'compound', 'instructions-manager', 'project-memory', 'corrections', 'skills-manager', 'adaptive-ui', 'plan-review', 'proof', 'second-opinion', 'focus-mode', 'open-in-ide', 'notifications', 'shell-overview', 'run-launch', 'playbooks', 'daily-summary', 'line-cost', 'comprehension', 'multiplayer', 'whats-new', 'handoff', 'checkpoints', 'session-insights', 'session-tabs', 'bookmarks', 'schedules', 'chief-of-staff', 'beads', 'session-navigation', 'activity-control', 'provenance', 'remote-access', 'subagent-transcript', 'session-transcript', 'repository', 'composer', 'clipboard', 'open-file', 'directory-picker', 'scroll-preferences', 'notices', 'file-history', 'session', 'live-transcript', 'task-control', 'session-diagnostics', 'messaging', 'channel-bridge', 'ide-bridge', 'browser-location', 'window-selection', 'coordination', 'session-fleet', 'themes', 'view-studio', 'worktree-tasks']
+export const TUI_PLUGIN_SERVICES: readonly PluginServiceId[] = ['pstack', 'matt-skills', 'spec-kit', 'compound', 'instructions-manager', 'project-memory', 'corrections', 'skills-manager', 'adaptive-ui', 'plan-review', 'proof', 'second-opinion', 'focus-mode', 'open-in-ide', 'notifications', 'shell-overview', 'run-launch', 'playbooks', 'daily-summary', 'line-cost', 'comprehension', 'multiplayer', 'whats-new', 'handoff', 'checkpoints', 'session-insights', 'session-tabs', 'bookmarks', 'schedules', 'chief-of-staff', 'beads', 'session-navigation', 'workspace-navigation', 'activity-control', 'provenance', 'remote-access', 'subagent-transcript', 'session-transcript', 'repository', 'composer', 'clipboard', 'open-file', 'directory-picker', 'scroll-preferences', 'notices', 'file-history', 'session', 'live-transcript', 'task-control', 'session-diagnostics', 'messaging', 'channel-bridge', 'ide-bridge', 'browser-location', 'window-selection', 'coordination', 'session-fleet', 'themes', 'view-studio', 'worktree-tasks']
 
 export const tuiPluginViews = createPluginViewRegistry<TuiPluginView>('tui', {
   'did-you-know': async () => (await import('../../../plugins/did-you-know/tui')).module,
   'omni-bar': async () => (await import('../../../plugins/omni-bar/tui')).module,
   'dynamic-island': async () => (await import('../../../plugins/dynamic-island/tui')).module,
   'prompt-library': async () => (await import('../../../plugins/prompt-library/tui')).module,
+  herdr: async () => (await import('../../../plugins/herdr/tui')).module,
   subagents: async () => (await import('../../../plugins/subagents/tui')).module,
   analytics: async () => (await import('../../../plugins/analytics/tui')).module,
   git: async () => (await import('../../../plugins/git/tui')).module,

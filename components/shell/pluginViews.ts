@@ -4,7 +4,7 @@ import { createPluginViewRegistry } from '@/lib/plugins/activation'
 import type { PluginServiceId } from '@/lib/plugins/types'
 import type { WebPluginView } from './pluginTypes'
 
-export const WEB_PLUGIN_SERVICES: readonly PluginServiceId[] = ['pstack', 'matt-skills', 'spec-kit', 'compound', 'instructions-manager', 'project-memory', 'corrections', 'skills-manager', 'adaptive-ui', 'plan-review', 'proof', 'second-opinion', 'focus-mode', 'open-in-ide', 'notifications', 'run-launch', 'playbooks', 'daily-summary', 'line-cost', 'comprehension', 'multiplayer', 'whats-new', 'handoff', 'checkpoints', 'session-insights', 'subagent-transcript', 'session-tabs', 'shell-overview', 'bookmarks', 'schedules', 'chief-of-staff', 'beads', 'session-navigation', 'activity-control', 'session-fleet', 'channel-bridge', 'ide-bridge', 'reader-slot', 'live-transcript', 'task-control', 'messaging', 'page-location', 'session', 'session-diagnostics', 'session-transcript', 'repository', 'composer', 'browser-location', 'session-pull-request', 'coordination']
+export const WEB_PLUGIN_SERVICES: readonly PluginServiceId[] = ['pstack', 'matt-skills', 'spec-kit', 'compound', 'instructions-manager', 'project-memory', 'corrections', 'skills-manager', 'adaptive-ui', 'plan-review', 'proof', 'second-opinion', 'focus-mode', 'open-in-ide', 'notifications', 'run-launch', 'playbooks', 'daily-summary', 'line-cost', 'comprehension', 'multiplayer', 'whats-new', 'handoff', 'checkpoints', 'session-insights', 'subagent-transcript', 'session-tabs', 'shell-overview', 'bookmarks', 'schedules', 'chief-of-staff', 'beads', 'session-navigation', 'workspace-navigation', 'activity-control', 'session-fleet', 'channel-bridge', 'ide-bridge', 'reader-slot', 'live-transcript', 'task-control', 'messaging', 'page-location', 'session', 'session-diagnostics', 'session-transcript', 'repository', 'composer', 'browser-location', 'session-pull-request', 'coordination']
 
 export const webPluginViews = createPluginViewRegistry<WebPluginView>('web', {
   'did-you-know': async () => (await import('@/plugins/did-you-know/web')).module,
@@ -21,6 +21,7 @@ export const webPluginViews = createPluginViewRegistry<WebPluginView>('web', {
   'pull-requests': async () => (await import('@/plugins/pull-requests/web')).module,
   terminal: async () => (await import('@/plugins/terminal/web')).module,
   browser: async () => (await import('@/plugins/browser/web')).module,
+  herdr: async () => (await import('@/plugins/herdr/web')).module,
   coordination: async () => (await import('@/plugins/coordination/web')).module,
   github: async () => (await import('@/plugins/github/web')).module,
   recaps: async () => (await import('@/plugins/recaps/web')).module,

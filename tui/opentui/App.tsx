@@ -518,7 +518,8 @@ function workspaceOpenSessions(runtime: ReturnType<SpacesController['runtime']>)
   return (shown && sessionKey(shown) === runtime.values.get('selectedSessionKey') ? [...tabs, shown] : tabs).filter(session => !session.isPending)
 }
 
-export default function OpenTuiApp() {
+export default function OpenTuiApp({ startupCommand }: { startupCommand?: string } = {}) {
+  const pendingStartupCommand = useRef(startupCommand)
   const [controller] = useState(() => new SpacesController())
   useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
   useEffect(() => startSpacesBackground(controller), [controller])
@@ -534,7 +535,7 @@ export default function OpenTuiApp() {
   useKeyboard(key => { if (!workspace) { if (welcomeKey.current?.(key)) key.preventDefault(); key.stopPropagation() } })
   const contextValue = useMemo(() => space && workspace ? { controller, runtime: controller.runtime(workspace), space } : null, [controller, workspace, space])
   if (!space || !workspace || !contextValue) return <box width={width} height={height}><WelcomeMouseHover /><SpacesManager controller={controller} theme={LIGHT_THEME} width={width} height={height} onClose={() => {}} onKeyHandlerReady={handler => { welcomeKey.current = handler }} /></box>
-  return <WorkspaceContext.Provider value={contextValue}><OpenTuiWorkspace key={workspace.id} /></WorkspaceContext.Provider>
+  return <WorkspaceContext.Provider value={contextValue}><OpenTuiWorkspace key={workspace.id} pendingStartupCommand={pendingStartupCommand} /></WorkspaceContext.Provider>
 }
 
 function WelcomeMouseHover() {
@@ -543,7 +544,8 @@ function WelcomeMouseHover() {
   return null
 }
 
-function OpenTuiWorkspace() {
+function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: React.RefObject<string | undefined> }) {
+  const [scopedRepositoryOverlay, setScopedRepositoryOverlay] = useState<{ surface: PluginSurfaceId; cwd: string; launch?: import('../../lib/plugins/runLaunch').PluginRunLaunchService } | null>(null)
   const {
     workspaceContext, workspaceId, workspaceCwd, spacesState, workspacesEnabled, toggleWorkspaces,
     workspaceLaunched, setWorkspaceLaunched, workspaceHasSession, setWorkspaceHasSession,
@@ -5423,6 +5425,7 @@ function OpenTuiWorkspace() {
       } : { notices }, input).catch(error => { if (!(error instanceof Error && error.name === 'AbortError')) showNotice('error', error instanceof Error ? error.message : 'Plugin command failed') })
       return
     }
+    if (isPluginSurfaceId(command.opens)) setScopedRepositoryOverlay(null)
     if (isPluginSurfaceId(command.opens) && pluginSurfaceWants(command.opens, 'composer')) rememberComposerCursor()
     runRunPluginCommand({
     selectedSession, showNotice, pluginServiceGaps, gitRepoCwd, setEditorInitialPath,
@@ -5435,6 +5438,12 @@ function OpenTuiWorkspace() {
     const command = getPluginCommand(id)
     if (command) runPluginCommand(command, session === undefined ? selectedSession : session)
   })
+  useEffect(() => {
+    const command = pendingStartupCommand.current
+    pendingStartupCommand.current = undefined
+    const surface = command ? getPluginCommand(command) : undefined
+    if (surface && !surface.handler && surface.scope === 'application') runPluginCommandId(surface.id)
+  }, [pendingStartupCommand, runPluginCommandId])
   const runComposerWindowWidgetCommand = useStableEvent((id: string) => {
     setComposerWindowOpen(false)
     runPluginCommandId(id)
@@ -5745,6 +5754,26 @@ function OpenTuiWorkspace() {
     'spec-kit': tuiSpecKit,
     compound: tuiCompound,
     'session-navigation': { open: openSessionAtMessage },
+    'workspace-navigation': {
+      openGit: cwd => { setPluginOverlay(null); openSurfaceWindow('diff', { cwd }) },
+      openRun: id => {
+        if (!isPluginEnabled('coordination')) throw new Error('Enable the Coordination plugin to open a team.')
+        setCoordBoardRunId(id)
+        setPluginOverlay('coordination')
+      },
+      openWorkflow: (cwd, launch) => {
+        if (!isPluginEnabled('coordination')) throw new Error('Enable the Coordination plugin to start a team.')
+        setScopedRepositoryOverlay({ surface: 'new-workflow', cwd, launch: {
+          ...launch,
+          start: async (params, signal) => {
+            const result = await launch.start(params, signal)
+            registerAcceptedRun(result)
+            return result
+          },
+        } })
+        setPluginOverlay('new-workflow')
+      },
+    },
     'activity-control': activityControl,
     provenance: tuiProvenance,
     'line-cost': tuiLineCost,
@@ -7916,6 +7945,7 @@ function OpenTuiWorkspace() {
         pluginSelectedDetail={pluginSelectedDetail}
         pluginLiveTranscript={pluginLiveTranscript}
         pluginOpenRequests={pluginOpenRequests}
+        scopedRepository={scopedRepositoryOverlay}
         density={density}
         showToolCalls={showToolCalls}
         splitPaneShouldYield={splitPaneShouldYield}

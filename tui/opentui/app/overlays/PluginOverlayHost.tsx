@@ -22,6 +22,7 @@ type PluginOverlayHostProps = {
   density: TuiDensity
   showToolCalls: boolean
   splitPaneShouldYield: () => boolean
+  scopedRepository?: { surface: PluginSurfaceId; cwd: string; launch?: import('../../../../lib/plugins/runLaunch').PluginRunLaunchService } | null
   gitRepoCwd: string
   gitSessionId: string | null
   pluginServicesFor: (surfaceId: PluginSurfaceId) => TuiProvidedPluginServices
@@ -47,41 +48,44 @@ export function PluginOverlayHost(props: PluginOverlayHostProps) {
     checkpointFocusPrompt, runCommandForPlugin, theme, composerAccentColor, width, height,
     closePluginOverlay, offerPopoverPlacement, registerPluginOverlayKeys,
   } = props
+  if (!pluginOverlay) return null
+  const scoped = props.scopedRepository?.surface === pluginOverlay ? props.scopedRepository : null
+  const session = pluginSessionFor(pluginOverlay)
+  const scrim = getPluginSurface(pluginOverlay).scrim
+  const provided = pluginServicesFor(pluginOverlay)
   return (
-    pluginOverlay ? (
-        <PluginSurfaceHost
-          surfaceId={pluginOverlay}
-          placement="overlay"
-          session={pluginSessionFor(pluginOverlay)}
-          sessionKey={pluginSessionFor(pluginOverlay) ? sessionKey(pluginSessionFor(pluginOverlay)!) : null}
-          selected={pluginSelectedDetail}
-          live={pluginLiveTranscript}
-          request={pluginOpenRequests[pluginOverlay]?.count}
-          density={density}
-          showToolCalls={showToolCalls}
-          shouldYield={splitPaneShouldYield}
-          cwd={gitRepoCwd}
-          repositorySessionId={gitSessionId}
-          provided={pluginServicesFor(pluginOverlay)}
-          syntaxStyle={handoffBriefSyntaxStyle}
-          path={editorInitialPath}
-          line={editorInitialLine}
-          turn={pluginOverlay === 'checkpoints' ? checkpointFocusPrompt : null}
-          runCommand={runCommandForPlugin}
-          theme={theme}
-          accent={composerAccentColor}
-          width={width}
-          height={height}
-          focused
-          // A modal surface (`scrim` in its manifest) turns on the root's modal scrim, so it
-          // must be mounted above that scrim, or the panel is dimmed with everything behind it.
-          // It then needs no dimming layer of its own.
-          zIndex={getPluginSurface(pluginOverlay).scrim ? MODAL_CONTENT_Z_INDEX : undefined}
-          scrim={!getPluginSurface(pluginOverlay).scrim}
-          onClose={closePluginOverlay}
-          onDetach={offerPopoverPlacement ? () => offerPopoverPlacement(pluginOverlay) : undefined}
-          onKeyHandlerReady={registerPluginOverlayKeys}
-        />
-      ) : null
+    <PluginSurfaceHost
+      surfaceId={pluginOverlay}
+      placement="overlay"
+      session={session}
+      sessionKey={session ? sessionKey(session) : null}
+      selected={pluginSelectedDetail}
+      live={pluginLiveTranscript}
+      request={pluginOpenRequests[pluginOverlay]?.count}
+      density={density}
+      showToolCalls={showToolCalls}
+      shouldYield={splitPaneShouldYield}
+      cwd={scoped?.cwd ?? gitRepoCwd}
+      repositorySessionId={scoped ? null : gitSessionId}
+      provided={scoped?.launch ? { ...provided, 'run-launch': scoped.launch } : provided}
+      syntaxStyle={handoffBriefSyntaxStyle}
+      path={editorInitialPath}
+      line={editorInitialLine}
+      turn={pluginOverlay === 'checkpoints' ? checkpointFocusPrompt : null}
+      runCommand={runCommandForPlugin}
+      theme={theme}
+      accent={composerAccentColor}
+      width={width}
+      height={height}
+      focused
+      // A modal surface (`scrim` in its manifest) turns on the root's modal scrim, so it
+      // must be mounted above that scrim, or the panel is dimmed with everything behind it.
+      // It then needs no dimming layer of its own.
+      zIndex={scrim ? MODAL_CONTENT_Z_INDEX : undefined}
+      scrim={!scrim}
+      onClose={closePluginOverlay}
+      onDetach={!scoped && offerPopoverPlacement ? () => offerPopoverPlacement(pluginOverlay) : undefined}
+      onKeyHandlerReady={registerPluginOverlayKeys}
+    />
   )
 }

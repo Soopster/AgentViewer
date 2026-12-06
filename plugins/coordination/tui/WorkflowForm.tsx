@@ -12,7 +12,7 @@ import { composerKeyBindings } from '../../../tui/opentui/shell/sdk'
 import { renderInlineTextSegments } from '../../../tui/opentui/shell/sdk'
 import { type CoordModalFocus, parseCoordContractLines, coordRunProviders } from './runSetup'
 
-export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, accountId, coordModalOpen, width, height, coordError, provider, selectedSession, coordProviderOverride, coordTeammateProviderOverride, coordPlaybookName, coordPlaybooks, coordPlaybookArgsDraft, coordDraft, coordModalFocus, theme, coordTextareaRef, handleCoordContentChange, submitCoordinatedRun, composerBaseTextareaStyle, coordAcceptanceDraft, setCoordAcceptanceDraft, coordNonGoalsDraft, setCoordNonGoalsDraft, coordManualQaDraft, setCoordManualQaDraft, coordEscalationDraft, setCoordEscalationDraft, setCoordPlaybookArgsDraft, setCoordModalFocus, coordProviderPoolIndex, coordMaxAgents, coordMaxTokens, setCoordMaxTokens, coordMaxDurationMinutes, setCoordMaxDurationMinutes, coordUseWorktrees, coordGateDraft, setCoordGateDraft, coordRequirePlanApproval, coordAutonomy, coordRequireReview, coordBusy }: {
+export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, accountId, launchNotice, coordModalOpen, width, height, coordError, provider, selectedSession, coordProviderOverride, coordTeammateProviderOverride, coordPlaybookName, coordPlaybooks, coordPlaybookArgsDraft, coordDraft, coordModalFocus, theme, coordTextareaRef, handleCoordContentChange, submitCoordinatedRun, composerBaseTextareaStyle, coordAcceptanceDraft, setCoordAcceptanceDraft, coordNonGoalsDraft, setCoordNonGoalsDraft, coordManualQaDraft, setCoordManualQaDraft, coordEscalationDraft, setCoordEscalationDraft, setCoordPlaybookArgsDraft, setCoordModalFocus, coordProviderPoolIndex, coordMaxAgents, coordMaxTokens, setCoordMaxTokens, coordMaxDurationMinutes, setCoordMaxDurationMinutes, coordUseWorktrees, coordGateDraft, setCoordGateDraft, coordRequirePlanApproval, coordAutonomy, coordRequireReview, coordBusy }: {
   docked?: boolean
   onDetach?: () => void
   focused: boolean
@@ -23,6 +23,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
   width: number
   height: number
   coordError: string | null
+  launchNotice?: string
   provider: ProviderSelection
   selectedSession: Session | null
   coordProviderOverride: AgentProvider | null
@@ -73,7 +74,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
         const compact = overlayHeight < 29
         const headerHeight = 3
         const footerHeight = 2
-        const bodyHeight = Math.max(overlayHeight - headerHeight - footerHeight - (coordError ? 1 : 0) - 2, 12)
+        const bodyHeight = Math.max(overlayHeight - headerHeight - footerHeight - (coordError ? 1 : 0) - (launchNotice ? 1 : 0) - 2, 12)
         const splitLayout = contentWidth >= 96 && bodyHeight >= 23
         const runtimePaneWidth = splitLayout ? Math.max(52, Math.floor(contentWidth * 0.58)) : contentWidth
         const sidePaneWidth = splitLayout ? Math.max(contentWidth - runtimePaneWidth - 1, 34) : contentWidth
@@ -407,6 +408,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
             </box>
             </box>
 
+            {launchNotice && <text fg={theme.dim} truncate>{launchNotice}</text>}
             {coordError ? (
               <box paddingX={1} height={1} overflow="hidden">
                 <text fg={theme.red} wrapMode="none">{fitText(coordError, contentWidth)}</text>

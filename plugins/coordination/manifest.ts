@@ -43,7 +43,7 @@ export const manifest = {
   }, {
     id: 'new-workflow', title: '◆ New workflow', pin: 'cwd', single: true, keys: 'capture',
     placements: ['overlay', 'window'], windowLabel: 'New workflow in a window',
-    services: ['repository', 'playbooks', 'run-launch'], optionalServices: ['session', 'composer', 'notices', 'coordination'],
+    services: ['repository', 'playbooks', 'run-launch'], optionalServices: ['session', 'composer', 'notices', 'coordination', 'workspace-navigation'],
   }],
   commands: [{
     id: 'coord-start', label: 'Start coordinated run', category: 'Coordination',

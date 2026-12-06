@@ -471,6 +471,7 @@ export default function NewWorkflow(props: Props) {
   return <>
     {(error || loadError) && <p role="alert">{error ?? loadError}</p>}
     {notice && <p role="status">{notice}</p>}
+    {props.launchService.notice && <p className="px-4 py-2 text-sm">{props.launchService.notice}</p>}
               <section className="av-coord-start">
                 {playbookManagerOpen ? (
                   <PlaybookManager

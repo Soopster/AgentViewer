@@ -45,6 +45,7 @@ export type WebPluginServices = {
   beads?: import('../../lib/plugins/beads').PluginBeadsService
   'chief-of-staff'?: import('../../lib/plugins/chiefOfStaff').PluginChiefOfStaffService
   'activity-control'?: import('../../lib/plugins/activityControl').PluginActivityControl
+  'workspace-navigation'?: import('../../lib/plugins/workspaceNavigation').PluginWorkspaceNavigation
   'session-navigation'?: import('../../lib/plugins/bookmarks').PluginSessionNavigation
   /** Every session the shell lists in scope, the selected one and its transcript, and selecting one. */
   'session-fleet'?: {
@@ -101,6 +102,7 @@ export type WebPluginServices = {
   }
   /** Coordinator runs and a conversation's team, as the page and the session view host them. */
   coordination?: {
+    readonly initialRunId?: string
     readonly provider: ProviderSelection
     /** The conversation in view: the control center's context, the teammates panel's lead. */
     readonly selectedSession: Session | null

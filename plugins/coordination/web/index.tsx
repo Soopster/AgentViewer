@@ -17,10 +17,12 @@ function ControlCenterSurface({ services, useState, instanceId }: WebPluginViewP
   const coordination = services.coordination!
   return (
     <AgentTeamCoordinator
+      key={coordination.initialRunId ?? "latest"}
       runLaunchService={services['run-launch']!}
       playbooksService={services.playbooks!}
       playbookState={useState}
       instanceId={instanceId}
+      initialRunId={coordination.initialRunId}
       provider={coordination.provider}
       selectedSession={coordination.selectedSession}
       onOpenSession={coordination.openSession}
@@ -90,7 +92,8 @@ function NewWorkflowSurface({ services, target, instanceId, useState, close, pla
   if (!cwd) return <p role="alert">Open a repository to start a workflow.</p>
   const view = <div style={{ height: '100%', overflow: 'auto' }}><NewWorkflow baseCwd={cwd}
     ownerKey={`${instanceId}:${session ? sessionIdentityKey(session) : 'repository'}`} useScopedState={useState}
-    defaults={defaults} playbooksService={services.playbooks!} launchService={launch} /></div>
+    defaults={defaults} playbooksService={services.playbooks!} launchService={launch}
+    onStarted={services['workspace-navigation'] ? result => services['workspace-navigation']!.openRun(result.snapshot.run.id) : undefined} /></div>
   return placement === 'overlay' ? <div role="dialog" aria-modal="true" aria-label="Start coordinated run" tabIndex={-1} ref={frame}
     onPointerDown={event => { if (event.target === event.currentTarget) close() }}
     style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,0.35)', padding: 16 }}>

@@ -392,15 +392,16 @@ async function listViewSessionsImpl(params: ListParams): Promise<Session[]> {
   return finish(page.map((session) => applyProviderInstance(session, instance)))
 }
 
-export async function readViewSessionInfo(sessionId: string, providerOverride?: AgentProvider): Promise<SessionInfo | null> {
+export async function readViewSessionInfo(sessionId: string, providerOverride?: AgentProvider, providerInstanceId?: string): Promise<SessionInfo | null> {
   const provider = await resolveProvider(providerOverride)
   const adapter = await getSessionAdapter(provider)
   if (!adapter.readSessionInfo) return null
-  return withSessionInstance(provider, sessionId, async () => {
+  const read = async () => {
     const info = await adapter.readSessionInfo!(sessionId)
     const instance = currentProviderInstance()
     return info && instance?.provider === provider ? applyProviderInstance(info, instance) : info
-  })
+  }
+  return providerInstanceId ? withProviderInstance(providerInstanceId, provider, read) : withSessionInstance(provider, sessionId, read)
 }
 
 export async function patchViewSession(sessionId: string, body: Record<string, unknown>, providerOverride?: AgentProvider): Promise<void> {

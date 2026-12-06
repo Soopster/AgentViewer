@@ -527,6 +527,13 @@ function initializeSchema(db: SqliteDatabase): void {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS protocol_companion_launches (
+      source_key TEXT PRIMARY KEY,
+      request_id TEXT NOT NULL,
+      fingerprint TEXT NOT NULL,
+      run_id TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS protocol_agents (
       id TEXT NOT NULL,
       run_id TEXT NOT NULL REFERENCES protocol_runs(id) ON DELETE CASCADE,
@@ -10666,23 +10673,56 @@ async function spawnAdditionalTeammateReserved(
   return { agentId, name }
 }
 
+type CompanionLaunch = { sourceKey: string; requestId: string; fingerprint: string }
+
+export async function readProtocolCompanionRun(source: { provider: AgentProvider; providerInstanceId: string; sessionId: string }, sourceKey: string) {
+  const db = await getDatabase()
+  const direct = db.prepare(`SELECT run_id FROM protocol_agents WHERE provider = ? AND
+    COALESCE(provider_instance_id, provider) = ? AND session_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`)
+    .get(source.provider, source.providerInstanceId, source.sessionId) as Row | undefined
+  if (direct) return { runId: String(direct.run_id), launchPending: false }
+  const link = db.prepare(`SELECT launch.run_id, run.id IS NOT NULL AS accepted
+    FROM protocol_companion_launches launch LEFT JOIN protocol_runs run ON run.id = launch.run_id WHERE launch.source_key = ?`)
+    .get(sourceKey) as Row | undefined
+  return { runId: link?.accepted ? String(link.run_id) : undefined, launchPending: Boolean(link && !link.accepted) }
+}
+
+function recoveredCompanionLaunch(db: SqliteDatabase, runId: string): StartProtocolRunResult | null {
+  const snapshot = readSnapshotSync(db, runId)
+  const lead = snapshot?.agents.find(agent => agent.role === 'lead')
+  if (!snapshot || !lead) return null
+  return { snapshot, sessions: [{
+    sessionId: lead.sessionId, provider: lead.provider, providerInstanceId: lead.providerInstanceId,
+    cwd: lead.worktreePath, summary: 'Team lead', isPending: controllers.get(runId)?.pendingSessions.has(lead.sessionId) ?? false,
+  }] }
+}
+
+export async function readProtocolCompanionLaunch(companion: CompanionLaunch): Promise<StartProtocolRunResult | null> {
+  const db = await getDatabase()
+  const row = db.prepare('SELECT run_id, fingerprint FROM protocol_companion_launches WHERE source_key = ? AND request_id = ?')
+    .get(companion.sourceKey, companion.requestId) as Row | undefined
+  if (!row) return null
+  if (row.fingerprint !== companion.fingerprint) throw new Error('This request already submitted different workflow settings. Check the linked team before changing them.')
+  return recoveredCompanionLaunch(db, String(row.run_id))
+}
+
 /**
  * Start a coordinated run: create the LEAD session immediately (returned so
  * the UI can open its tab), then asynchronously run the phases — lead plans
  * the task board, teammates spawn into their configured checkouts and work the claim loop,
  * lead synthesizes when the board is done.
  */
-export async function startProtocolRun(params: StartProtocolRunParams): Promise<StartProtocolRunResult> {
+export async function startProtocolRun(params: StartProtocolRunParams, companion?: CompanionLaunch): Promise<StartProtocolRunResult> {
   // Validate before creating a provider session, worktree or durable run. Existing
   // SDK callers may already be explicitly bound; otherwise use the provider default.
   if (params.providerInstanceId !== undefined && !params.providerInstanceId.trim()) {
     throw new Error('providerInstanceId must be a non-empty string')
   }
   const instance = await resolveProviderInstance(params.providerInstanceId ?? currentProviderInstanceId(params.provider), params.provider)
-  return withProviderInstance(instance.id, params.provider, () => startBoundProtocolRun(params, instance.id))
+  return withProviderInstance(instance.id, params.provider, () => startBoundProtocolRun(params, instance.id, companion))
 }
 
-async function startBoundProtocolRun(params: StartProtocolRunParams, providerInstanceId: string): Promise<StartProtocolRunResult> {
+async function startBoundProtocolRun(params: StartProtocolRunParams, providerInstanceId: string, companion?: CompanionLaunch): Promise<StartProtocolRunResult> {
   const playbook = params.playbookName ? await loadRunPlaybook(params.baseCwd, params.playbookName) : undefined
   if (playbook && params.playbookArgs === undefined && playbookExpectsArgs(playbook)) {
     throw new Error(
@@ -10700,6 +10740,24 @@ async function startBoundProtocolRun(params: StartProtocolRunParams, providerIns
   const acceptanceContract = normalizeAcceptanceContract(prompt, params.acceptanceContract ?? playbook?.acceptanceContract)
   const requireReview = (params.requireReview ?? playbook?.requireReview) === true
   const budget = params.budget ?? playbook?.budget
+
+  if (companion) {
+    // The reservation precedes provider creation across processes. A crash in that
+    // interval leaves an uncertain launch instead of replaying a possible side effect.
+    const recovered = await enqueueWrite(db => {
+      const reservation = db.prepare('INSERT OR IGNORE INTO protocol_companion_launches (source_key, request_id, fingerprint, run_id) VALUES (?, ?, ?, ?)')
+        .run(companion.sourceKey, companion.requestId, companion.fingerprint, runId)
+      if (Number(reservation.changes) > 0) return null
+      const prior = db.prepare('SELECT run_id, request_id, fingerprint FROM protocol_companion_launches WHERE source_key = ?').get(companion.sourceKey) as Row
+      if (prior.request_id === companion.requestId && prior.fingerprint !== companion.fingerprint) {
+        throw new Error('This request already submitted different workflow settings. Check the linked team before changing them.')
+      }
+      const result = recoveredCompanionLaunch(db, String(prior.run_id))
+      if (result) return result
+      throw new Error('Team launch is pending or its result is uncertain. Refresh the Herdr conversation before trying again.')
+    })
+    if (recovered) return recovered
+  }
 
   noteKeyedSideEffect()
   const leadSession = await createNewViewSession({
@@ -10918,7 +10976,9 @@ export async function deleteProtocolRun(runId: string): Promise<{ deleted: boole
   // SDK interrupt is wedged. Cleanup below remains bounded and best effort.
   const deleted = await enqueueWrite((tx) => {
     const result = tx.prepare('DELETE FROM protocol_runs WHERE id = ?').run(runId) as { changes?: number | bigint } | undefined
-    return Number(result?.changes ?? 0) > 0
+    if (!Number(result?.changes ?? 0)) return false
+    tx.prepare('DELETE FROM protocol_companion_launches WHERE run_id = ?').run(runId)
+    return true
   })
   notifyRunChanged(runId)
   await Promise.allSettled(agents.flatMap((agent) => {

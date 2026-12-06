@@ -3,6 +3,7 @@ import type { AgentProvider } from '../types'
 
 /** Captured launch defaults and the host-owned lifetime of an accepted run. */
 export type PluginRunLaunchService = {
+  readonly notice?: string
   readonly defaults?: {
     readonly provider: AgentProvider
     readonly providerInstanceId?: string

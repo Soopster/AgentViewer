@@ -66,6 +66,7 @@ export type TuiPluginServices = {
     readonly remove: () => void
   }
   'activity-control'?: import('../../../lib/plugins/activityControl').PluginActivityControl
+  'workspace-navigation'?: import('../../../lib/plugins/workspaceNavigation').PluginWorkspaceNavigation
   'session-navigation'?: import('../../../lib/plugins/bookmarks').PluginSessionNavigation
   provenance?: import('../../../lib/plugins/provenance').PluginProvenanceService
   'instructions-manager'?: import('../../../lib/plugins/instructionsManager').InstructionsManagerService

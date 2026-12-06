@@ -101,7 +101,7 @@ try {
   if (!renderer.isDestroyed) {
     const { default: OpenTuiApp } = await import('./App')
     if (!renderer.isDestroyed) {
-      createRoot(renderer).render(<><OpenTuiApp /><CoverWithStartup /></>)
+      createRoot(renderer).render(<><OpenTuiApp startupCommand={process.env.AGENT_VIEWER_START_COMMAND} /><CoverWithStartup /></>)
       startup?.closeWhen(startupReady)
     }
   }
