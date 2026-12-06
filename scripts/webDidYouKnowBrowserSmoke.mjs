@@ -91,6 +91,18 @@ try {
   assert.equal(factReads.length, 0)
   await openPalette('Did you know?')
   await page.getByText('Did you know? Project facts', { exact: true }).click()
+  const factsPopover = page.getByRole('dialog', { name: 'Did you know?', exact: true })
+  await factsPopover.getByText('Project fact for alpha', { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await factsPopover.waitFor({ state: 'detached' })
+  await openPalette('Did you know?')
+  await page.getByText('Did you know? Project facts', { exact: true }).click()
+  await factsPopover.getByRole('button', { name: 'View source', exact: true }).click()
+  await factsPopover.waitFor({ state: 'detached' })
+  await page.locator('[data-timeline-key]').getByText('Production fixture response', { exact: true }).waitFor()
+  factReads.length = 0
+  await openPalette('Did you know?')
+  await page.getByText('Did you know? Open in side panel', { exact: true }).click()
   await factsPanel.getByText('Project fact for alpha', { exact: true }).waitFor()
   assert.deepEqual(factReads.at(-1), { sessionId: 'alpha', provider: 'claude', providerInstanceId: 'claude', force: false })
   await factsPanel.getByRole('button', { name: 'Refresh now' }).click()
@@ -110,7 +122,7 @@ try {
   assert.equal(factsDisabled, true)
   await page.getByRole('button', { name: 'Hide panel', exact: true }).click()
   assert.deepEqual(errors, [])
-  console.log('Production Web Did you know: palette, panel, refresh, source and disable passed')
+  console.log('Production Web Did you know: palette, popover, panel, refresh, source and disable passed')
 } finally {
   await browser?.close()
   if (server.exitCode === null) {

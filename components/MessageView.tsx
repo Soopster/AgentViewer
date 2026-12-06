@@ -190,6 +190,7 @@ function MessageViewInner({
   onSelectTab,
   onCloseTab,
   onOpenSession,
+  onNavigateSession,
   composerInsertRequest,
   onComposerInsertConsumed,
   openCodeTodos,
@@ -1777,6 +1778,7 @@ function MessageViewInner({
 
   const sessionPluginServices = useMemo<WebPluginServices>(() => ({
     session: { session },
+    ...(onNavigateSession ? { 'session-navigation': { open: onNavigateSession } } : {}),
     composer: { insertText: insertPromptText, readDraft: () => inputTextRef.current, liveCommands: () => liveSlashCommands, attachContext: attachment => insertContextAttachments([attachment]) },
     ...(canUseChannelBridge ? { 'channel-bridge': { ...channelBridge, acquireView: acquireChannelBridgeView, accent: { cssVar: composerConfig.cssAccentVar, cssRgb: composerConfig.cssAccentRgb, label: composerConfig.label } } } : {}),
     ...(canUseIdeBridge ? { 'ide-bridge': { ...ideBridge, acquireView: acquireIdeBridgeView, accent: { cssVar: composerConfig.cssAccentVar, cssRgb: composerConfig.cssAccentRgb, label: composerConfig.label } } } : {}),
@@ -1785,7 +1787,7 @@ function MessageViewInner({
     'task-control': session && !session.isPending
       ? createWebTaskControls(session, readerPlugins.isCurrent, handleJumpToMessage)
       : { jumpTo: handleJumpToMessage },
-  }), [session, sessionInfo, threadedFull, messages, liveThreadedMessages, openCodeTodos, codexPlan, readerPlugins.isCurrent, handleJumpToMessage, insertPromptText, insertContextAttachments, canUseChannelBridge, canUseIdeBridge, channelBridge, ideBridge, acquireChannelBridgeView, acquireIdeBridgeView, composerConfig, liveSlashCommands])
+  }), [session, onNavigateSession, sessionInfo, threadedFull, messages, liveThreadedMessages, openCodeTodos, codexPlan, readerPlugins.isCurrent, handleJumpToMessage, insertPromptText, insertContextAttachments, canUseChannelBridge, canUseIdeBridge, channelBridge, ideBridge, acquireChannelBridgeView, acquireIdeBridgeView, composerConfig, liveSlashCommands])
 
   const handleReviewJumpToMessage = useCallback((messageId: string) => {
     setShowReviewMode(false)

@@ -25,6 +25,7 @@ export type Props = {
   pinnedTabKeys?: readonly string[]
   /** Opens a session that isn't necessarily in the current sidebar/tab list — e.g. an OpenCode subagent's own real child session, deep-linked from an inline AgentCard's "Open session" action. */
   onOpenSession?: (session: Session) => void
+  onNavigateSession?: import('@/lib/plugins/bookmarks').PluginSessionNavigation['open']
   composerInsertRequest?: { requestId: number; text: string}  | null
   onComposerInsertConsumed?: (requestId: number) => void
   openCodeTodos?: OpenCodeTodo[]

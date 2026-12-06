@@ -5,6 +5,7 @@ import { FactsRefreshError, factsKey, type FactsTarget } from '../../lib/didYouK
 import type { PluginSessionNavigation } from '../../lib/plugins/bookmarks'
 import { applyPluginSettings, readPluginSettings, withPluginEnabled } from '../../lib/plugins/enablement'
 import { DARK_THEME } from '../theme'
+import { DETACH_BUTTON_ID } from './shell/overlayDetach'
 import { PluginSurfaceHost, type PluginSurfaceHostProps } from './shell/PluginSurfaceHost'
 import { act, testRender } from './testRender'
 
@@ -30,16 +31,21 @@ const target: FactsTarget = { provider: 'codex', providerInstanceId: 'work', ses
 const opened: Array<Parameters<PluginSessionNavigation['open']>> = []
 const navigation: PluginSessionNavigation = { open: (...args) => opened.push(args) }
 let switchInstance: (id: string) => void
+let showPopover: () => void
+let closed = 0
+let detached = 0
 let handle: Parameters<PluginSurfaceHostProps['onKeyHandlerReady']>[0]
 const captureKeys: PluginSurfaceHostProps['onKeyHandlerReady'] = next => { handle = next }
 
 function Harness() {
   const [instance, setInstance] = useState(target.providerInstanceId)
+  const [overlay, setOverlay] = useState(false)
   switchInstance = setInstance
+  showPopover = () => setOverlay(true)
   const session = { ...target, providerInstanceId: instance }
-  return <PluginSurfaceHost surfaceId="did-you-know" placement="panel" session={session} sessionKey={factsKey(session)}
+  return <PluginSurfaceHost surfaceId="did-you-know" placement={overlay ? 'overlay' : 'panel'} session={session} sessionKey={factsKey(session)}
     width={54} height={18} focused theme={DARK_THEME} provided={{ 'session-navigation': navigation }}
-    onKeyHandlerReady={captureKeys} onClose={() => {}} />
+    onKeyHandlerReady={captureKeys} onClose={() => { closed++; setOverlay(false) }} onDetach={() => { detached++ }} />
 }
 
 const settings = readPluginSettings()
@@ -67,10 +73,25 @@ try {
   await act(async () => switchInstance('personal'))
   await waitFor('Fact for personal')
   assert(!setup.captureCharFrame().includes('Fact for work'))
+  await act(async () => showPopover())
+  await waitFor('⧉ window')
+  const detach = setup.renderer.root.findDescendantById(DETACH_BUTTON_ID)
+  assert(detach)
+  const popover = setup.captureCharFrame()
+  assert.match(popover.split('\n')[detach.y]!, /[┌┏╭].*Did you know\?.*⧉ window.*[┐┓╮]/, popover)
+  await act(async () => { await setup.mockMouse.click(detach.x + 1, detach.y); await setup.flush() })
+  assert.equal(detached, 1)
+  await key('escape')
+  assert.equal(closed, 1)
+  await act(async () => showPopover())
+  await waitFor('Fact for personal')
+  await key('1')
+  assert.equal(closed, 2)
+  assert.deepEqual(opened.at(-1), [{ ...target, providerInstanceId: 'personal' }, 'reply'])
   await act(async () => applyPluginSettings(withPluginEnabled(settings, 'did-you-know', false)))
   await waitFor('is turned off.')
   assert(!setup.captureCharFrame().includes('Fact for personal'))
-  console.log('Did you know OpenTUI host: panel, qualified source, manual refresh, error retention, selection and disable passed')
+  console.log('Did you know OpenTUI host: panel, popover, window control, qualified source, refresh, selection and disable passed')
 } finally {
   await act(async () => setup.renderer.destroy())
   applyPluginSettings(settings)

@@ -586,6 +586,7 @@ export default function Home() {
                     onCloseTab={closeTab}
                     pinnedTabKeys={pinnedTabKeys}
                     onOpenSession={selectCommandPaletteSession}
+                    onNavigateSession={openSessionFromPlugin}
                     composerInsertRequest={composerInsertRequest}
                     onComposerInsertConsumed={consumeComposerInsertRequest}
                     openCodeTodos={openCodeTodosForView}

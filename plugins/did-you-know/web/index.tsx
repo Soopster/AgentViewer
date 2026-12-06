@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { WebPluginView, WebPluginViewProps } from '@/components/shell/pluginTypes'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
@@ -22,7 +23,11 @@ const loadFacts: LoadFacts = async (target, force, signal) => {
   return response.json()
 }
 
-function FactsPanel({ target, navigation }: { target: FactsTarget; navigation: PluginSessionNavigation }) {
+function FactsPanel({ target, navigation, closePopover }: {
+  target: FactsTarget
+  navigation: PluginSessionNavigation
+  closePopover?: () => void
+}) {
   const { snapshot, pending, error, refresh } = useFacts(target, loadFacts)
   const status = factsStatus(snapshot ?? null, pending)
 
@@ -40,7 +45,10 @@ function FactsPanel({ target, navigation }: { target: FactsTarget; navigation: P
         <CardFooter className="flex-col items-start gap-2">
           {item.sources.map((source, index) => <div key={`${source.messageId}:${source.quote}`} className="min-w-0">
             <blockquote className="break-words text-xs text-muted-foreground">{source.quote}</blockquote>
-            <Button size="sm" variant="link" onClick={() => navigation.open(target, source.messageId)}>
+            <Button size="sm" variant="link" onClick={() => {
+              closePopover?.()
+              navigation.open(target, source.messageId)
+            }}>
               {item.sources.length === 1 ? 'View source' : `View source ${index + 1}`}
             </Button>
           </div>)}
@@ -50,11 +58,35 @@ function FactsPanel({ target, navigation }: { target: FactsTarget; navigation: P
   </section>
 }
 
-function DidYouKnow({ services }: WebPluginViewProps) {
+function FactsPopover({ close, children }: { close: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+
+  return <dialog ref={ref} aria-label="Did you know?" onCancel={event => { event.preventDefault(); close() }}
+    className="fixed inset-0 m-auto h-[min(36rem,calc(100dvh-2rem))] w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-lg border bg-background text-foreground shadow-xl backdrop:bg-black/40">
+    <div className="flex h-full flex-col">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-2">
+        <h2 className="font-semibold">Did you know?</h2>
+        <Button size="sm" variant="ghost" onClick={close}>Close</Button>
+      </header>
+      {children}
+    </div>
+  </dialog>
+}
+
+function DidYouKnow({ services, placement, close }: WebPluginViewProps) {
   const session = services.session?.session
   if (!session || session.isPending) return <p className="p-4 text-sm text-muted-foreground">{FACTS_EMPTY}</p>
   const target = factsTarget(session)
-  return <FactsPanel key={factsKey(target)} target={target} navigation={services['session-navigation']!} />
+  const overlay = placement === 'overlay'
+  const facts = <FactsPanel key={factsKey(target)} target={target} navigation={services['session-navigation']!}
+    closePopover={overlay ? close : undefined} />
+  return overlay ? <FactsPopover close={close}>{facts}</FactsPopover> : facts
 }
 
 export const module: PluginViewModule<WebPluginView> = {
