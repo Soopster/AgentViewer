@@ -3,6 +3,7 @@ import React from 'react'
 import { createCliRenderer } from '@opentui/core'
 import { createRoot } from '@opentui/react'
 import { openTuiStartupScreen } from './shell/startupPlugins'
+import { startupReady } from './shell/startupReady'
 import { TUI_RENDER_POLICY } from './renderPolicy'
 import { createCompactingStdout } from './compactStdout'
 import { startRawHeapSampler, reportWorkerHeap } from './workerHeapProbe'
@@ -90,15 +91,22 @@ if (process.env.AGENT_VIEWER_TERMINAL_CONTROL !== '0') {
   void import('./terminalControl').then(({ startTerminalControl }) => startTerminalControl()).catch(() => {})
 }
 
-const closeStartup = await openTuiStartupScreen(renderer)
+// The app loads, mounts and reads its first session behind the startup screen.
+const startup = await openTuiStartupScreen(renderer)
+function CoverWithStartup() {
+  React.useLayoutEffect(() => startup?.cover(), [])
+  return null
+}
 try {
   if (!renderer.isDestroyed) {
     const { default: OpenTuiApp } = await import('./App')
-    closeStartup?.()
-    if (!renderer.isDestroyed) createRoot(renderer).render(<OpenTuiApp />)
+    if (!renderer.isDestroyed) {
+      createRoot(renderer).render(<><OpenTuiApp /><CoverWithStartup /></>)
+      startup?.closeWhen(startupReady)
+    }
   }
 } catch (error) {
-  closeStartup?.()
+  startup?.close()
   renderer.off('destroy', exitAfterClose)
   renderer.destroy()
   await renderer.closed.catch(() => {})

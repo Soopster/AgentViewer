@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { markStartupReady } from './shell/startupReady'
 import { pluginWaiting } from '../../lib/plugins/runtimeActivity'
 import { isClaudeComposerPermissionMode } from '../../lib/claudePermissionMode'
 import { isStripStat, joinStripSegments, shapeStripSegments } from './composerStrip'
@@ -537,6 +538,7 @@ export default function OpenTuiApp() {
 }
 
 function WelcomeMouseHover() {
+  useEffect(markStartupReady, [])
   useMouseHover(LIGHT_THEME.text)
   return null
 }
@@ -4183,6 +4185,16 @@ function OpenTuiWorkspace() {
     setSplitOrientation, setSplitReaderShare, setFocusedPane, refreshSessions, setError,
     setLoadingSessions, setBootstrapped,
   }), [refreshSessions])
+
+  // Ready once the session list is in and the selected transcript is on screen.
+  // The short hold covers the list arriving a commit after loading ends.
+  const startupSettled = bootstrapped && !loadingSessions && (Boolean(error) || !selectedSessionTarget || Boolean(selectedSession?.isPending)
+    || Boolean(sessionDetail?.info && sessionKey(sessionDetail.info) === sessionKey(selectedSessionTarget)))
+  useEffect(() => {
+    if (!startupSettled) return
+    const timer = setTimeout(markStartupReady, 80)
+    return () => clearTimeout(timer)
+  }, [startupSettled])
 
   useEffect(() => runSessionDetailLoadEffect({
     bootstrapped, selectedSessionTarget, selectedSession, setSessionDetail, setLoadingDetail,
