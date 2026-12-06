@@ -1100,6 +1100,12 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   // that write cost the root a second render per switch.
   const workspaceReaderSession = workspaceContext.runtime.get<Session | null>('readerSession', null, true)
   const setWorkspaceReaderSession = useStableEvent((session: Session | null) => { workspaceContext.runtime.set('readerSession', session) })
+  // The rail can retain its cursor after the active reader closes.
+  const clearClosedSession = useStableEvent((key: string) => {
+    if (key !== selectedSessionKey) return
+    setWorkspaceHasSession(false)
+    setWorkspaceReaderSession(null)
+  })
   const selectedSession = useMemo<Session | null>(
     () => !workspaceHasSession ? null : resolveSelectedSession(
       selectedSessionKey,
@@ -2362,6 +2368,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     const selectionMoved = followedSelectionRef.current !== selectedSessionKey
     followedSelectionRef.current = selectedSessionKey
     if (!focusedSessionPaneKey || selectionMoved) return
+    setWorkspaceHasSession(true)
     setComposerPaneTargetKey(focusedSessionPaneKey)
     setSelectedSessionKey(focusedSessionPaneKey)
   }, [focusedSessionPaneKey, selectedSessionKey])
@@ -2379,7 +2386,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   const showSelectedSessionInWindow = useStableEvent(() => {
     if (!selectedSession || !selectedSessionKey || shownPopoverTab) return
     const key = selectedSessionKey
-    if (laidOutWindowKeys.has(key) || floatingKey === key || windowStackFor(key)) return
+    if (laidOutWindowKeys.has(key) || parkedWindowKeysRef.current.has(key)) return
     if (legacyReaderSlot && reconciledSplitTree) {
       const tree = adoptPrimaryWindow(reconciledSplitTree, key)
       commitWindowKeys(tree.keys, tree)
@@ -3130,9 +3137,13 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     if (windowStackFor(key)) closeWindowTab(key)
     else if (floatingKey === key) closeFloatingWindow()
     else if (pane >= 0) closeSplitPane(pane)
+    else if (laidOutWindowKeys.has(key)) {
+      rememberClosedWindow(key)
+      checkpointWindowLayout()
+      commitWindowKeys(orderedWindowKeys.filter(entry => entry !== key))
+    }
     setOpenTabSessions(current => current.filter(tab => sessionKey(tab) !== key))
-    // Closing a view never opens an unrelated session to fill its place.
-    if (key === selectedSessionKey) { setWorkspaceHasSession(false); setWorkspaceReaderSession(null) }
+    clearClosedSession(key)
   })
 
   const selectTabSession = useStableEvent((session: Session) => {
@@ -3366,7 +3377,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       void dismissTuiViewerAttention(item.attentionId)
     }
     if (!item.sessionId) return
-    if (item.sessionKey === selectedSessionKeyRef.current) {
+    if (item.sessionKey === selectedSessionIdentity) {
       setFocusedPane('messages')
       return
     }
@@ -3395,14 +3406,14 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       showNotice('info', 'Nothing needs attention', 2500)
       return
     }
-    const target = pool.find((item) => item.sessionKey !== selectedSessionKeyRef.current) ?? pool[0]!
+    const target = pool.find((item) => item.sessionKey !== selectedSessionIdentity) ?? pool[0]!
     openAttentionSession(target)
   })
 
   // Digits 1-9 jump straight to a fleet cell on the visible page.
   const jumpToFleetEntry = useStableEvent((index: number) => {
     const entry = visibleFleetEntries[index]
-    if (!entry || entry.key === selectedSessionKeyRef.current) return
+    if (!entry || entry.key === selectedSessionIdentity) return
     const session = sessionsByKeyRef.current.get(entry.key)
       ?? ({ sessionId: entry.sessionId, provider: entry.provider } as Session)
     selectTabSession(session)
@@ -4470,8 +4481,8 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   //   · a pin whose tab was closed is dropped (the previewed session excepted)
   //   · short lists fill from the remaining tabs in tab order
   useEffect(() => runSplitPinnedFillEffect({
-    splitPaneCount, setSplitPinnedKeys, parkedWindowKeysRef, openTabSessions, selectedSessionKey,
-  }), [openTabSessions, selectedSessionKey, splitPaneCount])
+    splitPaneCount, setSplitPinnedKeys, parkedWindowKeysRef, openTabSessions, selectedSessionKey: selectedSessionIdentity,
+  }), [openTabSessions, selectedSessionIdentity, splitPaneCount])
 
   // New participants append once; gates/status polls never reorder or focus.
   // Explicitly closed panes stay closed on subsequent refreshes.
@@ -4913,7 +4924,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   const closeSplitPane = useStableEvent((paneIndex?: number) => runCloseSplitPane({ isolatedView: engineeringLayout.active,
     splitFocusIndex, closeFloatingWindow, checkpointWindowLayout, splitPaneCount, showNotice,
     windowItems, windowStackFor, windowItemKey, closeWindowTab, pinIndexOfWindow, splitPinnedKeys,
-    rememberClosedWindow, setSplitPinnedKeys, setSplitFocusIndex, lastFocusedSplitPaneRef,
+    rememberClosedWindow, clearClosedSession, setSplitPinnedKeys, setSplitFocusIndex, lastFocusedSplitPaneRef,
     applySplitPaneCount,
   }, paneIndex))
 
@@ -5236,7 +5247,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     : pluginOverlay && isPopoverWindowKind(pluginOverlay) ? pluginOverlay
     : attentionOpen ? 'attention'
     : teammatesModalOpen ? 'teammates' : null)
-  const readerPin = () => ({ session: selectedSessionKey, path: fileHistoryPath })
+  const readerPin = () => ({ session: selectedSessionIdentity, path: fileHistoryPath })
   // A popover into a window, pinned to the reader's session (or nothing),
   // focused. A window already showing it for that pin is focused instead.
   // `placement`: beside the reader (a window in the layout), filling this tab's
@@ -6033,6 +6044,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     if (windowPresentation) setWindowPresentation({ ...windowPresentation, target: key })
     commitWindowKeys(replaceWindowKey(shownFirstWindowKeys(), frame, key))
     if (!isSurfaceWindowKey(key)) {
+      setWorkspaceHasSession(true)
       setComposerPaneTargetKey(key)
       setSelectedSessionKey(key)
       const index = windowItems.findIndex(item => windowItemKey(item) === frame)
@@ -6064,6 +6076,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       const successor = stackSuccessor(stack, key)
       if (successor) commitWindowKeys(replaceWindowKey(shownFirstWindowKeys(), key, successor))
     }
+    clearClosedSession(key)
     dropWindowSurfaceState(key)
   })
   // ⌃B ! — the tab leaves its frame and becomes a window of its own beside it.
@@ -6131,6 +6144,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     checkpointWindowLayout()
     dropWindowSurfaceState(floatingKey)
     setFloatingWindow(null)
+    clearClosedSession(floatingKey)
     if (splitFocusIndex === FLOATING_PANE_INDEX) setSplitFocusIndex(hasPrimaryFrame ? null : windowItems.length ? 0 : null)
   })
   const toggleFloatingFocused = useStableEvent((target: number | null = splitFocusIndex) => {
@@ -6417,6 +6431,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     const focused = paneIndex === FLOATING_PANE_INDEX ? floatingItem : windowItems[paneIndex]
     if (focused?.kind === 'session') {
       const key = sessionKey(focused.session)
+      setWorkspaceHasSession(true)
       setComposerPaneTargetKey(key)
       setSelectedSessionKey(key)
       // Entering a previewed session's window keeps it: it becomes a tab.
@@ -6931,7 +6946,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     showNotice, popoverTabToWindow, popoverTabToFullScreen, returnPopoverWindow, windowSurfaceMeta,
     returningPopoverRef, openPopoverTab, openPopoverInNewTab, setPopoverOpen, moveSurfaceToPanel,
     openSurfaceWindow,
-    orderedWindowKeys, commitWindowKeys, rememberClosedWindow, lightweightWindows, setLightweightWindows,
+    orderedWindowKeys, commitWindowKeys, rememberClosedWindow, clearClosedSession, lightweightWindows, setLightweightWindows,
   })
   // The window menu's own actions, for `agent-viewer terminal windows|window` (windowControlBridge.ts).
   useEffect(() => {

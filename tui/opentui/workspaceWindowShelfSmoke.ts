@@ -19,9 +19,13 @@ try {
   set('splitPaneCount', 1)
   set('windowOrder', ['claude:shelf-a'])
   set('windowStacks', [['claude:shelf-a', 'claude:shelf-b']])
+  set('workspaceHasSession', true)
+  set('selectedSessionKey', 'claude:shelf-a')
+  set('readerSession', a)
 
   shelveWorkspaceWindow(controller, workspace.id, 'claude:shelf-a')
   assert.deepEqual(runtime.values.get('splitPinnedKeys'), ['claude:shelf-b'], 'shelving a tab frame promotes its sibling')
+  assert.equal(runtime.values.get('workspaceHasSession'), false, 'shelving the active reader clears its selection')
   assert.equal((runtime.values.get('shelvedWindowKeys') as Array<{ key: string }>)[0]?.key, 'claude:shelf-a')
   assert.ok(workspaceOverview(controller)[0]?.children[0]?.children.some(node => node.title === 'Shelf'), 'overview exposes a dedicated shelf group')
   restoreShelvedWorkspaceWindow(controller, workspace.id, 'claude:shelf-a')
@@ -35,9 +39,14 @@ try {
   applyWorkspaceWindowAction(controller, workspace.id, ['claude:shelf-a', 'claude:shelf-b'], 'tab')
   assert.deepEqual(runtime.values.get('splitPinnedKeys'), ['claude:shelf-a'], 'batch tab action keeps one frame')
   assert.deepEqual(runtime.values.get('windowStacks'), [['claude:shelf-a', 'claude:shelf-b']])
+  set('workspaceHasSession', true)
+  set('readerSession', a)
   applyWorkspaceWindowAction(controller, workspace.id, ['claude:shelf-a', 'claude:shelf-b'], 'close')
   assert.deepEqual(runtime.values.get('splitPinnedKeys'), [], 'batch close removes all selected frames')
   assert.deepEqual(runtime.values.get('windowStacks'), [])
+  assert.deepEqual(runtime.values.get('openTabSessions'), [], 'batch close removes the selected session tabs')
+  assert.equal(runtime.values.get('workspaceHasSession'), false, 'batch close clears the active reader')
+  assert.equal(runtime.values.get('readerSession'), null)
 
   console.log('Workspace shelf and batch window actions smoke: PASS')
 } finally {

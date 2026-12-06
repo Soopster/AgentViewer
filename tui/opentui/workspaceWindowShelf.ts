@@ -3,6 +3,8 @@ import { orderWindows, isSurfaceWindowKey, surfaceIdOfKey, surfaceWindowKey } fr
 import { addToStack, stackOf, stackSuccessor, removeFromStack, defaultFloatingRect, type FloatingRect } from './windowTabs'
 import { isPopoverWindowKind, POPOVER_WINDOWS } from './popoverWindows'
 import { reconcileWindowSplitTree, validWindowSplitTree } from './windowSplitTree'
+import { sessionIdentityKey } from './sessionIdentity'
+import type { Session } from '../../lib/types'
 
 export type ShelvedWindow = {
   key: string
@@ -19,6 +21,14 @@ const layoutKeys = (runtime: WorkspaceRuntime) => orderWindows(
   read(runtime, 'splitPinnedKeys', [] as string[]).slice(0, read(runtime, 'splitPaneCount', 0)),
   read(runtime, 'windowSurfaces', [] as string[]),
 )
+
+function clearReader(runtime: WorkspaceRuntime, removedKeys: ReadonlySet<string>) {
+  const selected = read(runtime, 'selectedSessionKey', null as string | null)
+  if (selected && removedKeys.has(selected)) {
+    write(runtime, 'workspaceHasSession', false)
+    write(runtime, 'readerSession', null)
+  }
+}
 
 function commit(runtime: WorkspaceRuntime, keys: string[]) {
   write(runtime, 'windowOrder', keys)
@@ -65,6 +75,7 @@ export function shelveWorkspaceWindow(controller: SpacesController, workspaceId:
     if (read(runtime, 'activePopoverTab', null as string | null) === id) write(runtime, 'activePopoverTab', null)
   }
   if (placement === 'floating') write(runtime, 'floatingWindow', null)
+  clearReader(runtime, new Set([key]))
   if (stack) {
     const successor = keys.includes(key) ? stackSuccessor(stack, key) : null
     write(runtime, 'windowStacks', removeFromStack(stacks, key))
@@ -159,6 +170,8 @@ export function applyWorkspaceWindowAction(controller: SpacesController, workspa
   }
   write(runtime, 'windowStacks', survivorsByStack.filter(stack => stack.length > 1))
   write(runtime, 'popoverTabs', tabs.filter(id => !selectedSet.has(surfaceWindowKey(id))))
+  const sessions = read<Session[]>(runtime, 'openTabSessions', [])
+  write(runtime, 'openTabSessions', sessions.filter(session => !selectedSet.has(sessionIdentityKey(session))))
   if (floating && selectedSet.has(floating.key)) write(runtime, 'floatingWindow', null)
   if (selected.some(isSurfaceWindowKey)) {
     const meta = { ...read(runtime, 'windowSurfaceMeta', {} as Record<string, unknown>) }
@@ -166,5 +179,6 @@ export function applyWorkspaceWindowAction(controller: SpacesController, workspa
     write(runtime, 'windowSurfaceMeta', meta)
   }
   if (selected.some(key => isSurfaceWindowKey(key) && read(runtime, 'activePopoverTab', null as string | null) === surfaceIdOfKey(key))) write(runtime, 'activePopoverTab', null)
+  clearReader(runtime, selectedSet)
   commit(runtime, remaining)
 }

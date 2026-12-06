@@ -23,6 +23,7 @@ const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: s
 const NAMES = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']
 const SESSIONS: Session[] = NAMES.map((name, index) => ({
   sessionId: `win-${name}`, provider: 'claude', cwd: CWD, summary: `Win ${name}`, firstPrompt: `Win ${name}`, lastModified: 1_700_000_000_000 - index * 1000,
+  inbox: index === 0 ? { pinnedAt: 1_700_000_000_000 } : undefined,
 }))
 const broadcastSends: Array<{ session: Session; body: Record<string, unknown> }> = []
 let promptActive = false
@@ -45,7 +46,10 @@ const detailFor = (session: Session) => ({
   transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null,
 })
 const detailClient = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })), readTuiSessionDetailAsync: async (session: Session) => detailFor(session) }))
+let refreshedAlpha = false
+mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({
+  ...session, summary: refreshedAlpha && session === SESSIONS[0] ? 'Win alpha refreshed' : session.summary,
+})), readTuiSessionDetailAsync: async (session: Session) => detailFor(session) }))
 const threadingClient = await import('./threadingWorkerClient')
 mock.module('./threadingWorkerClient', () => ({ ...threadingClient, getTranscriptCardsSync: (session: Session) => cardsFor(session), formatTranscriptCardsAsync: async (session: Session) => cardsFor(session) }))
 const metadataClient = await import('./metadataWorkerClient')
@@ -164,6 +168,19 @@ const portable = async (value: string) => {
 }
 const pickLayout = async (name: string) => { await openMenu(); const rect = frame(`window-layout:${name}`)!; await click(rect.x + 2, rect.y + 1) }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const workspace = controller!.activeWorkspace()!
+const runtime = controller!.runtime(workspace)
+await chordKey('1'); await chordKey('x')
+await waitFor('last session closed', () => setup.captureCharFrame().includes('No panes open'))
+// A tool tab can take and release the reader slot while no session is showing.
+await act(async () => { runtime.set('popoverTabs', ['browser']); runtime.set('activePopoverTab', 'browser') }); await settle(150)
+await act(async () => { runtime.set('popoverTabs', []); runtime.set('activePopoverTab', null) }); await settle(250)
+check(setup.captureCharFrame().includes('No panes open'), 'dismissing a tool tab reopened the closed pinned session')
+refreshedAlpha = true
+await waitFor('pinned session metadata refreshed', () => setup.captureCharFrame().includes('Win alpha refreshed'))
+check(setup.captureCharFrame().includes('No panes open'), 'refreshing the pinned session reopened its closed pane')
+await chordKey('X')
+await waitFor('closed session reopened explicitly', () => !!frame('transcript-reader') && readerShows('alpha'))
 await pickLayout('grid-six')
 await waitFor('all session tabs', () => panes().length === 6 && [0, 1, 2, 3, 4, 5].every(index => paneName(index) !== null))
 // Fill now zooms a window without discarding its neighbours. Close the other
@@ -184,8 +201,6 @@ const top = frame('split-pane:1')!, bottom = frame('split-pane:2')!
 check(top.x === right.x && bottom.x === right.x && top.width === right.width && bottom.width === right.width && top.y + top.height === bottom.y && bottom.y + bottom.height === right.y + right.height, 'stacked children do not tile the focused pane')
 
 // Close and recover a pane independently of other layout edits.
-const workspace = controller!.activeWorkspace()!
-const runtime = controller!.runtime(workspace)
 const closedName = paneName(2)!
 const original = JSON.stringify([frame('transcript-reader'), ...panes()])
 await chordKey('x')

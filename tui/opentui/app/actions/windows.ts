@@ -350,6 +350,7 @@ export type RunWindowControlActionContext = {
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   floatingKey: string | null
   rememberClosedWindow: (key: string) => void
+  clearClosedSession: (key: string) => void
 }
 
 export function runRunWindowControlAction(ctx: RunWindowControlActionContext, key: string, action: WindowControlAction, direction?: WindowDirection) {
@@ -364,7 +365,7 @@ export function runRunWindowControlAction(ctx: RunWindowControlActionContext, ke
     breakOutWindowTab, toggleFloatingFocused, windowStackFor, closeWindowTab, closeFloatingWindow,
     windowItems, closeSurfaceWindow, closeSplitPane, leaveWindowControls, setWindowPickerOpen,
     splitFocusedWindow, openWindowControlMenu,
-    orderedWindowKeys, commitWindowKeys, showNotice, floatingKey, rememberClosedWindow,
+    orderedWindowKeys, commitWindowKeys, showNotice, floatingKey, rememberClosedWindow, clearClosedSession,
   } = ctx
   const index = controlWindowIndex(key)
   if (index === undefined) { setContextMenu(null); return }
@@ -420,6 +421,7 @@ export function runRunWindowControlAction(ctx: RunWindowControlActionContext, ke
         for (const other of orderedWindowKeys) if (other !== key) rememberClosedWindow(other)
         checkpointWindowLayout()
         commitWindowKeys([key])
+        for (const other of orderedWindowKeys) if (other !== key) clearClosedSession(other)
         if (floatingKey && floatingKey !== key) closeFloatingWindow(false)
         showNotice('info', `Closed ${closing} other window${closing === 1 ? '' : 's'} · ⌃B u undoes, ⌃B X reopens`)
         break
@@ -659,7 +661,9 @@ export function runRestoreWindowSnapshot(ctx: RestoreWindowSnapshotContext, prev
   })
   // Set the reader before restoring pins; its normal swap plan must not
   // overwrite the saved order. The reconciler will see valid pins next render.
-  if (previous.reader && layout.reader !== selectedSessionKey) { setWorkspaceHasSession(true); setWorkspaceReaderSession(previous.reader); setSelectedSessionKey(layout.reader) }
+  setWorkspaceHasSession(Boolean(previous.reader))
+  setWorkspaceReaderSession(previous.reader)
+  if (previous.reader && layout.reader !== selectedSessionKey) setSelectedSessionKey(layout.reader)
   setSplitPinnedKeys(layout.panes)
   setSplitPaneCount(layout.count)
   setWindowSplitTree(layout.splitTree ?? null)
@@ -1627,6 +1631,7 @@ export type CloseSplitPaneContext = {
   pinIndexOfWindow: (index: number) => number
   splitPinnedKeys: string[]
   rememberClosedWindow: (key: string) => void
+  clearClosedSession: (key: string) => void
   setSplitPinnedKeys: React.Dispatch<React.SetStateAction<string[]>>
   setSplitFocusIndex: React.Dispatch<React.SetStateAction<number | null>>
   lastFocusedSplitPaneRef: React.RefObject<number>
@@ -1637,7 +1642,7 @@ export function runCloseSplitPane(ctx: CloseSplitPaneContext, paneIndex?: number
   const {
     splitFocusIndex, closeFloatingWindow, checkpointWindowLayout, splitPaneCount, showNotice,
     windowItems, windowStackFor, windowItemKey, closeWindowTab, pinIndexOfWindow, splitPinnedKeys,
-    rememberClosedWindow, setSplitPinnedKeys, setSplitFocusIndex, lastFocusedSplitPaneRef,
+    rememberClosedWindow, clearClosedSession, setSplitPinnedKeys, setSplitFocusIndex, lastFocusedSplitPaneRef,
     applySplitPaneCount,
   } = ctx
   const closeIndex = paneIndex ?? splitFocusIndex ?? null
@@ -1663,6 +1668,7 @@ export function runCloseSplitPane(ctx: CloseSplitPaneContext, paneIndex?: number
     if (nextFocus !== null) lastFocusedSplitPaneRef.current = nextFocus
   }
   applySplitPaneCount(nextCount)
+  if (closingKey) clearClosedSession(closingKey)
 }
 
 export type BreakOutWindowTabContext = {
