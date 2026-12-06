@@ -2,7 +2,7 @@
 import { removePrimaryWindow, validWindowSplitTree, reconcileWindowSplitTree, computeWindowSplitTree, type WindowSplitTree, type WindowSplitNode } from '../../windowSplitTree'
 import { clampFloatingRect, type FloatingRect } from '../../windowTabs'
 import { isSurfaceWindowKey, orderWindows, surfaceIdOfKey } from '../../windowOrder'
-import { computeResponsiveWindowLayout, type WindowGroupKey, type WindowWeights, windowLayoutRects, windowPreviewLines, type WindowArrangement, type WindowDropZone } from '../../windowLayout'
+import { computeResponsiveWindowLayout, type WindowGroupKey, type WindowWeights, windowLayoutRects, windowPreviewLines, illustrateSingleWindowLayout, type WindowArrangement, type WindowDropZone } from '../../windowLayout'
 import { type WindowLayoutAction } from '../../WindowLayoutPicker'
 import { planWindowSessionDrop, type WindowSessionDrop } from '../../windowOperations'
 import { type SavedWindowLayout } from '../../windowLayoutStore'
@@ -65,6 +65,8 @@ return (() => {
   let weights: WindowWeights = splitWeights
   let surfaces = windowSurfaces.length
   let missing = 0
+  let layoutNote = ''
+  let previewAction: string | null = null
   let previewFloating = floatingKey && floatingWindow ? floatingWindow.rect : null
   if (sessionDrag) {
     if (!sessionDrag.session || sessionDrag.title || sessionKey(sessionDrag.session) === selectedSessionKey) return null
@@ -113,10 +115,17 @@ return (() => {
       const rects = [{ x: 0, y: 0, ...area }, ...(previewFloating ? [clampFloatingRect(previewFloating, area)] : [])]
       return { rects, overflowRows: 0, lines: windowPreviewLines(rects, area), detail: `Focused pane fills the workspace${previewFloating ? ' · 1 floating' : ' · other panes preserved'}` }
     }
+    previewAction = action
     previewSplitTree = planPaneArrangement(action)
     if (!previewSplitTree) return null
     plan.count = previewSplitTree.keys.filter(key => !isSurfaceWindowKey(key)).length
     surfaces = previewSplitTree.keys.length - plan.count
+    if (!action.startsWith('reader-')) {
+      const wanted = action === 'two' ? 2 : action === 'grid-six' ? 6 : action === 'grid' ? 4 : 3
+      const added = Math.max(0, previewSplitTree.keys.length - windowItems.length)
+      const short = Math.max(0, wanted - previewSplitTree.keys.length)
+      layoutNote = `${added ? ` · opens ${added} more from recent sessions` : ''}${short ? ` · needs ${wanted} windows, has ${previewSplitTree.keys.length}` : ''}`
+    }
   }
 
   const input = {
@@ -137,10 +146,12 @@ return (() => {
   const tiledCount = rects.length
   if (previewFloating) rects.push(clampFloatingRect(previewFloating, area))
   const hidden = input.availableCount - result.layout.visibleCount
+  // One window: show where it would sit and the empty slots, since arranging nothing looks like the current state.
+  const single = previewAction && tiledCount === 1 && !previewFloating ? illustrateSingleWindowLayout(previewAction, area) : null
   return {
     rects, overflowRows: result.overflowRows,
-    lines: windowPreviewLines(rects, area),
-    detail: `${area.width}×${area.height} · ${tiledCount} visible${previewFloating ? ' · 1 floating' : ''}${hidden ? ` · ${hidden} hidden` : ''}${missing ? ` · ${missing} missing` : ''}`,
+    lines: single ? windowPreviewLines([single.pane], area, 51, 6, single.empty) : windowPreviewLines(rects, area),
+    detail: `${area.width}×${area.height} · ${tiledCount} visible${previewFloating ? ' · 1 floating' : ''}${hidden ? ` · ${hidden} hidden` : ''}${missing ? ` · ${missing} missing` : ''}${layoutNote}${single ? ' · dashed = room for another window' : ''}`,
   }
 })()
 }

@@ -276,7 +276,7 @@ export function windowLayoutRects(layout: WindowLayout, input: { width: number; 
 }
 
 /** Scale geometry by sampling cells, retaining the true pane proportions. */
-export function windowPreviewLines(rects: WindowRect[], area: WindowSize, columns = 51, rows = 6): string[] {
+export function windowPreviewLines(rects: WindowRect[], area: WindowSize, columns = 51, rows = 6, empty: WindowRect[] = []): string[] {
   return Array.from({ length: rows }, (_, row) => {
     let line = ''
     for (let column = 0; column < columns; column += 1) {
@@ -285,7 +285,20 @@ export function windowPreviewLines(rects: WindowRect[], area: WindowSize, column
       // Later rectangles paint over earlier ones, including floating windows.
       const index = rects.findLastIndex((rect) => x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height)
       const rect = rects[index]
-      if (!rect) { line += ' '; continue }
+      if (!rect) {
+        // A slot the layout has room for but no window yet: dashed, marked +.
+        const slot = empty.find((entry) => x >= entry.x && x < entry.x + entry.width && y >= entry.y && y < entry.y + entry.height)
+        if (!slot) { line += ' '; continue }
+        const sLeft = Math.floor(slot.x * columns / area.width)
+        const sRight = Math.ceil((slot.x + slot.width) * columns / area.width) - 1
+        const sTop = Math.floor(slot.y * rows / area.height)
+        const sBottom = Math.ceil((slot.y + slot.height) * rows / area.height) - 1
+        if ((row === sTop || row === sBottom) && (column === sLeft || column === sRight)) line += '+'
+        else if (row === sTop || row === sBottom) line += '┄'
+        else if (column === sLeft || column === sRight) line += '┆'
+        else line += column === Math.floor((sLeft + sRight) / 2) && row === Math.floor((sTop + sBottom) / 2) ? '+' : ' '
+        continue
+      }
       const left = Math.floor(rect.x * columns / area.width)
       const right = Math.ceil((rect.x + rect.width) * columns / area.width) - 1
       const top = Math.floor(rect.y * rows / area.height)
@@ -373,4 +386,36 @@ export function windowInDirection<Id>(windows: ReadonlyArray<{ id: Id; rect: Rec
     if (!best || score < best.score) best = { id: window.id, score }
   }
   return best?.id ?? null
+}
+
+/**
+ * With one window a layout has nothing to arrange, so its preview would equal the
+ * current state. Illustrate it instead: the window in its place and the empty
+ * slots the layout makes room for. Preview lines only; never real geometry.
+ */
+export function illustrateSingleWindowLayout(action: string, area: WindowSize): { pane: WindowRect; empty: WindowRect[] } | null {
+  const { width, height } = area
+  const halfW = Math.floor(width / 2)
+  const halfH = Math.floor(height / 2)
+  switch (action) {
+    case 'reader-left': case 'two': return { pane: { x: 0, y: 0, width: halfW, height }, empty: [{ x: halfW, y: 0, width: width - halfW, height }] }
+    case 'reader-right': return { pane: { x: halfW, y: 0, width: width - halfW, height }, empty: [{ x: 0, y: 0, width: halfW, height }] }
+    case 'reader-top': return { pane: { x: 0, y: 0, width, height: halfH }, empty: [{ x: 0, y: halfH, width, height: height - halfH }] }
+    case 'reader-bottom': return { pane: { x: 0, y: halfH, width, height: height - halfH }, empty: [{ x: 0, y: 0, width, height: halfH }] }
+    case 'main-stack': {
+      const main = Math.floor(width * 0.6)
+      return { pane: { x: 0, y: 0, width: main, height }, empty: [{ x: main, y: 0, width: width - main, height: halfH }, { x: main, y: halfH, width: width - main, height: height - halfH }] }
+    }
+    case 'grid': case 'grid-six': {
+      const columns = action === 'grid' ? 2 : 3
+      const cells: WindowRect[] = []
+      for (let row = 0; row < 2; row += 1) for (let column = 0; column < columns; column += 1) {
+        const x = Math.floor(column * width / columns)
+        const y = Math.floor(row * height / 2)
+        cells.push({ x, y, width: Math.floor((column + 1) * width / columns) - x, height: Math.floor((row + 1) * height / 2) - y })
+      }
+      return { pane: cells[0]!, empty: cells.slice(1) }
+    }
+    default: return null
+  }
 }

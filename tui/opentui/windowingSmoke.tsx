@@ -166,7 +166,7 @@ const arrange = async (action: string) => { await openLayout(); const icon = fra
 await openLayout()
 const gridChoice = frame('window-layout:grid')!
 await act(async () => { await setup.mockMouse.moveTo(gridChoice.x + 3, gridChoice.y + 1) }); await settle(100)
-check(setup.captureCharFrame().includes('Grid of four · ⏎ applies'), 'hover does not describe the arrangement')
+check(setup.captureCharFrame().includes('Grid of four · keeps window order'), 'hover does not describe the arrangement')
 await click(2, 2)
 check(!frame('window-layout:grid'), 'clicking outside did not dismiss the menu')
 await arrange('grid')

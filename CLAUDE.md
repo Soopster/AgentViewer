@@ -1335,6 +1335,7 @@ drawn in have one source; `windowLayoutSmoke.ts` checks every arrangement tiles 
   preview, drop zones, dividers, the float-dock hint, floating windows and context menus all drew a
   row low while the bar was on. Anything new positioned from `rectOf`, a ref's `.y` or `event.y`
   needs the same conversion.
+- **The layout picker is labelled, numbered and clamped to the screen** (`WindowLayoutPicker.tsx`). Every icon carries its name and its `1`-`9` shortcut; nothing is previewed on open unless the current layout is known (an auto-selected first icon read as a choice already made); ←/→ stay in their row, ↑/↓ remember the column, Tab steps groups, `s` names a save rather than saving silently. The menu narrows to the terminal (icons wrap, the saved list scrolls past four rows, the preview drops first) and its one `KeyHints` footer drops middle entries so `esc` always shows. The preview's detail line says when a layout opens more windows or has too few for its shape, and applying posts `Layout · <name>`. `windowLayoutPickerSmoke.tsx` pins it.
 - **Sessions are dragged onto the window area.** A rail row or a pane's title row starts a drag; an
   edge of the area makes the session a pane on that side, the middle opens it in the reader
   (`windowDropZone`). **Rail rows select on release now**: selecting on press put the session in the

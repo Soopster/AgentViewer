@@ -544,6 +544,12 @@ function WelcomeMouseHover() {
   return null
 }
 
+// Named here, not read from the lazily loaded picker, so applying a layout can say what it did.
+const WINDOW_LAYOUT_NOTICE_LABELS: Record<WindowLayoutAction, string> = {
+  'reader-left': 'Focused pane on the left', 'reader-right': 'Focused pane on the right', 'reader-top': 'Focused pane on top', 'reader-bottom': 'Focused pane below',
+  fill: 'Zoom focused pane', two: 'Two panes', 'main-stack': 'Focused pane and a stack', grid: 'Grid of four', 'grid-six': 'Grid of six', fullscreen: 'Fullscreen',
+}
+
 function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: React.RefObject<string | undefined> }) {
   const [scopedRepositoryOverlay, setScopedRepositoryOverlay] = useState<{ surface: PluginSurfaceId; cwd: string; launch?: import('../../lib/plugins/runLaunch').PluginRunLaunchService } | null>(null)
   const {
@@ -5949,6 +5955,8 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     applyWindowLayout(next.action)
     showNotice('info', `Layout · ${next.label} · ⌃B space for the next`)
   })
+  // Stable, so the picker does not re-register its key handler on every root render.
+  const setWindowPickerKeyHandler = useStableEvent((handler: (key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean) => { windowPickerKeyHandlerRef.current = handler })
   const applyWindowLayout = useStableEvent((action: WindowLayoutAction) => {
     setWindowSurfacePeek(null)
     setWindowPickerOpen(false)
@@ -5961,6 +5969,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     const additions = [...openTabSessions, ...sessions].filter(session => next.keys.includes(sessionKey(session)))
     setOpenTabSessions(current => [...current, ...additions.filter(session => !current.some(tab => sessionKey(tab) === sessionKey(session)))])
     commitWindowKeys(next.keys, next)
+    showNotice('info', `Layout · ${WINDOW_LAYOUT_NOTICE_LABELS[action]}`)
   })
 
   const applyWindowSessionDrop = useStableEvent((session: Session, drop: WindowSessionDrop) => {
@@ -8266,7 +8275,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
           onDelete={(id) => deleteSavedWindowLayout(id)}
           onPick={(action) => applyWindowLayout(action)}
           onClose={() => { windowLayoutRestoreRequestRef.current += 1; setWindowPickerOpen(false) }}
-          onKeyHandlerReady={(handler) => { windowPickerKeyHandlerRef.current = handler }}
+          onKeyHandlerReady={setWindowPickerKeyHandler}
         />
       ) : null}
 

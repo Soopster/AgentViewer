@@ -254,7 +254,7 @@ await settle(2500)
 
 // ── A grid of six ───────────────────────────────────────────────────────────
 await openMenu()
-await waitFor('a geometry preview before applying a layout', () => !!frame('window-layout:preview') && !!frame('window-preview:0'))
+await waitFor('the preview area before applying a layout', () => !!frame('window-layout:preview'))
 check(panes().length === 0, 'previewing a layout applied it')
 const six = frame('window-layout:grid-six')!
 await act(async () => { await setup.mockMouse.moveTo(six.x + 3, six.y + 1) })
