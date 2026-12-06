@@ -38,6 +38,7 @@
     "instructions-manager:smoke": "bun scripts/instructionsManagerSmoke.ts && bun tui/opentui/instructionsManagerSmoke.tsx",
     "instructions-manager:web:smoke": "bun scripts/webInstructionsManagerBrowserSmoke.mjs",
     "project-memory:smoke": "bun scripts/projectMemorySmoke.ts",
+    "codegraph:web:smoke": "bun scripts/webCodeGraphBrowserSmoke.ts",
     "codegraph:smoke": "bun scripts/codeGraphSmoke.ts && bun scripts/codeGraphToolsSmoke.ts && bun tui/opentui/codeGraphViewSmoke.tsx",
     "corrections:smoke": "bun scripts/correctionsSmoke.ts && bun tui/opentui/correctionsViewSmoke.tsx",
     "spec-kit:smoke": "bun scripts/specKitSmoke.ts && bun tui/opentui/specKitViewSmoke.tsx",
