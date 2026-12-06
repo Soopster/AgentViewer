@@ -81,8 +81,11 @@ function CodeGraph({ services, theme, accent, width, height, placement, register
             {status ? <>
               <text fg={theme.text} wrapMode="none">{fitText(`Languages: ${Object.entries(status.languages).map(([name, count]) => `${name} ${count}`).join(', ') || 'none'}`, innerW)}</text>
               <text fg={theme.muted} wrapMode="none">{fitText(status.indexedAt ? `Indexed ${new Date(status.indexedAt).toLocaleString()}` : 'Not indexed yet — press r', innerW)}</text>
-              {status.unindexed.slice(0, bodyRows - 3).map(file => <text key={file.path} fg={theme.amber} wrapMode="none">{fitText(`${file.status.padEnd(14)}${file.path}${file.reason ? ` — ${file.reason}` : ''}`, innerW)}</text>)}
-              {status.unindexedTotal ? <text fg={theme.dim} wrapMode="none">{fitText('Callers inside these files are unknown, not absent.', innerW)}</text> : null}
+              <text fg={theme.text} wrapMode="none">{fitText(`Links: ${status.edges - status.heuristicEdges} by scope · ${status.heuristicEdges} by name only (${status.edges ? Math.round(status.heuristicEdges / status.edges * 100) : 0}%) — name-only links are marked ~ and left out of hot spots`, innerW)}</text>
+              <text fg={theme.dim} wrapMode="none">{fitText(`Next: 2 hot spots (most depended-on symbols and who wrote them) · / search for a symbol, ⏎ opens it`, innerW)}</text>
+              {status.unindexedTotal ? <text fg={theme.text} wrapMode="none">{fitText(`${status.unindexedTotal} files not cleanly indexed:`, innerW)}</text> : null}
+              {status.unindexed.slice(0, Math.max(bodyRows - 7, 1)).map(file => <text key={file.path} fg={theme.amber} wrapMode="none">{fitText(`  ${file.status === 'syntax-errors' ? 'syntax errors' : file.status} · ${file.path}${file.status === 'syntax-errors' || !file.reason ? '' : ` — ${file.reason}`}`, innerW)}</text>)}
+              {status.unindexedTotal ? <text fg={theme.dim} wrapMode="none">{fitText(`${status.unindexedTotal > status.unindexed.length ? `+${status.unindexedTotal - status.unindexed.length} more · ` : ''}Callers inside these files are unknown, not absent.`, innerW)}</text> : null}
             </> : <text fg={theme.dim}>{state.busy ?? ''}</text>}
           </box>
           : typing ? <box height={3} flexShrink={0}><textarea ref={input} initialValue={query} focused={focused} width="100%" onContentChange={() => setQuery(input.current?.plainText ?? '')} /></box>

@@ -15,7 +15,7 @@ const TOOLS: PluginManifest['tools'] = [
 ]
 export const manifest = {
   apiVersion: PLUGIN_API_VERSION, id: 'code-graph', title: 'Code Graph', description: 'A local graph of symbols and who calls whom, for agents to query instead of grepping. TypeScript, JavaScript, C#, Python, Go and Rust.', renderers: ['web', 'tui'], stateVersion: 1,
-  surfaces: [{ id: 'code-graph', title: 'Code Graph', pin: 'cwd', single: true, keys: 'window', placements: ['overlay', 'window'], windowLabel: 'Code Graph in a window', services: ['repository', 'code-graph'], optionalServices: ['open-file', 'notices'] }],
+  surfaces: [{ id: 'code-graph', title: 'Code Graph', scrim: true, pin: 'cwd', single: true, keys: 'window', placements: ['overlay', 'window'], windowLabel: 'Code Graph in a window', services: ['repository', 'code-graph'], optionalServices: ['open-file', 'notices'] }],
   commands: [{ id: 'open-code-graph', label: 'Code Graph — symbols, callers and hot spots', category: 'View', opens: 'code-graph', requires: 'repository', scope: 'repository', renderers: ['web', 'tui'], keywords: ['code', 'graph', 'symbols', 'callers', 'callees', 'impact', 'blast radius', 'index', 'who calls', 'hot spots', 'tree-sitter'] }],
   behavior: { hooks: ['beforeTurn'], order: 60 },
   tools: TOOLS,

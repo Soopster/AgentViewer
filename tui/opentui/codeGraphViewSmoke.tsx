@@ -31,7 +31,7 @@ const waitFor = async (what: string, predicate: (frame: string) => boolean) => {
 try {
   await waitFor('status', frame => frame.includes('12 files · 240 symbols · 600 links (90 by name only) · 1 not indexed'))
   const status = view.captureCharFrame()
-  assert(status.includes('src/broken.ts') && status.includes('unknown, not absent'), `unindexed files are not named:\n${status}`)
+  assert(status.includes('src/broken.ts') && status.includes('unknown, not absent') && status.includes('510 by scope') && !status.includes('The grammar reported'), `unindexed files are not named:\n${status}`)
   await press('2')
   await waitFor('hot spots', frame => frame.includes('Session.open') && frame.includes('75%') && frame.includes('claude-opus-5-5'))
   assert(view.captureCharFrame().includes('   ?'), 'a symbol provenance could not attribute must read ?, not 0%')
