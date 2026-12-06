@@ -160,6 +160,7 @@
     "beads:smoke": "bun run ./scripts/beadsSmoke.ts && bun run ./tui/opentui/beadsViewSmoke.tsx",
     "schedules:smoke": "bun run ./scripts/scheduleCronSmoke.ts && bun run ./scripts/scheduleEngineSmoke.ts && bun run ./scripts/scheduleDeclaredSmoke.ts && bun run ./scripts/scheduleSlashSmoke.ts && node ./scripts/scheduleCliSmoke.mjs",
     "routes:smoke": "bun run ./scripts/routeScopeSmoke.ts",
+    "advisor:smoke": "bun run ./scripts/advisorSmoke.ts && bun run ./tui/opentui/advisorViewSmoke.tsx",
     "secondopinion:smoke": "bun run ./scripts/secondOpinionSmoke.ts && bun run ./tui/opentui/secondOpinionSmoke.tsx && bun run ./tui/opentui/checkpointOpinionSmoke.tsx",
     "focus:smoke": "bun run ./scripts/focusModeSmoke.ts && bun run ./tui/opentui/focusModeSmoke.tsx",
     "ide:smoke": "bun run ./scripts/ideLaunchSmoke.ts && bun run ./tui/opentui/ideOpenSmoke.tsx",

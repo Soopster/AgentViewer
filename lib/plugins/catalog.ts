@@ -20,6 +20,7 @@ import { manifest as adaptiveUi } from '../../plugins/adaptive-ui/manifest'
 import { manifest as planReview } from '../../plugins/plan-review/manifest'
 import { manifest as proof } from '../../plugins/proof/manifest'
 import { manifest as secondOpinion } from '../../plugins/second-opinion/manifest'
+import { manifest as advisor } from '../../plugins/advisor/manifest'
 import { manifest as chestertonsFence } from '../../plugins/chestertons-fence/manifest'
 import { manifest as focusMode } from '../../plugins/focus-mode/manifest'
 import { manifest as openInIde } from '../../plugins/open-in-ide/manifest'
@@ -83,7 +84,7 @@ import { manifest as piInterview } from '../../plugins/pi-interview/manifest'
 import { manifest as webResults } from '../../plugins/web-results/manifest'
 import type { LocalPluginManifest } from './localManifest'
 
-export const PLUGIN_MANIFESTS = [pstack, mattSkills, specKit, compoundEngineering, instructionsManager, beads, projectMemory, corrections, workflowPacks, webResults, piInterview, skillsManager, adaptiveUi, planReview, proof, secondOpinion, chestertonsFence, focusMode, openInIde, loadingScreen, toasts, dynamicIsland, omniBar, analytics, git, files, editor, messaging, tasks, bridges, diagnostics, terminal, browser, subagents, pullRequests, checkpoints, fileHistory, coordination, herdr, desk, recaps, github, dailySummary, whatsNew, featureGuide, handoff, bookmarks, schedules, chiefOfStaff, skillPicker, provenance, lineCost, comprehension, agentBlame, multiplayer, remoteAccess, piActivity, runDashboard, modViews, sessionInsights, didYouKnow, tabManager, sessionAlerts, tamagotchi, composerContext, promptLibrary, composerTools, better, goals, tips, themePicker, viewStudio, worktreeTasks, themesClassic, themesBrand, themesMaterial, themesTerminal] as const satisfies readonly PluginManifest[]
+export const PLUGIN_MANIFESTS = [pstack, mattSkills, specKit, compoundEngineering, instructionsManager, beads, projectMemory, corrections, workflowPacks, webResults, piInterview, skillsManager, adaptiveUi, planReview, proof, secondOpinion, advisor, chestertonsFence, focusMode, openInIde, loadingScreen, toasts, dynamicIsland, omniBar, analytics, git, files, editor, messaging, tasks, bridges, diagnostics, terminal, browser, subagents, pullRequests, checkpoints, fileHistory, coordination, herdr, desk, recaps, github, dailySummary, whatsNew, featureGuide, handoff, bookmarks, schedules, chiefOfStaff, skillPicker, provenance, lineCost, comprehension, agentBlame, multiplayer, remoteAccess, piActivity, runDashboard, modViews, sessionInsights, didYouKnow, tabManager, sessionAlerts, tamagotchi, composerContext, promptLibrary, composerTools, better, goals, tips, themePicker, viewStudio, worktreeTasks, themesClassic, themesBrand, themesMaterial, themesTerminal] as const satisfies readonly PluginManifest[]
 
 type BundledManifest = (typeof PLUGIN_MANIFESTS)[number]
 export type PluginId = BundledManifest['id']

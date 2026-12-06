@@ -4,7 +4,7 @@
 // code it can see is the diff in its prompt. The diff is another agent's text;
 // nothing in it can make either call act.
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { SECOND_OPINION_SCHEMA, type SecondOpinionReviewer } from './review'
@@ -44,15 +44,16 @@ export function codexReviewArgs(schemaFile: string, outputFile: string, model: s
   ]
 }
 
-const askCodex: ReviewerCall = async ({ prompt, model, signal }) => {
-  // An empty directory: with nothing to read, the diff in the prompt is all it sees.
-  const scratch = await mkdtemp(path.join(tmpdir(), 'agent-viewer-second-opinion-'))
+/** One tool-less `codex exec` turn whose reply must match `schema`, returned parsed. Shared with the Advisor plugin. */
+export async function runCodexOneShot({ prompt, model, signal, schema, scratchPrefix = 'agent-viewer-second-opinion-' }: { prompt: string; model: string; signal: AbortSignal; schema: Record<string, unknown>; scratchPrefix?: string }): Promise<unknown> {
+  // An empty directory: with nothing to read, the prompt is all it sees.
+  const scratch = await mkdtemp(path.join(tmpdir(), scratchPrefix))
   const workdir = path.join(scratch, 'work')
   const schemaFile = path.join(scratch, 'schema.json')
   const outputFile = path.join(scratch, 'reply.json')
   try {
-    await import('node:fs/promises').then(fs => fs.mkdir(workdir))
-    await writeFile(schemaFile, JSON.stringify(SECOND_OPINION_SCHEMA), 'utf8')
+    await mkdir(workdir)
+    await writeFile(schemaFile, JSON.stringify(schema), 'utf8')
     await new Promise<void>((resolve, reject) => {
       const child = spawn(codexExecutable(), codexReviewArgs(schemaFile, outputFile, model), {
         cwd: workdir, stdio: ['pipe', 'ignore', 'pipe'], shell: false,
@@ -80,5 +81,7 @@ const askCodex: ReviewerCall = async ({ prompt, model, signal }) => {
     await rm(scratch, { recursive: true, force: true }).catch(() => {})
   }
 }
+
+const askCodex: ReviewerCall = ({ prompt, model, signal }) => runCodexOneShot({ prompt, model, signal, schema: SECOND_OPINION_SCHEMA })
 
 export const SECOND_OPINION_REVIEWER_CALLS: Record<SecondOpinionReviewer, ReviewerCall> = { claude: askClaude, codex: askCodex }

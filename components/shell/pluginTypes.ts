@@ -27,6 +27,7 @@ export type WebPluginServices = {
   'plan-review'?: import('../../lib/plugins/planReview').PlanReviewService
   proof?: import('../../lib/plugins/proof').ProofService
   'second-opinion'?: import('../../lib/plugins/secondOpinion').SecondOpinionService
+  advisor?: import('../../lib/plugins/advisor').AdvisorService
   'focus-mode'?: import('../../lib/plugins/focusMode').FocusService
   'open-in-ide'?: import('../../lib/plugins/openInIde').PluginIdeService
   checkpoints?: import('../../lib/plugins/checkpoints').PluginCheckpointsService

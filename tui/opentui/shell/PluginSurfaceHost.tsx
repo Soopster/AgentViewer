@@ -13,6 +13,7 @@ import { tuiAdaptiveUi } from './adaptiveUiService'
 import { tuiPlanReview } from './planReviewService'
 import { tuiProof } from './proofService'
 import { tuiSecondOpinion } from './secondOpinionService'
+import { tuiAdvisor } from './advisorService'
 import { tuiFocus } from './focusService'
 import { tuiIde } from './ideService'
 import { recordModDiagnostic } from '../../../lib/plugins/modDiagnostics'
@@ -178,7 +179,7 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
     const offered = Object.entries(provided ?? {}).filter(([id, value]) => value && wants(id as PluginServiceId))
     return resolvePluginServices<TuiPluginServices>(surface, {
       notifications,
-      'instructions-manager': tuiInstructionsManager, 'project-memory': tuiProjectMemory, corrections: tuiCorrections, 'skills-manager': tuiSkillsManager, 'adaptive-ui': tuiAdaptiveUi, 'plan-review': tuiPlanReview, proof: tuiProof, 'second-opinion': tuiSecondOpinion, 'focus-mode': tuiFocus, 'open-in-ide': tuiIde,
+      'instructions-manager': tuiInstructionsManager, 'project-memory': tuiProjectMemory, corrections: tuiCorrections, 'skills-manager': tuiSkillsManager, 'adaptive-ui': tuiAdaptiveUi, 'plan-review': tuiPlanReview, proof: tuiProof, 'second-opinion': tuiSecondOpinion, advisor: tuiAdvisor, 'focus-mode': tuiFocus, 'open-in-ide': tuiIde,
       ...Object.fromEntries(offered),
       ...(wantsTranscript ? { 'session-transcript': { detail: transcript, status: transcriptStatus } } : {}),
       ...(wants('repository') ? { repository: { cwd: repositoryCwd, sessionId: repositorySessionId, ...(repositoryLabel ? { label: repositoryLabel } : {}) } } : {}),

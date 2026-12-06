@@ -355,6 +355,8 @@ export type PluginServiceId =
   | 'proof'
   /** Another model's review of an agent turn's diff. */
   | 'second-opinion'
+  /** The Advisor's settings, history and a manual consultation. */
+  | 'advisor'
   /** Focus Mode's block and what it held. */
   | 'focus-mode'
   /** Which editor files open in, and opening one there. */

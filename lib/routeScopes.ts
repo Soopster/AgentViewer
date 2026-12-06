@@ -134,6 +134,7 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/plan-review': { GET: 'read', POST: 'write' },
   '/api/proof': { GET: 'read', POST: 'write' },
   '/api/second-opinion': { GET: 'read', POST: 'write' },
+  '/api/advisor': { GET: 'read', POST: 'write' },
   '/api/focus': { GET: 'read', POST: 'write' },
   // Launching an editor starts a process on this machine; the route also refuses any caller that is not local.
   '/api/ide': { GET: 'read', POST: 'write' },

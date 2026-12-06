@@ -751,7 +751,7 @@ function syncPluginTools(serverInstance, taken) {
     for (const tool of listed) {
       if (typeof tool?.name !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(tool.name) || taken.has(tool.name) || tool.name.startsWith('coord_')) continue
       live.add(tool.name)
-      const signature = JSON.stringify([tool.description, tool.scope, tool.fields])
+      const signature = JSON.stringify([tool.description, tool.scope, tool.fields, tool.timeoutMs])
       if (registered.get(tool.name)?.signature === signature) continue
       registered.get(tool.name)?.handle.remove()
       const shape = Object.fromEntries(Object.entries(tool.fields ?? {}).map(([name, field]) => [name, pluginToolZod(field)]))
@@ -761,7 +761,7 @@ function syncPluginTools(serverInstance, taken) {
         annotations: tool.scope === 'read' ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: false },
       }, async (args) => {
         try {
-          const result = await requestJson('/api/plugins/tools', { method: 'POST', body: JSON.stringify({ name: tool.name, args, cwd: bridgeCwd }) }, 20_000)
+          const result = await requestJson('/api/plugins/tools', { method: 'POST', body: JSON.stringify({ name: tool.name, args, cwd: bridgeCwd }) }, Math.min(Math.max(20_000, (Number.isFinite(tool.timeoutMs) ? tool.timeoutMs : 0) + 5_000), 245_000))
           return { content: [{ type: 'text', text: String(result?.text ?? '') }], ...(result?.isError ? { isError: true } : {}) }
         } catch (error) {
           return { content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }], isError: true }

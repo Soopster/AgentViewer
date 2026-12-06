@@ -7,7 +7,7 @@ import { pluginBehaviorHost } from '@/lib/plugins/serverBehaviors'
 // and a failure comes back as a result to read. Calling is write-scoped: a tool can change the app's own data.
 export const runtime = 'nodejs'
 export async function GET() {
-  const tools = pluginBehaviorHost().listTools().map(({ pluginId, name, spec }) => ({ pluginId, name, description: spec.description, scope: spec.scope, fields: spec.fields }))
+  const tools = pluginBehaviorHost().listTools().map(({ pluginId, name, spec }) => ({ pluginId, name, description: spec.description, scope: spec.scope, fields: spec.fields, ...(spec.timeoutMs ? { timeoutMs: spec.timeoutMs } : {}) }))
   return NextResponse.json({ tools }, { headers: { 'Cache-Control': 'no-store' } })
 }
 export async function POST(request: Request) {

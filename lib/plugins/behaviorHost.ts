@@ -1,5 +1,5 @@
 import { cardBlockLines, decodeCardBlocks, type CardBlock } from './cardBlocks'
-import { boundPluginToolResult, PLUGIN_TOOL_TIMEOUT_MS, pluginToolFullName, validatePluginToolArgs, type PluginToolSpec } from './pluginTools'
+import { boundPluginToolResult, pluginToolFullName, pluginToolTimeoutMs, validatePluginToolArgs, type PluginToolSpec } from './pluginTools'
 import { onPluginRuntimeEvent } from './runtimeEvents'
 import { recordModDiagnostic } from './modDiagnostics'
 import { recordPluginPermissionReceipt, type PluginPermissionTrace } from './permissionHistory'
@@ -192,13 +192,14 @@ export function createPluginBehaviorHost(
       if (!entry) return { text: `no tool "${fullName.slice(0, 80)}" (plugin tools: ${this.listTools().map(tool => tool.name).join(', ') || 'none are enabled'})`, isError: true }
       const checked = validatePluginToolArgs(entry.spec, rawArgs)
       if ('error' in checked) return { text: checked.error, isError: true }
-      const signal = AbortSignal.any([scopeFor(entry.pluginId).signal, AbortSignal.timeout(PLUGIN_TOOL_TIMEOUT_MS), ...(outerSignal ? [outerSignal] : [])])
+      const deadlineMs = pluginToolTimeoutMs(entry.spec)
+      const signal = AbortSignal.any([scopeFor(entry.pluginId).signal, AbortSignal.timeout(deadlineMs), ...(outerSignal ? [outerSignal] : [])])
       try {
         const module = await abortable(signal, async () => registry.get(entry.pluginId))
         const result = await abortable(signal, async () => module.tools![entry.spec.name]!(checked.args, { signal, ...(caller.cwd ? { cwd: caller.cwd } : {}), ...(caller.session ? { session: caller.session } : {}) }))
         return { text: boundPluginToolResult(result), isError: false }
       } catch (error) {
-        if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) return { text: `${fullName} did not finish within ${PLUGIN_TOOL_TIMEOUT_MS / 1000}s`, isError: true }
+        if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) return { text: `${fullName} did not finish within ${deadlineMs / 1000}s`, isError: true }
         recordModDiagnostic(entry.pluginId, `tool:${entry.spec.name}`, error)
         return { text: `${fullName} failed: ${(error instanceof Error ? error.message : String(error)).slice(0, 500)}`, isError: true }
       }

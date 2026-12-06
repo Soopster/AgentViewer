@@ -8,11 +8,15 @@ export type PluginToolField =
   | { readonly t: 'number'; readonly int?: boolean; readonly min?: number; readonly max?: number; readonly optional?: boolean; readonly description?: string }
   | { readonly t: 'boolean'; readonly optional?: boolean; readonly description?: string }
   | { readonly t: 'enum'; readonly values: readonly string[]; readonly optional?: boolean; readonly description?: string }
-export type PluginToolSpec = { readonly name: string; readonly description: string; /** read: changes nothing. write: changes the app's own data (a draft, a setting); the agent's host asks the person as for any MCP tool. */ readonly scope: 'read' | 'write'; readonly fields: Readonly<Record<string, PluginToolField>> }
+export type PluginToolSpec = { readonly name: string; /** Bundled plugins only: a longer deadline for a tool that calls a model (a mod's tools always get PLUGIN_TOOL_TIMEOUT_MS; validatePluginToolSpecs never copies this). */ readonly timeoutMs?: number; readonly description: string; /** read: changes nothing. write: changes the app's own data (a draft, a setting); the agent's host asks the person as for any MCP tool. */ readonly scope: 'read' | 'write'; readonly fields: Readonly<Record<string, PluginToolField>> }
 
 export const PLUGIN_TOOL_LIMITS = Object.freeze({ tools: 12, fields: 12, description: 600, fieldDescription: 200, enumValues: 24, name: 40, stringMax: 40_000, result: 16_000, nameFull: 64 })
 export const PLUGIN_TOOL_NAME = /^[a-z][a-z0-9_]{0,39}$/
 export const PLUGIN_TOOL_TIMEOUT_MS = 10_000
+export const PLUGIN_TOOL_MAX_TIMEOUT_MS = 240_000
+
+/** The deadline for one call: the declared one, clamped, else the default. */
+export const pluginToolTimeoutMs = (spec: Pick<PluginToolSpec, 'timeoutMs'>): number => typeof spec.timeoutMs === 'number' && Number.isFinite(spec.timeoutMs) ? Math.min(Math.max(spec.timeoutMs, PLUGIN_TOOL_TIMEOUT_MS), PLUGIN_TOOL_MAX_TIMEOUT_MS) : PLUGIN_TOOL_TIMEOUT_MS
 
 /** The name an agent sees: the plugin's id (dashes to underscores) and the tool's. */
 export const pluginToolFullName = (pluginId: string, tool: string): string => `${pluginId.replace(/-/g, '_')}_${tool}`.slice(0, PLUGIN_TOOL_LIMITS.nameFull)
