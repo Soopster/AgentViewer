@@ -10,7 +10,7 @@ export type WebViewStyle = Partial<ViewSpec>
 
 /** Fields drawn through this store (the rest of the web's fields set its display settings). */
 export const WEB_STYLE_FIELDS = [
-  'composer', 'composerStatus', 'composerBorder', 'composerSize',
+  'composer', 'composerStatus', 'composerBorder', 'composerSize', 'workingAnimation',
   'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
   'showThinking', 'showSubagents', 'turnBoundaries', 'thinking',
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',

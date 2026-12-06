@@ -213,18 +213,19 @@ await act(async () => { applyPluginSettings(DEFAULT_PLUGIN_SETTINGS) })
 
 act(() => { setup.renderer.destroy() })
 
-let setCase: React.Dispatch<React.SetStateAction<'pulse' | 'steady' | 'status-text' | 'waiting' | 'hidden' | 'settled'>>
+type AnimationCase = 'pulse' | 'flash' | 'flash-waiting' | 'steady' | 'status-text' | 'waiting' | 'hidden' | 'settled'
+let setCase: React.Dispatch<React.SetStateAction<AnimationCase>>
 const startedAt = Date.now()
 function AnimationFixture() {
-  const [mode, setMode] = useState<'pulse' | 'steady' | 'status-text' | 'waiting' | 'hidden' | 'settled'>('pulse')
+  const [mode, setMode] = useState<AnimationCase>('pulse')
   setCase = setMode
   return (
     <WindowVisibleContext value={mode !== 'hidden'}>
       {mode === 'settled' ? <text>Settled</text> : (
         <ComposerWaitingStatus
           startedAt={startedAt} theme={DARK_THEME} seed="test" suffix="12 tokens" width={58}
-          animation={mode === 'steady' || mode === 'status-text' ? mode : 'pulse'}
-          message={mode === 'waiting' ? 'Waiting for your approval' : null}
+          animation={mode === 'flash-waiting' ? 'flash' : mode === 'waiting' || mode === 'hidden' ? 'pulse' : mode}
+          message={mode === 'waiting' || mode === 'flash-waiting' ? 'Waiting for your approval' : null}
         />
       )}
     </WindowVisibleContext>
@@ -235,7 +236,7 @@ const waitForFrame = async (ms: number) => {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
   await animationTest.flush()
 }
-const statusColor = () => animationTest.captureSpans().lines[0]?.spans.find(span => span.text.includes('●'))?.fg.toInts().join(',')
+const statusColor = (glyph = '●') => animationTest.captureSpans().lines[0]?.spans.find(span => span.text.includes(glyph))?.fg.toInts().join(',')
 const statusRow = () => animationTest.captureCharFrame().split('\n')[0]
 const show = async (mode: Parameters<typeof setCase>[0]) => {
   await act(async () => { setCase(mode) })
@@ -267,10 +268,21 @@ for (const mode of ['waiting', 'hidden'] as const) {
 await show('status-text')
 assert.match(statusRow(), /^Working \(\d+s · 12 tokens\)/)
 assert.equal(statusColor(), undefined, 'status text does not draw a spinner glyph')
+await show('flash')
+const flashColor = statusColor('✦')
+assert.ok(flashColor)
+await waitForFrame(700)
+assert.notEqual(statusColor('✦'), flashColor, 'flash alternates the marker color')
+assert.match(statusRow(), /^✦ .+12 tokens/)
+await show('flash-waiting')
+const waitingColor = statusColor('✦')
+await waitForFrame(700)
+assert.equal(statusColor('✦'), waitingColor, 'flash pauses while awaiting approval')
+assert.match(statusRow(), /Waiting for your approval/)
 await show('settled')
 await waitForFrame(410)
 assert.match(statusRow(), /Settled/)
-assert.equal(statusColor(), undefined)
+assert.equal(statusColor('✦'), undefined)
 act(() => { animationTest.renderer.destroy() })
 
 console.log('composerStatusRowSmoke: ok')

@@ -29,6 +29,7 @@ try {
   const errors = []
   page.on('pageerror', error => errors.push(String(error)))
   await page.addInitScript(() => {
+    localStorage.setItem('agentViewer:viewStyle', JSON.stringify({ workingAnimation: 'flash' }))
     const nativeFetch = window.fetch.bind(window)
     window.__composerSends = []
     window.__composerStreams = new Map()
@@ -55,13 +56,30 @@ try {
   }
   const send = async text => { const input = page.getByRole('textbox', { name: 'Message', exact: true }); await input.fill(text); await input.press('Enter') }
   await select('alpha')
+  const runningMarker = page.locator('.av-running-turn-marker')
+  assert.equal(await runningMarker.count(), 0, 'idle transcript shows no running marker')
   await send('concurrent alpha')
   await page.waitForFunction(() => window.__composerSends.length === 1)
+  await runningMarker.waitFor({ state: 'visible' })
+  assert.equal(await runningMarker.evaluate(marker => getComputedStyle(marker).animationName), 'av-running-turn-flash')
+  const opacities = await runningMarker.evaluate(marker => {
+    const [animation] = marker.getAnimations()
+    animation.pause()
+    return [100, 750].map(time => {
+      animation.currentTime = time
+      return getComputedStyle(marker).opacity
+    })
+  })
+  assert.notEqual(opacities[0], opacities[1], 'the marker alternates between bright and dim')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await runningMarker.evaluate(marker => getComputedStyle(marker).animationName), 'none')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.evaluate(() => window.__composerStreams.get('alpha').event({ type: 'user', uuid: 'ack-alpha', session_id: 'alpha', message: { role: 'user', content: [{ type: 'text', text: 'concurrent alpha' }] } }))
   alphaPersisted = true
   await page.waitForTimeout(2300)
   assert.equal(await page.locator('[data-message-id]').filter({ hasText: 'concurrent alpha' }).count(), 1, 'persisted/provider acknowledgement duplicated optimistic echo')
   await select('beta')
+  assert.equal(await runningMarker.count(), 0, 'a running turn in another session does not light this transcript')
   await send('concurrent beta')
   await page.waitForFunction(() => window.__composerSends.length === 2)
   assert.deepEqual(await page.evaluate(() => window.__composerSends.map(send => send.id)), ['alpha', 'beta'])
@@ -80,13 +98,16 @@ try {
   await select('alpha')
   assert.equal(await page.getByRole('textbox', { name: 'Message', exact: true }).innerText(), '', 'A inherited B draft')
   await page.getByRole('button', { name: 'Cancel send', exact: true }).click()
+  await runningMarker.waitFor({ state: 'detached' })
   await page.waitForFunction(() => !window.__composerStreams.has('alpha'))
   assert.equal(await page.evaluate(() => window.__composerStreams.has('beta')), true, 'cancelling A cancelled B')
   await select('beta')
   assert.equal(await page.getByRole('textbox', { name: 'Message', exact: true }).innerText(), 'B unsent draft', 'returning to B lost its draft')
+  await runningMarker.waitFor({ state: 'visible' })
   await page.evaluate(() => { window.__composerStreams.get('beta').controller.close(); window.__composerStreams.delete('beta') })
+  await runningMarker.waitFor({ state: 'detached' })
   assert.deepEqual(errors, [])
-  console.log('Web composer concurrency, active-session targeting, background followups, targeted cancellation, isolated drafts and provider-echo deduplication passed')
+  console.log('Web composer concurrency, running-turn marker lifecycle, targeted cancellation, isolated drafts and provider-echo deduplication passed')
 } catch (error) {
   if (page) { console.error((await page.locator('body').innerText()).slice(-3500)); console.error(await page.evaluate(() => window.__composerSends)) }
   throw error

@@ -124,7 +124,15 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
       {!visibleComposerSending && reattachedRunning && !visibleAwaitingPersistedTurn && !embeddedComposer ? (
         <box backgroundColor={theme.surface2} paddingX={1} paddingTop={1} flexDirection="row">
           <text fg={theme.cyan} wrapMode="none">{'▌ '}</text>
-          <KeyHints hint="● Turn running · reattached — output syncs as it persists · ⌃C interrupt" theme={theme} fg={theme.muted} keyFg={theme.text} width={Math.max(width - 6, 16)} />
+          {workingAnimation === 'flash' ? (
+            <ComposerWaitingStatus
+              startedAt={null} seed={composerWaitingStatusSeed} suffix="Reattached · ⌃C interrupt"
+              theme={theme} width={Math.max(width - 6, 16)} animation={workingAnimation}
+              message={composerWaitingOnUser}
+            />
+          ) : (
+            <KeyHints hint="● Turn running · reattached — output syncs as it persists · ⌃C interrupt" theme={theme} fg={theme.muted} keyFg={theme.text} width={Math.max(width - 6, 16)} />
+          )}
         </box>
       ) : null}
 

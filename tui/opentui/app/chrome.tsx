@@ -176,11 +176,12 @@ export function ComposerWaitingStatus({
   const hash = stableHash(seed)
   const frames = COMPOSER_WAITING_SPINNER_FRAMES[hash % COMPOSER_WAITING_SPINNER_FRAMES.length] ?? COMPOSER_WAITING_SPINNER_FRAMES[0]
   const message = preview ? 'Working' : messageOverride ?? COMPOSER_WAITING_MESSAGES[hash % COMPOSER_WAITING_MESSAGES.length] ?? COMPOSER_WAITING_MESSAGES[0]
-  const animate = visible && (animation === 'spinner' || animation === 'pulse' && !messageOverride)
+  const animate = visible && (animation === 'spinner' || (animation === 'pulse' || animation === 'flash') && !messageOverride)
 
   useEffect(() => {
     if (!animate) return
-    const id = setInterval(() => setFrame(current => current + 1), animation === 'pulse' ? 180 : 120)
+    const interval = animation === 'flash' ? 650 : animation === 'pulse' ? 180 : 120
+    const id = setInterval(() => setFrame(current => current + 1), interval)
     return () => clearInterval(id)
   }, [animate, animation, seed])
 
@@ -193,10 +194,13 @@ export function ComposerWaitingStatus({
   }
 
   const pulse = animation === 'pulse' && animate
-  const accent = pulse
+  const flash = animation === 'flash'
+  const accent = flash
+    ? (animate && frame % 2 === 1 ? theme.dim : theme.amber)
+    : pulse
     ? mixHexColor(theme.cyan, theme.muted, WORKING_PULSE_WEIGHTS[frame % WORKING_PULSE_WEIGHTS.length]!) ?? theme.cyan
     : theme.cyan
-  const glyph = animation === 'spinner' ? frames[frame % frames.length] : marker
+  const glyph = flash ? '✦' : animation === 'spinner' ? frames[frame % frames.length] : marker
   const segs: InlineTextSegment[] = [
     { text: `${glyph} `, fg: accent },
     { text: preview ? message : `${message}…`, fg: pulse ? accent : theme.text },

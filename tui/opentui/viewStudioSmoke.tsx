@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { measureEditText, type ScrollBoxRenderable, type TextareaRenderable } from '@opentui/core'
+import { measureEditText, SelectRenderable, type ScrollBoxRenderable, type TextareaRenderable } from '@opentui/core'
 import { testRender, act } from './testRender'
 import { BUILTIN_VIEW_SPECS, customViewSpec, getPluginViews, normalizeCustomViews, webSettingsFromSpec, VIEW_SPEC_FIELDS, type ViewSpecKey } from '../viewSpec'
 import { NERD_FONT_ICONS } from './icons'
@@ -178,7 +178,13 @@ try {
       await settle()
     }
     await press('v')
-    for (let i = 0; i < (isCodex ? 5 : 4); i += 1) { act(() => { setup.mockInput.pressArrow('up') }); await settle(100) }
+    const menu = setup.renderer.root.findDescendantById('transcript-view-menu')
+    const select = menu?.getChildren().flatMap(child => child.getChildren()).find(child => child instanceof SelectRenderable)
+    const target = isCodex ? 'builtin:codex' : 'builtin:claude-code'
+    for (let i = 0; select && i < select.options.length && select.getSelectedOption()?.value !== target; i += 1) {
+      act(() => { setup.mockInput.pressArrow('up') }); await settle(100)
+    }
+    if (select?.getSelectedOption()?.value !== target) fail(`View Studio could not highlight the ${label} view`)
     await press('n')
     if (!studioOpen() || !frame().includes(`${label} copy`)) fail(`View Studio did not open the ${label} draft`)
     if (!frame().includes(isCodex ? 'Ran npm run build' : 'Ran 1 shell command')) fail('the specimen did not preview the tool row style')
@@ -189,11 +195,14 @@ try {
     if (!frame().includes('preview · working animation') || !frame().includes(isCodex ? 'status text' : 'subtle pulse')) fail('Studio did not preview the working animation setting')
     await press(isCodex ? 'h' : 'l')
     if (!frame().includes('steady')) fail('Studio did not offer the steady indicator')
+    await press('l')
+    await press('l')
+    if (!frame().includes('flashing marker') || !frame().includes('✦ Working')) fail('Studio did not preview the flashing marker')
     await press('s')
     const saved = stored().customViews?.find(view => view.name === `${label} copy`)
-    if (saved?.overrides.workingAnimation !== 'steady') fail('Studio did not save the working animation override')
+    if (saved?.overrides.workingAnimation !== 'flash') fail('Studio did not save the working animation override')
     const restored = normalizeCustomViews(stored().customViews).find(view => view.id === saved?.id)
-    if (!restored || customViewSpec(restored).workingAnimation !== 'steady') fail('Studio did not restore the animation override')
+    if (!restored || customViewSpec(restored).workingAnimation !== 'flash') fail('Studio did not restore the animation override')
     console.log(`View Studio ${label} preset preview and save smoke passed`)
     await act(async () => setup.renderer.destroy())
     process.exit(0)

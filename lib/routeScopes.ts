@@ -94,6 +94,7 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   // The version handshake an attached client uses before relying on a route.
   '/api/version': { GET: 'read' },
   '/api/voice/transcribe': { POST: 'write' },
+  '/api/plugins/herdr': { POST: 'write' },
   '/api/plugins/inspection': { GET: 'read', POST: 'write' },
   '/api/tamagotchi': { GET: 'read', POST: 'write' },
   '/api/plugins': { GET: 'read', PATCH: 'write' },

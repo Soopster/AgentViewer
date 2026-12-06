@@ -26,6 +26,22 @@
 :root[data-view-composer-status='rail'] .av-web-composer-status > [role='status'] { border-left: 3px solid var(--cyan); background: var(--surface-2); padding: 2px 8px; }
 
 /* ── transcript ── */
+.av-running-turn {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px clamp(16px, 4vw, 48px) 8px;
+  color: var(--text-2);
+  font: 12px 'IBM Plex Mono', monospace;
+}
+.av-running-turn-marker { color: var(--amber); }
+@media (prefers-reduced-motion: no-preference) {
+  .av-running-turn-marker { animation: av-running-turn-flash 1300ms steps(1, end) infinite; }
+}
+@keyframes av-running-turn-flash {
+  50% { opacity: 0.35; }
+}
 :root[data-view-show-thinking='false'] .av-thinking { display: none; }
 :root[data-view-show-subagents='false'] [data-subagent] { display: none !important; }
 :root[data-view-turn-boundaries='none'] .av-stream-turn-rule { display: none; }

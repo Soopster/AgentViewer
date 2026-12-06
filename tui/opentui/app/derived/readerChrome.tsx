@@ -361,6 +361,16 @@ return {
               animation={workingAnimation}
               message={composerWaitingOnUser}
             />
+          ) : workingAnimation === 'flash' && !visibleAwaitingPersistedTurn ? (
+            <ComposerWaitingStatus
+              startedAt={null}
+              seed={selectedSessionKey ?? ''}
+              suffix="Reattached · ⌃C interrupt"
+              theme={theme}
+              width={Math.max(chromeWidth - densityState.bodyIndent - 6, 16)}
+              animation={workingAnimation}
+              message={composerWaitingOnUser}
+            />
           ) : (
             <Spinner
               label={fitText(

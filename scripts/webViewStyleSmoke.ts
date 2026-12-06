@@ -28,6 +28,7 @@ assert.ok(rules > 50, 'the selector scan found the stylesheet')
 
 const base = BUILTIN_VIEW_SPECS.stream
 assert.deepEqual(webViewStyleOf(base, base), {}, 'a view as it ships changes nothing on the web')
+assert.deepEqual(webViewStyleOf({ ...base, workingAnimation: 'flash' }, base), { workingAnimation: 'flash' })
 assert.deepEqual(webViewStyleOf({ ...base, stripCost: false }, base), { stripCost: false })
 assert.deepEqual(webViewStyleOf({ ...base, railStyle: 'explorer', railSections: 'bottom', railFill: 'raised' }, base),
   { railStyle: 'explorer', railSections: 'bottom', railFill: 'raised' }, 'Web View Studio publishes the shared rail settings')

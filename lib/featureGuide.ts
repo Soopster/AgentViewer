@@ -31,6 +31,13 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'herdr', title: 'Herdr: inspect and coordinate your terminal agents', added: '2026-12-06', area: 'Agents', plugin: 'herdr', command: 'herdr',
+    summary: 'See the agents running in Herdr beside your Agent Viewer sessions: read a pane\'s conversation, review its worktree in Git, focus it, and start a Coordinator team from it.',
+    tui: ['Enable Herdr in Plugins, then palette → "Open Herdr agents".', 'j/k pick an agent, ←/→ switch the conversation, terminal and worktree tabs, / searches, s and t and i cycle session, state and instance, r refreshes, ? lists the keys.', 'f focuses the pane in Herdr; g opens its worktree in Git; Enter opens the conversation in Agent Viewer.'],
+    web: ['Enable Herdr in Plugins, then use "Open Herdr agents" from the command palette or the dashboards.', 'Pick an agent, read its conversation and worktree, focus it, or create a team from its worktree.'],
+    notes: ['Link the companion once with `herdr plugin link <agent-viewer>/plugins/herdr` (Herdr 0.9.5 or later, macOS or Linux); Herdr\'s action palette then offers Agent Viewer, Inspect conversation and Open team.', 'Transcripts need the pane to report its native session id through Herdr\'s Codex, Claude Code or OpenCode integration. Previews, focus and worktree review work without it.', 'Create team makes a separate Agent Viewer lead linked to the source conversation; an uncertain launch is retried safely, never duplicated.'],
+  },
+  {
     id: 'advisor', title: 'Advisor: a second model for decisive moments', added: '2026-12-06', area: 'Agents', plugin: 'advisor', command: 'advisor',
     summary: 'The agent doing the work can ask a stronger second model for advice before a consequential decision, when it is stuck, or before it says it is done. It only advises; the agent keeps the work. Adapted from pi-advisor.',
     tui: ['Enable Advisor in Plugins (it is off until you choose it), then palette → "Advisor".', 'j/k move through the settings and ←/→ change one: which model advises, a fallback, how much conversation and how many repository changes are sent, secret redaction, the per-session call limit.', 'a asks the advisor now (press twice: it sends this session\'s context to another model); c puts the answer in the composer; y/n accept or dismiss an agent\'s suggested setting.', 'In-app Claude calls the advisor_ask tool; other in-app providers are told to run `agent-viewer advisor ask` from their shell.'],

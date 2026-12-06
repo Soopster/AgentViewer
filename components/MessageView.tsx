@@ -2279,6 +2279,8 @@ function MessageViewInner({
         liveSubagentText={liveSubagentText}
         taskActiveForms={taskActiveForms}
         timelineRowElements={timelineRowElements}
+        runningTurnLabel={session && !isProject && !interrupting && !awaitingPersistedTurn && pendingPermissions.length === 0
+          && (sendState === 'sending' || reattachedRunning) ? composerRuntime.label : null}
         autoFollow={autoFollow}
         setAutoFollow={setAutoFollow}
         scrollTimelineToBottom={scrollTimelineToBottom}

@@ -29,7 +29,7 @@ export type ViewMarkerColor = 'role' | 'plain' | 'cyan'
 export type ViewPromptBand = 'stream' | 'continuous' | 'surface' | 'soft' | 'faint' | 'plain'
 export type ViewThinking = 'tone' | 'muted-italic' | 'amber-italic' | 'compact' | 'details-only' | 'duration'
 export type ViewToolRows = 'default' | 'dim' | 'shell-bold' | 'dollar-shell' | 'activity-log' | 'compact-counts' | 'command-previews' | 'tree-previews'
-export type ViewWorkingAnimation = 'spinner' | 'pulse' | 'steady' | 'status-text'
+export type ViewWorkingAnimation = 'spinner' | 'pulse' | 'steady' | 'status-text' | 'flash'
 export type ViewTextWidth = 'measure' | 'full'
 export type ViewTranscriptWidth = 'readable' | 'centered' | 'full'
 export type ViewDiffLayout = 'stack' | 'split'
@@ -402,7 +402,13 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'composerStatus', section: 'Composer', label: 'Turn status', help: 'The working row above the composer: a ▌ rail on a raised band, or a ● dot in line with the text.',
     options: [{ value: 'rail', label: '▌ rail' }, { value: 'dot', label: '● dot' }] },
   { key: 'workingAnimation', section: 'Composer', label: 'Working animation', help: 'Choose the movement and appearance of the active turn indicator.',
-    options: [{ value: 'spinner', label: 'spinner' }, { value: 'pulse', label: 'subtle pulse' }, { value: 'steady', label: 'steady' }, { value: 'status-text', label: 'status text' }] },
+    options: [
+      { value: 'spinner', label: 'spinner' },
+      { value: 'pulse', label: 'subtle pulse', terminalOnly: true },
+      { value: 'steady', label: 'steady', terminalOnly: true },
+      { value: 'status-text', label: 'status text', terminalOnly: true },
+      { value: 'flash', label: 'flashing marker' },
+    ] },
   { key: 'composerBorder', section: 'Composer', label: 'Dock border', help: 'The dock\'s frame.',
     options: [{ value: 'rounded', label: 'rounded' }, { value: 'square', label: 'square' }, { value: 'heavy', label: 'heavy' }, { value: 'rules', label: 'top & bottom rules' }] },
   { key: 'composerSize', section: 'Composer', label: 'Dock height', help: 'Grow with the draft from the smallest dock, or keep a compact or tall floor.',
@@ -749,7 +755,7 @@ export const DEFAULT_TAB_DISPLAY: TabDisplay = viewTabDisplay(BUILTIN_VIEW_SPECS
 export const WEB_VIEW_FIELDS: ReadonlySet<ViewSpecKey> = new Set<ViewSpecKey>([
   'flow', 'toolGrouping', 'agentCards', 'foldDefault', 'cardFilter', 'density', 'transcriptWidth', 'textWidth',
   'diffLayout', 'stickyHeaders', 'promptNavigation', 'sessionRail', 'contextSidebar', 'composerWidth',
-  'composer', 'composerStatus', 'composerBorder', 'composerSize',
+  'composer', 'composerStatus', 'composerBorder', 'composerSize', 'workingAnimation',
   'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
   'showThinking', 'showSubagents', 'turnBoundaries', 'thinking',
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',

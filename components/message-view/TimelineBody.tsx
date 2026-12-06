@@ -22,6 +22,7 @@ import { type TimelineRow, type ActiveTranscriptFilter } from './types'
 import { TIMELINE_TARGET_TOP_GUTTER_PX, TRANSCRIPT_FILTERS, TRANSCRIPT_FILTER_LABELS } from './constants'
 import { LiveSpinner } from './composerUi'
 import { DiffReviewMode } from './lazyPanels'
+import { useWebViewStyle } from './webViewStyle'
 
 type TimelineBodyProps = {
   maximized: boolean
@@ -75,6 +76,7 @@ type TimelineBodyProps = {
   liveSubagentText: Record<string, string>
   taskActiveForms: Map<string, string>
   timelineRowElements: JSX.Element[]
+  runningTurnLabel: string | null
   autoFollow: boolean
   setAutoFollow: Dispatch<SetStateAction<boolean>>
   scrollTimelineToBottom: (behavior?: ScrollBehavior) => void
@@ -93,8 +95,10 @@ export function TimelineBody(props: TimelineBodyProps) {
     colorTreatment, handleReusePrompt, hasTranscriptTimeline, timelineRenderedHeight,
     timelineWidth, density, onOpenSession, turnDurations, handleQuestionAnswerToComposer,
     handleDiffCommentToComposer, liveSubagentText, taskActiveForms, timelineRowElements,
-    autoFollow, setAutoFollow, scrollTimelineToBottom, readerAccessories,
+    runningTurnLabel, autoFollow, setAutoFollow, scrollTimelineToBottom, readerAccessories,
   } = props
+  const { workingAnimation } = useWebViewStyle()
+  const showFlashingMarker = workingAnimation === 'flash' && Boolean(runningTurnLabel)
   return (
     (
 <div
@@ -479,7 +483,7 @@ export function TimelineBody(props: TimelineBodyProps) {
             </div>
           </div>
         )}
-        {!maximized && hasTranscriptTimeline && (
+        {!maximized && hasTranscriptTimeline && (!showFlashingMarker || !autoFollow) && (
           <div style={{ position: 'sticky', bottom: 12, display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
             {autoFollow ? (
               <div
@@ -525,6 +529,12 @@ export function TimelineBody(props: TimelineBodyProps) {
             </div>
           </>
         )}
+        {showFlashingMarker ? (
+          <div className="av-running-turn" role="status">
+            <span className="av-running-turn-marker" aria-hidden="true">✦</span>
+            {runningTurnLabel}
+          </div>
+        ) : null}
       </div>
       {readerAccessories}
       </div>
