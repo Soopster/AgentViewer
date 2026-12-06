@@ -1,0 +1,26 @@
+{
+  "name": "agent-blame",
+  "displayName": "Agent blame (Agent Viewer)",
+  "description": "Which agent session wrote each line, the prompt behind it, and what the file cost: hovers and code lenses from a running Agent Viewer.",
+  "version": "0.1.0",
+  "publisher": "agent-viewer",
+  "license": "MIT",
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "agentBlame.restart", "title": "Agent blame: Restart the language server" }
+    ],
+    "configuration": {
+      "title": "Agent blame",
+      "properties": {
+        "agentBlame.enabled": { "type": "boolean", "default": true, "description": "Show agent blame hovers and code lenses." },
+        "agentBlame.codeLens": { "type": "boolean", "default": true, "description": "Show a code lens above each run of agent-written lines." },
+        "agentBlame.url": { "type": "string", "default": "", "description": "Agent Viewer to read from (a URL or a port). Empty: found automatically." },
+        "agentBlame.serverCommand": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Command that starts `agent-viewer lsp`. Empty: the copy this extension was installed from, else `agent-viewer` on PATH, else npx." }
+      }
+    }
+  }
+}
