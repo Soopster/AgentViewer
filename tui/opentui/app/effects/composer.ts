@@ -36,7 +36,7 @@ import { type TuiEffort } from '../types'
 import { COMPOSER_AFFORDANCES_TTL_MS } from '../timing'
 import { peekGitSummaryCached, readGitSummaryCached } from '../../gitSummaryCache'
 import { type GitSummary } from '../../../../lib/gitProvider'
-import { COMPOSER_GIT_SUMMARY_POLL_MS, COMPOSER_GIT_SUMMARY_IDLE_POLL_MS } from '../timing'
+import { gitPollMs } from '../behavior'
 
 export type ComposerPreferredTargetEffectContext = {
   composerPreferredTargetKey: string | null
@@ -440,14 +440,14 @@ export function runComposerGitSummaryEffect(ctx: ComposerGitSummaryEffectContext
   // idle samples. An unchanged answer doubles the wait (to
   // COMPOSER_GIT_SUMMARY_IDLE_POLL_MS); any change — a turn editing files —
   // snaps it back, so the indicator is current exactly when it is moving.
-  let delay = COMPOSER_GIT_SUMMARY_POLL_MS
+  let delay = gitPollMs()
   let lastSignature: string | null = null
   const refresh = async (force: boolean) => {
     const summary = await readGitSummaryCached(composerWorkingDirectory, { force })
     if (cancelled) return
     setComposerGitSummary(summary)
     const signature = JSON.stringify(summary)
-    delay = signature === lastSignature ? Math.min(delay * 2, COMPOSER_GIT_SUMMARY_IDLE_POLL_MS) : COMPOSER_GIT_SUMMARY_POLL_MS
+    delay = signature === lastSignature ? Math.min(delay * 2, gitPollMs() * 6) : gitPollMs()
     lastSignature = signature
     timer = setTimeout(() => { void refresh(true) }, delay)
   }

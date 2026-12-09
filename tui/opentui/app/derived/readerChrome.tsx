@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { isBriefWording } from '../chromeText'
 import type { ViewWorkingAnimation } from '../../../viewSpec'
 import type { TuiThemePalette } from '../../../theme'
 import type { Dispatch } from 'react'
@@ -160,7 +161,7 @@ return {
       <box paddingX={1} marginTop={1}>
         <text fg={theme.amber}>
           {pendingNewCount > 0
-            ? fitText(`+${pendingNewCount} new messages waiting. Press u for first unread or f for live tail.`, chromeWidth - 4)
+            ? fitText(isBriefWording() ? `+${pendingNewCount} new · u unread · f tail` : `+${pendingNewCount} new messages waiting. Press u for first unread or f for live tail.`, chromeWidth - 4)
             : ' '}
         </text>
       </box>

@@ -16,7 +16,7 @@ import { type PendingInboxEdit } from '../types'
 import { type TranscriptDiffNoteDraft, type TranscriptDiffNote } from '../transcriptDiffSelection'
 import { type TranscriptDiffControls } from '../SplitTranscriptPane'
 import { runRefreshSessionMetadata, runRefreshSessions } from '../actions/sessionData'
-import { railTitleText } from '../chromeText'
+import { railBadgeArrow, railTitleText } from '../chromeText'
 
 export type UseActiveStripIndexGroupContext = {
   shownPopoverTab: string | null
@@ -147,7 +147,7 @@ export function useActiveStripIndexGroup(ctx: UseActiveStripIndexGroupContext) {
     ? 'ALL'
     : providerInstances.find((instance) => instance.providerInstanceId === providerInstanceId)?.label.toUpperCase() ?? formatProviderLabel(provider)
   const sidebarHeaderWidth = Math.max(sidebarInnerWidth, 12)
-  const sidebarProviderBadgeText = ` ${fitText(sidebarProviderLabel, Math.max(sidebarHeaderWidth - 13, 3)).trimEnd()} ▾ `
+  const sidebarProviderBadgeText = ` ${fitText(sidebarProviderLabel, Math.max(sidebarHeaderWidth - 13, 3)).trimEnd()} ${railBadgeArrow()} `
   const sidebarHeaderPrefix = `${sidebarSessionCountLabel} · `
   const sidebarHeaderPrefixWidth = Math.min(
     sidebarHeaderPrefix.length,

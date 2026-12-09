@@ -1,4 +1,5 @@
 import type { TuiTranscriptCard } from '../../format'
+import { isBriefWording } from './chromeText'
 import { formatFileEditSummary, mergeFileEditStats, type FileEditStat } from '../../../lib/turnEditStats'
 import { formatElapsedClock } from './format'
 import type { AgentToolGroupCard } from './types'
@@ -32,8 +33,8 @@ export function turnDigest(cards: readonly TuiTranscriptCard[], promptIndex: num
 
 export function turnDigestText(digest: TurnDigest): string | null {
   const parts = [
-    digest.elapsedMs != null && digest.elapsedMs >= 1000 ? `Worked for ${formatElapsedClock(digest.elapsedMs)}` : null,
-    digest.calls ? `${digest.calls} tool calls` : null,
+    digest.elapsedMs != null && digest.elapsedMs >= 1000 ? `${isBriefWording() ? '' : 'Worked for '}${formatElapsedClock(digest.elapsedMs)}` : null,
+    digest.calls ? `${digest.calls} ${isBriefWording() ? 'calls' : 'tool calls'}` : null,
     digest.failures ? `${digest.failures} failed` : null,
     formatFileEditSummary(digest.edits),
   ].filter(Boolean)

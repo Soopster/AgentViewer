@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { isBriefWording } from './chromeText'
 import { turnDigest, turnDigestText } from './turnDigest'
 import { jumpToCardInWindow } from './windowCardActions'
 import { type NativeResourceOwner, SyntaxStyle, RGBA, type MouseEvent } from '@opentui/core'
@@ -472,8 +473,8 @@ export function transcriptTurnLandmark(
   const time = completionStyle && completedAtMs != null ? completedTimeFormats[timeFormat].format(completedAtMs) : null
   const text = completionStyle
     ? [
-        elapsedMs != null && elapsedMs >= 1000 ? `Worked for ${formatElapsedClock(elapsedMs)}` : null,
-        time && (completionStyle === 'clock' ? time : `done ${time}`),
+        elapsedMs != null && elapsedMs >= 1000 ? `${isBriefWording() ? '' : 'Worked for '}${formatElapsedClock(elapsedMs)}` : null,
+        time && (completionStyle === 'clock' || isBriefWording() ? time : `done ${time}`),
         completionStyle === 'clock' ? null : turnDigestText({ ...digest, elapsedMs: null }),
       ].filter(Boolean).join(' · ')
     : turnDigestText(digest)

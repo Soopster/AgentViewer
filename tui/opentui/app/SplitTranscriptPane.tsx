@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { earlierMessagesText } from './chromeText'
 import { SessionPrStrip } from './SessionPrStrip'
 import { viewPlainTurnSummary, type ViewSpec } from '../../viewSpec'
 import { indexComposerMessages, visibleComposerMessages } from '../../../lib/composerTranscript'
@@ -41,7 +42,8 @@ import { TranscriptScrollbar } from './ScrollMarkers'
 import { useStableEvent } from '../useStableEvent'
 import { type CardLandmark, type AgentToolGroupCard, type DensityState } from './types'
 import { EMPTY_EXPANDED_KEYS } from './timing'
-import { DOUBLE_CLICK_MS, READER_SCROLL_POLL_MS, SPLIT_PANE_CARD_WINDOW, READER_FIXUP_RETRY_MS, FLOATING_PANE_INDEX, messageScrollAccel } from './layoutConstants'
+import { doubleClickMs } from './behavior'
+import { READER_SCROLL_POLL_MS, SPLIT_PANE_CARD_WINDOW, READER_FIXUP_RETRY_MS, FLOATING_PANE_INDEX, messageScrollAccel } from './layoutConstants'
 import { clamp } from './util'
 import { liveHookStatus } from './derived/composerStatus'
 import { ComposerWaitingStatus, Spinner, TuiErrorBoundary } from './chrome'
@@ -60,7 +62,7 @@ export type WindowSurfaceId = string
 export function isDoubleClick(last: { current: { x: number; y: number; at: number } | null }, event: { x: number; y: number }): boolean {
   const now = Date.now()
   const previous = last.current
-  const double = previous !== null && now - previous.at < DOUBLE_CLICK_MS && Math.abs(previous.x - event.x) <= 1 && previous.y === event.y
+  const double = previous !== null && now - previous.at < doubleClickMs() && Math.abs(previous.x - event.x) <= 1 && previous.y === event.y
   last.current = double ? null : { x: event.x, y: event.y, at: now }
   return double
 }
@@ -1002,7 +1004,7 @@ export function SplitTranscriptPaneInner({
   const stickyKey = useStickyPromptKey(scrollRef, allPaneCards, visible && (stickyHeaders || viewSpec.promptNavigation) && !lightView, viewSpec.promptNavigation)
   const turnFooter = useMemo(
     () => (!running && viewSpec.completedTurnHint ? streamCompletedTurnHint(allPaneCards, viewPlainTurnSummary(viewSpec), viewSpec.timeFormat) : null),
-    [running, viewSpec.completedTurnHint, viewSpec.turnBoundaries, viewSpec.timeFormat, allPaneCards],
+    [running, viewSpec.completedTurnHint, viewSpec.turnBoundaries, viewSpec.timeFormat, viewSpec.wording, allPaneCards],
   )
   const stickyCard = stickyKey ? allPaneCards.find((card) => card.key === stickyKey) ?? null : null
 
@@ -1268,7 +1270,7 @@ export function SplitTranscriptPaneInner({
               {hiddenCount > 0 ? (
                 <box key="split-earlier-hint" paddingX={1}>
                   <text fg={theme.dim} wrapMode="none">
-                    {fitText(`↑ ${hiddenCount} earlier message${hiddenCount === 1 ? '' : 's'} — k/g to load`, Math.max(innerWidth - 2, 8))}
+                    {fitText(earlierMessagesText(hiddenCount, 'k/g to load'), Math.max(innerWidth - 2, 8))}
                   </text>
                 </box>
               ) : null}

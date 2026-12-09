@@ -41,6 +41,7 @@ import { summarizeDurableSessionMessages } from '../../messageFingerprint'
 import { join, resolve } from 'node:path'
 import { isComposerTargetReady } from '../../splitPaneState'
 import { type ComposerPromptPart, type QueuedComposerSend, type ComposerDraftSnapshot, type SseFrame, type TuiLiveToolActivity, type TuiEffort, type TuiMentionResult, type SteeredComposerSend, type TuiCodexApproval, type TuiCopilotPermissionMode, type TuiCopilotContextTier, type ComposerSubmission, type NoticeTone } from '../types'
+import { notifyAfterMs } from '../behavior'
 import { NATIVE_OSC_ENABLED, liveTextFlushMs, STREAM_STALL_SENTINEL, CLAUDE_STREAM_STALL_MS, NOTIFY_AFTER_MS, NOTIFY_PREVIEW_CHARS } from '../timing'
 import { isLiveAssistantTextMessage, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractOpenCodeLiveToolThread, extractOpenCodeLiveSubagent, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractCopilotFinalAssistantMessage, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, liveAssistantTextKey, extractSseFrames } from '../liveStream'
 import { sessionKey } from '../sessionList'
@@ -1311,7 +1312,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     liveTextTargetSessionRef.current = null
 
     const elapsedMs = Date.now() - sendStartedAt
-    if (elapsedMs >= NOTIFY_AFTER_MS) {
+    if (elapsedMs >= notifyAfterMs()) {
       const firstLine = replyAccumulator.split('\n').find((line) => line.trim().length > 0) ?? ''
       const preview = firstLine.length > NOTIFY_PREVIEW_CHARS
         ? `${firstLine.slice(0, NOTIFY_PREVIEW_CHARS - 1)}…`

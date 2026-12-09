@@ -1,3 +1,4 @@
+import { onBehaviorChange, workingPeriod } from './behavior'
 import { useSyncExternalStore } from 'react'
 import type { ViewActivityMarker } from '../../viewSpec'
 import type { TuiThemePalette } from '../../theme'
@@ -15,19 +16,26 @@ const PULSE_WEIGHTS = [0.55, 0.66, 0.79, 0.91, 1, 0.91, 0.79, 0.66]
 
 type BeatStore = { subscribe: (listener: () => void) => () => void; getBeat: () => number }
 
-function createBeatStore(periodMs: number): BeatStore {
+function createBeatStore(periodMs: () => number): BeatStore & { retime: () => void } {
   const listeners = new Set<() => void>()
   let beat = 0
   let timer: ReturnType<typeof setInterval> | null = null
+  const start = () => {
+    timer = setInterval(() => {
+      beat += 1
+      for (const notify of listeners) notify()
+    }, periodMs())
+  }
   return {
+    // A speed change restarts a running timer; an idle store reads the period when it next starts.
+    retime() {
+      if (!timer) return
+      clearInterval(timer)
+      start()
+    },
     subscribe(listener) {
       listeners.add(listener)
-      if (!timer) {
-        timer = setInterval(() => {
-          beat += 1
-          for (const notify of listeners) notify()
-        }, periodMs)
-      }
+      if (!timer) start()
       return () => {
         listeners.delete(listener)
         if (listeners.size === 0 && timer) {
@@ -41,8 +49,9 @@ function createBeatStore(periodMs: number): BeatStore {
 }
 
 const BEAT_STORES = Object.fromEntries(
-  Object.entries(BEAT_PERIOD_MS).map(([mode, period]) => [mode, createBeatStore(period)]),
-) as Record<Exclude<ViewActivityMarker, 'static'>, BeatStore>
+  Object.entries(BEAT_PERIOD_MS).map(([mode, period]) => [mode, createBeatStore(() => workingPeriod(period))]),
+) as Record<Exclude<ViewActivityMarker, 'static'>, BeatStore & { retime: () => void }>
+onBehaviorChange(() => { for (const store of Object.values(BEAT_STORES)) store.retime() })
 
 const noopSubscribe = () => () => {}
 const zeroBeat = () => 0

@@ -91,6 +91,17 @@ export type ViewStickyPromptLabel = 'prompt' | 'bar' | 'none'
 /** Whether a transcript sticks to the newest output, or stays where it is until you scroll. */
 /** How often streamed text is drawn in the terminal. Auto follows the terminal (about every 16ms, slower on Windows Terminal). */
 export type ViewStreamRefresh = 'auto' | 'fast' | 'smooth' | 'relaxed' | 'slow'
+/** Behaviour: how much the app reads ahead, how often it polls and how fast it animates. Each default is what shipped. */
+export type ViewPrefetch = 'off' | 'near' | 'default'
+export type ViewOpenDelay = 'instant' | 'default' | 'patient'
+export type ViewAnimationSpeed = 'slow' | 'default' | 'fast'
+export type ViewDoubleClick = 'quick' | 'default' | 'relaxed'
+export type ViewNotifyAfter = 'never' | '4s' | 'default' | '30s' | '2m'
+export type ViewPollRate = 'fast' | 'default' | 'slow'
+/** The wording of the app's own status text: full sentences, or brief forms. */
+export type ViewWording = 'default' | 'brief'
+export type ViewFleetLabel = 'fleet' | 'agents' | 'none'
+export type ViewComposerPlaceholder = 'default' | 'minimal' | 'none'
 export type ViewFollowOutput = 'follow' | 'manual'
 export type ViewWheelScroll = 'accelerated' | 'steady' | 'fast' | 'gentle'
 export type ViewPromptRuleStyle = 'heavy' | 'single' | 'double'
@@ -220,6 +231,17 @@ export type ViewSpec = {
   stickyPromptLabel: ViewStickyPromptLabel
   wheelScroll: ViewWheelScroll
   followOutput: ViewFollowOutput
+  fleetLabel: ViewFleetLabel
+  composerPlaceholder: ViewComposerPlaceholder
+  wording: ViewWording
+  prefetch: ViewPrefetch
+  openDelay: ViewOpenDelay
+  idleTickerSpeed: ViewAnimationSpeed
+  workingSpeed: ViewAnimationSpeed
+  doubleClick: ViewDoubleClick
+  notifyAfter: ViewNotifyAfter
+  gitPoll: ViewPollRate
+  livePoll: ViewPollRate
   streamRefresh: ViewStreamRefresh
   permissionGlyphs: ViewPermissionGlyphs
   railSelectedMarker: ViewRailSelectedMarker
@@ -353,7 +375,7 @@ const CARDS: ViewSpec = {
   density: null, transcriptWidth: null, showToolCalls: null, diffLayout: null, lightweight: null, stickyHeaders: null,
   toolbarIconSet: null, transcriptIconSet: null, scrollbarIconSet: 'standard', windowIconSet: null, popupIconSet: null, workspaceIconSet: null,
   composerIconSet: null, tabIconSet: null, railIconSet: null,
-  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow', streamRefresh: 'auto',
+  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow', fleetLabel: 'fleet', composerPlaceholder: 'default', wording: 'default', prefetch: 'default', openDelay: 'default', idleTickerSpeed: 'default', workingSpeed: 'default', doubleClick: 'default', notifyAfter: 'default', gitPoll: 'default', livePoll: 'default', streamRefresh: 'auto',
   composerPrompt: 'auto', permissionGlyphs: 'default', railSelectedMarker: '▎', railActivityGlyphs: 'default', railPinGlyphs: 'stars', railSettledMarker: '✓', railFoldMarkers: 'triangles',
 }
 const STREAM: ViewSpec = {
@@ -439,8 +461,8 @@ export const VIEW_SPEC_BASES: readonly TuiTranscriptView[] = BUILTIN_VIEWS.filte
 
 // ── the field registry the studio renders ──────────────────────────────────
 
-export type ViewSpecSection = 'Layout' | 'Content' | 'Messages' | 'Tools' | 'Cards' | 'Agents' | 'Composer' | 'Strip' | 'Tabs' | 'Rail' | 'Panels' | 'Pins' | 'Icons'
-export const VIEW_SPEC_SECTIONS: readonly ViewSpecSection[] = ['Layout', 'Content', 'Messages', 'Tools', 'Cards', 'Agents', 'Composer', 'Strip', 'Tabs', 'Rail', 'Panels', 'Pins', 'Icons']
+export type ViewSpecSection = 'Layout' | 'Content' | 'Messages' | 'Tools' | 'Cards' | 'Agents' | 'Composer' | 'Strip' | 'Tabs' | 'Rail' | 'Panels' | 'Pins' | 'Behaviour' | 'Icons'
+export const VIEW_SPEC_SECTIONS: readonly ViewSpecSection[] = ['Layout', 'Content', 'Messages', 'Tools', 'Cards', 'Agents', 'Composer', 'Strip', 'Tabs', 'Rail', 'Panels', 'Pins', 'Behaviour', 'Icons']
 
 export type ViewSpecFieldOption = { value: ViewSpec[ViewSpecKey]; label: string; terminalOnly?: boolean }
 export type ViewSpecField = {
@@ -715,6 +737,28 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'follow', label: 'follow' }, { value: 'manual', label: 'stay put' }] },
   { key: 'streamRefresh', section: 'Layout', label: 'Streaming refresh', help: 'How often a reply is redrawn as it streams. Slower costs less CPU; the text arrives at the same speed.',
     options: [{ value: 'auto', label: 'auto' }, { value: 'fast', label: '16ms' }, { value: 'smooth', label: '50ms' }, { value: 'relaxed', label: '120ms' }, { value: 'slow', label: '300ms' }] },
+  { key: 'prefetch', section: 'Behaviour', label: 'Read-ahead', help: 'How many neighbouring sessions are warmed so they open at once. Off saves memory and CPU.',
+    options: [{ value: 'off', label: 'off' }, { value: 'near', label: 'one each side' }, { value: 'default', label: 'two each side' }] },
+  { key: 'openDelay', section: 'Behaviour', label: 'Open delay', help: 'How long a session waits before it loads while you move through the list.',
+    options: [{ value: 'instant', label: 'instant' }, { value: 'default', label: '70ms' }, { value: 'patient', label: '200ms' }] },
+  { key: 'livePoll', section: 'Behaviour', label: 'Live-turn check', help: 'How often the app looks for turns running elsewhere. Slower is cheaper.',
+    options: [{ value: 'fast', label: '0.7s' }, { value: 'default', label: '1.5s' }, { value: 'slow', label: '3s' }] },
+  { key: 'gitPoll', section: 'Behaviour', label: 'Git check', help: 'How often the composer re-reads the branch and dirty state while it changes.',
+    options: [{ value: 'fast', label: '2.5s' }, { value: 'default', label: '5s' }, { value: 'slow', label: '15s' }] },
+  { key: 'idleTickerSpeed', section: 'Behaviour', label: 'Standby animation', help: 'How fast the idle ticker\'s spinner turns.',
+    options: [{ value: 'slow', label: 'slow' }, { value: 'default', label: 'default' }, { value: 'fast', label: 'fast' }] },
+  { key: 'workingSpeed', section: 'Behaviour', label: 'Working marker speed', help: 'How fast an animated working marker beats.',
+    options: [{ value: 'slow', label: 'slow' }, { value: 'default', label: 'default' }, { value: 'fast', label: 'fast' }] },
+  { key: 'doubleClick', section: 'Behaviour', label: 'Double-click time', help: 'How close two clicks must be to count as a double-click.',
+    options: [{ value: 'quick', label: '250ms' }, { value: 'default', label: '400ms' }, { value: 'relaxed', label: '600ms' }] },
+  { key: 'notifyAfter', section: 'Behaviour', label: 'Notify when done after', help: 'A finished turn notifies you only if it ran at least this long.',
+    options: [{ value: 'never', label: 'never' }, { value: '4s', label: '4s' }, { value: 'default', label: '8s' }, { value: '30s', label: '30s' }, { value: '2m', label: '2m' }] },
+  { key: 'wording', section: 'Messages', label: 'Status wording', help: 'The app\'s own status text: turn summaries, the new-messages notice and the earlier-messages pager.',
+    options: [{ value: 'default', label: 'full' }, { value: 'brief', label: 'brief' }] },
+  { key: 'fleetLabel', section: 'Panels', label: 'Fleet strip label', help: 'The word that starts the fleet strip. Its status marks follow the rail\'s activity glyphs.',
+    options: [{ value: 'fleet', label: 'FLEET' }, { value: 'agents', label: 'AGENTS' }, { value: 'none', label: 'none' }] },
+  { key: 'composerPlaceholder', section: 'Composer', label: 'Placeholder text', help: 'The hint shown in an empty composer.',
+    options: [{ value: 'default', label: 'suggestions' }, { value: 'minimal', label: 'Message…' }, { value: 'none', label: 'none' }] },
   { key: 'subagentGlyphs', section: 'Agents', label: 'Subagent strip glyphs', help: 'The marks on the strip naming a turn\'s sub-agents.',
     options: [{ value: 'default', label: '● ✓ × ·' }, { value: 'plain', label: '* + x .' }, { value: 'letters', label: 'R D F ?' }] },
   { key: 'stickyPromptLabel', section: 'Layout', label: 'Sticky prompt label', help: 'The label before the pinned prompt at the top of a transcript.',

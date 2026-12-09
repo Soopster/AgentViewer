@@ -7,6 +7,7 @@ import { contextBarColor } from './contextMeter'
 import { stableHash, formatElapsedClock } from './format'
 import { type InlineTextSegment, renderInlineTextSegments } from './inlineText'
 import { useWindowVisible } from '../windowActivity'
+import { idleTickerPeriod } from './behavior'
 
 const SPINNER_FRAMES = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷']
 // A tab for a session with a turn in flight spins, so work you are not looking
@@ -151,7 +152,7 @@ export function IdleTicker({ seed, theme }: { seed: string; theme: TuiThemePalet
       fg={theme.cyan}
       labelFg={theme.violet}
       frames={spinnerFrames}
-      intervalMs={IDLE_TICKER_FRAME_MS} />
+      intervalMs={idleTickerPeriod(IDLE_TICKER_FRAME_MS)} />
   )
 }
 export function useVisibleElapsed(startedAt: number | null): string | null {

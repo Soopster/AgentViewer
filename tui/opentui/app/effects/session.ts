@@ -18,14 +18,14 @@ import { readTuiSessionReaderState } from '../../../../lib/tui/service'
 import { sameKeys } from '../collections'
 import { type Session } from '../../../../lib/types'
 import { DETAIL_REFRESH_MS } from '../timing'
-import { NEIGHBOR_PREFETCH_RADIUS, NEIGHBOR_PREFETCH_DELAY_MS } from '../timing'
+import { NEIGHBOR_PREFETCH_DELAY_MS } from '../timing'
 import { type TranscriptSessionLoader } from '../../transcriptSessionLoader'
 import { noteTuiNavLatency } from '../../metricsLogger'
 import { TranscriptDetailCache } from '../../transcriptDetailCache'
 import { type TuiDensity } from '../../../theme'
 import { type TuiSessionDetail } from '../../../../lib/tui/service'
 import { sessionTranscriptUpdatedAt } from '../../sessionRefreshPolicy'
-import { DETAIL_OPEN_DELAY_MS, DETAIL_OPEN_CACHED_DELAY_MS } from '../timing'
+import { DETAIL_OPEN_CACHED_DELAY_MS } from '../timing'
 import { type WaitingSession } from '../../../../lib/sessionRuntime'
 import { type ViewerAttentionNote } from '../../../../lib/viewerAttention'
 import { readTuiRuntimeActivity } from '../../../../lib/tui/service'
@@ -33,7 +33,7 @@ import { type AgentProvider, type RunningSessionRef } from '../../../../lib/type
 import { extractPendingPermissions, type PendingPermission } from '../../../../lib/permissions'
 import { join } from 'node:path'
 import { type RunningRegistryEntry } from '../types'
-import { REATTACH_POLL_MS } from '../timing'
+import { livePollMs, openDelayMs, prefetchRadius } from '../behavior'
 import { sameJson } from '../perf'
 import { readTuiSubagentSummaries } from '../../../../lib/tui/reads'
 import { readTuiSubagentSummariesAsync } from '../../sessionDetailWorkerClient'
@@ -371,7 +371,7 @@ export function runOverlaySettleEffect(ctx: OverlaySettleEffectContext) {
     const idx = sessionEntries.findIndex((session) => sessionKey(session) === committedSessionKey)
     if (idx < 0) return
     const neighbors: Session[] = []
-    for (let distance = 1; distance <= NEIGHBOR_PREFETCH_RADIUS; distance++) {
+    for (let distance = 1; distance <= prefetchRadius(); distance++) {
       const below = sessionEntries[idx + distance]
       if (below && !below.isPending) neighbors.push(below)
       const above = sessionEntries[idx - distance]
@@ -454,7 +454,7 @@ export function runSessionDetailLoadEffect(ctx: SessionDetailLoadEffectContext) 
     // scrubbing) it defers without rendering this session, so intermediates
     // never open. The previously-shown transcript stays put until we settle.
     void refreshSelectedSessionDetail(target, true)
-  }, opensFromCache ? DETAIL_OPEN_CACHED_DELAY_MS : DETAIL_OPEN_DELAY_MS)
+  }, opensFromCache ? DETAIL_OPEN_CACHED_DELAY_MS : openDelayMs())
   return () => clearTimeout(timer)
 }
 
@@ -563,8 +563,11 @@ export function runRunningRegistryEffect(ctx: RunningRegistryEffectContext) {
     reconcileSelectedRunningRegistry(runningByKey, ownedKey)
   }
   void poll()
-  const timer = setInterval(() => { void poll() }, REATTACH_POLL_MS)
-  return () => clearInterval(timer)
+  // Re-armed each tick, so a change of the view's live-turn check rate applies at the next one.
+  let timer: ReturnType<typeof setTimeout>
+  const arm = () => { timer = setTimeout(() => { void poll(); arm() }, livePollMs()) }
+  arm()
+  return () => clearTimeout(timer)
 }
 
 export type ProviderSubagentSummariesEffectContext = {

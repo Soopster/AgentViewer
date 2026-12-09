@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { isBriefWording } from './chromeText'
 import { useMemo } from 'react'
 import type { TuiTranscriptCard } from '../../format'
 import type { TuiThemePalette } from '../../theme'
@@ -59,7 +60,7 @@ export function PromptNavigation({ cards, currentKey, following, width: fullWidt
   const rows = promptNavigationRows(width)
   const stacked = rows > 1
   const prompt = prompts[current]
-  const label = prompt ? `Turn ${current + 1}/${prompts.length} · ${promptNavigationPreview(prompt)}` : 'No prompts'
+  const label = prompt ? `Turn ${current + 1}/${prompts.length} · ${promptNavigationPreview(prompt)}` : isBriefWording() ? 'none' : 'No prompts'
   const controls = [
     { id: 'previous-prompt', label: ' Previous prompt ', enabled: current > 0, action: () => onJump(prompts[current - 1]!.key) },
     { id: 'next-prompt', label: ' Next prompt ', enabled: current < prompts.length - 1, action: () => onJump(prompts[current + 1]!.key) },

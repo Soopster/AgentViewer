@@ -69,9 +69,10 @@ import { peekSessionPr, subscribeSessionPr } from './sessionPrStore'
 import { toast } from './toastStore'
 import { toBmpSafe } from './bmp'
 import { useTerminalTitle } from './terminalTitle'
-import { railGlyphsOf } from './app/railGlyphs'
-import { setChromeText } from './app/chromeText'
+import { railActivityGlyph, railGlyphsOf, railSettledGlyph } from './app/railGlyphs'
+import { setChromeRail, setChromeText, setPlaceholderMode, setWording } from './app/chromeText'
 import { setStreamRefresh } from './app/timing'
+import { setBehavior } from './app/behavior'
 import { setMarkdownGlyphs } from './markdownGlyphs'
 import { loadBridgeMessagesForSession, addBridgeMessage, channelBridgeFileOutboxStorage } from '../../lib/bridgeMessages'
 import { isAgentProvider, getProviderCapabilities } from '../../lib/provider'
@@ -1159,6 +1160,10 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   useEffect(() => setSpinnerFramesStyle(viewSpec.spinnerFrames), [viewSpec.spinnerFrames])
   setToolColorMode(viewSpec.toolColors)
   setStreamRefresh(viewSpec.streamRefresh)
+  setBehavior(viewSpec)
+  setWording(viewSpec.wording)
+  setPlaceholderMode(viewSpec.composerPlaceholder)
+  setChromeRail(railGlyphsOf(viewSpec))
   setMarkdownGlyphs(viewSpec.taskMarkers, viewSpec.tableBorder, viewSpec.transcriptIconSet ?? viewSpec.iconSet)
   setChromeText(viewSpec.railTitle, viewSpec.railSortLabels, viewSpec.queueMarker, viewSpec.taskFold, viewSpec.railIconSet ?? viewSpec.iconSet)
   const {
@@ -1304,11 +1309,14 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   const fleetStripSegments = useMemo<InlineTextSegment[]>(() => {
     if (!fleetStripVisible) return []
     const pageLabel = fleetPageCount > 1 ? ` ${activeFleetPage + 1}/${fleetPageCount}` : ''
-    const segs: InlineTextSegment[] = [{ text: `FLEET${pageLabel}  `, fg: theme.dim }]
+    const fleetGlyphs = railGlyphsOf(viewSpec)
+    const fleetIcons = viewSpec.railIconSet ?? viewSpec.iconSet
+    const fleetName = viewSpec.fleetLabel === 'agents' ? 'AGENTS' : viewSpec.fleetLabel === 'none' ? '' : 'FLEET'
+    const segs: InlineTextSegment[] = [{ text: fleetName ? `${fleetName}${pageLabel}  ` : pageLabel ? `${pageLabel.trimStart()}  ` : '', fg: theme.dim }]
     visibleFleetEntries.forEach((entry, index) => {
       const selected = entry.key === selectedSessionKey
       const accent = getProviderAccent(entry.provider)
-      const glyph = entry.status === 'needs-input' ? '⚠' : entry.status === 'running' ? '●' : entry.status === 'waiting' ? '◌' : '✓'
+      const glyph = entry.status === 'needs-input' ? railActivityGlyph('needs-input', fleetIcons, fleetGlyphs) : entry.status === 'running' ? railActivityGlyph('running', fleetIcons, fleetGlyphs) : entry.status === 'waiting' ? railActivityGlyph('waiting', fleetIcons, fleetGlyphs) : railSettledGlyph(fleetIcons, fleetGlyphs)
       const glyphColor = entry.status === 'needs-input' ? theme.amber : entry.status === 'running' ? accent : entry.status === 'waiting' ? theme.cyan : theme.green
       if (index > 0) segs.push({ text: '   ', fg: theme.dim })
       segs.push({ text: `${index + 1} `, fg: selected ? accent : theme.dim })
@@ -1320,7 +1328,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     })
     if (fleetPageCount > 1) segs.push({ text: '  { } pages', fg: theme.dim })
     return segs
-  }, [activeFleetPage, fleetPageCount, fleetStripVisible, selectedSessionKey, theme, visibleFleetEntries])
+  }, [activeFleetPage, fleetPageCount, fleetStripVisible, selectedSessionKey, theme, visibleFleetEntries, viewSpec])
 
   // A keys.json that did not apply cleanly says so once, instead of a chord that quietly does nothing.
   useEffect(() => {

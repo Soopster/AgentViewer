@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { earlierMessagesText } from './chromeText'
 import { viewCardStyle, viewQuietTurns, viewPlainTurnSummary, type ViewSpec } from '../../viewSpec'
 import { readReaderLayout, measureReaderRowHeights } from '../readerLayout'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -902,8 +903,8 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
           <text fg={theme.dim} wrapMode="none">
             {fitText(
               focused
-                ? `↑ ${transcriptRenderStart} earlier message${transcriptRenderStart === 1 ? '' : 's'} — scroll up to load`
-                : `↑ ${transcriptRenderStart} earlier message${transcriptRenderStart === 1 ? '' : 's'} — open the session (Enter) to view all`,
+                ? earlierMessagesText(transcriptRenderStart, 'scroll up to load')
+                : earlierMessagesText(transcriptRenderStart, 'open the session (Enter) to view all'),
               rightPaneWidth - 2,
             )}
           </text>

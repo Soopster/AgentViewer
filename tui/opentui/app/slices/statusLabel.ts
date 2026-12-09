@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { composerPlaceholderText } from '../chromeText'
 import type { ProviderComposerConfig } from '../../../../lib/providerComposer'
 import { useMemo } from 'react'
 import { formatSessionTitle } from '../../../format'
@@ -64,13 +65,13 @@ export function useStatusLabelGroup(ctx: UseStatusLabelGroupContext) {
 
   const providerOptions = useMemo(() => providerSelectOptions(providerInstances), [providerInstances, disabledPlugins])
   const providerAccent = getProviderAccent(provider)
-  const composerPlaceholder = composerTargetSession
+  const composerPlaceholder = composerPlaceholderText(composerTargetSession
     ? (visibleComposerSending
         ? 'Follow-up…'
         // A conversation that has begun needs no suggestion; the example only
         // helps in an empty one.
         : (composerTargetSession.firstPrompt || composerTargetSession.summary) ? '' : composerExample)
-    : composerConfig.placeholderNoSession
+    : composerConfig.placeholderNoSession)
   const composerActiveAttachments = useMemo(
     () => prepareComposerSubmission(composerDraft, composerMentionAttachments, composerPromptParts).attachments,
     [composerDraft, composerMentionAttachments, composerPromptParts, prepareComposerSubmission],
