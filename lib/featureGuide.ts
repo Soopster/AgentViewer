@@ -49,6 +49,17 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     plugin: 'focus-mode',
   },
   {
+    id: 'composer-strip-readings',
+    title: 'Composer strip readings: sessions and schedules at a glance',
+    added: '2026-12-09',
+    area: 'Composer',
+    summary: 'The status line under the composer also says how many sessions are running or waiting on you and when the next scheduled run is. Click either for the list behind it.',
+    tui: ['Look at the right of the strip once another session is running or needs an answer: "1 waiting · 2 running".', 'Click it for the sessions, grouped by who needs you; Esc closes it.', 'The next scheduled run shows as "Standup in 12m"; click for the upcoming and failed runs.'],
+    web: ['The same two readings sit in the strip above the composer; click one to open its popover.'],
+    notes: ['They show nothing when nothing is running or scheduled.', '"Strip plugin items" in View Studio hides all plugin readings; turning the plugin off removes these two.'],
+    plugin: 'composer-strip',
+  },
+  {
     id: 'code-graph',
     title: 'Code Graph: ask who calls it instead of grepping',
     added: '2026-12-06',
