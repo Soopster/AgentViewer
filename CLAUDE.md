@@ -1669,6 +1669,8 @@ A plugin adds a reading to the composer's status strip with `stripItems[]` in it
 - Not done: mods cannot declare strip items (no `localManifest` field, no poller), and the web draws plugin
   items in the settings group whatever `group` says.
 
+`plugins/composer-strip` is the first plugin made only of readings: sessions running or waiting (from `modAppStore`, so both renderers get it without a service) and the next schedule run (from the `schedules` service), each with a popover; `model.ts` holds what they say and `scripts/composerStripPluginSmoke.ts` pins it. There is no settings panel yet: per-item visibility is not stored anywhere, so a user turns readings off by view (`stripPlugins`) or by disabling the plugin.
+
 `scripts/stripItemsSmoke.ts` (registry, shaping, hidden by `stripPlugins`, popover bounds) and
 `tui/opentui/composerStripItemsSmoke.tsx` (real App: Focus Mode's countdown in the strip row, click opens the
 popover, Esc closes it, disabling the plugin removes it).

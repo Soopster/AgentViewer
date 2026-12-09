@@ -4,5 +4,6 @@ import { PLUGIN_MANIFESTS } from './catalog'
 import { createBarItemRegistry } from './barItems'
 
 export const stripItemPlugins = createBarItemRegistry({
+  'composer-strip': async () => (await import('../../plugins/composer-strip/stripItems')).stripItems,
   'focus-mode': async () => (await import('../../plugins/focus-mode/stripItems')).stripItems,
 }, PLUGIN_MANIFESTS, 'stripItems')
