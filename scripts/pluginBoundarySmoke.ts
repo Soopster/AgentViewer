@@ -54,7 +54,7 @@ for (const file of walk(pluginsDir)) {
 
 // Roots and everything else outside the plugin and its loader lists must not
 // import a plugin's view module: that is what keeps every plugin lazy.
-const loaderLists = new Set(['tui/opentui/shell/pluginViews.ts', 'components/shell/pluginViews.ts', 'lib/plugins/serverBehaviors.ts', 'lib/plugins/barItemLoaders.ts', 'components/shell/applicationPlugins.ts', 'tui/opentui/shell/applicationPlugins.ts', 'components/shell/pluginCommands.ts', 'tui/opentui/shell/pluginCommands.ts', 'components/shell/composerPlugins.ts', 'tui/opentui/shell/composerPlugins.ts', 'components/shell/widgetPlugins.ts', 'tui/opentui/shell/widgetPlugins.ts', 'tui/opentui/shell/startupPlugins.ts'])
+const loaderLists = new Set(['tui/opentui/shell/pluginViews.ts', 'components/shell/pluginViews.ts', 'lib/plugins/serverBehaviors.ts', 'lib/plugins/barItemLoaders.ts', 'lib/plugins/stripItemLoaders.ts', 'components/shell/applicationPlugins.ts', 'tui/opentui/shell/applicationPlugins.ts', 'components/shell/pluginCommands.ts', 'tui/opentui/shell/pluginCommands.ts', 'components/shell/composerPlugins.ts', 'tui/opentui/shell/composerPlugins.ts', 'components/shell/widgetPlugins.ts', 'tui/opentui/shell/widgetPlugins.ts', 'tui/opentui/shell/startupPlugins.ts'])
 for (const dir of ['app', 'components', 'tui', 'lib', 'bin']) {
   for (const file of walk(path.join(root, dir))) {
     // Test harnesses (smokes, perf runs, `_` scratch harnesses) may load a view directly.

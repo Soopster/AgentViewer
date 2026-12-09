@@ -196,6 +196,8 @@ export type PluginManifest = {
    */
   /** Segments offered to a host status bar. */
   readonly barItems?: readonly PluginBarItemSpec[]
+  /** Readings offered to the composer's status strip (both renderers). */
+  readonly stripItems?: readonly PluginStripItemSpec[]
   readonly widgets?: readonly { readonly id: string; readonly slot: PluginWidgetSlot; readonly order?: number }[]
   /**
    * Terminal transcript views this plugin offers: a built-in `base` plus the
@@ -315,6 +317,25 @@ export type PluginBarItemSpec = {
   readonly glyph?: string
   /** Shown until the user says otherwise. Off when omitted. */
   readonly enabled?: boolean
+  /** The full command id a click runs. */
+  readonly command?: string
+}
+
+/**
+ * A reading a plugin adds to the composer's status strip. Metadata only: the
+ * reading comes from a `stripItems` module, loaded when the item is first shown.
+ */
+export type PluginStripItemSpec = {
+  /** The strip's part id for it is `plugin:<plugin>.<id>`. */
+  readonly id: string
+  /** What the reading is called in settings and docs. */
+  readonly label: string
+  /** One BMP character, drawn before the reading. */
+  readonly glyph?: string
+  /** Which end of the strip it joins: settings (with the model), location (with the folder) or stats (the second row). Default settings. */
+  readonly group?: 'settings' | 'location' | 'stats'
+  /** Lower first within its group; default 100. */
+  readonly order?: number
   /** The full command id a click runs. */
   readonly command?: string
 }

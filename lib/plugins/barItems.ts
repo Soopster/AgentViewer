@@ -11,8 +11,12 @@ import type { PluginSchedulesService } from './schedules'
 import type { FocusService } from './focusMode'
 
 export type BarItemTone = 'dim' | 'good' | 'warn' | 'bad'
+/** One line of a popover: a heading, or a label with its value. */
+export type ReadingPopoverRow = { readonly label?: string; readonly value?: string; readonly tone?: BarItemTone; readonly heading?: boolean }
+/** Detail shown when the reading is clicked. Only the composer strip draws it; a reading without one is not clickable for it. */
+export type ReadingPopover = { readonly title?: string; readonly rows: readonly ReadingPopoverRow[]; readonly footer?: string }
 /** What an item shows now; null hides it. */
-export type BarItemReading = { readonly text: string; readonly tone?: BarItemTone; readonly detail?: string }
+export type BarItemReading = { readonly text: string; readonly tone?: BarItemTone; readonly detail?: string; readonly popover?: ReadingPopover }
 export type BarItemContext = {
   readonly cwd: string
   readonly sessionKey: string | null
@@ -40,6 +44,31 @@ export type ShellOverviewBarItem = {
 }
 
 export const BAR_ITEM_TEXT_LIMIT = 40
+export const POPOVER_MAX_ROWS = 40
+export const POPOVER_TEXT_LIMIT = 120
+
+const cleanText = (text: unknown, limit: number) => typeof text === 'string' ? text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, limit) : ''
+const decodeTone = (tone: unknown): BarItemTone | undefined => tone === 'dim' || tone === 'good' || tone === 'warn' || tone === 'bad' ? tone : undefined
+
+/** A popover is untrusted like a reading: short single-line rows, a bounded count, known tones, or nothing. */
+export function decodePopover(value: unknown): ReadingPopover | null {
+  if (!value || typeof value !== 'object' || !Array.isArray((value as { rows?: unknown }).rows)) return null
+  const raw = value as { title?: unknown; rows: unknown[]; footer?: unknown }
+  const rows: ReadingPopoverRow[] = []
+  for (const entry of raw.rows.slice(0, POPOVER_MAX_ROWS)) {
+    if (!entry || typeof entry !== 'object') continue
+    const row = entry as Record<string, unknown>
+    const label = cleanText(row.label, POPOVER_TEXT_LIMIT)
+    const text = cleanText(row.value, POPOVER_TEXT_LIMIT)
+    if (!label && !text) continue
+    const tone = decodeTone(row.tone)
+    rows.push({ ...(label ? { label } : {}), ...(text ? { value: text } : {}), ...(tone ? { tone } : {}), ...(row.heading === true ? { heading: true } : {}) })
+  }
+  if (rows.length === 0) return null
+  const title = cleanText(raw.title, 60)
+  const footer = cleanText(raw.footer, POPOVER_TEXT_LIMIT)
+  return { rows, ...(title ? { title } : {}), ...(footer ? { footer } : {}) }
+}
 
 /** A reading is untrusted: one short line and a known tone, or nothing. */
 export function decodeBarItemReading(value: unknown): BarItemReading | null {
@@ -50,18 +79,20 @@ export function decodeBarItemReading(value: unknown): BarItemReading | null {
   if (!text) return null
   const tone = raw.tone === 'dim' || raw.tone === 'good' || raw.tone === 'warn' || raw.tone === 'bad' ? raw.tone : undefined
   const detail = clean(raw.detail).slice(0, 400)
-  return { text: text.length > BAR_ITEM_TEXT_LIMIT ? `${text.slice(0, BAR_ITEM_TEXT_LIMIT - 1)}…` : text, ...(tone ? { tone } : {}), ...(detail ? { detail } : {}) }
+  const popover = decodePopover(raw.popover)
+  return { text: text.length > BAR_ITEM_TEXT_LIMIT ? `${text.slice(0, BAR_ITEM_TEXT_LIMIT - 1)}…` : text, ...(tone ? { tone } : {}), ...(detail ? { detail } : {}), ...(popover ? { popover } : {}) }
 }
 
-export function createBarItemRegistry(loaders: Readonly<Record<string, () => Promise<PluginBarItemModule>>>, manifests: readonly PluginManifest[]) {
-  const contributors = manifests.filter(manifest => manifest.barItems?.length)
+/** `field` picks which manifest list the loaders answer: the Omni bar's, or the composer strip's. */
+export function createBarItemRegistry(loaders: Readonly<Record<string, () => Promise<PluginBarItemModule>>>, manifests: readonly PluginManifest[], field: 'barItems' | 'stripItems' = 'barItems') {
+  const contributors = manifests.filter(manifest => manifest[field]?.length)
   for (const manifest of contributors) {
     if (!Object.hasOwn(loaders, manifest.id)) throw new Error(`Plugin ${manifest.id} declares bar items but has no bar item loader`)
   }
   const registry = createLazyRegistry(loaders, (id, module) => {
     const manifest = contributors.find(entry => entry.id === id)
     if (!manifest || module?.apiVersion !== PLUGIN_API_VERSION || module.pluginId !== id) throw new Error(`Plugin ${id} bar item API or identity mismatch`)
-    for (const item of manifest.barItems ?? []) if (typeof module.items?.[item.id] !== 'function') throw new Error(`Plugin ${id} has no bar item ${item.id}`)
+    for (const item of manifest[field] ?? []) if (typeof module.items?.[item.id] !== 'function') throw new Error(`Plugin ${id} has no bar item ${item.id}`)
   })
   subscribePluginEnablement(() => {
     for (const manifest of contributors) {
@@ -76,7 +107,7 @@ export function createBarItemRegistry(loaders: Readonly<Record<string, () => Pro
 export type BarItemRegistry = ReturnType<typeof createBarItemRegistry>
 
 /** A failing or stopped source shows nothing; it never reaches the bar. */
-function watchBundled(registry: BarItemRegistry, pluginId: string, itemId: string, context: () => BarItemContext, listener: (reading: BarItemReading | null) => void): () => void {
+export function watchBundled(registry: BarItemRegistry, pluginId: string, itemId: string, context: () => BarItemContext, listener: (reading: BarItemReading | null) => void): () => void {
   let stopped = false
   let stop: (() => void) | undefined
   const fail = (error: unknown) => {

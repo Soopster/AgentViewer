@@ -7,6 +7,15 @@
 .av-web-composer-strip { display: inline-flex; align-items: center; flex-wrap: wrap; min-width: 0; font-family: 'IBM Plex Mono', monospace; white-space: pre; }
 .av-web-composer-badge { font-weight: 700; padding: 0 5px; border-radius: 2px; }
 .av-web-composer-strip-sep { color: var(--text-3); }
+.av-web-composer-strip-action { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.av-web-composer-strip-action:hover { text-decoration: underline; }
+.av-web-composer-strip-anchor { position: relative; display: inline-block; }
+.av-web-composer-strip-popover { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 40; min-width: 240px; max-width: 520px; max-height: 60vh; overflow: auto; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: 12px; white-space: nowrap; }
+.av-web-composer-strip-popover-title { font-weight: 600; margin-bottom: 4px; }
+.av-web-composer-strip-popover-heading { color: var(--accent, var(--text-2)); margin-top: 6px; }
+.av-web-composer-strip-popover-row { display: flex; gap: 12px; justify-content: space-between; }
+.av-web-composer-strip-popover-row > span:first-child { color: var(--text-3); }
+.av-web-composer-strip-popover-footer { color: var(--text-3); margin-top: 6px; }
 .av-web-composer-git-cluster[data-strip-color='muted'] * { color: var(--text-3) !important; }
 :root[data-view-strip-hints='false'] .av-web-composer-hint:not([data-busy]) { display: none; }
 

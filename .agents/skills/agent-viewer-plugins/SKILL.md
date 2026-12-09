@@ -46,7 +46,10 @@ aligned across renderers while using their native controls.
   use the `afterTurn` hook. It runs off the runtime's turn-settled event for
   every provider, can read the transcript, and can ask for one follow-up turn.
 - For persistent UI that is not opened by a command (a status badge, progress
-  in a corner), declare a `widgets` entry for a shell slot.
+  in a corner), declare a `widgets` entry for a shell slot. For a short reading
+  in the composer's status strip (a spend meter, a countdown), declare a
+  `stripItems` entry; give it a `command` or a `popover` in its reading when it
+  should be clickable (see extension-points.md, *Strip items*).
 - For a ⌃K shortcut, give the command a `tuiChord`; the chord table, hint and
   help overlay pick it up. To show a session at a message, use the
   `session-navigation` service rather than any selection callback.

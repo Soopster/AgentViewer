@@ -1643,6 +1643,36 @@ presentation, and that difference is preserved as `agentCards: 'none'`).
   lifted groups. An override is dropped only when the list delivers a newer inbox, so a row that remounts
   into PINNED keeps it.
 
+#### Plugin strip items: readings in the composer strip (load-bearing)
+
+A plugin adds a reading to the composer's status strip with `stripItems[]` in its manifest and a
+`plugins/<id>/stripItems.ts` source (`lib/plugins/stripItems.ts`, `stripItemLoaders.ts`,
+`useStripItems.ts`). It reuses the bar item machinery: `createBarItemRegistry(loaders, manifests,
+'stripItems')`, `watchBundled`, and `decodeBarItemReading`, so a source is the same
+`(context, emit) => stop` and one module serves both renderers.
+
+- **The strip shapes it; the plugin does not.** A reading becomes a segment with part
+  `plugin:<plugin>.<id>`, so `shapeStripSegments` applies separators, colour and the `stripPlugins`
+  switch like any built-in, and `group: 'stats'` moves it to the second row (`statRow`, read by
+  `isStripStat`). `ComposerStripPart` is widened with that template type; do not enumerate plugin ids in it.
+- **Clickable is opt in, and a popover wins over a command.** A reading carrying a `popover`
+  (`decodePopover`: at most 40 rows, single-line text, known tones, control and bidi characters
+  stripped) is a button that opens it; otherwise the item's `command` runs; otherwise it is text.
+  The TUI draws the popover with `ContextMenu` (`value`/`tone`/`heading`/`inert` rows, so Esc, the
+  backdrop and clamping above the strip come with it) and the web with `StripText` in `ComposerStrip.tsx`.
+  Popover text is untrusted: it is decoded, never rendered as markup.
+- **The root subscribes, and only to changed readings.** `useStripItems` compares text, tone and popover
+  (`sameReading`) before storing, so a source that re-emits every tick does not re-render the TUI root. Do not
+  put a per-second value in a strip reading; a minute or a state change is the finest cadence that is cheap.
+- **A source emits `null` to hide, and a failing source shows nothing.** Disabling the plugin evicts the module
+  and the strip drops its entries. Location items are last in the row, so the border cuts them off first.
+- Not done: mods cannot declare strip items (no `localManifest` field, no poller), and the web draws plugin
+  items in the settings group whatever `group` says.
+
+`scripts/stripItemsSmoke.ts` (registry, shaping, hidden by `stripPlugins`, popover bounds) and
+`tui/opentui/composerStripItemsSmoke.tsx` (real App: Focus Mode's countdown in the strip row, click opens the
+popover, Esc closes it, disabling the plugin removes it).
+
 #### Spaces are shared by the TUI and the Web, and both write the file (load-bearing)
 
 `.agent-viewer-data/spaces.json` is one list for both apps: the TUI's `SpacesController`

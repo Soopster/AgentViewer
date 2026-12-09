@@ -63,6 +63,7 @@ import { usePluginWidgets } from '../../lib/plugins/usePluginWidgets'
 import { tuiPluginWidgets } from './shell/widgetPlugins'
 import type { PluginShellOverview, ShellOverviewAction, ShellOverviewPr, ShellOverviewSession } from '../../lib/plugins/shellOverview'
 import { useBarItems } from '../../lib/plugins/useBarItems'
+import { useStripItems } from '../../lib/plugins/useStripItems'
 import { tightestPlanLimit } from '../../lib/sessionStripStats'
 import { peekSessionPr, subscribeSessionPr } from './sessionPrStore'
 import { toast } from './toastStore'
@@ -488,6 +489,10 @@ import { EngineeringInspectorWindow } from './engineering/EngineeringInspectorWi
 import { useEngineeringLayout } from './engineering/state'
 import { PaneResizeProvider, usePaneResize } from './paneResize'
 import { ResizeReadout } from './ResizeReadout'
+
+/** What a plugin's strip item may read, shared with the Omni bar's items. */
+const STRIP_ITEM_SERVICES = { beads: tuiBeads, schedules: tuiSchedules, 'focus-mode': tuiFocus } as const
+
 const HOST_PALETTE_COMMAND_IDS: ReadonlySet<string> = new Set(COMMANDS.map((command) => command.id))
 // The View Studio's side-panel choices: every surface the panel can open, plugins' included.
 registerViewSidePanelSurfaces(RIGHT_PANEL_SURFACE_KINDS.map((kind) => ({ kind, label: surfaceKindLabel(kind) })))
@@ -1831,11 +1836,20 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   })
   const composerIconSet = viewSpec.composerIconSet ?? viewSpec.iconSet
   const composerPromptIcon = tuiIcon(composerIconSet, 'prompt', '')
-  const composerKnobSegments = useMemo(() => shapeStripSegments(baseComposerKnobSegments, viewSpec, { muted: theme.dim, accent: composerAccentColor, bright: theme.text }).map(segment => {
+  // Readings plugins add to the strip. A click runs the item's command, which may open a popover.
+  const pluginStripItems = useStripItems('tui', composerWorkingDirectory ?? '', selectedSessionKey, STRIP_ITEM_SERVICES, viewSpec.stripPlugins)
+  const pluginStripSegments = useMemo(() => {
+    const tones = { dim: theme.dim, good: theme.green, warn: theme.amber, bad: theme.red }
+    return pluginStripItems.map((item): { item: typeof item; segment: InlineTextSegment } => ({
+      item,
+      segment: { text: item.text, fg: tones[item.tone], part: item.part, ...(item.group === 'stats' ? { statRow: true } : {}), ...(item.popover ? { action: `popover:${item.part}` as const } : item.command ? { action: `plugin:${item.command}` as const } : {}) },
+    }))
+  }, [pluginStripItems, theme.dim, theme.green, theme.amber, theme.red])
+  const composerKnobSegments = useMemo(() => shapeStripSegments([...baseComposerKnobSegments, ...pluginStripSegments.filter(entry => entry.item.group !== 'location').map(entry => entry.segment)], viewSpec, { muted: theme.dim, accent: composerAccentColor, bright: theme.text }).map(segment => {
     if (segment.part === 'cost' && engineeringLayout.active) return { ...segment, text: segment.text.replace('cost:', 'session cost:') }
     const icon = segment.action === 'model' && composerIconSet !== 'standard' ? tuiIcon(composerIconSet, segment.part === 'effort' ? 'effort' : 'model', '') : ''
     return icon ? { ...segment, text: `${icon} ${segment.text}` } : segment
-  }), [baseComposerKnobSegments, composerIconSet, engineeringLayout.active, composerAccentColor, theme.dim, theme.text, viewSpec])
+  }), [baseComposerKnobSegments, pluginStripSegments, composerIconSet, engineeringLayout.active, composerAccentColor, theme.dim, theme.text, viewSpec])
   useEffect(() => runComposerGitSummaryEffect({
     composerWorkingDirectory, setComposerGitSummary,
   }), [composerWorkingDirectory])
@@ -1855,8 +1869,9 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       ].filter(Boolean).join(' ')
       parts.push({ text: ` · ⧉ worktree task${counts ? ` · ${counts}` : ''}`, fg: theme.amber })
     }
+    for (const entry of pluginStripSegments) if (entry.item.group === 'location') parts.push({ ...entry.segment, text: ` · ${entry.segment.text}` })
     return shapeStripSegments(parts, viewSpec, { muted: theme.dim, accent: composerAccentColor, bright: theme.text })
-  }, [composerGitBranch, composerGitSummary, composerIconSet, composerWorkingDirectory, selectedWorktreeTask, theme.amber, theme.dim, theme.green, theme.text, composerAccentColor, viewSpec])
+  }, [pluginStripSegments, composerGitBranch, composerGitSummary, composerIconSet, composerWorkingDirectory, selectedWorktreeTask, theme.amber, theme.dim, theme.green, theme.text, composerAccentColor, viewSpec])
   const stripStatRow = useMemo(() => stripExtraRows ? joinStripSegments(composerKnobSegments.filter(isStripStat), viewSpec.stripSeparator, theme.dim) : null,
     [composerKnobSegments, stripExtraRows, theme.dim, viewSpec.stripSeparator])
   const buildComposerStatsSegments = (lineCount: number, draftLength: number) => runBuildComposerStatsSegments({
@@ -3509,13 +3524,24 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     const next = index !== null && segments[index]?.action ? { site, index } : null
     setComposerStatusHover(current => current?.site === next?.site && current?.index === next?.index ? current : next)
   })
-  const clickComposerStatus = useStableEvent((event: { button: number; x: number; currentTarget: { x: number } | null; stopPropagation: () => void }, segments: InlineTextSegment[], width: number) => {
+  const clickComposerStatus = useStableEvent((event: { button: number; x: number; y: number; currentTarget: { x: number } | null; stopPropagation: () => void }, segments: InlineTextSegment[], width: number) => {
     if (event.button !== 0) return
     const action = inlineSegmentActionAt(segments, width, event.x - (event.currentTarget?.x ?? 0))
     if (!action) return
     event.stopPropagation()
     if (action === 'model') void openModelPicker()
     else if (action === 'analytics') runPluginCommandId('analytics', composerTargetSession)
+    else if (action.startsWith('popover:')) {
+      const popover = pluginStripItems.find(item => item.part === action.slice('popover:'.length))?.popover
+      if (popover) setContextMenu({
+        x: event.x, y: event.y, title: popover.title ?? 'Details',
+        items: [
+          ...popover.rows.map(row => ({ label: row.label ?? row.value ?? '', ...(row.label && row.value ? { value: row.value } : {}), ...(row.tone ? { tone: row.tone } : {}), ...(row.heading ? { heading: true } : { inert: true }), run: () => {} })),
+          ...(popover.footer ? [{ label: popover.footer, tone: 'dim' as const, inert: true, run: () => {} }] : []),
+        ],
+      })
+    }
+    else if (action.startsWith('plugin:')) runPluginCommandId(action.slice('plugin:'.length), composerTargetSession)
     else if (action === 'path') showNotice('info', composerWorkingDirectory ?? 'No working directory', 10_000)
     else runPluginCommandId('git', composerTargetSession)
   })

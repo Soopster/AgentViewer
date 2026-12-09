@@ -1,7 +1,8 @@
 'use client'
 // The composer's status strip: provider chip, model, context, cost, effort and
 // folder, shaped by the shown view (the git cluster beside it is the composer's).
-import { Fragment } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import type { ReadingPopover } from '@/lib/plugins/barItems'
 import { isStripStat, orderStripGroups, shapeStripSegments, stripFolderLabel, stripSeparatorText, type ComposerStripPart, type ComposerStripSpec } from '@/lib/composerStrip'
 import { fmtCost } from '@/lib/analytics'
 import { pathBasename } from '@/lib/projectPaths'
@@ -11,8 +12,15 @@ import { useWebViewStyle } from './webViewStyle'
 import { useStripReadings } from './useStripReadings'
 import { stripStatEntries, type SessionStripStats, type StripTone } from '@/lib/sessionStripStats'
 import type { Session } from '@/lib/types'
+import { useStripItems } from '@/lib/plugins/useStripItems'
+import { modAppStore } from '@/lib/plugins/modApp'
+import { webBeads } from '@/components/shell/beadsService'
+import { webFocus } from '@/components/shell/focusService'
+import { webSchedules } from '@/components/shell/schedulesService'
 
-type Entry = { text: string; fg: string; part: ComposerStripPart; urgent?: boolean; percent?: number; tightest?: boolean; title?: string }
+const STRIP_ITEM_SERVICES = { beads: webBeads, schedules: webSchedules, 'focus-mode': webFocus } as const
+
+type Entry = { text: string; fg: string; part: ComposerStripPart; urgent?: boolean; percent?: number; tightest?: boolean; title?: string; statRow?: boolean; command?: string; popover?: ReadingPopover }
 
 const TONES: Record<StripTone, string> = { dim: 'var(--text-3)', good: 'var(--green)', warn: 'var(--amber)', bad: 'var(--red)' }
 
@@ -33,6 +41,7 @@ export function ComposerStrip({ label, accent, contextUsage, costUsd, cwd, sessi
 }) {
   const spec = useComposerStripSpec()
   const readings = useStripReadings(session, { limits: true, pr: spec.stripPr })
+  const pluginItems = useStripItems('web', cwd ?? '', session ? `${session.provider}:${session.id}` : null, STRIP_ITEM_SERVICES, spec.stripPlugins)
   const percentage = contextUsage && Number.isFinite(contextUsage.percentage) ? Math.round(contextUsage.percentage) : null
   // Model and effort are not repeated here: the composer's settings name both.
   const entries: Entry[] = []
@@ -42,6 +51,7 @@ export function ComposerStrip({ label, accent, contextUsage, costUsd, cwd, sessi
   if (costUsd !== null && costUsd >= 0.005) entries.push({ text: `cost:~${fmtCost(costUsd)}`, fg: 'var(--text-3)', part: 'cost', title: 'Estimate at list price' })
   if (cwd) entries.push({ text: stripFolderLabel(cwd, spec.stripFolderStyle, pathBasename(cwd)), fg: 'var(--text-3)', part: 'folder', title: cwd })
   for (const { tone, ...entry } of [...readings, ...stripStatEntries(stats)]) entries.push({ ...entry, fg: TONES[tone] })
+  for (const item of pluginItems) entries.push({ text: item.text, fg: TONES[item.tone], part: item.part, ...(item.group === 'stats' ? { statRow: true } : {}), ...(item.command ? { command: item.command } : {}), ...(item.popover ? { popover: item.popover } : {}) })
   const shaped = shapeStripSegments(entries, spec, { muted: 'var(--text-3)', accent, bright: 'var(--text)' })
   const [first, location, last] = orderStripGroups(spec.stripOrder, shaped.filter((entry) => entry.part !== 'folder' && !(spec.stripRows === 'two' && isStripStat(entry))), shaped.filter((entry) => entry.part === 'folder'))
   const separator = stripSeparatorText(spec.stripSeparator)
@@ -55,7 +65,7 @@ export function ComposerStrip({ label, accent, contextUsage, costUsd, cwd, sessi
       {[...first, ...location, ...last].map((entry, index) => (
         <Fragment key={`${entry.part}:${entry.text}`}>
           {index > 0 || badge !== 'off' ? <span className="av-web-composer-strip-sep" aria-hidden>{separator}</span> : null}
-          <span style={{ color: entry.fg }} title={entry.title}>{entry.text}</span>
+          <StripText entry={entry} />
         </Fragment>
       ))}
       {spec.stripRows === 'two' ? (
@@ -63,10 +73,40 @@ export function ComposerStrip({ label, accent, contextUsage, costUsd, cwd, sessi
           {shaped.filter(isStripStat).map((entry, index) => (
             <Fragment key={`${entry.part}:${entry.text}`}>
               {index > 0 ? <span className="av-web-composer-strip-sep" aria-hidden>{separator}</span> : null}
-              <span style={{ color: entry.fg }}>{entry.text}</span>
+              <StripText entry={entry} />
             </Fragment>
           ))}
         </span>
+      ) : null}
+    </span>
+  )
+}
+
+/** A plugin item with a popover or a command is a button; a popover wins, and a command may open its own. */
+function StripText({ entry }: { entry: Entry }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (event: Event) => { if (event.type === 'keydown' ? (event as KeyboardEvent).key === 'Escape' : !root.current?.contains(event.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
+  }, [open])
+  const { popover, command } = entry
+  if (!popover && !command) return <span style={{ color: entry.fg }} title={entry.title}>{entry.text}</span>
+  return (
+    <span ref={root} className="av-web-composer-strip-anchor">
+      <button type="button" className="av-web-composer-strip-action" style={{ color: entry.fg }} title={entry.title} aria-expanded={popover ? open : undefined} aria-haspopup={popover ? 'dialog' : undefined}
+        onClick={() => { if (popover) setOpen(value => !value); else if (command) modAppStore.host()?.runCommand(command) }}>{entry.text}</button>
+      {popover && open ? (
+        <div className="av-web-composer-strip-popover" role="dialog" aria-label={popover.title ?? 'Details'}>
+          {popover.title ? <div className="av-web-composer-strip-popover-title">{popover.title}</div> : null}
+          {popover.rows.map((row, index) => row.heading
+            ? <div key={index} className="av-web-composer-strip-popover-heading">{row.label ?? row.value}</div>
+            : <div key={index} className="av-web-composer-strip-popover-row"><span>{row.label}</span>{row.value ? <span style={{ color: TONES[row.tone ?? 'dim'] }}>{row.value}</span> : null}</div>)}
+          {popover.footer ? <div className="av-web-composer-strip-popover-footer">{popover.footer}</div> : null}
+        </div>
       ) : null}
     </span>
   )

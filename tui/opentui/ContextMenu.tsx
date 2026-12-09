@@ -15,6 +15,13 @@ export type ContextMenuItem = {
   /** The key that does the same thing elsewhere, shown dim on the right. */
   hint?: string
   danger?: boolean
+  /** A value drawn after the label, in `tone`'s colour (a popover's reading). */
+  value?: string
+  tone?: 'dim' | 'good' | 'warn' | 'bad'
+  /** A section heading: not picked, not lit. */
+  heading?: boolean
+  /** Read-only: a click or Enter does nothing and the menu stays open. */
+  inert?: boolean
   run: () => void
 }
 
@@ -50,6 +57,7 @@ export function ContextMenu({
   const visibleStart = selected < start ? selected : start
   const pick = useCallback((index: number) => {
     const item = items[index]
+    if (item?.inert || item?.heading) return
     onClose()
     item?.run()
   }, [items, onClose])
@@ -64,7 +72,7 @@ export function ContextMenu({
 
   const titleIcon = tuiIcon(icons, 'popup', '')
   const heading = titleIcon && title ? `${titleIcon} ${title}` : title
-  const inner = Math.max(...items.map((item) => item.label.length + (item.hint ? item.hint.length + 3 : 0)), (heading ?? '').length + 2, 12)
+  const inner = Math.max(...items.map((item) => item.label.length + (item.value ? item.value.length + 2 : 0) + (item.hint ? item.hint.length + 3 : 0)), (heading ?? '').length + 2, 12)
   const width = Math.min(inner + 4, Math.max(3, screenWidth))
   const height = Math.min(items.length, capacity) + 2
   // Kept on screen: a click near the right or bottom edge opens the menu toward the middle.
@@ -108,14 +116,15 @@ export function ContextMenu({
             height={1}
             flexShrink={0}
             paddingX={1}
-            backgroundColor={index === cursor ? theme.surface3 : undefined}
+            backgroundColor={index === cursor && !item.inert && !item.heading ? theme.surface3 : undefined}
             onMouseOver={() => setCursor(index)}
             onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
               event.stopPropagation?.()
               if (event.button === 0 || event.button === 2) pick(index)
             }}
           >
-            <text fg={item.danger ? theme.red : index === cursor ? theme.text : theme.muted} wrapMode="none" selectable={false}>{fitText(tuiControlLabel(icons, item.label), labelWidth)}</text>
+            <text fg={item.heading ? theme.cyan : item.danger ? theme.red : index === cursor ? theme.text : theme.muted} wrapMode="none" selectable={false}>{fitText(item.value ? item.label : tuiControlLabel(icons, item.label), item.value ? Math.min(item.label.length + 2, labelWidth) : labelWidth)}</text>
+            {item.value ? <text fg={item.tone === 'good' ? theme.green : item.tone === 'warn' ? theme.amber : item.tone === 'bad' ? theme.red : item.tone === 'dim' ? theme.dim : theme.text} wrapMode="none" selectable={false}>{fitText(item.value, Math.max(1, labelWidth - Math.min(item.label.length + 2, labelWidth)))}</text> : null}
             <box flexGrow={1} />
             {hintWidth ? <text fg={theme.dim} wrapMode="none" selectable={false}>{fitText(item.hint!, hintWidth)}</text> : null}
           </box>

@@ -188,6 +188,8 @@ export type ViewSpec = {
   tabSeparators: boolean
   tabTitle: 'title' | 'folder' | 'folder-title'
   /** What the strip behind inactive tabs is painted: halfway to the window surface, the surface, or the app background. */
+  /** Readings plugins add to the strip (`stripItems` in a plugin manifest). */
+  stripPlugins: boolean
   tabStripFill: ViewSurfaceFill
   /** How an inactive tab under the pointer is marked. */
   tabHover: 'tint' | 'pill' | 'raise' | 'underline' | 'text' | 'accent' | 'none'
@@ -253,7 +255,7 @@ const CARDS: ViewSpec = {
   liveText: true, composerTitle: true, composerStatus: 'rail', workingAnimation: 'spinner', composerBorder: 'rounded', composerSize: 'auto', composerWidth: 'full',
   stripBadge: 'filled', stripSeparator: '·', stripColor: 'default', stripLabels: 'full', stripContextStyle: 'default', stripOrder: 'settings', stripFolderStyle: 'name', stripModel: true, stripEffort: true, stripContext: true, stripCost: true,
   stripFolder: true, stripGit: 'full', stripHints: true, stripLayout: 'stats-left',
-  stripLimits: 'tightest', stripPr: false, stripTokens: false, stripCache: false, stripLines: false, stripDuration: false, stripRows: 'one',
+  stripLimits: 'tightest', stripPr: false, stripTokens: false, stripCache: false, stripLines: false, stripDuration: false, stripPlugins: true, stripRows: 'one',
   cardFilter: 'all', toolGrouping: 'none', agentCards: 'none', foldDefault: 'default', dimAutoFolded: false,
   turnBoundaries: 'rules', turnFooter: false, showThinking: true, showSubagents: true, timeMarkers: true,
   iconSet: 'standard', messageLayout: 'markers', promptMarker: '❯', replyMarker: 'tone', markerColor: 'role', promptBand: 'stream', promptRule: true,
@@ -552,6 +554,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'spinner', label: 'spinner' }, { value: 'dot', label: 'dot' }, { value: 'off', label: 'off' }] },
   { key: 'tabOverflow', section: 'Tabs', label: 'Overflow', help: 'Tabs that do not fit: scroll with arrows, or a +N button that opens the tab list.',
     options: [{ value: 'scroll', label: 'scroll' }, { value: 'more', label: '+N button' }] },
+  { key: 'stripPlugins', section: 'Composer', label: 'Strip plugin items', help: 'Readings enabled plugins add to the strip.', options: ON_OFF },
   { key: 'tabTruncate', section: 'Tabs', label: 'Truncate', help: 'Cut a long title at its end, or in the middle so its last words stay.',
     options: [{ value: 'end', label: 'end' }, { value: 'middle', label: 'middle' }] },
   { key: 'workspaceSwitcher', section: 'Tabs', label: 'Show workspace switcher', help: 'Show or hide the standalone workspace tabs for this view. The Spaces manager and Omni Bar option are still available.',
@@ -838,7 +841,7 @@ export const WEB_VIEW_FIELDS: ReadonlySet<ViewSpecKey> = new Set<ViewSpecKey>([
   'flow', 'toolGrouping', 'agentCards', 'foldDefault', 'cardFilter', 'density', 'transcriptWidth', 'textWidth',
   'diffLayout', 'stickyHeaders', 'promptNavigation', 'sessionRail', 'contextSidebar', 'composerWidth',
   'composer', 'composerStatus', 'composerBorder', 'composerSize', 'workingAnimation',
-  'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
+  'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripPlugins', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
   'showThinking', 'showSubagents', 'turnBoundaries', 'thinking',
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',

@@ -31,6 +31,17 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'plugin-strip-items',
+    title: 'Plugins can add readings to the composer strip',
+    added: '2026-12-09',
+    area: 'Customize',
+    summary: 'A plugin can put a short reading in the status line under the composer, next to the model, cost and branch, and make it clickable to open a popover with the detail behind it.',
+    tui: ['Focus Mode is the example: start a block with /focus 45m and its countdown appears in the strip; click it for the time left and what is held.', 'Esc or a click elsewhere closes a popover.', 'Hide every plugin reading from View Studio → Composer → "Strip plugin items".'],
+    web: ['The same readings sit in the strip above the composer; click one to open its popover.'],
+    notes: ['Disabling the plugin removes its readings.', 'Plugin authors: see Strip items in the agent-viewer-plugins skill. Mods cannot add strip items yet.'],
+    plugin: 'focus-mode',
+  },
+  {
     id: 'code-graph',
     title: 'Code Graph: ask who calls it instead of grepping',
     added: '2026-12-06',

@@ -62,7 +62,7 @@ type ComposerDockProps = {
   composerDockFooterStatsWidth: number
   voiceStatus: string
   composerSlashHint: string
-  clickComposerStatus: (event: { button: number; x: number; currentTarget: { x: number; } | null; stopPropagation: () => void; }, segments: InlineTextSegment[], width: number) => void
+  clickComposerStatus: (event: { button: number; x: number; y: number; currentTarget: { x: number; } | null; stopPropagation: () => void; }, segments: InlineTextSegment[], width: number) => void
   dockFooterStatsFor: (draftLength: number) => InlineTextSegment[]
   composerDraftState: QuietWorkspaceState
   hoverComposerStatus: (site: 'chat' | 'dock', event: { x: number; currentTarget: { x: number; } | null; }, segments: InlineTextSegment[], width: number) => void

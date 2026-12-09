@@ -76,6 +76,33 @@ reading is one line of at most 40 characters with a tone (`dim | good | warn | b
   renderers, and gets `cwd`, `sessionKey` and the `schedules` / `focus-mode`
   services. A new service goes in `BarItemContext` and both hosts.
 
+## Strip items (a reading in the composer's status strip)
+
+`stripItems[]` is `{ id, label, glyph?, group?, order?, command? }` (bundled
+plugins only; mods cannot declare them yet). `group` is `settings` (beside the
+model, the default), `location` (beside the folder and branch) or `stats` (the
+second row of a two-row strip); `order` sorts within a group (lower first, 100).
+The strip's part id is `plugin:<plugin>.<id>`, so the view's **Strip plugin items**
+switch (`stripPlugins`, on by default) hides them all, and disabling the plugin
+removes them. Where the row is short the border cuts off what does not fit, so
+location items go first.
+
+- **Source**: export a `PluginBarItemModule` from `plugins/<id>/stripItems.ts`
+  (same shape and lifecycle as a bar item: `(context, emit) => stop`, one source
+  for both renderers, runs only while the plugin is on) and add one line to
+  `lib/plugins/stripItemLoaders.ts`. Emit `{ text, tone? }` or `null` to hide it.
+  Equal readings are dropped before they reach the strip, so re-emitting on a
+  timer is free.
+- **Clickable, opt in**: set `command` (the full command id; it may open a surface
+  with `opens`) and a click runs it. Or emit a `popover`:
+  `{ title?, rows: [{ label?, value?, tone?, heading? }], footer? }` (at most 40
+  rows, 120 characters a line, single-line text, tones `dim | good | warn | bad`;
+  `decodePopover` cleans it). A reading with a popover is a button that opens it
+  above the strip (Esc or an outside click closes it); it wins over `command`.
+  A reading with neither is plain text. Rows are read-only.
+- **Not shaped by the plugin**: separators, colour overrides and ordering come
+  from the view, like built-in segments. Do not draw your own chrome.
+
 ## Registrations (bundled code)
 
 | Registry | Register | Notes |
@@ -99,7 +126,8 @@ reading is one line of at most 40 characters with a tone (`dim | good | warn | b
 
 ## Verify
 
-`bun run scripts/themeRegistrySmoke.ts`, `surfaceMetadataSmoke.ts`,
+`bun run scripts/themeRegistrySmoke.ts`, `scripts/stripItemsSmoke.ts` (strip items),
+`tui/opentui/composerStripItemsSmoke.tsx`, `surfaceMetadataSmoke.ts`,
 `toolCardRegistrySmoke.ts`, `blockRegistrySmoke.ts`; for a mod,
 `agent-viewer mods check <path> --json`. Smokes prove the registries and the
 data paths; look at the real Web and terminal transcripts before claiming a card

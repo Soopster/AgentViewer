@@ -2,12 +2,14 @@
 // View Studio preview and the web composer, so they cannot disagree.
 import type { ViewSpec } from '../tui/viewSpec'
 
-export type ComposerStripSpec = Pick<ViewSpec, 'stripBadge' | 'stripSeparator' | 'stripColor' | 'stripModel' | 'stripEffort'
+export type ComposerStripSpec = Pick<ViewSpec, 'stripPlugins' | 'stripBadge' | 'stripSeparator' | 'stripColor' | 'stripModel' | 'stripEffort'
   | 'stripContext' | 'stripCost' | 'stripFolder' | 'stripGit' | 'stripLabels' | 'stripContextStyle'
   | 'stripLimits' | 'stripPr' | 'stripTokens' | 'stripCache' | 'stripLines' | 'stripDuration'>
 
 export type ComposerStripPart = 'model' | 'effort' | 'context' | 'limit' | 'cost' | 'folder' | 'branch' | 'git-count'
   | 'pr' | 'tokens' | 'cache' | 'lines' | 'duration'
+  /** A reading a plugin adds: `plugin:<plugin>.<item>` (lib/plugins/stripItems.ts). */
+  | `plugin:${string}`
 
 export function stripShows(spec: ComposerStripSpec, segment: { part?: ComposerStripPart; urgent?: boolean; tightest?: boolean }): boolean {
   if (segment.urgent) return true
@@ -25,7 +27,7 @@ export function stripShows(spec: ComposerStripSpec, segment: { part?: ComposerSt
     case 'folder': return spec.stripFolder
     case 'branch': return spec.stripGit !== 'off'
     case 'git-count': return spec.stripGit === 'full'
-    default: return true
+    default: return segment.part?.startsWith('plugin:') ? spec.stripPlugins : true
   }
 }
 
@@ -88,8 +90,8 @@ export function stripFolderLabel(cwd: string, style: ViewSpec['stripFolderStyle'
 
 /** The readings a two-row strip moves to its second row. */
 const STAT_PARTS: ReadonlySet<ComposerStripPart> = new Set<ComposerStripPart>(['limit', 'pr', 'tokens', 'cache', 'lines', 'duration'])
-export function isStripStat(segment: { part?: ComposerStripPart }): boolean {
-  return segment.part !== undefined && STAT_PARTS.has(segment.part)
+export function isStripStat(segment: { part?: ComposerStripPart; statRow?: boolean }): boolean {
+  return segment.statRow === true || (segment.part !== undefined && STAT_PARTS.has(segment.part))
 }
 
 /** Whether the view asks for any reading taken from the transcript, so it is only computed when shown. */

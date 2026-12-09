@@ -8,7 +8,8 @@ import type { TuiThemePalette } from '../../theme'
 import type { QuietWorkspaceState } from '../workspaceContext'
 
 /** What clicking a composer status segment does. */
-type ComposerStatusAction = 'model' | 'path' | 'git' | 'analytics'
+/** `plugin:<command id>` runs a plugin's strip item command, which may open its popover. */
+type ComposerStatusAction = 'model' | 'path' | 'git' | 'analytics' | `plugin:${string}` | `popover:${string}`
 export type InlineTextSegment = {
   text: string
   fg: string
@@ -20,6 +21,8 @@ export type InlineTextSegment = {
   press?: string | SyntheticKey
   /** Which composer-strip entry this is, for views that hide or mute entries. */
   part?: ComposerStripPart
+  /** Drawn on the strip's second row when it has one. */
+  statRow?: boolean
   /** A meter that needs attention: shown and coloured whatever the view asks. */
   urgent?: boolean
   /** A context meter's reading, for views that draw it another way. */

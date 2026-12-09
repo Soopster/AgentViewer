@@ -49,4 +49,5 @@ export const manifest = {
   }],
   widgets: [{ id: 'status', slot: 'corner' }],
   barItems: [{ id: 'remaining', label: 'Focus block countdown', glyph: '◐', command: 'focus-mode' }],
+  stripItems: [{ id: 'remaining', label: 'Focus block countdown', glyph: '◐', group: 'location', command: 'focus-mode' }],
 } as const satisfies PluginManifest
