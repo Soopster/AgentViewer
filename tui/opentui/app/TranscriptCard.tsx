@@ -29,7 +29,8 @@ import { useVisibleElapsed } from './chrome'
 import { useWorkingBeat, workingMarkerFrame } from './workingBlink'
 import type { ViewActivityMarker } from '../../viewSpec'
 import { formatCopilotTimestamp } from './format'
-import { relabelToolSegments, streamCardGap, diffIndicatorFor, treeConnectors, coordinatorStatusMarker, statusDisplayMarker, restyleStatusSegments, streamStatusColor, transcriptColor, streamToolGroupMarker, diffRowColor, formatDiffLineNumber, diffRowIndicator, terminalSelectionColors, turnSummaryMouseProps, streamLandmarkText, streamLineMarker, mixHexColor, continuousUserBackground, streamUserBackground, streamContinuationMarker, transcriptBackground, diffRowBackground, diffGutterBar, diffHoverBackground, SplitDiffSide } from './transcriptStyle'
+import { tuiGlyph } from '../icons'
+import { relabelToolSegments, streamCardGap, styleGlyph, diffIndicatorFor, treeConnectors, coordinatorStatusMarker, statusDisplayMarker, restyleStatusSegments, streamStatusColor, transcriptColor, streamToolGroupMarker, diffRowColor, formatDiffLineNumber, diffRowIndicator, terminalSelectionColors, turnSummaryMouseProps, streamLandmarkText, streamLineMarker, mixHexColor, continuousUserBackground, streamUserBackground, streamContinuationMarker, transcriptBackground, diffRowBackground, diffGutterBar, diffHoverBackground, SplitDiffSide } from './transcriptStyle'
 import { extractDiffText } from './diffCache'
 import { cardDiffText, diffMetaFilePath, filePathFromDiffText, shouldCenterTranscriptCard, canRenderMarkdownWithSyntax, agentToolCardsFor, streamToolSummaryName, agentToolCardIsExpanded, nestedAgentToolDisplay, streamActivitySummarySegments, isStreamActivityToolCard, transcriptToolLineSegments, streamToolSummarySegments, streamToolDetailLine, agentsToolSummaryLine, coordinatorResultSegments, countCodeBlockLines, codeBlockHeight, sliceCodeBlockLines, codeBlockLabel, isCompactSystemCard, codeBlockHiddenLineCount, hidesOkRow, activityLogRows, activityLogToolHeader } from './transcriptRows'
 import { formatDurationMs } from '../../format'
@@ -333,7 +334,7 @@ export function TranscriptCardInner({
   const seenDiffPath = card.category === 'diff' && isExpanded && diffTextForComposer ? filePathFromDiffText(diffTextForComposer, diffMetaFilePath(card) ?? '') : null
   const seenDiffLines = useMemo(() => (seenDiffPath && diffTextForComposer ? addedLinesOfDiff(diffTextForComposer) : null), [seenDiffPath, diffTextForComposer])
   useCodeSeen(seenDiffPath, seenDiffLines, Boolean(seenDiffPath))
-  const marker = hasCursor ? viewStyle.cardCursorMarker : isSelected ? viewStyle.cardSelectedMarker : card.role === 'user' ? viewStyle.agentUserMarker : viewStyle.agentReplyMarker
+  const marker = hasCursor ? styleGlyph(viewStyle, viewStyle.cardCursorMarker, '>') : isSelected ? styleGlyph(viewStyle, viewStyle.cardSelectedMarker, ':') : card.role === 'user' ? styleGlyph(viewStyle, viewStyle.agentUserMarker, '▸') : styleGlyph(viewStyle, viewStyle.agentReplyMarker, '●')
   const cardBg = card.role === 'user'
     ? theme.userBg
     : hasCursor
@@ -588,12 +589,12 @@ export function TranscriptCardInner({
     const headerLabel = operationalCard
       ? `${toolCount} tool ${toolCount === 1 ? 'call' : 'calls'}${!streamMode && operationStatus ? ` · ${operationStatus}` : ''}`
       : card.label
-    const agentsMarker = hasCursor ? viewStyle.cardCursorMarker
-      : operationFailed ? viewStyle.agentFailedMarker
-      : operationRunning ? viewStyle.agentRunningMarker
-      : operationalCard ? viewStyle.agentToolMarker
-      : card.role === 'user' ? viewStyle.agentUserMarker
-      : viewStyle.agentReplyMarker
+    const agentsMarker = hasCursor ? styleGlyph(viewStyle, viewStyle.cardCursorMarker, '>')
+      : operationFailed ? styleGlyph(viewStyle, viewStyle.agentFailedMarker, '×')
+      : operationRunning ? styleGlyph(viewStyle, viewStyle.agentRunningMarker, '○')
+      : operationalCard ? styleGlyph(viewStyle, viewStyle.agentToolMarker, '⚙')
+      : card.role === 'user' ? styleGlyph(viewStyle, viewStyle.agentUserMarker, '▸')
+      : styleGlyph(viewStyle, viewStyle.agentReplyMarker, '●')
     const agentsTitleMeta = joinMeta([
       headerMeta,
       isSearchHit ? 'match' : null,
@@ -804,7 +805,7 @@ export function TranscriptCardInner({
                   <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
                     {renderInlineTextSegments(
                       hasCursor && animatedActivitySegments![0]
-                        ? [{ text: `${viewStyle.cursorMarker} `, fg: theme.text }, ...animatedActivitySegments!.slice(1)]
+                        ? [{ text: `${styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')} `, fg: theme.text }, ...animatedActivitySegments!.slice(1)]
                         : animatedActivitySegments!,
                       agentBodyWidth,
                       theme.dim,
@@ -834,11 +835,11 @@ export function TranscriptCardInner({
                   const detailLine = diffPreview ? null : streamToolDetailLine(toolCard)
                   const isLastActivityTool = isActivityTool && toolIndex === lastStreamActivityIndex
                   if (isSingleActivityTool && segments[0]) {
-                    if (hasCursor && segments[0]) segments[0] = { text: `${viewStyle.cursorMarker} `, fg: theme.text }
+                    if (hasCursor && segments[0]) segments[0] = { text: `${styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')} `, fg: theme.text }
                   } else if (isActivityTool && segments[0]) {
                     segments[0] = { text: isLastActivityTool ? tree.last : tree.mid, fg: theme.dim }
                   } else if (hasCursor && streamActivitySegments === null && toolIndex === 0 && segments[0]) {
-                    segments[0] = { text: `${viewStyle.cursorMarker} `, fg: theme.text }
+                    segments[0] = { text: `${styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')} `, fg: theme.text }
                   }
                   if (viewStyle.toolHints && hasCursor && toolIndex === streamDetailToolCards.length - 1) {
                     segments.push({ text: '  ·  e details', fg: theme.dim })
@@ -895,7 +896,7 @@ export function TranscriptCardInner({
             ) : streamMode && (!activityLog || toolCards.length > 1) ? (
               <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
                 {renderInlineTextSegments([
-                  { text: hasCursor ? `${viewStyle.cursorMarker} ` : `${statusDisplayMarker(streamGroupMarker, viewStyle)} `, fg: hasCursor ? theme.text : streamStatusColor(streamGroupMarker, theme) },
+                  { text: hasCursor ? `${styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')} ` : `${statusDisplayMarker(streamGroupMarker, viewStyle)} `, fg: hasCursor ? theme.text : streamStatusColor(streamGroupMarker, theme) },
                   // Key hints belong to the card the cursor is on, like every
                   // other hint in this branch; a cursor-less view shows none.
                   { text: hasCursor && viewStyle.toolHints ? `${headerLabel}  ·  e collapse  ·  j/k select` : headerLabel, fg: theme.dim },
@@ -1060,12 +1061,12 @@ export function TranscriptCardInner({
       : !toneMarkers
       ? viewStyle.replyMarker
       : hasCursor
-        ? viewStyle.cursorMarker
+        ? styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')
         : firstLine
           ? viewStyle.thinking === 'compact' && firstLine.tone === 'thinking'
-            ? isExpanded ? THINKING_FOLD_GLYPHS[viewStyle.thinkingFold].open : THINKING_FOLD_GLYPHS[viewStyle.thinkingFold].folded
+            ? tuiGlyph(viewStyle.iconSet, isExpanded ? THINKING_FOLD_GLYPHS[viewStyle.thinkingFold].open : THINKING_FOLD_GLYPHS[viewStyle.thinkingFold].folded)
             : streamLineMarker(firstLine, card.role, viewStyle.iconSet, viewStyle)
-          : card.role === 'user' ? viewStyle.cursorMarker : '•'
+          : card.role === 'user' ? styleGlyph(viewStyle, viewStyle.cursorMarker, '❯') : '•'
     const streamMarker = `${streamSubagentArrows}${streamBaseMarker}`
     const streamMarkerColor = plainPrompt ? theme.cyan : hasCursor
       ? theme.text
@@ -1098,7 +1099,7 @@ export function TranscriptCardInner({
     const streamDiffHeaderSegments = activityDiff || streamDiffPreview
       ? (() => {
           const segments = relabelToolSegments(restyleStatusSegments(activityDiff ? activityLogDiffSummary(card, theme) : streamToolSummarySegments(card, theme), viewStyle), viewStyle)
-          if (hasCursor && segments[0]) segments[0] = { text: `${viewStyle.cursorMarker} `, fg: theme.text }
+          if (hasCursor && segments[0]) segments[0] = { text: `${styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')} `, fg: theme.text }
           if (viewStyle.toolHints && hasCursor) segments.push({ text: '  ·  e details', fg: theme.dim })
           return segments
         })()

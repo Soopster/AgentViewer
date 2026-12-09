@@ -16,6 +16,7 @@ import { type PendingInboxEdit } from '../types'
 import { type TranscriptDiffNoteDraft, type TranscriptDiffNote } from '../transcriptDiffSelection'
 import { type TranscriptDiffControls } from '../SplitTranscriptPane'
 import { runRefreshSessionMetadata, runRefreshSessions } from '../actions/sessionData'
+import { railTitleText } from '../chromeText'
 
 export type UseActiveStripIndexGroupContext = {
   shownPopoverTab: string | null
@@ -141,7 +142,7 @@ export function useActiveStripIndexGroup(ctx: UseActiveStripIndexGroupContext) {
   const sidebarCountLabel = normalizedSessionQuery || scratchFilter.hidden > 0 || settledFilter.hidden > 0 || filteredSessionsForSidebar.length !== spaceSessions.length
     ? `${filteredSessionsForSidebar.length} of ${spaceSessions.length}`
     : `${spaceSessions.length}`
-  const sidebarSessionCountLabel = 'SESSIONS'
+  const sidebarSessionCountLabel = railTitleText()
   const sidebarProviderLabel = provider === 'all'
     ? 'ALL'
     : providerInstances.find((instance) => instance.providerInstanceId === providerInstanceId)?.label.toUpperCase() ?? formatProviderLabel(provider)

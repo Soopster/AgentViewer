@@ -1,4 +1,4 @@
-import { MacOSScrollAccel } from '@opentui/core'
+import { LinearScrollAccel, MacOSScrollAccel } from '@opentui/core'
 import { sep } from 'node:path'
 import { clamp } from './util'
 import { PLUGIN_MANIFESTS } from '../../../lib/plugins/catalog'
@@ -98,7 +98,14 @@ export const SESSION_CACHE_LIMIT = 8
 // Sessions whose provider-recorded subagents have been read for the sidebar.
 export const SUBAGENT_SUMMARY_CACHE_LIMIT = 64
 export const WORKTREE_TASK_CWD_SEGMENT = `${sep}.agent-viewer-worktrees${sep}`
-export const MESSAGE_SCROLL_ACCEL = new MacOSScrollAccel()
+const MESSAGE_SCROLL_ACCELS = {
+  accelerated: new MacOSScrollAccel(),
+  steady: new LinearScrollAccel(),
+  fast: new MacOSScrollAccel({ A: 1.6, maxMultiplier: 12 }),
+  gentle: new MacOSScrollAccel({ A: 0.3, maxMultiplier: 2 }),
+} as const
+/** The wheel's acceleration for a view; one shared instance per mode, since each keeps its own tick history. */
+export const messageScrollAccel = (mode: keyof typeof MESSAGE_SCROLL_ACCELS) => MESSAGE_SCROLL_ACCELS[mode]
 // Velocity scroll tuning — see velocityScrollStep(). A gap longer than the
 // reset window between same-direction j/k/↑/↓ events means the key was
 // released, so the streak (and thus the speed) starts over from base.

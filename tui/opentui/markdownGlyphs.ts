@@ -1,4 +1,5 @@
-import type { ViewCardBorder, ViewTaskMarkers } from '../viewSpec'
+import type { ViewCardBorder, ViewIconSet, ViewTaskMarkers } from '../viewSpec'
+import { tuiGlyph } from './icons'
 
 const TASK_MARKERS: Record<ViewTaskMarkers, { unchecked: string; checked: string }> = {
   box: { unchecked: '\u2610', checked: '\u2611' },
@@ -17,10 +18,16 @@ const TABLE_RULES: Record<ViewCardBorder, { h: string; top: [string, string, str
 // is written during the root's render and read by each markdown block as it draws.
 let taskMarkers: ViewTaskMarkers = 'box'
 let tableBorder: ViewCardBorder = 'single'
-export function setMarkdownGlyphs(markers: ViewTaskMarkers, border: ViewCardBorder): void {
+let taskIconSet: ViewIconSet | undefined
+export function setMarkdownGlyphs(markers: ViewTaskMarkers, border: ViewCardBorder, iconSet?: ViewIconSet): void {
+  taskIconSet = iconSet
   taskMarkers = markers
   tableBorder = border
 }
-export const markdownTaskMarkers = () => TASK_MARKERS[taskMarkers]
+/** The checkboxes in the icon set's form: `☐ ☑` and `○ ●` map to its own, `[ ] [x]` stay text. */
+export const markdownTaskMarkers = () => {
+  const { unchecked, checked } = TASK_MARKERS[taskMarkers]
+  return { unchecked: tuiGlyph(taskIconSet, unchecked), checked: tuiGlyph(taskIconSet, checked) }
+}
 export const markdownTableBorder = () => tableBorder
 export const markdownTableRules = () => TABLE_RULES[tableBorder]

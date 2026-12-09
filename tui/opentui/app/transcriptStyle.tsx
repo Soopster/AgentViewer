@@ -12,7 +12,7 @@ import type { CardLandmark, AgentToolGroupCard } from './types'
 import type { TuiPierreDiffRow, TuiSplitRowSide } from '../pierreDiffView'
 import type { SelectionColors } from '../selectionTree'
 import { fitText } from '../textLayout'
-import { tuiIcon } from '../icons'
+import { tuiGlyph, tuiIcon } from '../icons'
 import type { ViewCardStyle, ViewDiffMarkers, ViewIconSet, ViewTimeFormat, ViewToolColors, ViewTreeConnector } from '../../viewSpec'
 
 function findCardIndex(cards: TuiTranscriptCard[], key: string | null): number {
@@ -269,11 +269,11 @@ export function streamLineMarker(line: TuiTranscriptCardLine, role: TuiTranscrip
   if (role === 'user') return '❯'
   switch (line.tone) {
     case 'result_ok':
-      return status && status.statusOkMarker !== '●' ? status.statusOkMarker : tuiIcon(iconSet, 'success', '●')
+      return status && status.statusOkMarker !== '●' ? tuiGlyph(iconSet, status.statusOkMarker) : tuiIcon(iconSet, 'success', '●')
     case 'result_error':
-      return status && status.statusFailedMarker !== '×' ? status.statusFailedMarker : tuiIcon(iconSet, 'error', '×')
+      return status && status.statusFailedMarker !== '×' ? tuiGlyph(iconSet, status.statusFailedMarker) : tuiIcon(iconSet, 'error', '×')
     case 'system':
-      return status && status.statusWarnMarker !== '▲' ? status.statusWarnMarker : tuiIcon(iconSet, 'system', '▲')
+      return status && status.statusWarnMarker !== '▲' ? tuiGlyph(iconSet, status.statusWarnMarker) : tuiIcon(iconSet, 'system', '▲')
     default:
       return '•'
   }
@@ -302,11 +302,18 @@ export function streamContinuationMarker(line: TuiTranscriptCardLine, connector 
 }
 type StatusGlyphs = Pick<ViewCardStyle, 'statusOkMarker' | 'statusFailedMarker' | 'statusWarnMarker'>
 /** A status marker as the view draws it. Colour and logic still key on the canonical `●`/`×`/`▲`. */
-export function statusDisplayMarker(marker: string, style: StatusGlyphs): string {
-  if (marker === '●') return style.statusOkMarker
-  if (marker === '×') return style.statusFailedMarker
-  if (marker === '▲') return style.statusWarnMarker
+export function statusDisplayMarker(marker: string, style: StatusGlyphs & { iconSet?: ViewIconSet }): string {
+  if (marker === '●') return styleGlyph(style, style.statusOkMarker, '●')
+  if (marker === '×') return styleGlyph(style, style.statusFailedMarker, '×')
+  if (marker === '▲') return styleGlyph(style, style.statusWarnMarker, '▲')
   return marker
+}
+/**
+ * A glyph the view chose, in the icon set's form (`✔` is a check mark in a Nerd Font set). The glyph a field
+ * ships with is left as drawn, as it was before the field existed, and a glyph with no icon is drawn as chosen.
+ */
+export function styleGlyph(style: { iconSet?: ViewIconSet }, glyph: string, shipped: string): string {
+  return glyph === shipped ? glyph : tuiGlyph(style.iconSet, glyph)
 }
 /**
  * A Coordinator result row's own ✓/✗. Where a view still has the default ●/×, the row keeps its

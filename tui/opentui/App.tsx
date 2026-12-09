@@ -69,6 +69,8 @@ import { peekSessionPr, subscribeSessionPr } from './sessionPrStore'
 import { toast } from './toastStore'
 import { toBmpSafe } from './bmp'
 import { useTerminalTitle } from './terminalTitle'
+import { railGlyphsOf } from './app/railGlyphs'
+import { setChromeText } from './app/chromeText'
 import { setMarkdownGlyphs } from './markdownGlyphs'
 import { loadBridgeMessagesForSession, addBridgeMessage, channelBridgeFileOutboxStorage } from '../../lib/bridgeMessages'
 import { isAgentProvider, getProviderCapabilities } from '../../lib/provider'
@@ -436,7 +438,7 @@ import { GridSecondDivider } from './app/overlays/GridSecondDivider'
 import { ComposerWindow } from './app/overlays/ComposerWindow'
 import { PluginOverlayHost } from './app/overlays/PluginOverlayHost'
 import { ComposerDock } from './app/overlays/ComposerDock'
-import { tuiIcon } from './icons'
+import { tuiGlyph, tuiIcon } from './icons'
 import { TuiIconSetContext, TuiPopupIconSetContext } from './iconContext'
 import { TerminalTargetStrip } from './app/overlays/TerminalTargetStrip'
 import { ComposerStatusStack } from './app/overlays/ComposerStatusStack'
@@ -1091,6 +1093,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   useMouseHover(theme.text)
   // The rail's own palette: its surface is the view's rail fill.
   const railIconSet = viewSpec.railIconSet ?? viewSpec.iconSet
+  const railGlyphs = railGlyphsOf(viewSpec)
   const railTheme = useMemo(() => railThemeFor(theme, viewSpec.railFill), [theme, viewSpec.railFill])
   useEffect(() => {
     sessionsRef.current = sessions
@@ -1154,7 +1157,8 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   useTerminalTitle(terminalTitle, selectedSessionBusy, viewSpec.activityMarker)
   useEffect(() => setSpinnerFramesStyle(viewSpec.spinnerFrames), [viewSpec.spinnerFrames])
   setToolColorMode(viewSpec.toolColors)
-  setMarkdownGlyphs(viewSpec.taskMarkers, viewSpec.tableBorder)
+  setMarkdownGlyphs(viewSpec.taskMarkers, viewSpec.tableBorder, viewSpec.transcriptIconSet ?? viewSpec.iconSet)
+  setChromeText(viewSpec.railTitle, viewSpec.railSortLabels, viewSpec.queueMarker, viewSpec.taskFold)
   const {
     activateTranscriptDiffHover, openScopedTranscriptDiffNote, openTranscriptDiffNote,
     deleteTranscriptDiffNote, toggleTranscriptDiffCardSet, clearTranscriptDiffSelectionForCard,
@@ -1838,7 +1842,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     selectedRawMessages: sessionDetail?.rawMessages, viewSpec,
   })
   const composerIconSet = viewSpec.composerIconSet ?? viewSpec.iconSet
-  const composerPromptIcon = tuiIcon(composerIconSet, 'prompt', '')
+  const composerPromptIcon = viewSpec.composerPrompt !== 'auto' ? tuiGlyph(composerIconSet, viewSpec.composerPrompt) : tuiIcon(composerIconSet, 'prompt', '')
   // Readings plugins add to the strip. A click runs the item's command, which may open a popover.
   const pluginStripItems = useStripItems('tui', composerWorkingDirectory ?? '', selectedSessionKey, STRIP_ITEM_SERVICES, viewSpec.stripPlugins)
   const pluginStripSegments = useMemo(() => {
@@ -4001,12 +4005,12 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   const explorerBadges = useMemo(() => railExplorer && hasMixedProviders([...sidebarFilteredSessions, ...openTabSessions]), [railExplorer, sidebarFilteredSessions, openTabSessions])
   const [explorerOpenCollapsed, setExplorerOpenCollapsed] = useWorkspaceState('explorerOpenSessionsCollapsed', false)
   const buildSidebarRow = useCallback((entry: typeof sidebarEntries[number], selected: boolean) => runBuildSidebarRow({
-    pinnedSessionKeys: sidebarPinnedKeys, toggleSessionPin: toggleSidebarPin, sessionInsightsOn, toggleDateGroup, coordinatorRunGoals, sidebarEntries, sidebarInnerWidth, firstSidebarEntryKey, theme: railTheme, iconSet: railIconSet, sidebarSessionActivity,
+    pinnedSessionKeys: sidebarPinnedKeys, toggleSessionPin: toggleSidebarPin, sessionInsightsOn, toggleDateGroup, coordinatorRunGoals, sidebarEntries, sidebarInnerWidth, firstSidebarEntryKey, theme: railTheme, iconSet: railIconSet, railGlyphs, sidebarSessionActivity,
     explorer: explorerFolders, explorerBadges, openSessionMarks, showProviderInSessionRows, selectSidebarSession: openRailSession, setSidebarSubagentCursor, isLiftedFromOtherSpace,
     setSubagentTranscriptSelection, setPluginOverlay, recentlyWrittenKeys, teamAttention, beadMarks, density,
     renameSessionKey, childrenByParentId, splitPaneActions, sessionDragHandlers, renameDraft,
     setRenameDraft, commitRename, toggleSidebarSubagents, collapsedSubagentSet,
-  }, entry, selected), [explorerBadges, explorerFolders, openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, openRailSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, beadMarks, sessionDragHandlers, splitPaneActions])
+  }, entry, selected), [explorerBadges, explorerFolders, openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, railGlyphs, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, openRailSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, beadMarks, sessionDragHandlers, splitPaneActions])
 
 
   // Per-row element cache. Moving the selection highlight only changes TWO rows
@@ -7830,6 +7834,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
           embeddedComposer={embeddedComposer}
           composerTurnStatusInBorder={composerTurnStatusInBorder}
           dotStatus={viewSpec.composerStatus === 'dot'}
+          statusMarker={viewSpec.composerStatusMarker === 'auto' ? undefined : tuiGlyph(composerIconSet, viewSpec.composerStatusMarker)}
           hideLiveText={!viewSpec.liveText}
           densityState={densityState}
           composerSendStartedAt={composerSendStartedAt}

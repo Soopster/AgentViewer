@@ -61,6 +61,7 @@ export type ComposerKnobSegmentsContext = {
   composerCopilotPermissionMode: TuiCopilotPermissionMode
   composerCopilotContextTier: TuiCopilotContextTier
   composerEnableWorkflow: boolean
+  permissionGlyphs?: 'default' | 'arrows' | 'none'
 }
 
 export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
@@ -69,6 +70,7 @@ export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
     composerAccentColor, composerModelLookupSettled, composerContextUsage, composerPlanLimits,
     sessionCostUsd, stripStats, tuiEffort, tuiOpenCodeAgent, composerCodexMode, composerCodexApproval, tuiCopilotMode,
     composerCopilotPermissionMode, composerCopilotContextTier, composerEnableWorkflow,
+    permissionGlyphs = 'default',
   } = ctx
   const parts: InlineTextSegment[] = []
   // The mode lives here rather than on a row of its own above the dock, and
@@ -76,7 +78,7 @@ export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
   // hidden bypass is the one that matters. Its colour still warns.
   if (composerTargetSession?.provider === 'claude' && composerPermissionMode !== 'default') {
     parts.push({
-      text: `${PERMISSION_MODE_GLYPH[composerPermissionMode] ?? ''} ${PERMISSION_MODE_LABEL[composerPermissionMode] ?? composerPermissionMode}`.trim(),
+      text: `${permissionGlyphs === 'none' ? '' : permissionGlyphs === 'arrows' && composerPermissionMode !== 'plan' ? '»' : PERMISSION_MODE_GLYPH[composerPermissionMode] ?? ''} ${PERMISSION_MODE_LABEL[composerPermissionMode] ?? composerPermissionMode}`.trim(),
       fg: composerPermissionMode === 'bypassPermissions' ? theme.red : composerPermissionMode === 'plan' ? theme.dim : theme.amber,
     })
   }

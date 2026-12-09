@@ -1,6 +1,8 @@
 /** @jsxImportSource @opentui/react */
 import path from 'node:path'
 import { sidebarQuietColor } from '../SidebarChrome'
+import { tuiGlyph } from '../../icons'
+import { DEFAULT_RAIL_GLYPHS, railActivityGlyph, railDateLabel, railFoldGlyph, railPinGlyph, railSettledGlyph, type RailGlyphs } from '../railGlyphs'
 import { parseStoredSessionTags } from '../../../../lib/sessionTags'
 import { retitleCoordinatorSession } from '../../../../lib/coordinatorSessionTitle'
 import type { PluginSurfaceId } from '../../../../lib/plugins/catalog'
@@ -41,6 +43,7 @@ export type BuildSidebarRowContext = {
   firstSidebarEntryKey: string
   theme: TuiThemePalette
   iconSet?: ViewIconSet
+  railGlyphs?: RailGlyphs
   sidebarSessionActivity: Map<string, 'needs-input' | 'running' | 'waiting'>
   showProviderInSessionRows: boolean
   /** Set while the rail is drawn as an explorer: each project heading's own name and whether anything in it is busy. */
@@ -78,17 +81,19 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
     renameSessionKey, childrenByParentId, splitPaneActions, sessionDragHandlers, renameDraft,
     setRenameDraft, commitRename, toggleSidebarSubagents, collapsedSubagentSet,
   } = ctx
+  const glyphs = ctx.railGlyphs ?? DEFAULT_RAIL_GLYPHS
+  const selectedBar = glyphs.railSelectedMarker
   const explorer = ctx.explorer
   if (entry.type === 'project' && explorer) {
     const section = [PINNED_SESSIONS_KEY, RUNNING_SESSIONS_KEY, NEEDS_YOU_KEY, COORDINATOR_RUNS_KEY].includes(entry.key)
-    return <ExplorerHeading key={entry.key} id={`sidebar:${entry.key}`} label={entry.projectName}
+    return <ExplorerHeading key={entry.key} id={`sidebar:${entry.key}`} label={entry.dateGroup ? railDateLabel(entry.projectName, glyphs) : entry.projectName}
       kind={entry.dateGroup ? 'date' : section ? 'section' : 'folder'} collapsed={Boolean(entry.collapsed)} folder={explorer.get(entry.key)}
       width={sidebarInnerWidth} selected={selected} theme={theme} iconSet={iconSet}
       onPress={entry.dateGroup || entry.collapsible ? () => ctx.toggleDateGroup(entry.key) : undefined} />
   }
   if (entry.type === 'project') {
-    return <SidebarGroupHeading key={entry.key} id={`sidebar:${entry.key}`} label={entry.projectName} count={entry.count}
-      width={sidebarInnerWidth} dateGroup={entry.dateGroup} disclosure={entry.dateGroup || entry.collapsible ? entry.collapsed ? `${tuiIcon(iconSet, 'prompt', '▸')} ` : `${tuiIcon(iconSet, 'dropdown', '▾')} ` : '◆ '}
+    return <SidebarGroupHeading key={entry.key} id={`sidebar:${entry.key}`} label={entry.dateGroup ? railDateLabel(entry.projectName, glyphs) : entry.projectName} count={entry.count}
+      width={sidebarInnerWidth} dateGroup={entry.dateGroup} disclosure={entry.dateGroup || entry.collapsible ? `${railFoldGlyph(Boolean(entry.collapsed), iconSet, glyphs)} ` : '◆ '}
       first={entry.key === firstSidebarEntryKey} afterHeading={sidebarEntries[sidebarEntries.indexOf(entry) - 1]?.type === 'project'} selected={selected} density={density} theme={theme}
       onPress={entry.dateGroup || entry.collapsible ? () => ctx.toggleDateGroup(entry.key) : undefined} />
   }
@@ -110,10 +115,10 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
     const detail = subagentEntry.kind === 'session'
       ? (() => {
           const activity = sidebarSessionActivity.get(sessionKey(subagentEntry.session))
-          const marker = activity === 'needs-input' ? tuiIcon(iconSet, 'attention', '⚠')
-            : activity === 'running' ? '●'
-            : activity === 'waiting' ? tuiIcon(iconSet, 'waiting', '◌')
-            : isSessionRecentlyTouched(subagentEntry.session) ? '·'
+          const marker = activity === 'needs-input' ? railActivityGlyph('needs-input', iconSet, glyphs)
+            : activity === 'running' ? (glyphs.railActivityGlyphs === 'default' ? '●' : railActivityGlyph('running', iconSet, glyphs))
+            : activity === 'waiting' ? railActivityGlyph('waiting', iconSet, glyphs)
+            : isSessionRecentlyTouched(subagentEntry.session) ? railActivityGlyph('recent', iconSet, glyphs)
             : null
           return joinMeta([
             showProviderInSessionRows ? sessionProviderLabel(subagentEntry.session) : null,
@@ -147,11 +152,11 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
         }}
       >
         <text fg={selected ? accent : theme.muted} wrapMode="none">
-          {fitText(`${selected ? '▎' : ' '} ${'↪'.repeat(Math.min(entry.depth, 3))} ${label}`, sidebarInnerWidth - 2)}
+          {fitText(`${selected ? selectedBar : ' '} ${'↪'.repeat(Math.min(entry.depth, 3))} ${label}`, sidebarInnerWidth - 2)}
         </text>
         {detail && (
           <text fg={selected ? accent : theme.muted} wrapMode="none">
-            {fitText(`${selected ? '▎' : ' '}   ${detail}`, sidebarInnerWidth - 2)}
+            {fitText(`${selected ? selectedBar : ' '}   ${detail}`, sidebarInnerWidth - 2)}
           </text>
         )}
       </SidebarSessionRow>
@@ -173,10 +178,10 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   // rather than the provider accent, so the two sources stay tellable apart.
   const activity = knownActivity ?? (recentlyWrittenKeys.has(sessionKey(entry.session)) ? 'active' : undefined)
   const ago = activity === 'running' ? 'now' : timeAgo(activityTime)
-  const activityGlyph = activity === 'needs-input' ? tuiIcon(iconSet, 'attention', '⚠')
-    : activity === 'running' || activity === 'active' ? tuiIcon(iconSet, 'updated', '●')
-    : activity === 'waiting' ? tuiIcon(iconSet, 'waiting', '◌')
-    : recentlyTouched ? '·'
+  const activityGlyph = activity === 'needs-input' ? railActivityGlyph('needs-input', iconSet, glyphs)
+    : activity === 'running' || activity === 'active' ? railActivityGlyph('running', iconSet, glyphs)
+    : activity === 'waiting' ? railActivityGlyph('waiting', iconSet, glyphs)
+    : recentlyTouched ? railActivityGlyph('recent', iconSet, glyphs)
     : null
   const activityColor = activity === 'needs-input' ? theme.amber
     : activity === 'running' ? sessionAccent
@@ -225,7 +230,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   const settled = Boolean(entry.session.inbox?.settledAt)
   // Snoozed (the web's z): set aside for now, without being done.
   const snoozed = !settled && (entry.session.inbox?.snoozedUntil ?? 0) > Date.now()
-  const rowGlyph = activity ? activityGlyph : settled ? tuiIcon(iconSet, 'success', '✓') : snoozed ? 'z' : null
+  const rowGlyph = activity ? activityGlyph : settled ? railSettledGlyph(iconSet, glyphs) : snoozed ? tuiGlyph(iconSet, glyphs.railSnoozeMarker) : null
   const subagentDisclosureWidth = (childrenByParentId.get(sessionKey(entry.session))?.length ?? 0) > 0 ? 2 : 0
   const pinned = ctx.pinnedSessionKeys?.has(sessionKey(entry.session)) ?? false
   const showPin = Boolean(ctx.toggleSessionPin && (selected || pinned))
@@ -289,11 +294,11 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
           {explorer ? <>
             <text fg={explorerGuideColor(theme)} wrapMode="none" selectable={false}>{guide}</text>
             {badge ? <text fg={sessionAccent} attributes={TextAttributes.BOLD} wrapMode="none" selectable={false}>{badge}</text> : null}
-          </> : <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? '▎' : ' '}</text>}
+          </> : <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? selectedBar : ' '}</text>}
           {(childrenByParentId.get(sessionKey(entry.session))?.length ?? 0) > 0 ? <text
             id={`sidebar-subagents-toggle:${sessionKey(entry.session)}`} fg={sessionAccent} selectable={false}
             onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); toggleSidebarSubagents(entry.session) } }}
-          >{explorer ? `${explorerChevron(iconSet, collapsedSubagentSet.has(sessionKey(entry.session)))} ` : collapsedSubagentSet.has(sessionKey(entry.session)) ? `${tuiIcon(iconSet, 'prompt', '▸')} ` : `${tuiIcon(iconSet, 'dropdown', '▾')} `}</text> : null}
+          >{explorer ? `${explorerChevron(iconSet, collapsedSubagentSet.has(sessionKey(entry.session)))} ` : `${railFoldGlyph(collapsedSubagentSet.has(sessionKey(entry.session)), iconSet, glyphs)} `}</text> : null}
           {/* Keep the title readable; provider identity belongs to the rail. */}
           {/* An explorer colours a file's name by its state, as it does a changed or ignored one. */}
           <text fg={explorer && activity ? (activity === 'needs-input' ? theme.amber : theme.green) : settled && !activity ? theme.muted : theme.text} attributes={selected && !explorer ? TextAttributes.BOLD : undefined} wrapMode="none" selectable={false}>
@@ -301,7 +306,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
           </text>
           {showPin ? <text id={`sidebar-pin:${sessionKey(entry.session)}`} width={3} fg={pinned ? sessionAccent : sidebarQuietColor(theme)} wrapMode="none" selectable={false}
             onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); ctx.toggleSessionPin?.(entry.session) } }}
-            onMouseUp={event => event.stopPropagation()}>{` ${pinned ? tuiIcon(iconSet, 'pin', '★') : tuiIcon(iconSet, 'pin-outline', '☆')} `}</text> : null}
+            onMouseUp={event => event.stopPropagation()}>{` ${railPinGlyph(pinned, iconSet, glyphs)} `}</text> : null}
           {singleRow ? (
             <>
               {openMarkText}
@@ -316,7 +321,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
       )}
       {singleRow ? null : (
       <box paddingX={1} flexDirection="row">
-        <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? '▎' : ' '}</text>
+        <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? selectedBar : ' '}</text>
         <text fg={activity === 'needs-input' ? theme.amber : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>
           {/* The opening prompt, as the web row previews it, when it says more than the title.
               fitText pads to its width, so the age is fitted only when nothing follows it. */}
@@ -338,7 +343,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
       {/* Comfortable density retains the session recap below its compact row. */}
       {explorer || density !== 'comfortable' || !entry.session.recap ? null : (
         <box paddingX={1} flexDirection="row">
-          <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? '▎' : ' '}</text>
+          <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? selectedBar : ' '}</text>
           <text fg={theme.muted} wrapMode="none" selectable={false}>{fitText(entry.session.recap.text, innerWidth - 3)}</text>
         </box>
       )}

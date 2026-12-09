@@ -10,6 +10,7 @@ import { composerSnapshotText, attachmentCountLabel, compactComposerEntryText, c
 import { basename, join } from 'node:path'
 import { type TuiMentionResult } from '../types'
 import { type QueuedComposerSend } from '../types'
+import { queueEntryMarker } from '../chromeText'
 import { type RewindCandidate } from '../../rewindTargets'
 import React, { type RefObject } from 'react'
 import { type SyntaxStyle, type TextareaRenderable } from '@opentui/core'
@@ -283,7 +284,7 @@ export function runRenderComposerQueuePanel(ctx: RenderComposerQueuePanelContext
         const suffix = attachmentLabel ? `  ${attachmentLabel}` : ''
         return (
           <box key={entry.id} flexDirection="row" height={1} width={rowWidth}>
-            <text fg={theme.dim} wrapMode="none">{`${index + 1}. `}</text>
+            <text fg={theme.dim} wrapMode="none">{`${queueEntryMarker(index)} `}</text>
             <text fg={theme.text} wrapMode="none">{fitText(compact, Math.max(rowWidth - 6 - suffix.length, 8))}</text>
             <text fg={theme.dim} wrapMode="none">{suffix}</text>
           </box>

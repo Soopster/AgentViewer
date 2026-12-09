@@ -29,6 +29,7 @@ type ComposerStatusStackProps = {
   composerTurnStatusInBorder: boolean
   /** The turn-status row as a ● dot in line with the text (else a ▌ rail on a raised band). */
   dotStatus: boolean
+  statusMarker?: string
   hideLiveText: boolean
   densityState: { cardGap: number; bodyIndent: number; bodyLines: number; headerRows: number; bodyPad: number; streamGap: number; streamUserGap: number; }
   composerSendStartedAt: number | null
@@ -59,7 +60,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
   const {
     presentationHidesComposer, liveStatus, visibleComposerSending, theme, width,
     composerLiveReasoning, hideLiveReasoning, composerProvider, tuiEffort, composerThinkingTokens, codexThinking,
-    liveReasoningPreviewLines, embeddedComposer, composerTurnStatusInBorder, dotStatus, hideLiveText,
+    liveReasoningPreviewLines, embeddedComposer, composerTurnStatusInBorder, dotStatus, statusMarker, hideLiveText,
     densityState, composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix,
     workingAnimation, composerWaitingOnUser, reattachedRunning, visibleAwaitingPersistedTurn, composerTargetSession,
     sessionDetail, visibleLiveToolActivities, visibleRunningToolCount, composerActivityVisible, runningToolsOnly,
@@ -105,7 +106,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
           flexShrink={0}
           flexDirection="row"
         >
-          <text fg={theme.cyan} wrapMode="none">{dotStatus ? '● ' : '▌ '}</text>
+          <text fg={theme.cyan} wrapMode="none">{`${statusMarker ?? (dotStatus ? '●' : '▌')} `}</text>
           <box flexGrow={1}>
             <ComposerWaitingStatus
               startedAt={composerSendStartedAt}
@@ -114,7 +115,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
               theme={theme}
               width={Math.max(width - 6, 16)}
               animation={workingAnimation}
-              marker={dotStatus ? '●' : '▌'}
+              marker={statusMarker ?? (dotStatus ? '●' : '▌')}
               message={composerWaitingOnUser}
             />
           </box>
@@ -152,7 +153,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
           paddingTop={dotStatus ? 0 : 1}
           flexDirection="row"
         >
-          <text fg={runningToolsOnly ? theme.amber : theme.green} wrapMode="none">{dotStatus ? '● ' : '▌ '}</text>
+          <text fg={runningToolsOnly ? theme.amber : theme.green} wrapMode="none">{`${statusMarker ?? (dotStatus ? '●' : '▌')} `}</text>
           <text wrapMode="none">
             {renderInlineTextSegments([
               { text: runningToolsOnly ? 'Running  ' : 'tools  ', fg: runningToolsOnly ? theme.amber : theme.dim },

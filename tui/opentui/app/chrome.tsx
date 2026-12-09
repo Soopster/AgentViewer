@@ -185,7 +185,7 @@ export function ComposerWaitingStatus({
   /** What the turn is actually waiting on, when that is the user. */
   message?: string | null
   animation?: ViewWorkingAnimation
-  marker?: '●' | '▌'
+  marker?: string
   preview?: boolean
 }) {
   const visible = useWindowVisible()

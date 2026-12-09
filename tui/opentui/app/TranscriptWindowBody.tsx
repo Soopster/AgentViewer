@@ -300,7 +300,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   const windowVisible = useWindowVisible()
   const {
     visibleTranscriptCards, followTail, isScrollbackView, scrollbackExpanded, scrollbackToggledKeys, turnRunning,
-    resolvedExpandedKeys, thinkingFullKeys, expandedCardKeys, collapsedCardKeys, viewSpec, focused, transcriptView,
+    resolvedExpandedKeys: baseExpandedKeys, thinkingFullKeys, expandedCardKeys, collapsedCardKeys, viewSpec, focused, transcriptView,
     isPreviewMode, isChatLikeView, isContinuousView, groupedToolView, liveCardCount, resumeMarkerIndex,
     unreadBoundaryIndex, pendingNewCount, unreadLabel, provider, shouldEnableSyntaxHighlighting, searchMatches, searchMatchIndex,
     bookmarkKeys, agentToolCursorByGroupKey, transcriptCursorKey, cursorIndex, sessionKey, readerWindowGaugeRef,
@@ -351,6 +351,14 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // Keyed on what changes a card's layout; anything else that does is caught by re-measuring when mounted.
   const measureContext = `${rightPaneWidth}:${densityState.cardGap}:${transcriptView}`
   const measuredHeights = useMemo(() => new Map<string, { expanded: boolean; height: number }>(), [measureContext])
+  // `diffs-open` and `tools-open` add their cards to what is already open; a fold the person made stays theirs.
+  const resolvedExpandedKeys = useMemo(() => {
+    const open = viewSpec.foldDefault === 'diffs-open' ? ['diff'] : viewSpec.foldDefault === 'tools-open' ? ['diff', 'technical'] : null
+    if (!open) return baseExpandedKeys
+    const keys = new Set(baseExpandedKeys)
+    for (const card of visibleTranscriptCards) if (open.includes(card.category) && !collapsedCardKeys.has(card.key)) keys.add(card.key)
+    return keys
+  }, [baseExpandedKeys, viewSpec.foldDefault, visibleTranscriptCards, collapsedCardKeys])
   const cardExpanded = useMemo(() => visibleTranscriptCards.map(card => viewSpec.foldDefault === 'expand-all' || resolvedExpandedKeys.has(card.key)
     || isScrollbackView && scrollbackExpanded
     || isChatLikeView && (card.category === 'conversation' || card.category === 'insight')),

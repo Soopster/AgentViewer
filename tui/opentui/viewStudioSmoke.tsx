@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { measureEditText, SelectRenderable, type ScrollBoxRenderable, type TextareaRenderable } from '@opentui/core'
 import { testRender, act } from './testRender'
-import { BUILTIN_VIEW_SPECS, customViewSpec, getPluginViews, normalizeCustomViews, webSettingsFromSpec, VIEW_SPEC_FIELDS, type ViewSpecKey } from '../viewSpec'
+import { BUILTIN_VIEW_SPECS, customViewSpec, getPluginViews, normalizeCustomViews, webSettingsFromSpec, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, type ViewSpecKey } from '../viewSpec'
 import { NERD_FONT_ICONS } from './icons'
 import { streamLineMarker } from './app/transcriptStyle'
 
@@ -148,13 +148,18 @@ const press = async (key: string) => {
   act(() => { setup.mockInput.pressKey(key) }); await settle(180)
   if (process.env.STUDIO_DEBUG && studioOpen()) console.log(`after ${key}:\n` + frame().split('\n').filter((row) => row.includes('▸') || row.includes('Why does')).join('\n'))
 }
+// Sections past the ninth have no digit key, so go to the first and step with Tab.
+const section = async (name: string) => {
+  await press('1')
+  for (let i = 0; i < [...VIEW_SPEC_SECTIONS, 'Plugins'].indexOf(name); i += 1) await press('\t')
+}
 const pressEnter = async () => { act(() => { setup.mockInput.pressEnter() }); await settle(250) }
 const pressEscape = async () => { act(() => { setup.mockInput.pressEscape() }); await settle(250) }
 const promptRow = () => frame().split('\n').find((row) => row.includes('Why does the pool respawn?')) ?? ''
 const stored = () => JSON.parse(readFileSync(stateFile, 'utf8')) as { customViews?: Array<{ id: string; name: string; overrides: Record<string, unknown> }>; customViewId?: string | null; transcriptView?: string }
 const studioOpen = () => frame().includes('VIEW STUDIO')
 const focusIconField = async (key: ViewSpecKey) => {
-  await press('8')
+  await section('Icons')
   const fields = VIEW_SPEC_FIELDS.filter(field => field.section === 'Icons')
   const index = fields.findIndex(field => field.key === key)
   for (let i = 0; i < index; i += 1) {
@@ -189,7 +194,7 @@ try {
     if (!studioOpen() || !frame().includes(`${label} copy`)) fail(`View Studio did not open the ${label} draft`)
     if (!frame().includes(isCodex ? 'Ran npm run build' : 'Ran 1 shell command')) fail('the specimen did not preview the tool row style')
     if (!frame().includes(isCodex ? 'Worked for 2m' : ' · done ')) fail('the specimen did not preview the new turn summary')
-    await press('4')
+    await section('Composer')
     const animation = VIEW_SPEC_FIELDS.filter(field => field.section === 'Composer').findIndex(field => field.key === 'workingAnimation')
     for (let i = 0; i < animation; i += 1) await press('j')
     if (!frame().includes('preview · working animation') || !frame().includes(isCodex ? 'status text' : 'subtle pulse')) fail('Studio did not preview the working animation setting')
@@ -224,7 +229,7 @@ try {
   if (!frame().includes('STREAM copy')) fail('a view cloned from STREAM is not named after it')
 
   // Plugin settings get the keys while open and preserve the transcript draft.
-  await press('9')
+  await section('Plugins')
   if (!setup.renderer.root.findDescendantById('view-studio-plugin:omni-bar-settings')) fail('the studio does not offer Omni Bar settings')
   await press('j')
   await pressEnter()
@@ -282,7 +287,7 @@ try {
   if (!frame().includes('STREAM copy')) fail('Session Alerts did not return to the draft')
 
   // Style → Prompt marker: cycle to › and watch the live transcript change.
-  await press('3')
+  await section('Messages')
   await press('j')
   if (!/❯ Why does the pool respawn\?/.test(promptRow())) fail('a view from STREAM does not start with STREAM\'s markers')
   await press('l')
@@ -308,8 +313,8 @@ try {
   await act(async () => { draftInput.setText('') })
   // ── the bottom strip reaches the live dock ──
   {
-    await press('4')
-    const composerFields = VIEW_SPEC_FIELDS.filter(field => field.section === 'Composer')
+    await section('Strip')
+    const composerFields = VIEW_SPEC_FIELDS.filter(field => field.section === 'Strip')
     let row = 0
     const change = async (key: ViewSpecKey) => {
       const target = composerFields.findIndex(field => field.key === key)
@@ -347,7 +352,7 @@ try {
   await press('l')
   if (!/Scrollbar icons\s+‹ Nerd Font ›/.test(frame())) fail('Scrollbar icons did not cycle to Nerd Font')
   // Layout → Cursor: none (stored below; the built-in parity smoke covers how it draws).
-  await press('1')
+  await section('Layout')
   await press('j')
   await press('l')
   if (!frame().includes('none (scroll)')) fail('Cursor did not cycle to none')
@@ -430,7 +435,7 @@ try {
   for (let i = 0; i < 3; i += 1) { act(() => { setup.mockInput.pressArrow('down') }); await settle(80) }
   await press('e')
   if (!frame().includes('built-in view')) fail('e on STREAM did not open the built-in in the studio')
-  await press('3')
+  await section('Messages')
   await press('j')
   await press('l')
   await press('s')
@@ -453,12 +458,12 @@ try {
   // Composer: a square dock border; Layout: no scrollbar.
   const dockRow = () => frame().split('\n').find((row) => row.includes('To:')) ?? ''
   if (!dockRow().trimStart().startsWith('╭')) fail('the dock does not start rounded')
-  await press('4')
+  await section('Composer')
   for (let i = 0; i < 5; i += 1) await press('j')
   await press('l')
   if (!/Dock border\s+‹ square ›/.test(frame())) fail('Dock border did not cycle to square')
   if (!dockRow().trimStart().startsWith('┌')) fail('a square dock border did not reach the dock')
-  await press('1')
+  await section('Layout')
   for (let i = 0; i < 6; i += 1) await press('j')
   await press('l')
   await press('l')
@@ -471,7 +476,7 @@ try {
     assert.equal(sb.verticalScrollBar.visible, sb.scrollHeight > sb.viewport.height, 'the scrollbar follows overflow again')
   }
   // Tabs: numbered, then the underline style.
-  await press('5')
+  await section('Tabs')
   for (let i = 0; i < 5; i += 1) await press('j')
   await press('l')
   if (!/Numbered tabs\s+‹ on ›/.test(frame())) fail('Numbered tabs did not cycle on')
@@ -480,13 +485,13 @@ try {
   await press('l')
   if (!/Tab style\s+‹ underline ›/.test(frame())) fail('Tab style did not cycle to underline')
   if (!frame().includes('━━━')) fail('the underline style did not rule the active tab')
-  await press('6')
+  await section('Rail')
   await press('l')
   await press('l')
   if (!/Session rail\s+‹ hidden ›/.test(frame())) fail('Session rail did not cycle to hidden')
   if (frame().includes('SESSIONS')) fail('pinning the rail hidden did not hide it')
   // Content → Show: my prompts only (STREAM starts at "no system rows").
-  await press('2')
+  await section('Content')
   await press('l')
   await press('l')
   if (!/Show\s+‹ my prompts only ›/.test(frame())) fail('Show did not cycle to prompts only')
@@ -542,7 +547,7 @@ try {
   await press('v')
   await press('c')
   if (!studioOpen()) fail('the selected preset could not be cloned')
-  await press('5')
+  await section('Tabs')
   const workspaceStyleIndex = VIEW_SPEC_FIELDS.filter(field => field.section === 'Tabs').findIndex(field => field.key === 'workspaceTabStyle')
   for (let i = 0; i < workspaceStyleIndex; i += 1) {
     act(() => { setup.mockInput.pressKey('j') })

@@ -14,7 +14,8 @@ export type ViewComposer = 'docked' | 'inline'
 export type ViewCardFilter = 'all' | 'prose' | 'no-system' | 'prompts'
 export type ViewToolGrouping = 'none' | 'agents' | 'stream'
 export type ViewAgentCards = 'none' | 'operational' | 'all'
-export type ViewFoldDefault = 'default' | 'expand-all'
+/** Which cards start open: none of the tools, only diffs, diffs and tool output, or every card. */
+export type ViewFoldDefault = 'default' | 'diffs-open' | 'tools-open' | 'expand-all'
 export type ViewTurnBoundaries = 'rules' | 'summary-only' | 'summary-line' | 'timed-line' | 'gaps' | 'none'
 export type ViewMessageLayout = 'markers' | 'continuous'
 // Window border glyphs (tui/opentui/borderThemes.ts draws them); 'none' hides borders.
@@ -66,6 +67,30 @@ export type ViewCardBorder = 'single' | 'rounded' | 'double' | 'heavy'
 export type ViewTaskMarkers = 'box' | 'brackets' | 'circles'
 /** How a folded tool row spells the tool's name. */
 export type ViewToolLabels = 'default' | 'title' | 'upper' | 'lower'
+/** Session-rail glyphs: the selected-row bar, activity, pin, settled and fold marks. */
+export type ViewRailSelectedMarker = '▎' | '▌' | '▶' | '│'
+export type ViewRailActivityGlyphs = 'default' | 'plain' | 'bright'
+export type ViewRailPinGlyphs = 'stars' | 'dots' | 'diamonds'
+export type ViewRailSettledMarker = '✓' | '✔' | '●' | 'x'
+export type ViewRailFoldMarkers = 'triangles' | 'chevrons' | 'signs'
+/** The glyph before the composer's text; `auto` is `❯` while focused and `›` otherwise. */
+export type ViewComposerPrompt = 'auto' | '❯' | '>' | '›' | '$'
+/** The permission-mode mark in the composer's border: the Claude Code style, arrows, or words only. */
+export type ViewPermissionGlyphs = 'default' | 'arrows' | 'none'
+export type ViewRailSnoozeMarker = 'z' | '☾' | '◷'
+/** The glyph leading the composer's turn status; `auto` follows the status style (▌ rail, ● dot). */
+export type ViewComposerStatusMarker = 'auto' | '▌' | '●' | '◆' | '›'
+export type ViewQueueMarker = 'numbers' | 'bullets' | 'arrows'
+export type ViewTaskFold = 'triangles' | 'chevrons' | 'signs'
+export type ViewRailTitle = 'sessions' | 'chats' | 'threads' | 'work'
+export type ViewRailSortLabels = 'words' | 'short' | 'icon'
+export type ViewDateLabels = 'words' | 'upper' | 'short'
+export type ViewSubagentGlyphs = 'default' | 'plain' | 'letters'
+export type ViewStickyPromptLabel = 'prompt' | 'bar' | 'none'
+/** How far one wheel tick moves a transcript. */
+/** Whether a transcript sticks to the newest output, or stays where it is until you scroll. */
+export type ViewFollowOutput = 'follow' | 'manual'
+export type ViewWheelScroll = 'accelerated' | 'steady' | 'fast' | 'gentle'
 export type ViewPromptRuleStyle = 'heavy' | 'single' | 'double'
 /** Blank rows between stream cards; `auto` follows the density. */
 export type ViewCardGap = 'auto' | 'none' | 'tight' | 'loose'
@@ -181,6 +206,24 @@ export type ViewSpec = {
   /** The dock spans the terminal, or only the reader column beside the rail. */
   composerWidth: 'full' | 'reader'
   composerIconSet: ViewIconSet | null
+  composerPrompt: ViewComposerPrompt
+  railTitle: ViewRailTitle
+  railSnoozeMarker: ViewRailSnoozeMarker
+  composerStatusMarker: ViewComposerStatusMarker
+  queueMarker: ViewQueueMarker
+  taskFold: ViewTaskFold
+  railSortLabels: ViewRailSortLabels
+  dateLabels: ViewDateLabels
+  subagentGlyphs: ViewSubagentGlyphs
+  stickyPromptLabel: ViewStickyPromptLabel
+  wheelScroll: ViewWheelScroll
+  followOutput: ViewFollowOutput
+  permissionGlyphs: ViewPermissionGlyphs
+  railSelectedMarker: ViewRailSelectedMarker
+  railActivityGlyphs: ViewRailActivityGlyphs
+  railPinGlyphs: ViewRailPinGlyphs
+  railSettledMarker: ViewRailSettledMarker
+  railFoldMarkers: ViewRailFoldMarkers
   // The status strip on the composer's bottom border. A permission mode or a
   // provider mode other than the default is always shown.
   stripBadge: 'filled' | 'brackets' | 'dot' | 'text' | 'off'
@@ -307,6 +350,8 @@ const CARDS: ViewSpec = {
   density: null, transcriptWidth: null, showToolCalls: null, diffLayout: null, lightweight: null, stickyHeaders: null,
   toolbarIconSet: null, transcriptIconSet: null, scrollbarIconSet: 'standard', windowIconSet: null, popupIconSet: null, workspaceIconSet: null,
   composerIconSet: null, tabIconSet: null, railIconSet: null,
+  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow',
+  composerPrompt: 'auto', permissionGlyphs: 'default', railSelectedMarker: '▎', railActivityGlyphs: 'default', railPinGlyphs: 'stars', railSettledMarker: '✓', railFoldMarkers: 'triangles',
 }
 const STREAM: ViewSpec = {
   ...CARDS, flow: 'stream', cardFilter: 'no-system', toolGrouping: 'stream', agentCards: 'operational',
@@ -391,8 +436,8 @@ export const VIEW_SPEC_BASES: readonly TuiTranscriptView[] = BUILTIN_VIEWS.filte
 
 // ── the field registry the studio renders ──────────────────────────────────
 
-export type ViewSpecSection = 'Layout' | 'Content' | 'Style' | 'Composer' | 'Tabs' | 'Panels' | 'Pins' | 'Icons'
-export const VIEW_SPEC_SECTIONS: readonly ViewSpecSection[] = ['Layout', 'Content', 'Style', 'Composer', 'Tabs', 'Panels', 'Pins', 'Icons']
+export type ViewSpecSection = 'Layout' | 'Content' | 'Messages' | 'Tools' | 'Cards' | 'Agents' | 'Composer' | 'Strip' | 'Tabs' | 'Rail' | 'Panels' | 'Pins' | 'Icons'
+export const VIEW_SPEC_SECTIONS: readonly ViewSpecSection[] = ['Layout', 'Content', 'Messages', 'Tools', 'Cards', 'Agents', 'Composer', 'Strip', 'Tabs', 'Rail', 'Panels', 'Pins', 'Icons']
 
 export type ViewSpecFieldOption = { value: ViewSpec[ViewSpecKey]; label: string; terminalOnly?: boolean }
 export type ViewSpecField = {
@@ -441,96 +486,96 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'all', label: 'everything' }, { value: 'no-system', label: 'no system rows' }, { value: 'prose', label: 'prose only' }, { value: 'prompts', label: 'my prompts only' }] },
   { key: 'toolGrouping', section: 'Content', label: 'Tool grouping', help: 'Merge runs of tool calls into one row.',
     options: [{ value: 'none', label: 'none' }, { value: 'stream', label: 'activity' }, { value: 'agents', label: 'agent groups' }] },
-  { key: 'agentCards', section: 'Content', label: 'Agent cards', help: 'Draw tool activity (or every card) in the agent card language.',
+  { key: 'agentCards', section: 'Agents', label: 'Agent cards', help: 'Draw tool activity (or every card) in the agent card language.',
     options: [{ value: 'none', label: 'none' }, { value: 'operational', label: 'tools only' }, { value: 'all', label: 'every card' }] },
   { key: 'foldDefault', section: 'Content', label: 'Folding', help: 'Tools and diffs start folded, or every card starts expanded.',
-    options: [{ value: 'default', label: 'tools folded' }, { value: 'expand-all', label: 'expand all' }] },
+    options: [{ value: 'default', label: 'tools folded' }, { value: 'diffs-open', label: 'diffs open' }, { value: 'tools-open', label: 'tools open' }, { value: 'expand-all', label: 'expand all' }] },
   { key: 'dimAutoFolded', section: 'Content', label: 'Dim folded tools', help: 'Folded technical cards drawn in the quiet style.', options: ON_OFF },
   { key: 'turnBoundaries', section: 'Content', label: 'Turn boundaries', help: 'What separates one turn from the next.',
     options: [{ value: 'rules', label: 'rules' }, { value: 'summary-only', label: 'summary rules' }, { value: 'summary-line', label: 'summary line', terminalOnly: true }, { value: 'timed-line', label: 'duration and time', terminalOnly: true }, { value: 'gaps', label: 'blank gaps' }, { value: 'none', label: 'none' }] },
   { key: 'showThinking', section: 'Content', label: 'Thinking', help: 'Show or hide the model\'s reasoning blocks.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
-  { key: 'showSubagents', section: 'Content', label: 'Subagent messages', help: 'Show or hide what spawned subagents said.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
+  { key: 'showSubagents', section: 'Agents', label: 'Subagent messages', help: 'Show or hide what spawned subagents said.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
   { key: 'timeMarkers', section: 'Content', label: 'Dates and gaps', help: 'Day separators and "2h later" rules between messages.', options: ON_OFF },
   { key: 'turnFooter', section: 'Content', label: 'Turn footer', help: 'Who answered and how long it took, under a turn\'s last reply.', options: ON_OFF },
   // Style
-  { key: 'messageLayout', section: 'Style', label: 'Message layout', help: 'A marker gutter per message, or continuous prose with one rule per prompt.',
+  { key: 'messageLayout', section: 'Messages', label: 'Message layout', help: 'A marker gutter per message, or continuous prose with one rule per prompt.',
     options: [{ value: 'markers', label: 'markers' }, { value: 'continuous', label: 'continuous' }] },
-  { key: 'promptMarker', section: 'Style', label: 'Prompt marker', help: 'The glyph before each of your prompts.',
+  { key: 'promptMarker', section: 'Messages', label: 'Prompt marker', help: 'The glyph before each of your prompts.',
     options: [{ value: '❯', label: '❯' }, { value: '›', label: '›' }, { value: '>', label: '>' }, { value: '▸', label: '▸' }, { value: '$', label: '$' }] },
-  { key: 'replyMarker', section: 'Style', label: 'Reply marker', help: 'The glyph before a reply: by tone (● result, × error, ▲ system, • text; the cursor card ❯), or one fixed glyph.',
+  { key: 'replyMarker', section: 'Messages', label: 'Reply marker', help: 'The glyph before a reply: by tone (● result, × error, ▲ system, • text; the cursor card ❯), or one fixed glyph.',
     options: [{ value: 'tone', label: 'by tone' }, { value: '•', label: '•' }, { value: '●', label: '●' }, { value: '◦', label: '◦' }, { value: '·', label: '·' }, { value: '▹', label: '▹' }] },
-  { key: 'markerColor', section: 'Style', label: 'Marker colour', help: 'Accent prompts, plain prompts, or cyan replies.',
+  { key: 'markerColor', section: 'Messages', label: 'Marker colour', help: 'Accent prompts, plain prompts, or cyan replies.',
     options: [{ value: 'role', label: 'accent' }, { value: 'plain', label: 'plain' }, { value: 'cyan', label: 'cyan' }] },
-  { key: 'promptBand', section: 'Style', label: 'Prompt band', help: 'Tint the prompt background or accent its text on the transcript surface.',
+  { key: 'promptBand', section: 'Messages', label: 'Prompt band', help: 'Tint the prompt background or accent its text on the transcript surface.',
     options: [{ value: 'stream', label: 'tinted' }, { value: 'continuous', label: 'padded panel' }, { value: 'surface', label: 'surface' }, { value: 'soft', label: 'soft' }, { value: 'faint', label: 'faint' }, { value: 'plain', label: 'plain' }] },
-  { key: 'promptRule', section: 'Style', label: 'Prompt rule', help: 'A heavy rule left of prompts, with replies indented to match.', options: ON_OFF },
-  { key: 'userBold', section: 'Style', label: 'Bold prompts', help: 'Draw your prompts in bold.', options: ON_OFF },
-  { key: 'thinking', section: 'Style', label: 'Thinking', help: 'How reasoning lines are drawn.',
+  { key: 'promptRule', section: 'Messages', label: 'Prompt rule', help: 'A heavy rule left of prompts, with replies indented to match.', options: ON_OFF },
+  { key: 'userBold', section: 'Messages', label: 'Bold prompts', help: 'Draw your prompts in bold.', options: ON_OFF },
+  { key: 'thinking', section: 'Messages', label: 'Thinking', help: 'How reasoning lines are drawn.',
     options: [{ value: 'tone', label: 'tone colour' }, { value: 'muted-italic', label: 'muted italic' }, { value: 'amber-italic', label: 'amber italic' }, { value: 'compact', label: 'one-line preview' }, { value: 'duration', label: 'duration (Thought for Ns)' }, { value: 'details-only', label: 'expanded only', terminalOnly: true }] },
-  { key: 'toolRows', section: 'Style', label: 'Tool rows', help: 'How a folded tool call reads in a stream view.',
+  { key: 'toolRows', section: 'Tools', label: 'Tool rows', help: 'How a folded tool call reads in a stream view.',
     options: [{ value: 'default', label: 'default' }, { value: 'dim', label: 'muted' }, { value: 'shell-bold', label: 'bold name' }, { value: 'dollar-shell', label: '$ Shell' }, { value: 'activity-log', label: 'activity log' }, { value: 'compact-counts', label: 'compact counts', terminalOnly: true }, { value: 'command-previews', label: 'command previews', terminalOnly: true }, { value: 'tree-previews', label: 'tree previews' }] },
-  { key: 'activityMarker', section: 'Style', label: 'Working marker', help: 'How the glyph of a running tool call animates in a stream view.',
+  { key: 'activityMarker', section: 'Tools', label: 'Working marker', help: 'How the glyph of a running tool call animates in a stream view.',
     options: [{ value: 'static', label: 'static' }, { value: 'flash', label: 'flash' }, { value: 'pulse', label: 'pulse' }, { value: 'spinner', label: 'spinner' }, { value: 'fill', label: 'fill' }, { value: 'dots', label: 'dots' }] },
-  { key: 'turnRuleGlyph', section: 'Style', label: 'Turn rule glyph', help: 'The line drawn between turns and around a compaction notice.',
+  { key: 'turnRuleGlyph', section: 'Cards', label: 'Turn rule glyph', help: 'The line drawn between turns and around a compaction notice.',
     options: [{ value: '─', label: '─' }, { value: '━', label: '━' }, { value: '═', label: '═' }, { value: '-', label: '-' }, { value: '·', label: '·' }] },
-  { key: 'diffMarkers', section: 'Style', label: 'Diff markers', help: 'The added and removed column of a diff drawn in the transcript.',
+  { key: 'diffMarkers', section: 'Tools', label: 'Diff markers', help: 'The added and removed column of a diff drawn in the transcript.',
     options: [{ value: 'plain', label: '+ -' }, { value: 'bars', label: '▌' }, { value: 'arrows', label: '▸ ◂' }, { value: 'dots', label: '● ○' }] },
-  { key: 'toolHints', section: 'Style', label: 'Tool row hints', help: 'The "e details" and "(click to expand)" hints on folded tool rows.', options: ON_OFF },
-  { key: 'timeFormat', section: 'Style', label: 'Time format', help: 'Prompt and reply times as 24-hour or 12-hour.',
+  { key: 'toolHints', section: 'Tools', label: 'Tool row hints', help: 'The "e details" and "(click to expand)" hints on folded tool rows.', options: ON_OFF },
+  { key: 'timeFormat', section: 'Messages', label: 'Time format', help: 'Prompt and reply times as 24-hour or 12-hour.',
     options: [{ value: 'auto', label: 'automatic' }, { value: '24h', label: '24-hour' }, { value: '12h', label: '12-hour' }] },
-  { key: 'toolColors', section: 'Style', label: 'Tool colours', help: 'A colour per tool, one accent for all, or plain text.',
+  { key: 'toolColors', section: 'Tools', label: 'Tool colours', help: 'A colour per tool, one accent for all, or plain text.',
     options: [{ value: 'themed', label: 'per tool' }, { value: 'accent', label: 'one accent' }, { value: 'mono', label: 'plain' }] },
-  { key: 'toolLabels', section: 'Style', label: 'Tool names', help: 'How a folded tool row spells the tool\'s name.',
+  { key: 'toolLabels', section: 'Tools', label: 'Tool names', help: 'How a folded tool row spells the tool\'s name.',
     options: [{ value: 'default', label: 'as reported' }, { value: 'title', label: 'Title case' }, { value: 'upper', label: 'UPPER' }, { value: 'lower', label: 'lower' }] },
-  { key: 'cardBorder', section: 'Style', label: 'Card border', help: 'The border of a card in the card views (the cursor card stays heavy).',
+  { key: 'cardBorder', section: 'Cards', label: 'Card border', help: 'The border of a card in the card views (the cursor card stays heavy).',
     options: [{ value: 'single', label: 'single' }, { value: 'rounded', label: 'rounded' }, { value: 'double', label: 'double' }, { value: 'heavy', label: 'heavy' }] },
-  { key: 'promptRuleStyle', section: 'Style', label: 'Prompt rule style', help: 'The bar left of your prompts when the prompt rule is on.',
+  { key: 'promptRuleStyle', section: 'Messages', label: 'Prompt rule style', help: 'The bar left of your prompts when the prompt rule is on.',
     options: [{ value: 'heavy', label: '┃ heavy' }, { value: 'single', label: '│ single' }, { value: 'double', label: '║ double' }] },
-  { key: 'taskMarkers', section: 'Style', label: 'Task checkboxes', help: 'How a markdown task list draws done and open items.',
+  { key: 'taskMarkers', section: 'Cards', label: 'Task checkboxes', help: 'How a markdown task list draws done and open items.',
     options: [{ value: 'box', label: '☑ ☐' }, { value: 'brackets', label: '[x] [ ]' }, { value: 'circles', label: '● ○' }] },
-  { key: 'tableBorder', section: 'Style', label: 'Table border', help: 'The lines drawn around markdown tables.',
+  { key: 'tableBorder', section: 'Cards', label: 'Table border', help: 'The lines drawn around markdown tables.',
     options: [{ value: 'single', label: 'single' }, { value: 'rounded', label: 'rounded' }, { value: 'double', label: 'double' }, { value: 'heavy', label: 'heavy' }] },
-  { key: 'hangIndent', section: 'Style', label: 'Hanging indent', help: 'Wrapped lines keep the indent of their first line.', options: ON_OFF },
-  { key: 'cardGap', section: 'Style', label: 'Card gap', help: 'Blank rows between cards in a stream view.',
+  { key: 'hangIndent', section: 'Messages', label: 'Hanging indent', help: 'Wrapped lines keep the indent of their first line.', options: ON_OFF },
+  { key: 'cardGap', section: 'Messages', label: 'Card gap', help: 'Blank rows between cards in a stream view.',
     options: [{ value: 'auto', label: 'by density' }, { value: 'none', label: 'none' }, { value: 'tight', label: 'one row' }, { value: 'loose', label: 'two rows' }] },
-  { key: 'markerAccent', section: 'Style', label: 'Marker accent', help: 'Tint every marker the state does not already colour.',
+  { key: 'markerAccent', section: 'Messages', label: 'Marker accent', help: 'Tint every marker the state does not already colour.',
     options: [{ value: 'default', label: 'default' }, { value: 'amber', label: 'amber' }, { value: 'green', label: 'green' }, { value: 'violet', label: 'violet' }, { value: 'cyan', label: 'cyan' }, { value: 'red', label: 'red' }] },
-  { key: 'proseColumns', section: 'Style', label: 'Prose columns', help: 'Cap stream prose at this many columns.',
+  { key: 'proseColumns', section: 'Layout', label: 'Prose columns', help: 'Cap stream prose at this many columns.',
     options: [{ value: 'auto', label: 'auto' }, { value: '80', label: '80' }, { value: '100', label: '100' }, { value: '120', label: '120' }] },
-  { key: 'cursorMarker', section: 'Style', label: 'Row cursor glyph', help: 'The glyph before the row under the cursor in a stream view.',
+  { key: 'cursorMarker', section: 'Cards', label: 'Row cursor glyph', help: 'The glyph before the row under the cursor in a stream view.',
     options: [{ value: '❯', label: '❯' }, { value: '>', label: '>' }, { value: '▶', label: '▶' }, { value: '›', label: '›' }] },
-  { key: 'cardCursorMarker', section: 'Style', label: 'Card cursor glyph', help: 'The glyph in the title of the card under the cursor in card views.',
+  { key: 'cardCursorMarker', section: 'Cards', label: 'Card cursor glyph', help: 'The glyph in the title of the card under the cursor in card views.',
     options: [{ value: '>', label: '>' }, { value: '❯', label: '❯' }, { value: '▶', label: '▶' }, { value: '›', label: '›' }] },
-  { key: 'cardSelectedMarker', section: 'Style', label: 'Selected card glyph', help: 'The glyph in the title of a selected card that has no cursor.',
+  { key: 'cardSelectedMarker', section: 'Cards', label: 'Selected card glyph', help: 'The glyph in the title of a selected card that has no cursor.',
     options: [{ value: ':', label: ':' }, { value: '+', label: '+' }, { value: '•', label: '•' }, { value: '*', label: '*' }] },
-  { key: 'thinkingFold', section: 'Style', label: 'Thinking fold glyphs', help: 'Open and folded glyphs of a one-line thinking preview.',
+  { key: 'thinkingFold', section: 'Messages', label: 'Thinking fold glyphs', help: 'Open and folded glyphs of a one-line thinking preview.',
     options: [{ value: 'chevron', label: '▾ ○' }, { value: 'triangle', label: '▾ ▸' }, { value: 'sign', label: '- +' }, { value: 'circle', label: '● ○' }] },
-  { key: 'truncationMarker', section: 'Style', label: 'Truncation mark', help: 'What ends a card title that is cut to fit.',
+  { key: 'truncationMarker', section: 'Cards', label: 'Truncation mark', help: 'What ends a card title that is cut to fit.',
     options: [{ value: '…', label: '…' }, { value: '...', label: '...' }, { value: '⋯', label: '⋯' }, { value: '~', label: '~' }] },
-  { key: 'spinnerFrames', section: 'Style', label: 'Spinner frames', help: 'The frames of the composer\'s waiting spinner and the idle ticker.',
+  { key: 'spinnerFrames', section: 'Tools', label: 'Spinner frames', help: 'The frames of the composer\'s waiting spinner and the idle ticker.',
     options: [{ value: 'auto', label: 'per session' }, { value: 'braille', label: 'braille' }, { value: 'sweep', label: 'sweep' }, { value: 'circle', label: 'half circle' }, { value: 'arc', label: 'arc' }, { value: 'quadrant', label: 'blocks' }, { value: 'ascii', label: 'ascii | / - \\' }, { value: 'dots', label: 'dots' }] },
-  { key: 'treeConnector', section: 'Style', label: 'Tree connector', help: 'The branch glyphs under grouped tool rows and their output.',
+  { key: 'treeConnector', section: 'Tools', label: 'Tree connector', help: 'The branch glyphs under grouped tool rows and their output.',
     options: [{ value: 'box', label: '├ └' }, { value: 'rounded', label: '├ ╰' }, { value: 'ascii', label: '| `' }, { value: 'arrow', label: '↳' }] },
-  { key: 'statusOkMarker', section: 'Style', label: 'Success glyph', help: 'The glyph of a finished tool row in a stream view.',
+  { key: 'statusOkMarker', section: 'Tools', label: 'Success glyph', help: 'The glyph of a finished tool row in a stream view.',
     options: [{ value: '●', label: '●' }, { value: '✓', label: '✓' }, { value: '•', label: '•' }, { value: '+', label: '+' }] },
-  { key: 'statusFailedMarker', section: 'Style', label: 'Failure glyph', help: 'The glyph of a failed tool row in a stream view.',
+  { key: 'statusFailedMarker', section: 'Tools', label: 'Failure glyph', help: 'The glyph of a failed tool row in a stream view.',
     options: [{ value: '×', label: '×' }, { value: '✗', label: '✗' }, { value: '!', label: '!' }, { value: 'x', label: 'x' }] },
-  { key: 'statusWarnMarker', section: 'Style', label: 'Warning glyph', help: 'The glyph of a tool row that carries a warning in a stream view.',
+  { key: 'statusWarnMarker', section: 'Tools', label: 'Warning glyph', help: 'The glyph of a tool row that carries a warning in a stream view.',
     options: [{ value: '▲', label: '▲' }, { value: '△', label: '△' }, { value: '!', label: '!' }, { value: '~', label: '~' }] },
-  { key: 'agentToolMarker', section: 'Style', label: 'Agents tool glyph', help: 'The title glyph of a finished tool card in the agents view.',
+  { key: 'agentToolMarker', section: 'Agents', label: 'Agents tool glyph', help: 'The title glyph of a finished tool card in the agents view.',
     options: [{ value: '⚙', label: '⚙' }, { value: '●', label: '●' }, { value: '•', label: '•' }, { value: '▸', label: '▸' }, { value: '◆', label: '◆' }] },
-  { key: 'agentRunningMarker', section: 'Style', label: 'Agents running glyph', help: 'The title glyph of a running tool card in the agents view.',
+  { key: 'agentRunningMarker', section: 'Agents', label: 'Agents running glyph', help: 'The title glyph of a running tool card in the agents view.',
     options: [{ value: '○', label: '○' }, { value: '◐', label: '◐' }, { value: '…', label: '…' }, { value: '▸', label: '▸' }] },
-  { key: 'agentFailedMarker', section: 'Style', label: 'Agents failed glyph', help: 'The title glyph of a failed tool card in the agents view.',
+  { key: 'agentFailedMarker', section: 'Agents', label: 'Agents failed glyph', help: 'The title glyph of a failed tool card in the agents view.',
     options: [{ value: '×', label: '×' }, { value: 'X', label: 'X' }, { value: '!', label: '!' }, { value: '▲', label: '▲' }] },
-  { key: 'agentUserMarker', section: 'Style', label: 'Agents prompt glyph', help: 'The title glyph of your prompts in card views (agents, conversation).',
+  { key: 'agentUserMarker', section: 'Agents', label: 'Agents prompt glyph', help: 'The title glyph of your prompts in card views (agents, conversation).',
     options: [{ value: '▸', label: '▸' }, { value: '❯', label: '❯' }, { value: '›', label: '›' }, { value: '>', label: '>' }, { value: '$', label: '$' }] },
-  { key: 'agentReplyMarker', section: 'Style', label: 'Agents reply glyph', help: 'The title glyph of a reply in card views (agents, conversation).',
+  { key: 'agentReplyMarker', section: 'Agents', label: 'Agents reply glyph', help: 'The title glyph of a reply in card views (agents, conversation).',
     options: [{ value: '●', label: '●' }, { value: '•', label: '•' }, { value: '◦', label: '◦' }, { value: '·', label: '·' }, { value: '▸', label: '▸' }] },
-  { key: 'promptTimestamps', section: 'Style', label: 'Prompt times', help: 'HH:MM at the end of each prompt.', options: ON_OFF },
-  { key: 'replyTimestamps', section: 'Style', label: 'Reply times', help: 'HH:MM at the end of each reply\'s first line.', options: ON_OFF },
-  { key: 'diffPreview', section: 'Style', label: 'Diff previews', help: 'A few changed lines under a folded edit, or its heading alone.', options: ON_OFF },
-  { key: 'textWidth', section: 'Style', label: 'Prose width', help: 'Keep prose to a readable measure, or use the full width.',
+  { key: 'promptTimestamps', section: 'Messages', label: 'Prompt times', help: 'HH:MM at the end of each prompt.', options: ON_OFF },
+  { key: 'replyTimestamps', section: 'Messages', label: 'Reply times', help: 'HH:MM at the end of each reply\'s first line.', options: ON_OFF },
+  { key: 'diffPreview', section: 'Tools', label: 'Diff previews', help: 'A few changed lines under a folded edit, or its heading alone.', options: ON_OFF },
+  { key: 'textWidth', section: 'Layout', label: 'Prose width', help: 'Keep prose to a readable measure, or use the full width.',
     options: [{ value: 'measure', label: 'measure' }, { value: 'full', label: 'full' }] },
   // Composer
   { key: 'composer', section: 'Composer', label: 'Composer', help: 'Docked under the windows, or inline at the end of the transcript.',
@@ -556,39 +601,39 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'full', label: 'full' }, { value: 'reader', label: 'reader column' }] },
   { key: 'composerFill', section: 'Composer', label: 'Dock fill', help: 'Behind the docked composer: the window\'s surface, a step down from it, the app background, a step above the window, a wash of the accent, or darker than the background.',
     options: VIEW_SURFACE_FILLS },
-  { key: 'stripBadge', section: 'Composer', label: 'Strip badge', help: 'The provider chip at the start of the bottom strip.',
+  { key: 'stripBadge', section: 'Strip', label: 'Strip badge', help: 'The provider chip at the start of the bottom strip.',
     options: [{ value: 'filled', label: 'filled' }, { value: 'brackets', label: '[brackets]' }, { value: 'dot', label: '● dot' }, { value: 'text', label: 'text' }, { value: 'off', label: 'off' }] },
-  { key: 'stripSeparator', section: 'Composer', label: 'Strip separator', help: 'What divides the bottom strip\'s entries.',
+  { key: 'stripSeparator', section: 'Strip', label: 'Strip separator', help: 'What divides the bottom strip\'s entries.',
     options: [{ value: '·', label: '·' }, { value: '•', label: '•' }, { value: '│', label: '│' }, { value: '|', label: '|' }, { value: '/', label: '/' }, { value: '›', label: '›' }, { value: '❯', label: '❯' }, { value: 'space', label: 'space' }] },
-  { key: 'stripColor', section: 'Composer', label: 'Strip colour', help: 'Each entry\'s own colour, or all muted, in the accent, or bright. Mode warnings and urgent meters keep their colour.',
+  { key: 'stripColor', section: 'Strip', label: 'Strip colour', help: 'Each entry\'s own colour, or all muted, in the accent, or bright. Mode warnings and urgent meters keep their colour.',
     options: [{ value: 'default', label: 'colour' }, { value: 'muted', label: 'muted' }, { value: 'accent', label: 'accent' }, { value: 'bright', label: 'bright' }] },
-  { key: 'stripLabels', section: 'Composer', label: 'Strip labels', help: 'model:opus, m:opus, or the value alone.',
+  { key: 'stripLabels', section: 'Strip', label: 'Strip labels', help: 'model:opus, m:opus, or the value alone.',
     options: [{ value: 'full', label: 'full' }, { value: 'short', label: 'short' }, { value: 'none', label: 'values only' }] },
-  { key: 'stripContextStyle', section: 'Composer', label: 'Strip context as', help: 'The usual reading, a percentage, or a five-step bar.',
+  { key: 'stripContextStyle', section: 'Strip', label: 'Strip context as', help: 'The usual reading, a percentage, or a five-step bar.',
     options: [{ value: 'default', label: 'usual' }, { value: 'percent', label: 'percentage' }, { value: 'bar', label: '▰▰▱▱▱ bar' }] },
-  { key: 'stripOrder', section: 'Composer', label: 'Strip order', help: 'Lead with the model settings, or with the folder and branch. A permission-mode warning is always first.',
+  { key: 'stripOrder', section: 'Strip', label: 'Strip order', help: 'Lead with the model settings, or with the folder and branch. A permission-mode warning is always first.',
     options: [{ value: 'settings', label: 'settings first' }, { value: 'location', label: 'folder first' }] },
-  { key: 'stripFolderStyle', section: 'Composer', label: 'Strip folder as', help: 'The folder\'s name, or with its parent.',
+  { key: 'stripFolderStyle', section: 'Strip', label: 'Strip folder as', help: 'The folder\'s name, or with its parent.',
     options: [{ value: 'name', label: 'name' }, { value: 'parent', label: 'parent/name' }] },
-  { key: 'stripModel', section: 'Composer', label: 'Strip model', help: 'The model on the bottom strip. ⌥M still opens settings.', options: ON_OFF },
-  { key: 'stripEffort', section: 'Composer', label: 'Strip effort', help: 'The reasoning effort on the bottom strip.', options: ON_OFF },
-  { key: 'stripContext', section: 'Composer', label: 'Strip context', help: 'Context usage. Off, it and the plan limit still appear once they need attention.', options: ON_OFF },
-  { key: 'stripCost', section: 'Composer', label: 'Strip cost', help: 'The session\'s estimated cost at list price.', options: ON_OFF },
-  { key: 'stripFolder', section: 'Composer', label: 'Strip folder', help: 'The project folder.', options: ON_OFF },
-  { key: 'stripGit', section: 'Composer', label: 'Strip git', help: 'The branch with its changed, untracked and stash counts, the branch alone, or neither.',
+  { key: 'stripModel', section: 'Strip', label: 'Strip model', help: 'The model on the bottom strip. ⌥M still opens settings.', options: ON_OFF },
+  { key: 'stripEffort', section: 'Strip', label: 'Strip effort', help: 'The reasoning effort on the bottom strip.', options: ON_OFF },
+  { key: 'stripContext', section: 'Strip', label: 'Strip context', help: 'Context usage. Off, it and the plan limit still appear once they need attention.', options: ON_OFF },
+  { key: 'stripCost', section: 'Strip', label: 'Strip cost', help: 'The session\'s estimated cost at list price.', options: ON_OFF },
+  { key: 'stripFolder', section: 'Strip', label: 'Strip folder', help: 'The project folder.', options: ON_OFF },
+  { key: 'stripGit', section: 'Strip', label: 'Strip git', help: 'The branch with its changed, untracked and stash counts, the branch alone, or neither.',
     options: [{ value: 'full', label: 'branch + counts' }, { value: 'branch', label: 'branch' }, { value: 'off', label: 'off' }] },
-  { key: 'stripLimits', section: 'Composer', label: 'Strip limits', help: 'Claude plan windows: the one closest to full, all of them, or none. One at 75% or more always shows.',
+  { key: 'stripLimits', section: 'Strip', label: 'Strip limits', help: 'Claude plan windows: the one closest to full, all of them, or none. One at 75% or more always shows.',
     options: [{ value: 'tightest', label: 'closest' }, { value: 'all', label: 'all' }, { value: 'off', label: 'off' }] },
-  { key: 'stripPr', section: 'Composer', label: 'Strip pull request', help: 'The linked pull request\'s number and where it stands.', options: ON_OFF },
-  { key: 'stripTokens', section: 'Composer', label: 'Strip last tokens', help: 'The newest reply\'s input and output tokens, where the provider reports them.', options: ON_OFF },
-  { key: 'stripCache', section: 'Composer', label: 'Strip cache hits', help: 'How much of the session\'s input came from the prompt cache, where reported.', options: ON_OFF },
-  { key: 'stripLines', section: 'Composer', label: 'Strip lines changed', help: 'Lines added and removed, estimated from Edit and Write calls.', options: ON_OFF },
-  { key: 'stripDuration', section: 'Composer', label: 'Strip active time', help: 'Time spent in turns, not counting the idle time between them.', options: ON_OFF },
-  { key: 'stripPlugins', section: 'Composer', label: 'Strip plugin items', help: 'Readings enabled plugins add to the strip.', options: ON_OFF },
-  { key: 'stripRows', section: 'Composer', label: 'Strip rows', help: 'One row, or a second one for limits, the pull request and session readings.',
+  { key: 'stripPr', section: 'Strip', label: 'Strip pull request', help: 'The linked pull request\'s number and where it stands.', options: ON_OFF },
+  { key: 'stripTokens', section: 'Strip', label: 'Strip last tokens', help: 'The newest reply\'s input and output tokens, where the provider reports them.', options: ON_OFF },
+  { key: 'stripCache', section: 'Strip', label: 'Strip cache hits', help: 'How much of the session\'s input came from the prompt cache, where reported.', options: ON_OFF },
+  { key: 'stripLines', section: 'Strip', label: 'Strip lines changed', help: 'Lines added and removed, estimated from Edit and Write calls.', options: ON_OFF },
+  { key: 'stripDuration', section: 'Strip', label: 'Strip active time', help: 'Time spent in turns, not counting the idle time between them.', options: ON_OFF },
+  { key: 'stripPlugins', section: 'Strip', label: 'Strip plugin items', help: 'Readings enabled plugins add to the strip.', options: ON_OFF },
+  { key: 'stripRows', section: 'Strip', label: 'Strip rows', help: 'One row, or a second one for limits, the pull request and session readings.',
     options: [{ value: 'one', label: 'one' }, { value: 'two', label: 'two' }] },
-  { key: 'stripHints', section: 'Composer', label: 'Strip key hints', help: 'The idle key hints on the right. Hints for a running turn and the reader\'s status bar stay.', options: ON_OFF },
-  { key: 'stripLayout', section: 'Composer', label: 'Strip layout', help: 'Put stats on the left and hints on the right, or hints on the left and stats on the right.',
+  { key: 'stripHints', section: 'Strip', label: 'Strip key hints', help: 'The idle key hints on the right. Hints for a running turn and the reader\'s status bar stay.', options: ON_OFF },
+  { key: 'stripLayout', section: 'Strip', label: 'Strip layout', help: 'Put stats on the left and hints on the right, or hints on the left and stats on the right.',
     options: [{ value: 'stats-left', label: 'stats left · hints right' }, { value: 'hints-left', label: 'hints left · stats right' }] },
   // Tabs
   { key: 'tabs', section: 'Tabs', label: 'Session tabs', help: 'Pin the session tab strip on or off.',
@@ -624,15 +669,15 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'workspaceTabStyle', section: 'Tabs', label: 'Workspace switcher style', help: 'Use brackets, angled joins, rounded tabs, or follow the session strip’s Powerline or Bubbles style.',
     options: [{ value: null, label: 'follow tabs' }, { value: 'standard', label: 'brackets' }, ...SEGMENT_TAB_STYLES] },
   // Panels
-  { key: 'sessionRail', section: 'Panels', label: 'Session rail', help: 'Pin the sessions rail shown or hidden while this view is on.',
+  { key: 'sessionRail', section: 'Rail', label: 'Session rail', help: 'Pin the sessions rail shown or hidden while this view is on.',
     options: [INHERIT, { value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
-  { key: 'sidebarView', section: 'Panels', label: 'Rail opens on', help: 'Switch the rail to Sessions or Coordinator when entering the view.',
+  { key: 'sidebarView', section: 'Rail', label: 'Rail opens on', help: 'Switch the rail to Sessions or Coordinator when entering the view.',
     options: [KEEP, { value: 'sessions', label: 'sessions' }, { value: 'coordinator', label: 'coordinator' }] },
-  { key: 'railStyle', section: 'Panels', label: 'Rail style', help: 'The sessions list as it is, or as an editor\'s explorer: Open Sessions on top, projects as folders, sessions as files, one row each, badged by provider when the list mixes them. The explorer is always grouped by project.',
+  { key: 'railStyle', section: 'Rail', label: 'Rail style', help: 'The sessions list as it is, or as an editor\'s explorer: Open Sessions on top, projects as folders, sessions as files, one row each, badged by provider when the list mixes them. The explorer is always grouped by project.',
     options: [{ value: 'standard', label: 'sessions' }, { value: 'explorer', label: 'explorer' }] },
-  { key: 'railSections', section: 'Panels', label: 'Rail sections', help: 'Split the rail into sections picked from an activity bar, as an editor does: Sessions, Search, Open, Needs you and running, Spaces and Coordinator, each with its count.',
+  { key: 'railSections', section: 'Rail', label: 'Rail sections', help: 'Split the rail into sections picked from an activity bar, as an editor does: Sessions, Search, Open, Needs you and running, Spaces and Coordinator, each with its count.',
     options: [{ value: 'off', label: 'off' }, { value: 'bottom', label: 'bar at bottom' }, { value: 'top', label: 'bar at top' }] },
-  { key: 'railFill', section: 'Panels', label: 'Rail fill', help: 'Behind the session rail: the window\'s surface, a step down from it, the app background, a step above the window, a wash of the accent, or darker than the background.',
+  { key: 'railFill', section: 'Rail', label: 'Rail fill', help: 'Behind the session rail: the window\'s surface, a step down from it, the app background, a step above the window, a wash of the accent, or darker than the background.',
     options: VIEW_SURFACE_FILLS },
   { key: 'transcriptFill', section: 'Panels', label: 'Transcript fill', help: 'Behind transcript windows: the window\'s surface, a step down from it, the app background, a step above the window, a wash of the accent, or darker than the background.',
     options: VIEW_SURFACE_FILLS },
@@ -661,6 +706,42 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'railIconSet', section: 'Icons', label: 'Rail icons', help: 'Choose icons for the session rail’s search and new-session controls.', options: AREA_ICONS },
   { key: 'transcriptIconSet', section: 'Icons', label: 'Transcript icons', help: 'Choose icons for automatic transcript markers.', options: AREA_ICONS },
   { key: 'scrollbarIconSet', section: 'Icons', label: 'Scrollbar icons', help: 'Choose icons for prompt, result and error markers when the scrollbar is set to with markers.', options: AREA_ICONS },
+  { key: 'wheelScroll', section: 'Layout', label: 'Wheel scrolling', help: 'How far a wheel tick moves a transcript.',
+    options: [{ value: 'accelerated', label: 'accelerated' }, { value: 'steady', label: 'steady' }, { value: 'fast', label: 'fast' }, { value: 'gentle', label: 'gentle' }] },
+  { key: 'followOutput', section: 'Layout', label: 'New output', help: 'A transcript follows the newest output, or stays where it is until you scroll down.',
+    options: [{ value: 'follow', label: 'follow' }, { value: 'manual', label: 'stay put' }] },
+  { key: 'subagentGlyphs', section: 'Agents', label: 'Subagent strip glyphs', help: 'The marks on the strip naming a turn\'s sub-agents.',
+    options: [{ value: 'default', label: '● ✓ × ·' }, { value: 'plain', label: '* + x .' }, { value: 'letters', label: 'R D F ?' }] },
+  { key: 'stickyPromptLabel', section: 'Layout', label: 'Sticky prompt label', help: 'The label before the pinned prompt at the top of a transcript.',
+    options: [{ value: 'prompt', label: '▌ PROMPT' }, { value: 'bar', label: '▌' }, { value: 'none', label: 'none' }] },
+  { key: 'composerPrompt', section: 'Composer', label: 'Prompt glyph', help: 'The glyph before the composer\'s text.',
+    options: [{ value: 'auto', label: 'auto ❯ ›' }, { value: '❯', label: '❯' }, { value: '>', label: '>' }, { value: '›', label: '›' }, { value: '$', label: '$' }] },
+  { key: 'permissionGlyphs', section: 'Composer', label: 'Permission mark', help: 'The mark before the permission mode in the composer\'s border.',
+    options: [{ value: 'default', label: '▶▶' }, { value: 'arrows', label: '»' }, { value: 'none', label: 'words only' }] },
+  { key: 'railSnoozeMarker', section: 'Rail', label: 'Rail snooze mark', help: 'The mark on a snoozed session in the rail.',
+    options: [{ value: 'z', label: 'z' }, { value: '☾', label: '☾' }, { value: '◷', label: '◷' }] },
+  { key: 'composerStatusMarker', section: 'Composer', label: 'Status glyph', help: 'The glyph leading the composer\'s turn status. Auto follows the status style.',
+    options: [{ value: 'auto', label: 'auto' }, { value: '▌', label: '▌' }, { value: '●', label: '●' }, { value: '◆', label: '◆' }, { value: '›', label: '›' }] },
+  { key: 'queueMarker', section: 'Composer', label: 'Queue markers', help: 'How the queued-message list numbers its entries.',
+    options: [{ value: 'numbers', label: '1. 2.' }, { value: 'bullets', label: '• •' }, { value: 'arrows', label: '› ›' }] },
+  { key: 'taskFold', section: 'Panels', label: 'Task list fold mark', help: 'Folded and open marks on the task list.',
+    options: [{ value: 'triangles', label: '▸ ▾' }, { value: 'chevrons', label: '› v' }, { value: 'signs', label: '+ -' }] },
+  { key: 'railTitle', section: 'Rail', label: 'Rail title', help: 'The word that heads the session rail.',
+    options: [{ value: 'sessions', label: 'SESSIONS' }, { value: 'chats', label: 'CHATS' }, { value: 'threads', label: 'THREADS' }, { value: 'work', label: 'WORK' }] },
+  { key: 'railSortLabels', section: 'Rail', label: 'Rail sort label', help: 'How the rail names its sort in the bottom border.',
+    options: [{ value: 'words', label: 'by project / recent' }, { value: 'short', label: 'proj / time' }, { value: 'icon', label: 'icon only' }] },
+  { key: 'dateLabels', section: 'Rail', label: 'Date group names', help: 'How the rail names Today, Yesterday and the other date groups.',
+    options: [{ value: 'words', label: 'Today' }, { value: 'upper', label: 'TODAY' }, { value: 'short', label: 'Tdy Yda Wk' }] },
+  { key: 'railSelectedMarker', section: 'Rail', label: 'Rail selection bar', help: 'The bar before the selected row in the session rail.',
+    options: [{ value: '▎', label: '▎' }, { value: '▌', label: '▌' }, { value: '▶', label: '▶' }, { value: '│', label: '│' }] },
+  { key: 'railActivityGlyphs', section: 'Rail', label: 'Rail activity glyphs', help: 'Needs-input, running, waiting and recent marks in the session rail.',
+    options: [{ value: 'default', label: '⚠ ● ◌ ·' }, { value: 'plain', label: '! ● ~ ·' }, { value: 'bright', label: '▲ ◉ ◐ ·' }] },
+  { key: 'railPinGlyphs', section: 'Rail', label: 'Rail pin glyphs', help: 'Pinned and unpinned marks in the session rail.',
+    options: [{ value: 'stars', label: '★ ☆' }, { value: 'dots', label: '● ○' }, { value: 'diamonds', label: '◆ ◇' }] },
+  { key: 'railSettledMarker', section: 'Rail', label: 'Rail settled mark', help: 'The mark on a settled session in the rail.',
+    options: [{ value: '✓', label: '✓' }, { value: '✔', label: '✔' }, { value: '●', label: '●' }, { value: 'x', label: 'x' }] },
+  { key: 'railFoldMarkers', section: 'Rail', label: 'Rail fold marks', help: 'Folded and open marks on rail groups.',
+    options: [{ value: 'triangles', label: '▸ ▾' }, { value: 'chevrons', label: '› v' }, { value: 'signs', label: '+ -' }] },
   { key: 'composerIconSet', section: 'Icons', label: 'Composer icons', help: 'Choose icons for the prompt and composer status labels.', options: AREA_ICONS },
   { key: 'windowIconSet', section: 'Icons', label: 'Window icons', help: 'Choose icons for shared window controls such as layout, expand and close.', options: AREA_ICONS },
   { key: 'popupIconSet', section: 'Icons', label: 'Popup icons', help: 'Choose icons for popup controls and menu selection.', options: AREA_ICONS },

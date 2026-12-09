@@ -41,7 +41,7 @@ import { TranscriptScrollbar } from './ScrollMarkers'
 import { useStableEvent } from '../useStableEvent'
 import { type CardLandmark, type AgentToolGroupCard, type DensityState } from './types'
 import { EMPTY_EXPANDED_KEYS } from './timing'
-import { DOUBLE_CLICK_MS, READER_SCROLL_POLL_MS, SPLIT_PANE_CARD_WINDOW, READER_FIXUP_RETRY_MS, FLOATING_PANE_INDEX, MESSAGE_SCROLL_ACCEL } from './layoutConstants'
+import { DOUBLE_CLICK_MS, READER_SCROLL_POLL_MS, SPLIT_PANE_CARD_WINDOW, READER_FIXUP_RETRY_MS, FLOATING_PANE_INDEX, messageScrollAccel } from './layoutConstants'
 import { clamp } from './util'
 import { liveHookStatus } from './derived/composerStatus'
 import { ComposerWaitingStatus, Spinner, TuiErrorBoundary } from './chrome'
@@ -198,14 +198,15 @@ export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderabl
   return stickyKey
 }
 
-export function StickyPromptHeader({ card, theme, accent, width }: { card: TuiTranscriptCard; theme: TuiThemePalette; accent: string; width: number }) {
+export function StickyPromptHeader({ card, theme, accent, width, label = 'prompt' }: { card: TuiTranscriptCard; theme: TuiThemePalette; accent: string; width: number; label?: 'prompt' | 'bar' | 'none' }) {
+  const mark = label === 'prompt' ? '▌ PROMPT  ' : label === 'bar' ? '▌ ' : ''
   // A prompt's first line can be a single word ("Do") with the request on the
   // lines below it; the header reads them as one.
   return (
     <box id="sticky-header" position="absolute" top={0} left={1} width={Math.max(width - 4, 12)} height={1}
       flexDirection="row" zIndex={5} backgroundColor={theme.userBg} overflow="hidden">
-      <text fg={accent} attributes={TextAttributes.BOLD} wrapMode="none" width={10} flexShrink={0}>{'▌ PROMPT  '}</text>
-      <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">{fitText(stickyPromptText(card), Math.max(width - 14, 2))}</text>
+      <text fg={accent} attributes={TextAttributes.BOLD} wrapMode="none" width={mark.length} flexShrink={0}>{mark}</text>
+      <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">{fitText(stickyPromptText(card), Math.max(width - 4 - mark.length, 2))}</text>
     </box>
   )
 }
@@ -1235,7 +1236,7 @@ export function SplitTranscriptPaneInner({
       {navigationRows ? <PromptNavigation cards={allPaneCards} currentKey={stickyKey ?? cursorKey} following={followTail} width={innerWidth} reserveRight={frameless ? FULLSCREEN_EXIT_WIDTH : 0} theme={theme} onOutline={openOutline}
         onJump={cardKey => { onActivate(paneIndex); navigationHandle.current?.jumpToKey(cardKey, false) }}
         onLatest={() => { onActivate(paneIndex); const last = allPaneCards.at(-1); if (last) navigationHandle.current?.jumpToKey(last.key, true) }} /> : null}
-      {subagentRows ? <SubagentStrip entries={subagents} width={innerWidth} theme={theme} onOpen={openStripEntry} /> : null}
+      {subagentRows ? <SubagentStrip entries={subagents} width={innerWidth} theme={theme} onOpen={openStripEntry} glyphs={viewSpec.subagentGlyphs} iconSet={viewSpec.transcriptIconSet ?? viewSpec.iconSet} /> : null}
       <box flexGrow={1} paddingX={1} overflow="hidden">
         {status === 'error' ? (
           <text fg={theme.red} wrapMode="none">{fitText(error ?? 'Failed to load transcript', innerWidth)}</text>
@@ -1251,10 +1252,10 @@ export function SplitTranscriptPaneInner({
             backgroundColor={theme.surface}
             // Sticky only while the pane is still following: once the reader
             // scrolls it up, new cards must not yank the view back down.
-            stickyScroll={followTail}
+            stickyScroll={followTail && viewSpec.followOutput === 'follow'}
             stickyStart="bottom"
             scrollY
-            scrollAcceleration={MESSAGE_SCROLL_ACCEL}
+            scrollAcceleration={messageScrollAccel(viewSpec.wheelScroll)}
             viewportCulling
             scrollbarOptions={scrollbarOptions}
             onMouseDown={pressTranscript}
@@ -1279,7 +1280,7 @@ export function SplitTranscriptPaneInner({
         {scrollbarVisible && visible && allPaneCards.length > 0 ? <TranscriptScrollbar scrollRef={scrollRef} heightsRef={windowGaugeRef} cards={allPaneCards} rows={bodyRows} theme={theme} focused={focused} markers={markersOn && allPaneCards.length > 1}
           style={viewSpec.scrollbarStyle} iconSet={viewSpec.scrollbarIconSet ?? viewSpec.iconSet}
           onJump={viewSpec.scrollMarkerJump ? jumpToMarker : undefined} onSeek={seekScrollbar} /> : null}
-        {stickyCard && !viewSpec.promptNavigation ? <StickyPromptHeader card={stickyCard} theme={theme} accent={accent} width={width} /> : null}
+        {stickyCard && !viewSpec.promptNavigation ? <StickyPromptHeader card={stickyCard} theme={theme} accent={accent} width={width} label={viewSpec.stickyPromptLabel} /> : null}
         <TurnOutlinePanel owner={key} width={innerWidth} rows={bodyRows} theme={theme} />
       </box>
       {taskStrip ? <TaskStrip state={taskStrip} open={taskStripOpen} onToggle={() => setTaskStripOpen((value) => !value)} theme={theme} accent={accent} width={innerWidth} /> : null}

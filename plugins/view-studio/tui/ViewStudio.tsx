@@ -139,8 +139,8 @@ export function ViewStudioOverlay(props: Props) {
 
   const inner = width - 2
   const labelWidth = 22
-  // Rows: border 2, name, base, rule, tabs, rule, help 2, changes 2, rule, specimen label, specimen, rule, footer.
-  const chromeRows = 2 + 2 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1
+  // Rows: border 2, name, base, rule, tabs (two, they wrap), rule, help 2, changes 2, rule, specimen label, specimen, rule, footer.
+  const chromeRows = 2 + 2 + 1 + 2 + 1 + 2 + 2 + 1 + 1 + 1 + 1
   // As tall as its content (the longest section, so tabs do not resize it), never taller than given.
   const panelHeight = Math.min(height, chromeRows + MOST_FIELDS + SPECIMEN_MAX_ROWS)
   const listRows = Math.max(Math.min(MOST_FIELDS, panelHeight - chromeRows - SPECIMEN_MIN_ROWS), Math.min(3, fields.length))
@@ -154,7 +154,7 @@ export function ViewStudioOverlay(props: Props) {
 
   const pluginRow = Math.min(rowIndex, plugins.length - 1)
   // The plugin list shares the name, base and tabs, and has its own help and footer.
-  const pluginRows = Math.max(1, panelHeight - 11)
+  const pluginRows = Math.max(1, panelHeight - 12)
   const pluginStart = Math.max(0, pluginRow - pluginRows + 1)
   return (
     <box ref={boxRef} id="view-studio" position="absolute" top={top} right={1} width={width} height={panelHeight}
@@ -193,7 +193,7 @@ export function ViewStudioOverlay(props: Props) {
         )}
       </box>
       <Rule theme={theme} width={inner} />
-      <box id="view-studio-tabs" height={1} paddingX={1} flexDirection="row">
+      <box id="view-studio-tabs" height={2} paddingX={1} flexDirection="row" flexWrap="wrap">
         {VIEW_SPEC_SECTIONS.map((name, index) => (
           <box key={name} id={`view-studio-tab:${name}`} marginRight={index === VIEW_SPEC_SECTIONS.length - 1 ? 0 : 1} onMouseDown={() => switchSection(index)}>
             <text fg={index === activeSection ? theme.cyan : theme.muted} bg={index === activeSection ? theme.surface3 : undefined} wrapMode="none">

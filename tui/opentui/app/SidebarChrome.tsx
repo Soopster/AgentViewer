@@ -6,6 +6,7 @@ import { TextAttributes } from '@opentui/core'
 import type { TuiDensity, TuiThemePalette } from '../../theme'
 import { fitText } from '../textLayout'
 import { mixHexColor } from './transcriptStyle'
+import { railSortText } from './chromeText'
 
 /** Shared navigation chrome for the standard and Engineering session rails. */
 /** `+ New` at the right end of the Sessions / Coordinator row: a full-width block was the loudest thing in the
@@ -35,7 +36,7 @@ export function SidebarSortToggle({ theme, width, sort, onPress, iconSet }: { th
   const [hover, setHover] = useState(false)
   // A narrow rail keeps the glyph alone, leaving the right end to the count.
   const icon = tuiIcon(iconSet, 'sort', '↕')
-  const label = width < 40 ? ` ${icon} ` : ` ${icon} ${sort === 'project' ? 'by project' : 'recent'} `
+  const label = width < 40 ? ` ${icon} ` : (railSortText(sort) ? ` ${icon} ${railSortText(sort)} ` : ` ${icon} `)
   return <box id="sidebar-sort-toggle" position="absolute" bottom={-1} left={1} width={label.length} height={1} backgroundColor={theme.surface}
     onMouseOver={() => setHover(true)} onMouseOut={() => setHover(false)}
     onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); onPress() } }}>
