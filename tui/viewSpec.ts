@@ -29,6 +29,29 @@ export type ViewMarkerColor = 'role' | 'plain' | 'cyan'
 export type ViewPromptBand = 'stream' | 'continuous' | 'surface' | 'soft' | 'faint' | 'plain'
 export type ViewThinking = 'tone' | 'muted-italic' | 'amber-italic' | 'compact' | 'details-only' | 'duration'
 export type ViewToolRows = 'default' | 'dim' | 'shell-bold' | 'dollar-shell' | 'activity-log' | 'compact-counts' | 'command-previews' | 'tree-previews'
+/** How the glyph of a running tool animates: `static` never ticks, so settled cards never re-render. */
+export type ViewActivityMarker = 'static' | 'flash' | 'pulse' | 'spinner' | 'fill' | 'dots'
+/** Title glyphs of the card-style agents view (strings, so they cannot animate). */
+export type ViewAgentToolMarker = '⚙' | '●' | '•' | '▸' | '◆'
+export type ViewAgentRunningMarker = '○' | '◐' | '…' | '▸'
+export type ViewAgentFailedMarker = '×' | 'X' | '!' | '▲'
+export type ViewAgentUserMarker = '▸' | '❯' | '›' | '>' | '$'
+export type ViewAgentReplyMarker = '●' | '•' | '◦' | '·' | '▸'
+/** The branch glyphs under a grouped tool row and its output. */
+export type ViewTreeConnector = 'box' | 'rounded' | 'ascii' | 'arrow'
+/** Status glyphs of a stream tool row: succeeded, failed, warned. */
+export type ViewStatusOkMarker = '●' | '✓' | '•' | '+'
+export type ViewStatusFailedMarker = '×' | '✗' | '!' | 'x'
+export type ViewStatusWarnMarker = '▲' | '△' | '!' | '~'
+/** The glyph that marks the card under the cursor: on stream rows, and on card titles. */
+export type ViewCursorMarker = '❯' | '>' | '▶' | '›'
+export type ViewCardSelectedMarker = ':' | '+' | '•' | '*'
+/** Glyphs of a compact thinking row: expanded and folded. */
+export type ViewThinkingFold = 'chevron' | 'triangle' | 'sign' | 'circle'
+/** What replaces the end of a card title that does not fit. */
+export type ViewTruncationMarker = '…' | '...' | '⋯' | '~'
+/** The frame set of the composer's waiting spinner and the idle ticker; `auto` picks one per session. */
+export type ViewSpinnerFrames = 'auto' | 'braille' | 'sweep' | 'circle' | 'arc' | 'quadrant' | 'ascii' | 'dots'
 export type ViewWorkingAnimation = 'spinner' | 'pulse' | 'steady' | 'status-text' | 'flash'
 export type ViewTextWidth = 'measure' | 'full'
 export type ViewTranscriptWidth = 'readable' | 'centered' | 'full'
@@ -89,6 +112,22 @@ export type ViewSpec = {
   userBold: boolean
   thinking: ViewThinking
   toolRows: ViewToolRows
+  activityMarker: ViewActivityMarker
+  cursorMarker: ViewCursorMarker
+  cardCursorMarker: ViewCursorMarker
+  cardSelectedMarker: ViewCardSelectedMarker
+  thinkingFold: ViewThinkingFold
+  truncationMarker: ViewTruncationMarker
+  spinnerFrames: ViewSpinnerFrames
+  treeConnector: ViewTreeConnector
+  statusOkMarker: ViewStatusOkMarker
+  statusFailedMarker: ViewStatusFailedMarker
+  statusWarnMarker: ViewStatusWarnMarker
+  agentToolMarker: ViewAgentToolMarker
+  agentRunningMarker: ViewAgentRunningMarker
+  agentFailedMarker: ViewAgentFailedMarker
+  agentUserMarker: ViewAgentUserMarker
+  agentReplyMarker: ViewAgentReplyMarker
   promptTimestamps: boolean
   replyTimestamps: boolean
   diffPreview: boolean
@@ -199,7 +238,7 @@ export type ViewSpecKey = keyof ViewSpec
 
 /** What a card needs of a view. Identity is stable per spec (see `viewCardStyle`). */
 export type ViewCardStyle = Pick<ViewSpec, 'iconSet' | 'messageLayout' | 'promptMarker' | 'replyMarker' | 'markerColor' | 'promptBand' | 'promptRule'
-  | 'userBold' | 'thinking' | 'toolRows' | 'promptTimestamps' | 'replyTimestamps' | 'diffPreview' | 'textWidth'> & {
+  | 'userBold' | 'thinking' | 'toolRows' | 'activityMarker' | 'cursorMarker' | 'cardCursorMarker' | 'cardSelectedMarker' | 'thinkingFold' | 'truncationMarker' | 'treeConnector' | 'statusOkMarker' | 'statusFailedMarker' | 'statusWarnMarker' | 'agentToolMarker' | 'agentRunningMarker' | 'agentFailedMarker' | 'agentUserMarker' | 'agentReplyMarker' | 'promptTimestamps' | 'replyTimestamps' | 'diffPreview' | 'textWidth'> & {
   /** Turn rules drawn between messages (false drops `turn` landmarks; `break` gaps stay). */
   turnRules: boolean
   plainTurnSummary?: boolean | 'clock'
@@ -218,7 +257,11 @@ const CARDS: ViewSpec = {
   cardFilter: 'all', toolGrouping: 'none', agentCards: 'none', foldDefault: 'default', dimAutoFolded: false,
   turnBoundaries: 'rules', turnFooter: false, showThinking: true, showSubagents: true, timeMarkers: true,
   iconSet: 'standard', messageLayout: 'markers', promptMarker: '❯', replyMarker: 'tone', markerColor: 'role', promptBand: 'stream', promptRule: true,
-  userBold: true, thinking: 'tone', toolRows: 'default', promptTimestamps: false, replyTimestamps: false, diffPreview: true, textWidth: 'measure',
+  userBold: true, thinking: 'tone', toolRows: 'default', activityMarker: 'static',
+  cursorMarker: '❯', cardCursorMarker: '>', cardSelectedMarker: ':', thinkingFold: 'chevron', truncationMarker: '…', spinnerFrames: 'auto',
+  treeConnector: 'box', statusOkMarker: '●', statusFailedMarker: '×', statusWarnMarker: '▲',
+  agentToolMarker: '⚙', agentRunningMarker: '○', agentFailedMarker: '×', agentUserMarker: '▸', agentReplyMarker: '●',
+  promptTimestamps: false, replyTimestamps: false, diffPreview: true, textWidth: 'measure',
   tabStyle: 'chrome', workspaceSwitcher: true, workspaceTabStyle: null, tabWidth: 'fill', tabClose: 'active', tabNumbers: false, tabIcons: 'status', tabSeparators: true, tabTitle: 'title',
   tabStripFill: 'blend', tabHover: 'tint', tabAccent: 'off', tabActivity: 'spinner', tabOverflow: 'scroll', tabTruncate: 'end',
   sessionRail: null, sidebarView: null, railStyle: 'standard', railSections: 'off', railFill: 'surface', transcriptFill: 'surface', composerFill: 'surface', tabs: null, tabOrientation: null, focusMode: null, borders: null, borderTheme: 'square',
@@ -388,6 +431,38 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'tone', label: 'tone colour' }, { value: 'muted-italic', label: 'muted italic' }, { value: 'amber-italic', label: 'amber italic' }, { value: 'compact', label: 'one-line preview' }, { value: 'duration', label: 'duration (Thought for Ns)' }, { value: 'details-only', label: 'expanded only', terminalOnly: true }] },
   { key: 'toolRows', section: 'Style', label: 'Tool rows', help: 'How a folded tool call reads in a stream view.',
     options: [{ value: 'default', label: 'default' }, { value: 'dim', label: 'muted' }, { value: 'shell-bold', label: 'bold name' }, { value: 'dollar-shell', label: '$ Shell' }, { value: 'activity-log', label: 'activity log' }, { value: 'compact-counts', label: 'compact counts', terminalOnly: true }, { value: 'command-previews', label: 'command previews', terminalOnly: true }, { value: 'tree-previews', label: 'tree previews' }] },
+  { key: 'activityMarker', section: 'Style', label: 'Working marker', help: 'How the glyph of a running tool call animates in a stream view.',
+    options: [{ value: 'static', label: 'static' }, { value: 'flash', label: 'flash' }, { value: 'pulse', label: 'pulse' }, { value: 'spinner', label: 'spinner' }, { value: 'fill', label: 'fill' }, { value: 'dots', label: 'dots' }] },
+  { key: 'cursorMarker', section: 'Style', label: 'Row cursor glyph', help: 'The glyph before the row under the cursor in a stream view.',
+    options: [{ value: '❯', label: '❯' }, { value: '>', label: '>' }, { value: '▶', label: '▶' }, { value: '›', label: '›' }] },
+  { key: 'cardCursorMarker', section: 'Style', label: 'Card cursor glyph', help: 'The glyph in the title of the card under the cursor in card views.',
+    options: [{ value: '>', label: '>' }, { value: '❯', label: '❯' }, { value: '▶', label: '▶' }, { value: '›', label: '›' }] },
+  { key: 'cardSelectedMarker', section: 'Style', label: 'Selected card glyph', help: 'The glyph in the title of a selected card that has no cursor.',
+    options: [{ value: ':', label: ':' }, { value: '+', label: '+' }, { value: '•', label: '•' }, { value: '*', label: '*' }] },
+  { key: 'thinkingFold', section: 'Style', label: 'Thinking fold glyphs', help: 'Open and folded glyphs of a one-line thinking preview.',
+    options: [{ value: 'chevron', label: '▾ ○' }, { value: 'triangle', label: '▾ ▸' }, { value: 'sign', label: '- +' }, { value: 'circle', label: '● ○' }] },
+  { key: 'truncationMarker', section: 'Style', label: 'Truncation mark', help: 'What ends a card title that is cut to fit.',
+    options: [{ value: '…', label: '…' }, { value: '...', label: '...' }, { value: '⋯', label: '⋯' }, { value: '~', label: '~' }] },
+  { key: 'spinnerFrames', section: 'Style', label: 'Spinner frames', help: 'The frames of the composer\'s waiting spinner and the idle ticker.',
+    options: [{ value: 'auto', label: 'per session' }, { value: 'braille', label: 'braille' }, { value: 'sweep', label: 'sweep' }, { value: 'circle', label: 'half circle' }, { value: 'arc', label: 'arc' }, { value: 'quadrant', label: 'blocks' }, { value: 'ascii', label: 'ascii | / - \\' }, { value: 'dots', label: 'dots' }] },
+  { key: 'treeConnector', section: 'Style', label: 'Tree connector', help: 'The branch glyphs under grouped tool rows and their output.',
+    options: [{ value: 'box', label: '├ └' }, { value: 'rounded', label: '├ ╰' }, { value: 'ascii', label: '| `' }, { value: 'arrow', label: '↳' }] },
+  { key: 'statusOkMarker', section: 'Style', label: 'Success glyph', help: 'The glyph of a finished tool row in a stream view.',
+    options: [{ value: '●', label: '●' }, { value: '✓', label: '✓' }, { value: '•', label: '•' }, { value: '+', label: '+' }] },
+  { key: 'statusFailedMarker', section: 'Style', label: 'Failure glyph', help: 'The glyph of a failed tool row in a stream view.',
+    options: [{ value: '×', label: '×' }, { value: '✗', label: '✗' }, { value: '!', label: '!' }, { value: 'x', label: 'x' }] },
+  { key: 'statusWarnMarker', section: 'Style', label: 'Warning glyph', help: 'The glyph of a tool row that carries a warning in a stream view.',
+    options: [{ value: '▲', label: '▲' }, { value: '△', label: '△' }, { value: '!', label: '!' }, { value: '~', label: '~' }] },
+  { key: 'agentToolMarker', section: 'Style', label: 'Agents tool glyph', help: 'The title glyph of a finished tool card in the agents view.',
+    options: [{ value: '⚙', label: '⚙' }, { value: '●', label: '●' }, { value: '•', label: '•' }, { value: '▸', label: '▸' }, { value: '◆', label: '◆' }] },
+  { key: 'agentRunningMarker', section: 'Style', label: 'Agents running glyph', help: 'The title glyph of a running tool card in the agents view.',
+    options: [{ value: '○', label: '○' }, { value: '◐', label: '◐' }, { value: '…', label: '…' }, { value: '▸', label: '▸' }] },
+  { key: 'agentFailedMarker', section: 'Style', label: 'Agents failed glyph', help: 'The title glyph of a failed tool card in the agents view.',
+    options: [{ value: '×', label: '×' }, { value: 'X', label: 'X' }, { value: '!', label: '!' }, { value: '▲', label: '▲' }] },
+  { key: 'agentUserMarker', section: 'Style', label: 'Agents prompt glyph', help: 'The title glyph of your prompts in card views (agents, conversation).',
+    options: [{ value: '▸', label: '▸' }, { value: '❯', label: '❯' }, { value: '›', label: '›' }, { value: '>', label: '>' }, { value: '$', label: '$' }] },
+  { key: 'agentReplyMarker', section: 'Style', label: 'Agents reply glyph', help: 'The title glyph of a reply in card views (agents, conversation).',
+    options: [{ value: '●', label: '●' }, { value: '•', label: '•' }, { value: '◦', label: '◦' }, { value: '·', label: '·' }, { value: '▸', label: '▸' }] },
   { key: 'promptTimestamps', section: 'Style', label: 'Prompt times', help: 'HH:MM at the end of each prompt.', options: ON_OFF },
   { key: 'replyTimestamps', section: 'Style', label: 'Reply times', help: 'HH:MM at the end of each reply\'s first line.', options: ON_OFF },
   { key: 'diffPreview', section: 'Style', label: 'Diff previews', help: 'A few changed lines under a folded edit, or its heading alone.', options: ON_OFF },
@@ -689,6 +764,10 @@ export function viewCardStyle(spec: ViewSpec): ViewCardStyle {
     style = {
       iconSet: spec.transcriptIconSet ?? spec.iconSet, messageLayout: spec.messageLayout, promptMarker: spec.promptMarker, replyMarker: spec.replyMarker, markerColor: spec.markerColor, promptBand: spec.promptBand,
       promptRule: spec.promptRule, userBold: spec.userBold, thinking: spec.thinking, toolRows: spec.toolRows,
+      activityMarker: spec.activityMarker, cursorMarker: spec.cursorMarker, cardCursorMarker: spec.cardCursorMarker, cardSelectedMarker: spec.cardSelectedMarker,
+      thinkingFold: spec.thinkingFold, truncationMarker: spec.truncationMarker, treeConnector: spec.treeConnector,
+      statusOkMarker: spec.statusOkMarker, statusFailedMarker: spec.statusFailedMarker, statusWarnMarker: spec.statusWarnMarker, agentToolMarker: spec.agentToolMarker, agentRunningMarker: spec.agentRunningMarker,
+      agentFailedMarker: spec.agentFailedMarker, agentUserMarker: spec.agentUserMarker, agentReplyMarker: spec.agentReplyMarker,
       promptTimestamps: spec.promptTimestamps, replyTimestamps: spec.replyTimestamps, diffPreview: spec.diffPreview, textWidth: spec.textWidth,
       turnRules: spec.turnBoundaries === 'rules' || spec.turnBoundaries === 'summary-only',
       plainTurnSummary: viewPlainTurnSummary(spec),
@@ -720,6 +799,9 @@ export function nestedViewCardStyle(parent: ViewCardStyle): ViewCardStyle {
       ...viewCardStyle(BUILTIN_VIEW_SPECS.stream), iconSet: parent.iconSet, messageLayout: parent.messageLayout,
       promptBand: continuous ? 'continuous' : 'stream', userBold: !continuous, turnRules: !continuous,
       toolRows: parent.toolRows === 'activity-log' ? parent.toolRows : 'default',
+      activityMarker: parent.activityMarker, cursorMarker: parent.cursorMarker, cardCursorMarker: parent.cardCursorMarker, cardSelectedMarker: parent.cardSelectedMarker,
+      thinkingFold: parent.thinkingFold, truncationMarker: parent.truncationMarker, treeConnector: parent.treeConnector,
+      statusOkMarker: parent.statusOkMarker, statusFailedMarker: parent.statusFailedMarker, statusWarnMarker: parent.statusWarnMarker,
     }
     nestedStyleCache.set(parent, style)
   }

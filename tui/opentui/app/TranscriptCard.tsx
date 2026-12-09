@@ -26,8 +26,10 @@ import { EMPTY_EXPANDED_KEYS, NOOP_SELECT_AGENT_TOOL } from './timing'
 import { clamp } from './util'
 import { type InlineTextSegment, renderInlineTextSegments, renderInlineMarkdownSpans, hasInlineSpans, renderInlineMarkdownClipped } from './inlineText'
 import { useVisibleElapsed } from './chrome'
+import { useWorkingBeat, workingMarkerFrame } from './workingBlink'
+import type { ViewActivityMarker } from '../../viewSpec'
 import { formatCopilotTimestamp } from './format'
-import { streamStatusColor, transcriptColor, streamToolGroupMarker, diffRowColor, formatDiffLineNumber, diffRowIndicator, terminalSelectionColors, turnSummaryMouseProps, streamLandmarkText, streamLineMarker, mixHexColor, continuousUserBackground, streamUserBackground, streamContinuationMarker, transcriptBackground, diffRowBackground, diffGutterBar, diffHoverBackground, SplitDiffSide } from './transcriptStyle'
+import { treeConnectors, coordinatorStatusMarker, statusDisplayMarker, restyleStatusSegments, streamStatusColor, transcriptColor, streamToolGroupMarker, diffRowColor, formatDiffLineNumber, diffRowIndicator, terminalSelectionColors, turnSummaryMouseProps, streamLandmarkText, streamLineMarker, mixHexColor, continuousUserBackground, streamUserBackground, streamContinuationMarker, transcriptBackground, diffRowBackground, diffGutterBar, diffHoverBackground, SplitDiffSide } from './transcriptStyle'
 import { extractDiffText } from './diffCache'
 import { cardDiffText, diffMetaFilePath, filePathFromDiffText, shouldCenterTranscriptCard, canRenderMarkdownWithSyntax, agentToolCardsFor, streamToolSummaryName, agentToolCardIsExpanded, nestedAgentToolDisplay, streamActivitySummarySegments, isStreamActivityToolCard, transcriptToolLineSegments, streamToolSummarySegments, streamToolDetailLine, agentsToolSummaryLine, coordinatorResultSegments, countCodeBlockLines, codeBlockHeight, sliceCodeBlockLines, codeBlockLabel, isCompactSystemCard, codeBlockHiddenLineCount, hidesOkRow, activityLogRows, activityLogToolHeader } from './transcriptRows'
 import { formatDurationMs } from '../../format'
@@ -39,15 +41,37 @@ import { highlightToolOutput, toolOutputContext } from './codeHighlight'
 import { ansiRunSegments } from './ansiSegments'
 import { subscribeToolOutputSyntax, toolOutputSyntaxVersion } from './toolOutputSyntax'
 
-function RunningToolRow({ card, theme, width, active }: {
-  card: TuiTranscriptCard; theme: TuiThemePalette; width: number; active: boolean
+const THINKING_FOLD_GLYPHS: Record<ViewCardStyle['thinkingFold'], { open: string; folded: string }> = {
+  chevron: { open: '▾', folded: '○' },
+  triangle: { open: '▾', folded: '▸' },
+  sign: { open: '-', folded: '+' },
+  circle: { open: '●', folded: '○' },
+}
+
+/** Draws a Coordinator result row's leading ✓/✗ as the view's own success or failure glyph. */
+function restyleCoordinatorResult(segments: InlineTextSegment[], failed: boolean, style: ViewCardStyle): InlineTextSegment[] {
+  const first = segments[0]
+  return first ? [{ ...first, text: `${coordinatorStatusMarker(failed, style)} ` }, ...segments.slice(1)] : segments
+}
+
+/** Swaps the leading open-circle segment of a running tool for the view's animated glyph; any other first segment is left alone. */
+function withWorkingMarker(segments: InlineTextSegment[], mode: ViewActivityMarker, beat: number, theme: TuiThemePalette): InlineTextSegment[] {
+  if (mode === 'static' || segments[0]?.text !== '○ ') return segments
+  const frame = workingMarkerFrame(mode, beat, theme)
+  return [{ text: `${frame.glyph} `, fg: frame.fg }, ...segments.slice(1)]
+}
+
+function RunningToolRow({ card, theme, width, active, marker }: {
+  card: TuiTranscriptCard; theme: TuiThemePalette; width: number; active: boolean; marker: ViewActivityMarker
 }) {
   const elapsed = useVisibleElapsed(active ? card.timestampMs ?? null : null)
+  const beat = useWorkingBeat(marker, active)
+  const frame = active && marker !== 'static' ? workingMarkerFrame(marker, beat, theme) : null
   const detail = agentsToolSummaryLine(card).text.replace(/^tool\s+/i, '').replace(/\s+/g, ' ').trim()
   return (
     <text fg={theme.muted} wrapMode="none" selectable {...terminalSelectionColors(theme)}>
       {renderInlineTextSegments([
-        { text: active ? '○ Running' : '○ Awaiting result', fg: theme.amber },
+        { text: active ? `${frame?.glyph ?? '○'} Running` : '○ Awaiting result', fg: frame?.fg ?? theme.amber },
         ...(elapsed ? [{ text: ` · ${elapsed}`, fg: theme.dim }] : []),
         { text: ` · ${detail}`, fg: theme.muted },
       ], width, theme.muted)}
@@ -298,13 +322,18 @@ export function TranscriptCardInner({
   const wantsToolSyntax = Boolean(syntaxStyle) && agentToolCardsFor(card).some(toolCard => toolOutputContext(toolCard) !== null)
   useSyncExternalStore(wantsToolSyntax ? subscribeToolOutputSyntax : noopSubscribe, wantsToolSyntax ? toolOutputSyntaxVersion : zeroVersion)
 
+  // Only a streaming card with a running tool ticks; a settled card never subscribes to the beat.
+  const tree = treeConnectors(viewStyle)
+  const animateRunning = streamMode && agentToolCardsFor(card).some(toolCard => toolCard.pending)
+  const workingBeat = useWorkingBeat(viewStyle.activityMarker, animateRunning)
+
   const diffTextForComposer = card.category === 'diff' ? cardDiffText(card, isExpanded) : null
   const cardOpensFile = hasCursor && cardFilePaths(card).length > 0
   // Comprehension: an expanded edit card kept on screen counts as reading what it added.
   const seenDiffPath = card.category === 'diff' && isExpanded && diffTextForComposer ? filePathFromDiffText(diffTextForComposer, diffMetaFilePath(card) ?? '') : null
   const seenDiffLines = useMemo(() => (seenDiffPath && diffTextForComposer ? addedLinesOfDiff(diffTextForComposer) : null), [seenDiffPath, diffTextForComposer])
   useCodeSeen(seenDiffPath, seenDiffLines, Boolean(seenDiffPath))
-  const marker = hasCursor ? '>' : isSelected ? ':' : card.role === 'user' ? '▸' : '●'
+  const marker = hasCursor ? viewStyle.cardCursorMarker : isSelected ? viewStyle.cardSelectedMarker : card.role === 'user' ? viewStyle.agentUserMarker : viewStyle.agentReplyMarker
   const cardBg = card.role === 'user'
     ? theme.userBg
     : hasCursor
@@ -360,7 +389,7 @@ export function TranscriptCardInner({
   const bookmarkGlyph = bookmarked ? '★ ' : ''
   const cardTitleFull = `${marker} ${bookmarkGlyph}${categoryEmoji}${card.label}${titleMeta ? `  ${titleMeta}` : ''}`
   const cardTitle = cardTitleFull.length > maxTitleWidth
-    ? cardTitleFull.slice(0, maxTitleWidth - 1) + '…'
+    ? cardTitleFull.slice(0, Math.max(maxTitleWidth - viewStyle.truncationMarker.length, 0)) + viewStyle.truncationMarker
     : cardTitleFull
   const bubbleTextColor = imessageUserBubble ? '#ffffff' : theme.text
   const bodyInnerWidth = Math.max(cardWidth - densityState.bodyIndent - 8, 16)
@@ -559,7 +588,12 @@ export function TranscriptCardInner({
     const headerLabel = operationalCard
       ? `${toolCount} tool ${toolCount === 1 ? 'call' : 'calls'}${!streamMode && operationStatus ? ` · ${operationStatus}` : ''}`
       : card.label
-    const agentsMarker = hasCursor ? '>' : operationFailed ? '×' : operationRunning ? '○' : operationalCard ? '⚙' : card.role === 'user' ? '▸' : '●'
+    const agentsMarker = hasCursor ? viewStyle.cardCursorMarker
+      : operationFailed ? viewStyle.agentFailedMarker
+      : operationRunning ? viewStyle.agentRunningMarker
+      : operationalCard ? viewStyle.agentToolMarker
+      : card.role === 'user' ? viewStyle.agentUserMarker
+      : viewStyle.agentReplyMarker
     const agentsTitleMeta = joinMeta([
       headerMeta,
       isSearchHit ? 'match' : null,
@@ -571,7 +605,7 @@ export function TranscriptCardInner({
     const agentsMaxTitleWidth = Math.max(agentWidth - 4, 20)
     const agentsCardTitleFull = `${agentsMarker} ${headerLabel}${agentsTitleMeta ? `  ${agentsTitleMeta}` : ''}`
     const agentsCardTitle = agentsCardTitleFull.length > agentsMaxTitleWidth
-      ? agentsCardTitleFull.slice(0, agentsMaxTitleWidth - 1) + '…'
+      ? agentsCardTitleFull.slice(0, Math.max(agentsMaxTitleWidth - viewStyle.truncationMarker.length, 0)) + viewStyle.truncationMarker
       : agentsCardTitleFull
     const expandedToolDisplays = isExpanded && toolCards.length > 0 && !streamAskUserCard
       ? toolCards.map((toolCard) => {
@@ -604,6 +638,10 @@ export function TranscriptCardInner({
     const streamActivitySegments = rendersCollapsedStreamTools && !activityRows && !compactSummary && !runningTool && !commandPreview && !treePreview
       ? streamActivitySummarySegments(collapsedStreamToolCards, theme)
       : null
+    const restyledActivitySegments = streamActivitySegments && restyleStatusSegments(streamActivitySegments, viewStyle)
+    const animatedActivitySegments = restyledActivitySegments && animateRunning
+      ? withWorkingMarker(restyledActivitySegments, viewStyle.activityMarker, workingBeat, theme)
+      : restyledActivitySegments
     const streamDetailToolCards = collapsedStreamToolCards
     let streamActivityToolCount = 0
     let lastStreamActivityIndex = -1
@@ -714,7 +752,7 @@ export function TranscriptCardInner({
                     {treePreview.rows.map((row, index) => (
                       <text key={index} fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
                         {renderInlineTextSegments([
-                          { text: '  └ ', fg: theme.dim },
+                          { text: tree.last, fg: theme.dim },
                           { text: row.text, fg: row.failed ? theme.red : theme.muted },
                           { text: ' (click to expand)', fg: theme.dim },
                         ], agentBodyWidth, theme.dim)}
@@ -734,7 +772,7 @@ export function TranscriptCardInner({
                 {commandPreview.output.map((line, index) => (
                   <text key={index} fg={theme.muted} wrapMode="none" selectable {...selectionColors}>
                     {renderInlineTextSegments([
-                      { text: index === 0 ? '  └ ' : '    ', fg: theme.dim },
+                      { text: index === 0 ? tree.last : '    ', fg: theme.dim },
                       ...(highlightedToolOutput(card, line, theme, syntaxStyle) ?? [{ text: line.text, fg: line.tone === 'result_error' ? theme.red : theme.muted }]),
                     ], agentBodyWidth, theme.muted)}
                   </text>
@@ -751,7 +789,7 @@ export function TranscriptCardInner({
                 {fitText(`  ${compactSummary}`, agentBodyWidth)}
               </text>
             ) : runningTool ? (
-              <RunningToolRow card={runningTool} theme={theme} width={agentBodyWidth} active={pendingToolActive} />
+              <RunningToolRow card={runningTool} theme={theme} width={agentBodyWidth} active={pendingToolActive} marker={viewStyle.activityMarker} />
             ) : activityRows ? (
               <box flexDirection="column">
                 {activityRows.map((segments, index) => (
@@ -765,16 +803,17 @@ export function TranscriptCardInner({
                 {streamActivitySegments && !hasSingleStreamActivity ? (
                   <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
                     {renderInlineTextSegments(
-                      hasCursor && streamActivitySegments[0]
-                        ? [{ text: '❯ ', fg: theme.text }, ...streamActivitySegments.slice(1)]
-                        : streamActivitySegments,
+                      hasCursor && animatedActivitySegments![0]
+                        ? [{ text: `${viewStyle.cursorMarker} `, fg: theme.text }, ...animatedActivitySegments!.slice(1)]
+                        : animatedActivitySegments!,
                       agentBodyWidth,
                       theme.dim,
                     )}
                   </text>
                 ) : null}
                 {streamDetailToolCards.map((toolCard, toolIndex) => {
-                  let segments = streamToolSummarySegments(toolCard, theme)
+                  let segments = restyleStatusSegments(streamToolSummarySegments(toolCard, theme), viewStyle)
+                  if (toolCard.pending) segments = withWorkingMarker(segments, viewStyle.activityMarker, workingBeat, theme)
                   if (activityLog && toolCard.pending) {
                     segments.splice(1, 0, { text: 'Running · ', fg: theme.amber })
                   }
@@ -795,11 +834,11 @@ export function TranscriptCardInner({
                   const detailLine = diffPreview ? null : streamToolDetailLine(toolCard)
                   const isLastActivityTool = isActivityTool && toolIndex === lastStreamActivityIndex
                   if (isSingleActivityTool && segments[0]) {
-                    if (hasCursor && segments[0]) segments[0] = { text: '❯ ', fg: theme.text }
+                    if (hasCursor && segments[0]) segments[0] = { text: `${viewStyle.cursorMarker} `, fg: theme.text }
                   } else if (isActivityTool && segments[0]) {
-                    segments[0] = { text: isLastActivityTool ? '  └ ' : '  ├ ', fg: theme.dim }
+                    segments[0] = { text: isLastActivityTool ? tree.last : tree.mid, fg: theme.dim }
                   } else if (hasCursor && streamActivitySegments === null && toolIndex === 0 && segments[0]) {
-                    segments[0] = { text: '❯ ', fg: theme.text }
+                    segments[0] = { text: `${viewStyle.cursorMarker} `, fg: theme.text }
                   }
                   if (hasCursor && toolIndex === streamDetailToolCards.length - 1) {
                     segments.push({ text: '  ·  e details', fg: theme.dim })
@@ -829,12 +868,12 @@ export function TranscriptCardInner({
                           {renderInlineTextSegments([
                             {
                               text: isActivityTool
-                                ? isLastActivityTool ? '    └ ' : '  │ └ '
-                                : '  └ ',
+                                ? isLastActivityTool ? tree.nestedLast : tree.nestedMid
+                                : tree.last,
                               fg: theme.dim,
                             },
                             ...(/^tool\s+coordinator |^coordinator /i.test(agentsToolSummaryLine(toolCard).text.trim()) && /^[✓✗]/.test(detailLine.text.trim())
-                              ? coordinatorResultSegments(detailLine.text.trim(), theme)
+                              ? restyleCoordinatorResult(coordinatorResultSegments(detailLine.text.trim(), theme), detailLine.text.trim().startsWith('✗'), viewStyle)
                               : (highlightedToolOutput(toolCard, detailLine, theme, syntaxStyle) ?? [{ text: detailLine.text.trim(), fg: transcriptColor(detailLine, theme) }])),
                           ], agentBodyWidth, theme.dim)}
                         </text>
@@ -855,7 +894,7 @@ export function TranscriptCardInner({
             ) : streamMode && (!activityLog || toolCards.length > 1) ? (
               <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
                 {renderInlineTextSegments([
-                  { text: hasCursor ? '❯ ' : `${streamGroupMarker} `, fg: hasCursor ? theme.text : streamStatusColor(streamGroupMarker, theme) },
+                  { text: hasCursor ? `${viewStyle.cursorMarker} ` : `${statusDisplayMarker(streamGroupMarker, viewStyle)} `, fg: hasCursor ? theme.text : streamStatusColor(streamGroupMarker, theme) },
                   // Key hints belong to the card the cursor is on, like every
                   // other hint in this branch; a cursor-less view shows none.
                   { text: hasCursor ? `${headerLabel}  ·  e collapse  ·  j/k select` : headerLabel, fg: theme.dim },
@@ -932,7 +971,7 @@ export function TranscriptCardInner({
                 >
                   <text fg={transcriptColor(line, theme)} width={agentBodyWidth} wrapMode={wrapProse ? 'word' : 'none'} selectable {...selectionColors}>
                     {toolLine
-                      ? renderInlineTextSegments(transcriptToolLineSegments(line.text, theme, streamMode ? '  └ ' : '› ', theme.dim, streamMode), agentBodyWidth, theme.dim)
+                      ? renderInlineTextSegments(transcriptToolLineSegments(line.text, theme, streamMode ? tree.last : '› ', theme.dim, streamMode), agentBodyWidth, theme.dim)
                       : operationalCard && highlightedToolOutput(card, line, theme, syntaxStyle)
                         ? renderInlineTextSegments(highlightedToolOutput(card, line, theme, syntaxStyle)!, agentBodyWidth, theme.dim)
                       : wrapProse
@@ -1019,12 +1058,12 @@ export function TranscriptCardInner({
       : !toneMarkers
       ? viewStyle.replyMarker
       : hasCursor
-        ? '❯'
+        ? viewStyle.cursorMarker
         : firstLine
           ? viewStyle.thinking === 'compact' && firstLine.tone === 'thinking'
-            ? isExpanded ? '▾' : '○'
-            : streamLineMarker(firstLine, card.role, viewStyle.iconSet)
-          : card.role === 'user' ? '❯' : '•'
+            ? isExpanded ? THINKING_FOLD_GLYPHS[viewStyle.thinkingFold].open : THINKING_FOLD_GLYPHS[viewStyle.thinkingFold].folded
+            : streamLineMarker(firstLine, card.role, viewStyle.iconSet, viewStyle)
+          : card.role === 'user' ? viewStyle.cursorMarker : '•'
     const streamMarker = `${streamSubagentArrows}${streamBaseMarker}`
     const streamMarkerColor = plainPrompt ? theme.cyan : hasCursor
       ? theme.text
@@ -1054,8 +1093,8 @@ export function TranscriptCardInner({
     const compactionLeft = Math.max(Math.floor((streamLandmarkWidth - compactionLabel.length) / 2), 0)
     const streamDiffHeaderSegments = activityDiff || streamDiffPreview
       ? (() => {
-          const segments = activityDiff ? activityLogDiffSummary(card, theme) : streamToolSummarySegments(card, theme)
-          if (hasCursor && segments[0]) segments[0] = { text: '❯ ', fg: theme.text }
+          const segments = restyleStatusSegments(activityDiff ? activityLogDiffSummary(card, theme) : streamToolSummarySegments(card, theme), viewStyle)
+          if (hasCursor && segments[0]) segments[0] = { text: `${viewStyle.cursorMarker} `, fg: theme.text }
           if (hasCursor) segments.push({ text: '  ·  e details', fg: theme.dim })
           return segments
         })()
@@ -1240,7 +1279,7 @@ export function TranscriptCardInner({
           const hang = line.tone === 'tool' || colored
             ? 0
             : Math.min(line.text.length - line.text.trimStart().length, 16, Math.max(streamChildTextWidth - 12, 0))
-          const connector = (okRowHidden || activityToolHeader) && lineIndex === 0 ? '  └ ' : streamContinuationMarker(line)
+          const connector = (okRowHidden || activityToolHeader) && lineIndex === 0 ? tree.last : streamContinuationMarker(line, tree.last)
           const continuationMarker = `${continuousMode ? '  ' : connector}${' '.repeat(hang)}`
           const lineText = hang > 0 ? line.text.slice(hang) : line.text
           const lineWidth = streamChildTextWidth - hang

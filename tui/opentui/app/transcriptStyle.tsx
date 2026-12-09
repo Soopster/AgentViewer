@@ -13,7 +13,7 @@ import type { TuiPierreDiffRow, TuiSplitRowSide } from '../pierreDiffView'
 import type { SelectionColors } from '../selectionTree'
 import { fitText } from '../textLayout'
 import { tuiIcon } from '../icons'
-import type { ViewIconSet } from '../../viewSpec'
+import type { ViewCardStyle, ViewIconSet, ViewTreeConnector } from '../../viewSpec'
 
 function findCardIndex(cards: TuiTranscriptCard[], key: string | null): number {
   if (!key) return -1
@@ -260,32 +260,63 @@ export function transcriptColor(line: TuiTranscriptCardLine, theme: TuiThemePale
       return theme.text
   }
 }
-export function streamLineMarker(line: TuiTranscriptCardLine, role: TuiTranscriptCard['role'], iconSet?: ViewIconSet): string {
+export function streamLineMarker(line: TuiTranscriptCardLine, role: TuiTranscriptCard['role'], iconSet?: ViewIconSet, status?: StatusGlyphs): string {
   if (role === 'user') return '❯'
   switch (line.tone) {
     case 'result_ok':
-      return tuiIcon(iconSet, 'success', '●')
+      return status && status.statusOkMarker !== '●' ? status.statusOkMarker : tuiIcon(iconSet, 'success', '●')
     case 'result_error':
-      return tuiIcon(iconSet, 'error', '×')
+      return status && status.statusFailedMarker !== '×' ? status.statusFailedMarker : tuiIcon(iconSet, 'error', '×')
     case 'system':
-      return tuiIcon(iconSet, 'system', '▲')
+      return status && status.statusWarnMarker !== '▲' ? status.statusWarnMarker : tuiIcon(iconSet, 'system', '▲')
     default:
       return '•'
   }
 }
-export function streamContinuationMarker(line: TuiTranscriptCardLine): string {
+const TREE_GLYPHS: Record<ViewTreeConnector, { mid: string; last: string; rail: string }> = {
+  box: { mid: '├', last: '└', rail: '│' },
+  rounded: { mid: '├', last: '╰', rail: '│' },
+  ascii: { mid: '|', last: '`', rail: '|' },
+  arrow: { mid: '↳', last: '↳', rail: ' ' },
+}
+/** The branch prefixes of a view's tree connector: a middle sibling, the last one, and a last child under a sibling that is or is not the last. */
+export function treeConnectors(style: Pick<ViewCardStyle, 'treeConnector'>) {
+  const { mid, last, rail } = TREE_GLYPHS[style.treeConnector]
+  return { mid: `  ${mid} `, last: `  ${last} `, nestedLast: `    ${last} `, nestedMid: `  ${rail} ${last} ` }
+}
+export function streamContinuationMarker(line: TuiTranscriptCardLine, connector = '  └ '): string {
   switch (line.tone) {
     case 'result_ok':
-      return '  └ '
     case 'result_error':
-      return '  └ '
     case 'system':
-      return '  └ '
     case 'tool':
-      return '  └ '
+      return connector
     default:
       return '    '
   }
+}
+type StatusGlyphs = Pick<ViewCardStyle, 'statusOkMarker' | 'statusFailedMarker' | 'statusWarnMarker'>
+/** A status marker as the view draws it. Colour and logic still key on the canonical `●`/`×`/`▲`. */
+export function statusDisplayMarker(marker: string, style: StatusGlyphs): string {
+  if (marker === '●') return style.statusOkMarker
+  if (marker === '×') return style.statusFailedMarker
+  if (marker === '▲') return style.statusWarnMarker
+  return marker
+}
+/**
+ * A Coordinator result row's own ✓/✗. Where a view still has the default ●/×, the row keeps its
+ * check marks; a view that chose its own success or failure glyph gets that glyph here too.
+ */
+export function coordinatorStatusMarker(failed: boolean, style: StatusGlyphs): string {
+  if (failed) return style.statusFailedMarker === '×' ? '✗' : style.statusFailedMarker
+  return style.statusOkMarker === '●' ? '✓' : style.statusOkMarker
+}
+/** Redraws the leading status marker of a tool row's segments, leaving its colour as the canonical marker chose it. */
+export function restyleStatusSegments<T extends { text: string }>(segments: T[], style: StatusGlyphs): T[] {
+  const first = segments[0]
+  if (!first || !first.text.endsWith(' ')) return segments
+  const shown = statusDisplayMarker(first.text.slice(0, -1), style)
+  return shown === first.text.slice(0, -1) ? segments : [{ ...first, text: `${shown} ` }, ...segments.slice(1)]
 }
 export function streamToolGroupMarker(cards: TuiTranscriptCard[]): string {
   let hasWarning = false

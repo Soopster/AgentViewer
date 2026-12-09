@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import React, { useState, useEffect } from 'react'
-import type { ViewWorkingAnimation } from '../../viewSpec'
+import type { ViewSpinnerFrames, ViewWorkingAnimation } from '../../viewSpec'
 import { mixHexColor } from './transcriptStyle'
 import type { TuiThemePalette } from '../../theme'
 import { contextBarColor } from './contextMeter'
@@ -58,6 +58,24 @@ const IDLE_TICKER_SPINNER_VARIANTS: ReadonlyArray<readonly string[]> = [
   ['.', 'o', 'O', 'o'], // dot pulse
   ['←', '↖', '↑', '↗', '→', '↘', '↓', '↙'], // arrow spin
 ]
+const SPINNER_STYLE_FRAMES: Record<Exclude<ViewSpinnerFrames, 'auto'>, readonly string[]> = {
+  braille: IDLE_TICKER_SPINNER_VARIANTS[0]!,
+  sweep: IDLE_TICKER_SPINNER_VARIANTS[1]!,
+  circle: IDLE_TICKER_SPINNER_VARIANTS[2]!,
+  arc: IDLE_TICKER_SPINNER_VARIANTS[3]!,
+  quadrant: IDLE_TICKER_SPINNER_VARIANTS[4]!,
+  ascii: IDLE_TICKER_SPINNER_VARIANTS[5]!,
+  dots: IDLE_TICKER_SPINNER_VARIANTS[6]!,
+}
+// Module state, like the turn-summary opener: the spinners tick on their own timers and read it each
+// frame, so the root never re-renders to change a frame set. App writes it from the view's spec.
+let spinnerFramesStyle: ViewSpinnerFrames = 'auto'
+export function setSpinnerFramesStyle(style: ViewSpinnerFrames): void { spinnerFramesStyle = style }
+/** The frames a spinner draws: the view's chosen set, else one picked from the session's hash. */
+function spinnerFramesFor(hash: number, automatic: readonly (readonly string[])[]): readonly string[] {
+  if (spinnerFramesStyle !== 'auto') return SPINNER_STYLE_FRAMES[spinnerFramesStyle]
+  return automatic[hash % automatic.length] ?? automatic[0]!
+}
 const COMPOSER_WAITING_MESSAGES = [
   'Adding context',
   'Composing the reply',
@@ -117,7 +135,7 @@ export function Spinner({
 export function IdleTicker({ seed, theme }: { seed: string; theme: TuiThemePalette} ) {
   const visible = useWindowVisible()
   const hash = stableHash(seed)
-  const spinnerFrames = IDLE_TICKER_SPINNER_VARIANTS[hash % IDLE_TICKER_SPINNER_VARIANTS.length]!
+  const spinnerFrames = spinnerFramesFor(hash, IDLE_TICKER_SPINNER_VARIANTS)
   const [phraseIndex, setPhraseIndex] = useState(() => (hash >>> 8) % IDLE_TICKER_PHRASES.length)
   useEffect(() => {
     if (!visible) return
@@ -174,7 +192,7 @@ export function ComposerWaitingStatus({
   const [frame, setFrame] = useState(0)
   const elapsed = useVisibleElapsed(startedAt) ?? (preview ? '12s' : animation === 'spinner' ? '0s' : null)
   const hash = stableHash(seed)
-  const frames = COMPOSER_WAITING_SPINNER_FRAMES[hash % COMPOSER_WAITING_SPINNER_FRAMES.length] ?? COMPOSER_WAITING_SPINNER_FRAMES[0]
+  const frames = spinnerFramesFor(hash, COMPOSER_WAITING_SPINNER_FRAMES)
   const message = preview ? 'Working' : messageOverride ?? COMPOSER_WAITING_MESSAGES[hash % COMPOSER_WAITING_MESSAGES.length] ?? COMPOSER_WAITING_MESSAGES[0]
   const animate = visible && (animation === 'spinner' || (animation === 'pulse' || animation === 'flash') && !messageOverride)
 

@@ -67,6 +67,7 @@ import { tightestPlanLimit } from '../../lib/sessionStripStats'
 import { peekSessionPr, subscribeSessionPr } from './sessionPrStore'
 import { toast } from './toastStore'
 import { toBmpSafe } from './bmp'
+import { useTerminalTitle } from './terminalTitle'
 import { loadBridgeMessagesForSession, addBridgeMessage, channelBridgeFileOutboxStorage } from '../../lib/bridgeMessages'
 import { isAgentProvider, getProviderCapabilities } from '../../lib/provider'
 import { TaskSidePanel } from './TaskSidePanel'
@@ -301,7 +302,7 @@ import { cardClipboardText, writeClipboard, normalizePastedFilePath, pastedFileM
 import { type InlineTextSegment, renderInlineTextSegments, renderInlineMarkdownSpans, LIVE_PREVIEW_HEIGHT, wrapLivePreviewTail, LIVE_PREVIEW_BODY_LINES, inlineSegmentIndexAt, inlineSegmentActionAt, inlineSegmentPressProps, composerSendingHintSegments, DraftLengthSpans, LivePreviewCard } from './app/inlineText'
 import { contextBarColor, formatContextUsageChip, formatLiveOutputTokens, fmtTokens, footerDockStatsReserve, formatTuiComposerIdleHint, fitHintText, contextBarSegments } from './app/contextMeter'
 import { formatModelChipValue, timeAgo } from './app/format'
-import { Spinner, TAB_SPINNER_FRAMES, TAB_SPINNER_INTERVAL_MS, ComposerWaitingStatus, IdleTicker } from './app/chrome'
+import { Spinner, TAB_SPINNER_FRAMES, TAB_SPINNER_INTERVAL_MS, ComposerWaitingStatus, IdleTicker, setSpinnerFramesStyle } from './app/chrome'
 import { isDurableSessionMessage, isLiveAssistantTextMessage, hasLiveAssistantMessage, persistedTurnSettled, hasPersistedAssistantAfterBaseline, hasPersistedUserAfterBaseline, completeCodexQuestionLiveMessage, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractOpenCodeLiveToolThread, extractOpenCodeLiveSubagent, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractCopilotFinalAssistantMessage, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, liveAssistantTextKey, extractSseFrames } from './app/liveStream'
 import { mergeCoordinatorGroups, liftNeedsInput, liftSidebarGroup, PINNED_SESSIONS_KEY, RUNNING_SESSIONS_KEY, isCollapsedByDefaultProject, sessionKey, sessionActivityMs, groupSidebarDates, buildSidebarEntries, sidebarEntrySession, withPendingInboxEdits, sessionsShallowEqual, sessionDetailOwnerKeys, sidebarEntrySessionKey, isSessionRecentlyTouched, createSidebarRowElements, PENDING_INBOX_EDIT_MS } from './app/sessionList'
 import { registerSubagentRowOpener } from './app/windowCardActions'
@@ -1129,9 +1130,9 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     setHoveredTranscriptDiffAnchor(null)
   }, [selectedSessionIdentity])
   // Reflect the active session in the terminal tab/window title so users with
-  // several terminals can tell them apart, with a ● prefix while its turn runs.
-  // Gated like the other native-OSC features (off on Windows); the computed
-  // string is memoized so setTerminalTitle only fires when the title changes.
+  // several terminals can tell them apart, with a busy marker while its turn runs.
+  // Written as OSC 2 on stdout (the renderer's native title is off on Windows);
+  // the hook animates the marker itself so a tick never re-renders this root.
   const selectedSessionBusy = useMemo(() => {
     if (!selectedSession) return false
     const sid = selectedSession.sessionId
@@ -1142,16 +1143,10 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     if (!selectedSession) return 'agent-viewer'
     const label = sessionProviderLabel(selectedSession)
     const name = formatSessionTitle(selectedSession).slice(0, 48)
-    return toBmpSafe(`${selectedSessionBusy ? '● ' : ''}agent-viewer · ${label} · ${name}`)
-  }, [selectedSession, selectedSessionBusy])
-  useEffect(() => {
-    if (!NATIVE_OSC_ENABLED) return
-    try {
-      renderer.setTerminalTitle(terminalTitle)
-    } catch {
-      // terminal doesn't support OSC title sequences — ignore
-    }
-  }, [renderer, terminalTitle])
+    return toBmpSafe(`${name} · ${label} · agent-viewer`)
+  }, [selectedSession])
+  useTerminalTitle(terminalTitle, selectedSessionBusy, viewSpec.activityMarker)
+  useEffect(() => setSpinnerFramesStyle(viewSpec.spinnerFrames), [viewSpec.spinnerFrames])
   const {
     activateTranscriptDiffHover, openScopedTranscriptDiffNote, openTranscriptDiffNote,
     deleteTranscriptDiffNote, toggleTranscriptDiffCardSet, clearTranscriptDiffSelectionForCard,
