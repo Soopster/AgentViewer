@@ -109,6 +109,16 @@ const STREAM_REFRESH_MS = { fast: 16, smooth: 50, relaxed: 120, slow: 300 } as c
 let streamRefresh: keyof typeof STREAM_REFRESH_MS | 'auto' = 'auto'
 /** How often streamed text is drawn: the terminal's own policy, or the view's choice. Read when a turn starts and at each flush. */
 export function setStreamRefresh(mode: keyof typeof STREAM_REFRESH_MS | 'auto'): void { streamRefresh = mode }
+export type StreamReveal = 'live' | 'lines' | 'paragraphs' | 'steps'
+let streamReveal: StreamReveal = 'live'
+export function setStreamReveal(mode: StreamReveal): void { streamReveal = mode }
+/** How much of a streaming reply is on screen between flushes: all of it, whole lines, whole paragraphs, or nothing until the step ends. */
+export function revealedText(text: string): string {
+  if (streamReveal === 'live') return text
+  if (streamReveal === 'steps') return ''
+  const cut = streamReveal === 'lines' ? text.lastIndexOf('\n') : text.lastIndexOf('\n\n')
+  return cut < 0 ? '' : text.slice(0, cut)
+}
 export const liveTextFlushMs = (): number => streamRefresh === 'auto' ? LIVE_TEXT_FLUSH_MS : STREAM_REFRESH_MS[streamRefresh]
 export const MAX_CODE_BLOCK_RENDER_LINES = 240
 export const MAX_MARKDOWN_SYNTAX_CHARS = 80000

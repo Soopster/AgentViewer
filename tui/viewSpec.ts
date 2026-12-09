@@ -102,6 +102,7 @@ export type ViewPollRate = 'fast' | 'default' | 'slow'
 export type ViewWording = 'default' | 'brief'
 export type ViewFleetLabel = 'fleet' | 'agents' | 'none'
 export type ViewComposerPlaceholder = 'default' | 'minimal' | 'none'
+export type ViewStreamReveal = 'live' | 'lines' | 'paragraphs' | 'steps'
 export type ViewFollowOutput = 'follow' | 'manual'
 export type ViewWheelScroll = 'accelerated' | 'steady' | 'fast' | 'gentle'
 export type ViewPromptRuleStyle = 'heavy' | 'single' | 'double'
@@ -243,6 +244,7 @@ export type ViewSpec = {
   gitPoll: ViewPollRate
   livePoll: ViewPollRate
   streamRefresh: ViewStreamRefresh
+  streamReveal: ViewStreamReveal
   permissionGlyphs: ViewPermissionGlyphs
   railSelectedMarker: ViewRailSelectedMarker
   railActivityGlyphs: ViewRailActivityGlyphs
@@ -375,7 +377,7 @@ const CARDS: ViewSpec = {
   density: null, transcriptWidth: null, showToolCalls: null, diffLayout: null, lightweight: null, stickyHeaders: null,
   toolbarIconSet: null, transcriptIconSet: null, scrollbarIconSet: 'standard', windowIconSet: null, popupIconSet: null, workspaceIconSet: null,
   composerIconSet: null, tabIconSet: null, railIconSet: null,
-  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow', fleetLabel: 'fleet', composerPlaceholder: 'default', wording: 'default', prefetch: 'default', openDelay: 'default', idleTickerSpeed: 'default', workingSpeed: 'default', doubleClick: 'default', notifyAfter: 'default', gitPoll: 'default', livePoll: 'default', streamRefresh: 'auto',
+  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow', fleetLabel: 'fleet', composerPlaceholder: 'default', wording: 'default', prefetch: 'default', openDelay: 'default', idleTickerSpeed: 'default', workingSpeed: 'default', doubleClick: 'default', notifyAfter: 'default', gitPoll: 'default', livePoll: 'default', streamRefresh: 'auto', streamReveal: 'live',
   composerPrompt: 'auto', permissionGlyphs: 'default', railSelectedMarker: '▎', railActivityGlyphs: 'default', railPinGlyphs: 'stars', railSettledMarker: '✓', railFoldMarkers: 'triangles',
 }
 const STREAM: ViewSpec = {
@@ -735,6 +737,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'accelerated', label: 'accelerated' }, { value: 'steady', label: 'steady' }, { value: 'fast', label: 'fast' }, { value: 'gentle', label: 'gentle' }] },
   { key: 'followOutput', section: 'Layout', label: 'New output', help: 'A transcript follows the newest output, or stays where it is until you scroll down.',
     options: [{ value: 'follow', label: 'follow' }, { value: 'manual', label: 'stay put' }] },
+  { key: 'streamReveal', section: 'Layout', label: 'Reply reveal', help: 'How a reply appears while it streams: as it arrives, a whole line at a time, a paragraph at a time, or all at once when the step ends. The finished text is the same.',
+    options: [{ value: 'live', label: 'as it arrives' }, { value: 'lines', label: 'by line' }, { value: 'paragraphs', label: 'by paragraph' }, { value: 'steps', label: 'when done' }] },
   { key: 'streamRefresh', section: 'Layout', label: 'Streaming refresh', help: 'How often a reply is redrawn as it streams. Slower costs less CPU; the text arrives at the same speed.',
     options: [{ value: 'auto', label: 'auto' }, { value: 'fast', label: '16ms' }, { value: 'smooth', label: '50ms' }, { value: 'relaxed', label: '120ms' }, { value: 'slow', label: '300ms' }] },
   { key: 'prefetch', section: 'Behaviour', label: 'Read-ahead', help: 'How many neighbouring sessions are warmed so they open at once. Off saves memory and CPU.',

@@ -1,4 +1,5 @@
 import type { ThreadedMessage } from '../../lib/threading'
+import { revealedText } from './app/timing'
 import { liveMessageSessionKey, upsertThreadedMessage } from './liveTranscriptState'
 
 type Publish = (update: (previous: ThreadedMessage[]) => ThreadedMessage[]) => void
@@ -15,18 +16,30 @@ export function createLiveTextBatch(publish: Publish, intervalMs: number) {
     timer = undefined
     pending.clear()
   }
-  const flush = () => {
+  // A timed flush shows what the view's reveal setting allows; a structural or final flush shows everything.
+  const reveal = (message: ThreadedMessage): ThreadedMessage => ({
+    ...message,
+    blocks: message.blocks.map(block => block.type === 'text' ? { ...block, text: revealedText(block.text) } : block),
+  })
+  const flushWith = (partial: boolean) => {
     if (timer !== undefined) clearTimeout(timer)
     timer = undefined
     if (!pending.size) return
     const messages = [...pending.values()]
+    if (partial) {
+      const shown = messages.map(reveal)
+      if (shown.every(message => message.blocks.every(block => block.type !== 'text' || !block.text))) return
+      publish(previous => shown.reduce(upsertThreadedMessage, previous))
+      return
+    }
     pending.clear()
     publish(previous => messages.reduce(upsertThreadedMessage, previous))
   }
+  const flush = () => flushWith(false)
   return {
     push(message: ThreadedMessage) {
       pending.set(JSON.stringify([liveMessageSessionKey(message), message.uuid]), message)
-      if (timer === undefined) timer = setTimeout(flush, intervalMs)
+      if (timer === undefined) timer = setTimeout(() => flushWith(true), intervalMs)
     },
     flush,
     cancel,

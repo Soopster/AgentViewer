@@ -33,7 +33,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'view-studio-glyphs-and-tabs', title: 'View Studio: choose the glyphs, borders and behaviour of a view', added: '2026-12-09', area: 'Customize', plugin: 'view-studio', command: 'view-studio-edit',
     summary: 'Around sixty new settings let a view change how a transcript, the session rail and the composer look and behave: marker and status glyphs, card and table borders, tool names and colours, time format, rail marks and names, queue markers, wheel scrolling, whether new output is followed, and which cards start open. A glyph you pick follows the icon set, so ✔ becomes the Nerd Font check mark in a Nerd Font set.',
-    tui: ['Press v then e to open View Studio, or v then n for a new view. The old Style tab is now Messages, Tools, Cards, Agents, Strip and Rail tabs beside Layout, Content, Composer, Tabs, Panels, Pins and Icons.', 'Tab and Shift-Tab step through the tabs; 1 to 9 jump to the first nine, and you can click any tab.', 'Messages: prompt and reply markers, prompt rule, time format. Tools: tool names, colours, status and spinner glyphs, working marker. Cards: card border, cursor glyphs, table border, task checkboxes.', 'Rail: the title (SESSIONS, CHATS, THREADS or WORK), sort label, date group names, and the selection bar, activity, pin, settled, snooze and fold marks.', 'Layout: wheel scrolling (accelerated, steady, fast or gentle), "New output" (follow or stay put) and the sticky prompt label. Content → Folding can now start diffs, or diffs and tool output, open.', 'Composer: prompt glyph, permission mark, status glyph, queue markers and the placeholder text.', 'Behaviour: read-ahead and open delay, how often live turns and git are checked, standby and working animation speed, double-click time, and how long a turn must run before it notifies you. Layout also has Streaming refresh (how often a reply redraws).', 'Messages → Status wording switches turn summaries, the new-messages notice and the earlier-messages pager to brief forms.'],
+    tui: ['Press v then e to open View Studio, or v then n for a new view. The old Style tab is now Messages, Tools, Cards, Agents, Strip and Rail tabs beside Layout, Content, Composer, Tabs, Panels, Pins and Icons.', 'Tab and Shift-Tab step through the tabs; 1 to 9 jump to the first nine, and you can click any tab.', 'Messages: prompt and reply markers, prompt rule, time format. Tools: tool names, colours, status and spinner glyphs, working marker. Cards: card border, cursor glyphs, table border, task checkboxes.', 'Rail: the title (SESSIONS, CHATS, THREADS or WORK), sort label, date group names, and the selection bar, activity, pin, settled, snooze and fold marks.', 'Layout: wheel scrolling (accelerated, steady, fast or gentle), "New output" (follow or stay put) and the sticky prompt label. Content → Folding can now start diffs, or diffs and tool output, open.', 'Composer: prompt glyph, permission mark, status glyph, queue markers and the placeholder text.', 'Behaviour: read-ahead and open delay, how often live turns and git are checked, standby and working animation speed, double-click time, and how long a turn must run before it notifies you. Layout also has Streaming refresh (how often a reply redraws) and Reply reveal (a reply appears as it arrives, by line, by paragraph, or all at once when its step ends).', 'Messages → Status wording switches turn summaries, the new-messages notice and the earlier-messages pager to brief forms.'],
     web: ['The Web View Studio lists the same tabs. Settings it cannot draw are labelled "terminal" and are still saved for the terminal app.'],
     notes: ['Every new setting leaves the built-in views looking as they did; only a view you change is affected.', 'A glyph with no icon equivalent, such as » or ▎, is drawn as chosen in every icon set.', 'The tab strip wraps to two rows.'],
   },
@@ -47,17 +47,6 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     web: ['The same readings sit in the strip above the composer; click one to open its popover.'],
     notes: ['Disabling the plugin removes its readings.', 'Plugin authors: see Strip items in the agent-viewer-plugins skill. Mods cannot add strip items yet.'],
     plugin: 'focus-mode',
-  },
-  {
-    id: 'composer-strip-readings',
-    title: 'Composer strip readings: sessions and schedules at a glance',
-    added: '2026-12-09',
-    area: 'Composer',
-    summary: 'The status line under the composer also says how many sessions are running or waiting on you and when the next scheduled run is. Click either for the list behind it.',
-    tui: ['Look at the right of the strip once another session is running or needs an answer: "1 waiting · 2 running".', 'Click it for the sessions, grouped by who needs you; Esc closes it.', 'The next scheduled run shows as "Standup in 12m"; click for the upcoming and failed runs.'],
-    web: ['The same two readings sit in the strip above the composer; click one to open its popover.'],
-    notes: ['They show nothing when nothing is running or scheduled.', '"Strip plugin items" in View Studio hides all plugin readings; turning the plugin off removes these two.'],
-    plugin: 'composer-strip',
   },
   {
     id: 'code-graph',

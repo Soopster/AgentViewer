@@ -71,7 +71,7 @@ import { toBmpSafe } from './bmp'
 import { useTerminalTitle } from './terminalTitle'
 import { railActivityGlyph, railGlyphsOf, railSettledGlyph } from './app/railGlyphs'
 import { setChromeRail, setChromeText, setPlaceholderMode, setWording } from './app/chromeText'
-import { setStreamRefresh } from './app/timing'
+import { revealedText, setStreamReveal, setStreamRefresh } from './app/timing'
 import { setBehavior } from './app/behavior'
 import { setMarkdownGlyphs } from './markdownGlyphs'
 import { loadBridgeMessagesForSession, addBridgeMessage, channelBridgeFileOutboxStorage } from '../../lib/bridgeMessages'
@@ -1161,6 +1161,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   setToolColorMode(viewSpec.toolColors)
   setStreamRefresh(viewSpec.streamRefresh)
   setBehavior(viewSpec)
+  setStreamReveal(viewSpec.streamReveal)
   setWording(viewSpec.wording)
   setPlaceholderMode(viewSpec.composerPlaceholder)
   setChromeRail(railGlyphsOf(viewSpec))
@@ -4056,7 +4057,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     const text = pendingLiveTextRef.current
     const session = liveTextTargetSessionRef.current
     if (!session) return
-    setComposerLiveText(text)
+    setComposerLiveText(revealedText(text))
     setComposerLiveReasoning(pendingLiveReasoningRef.current)
   }, [liveTextFlushTimerRef, pendingLiveTextRef, liveTextTargetSessionRef, pendingLiveReasoningRef, setComposerLiveText, setComposerLiveReasoning])
 
