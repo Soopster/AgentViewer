@@ -91,6 +91,8 @@ export const NERD_FONT_ICONS = {
   settings: '\uf013',
   'arrow-right': '\uf061',
   'arrow-left': '\uf060',
+  snooze: '\uf186',
+  'angle-double-right': '\uf101',
 } as const
 
 export type TuiIconName = keyof typeof NERD_FONT_ICONS
@@ -144,6 +146,7 @@ const GLYPH_ICONS: Readonly<Partial<Record<string, TuiIconName>>> = {
   '↑': 'ahead', '⇡': 'ahead', '↓': 'behind', '⇣': 'behind',
   '±': 'diff', '⧗': 'waiting', '⏳': 'waiting', '↻': 'updated', '⟳': 'updated',
   '☐': 'unchecked', '☑': 'checked', '■': 'stop', '▪': 'stop',
+  '☾': 'snooze', '◷': 'waiting', '›': 'prompt', '»': 'angle-double-right',
   '?': 'question', '◉': 'running', '◐': 'waiting', '✕': 'error', '✖': 'error', '⑂': 'repository', '❯': 'prompt',
 }
 

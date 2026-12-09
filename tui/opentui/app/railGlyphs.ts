@@ -48,7 +48,7 @@ export function railSettledGlyph(iconSet: ViewIconSet | undefined, glyphs: RailG
 
 /** A fold mark: the view's own when it chose one, else the icon set's (`fallback` is its glyph, e.g. a dropdown icon). */
 export function railFoldGlyph(collapsed: boolean, iconSet: ViewIconSet | undefined, glyphs: RailGlyphs): string {
-  if (glyphs.railFoldMarkers === 'chevrons') return tuiGlyph(iconSet, collapsed ? '›' : 'v')
+  if (glyphs.railFoldMarkers === 'chevrons') return collapsed ? tuiIcon(iconSet, 'tree-closed', '›') : tuiIcon(iconSet, 'chevron-down', 'v')
   if (glyphs.railFoldMarkers === 'signs') return collapsed ? '+' : '-'
   return collapsed ? tuiIcon(iconSet, 'prompt', '▸') : tuiIcon(iconSet, 'dropdown', '▾')
 }

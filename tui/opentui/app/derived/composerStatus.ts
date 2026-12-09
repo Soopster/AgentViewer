@@ -12,6 +12,8 @@ import type { StripStatEntry } from '../../../../lib/sessionStripStats'
 import { PERMISSION_MODE_GLYPH, PERMISSION_MODE_LABEL } from '../pickers'
 import { type PendingPermission } from '../../../../lib/permissions'
 import { type QuestionPickerPlan } from './questionPicker'
+import { tuiGlyph } from '../../icons'
+import type { ViewIconSet } from '../../../viewSpec'
 import { type TuiSessionDetail } from '../../../../lib/tui/service'
 import { type SendState } from '../../../../lib/types'
 import { type TuiLiveToolActivity } from '../types'
@@ -62,6 +64,7 @@ export type ComposerKnobSegmentsContext = {
   composerCopilotContextTier: TuiCopilotContextTier
   composerEnableWorkflow: boolean
   permissionGlyphs?: 'default' | 'arrows' | 'none'
+  iconSet?: ViewIconSet
 }
 
 export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
@@ -70,7 +73,7 @@ export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
     composerAccentColor, composerModelLookupSettled, composerContextUsage, composerPlanLimits,
     sessionCostUsd, stripStats, tuiEffort, tuiOpenCodeAgent, composerCodexMode, composerCodexApproval, tuiCopilotMode,
     composerCopilotPermissionMode, composerCopilotContextTier, composerEnableWorkflow,
-    permissionGlyphs = 'default',
+    permissionGlyphs = 'default', iconSet,
   } = ctx
   const parts: InlineTextSegment[] = []
   // The mode lives here rather than on a row of its own above the dock, and
@@ -78,7 +81,7 @@ export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
   // hidden bypass is the one that matters. Its colour still warns.
   if (composerTargetSession?.provider === 'claude' && composerPermissionMode !== 'default') {
     parts.push({
-      text: `${permissionGlyphs === 'none' ? '' : permissionGlyphs === 'arrows' && composerPermissionMode !== 'plan' ? '»' : PERMISSION_MODE_GLYPH[composerPermissionMode] ?? ''} ${PERMISSION_MODE_LABEL[composerPermissionMode] ?? composerPermissionMode}`.trim(),
+      text: `${permissionGlyphs === 'none' ? '' : permissionGlyphs === 'arrows' && composerPermissionMode !== 'plan' ? tuiGlyph(iconSet, '»') : PERMISSION_MODE_GLYPH[composerPermissionMode] ?? ''} ${PERMISSION_MODE_LABEL[composerPermissionMode] ?? composerPermissionMode}`.trim(),
       fg: composerPermissionMode === 'bypassPermissions' ? theme.red : composerPermissionMode === 'plan' ? theme.dim : theme.amber,
     })
   }

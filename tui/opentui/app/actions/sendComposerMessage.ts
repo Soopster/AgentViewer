@@ -41,7 +41,7 @@ import { summarizeDurableSessionMessages } from '../../messageFingerprint'
 import { join, resolve } from 'node:path'
 import { isComposerTargetReady } from '../../splitPaneState'
 import { type ComposerPromptPart, type QueuedComposerSend, type ComposerDraftSnapshot, type SseFrame, type TuiLiveToolActivity, type TuiEffort, type TuiMentionResult, type SteeredComposerSend, type TuiCodexApproval, type TuiCopilotPermissionMode, type TuiCopilotContextTier, type ComposerSubmission, type NoticeTone } from '../types'
-import { NATIVE_OSC_ENABLED, LIVE_TEXT_FLUSH_MS, STREAM_STALL_SENTINEL, CLAUDE_STREAM_STALL_MS, NOTIFY_AFTER_MS, NOTIFY_PREVIEW_CHARS } from '../timing'
+import { NATIVE_OSC_ENABLED, liveTextFlushMs, STREAM_STALL_SENTINEL, CLAUDE_STREAM_STALL_MS, NOTIFY_AFTER_MS, NOTIFY_PREVIEW_CHARS } from '../timing'
 import { isLiveAssistantTextMessage, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractOpenCodeLiveToolThread, extractOpenCodeLiveSubagent, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractCopilotFinalAssistantMessage, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, liveAssistantTextKey, extractSseFrames } from '../liveStream'
 import { sessionKey } from '../sessionList'
 import { keepEmpty, keepFiltered, touchMapEntry } from '../collections'
@@ -187,7 +187,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     readWorkspaceDraftParts, restoreComposerPromptPartExtmarks, clearSessionRunning,
     exitInProgressRef,
   } = ctx
-  const liveTextBatch = createLiveTextBatch(publishLiveTranscriptMessages, LIVE_TEXT_FLUSH_MS)
+  const liveTextBatch = createLiveTextBatch(publishLiveTranscriptMessages, liveTextFlushMs())
   const setLiveTranscriptMessages: typeof publishLiveTranscriptMessages = (update) => {
     liveTextBatch.flush()
     publishLiveTranscriptMessages(update)
@@ -1127,7 +1127,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         pendingLiveReasoningRef.current = `${pendingLiveReasoningRef.current}${reasoningDelta}`
         liveTextTargetSessionRef.current = targetSession
         if (liveTextFlushTimerRef.current == null) {
-          liveTextFlushTimerRef.current = setTimeout(flushLiveText, LIVE_TEXT_FLUSH_MS)
+          liveTextFlushTimerRef.current = setTimeout(flushLiveText, liveTextFlushMs())
         }
       }
 
@@ -1191,7 +1191,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       // that was only a workaround for the OpenTUI RAF freeze the timer now
       // solves generically — so the provider split is gone.
       if (liveTextFlushTimerRef.current == null) {
-        liveTextFlushTimerRef.current = setTimeout(flushLiveText, LIVE_TEXT_FLUSH_MS)
+        liveTextFlushTimerRef.current = setTimeout(flushLiveText, liveTextFlushMs())
       }
     }
 

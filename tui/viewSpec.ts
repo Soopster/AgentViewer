@@ -89,6 +89,8 @@ export type ViewSubagentGlyphs = 'default' | 'plain' | 'letters'
 export type ViewStickyPromptLabel = 'prompt' | 'bar' | 'none'
 /** How far one wheel tick moves a transcript. */
 /** Whether a transcript sticks to the newest output, or stays where it is until you scroll. */
+/** How often streamed text is drawn in the terminal. Auto follows the terminal (about every 16ms, slower on Windows Terminal). */
+export type ViewStreamRefresh = 'auto' | 'fast' | 'smooth' | 'relaxed' | 'slow'
 export type ViewFollowOutput = 'follow' | 'manual'
 export type ViewWheelScroll = 'accelerated' | 'steady' | 'fast' | 'gentle'
 export type ViewPromptRuleStyle = 'heavy' | 'single' | 'double'
@@ -218,6 +220,7 @@ export type ViewSpec = {
   stickyPromptLabel: ViewStickyPromptLabel
   wheelScroll: ViewWheelScroll
   followOutput: ViewFollowOutput
+  streamRefresh: ViewStreamRefresh
   permissionGlyphs: ViewPermissionGlyphs
   railSelectedMarker: ViewRailSelectedMarker
   railActivityGlyphs: ViewRailActivityGlyphs
@@ -350,7 +353,7 @@ const CARDS: ViewSpec = {
   density: null, transcriptWidth: null, showToolCalls: null, diffLayout: null, lightweight: null, stickyHeaders: null,
   toolbarIconSet: null, transcriptIconSet: null, scrollbarIconSet: 'standard', windowIconSet: null, popupIconSet: null, workspaceIconSet: null,
   composerIconSet: null, tabIconSet: null, railIconSet: null,
-  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow',
+  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow', streamRefresh: 'auto',
   composerPrompt: 'auto', permissionGlyphs: 'default', railSelectedMarker: '▎', railActivityGlyphs: 'default', railPinGlyphs: 'stars', railSettledMarker: '✓', railFoldMarkers: 'triangles',
 }
 const STREAM: ViewSpec = {
@@ -710,6 +713,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'accelerated', label: 'accelerated' }, { value: 'steady', label: 'steady' }, { value: 'fast', label: 'fast' }, { value: 'gentle', label: 'gentle' }] },
   { key: 'followOutput', section: 'Layout', label: 'New output', help: 'A transcript follows the newest output, or stays where it is until you scroll down.',
     options: [{ value: 'follow', label: 'follow' }, { value: 'manual', label: 'stay put' }] },
+  { key: 'streamRefresh', section: 'Layout', label: 'Streaming refresh', help: 'How often a reply is redrawn as it streams. Slower costs less CPU; the text arrives at the same speed.',
+    options: [{ value: 'auto', label: 'auto' }, { value: 'fast', label: '16ms' }, { value: 'smooth', label: '50ms' }, { value: 'relaxed', label: '120ms' }, { value: 'slow', label: '300ms' }] },
   { key: 'subagentGlyphs', section: 'Agents', label: 'Subagent strip glyphs', help: 'The marks on the strip naming a turn\'s sub-agents.',
     options: [{ value: 'default', label: '● ✓ × ·' }, { value: 'plain', label: '* + x .' }, { value: 'letters', label: 'R D F ?' }] },
   { key: 'stickyPromptLabel', section: 'Layout', label: 'Sticky prompt label', help: 'The label before the pinned prompt at the top of a transcript.',

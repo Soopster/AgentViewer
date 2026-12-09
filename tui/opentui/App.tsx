@@ -71,6 +71,7 @@ import { toBmpSafe } from './bmp'
 import { useTerminalTitle } from './terminalTitle'
 import { railGlyphsOf } from './app/railGlyphs'
 import { setChromeText } from './app/chromeText'
+import { setStreamRefresh } from './app/timing'
 import { setMarkdownGlyphs } from './markdownGlyphs'
 import { loadBridgeMessagesForSession, addBridgeMessage, channelBridgeFileOutboxStorage } from '../../lib/bridgeMessages'
 import { isAgentProvider, getProviderCapabilities } from '../../lib/provider'
@@ -1157,8 +1158,9 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   useTerminalTitle(terminalTitle, selectedSessionBusy, viewSpec.activityMarker)
   useEffect(() => setSpinnerFramesStyle(viewSpec.spinnerFrames), [viewSpec.spinnerFrames])
   setToolColorMode(viewSpec.toolColors)
+  setStreamRefresh(viewSpec.streamRefresh)
   setMarkdownGlyphs(viewSpec.taskMarkers, viewSpec.tableBorder, viewSpec.transcriptIconSet ?? viewSpec.iconSet)
-  setChromeText(viewSpec.railTitle, viewSpec.railSortLabels, viewSpec.queueMarker, viewSpec.taskFold)
+  setChromeText(viewSpec.railTitle, viewSpec.railSortLabels, viewSpec.queueMarker, viewSpec.taskFold, viewSpec.railIconSet ?? viewSpec.iconSet)
   const {
     activateTranscriptDiffHover, openScopedTranscriptDiffNote, openTranscriptDiffNote,
     deleteTranscriptDiffNote, toggleTranscriptDiffCardSet, clearTranscriptDiffSelectionForCard,
