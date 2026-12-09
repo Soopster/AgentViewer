@@ -2260,6 +2260,13 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   const visibleComposerError = composerActivityVisible ? composerError : null
   const visibleLiveToolActivities = composerActivityVisible ? liveToolActivities : []
   const visibleRunningToolCount = composerActivityVisible ? activeRunningToolCount : 0
+  // The live tools row as the view shapes it. Hidden means an empty list, which also drops its rows from the dock's height.
+  const toolsRowActivities = useMemo(() => {
+    if (viewSpec.toolsRow === 'off') return []
+    const keep = viewSpec.toolsLatest === 'all' ? Infinity : Number(viewSpec.toolsLatest)
+    const only = viewSpec.toolsRow === 'running' ? visibleLiveToolActivities.filter(a => a.status === 'running') : visibleLiveToolActivities
+    return only.length > keep ? only.slice(-keep) : only
+  }, [viewSpec.toolsRow, viewSpec.toolsLatest, visibleLiveToolActivities])
   // A stalled owned stream can drop composerSendState to idle while the turn
   // continues server-side. Treat reconciliation and reattachment as running
   // everywhere that reserves or renders the live-turn status row. Owned state
@@ -2293,7 +2300,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     pendingPermissions, questionFocusIndex, questionOptionIndex, height, workspaceSwitcherVisible,
     searchMode, sessionSearchMode, composerDockHeight, composerPopoverHeight,
     presentationHidesComposer, composerTurnStatusInBorder, composerActivityVisible,
-    hasSubagentTail, visibleLiveToolActivities, visibleRunningToolCount, livePromptSuggestion,
+    hasSubagentTail, visibleLiveToolActivities: toolsRowActivities, visibleRunningToolCount, livePromptSuggestion,
     composerSendState, hideLiveText: !viewSpec.liveText, liveAssistantTextCardVisible, liveStatus,
     composerLiveReasoning, hideLiveReasoning: !viewSpec.liveReasoning, composerTargetSession, sessionDetail, width,
     composerWindowOpen, composerHidden, fullscreenMode, surfacePanelOpen, surfacePanelPlacement,
@@ -7857,8 +7864,12 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
           visibleAwaitingPersistedTurn={visibleAwaitingPersistedTurn}
           composerTargetSession={composerTargetSession}
           sessionDetail={sessionDetail}
-          visibleLiveToolActivities={visibleLiveToolActivities}
-          runningToolsOnly={viewSpec.toolRows === 'activity-log' || viewSpec.toolRows === 'compact-counts'}
+          visibleLiveToolActivities={toolsRowActivities}
+          runningToolsOnly={viewSpec.toolsRow === 'running' || viewSpec.toolRows === 'activity-log' || viewSpec.toolRows === 'compact-counts'}
+          toolsCount={viewSpec.toolsRow === 'count'}
+          toolsLabel={viewSpec.toolsLabel}
+          toolsMarks={viewSpec.toolsMarks}
+          toolsSeparator={viewSpec.toolsSeparator}
           visibleRunningToolCount={visibleRunningToolCount}
           composerActivityVisible={composerActivityVisible}
           liveSubagentText={liveSubagentText}

@@ -43,6 +43,10 @@ type ComposerStatusStackProps = {
   sessionDetail: TuiSessionDetail | null
   visibleLiveToolActivities: TuiLiveToolActivity[]
   runningToolsOnly?: boolean
+  toolsCount?: boolean
+  toolsLabel?: 'default' | 'running' | 'none'
+  toolsMarks?: 'default' | 'ascii' | 'none'
+  toolsSeparator?: 'spaces' | 'dots' | 'bars'
   visibleRunningToolCount: number
   composerActivityVisible: boolean
   liveSubagentText: Record<string, string>
@@ -64,6 +68,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
     densityState, composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix,
     workingAnimation, composerWaitingOnUser, reattachedRunning, visibleAwaitingPersistedTurn, composerTargetSession,
     sessionDetail, visibleLiveToolActivities, visibleRunningToolCount, composerActivityVisible, runningToolsOnly,
+    toolsCount, toolsLabel = 'default', toolsMarks = 'default', toolsSeparator = 'spaces',
     liveSubagentText, livePromptSuggestion, composerSendState, composerStatusMessage,
     visibleComposerLiveText, visibleComposerError, liveAssistantTextCardVisible,
     liveAssistantPreviewLines, composerAccentColor,
@@ -156,12 +161,14 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
           <text fg={runningToolsOnly ? theme.amber : theme.green} wrapMode="none">{`${statusMarker ?? (dotStatus ? '●' : '▌')} `}</text>
           <text wrapMode="none">
             {renderInlineTextSegments([
-              { text: runningToolsOnly ? 'Running  ' : 'tools  ', fg: runningToolsOnly ? theme.amber : theme.dim },
-              ...(runningToolsOnly ? visibleLiveToolActivities.filter(a => a.status === 'running') : visibleLiveToolActivities).flatMap((a, i): InlineTextSegment[] => [
-                ...(i > 0 ? [{ text: '  ', fg: theme.dim }] : []),
-                { text: a.label, fg: a.status === 'running' ? theme.text : theme.muted },
-                ...(runningToolsOnly ? [] : [{ text: a.status === 'running' ? ' ●' : ' ✓', fg: a.status === 'running' ? theme.green : theme.dim }]),
-              ]),
+              ...(toolsLabel === 'none' ? [] : [{ text: toolsLabel === 'running' || (toolsLabel === 'default' && runningToolsOnly) ? 'Running  ' : 'tools  ', fg: runningToolsOnly ? theme.amber : theme.dim }]),
+              ...(toolsCount
+                ? [{ text: `${visibleRunningToolCount} running${visibleLiveToolActivities.length > visibleRunningToolCount ? ` · ${visibleLiveToolActivities.length - visibleRunningToolCount} done` : ''}`, fg: theme.text }]
+                : (runningToolsOnly ? visibleLiveToolActivities.filter(a => a.status === 'running') : visibleLiveToolActivities).flatMap((a, i): InlineTextSegment[] => [
+                    ...(i > 0 ? [{ text: toolsSeparator === 'dots' ? ' · ' : toolsSeparator === 'bars' ? ' │ ' : '  ', fg: theme.dim }] : []),
+                    { text: a.label, fg: a.status === 'running' ? theme.text : theme.muted },
+                    ...(runningToolsOnly || toolsMarks === 'none' ? [] : [{ text: toolsMarks === 'ascii' ? (a.status === 'running' ? ' *' : ' +') : (a.status === 'running' ? ' ●' : ' ✓'), fg: a.status === 'running' ? theme.green : theme.dim }]),
+                  ])),
             ], Math.max(width - 6, 16), theme.dim)}
           </text>
         </box>

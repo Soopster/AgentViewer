@@ -103,6 +103,11 @@ export type ViewWording = 'default' | 'brief'
 export type ViewFleetLabel = 'fleet' | 'agents' | 'none'
 export type ViewComposerPlaceholder = 'default' | 'minimal' | 'none'
 export type ViewStreamReveal = 'live' | 'lines' | 'paragraphs' | 'steps'
+export type ViewToolsRow = 'all' | 'running' | 'count' | 'off'
+export type ViewToolsLatest = 'all' | '3' | '1'
+export type ViewToolsLabel = 'default' | 'running' | 'none'
+export type ViewToolsMarks = 'default' | 'ascii' | 'none'
+export type ViewToolsSeparator = 'spaces' | 'dots' | 'bars'
 export type ViewFollowOutput = 'follow' | 'manual'
 export type ViewWheelScroll = 'accelerated' | 'steady' | 'fast' | 'gentle'
 export type ViewPromptRuleStyle = 'heavy' | 'single' | 'double'
@@ -232,6 +237,11 @@ export type ViewSpec = {
   stickyPromptLabel: ViewStickyPromptLabel
   wheelScroll: ViewWheelScroll
   followOutput: ViewFollowOutput
+  toolsRow: ViewToolsRow
+  toolsLatest: ViewToolsLatest
+  toolsLabel: ViewToolsLabel
+  toolsMarks: ViewToolsMarks
+  toolsSeparator: ViewToolsSeparator
   fleetLabel: ViewFleetLabel
   composerPlaceholder: ViewComposerPlaceholder
   wording: ViewWording
@@ -377,7 +387,7 @@ const CARDS: ViewSpec = {
   density: null, transcriptWidth: null, showToolCalls: null, diffLayout: null, lightweight: null, stickyHeaders: null,
   toolbarIconSet: null, transcriptIconSet: null, scrollbarIconSet: 'standard', windowIconSet: null, popupIconSet: null, workspaceIconSet: null,
   composerIconSet: null, tabIconSet: null, railIconSet: null,
-  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow', fleetLabel: 'fleet', composerPlaceholder: 'default', wording: 'default', prefetch: 'default', openDelay: 'default', idleTickerSpeed: 'default', workingSpeed: 'default', doubleClick: 'default', notifyAfter: 'default', gitPoll: 'default', livePoll: 'default', streamRefresh: 'auto', streamReveal: 'live',
+  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow', toolsRow: 'all', toolsLatest: 'all', toolsLabel: 'default', toolsMarks: 'default', toolsSeparator: 'spaces', fleetLabel: 'fleet', composerPlaceholder: 'default', wording: 'default', prefetch: 'default', openDelay: 'default', idleTickerSpeed: 'default', workingSpeed: 'default', doubleClick: 'default', notifyAfter: 'default', gitPoll: 'default', livePoll: 'default', streamRefresh: 'auto', streamReveal: 'live',
   composerPrompt: 'auto', permissionGlyphs: 'default', railSelectedMarker: '▎', railActivityGlyphs: 'default', railPinGlyphs: 'stars', railSettledMarker: '✓', railFoldMarkers: 'triangles',
 }
 const STREAM: ViewSpec = {
@@ -773,6 +783,16 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'default', label: '▶▶' }, { value: 'arrows', label: '»' }, { value: 'none', label: 'words only' }] },
   { key: 'railSnoozeMarker', section: 'Rail', label: 'Rail snooze mark', help: 'The mark on a snoozed session in the rail.',
     options: [{ value: 'z', label: 'z' }, { value: '☾', label: '☾' }, { value: '◷', label: '◷' }] },
+  { key: 'toolsRow', section: 'Composer', label: 'Live tools row', help: 'The row over the composer listing the tools a turn is running: every tool, only the running ones, a count, or hidden.',
+    options: [{ value: 'all', label: 'all tools' }, { value: 'running', label: 'running only' }, { value: 'count', label: 'count' }, { value: 'off', label: 'hidden' }] },
+  { key: 'toolsLatest', section: 'Composer', label: 'Live tools shown', help: 'How many of the newest tools the row names.',
+    options: [{ value: 'all', label: 'all' }, { value: '3', label: 'latest 3' }, { value: '1', label: 'latest 1' }] },
+  { key: 'toolsLabel', section: 'Composer', label: 'Live tools label', help: 'The word that starts the row.',
+    options: [{ value: 'default', label: 'tools' }, { value: 'running', label: 'Running' }, { value: 'none', label: 'none' }] },
+  { key: 'toolsMarks', section: 'Composer', label: 'Live tools marks', help: 'The marks after each tool: running and finished.',
+    options: [{ value: 'default', label: '● ✓' }, { value: 'ascii', label: '* +' }, { value: 'none', label: 'none' }] },
+  { key: 'toolsSeparator', section: 'Composer', label: 'Live tools separator', help: 'What sits between the tools.',
+    options: [{ value: 'spaces', label: 'spaces' }, { value: 'dots', label: ' · ' }, { value: 'bars', label: ' │ ' }] },
   { key: 'composerStatusMarker', section: 'Composer', label: 'Status glyph', help: 'The glyph leading the composer\'s turn status. Auto follows the status style.',
     options: [{ value: 'auto', label: 'auto' }, { value: '▌', label: '▌' }, { value: '●', label: '●' }, { value: '◆', label: '◆' }, { value: '›', label: '›' }] },
   { key: 'queueMarker', section: 'Composer', label: 'Queue markers', help: 'How the queued-message list numbers its entries.',
