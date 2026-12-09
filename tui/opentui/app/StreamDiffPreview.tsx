@@ -6,7 +6,8 @@ import { detectTuiCodeFiletypeFromPath } from '../../codeFiletypes'
 import type { TuiTranscriptCard } from '../../format'
 import type { TuiThemePalette } from '../../theme'
 import { cardDiffView, cardDiffText, filePathFromDiffText, diffMetaFilePath } from './transcriptRows'
-import { diffRowColor, formatDiffLineNumber, diffRowIndicator } from './transcriptStyle'
+import { diffRowColor, formatDiffLineNumber, diffIndicatorFor } from './transcriptStyle'
+import type { ViewDiffMarkers } from '../../viewSpec'
 import type { TuiPierreDiffRow } from '../pierreDiffView'
 import type { SelectionColors } from '../selectionTree'
 import { fitText } from '../textLayout'
@@ -51,13 +52,14 @@ export function streamDiffPreviewData(card: TuiTranscriptCard): StreamDiffPrevie
   return value
 }
 export function StreamDiffPreview({
-  card, theme, syntaxStyle, width, selectionColors,
+  card, theme, syntaxStyle, width, selectionColors, diffMarkers,
 }: {
   card: TuiTranscriptCard
   theme: TuiThemePalette
   syntaxStyle: SyntaxStyle | null
   width: number
   selectionColors: SelectionColors
+  diffMarkers?: ViewDiffMarkers
 }) {
   const preview = streamDiffPreviewData(card)
   if (!preview) return null
@@ -88,7 +90,7 @@ export function StreamDiffPreview({
               <React.Fragment key={`${row.key}:gutter`}>
                 {index > 0 ? '\n' : null}
                 <span fg={diffRowColor(row, theme)}>
-                  {`${formatDiffLineNumber(row.newLine ?? row.oldLine, preview.gutterWidth)} ${row.indicator ?? diffRowIndicator(row)} `}
+                  {`${formatDiffLineNumber(row.newLine ?? row.oldLine, preview.gutterWidth)} ${diffIndicatorFor(row, diffMarkers)} `}
                 </span>
               </React.Fragment>
             ))}

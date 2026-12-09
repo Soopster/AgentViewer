@@ -9,6 +9,7 @@ import { prepareMarkdownCode } from './markdownCodeClient'
 import { VirtualTranscriptRows } from './VirtualTranscriptRows'
 import { useWindowSnapshot, useWindowVisible } from './windowActivity'
 import './MarkdownTableSelection'
+import { markdownTableBorder, markdownTableRules } from './markdownGlyphs'
 import type { MarkdownTableCell, MarkdownTableSelection } from './MarkdownTableSelection'
 
 function inlineStyle(style: SyntaxStyle, scope: string) {
@@ -82,21 +83,22 @@ export function MarkdownTable({ block, ...props }: SelectableMarkdownProps & { b
     event.preventDefault()
     renderer.startSelection(owner, event.x, event.y)
   }
-  const border = (left: string, middle: string, right: string) => left + columns.map(value => '─'.repeat(value)).join(middle) + right
+  const rules = markdownTableRules()
+  const border = (corners: readonly [string, string, string]) => corners[0] + columns.map(value => rules.h.repeat(value)).join(corners[1]) + corners[2]
   const divider = (text: string) => <text content={text} fg={props.borderColor} height={1} wrapMode="none" selectable={false} />
   return <markdownTableSelection ref={selection} cells={cells.current} columns={columns} width={width} flexDirection="column"
     onMouseDown={beginSelection}><VirtualTranscriptRows rows={block.table.rows} threshold={0} rowKey={row => row.key}
     documentKey={`${props.documentKey}:${block.key}:table`} geometryKey={`table:${props.width}:${links}`}
     estimateHeight={row => Math.max(1, ...row.cells.map((cell, index) => Math.ceil((links ? cell.linkedWidth : cell.width) / columns[index]!))) + 1 + (row.last ? 1 : 0)}
     renderRow={(row, rowIndex) => <box flexDirection="column" width={width}>
-      {divider(row.header ? border('┌', '┬', '┐') : border('├', '┼', '┤'))}
-      <box flexDirection="row" width={width} border={['left']} borderColor={props.borderColor}>
-        {row.cells.map((cell, index) => <box key={index} flexDirection="column" width={columns[index]! + 1} border={['right']} borderColor={props.borderColor}>
+      {divider(row.header ? border(rules.top) : border(rules.mid))}
+      <box flexDirection="row" width={width} border={['left']} borderStyle={markdownTableBorder()} borderColor={props.borderColor}>
+        {row.cells.map((cell, index) => <box key={index} flexDirection="column" width={columns[index]! + 1} border={['right']} borderStyle={markdownTableBorder()} borderColor={props.borderColor}>
           <text ref={node => { const key = `${row.key}:${index}`; if (node) cells.current.set(key, { row: rowIndex, column: index, node }); else cells.current.delete(key) }}
             content={new StyledText(inlineChunks(cell.spans, props.syntaxStyle, links, row.header))} fg={props.fg}
             width={columns[index]} wrapMode="word" selectable={false} onMouseDown={beginSelection} {...props.selectionColors} />
         </box>)}
       </box>
-      {row.last ? divider(border('└', '┴', '┘')) : null}
+      {row.last ? divider(border(rules.bottom)) : null}
     </box>} /></markdownTableSelection>
 }

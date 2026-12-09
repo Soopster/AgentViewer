@@ -69,6 +69,7 @@ import { peekSessionPr, subscribeSessionPr } from './sessionPrStore'
 import { toast } from './toastStore'
 import { toBmpSafe } from './bmp'
 import { useTerminalTitle } from './terminalTitle'
+import { setMarkdownGlyphs } from './markdownGlyphs'
 import { loadBridgeMessagesForSession, addBridgeMessage, channelBridgeFileOutboxStorage } from '../../lib/bridgeMessages'
 import { isAgentProvider, getProviderCapabilities } from '../../lib/provider'
 import { TaskSidePanel } from './TaskSidePanel'
@@ -310,7 +311,7 @@ import { registerSubagentRowOpener } from './app/windowCardActions'
 import { handleTurnOutlineKey } from './app/turnOutline'
 import { subagentName } from '../../lib/subagentActivity'
 import type { SubagentActivity } from '../../lib/types'
-import { mixHexColor, buildComposerSyntaxStyle, densityConfig, buildSyntaxStyle, registerTurnSummaryOpener } from './app/transcriptStyle'
+import { mixHexColor, buildComposerSyntaxStyle, densityConfig, buildSyntaxStyle, registerTurnSummaryOpener, setToolColorMode } from './app/transcriptStyle'
 
 
 import { cardDiffText, filePathFromDiffText, agentToolCardsFor, agentToolCardIsExpanded, nestedAgentToolDisplay, visibleCardsForTranscriptView, resolveExpandedCardKeys } from './app/transcriptRows'
@@ -1152,6 +1153,8 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   }, [selectedSession])
   useTerminalTitle(terminalTitle, selectedSessionBusy, viewSpec.activityMarker)
   useEffect(() => setSpinnerFramesStyle(viewSpec.spinnerFrames), [viewSpec.spinnerFrames])
+  setToolColorMode(viewSpec.toolColors)
+  setMarkdownGlyphs(viewSpec.taskMarkers, viewSpec.tableBorder)
   const {
     activateTranscriptDiffHover, openScopedTranscriptDiffNote, openTranscriptDiffNote,
     deleteTranscriptDiffNote, toggleTranscriptDiffCardSet, clearTranscriptDiffSelectionForCard,

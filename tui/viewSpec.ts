@@ -21,7 +21,7 @@ export type ViewMessageLayout = 'markers' | 'continuous'
 export const VIEW_BORDER_THEMES = ['square', 'rounded', 'heavy', 'double', 'mixed', 'dashed', 'heavy-dashed', 'dotted', 'ascii'] as const
 export type ViewBorderTheme = typeof VIEW_BORDER_THEMES[number]
 export type ViewIconSet = 'standard' | 'nerd-font' | 'powerline' | 'diamond' | 'slant' | 'pixel' | 'flame'
-export type ViewScrollbarStyle = 'solid' | 'thin' | 'pill' | 'dotted'
+export type ViewScrollbarStyle = 'solid' | 'thin' | 'pill' | 'dotted' | 'bar' | 'double' | 'ascii'
 export type ViewPromptMarker = '❯' | '›' | '>' | '▸' | '$'
 /** `tone` picks the glyph from the reply's first line (● result, × error, ▲ system, • text) and lights the cursor card ❯. */
 export type ViewReplyMarker = 'tone' | '•' | '●' | '◦' | '·' | '▹'
@@ -52,6 +52,27 @@ export type ViewThinkingFold = 'chevron' | 'triangle' | 'sign' | 'circle'
 export type ViewTruncationMarker = '…' | '...' | '⋯' | '~'
 /** The frame set of the composer's waiting spinner and the idle ticker; `auto` picks one per session. */
 export type ViewSpinnerFrames = 'auto' | 'braille' | 'sweep' | 'circle' | 'arc' | 'quadrant' | 'ascii' | 'dots'
+/** The line drawn between turns and around a compaction notice. */
+export type ViewTurnRuleGlyph = '─' | '━' | '═' | '-' | '·'
+/** The `+`/`-` column of a diff drawn in the transcript. */
+export type ViewDiffMarkers = 'plain' | 'bars' | 'arrows' | 'dots'
+/** `auto` keeps each place's own habit: 24-hour message times, the locale's turn-summary time. */
+export type ViewTimeFormat = 'auto' | '24h' | '12h'
+/** The colour of a tool's name and marker: a colour per tool, one accent, or plain text. */
+export type ViewToolColors = 'themed' | 'accent' | 'mono'
+/** Border drawn around a card outside the stream views, and the bar left of your prompts. */
+export type ViewCardBorder = 'single' | 'rounded' | 'double' | 'heavy'
+/** Task-list checkboxes in rendered markdown. */
+export type ViewTaskMarkers = 'box' | 'brackets' | 'circles'
+/** How a folded tool row spells the tool's name. */
+export type ViewToolLabels = 'default' | 'title' | 'upper' | 'lower'
+export type ViewPromptRuleStyle = 'heavy' | 'single' | 'double'
+/** Blank rows between stream cards; `auto` follows the density. */
+export type ViewCardGap = 'auto' | 'none' | 'tight' | 'loose'
+/** Tints every marker not already coloured by state; `default` leaves them to the view. */
+export type ViewMarkerAccent = 'default' | 'amber' | 'green' | 'violet' | 'cyan' | 'red'
+/** A column cap on stream prose narrower than the transcript width. */
+export type ViewProseColumns = 'auto' | '80' | '100' | '120'
 export type ViewWorkingAnimation = 'spinner' | 'pulse' | 'steady' | 'status-text' | 'flash'
 export type ViewTextWidth = 'measure' | 'full'
 export type ViewTranscriptWidth = 'readable' | 'centered' | 'full'
@@ -113,6 +134,20 @@ export type ViewSpec = {
   thinking: ViewThinking
   toolRows: ViewToolRows
   activityMarker: ViewActivityMarker
+  turnRuleGlyph: ViewTurnRuleGlyph
+  diffMarkers: ViewDiffMarkers
+  toolHints: boolean
+  timeFormat: ViewTimeFormat
+  toolColors: ViewToolColors
+  toolLabels: ViewToolLabels
+  cardBorder: ViewCardBorder
+  promptRuleStyle: ViewPromptRuleStyle
+  taskMarkers: ViewTaskMarkers
+  tableBorder: ViewCardBorder
+  hangIndent: boolean
+  cardGap: ViewCardGap
+  markerAccent: ViewMarkerAccent
+  proseColumns: ViewProseColumns
   cursorMarker: ViewCursorMarker
   cardCursorMarker: ViewCursorMarker
   cardSelectedMarker: ViewCardSelectedMarker
@@ -170,6 +205,8 @@ export type ViewSpec = {
   stripCache: boolean
   stripLines: boolean
   stripDuration: boolean
+  /** Readings plugins add to the strip (`stripItems` in a plugin manifest). */
+  stripPlugins: boolean
   /** Two rows give the plan limits, pull request and session readings a row of their own. */
   stripRows: 'one' | 'two'
   /** The idle key hints at the strip's right end. */
@@ -188,8 +225,6 @@ export type ViewSpec = {
   tabSeparators: boolean
   tabTitle: 'title' | 'folder' | 'folder-title'
   /** What the strip behind inactive tabs is painted: halfway to the window surface, the surface, or the app background. */
-  /** Readings plugins add to the strip (`stripItems` in a plugin manifest). */
-  stripPlugins: boolean
   tabStripFill: ViewSurfaceFill
   /** How an inactive tab under the pointer is marked. */
   tabHover: 'tint' | 'pill' | 'raise' | 'underline' | 'text' | 'accent' | 'none'
@@ -240,7 +275,7 @@ export type ViewSpecKey = keyof ViewSpec
 
 /** What a card needs of a view. Identity is stable per spec (see `viewCardStyle`). */
 export type ViewCardStyle = Pick<ViewSpec, 'iconSet' | 'messageLayout' | 'promptMarker' | 'replyMarker' | 'markerColor' | 'promptBand' | 'promptRule'
-  | 'userBold' | 'thinking' | 'toolRows' | 'activityMarker' | 'cursorMarker' | 'cardCursorMarker' | 'cardSelectedMarker' | 'thinkingFold' | 'truncationMarker' | 'treeConnector' | 'statusOkMarker' | 'statusFailedMarker' | 'statusWarnMarker' | 'agentToolMarker' | 'agentRunningMarker' | 'agentFailedMarker' | 'agentUserMarker' | 'agentReplyMarker' | 'promptTimestamps' | 'replyTimestamps' | 'diffPreview' | 'textWidth'> & {
+  | 'userBold' | 'thinking' | 'toolRows' | 'activityMarker' | 'turnRuleGlyph' | 'diffMarkers' | 'toolHints' | 'timeFormat' | 'toolColors' | 'toolLabels' | 'cardBorder' | 'promptRuleStyle' | 'taskMarkers' | 'tableBorder' | 'hangIndent' | 'cardGap' | 'markerAccent' | 'proseColumns' | 'cursorMarker' | 'cardCursorMarker' | 'cardSelectedMarker' | 'thinkingFold' | 'truncationMarker' | 'treeConnector' | 'statusOkMarker' | 'statusFailedMarker' | 'statusWarnMarker' | 'agentToolMarker' | 'agentRunningMarker' | 'agentFailedMarker' | 'agentUserMarker' | 'agentReplyMarker' | 'promptTimestamps' | 'replyTimestamps' | 'diffPreview' | 'textWidth'> & {
   /** Turn rules drawn between messages (false drops `turn` landmarks; `break` gaps stay). */
   turnRules: boolean
   plainTurnSummary?: boolean | 'clock'
@@ -260,6 +295,7 @@ const CARDS: ViewSpec = {
   turnBoundaries: 'rules', turnFooter: false, showThinking: true, showSubagents: true, timeMarkers: true,
   iconSet: 'standard', messageLayout: 'markers', promptMarker: '❯', replyMarker: 'tone', markerColor: 'role', promptBand: 'stream', promptRule: true,
   userBold: true, thinking: 'tone', toolRows: 'default', activityMarker: 'static',
+  turnRuleGlyph: '─', diffMarkers: 'plain', toolHints: true, timeFormat: 'auto', toolColors: 'themed', toolLabels: 'default', cardBorder: 'single', promptRuleStyle: 'heavy', taskMarkers: 'box', tableBorder: 'single', hangIndent: true, cardGap: 'auto', markerAccent: 'default', proseColumns: 'auto',
   cursorMarker: '❯', cardCursorMarker: '>', cardSelectedMarker: ':', thinkingFold: 'chevron', truncationMarker: '…', spinnerFrames: 'auto',
   treeConnector: 'box', statusOkMarker: '●', statusFailedMarker: '×', statusWarnMarker: '▲',
   agentToolMarker: '⚙', agentRunningMarker: '○', agentFailedMarker: '×', agentUserMarker: '▸', agentReplyMarker: '●',
@@ -396,7 +432,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'scrollbar', section: 'Layout', label: 'Scrollbar', help: 'The scrollbar with its prompt, result and error markers, a plain scrollbar, or none.',
     options: [{ value: 'markers', label: 'with markers' }, { value: 'plain', label: 'plain' }, { value: 'hidden', label: 'hidden' }] },
   { key: 'scrollbarStyle', section: 'Layout', label: 'Scrollbar style', help: 'Shape of the transcript scrollbar thumb, with or without markers.',
-    options: [{ value: 'solid', label: 'Solid' }, { value: 'thin', label: 'Thin' }, { value: 'pill', label: 'Pill' }, { value: 'dotted', label: 'Dotted' }] },
+    options: [{ value: 'solid', label: 'Solid' }, { value: 'thin', label: 'Thin' }, { value: 'pill', label: 'Pill' }, { value: 'dotted', label: 'Dotted' }, { value: 'bar', label: 'Bar ┃', terminalOnly: true }, { value: 'double', label: 'Double ║', terminalOnly: true }, { value: 'ascii', label: 'ASCII |', terminalOnly: true }] },
   { key: 'scrollMarkerJump', section: 'Layout', label: 'Clickable markers', help: 'Click a prompt marker on the scrollbar to jump to it.', options: ON_OFF },
   { key: 'appTabs', section: 'Layout', label: 'App tabs', help: 'A Current / Sessions tab row above the transcript.', options: ON_OFF },
   { key: 'contextSidebar', section: 'Layout', label: 'Context sidebar', help: 'Reserve a column for session context beside a single window.', options: ON_OFF },
@@ -435,6 +471,32 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'default', label: 'default' }, { value: 'dim', label: 'muted' }, { value: 'shell-bold', label: 'bold name' }, { value: 'dollar-shell', label: '$ Shell' }, { value: 'activity-log', label: 'activity log' }, { value: 'compact-counts', label: 'compact counts', terminalOnly: true }, { value: 'command-previews', label: 'command previews', terminalOnly: true }, { value: 'tree-previews', label: 'tree previews' }] },
   { key: 'activityMarker', section: 'Style', label: 'Working marker', help: 'How the glyph of a running tool call animates in a stream view.',
     options: [{ value: 'static', label: 'static' }, { value: 'flash', label: 'flash' }, { value: 'pulse', label: 'pulse' }, { value: 'spinner', label: 'spinner' }, { value: 'fill', label: 'fill' }, { value: 'dots', label: 'dots' }] },
+  { key: 'turnRuleGlyph', section: 'Style', label: 'Turn rule glyph', help: 'The line drawn between turns and around a compaction notice.',
+    options: [{ value: '─', label: '─' }, { value: '━', label: '━' }, { value: '═', label: '═' }, { value: '-', label: '-' }, { value: '·', label: '·' }] },
+  { key: 'diffMarkers', section: 'Style', label: 'Diff markers', help: 'The added and removed column of a diff drawn in the transcript.',
+    options: [{ value: 'plain', label: '+ -' }, { value: 'bars', label: '▌' }, { value: 'arrows', label: '▸ ◂' }, { value: 'dots', label: '● ○' }] },
+  { key: 'toolHints', section: 'Style', label: 'Tool row hints', help: 'The "e details" and "(click to expand)" hints on folded tool rows.', options: ON_OFF },
+  { key: 'timeFormat', section: 'Style', label: 'Time format', help: 'Prompt and reply times as 24-hour or 12-hour.',
+    options: [{ value: 'auto', label: 'automatic' }, { value: '24h', label: '24-hour' }, { value: '12h', label: '12-hour' }] },
+  { key: 'toolColors', section: 'Style', label: 'Tool colours', help: 'A colour per tool, one accent for all, or plain text.',
+    options: [{ value: 'themed', label: 'per tool' }, { value: 'accent', label: 'one accent' }, { value: 'mono', label: 'plain' }] },
+  { key: 'toolLabels', section: 'Style', label: 'Tool names', help: 'How a folded tool row spells the tool\'s name.',
+    options: [{ value: 'default', label: 'as reported' }, { value: 'title', label: 'Title case' }, { value: 'upper', label: 'UPPER' }, { value: 'lower', label: 'lower' }] },
+  { key: 'cardBorder', section: 'Style', label: 'Card border', help: 'The border of a card in the card views (the cursor card stays heavy).',
+    options: [{ value: 'single', label: 'single' }, { value: 'rounded', label: 'rounded' }, { value: 'double', label: 'double' }, { value: 'heavy', label: 'heavy' }] },
+  { key: 'promptRuleStyle', section: 'Style', label: 'Prompt rule style', help: 'The bar left of your prompts when the prompt rule is on.',
+    options: [{ value: 'heavy', label: '┃ heavy' }, { value: 'single', label: '│ single' }, { value: 'double', label: '║ double' }] },
+  { key: 'taskMarkers', section: 'Style', label: 'Task checkboxes', help: 'How a markdown task list draws done and open items.',
+    options: [{ value: 'box', label: '☑ ☐' }, { value: 'brackets', label: '[x] [ ]' }, { value: 'circles', label: '● ○' }] },
+  { key: 'tableBorder', section: 'Style', label: 'Table border', help: 'The lines drawn around markdown tables.',
+    options: [{ value: 'single', label: 'single' }, { value: 'rounded', label: 'rounded' }, { value: 'double', label: 'double' }, { value: 'heavy', label: 'heavy' }] },
+  { key: 'hangIndent', section: 'Style', label: 'Hanging indent', help: 'Wrapped lines keep the indent of their first line.', options: ON_OFF },
+  { key: 'cardGap', section: 'Style', label: 'Card gap', help: 'Blank rows between cards in a stream view.',
+    options: [{ value: 'auto', label: 'by density' }, { value: 'none', label: 'none' }, { value: 'tight', label: 'one row' }, { value: 'loose', label: 'two rows' }] },
+  { key: 'markerAccent', section: 'Style', label: 'Marker accent', help: 'Tint every marker the state does not already colour.',
+    options: [{ value: 'default', label: 'default' }, { value: 'amber', label: 'amber' }, { value: 'green', label: 'green' }, { value: 'violet', label: 'violet' }, { value: 'cyan', label: 'cyan' }, { value: 'red', label: 'red' }] },
+  { key: 'proseColumns', section: 'Style', label: 'Prose columns', help: 'Cap stream prose at this many columns.',
+    options: [{ value: 'auto', label: 'auto' }, { value: '80', label: '80' }, { value: '100', label: '100' }, { value: '120', label: '120' }] },
   { key: 'cursorMarker', section: 'Style', label: 'Row cursor glyph', help: 'The glyph before the row under the cursor in a stream view.',
     options: [{ value: '❯', label: '❯' }, { value: '>', label: '>' }, { value: '▶', label: '▶' }, { value: '›', label: '›' }] },
   { key: 'cardCursorMarker', section: 'Style', label: 'Card cursor glyph', help: 'The glyph in the title of the card under the cursor in card views.',
@@ -522,6 +584,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'stripCache', section: 'Composer', label: 'Strip cache hits', help: 'How much of the session\'s input came from the prompt cache, where reported.', options: ON_OFF },
   { key: 'stripLines', section: 'Composer', label: 'Strip lines changed', help: 'Lines added and removed, estimated from Edit and Write calls.', options: ON_OFF },
   { key: 'stripDuration', section: 'Composer', label: 'Strip active time', help: 'Time spent in turns, not counting the idle time between them.', options: ON_OFF },
+  { key: 'stripPlugins', section: 'Composer', label: 'Strip plugin items', help: 'Readings enabled plugins add to the strip.', options: ON_OFF },
   { key: 'stripRows', section: 'Composer', label: 'Strip rows', help: 'One row, or a second one for limits, the pull request and session readings.',
     options: [{ value: 'one', label: 'one' }, { value: 'two', label: 'two' }] },
   { key: 'stripHints', section: 'Composer', label: 'Strip key hints', help: 'The idle key hints on the right. Hints for a running turn and the reader\'s status bar stay.', options: ON_OFF },
@@ -554,7 +617,6 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'spinner', label: 'spinner' }, { value: 'dot', label: 'dot' }, { value: 'off', label: 'off' }] },
   { key: 'tabOverflow', section: 'Tabs', label: 'Overflow', help: 'Tabs that do not fit: scroll with arrows, or a +N button that opens the tab list.',
     options: [{ value: 'scroll', label: 'scroll' }, { value: 'more', label: '+N button' }] },
-  { key: 'stripPlugins', section: 'Composer', label: 'Strip plugin items', help: 'Readings enabled plugins add to the strip.', options: ON_OFF },
   { key: 'tabTruncate', section: 'Tabs', label: 'Truncate', help: 'Cut a long title at its end, or in the middle so its last words stay.',
     options: [{ value: 'end', label: 'end' }, { value: 'middle', label: 'middle' }] },
   { key: 'workspaceSwitcher', section: 'Tabs', label: 'Show workspace switcher', help: 'Show or hide the standalone workspace tabs for this view. The Spaces manager and Omni Bar option are still available.',
@@ -767,7 +829,8 @@ export function viewCardStyle(spec: ViewSpec): ViewCardStyle {
     style = {
       iconSet: spec.transcriptIconSet ?? spec.iconSet, messageLayout: spec.messageLayout, promptMarker: spec.promptMarker, replyMarker: spec.replyMarker, markerColor: spec.markerColor, promptBand: spec.promptBand,
       promptRule: spec.promptRule, userBold: spec.userBold, thinking: spec.thinking, toolRows: spec.toolRows,
-      activityMarker: spec.activityMarker, cursorMarker: spec.cursorMarker, cardCursorMarker: spec.cardCursorMarker, cardSelectedMarker: spec.cardSelectedMarker,
+      activityMarker: spec.activityMarker, turnRuleGlyph: spec.turnRuleGlyph, diffMarkers: spec.diffMarkers, toolHints: spec.toolHints,
+      timeFormat: spec.timeFormat, toolColors: spec.toolColors, toolLabels: spec.toolLabels, cardBorder: spec.cardBorder, promptRuleStyle: spec.promptRuleStyle, taskMarkers: spec.taskMarkers, tableBorder: spec.tableBorder, hangIndent: spec.hangIndent, cardGap: spec.cardGap, markerAccent: spec.markerAccent, proseColumns: spec.proseColumns, cursorMarker: spec.cursorMarker, cardCursorMarker: spec.cardCursorMarker, cardSelectedMarker: spec.cardSelectedMarker,
       thinkingFold: spec.thinkingFold, truncationMarker: spec.truncationMarker, treeConnector: spec.treeConnector,
       statusOkMarker: spec.statusOkMarker, statusFailedMarker: spec.statusFailedMarker, statusWarnMarker: spec.statusWarnMarker, agentToolMarker: spec.agentToolMarker, agentRunningMarker: spec.agentRunningMarker,
       agentFailedMarker: spec.agentFailedMarker, agentUserMarker: spec.agentUserMarker, agentReplyMarker: spec.agentReplyMarker,
@@ -802,7 +865,8 @@ export function nestedViewCardStyle(parent: ViewCardStyle): ViewCardStyle {
       ...viewCardStyle(BUILTIN_VIEW_SPECS.stream), iconSet: parent.iconSet, messageLayout: parent.messageLayout,
       promptBand: continuous ? 'continuous' : 'stream', userBold: !continuous, turnRules: !continuous,
       toolRows: parent.toolRows === 'activity-log' ? parent.toolRows : 'default',
-      activityMarker: parent.activityMarker, cursorMarker: parent.cursorMarker, cardCursorMarker: parent.cardCursorMarker, cardSelectedMarker: parent.cardSelectedMarker,
+      activityMarker: parent.activityMarker, turnRuleGlyph: parent.turnRuleGlyph, diffMarkers: parent.diffMarkers, toolHints: parent.toolHints,
+      timeFormat: parent.timeFormat, toolColors: parent.toolColors, toolLabels: parent.toolLabels, cardBorder: parent.cardBorder, promptRuleStyle: parent.promptRuleStyle, taskMarkers: parent.taskMarkers, tableBorder: parent.tableBorder, hangIndent: parent.hangIndent, cardGap: parent.cardGap, markerAccent: parent.markerAccent, proseColumns: parent.proseColumns, cursorMarker: parent.cursorMarker, cardCursorMarker: parent.cardCursorMarker, cardSelectedMarker: parent.cardSelectedMarker,
       thinkingFold: parent.thinkingFold, truncationMarker: parent.truncationMarker, treeConnector: parent.treeConnector,
       statusOkMarker: parent.statusOkMarker, statusFailedMarker: parent.statusFailedMarker, statusWarnMarker: parent.statusWarnMarker,
     }

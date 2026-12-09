@@ -6,8 +6,8 @@ export function stableHash(value: string): number {
   }
   return hash >>> 0
 }
-export function formatCopilotTimestamp(timestampMs: number): string {
-  return new Date(timestampMs).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })
+export function formatCopilotTimestamp(timestampMs: number, timeFormat: 'auto' | '24h' | '12h' = 'auto'): string {
+  return new Date(timestampMs).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: timeFormat === '12h' })
 }
 export function formatElapsedClock(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000))

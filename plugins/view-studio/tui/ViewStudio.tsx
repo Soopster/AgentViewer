@@ -138,7 +138,7 @@ export function ViewStudioOverlay(props: Props) {
   }
 
   const inner = width - 2
-  const labelWidth = 18
+  const labelWidth = 22
   // Rows: border 2, name, base, rule, tabs, rule, help 2, changes 2, rule, specimen label, specimen, rule, footer.
   const chromeRows = 2 + 2 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1
   // As tall as its content (the longest section, so tabs do not resize it), never taller than given.
@@ -319,7 +319,7 @@ function ViewSpecimen({ spec, theme, width, density, cursor }: { spec: ViewSpec;
   const cards = useMemo(() => visibleCardsForTranscriptView(specimenSource(), spec), [spec])
   const landmarks = useMemo(() => computeAllLandmarks(
     cards, -1, -1, 0, null, spec.flow === 'stream', viewQuietTurns(spec), spec.timeMarkers, undefined,
-    viewPlainTurnSummary(spec) ? historicalTurnSummaries(cards, spec.turnBoundaries === 'timed-line') : undefined,
+    viewPlainTurnSummary(spec) ? historicalTurnSummaries(cards, spec.turnBoundaries === 'timed-line', spec.timeFormat) : undefined,
   ), [cards, spec])
   const densityState = densityConfig(density)
   const stream = spec.flow === 'stream'
@@ -419,7 +419,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
   const scrollbarWidth = scrollbarOn ? (scrollbarMarkersOn ? 2 : 1) : 0
   const columnWidth = Math.max(width - railWidth - verticalTabsWidth - rightWidth - 3 - scrollbarWidth, 16)
   const hint = useMemo(() => spec.completedTurnHint
-    ? streamCompletedTurnHint(visibleCardsForTranscriptView(specimenSource(), spec), viewPlainTurnSummary(spec))
+    ? streamCompletedTurnHint(visibleCardsForTranscriptView(specimenSource(), spec), viewPlainTurnSummary(spec), spec.timeFormat)
     : null, [spec])
   const sideLabel = sidePanel ? (viewSpecField('sidePanel')?.options.find((option) => option.value === sidePanel)?.label ?? sidePanel) : ''
   const toolbarIcons = spec.toolbarIconSet ?? spec.iconSet

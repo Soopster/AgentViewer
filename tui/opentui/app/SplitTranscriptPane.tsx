@@ -212,13 +212,14 @@ export function StickyPromptHeader({ card, theme, accent, width }: { card: TuiTr
 
 // The rule under a finished turn at the tail of a stream view: the closing
 // "Worked for … · n files" summary, clickable like the ones between turns.
-export function StreamTurnFooter({ landmark, theme, densityState, transcriptWidth, width, plainTurnSummary }: {
+export function StreamTurnFooter({ landmark, theme, densityState, transcriptWidth, width, plainTurnSummary, ruleGlyph }: {
   landmark: CardLandmark
   theme: TuiThemePalette
   densityState: DensityState
   transcriptWidth: TuiTranscriptWidth
   width: number
   plainTurnSummary?: boolean | 'clock'
+  ruleGlyph?: string
 }) {
   // The same box a stream card draws its own turn rule in, so the closing rule
   // shares the column's edge instead of hugging the pane's while the text
@@ -236,7 +237,7 @@ export function StreamTurnFooter({ landmark, theme, densityState, transcriptWidt
       alignSelf={transcriptWidth === 'centered' ? 'center' : undefined}
     >
       <text fg={theme.dim} width={footerWidth} wrapMode="none" selectable {...turnSummaryMouseProps(landmark)}>
-        {streamLandmarkText(landmark, footerWidth, plainTurnSummary)}
+        {streamLandmarkText(landmark, footerWidth, plainTurnSummary, ruleGlyph)}
       </text>
     </box>
   )
@@ -999,8 +1000,8 @@ export function SplitTranscriptPaneInner({
   }
   const stickyKey = useStickyPromptKey(scrollRef, allPaneCards, visible && (stickyHeaders || viewSpec.promptNavigation) && !lightView, viewSpec.promptNavigation)
   const turnFooter = useMemo(
-    () => (!running && viewSpec.completedTurnHint ? streamCompletedTurnHint(allPaneCards, viewPlainTurnSummary(viewSpec)) : null),
-    [running, viewSpec.completedTurnHint, viewSpec.turnBoundaries, allPaneCards],
+    () => (!running && viewSpec.completedTurnHint ? streamCompletedTurnHint(allPaneCards, viewPlainTurnSummary(viewSpec), viewSpec.timeFormat) : null),
+    [running, viewSpec.completedTurnHint, viewSpec.turnBoundaries, viewSpec.timeFormat, allPaneCards],
   )
   const stickyCard = stickyKey ? allPaneCards.find((card) => card.key === stickyKey) ?? null : null
 
@@ -1271,7 +1272,7 @@ export function SplitTranscriptPaneInner({
                 </box>
               ) : null}
               <TranscriptWindowBody inputs={windowInputs} />
-              {turnFooter ? <StreamTurnFooter landmark={turnFooter} theme={theme} densityState={densityState} transcriptWidth={transcriptWidth} width={width} plainTurnSummary={viewPlainTurnSummary(viewSpec)} /> : null}
+              {turnFooter ? <StreamTurnFooter landmark={turnFooter} theme={theme} densityState={densityState} transcriptWidth={transcriptWidth} width={width} ruleGlyph={viewSpec.turnRuleGlyph} plainTurnSummary={viewPlainTurnSummary(viewSpec)} /> : null}
             </TuiErrorBoundary>
           </scrollbox>
         )}

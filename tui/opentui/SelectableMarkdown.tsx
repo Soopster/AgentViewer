@@ -8,6 +8,7 @@ import { parseMarkdownBlocksAsync } from './markdownBlocksWorkerClient'
 import type { MarkdownBlock } from './markdownBlocks'
 import { applySelectionColorsToTree, type SelectionColors } from './selectionTree'
 import { MarkdownCode, MarkdownList, MarkdownTable } from './StructuredMarkdown'
+import { markdownTableBorder, markdownTaskMarkers } from './markdownGlyphs'
 
 export type SelectableMarkdownProps = {
   content: string
@@ -42,7 +43,8 @@ export function NativeSelectableMarkdown({
       fg={fg}
       streaming={false}
       width={width}
-      tableOptions={{ widthMode: 'content', borders: true, borderColor, selectable: true }}
+      taskMarkers={markdownTaskMarkers()}
+      tableOptions={{ widthMode: 'content', borders: true, borderStyle: markdownTableBorder(), borderColor, selectable: true }}
     />
   )
 }

@@ -13,7 +13,7 @@ import type { TuiPierreDiffRow, TuiSplitRowSide } from '../pierreDiffView'
 import type { SelectionColors } from '../selectionTree'
 import { fitText } from '../textLayout'
 import { tuiIcon } from '../icons'
-import type { ViewCardStyle, ViewIconSet, ViewTreeConnector } from '../../viewSpec'
+import type { ViewCardStyle, ViewDiffMarkers, ViewIconSet, ViewTimeFormat, ViewToolColors, ViewTreeConnector } from '../../viewSpec'
 
 function findCardIndex(cards: TuiTranscriptCard[], key: string | null): number {
   if (!key) return -1
@@ -195,7 +195,12 @@ export function toolNameFromTranscriptLine(text: string): string {
   const colon = cleaned.indexOf(':')
   return (colon >= 0 ? cleaned.slice(0, colon) : cleaned.split(/\s+/, 1)[0] ?? '').trim()
 }
+// Module state read at draw time, written from the view's spec during the root's render (before any card draws).
+let toolColorMode: ViewToolColors = 'themed'
+export function setToolColorMode(mode: ViewToolColors): void { toolColorMode = mode }
 export function transcriptToolColor(name: string, theme: TuiThemePalette): string {
+  if (toolColorMode === 'mono') return theme.text
+  if (toolColorMode === 'accent') return theme.cyan
   switch (name.toLowerCase()) {
     case 'bash':
       return theme.amber
@@ -311,6 +316,15 @@ export function coordinatorStatusMarker(failed: boolean, style: StatusGlyphs): s
   if (failed) return style.statusFailedMarker === '×' ? '✗' : style.statusFailedMarker
   return style.statusOkMarker === '●' ? '✓' : style.statusOkMarker
 }
+/** Respells the tool name (or bash verb) of a tool row's segments; names with punctuation, like `Update(path)`, are left alone. */
+export function relabelToolSegments<T extends { text: string }>(segments: T[], style: Pick<ViewCardStyle, 'toolLabels'>): T[] {
+  const name = segments[1]
+  if (style.toolLabels === 'default' || !name || segments.length < 2 || !/^[A-Za-z_][\w-]*$/.test(name.text)) return segments
+  const text = style.toolLabels === 'upper' ? name.text.toUpperCase()
+    : style.toolLabels === 'lower' ? name.text.toLowerCase()
+    : name.text[0]!.toUpperCase() + name.text.slice(1).toLowerCase()
+  return [segments[0]!, { ...name, text }, ...segments.slice(2)]
+}
 /** Redraws the leading status marker of a tool row's segments, leaving its colour as the canonical marker chose it. */
 export function restyleStatusSegments<T extends { text: string }>(segments: T[], style: StatusGlyphs): T[] {
   const first = segments[0]
@@ -386,17 +400,31 @@ export function turnSummaryMouseProps(landmark: CardLandmark) {
     },
   }
 }
-const completedTimeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+const completedTimeFormats = {
+  auto: new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }),
+  '24h': new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }),
+  '12h': new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: true }),
+}
 
-export function streamLandmarkText(landmark: CardLandmark, width: number, plainTurnSummary: boolean | 'clock' = false): string {
+/** Blank rows after a stream card: the view's own count, else the density's. */
+export function streamCardGap(style: Pick<ViewCardStyle, 'cardGap'>, densityGap: number): number {
+  switch (style.cardGap) {
+    case 'none': return 0
+    case 'tight': return 1
+    case 'loose': return 2
+    default: return densityGap
+  }
+}
+
+export function streamLandmarkText(landmark: CardLandmark, width: number, plainTurnSummary: boolean | 'clock' = false, rule = '─'): string {
   if (landmark.kind === 'break') return ' '
   if (landmark.kind === 'turn') {
     if (plainTurnSummary) return fitText(plainTurnSummary === 'clock' ? landmark.text : `· ${landmark.text}`, width)
     return landmark.text
-      ? fitText(`─ ${landmark.text} `, width).padEnd(width, '─')
-      : '─'.repeat(Math.max(width, 1))
+      ? fitText(`${rule} ${landmark.text} `, width).padEnd(width, rule)
+      : rule.repeat(Math.max(width, 1))
   }
-  return fitText(`─ ${landmark.text} `, width).padEnd(width, '─')
+  return fitText(`${rule} ${landmark.text} `, width).padEnd(width, rule)
 }
 function isTranscriptTimestamp(timestamp: number | undefined): timestamp is number {
   return timestamp !== undefined && Math.abs(timestamp) <= 8_640_000_000_000_000
@@ -422,6 +450,7 @@ export function transcriptTurnLandmark(
   promptIndex: number,
   endIndex: number,
   completionStyle: boolean | 'clock' = false,
+  timeFormat: ViewTimeFormat = 'auto',
 ): CardLandmark | null {
   if (endIndex <= promptIndex + 1) return null
   const startedAt = cards[promptIndex].timestampMs
@@ -433,7 +462,7 @@ export function transcriptTurnLandmark(
   const elapsedMs = isTranscriptTimestamp(startedAt) && completedAtMs != null && completedAtMs >= startedAt
     ? completedAtMs - startedAt : null
   const digest = turnDigest(cards, promptIndex, endIndex, elapsedMs)
-  const time = completionStyle && completedAtMs != null ? completedTimeFormat.format(completedAtMs) : null
+  const time = completionStyle && completedAtMs != null ? completedTimeFormats[timeFormat].format(completedAtMs) : null
   const text = completionStyle
     ? [
         elapsedMs != null && elapsedMs >= 1000 ? `Worked for ${formatElapsedClock(elapsedMs)}` : null,
@@ -444,9 +473,9 @@ export function transcriptTurnLandmark(
   return text ? { kind: 'turn', text, promptKey: cards[promptIndex].key, failureKey: digest.firstFailureKey ?? undefined } : null
 }
 
-export function streamCompletedTurnHint(cards: TuiTranscriptCard[], completionStyle: boolean | 'clock' = false): CardLandmark | null {
+export function streamCompletedTurnHint(cards: TuiTranscriptCard[], completionStyle: boolean | 'clock' = false, timeFormat: ViewTimeFormat = 'auto'): CardLandmark | null {
   const promptIndex = cards.findLastIndex(card => card.role === 'user')
-  return promptIndex < 0 ? null : transcriptTurnLandmark(cards, promptIndex, cards.length, completionStyle)
+  return promptIndex < 0 ? null : transcriptTurnLandmark(cards, promptIndex, cards.length, completionStyle, timeFormat)
 }
 export function transcriptBackground(line: TuiTranscriptCardLine, theme: TuiThemePalette): string | undefined {
   switch (line.tone) {
@@ -493,6 +522,19 @@ export function diffRowBackground(row: TuiPierreDiffRow, theme: TuiThemePalette)
     default:
       return undefined
   }
+}
+const DIFF_MARKER_GLYPHS: Record<Exclude<ViewDiffMarkers, 'plain'>, { added: string; removed: string }> = {
+  bars: { added: '▌', removed: '▌' },
+  arrows: { added: '▸', removed: '◂' },
+  dots: { added: '●', removed: '○' },
+}
+/** A transcript diff's `+`/`-` column as the view draws it; other indicators (file, hunk) are left alone. */
+export function diffIndicatorFor(row: TuiPierreDiffRow, markers: ViewDiffMarkers = 'plain'): string {
+  const indicator = row.indicator ?? diffRowIndicator(row)
+  if (markers === 'plain') return indicator
+  if (indicator === '+') return DIFF_MARKER_GLYPHS[markers].added
+  if (indicator === '-') return DIFF_MARKER_GLYPHS[markers].removed
+  return indicator
 }
 export function diffRowIndicator(row: TuiPierreDiffRow): string {
   switch (row.tone) {

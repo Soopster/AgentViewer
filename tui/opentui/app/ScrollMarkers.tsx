@@ -25,8 +25,9 @@ export function ScrollbarThumb({ id, top, size, style, color }: {
   let glyphs: string | undefined
   if (style === 'pill') {
     glyphs = size === 1 ? '●' : `╻\n${'┃\n'.repeat(size - 2)}╹`
-  } else if (style === 'thin' || style === 'dotted') {
-    glyphs = `${style === 'thin' ? '│' : '•'}\n`.repeat(size).trimEnd()
+  } else if (style !== 'solid') {
+    const glyph = { thin: '│', dotted: '•', bar: '┃', double: '║', ascii: '|' }[style]
+    glyphs = `${glyph}\n`.repeat(size).trimEnd()
   }
   return (
     <box id={id} position="absolute" top={top} left={0} width={1} height={size} backgroundColor={style === 'solid' ? color : undefined}>

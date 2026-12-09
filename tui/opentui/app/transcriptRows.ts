@@ -1,4 +1,4 @@
-import { BUILTIN_VIEW_SPECS, type ViewSpec } from '../../viewSpec'
+import { BUILTIN_VIEW_SPECS, type ViewSpec, type ViewTimeFormat } from '../../viewSpec'
 import { type ScrollBoxRenderable, type Renderable, TextAttributes } from '@opentui/core'
 import { summarizeShellCommand } from './shellSummary'
 import type { TuiTranscriptWidth } from '../../../lib/tuiState'
@@ -585,13 +585,13 @@ export function commandActivityPreview(cards: TuiTranscriptCard[], theme: TuiThe
   }
 }
 
-export function historicalTurnSummaries(cards: readonly TuiTranscriptCard[], clockOnly = false): ReadonlyMap<string, CardLandmark> {
+export function historicalTurnSummaries(cards: readonly TuiTranscriptCard[], clockOnly = false, timeFormat: ViewTimeFormat = 'auto'): ReadonlyMap<string, CardLandmark> {
   const summaries = new Map<string, CardLandmark>()
   let promptIndex = -1
   cards.forEach((card, index) => {
     if (card.role !== 'user') return
     if (promptIndex >= 0) {
-      const summary = transcriptTurnLandmark(cards, promptIndex, index, clockOnly ? 'clock' : true)
+      const summary = transcriptTurnLandmark(cards, promptIndex, index, clockOnly ? 'clock' : true, timeFormat)
       if (summary) summaries.set(card.key, summary)
     }
     promptIndex = index
