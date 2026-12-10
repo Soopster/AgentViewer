@@ -3,6 +3,7 @@
 // status colour, each agent one row (name in its provider's colour, then its
 // state). A run's agents load when it is opened; the list polls like the
 // session list.
+import { startPoll } from '@/lib/web/poll'
 import { useEffect, useState } from 'react'
 
 type RunSummary = { id: string; prompt: string; status: string; provider?: string; updatedAt?: string | number }
@@ -26,16 +27,15 @@ export function SidebarCoordinatorRuns({ onOpenRun }: { onOpenRun: (runId: strin
 
   useEffect(() => {
     let cancelled = false
-    const poll = () => void fetch('/api/agent-protocol/runs?limit=30').then(async (response) => {
+    const poll = () => fetch('/api/agent-protocol/runs?limit=30').then(async (response) => {
       const body = await response.json() as { runs?: RunSummary[]; error?: string }
       if (cancelled) return
       if (!response.ok) { setError(body.error ?? `HTTP ${response.status}`); return }
       setRuns(body.runs ?? [])
       setError(null)
     }).catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : String(err)) })
-    poll()
-    const id = window.setInterval(poll, POLL_MS)
-    return () => { cancelled = true; window.clearInterval(id) }
+    const stop = startPoll(poll, POLL_MS)
+    return () => { cancelled = true; stop() }
   }, [])
 
   useEffect(() => {

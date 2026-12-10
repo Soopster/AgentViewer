@@ -1,5 +1,6 @@
 'use client'
 
+import { startPoll } from '@/lib/web/poll'
 import dynamic from 'next/dynamic'
 import CoordinatorAskAgent from './CoordinatorAskAgent'
 import type { PlaybookScopedState } from './PlaybookManager'
@@ -441,13 +442,12 @@ export default function AgentTeamCoordinator({
     }
     let cancelled = false
     const poll = () => {
-      void loadSnapshot(runId).catch((err) => {
+      return loadSnapshot(runId).catch((err) => {
         if (!cancelled) setLoadError(err instanceof Error ? err.message : 'Failed to load run')
       })
     }
-    poll()
-    const timer = window.setInterval(poll, POLL_MS)
-    return () => { cancelled = true; window.clearInterval(timer) }
+    const stop = startPoll(poll, POLL_MS)
+    return () => { cancelled = true; stop() }
   }, [loadSnapshot, runId])
 
   useEffect(() => {
@@ -455,13 +455,12 @@ export default function AgentTeamCoordinator({
     if (!cwd) return
     let cancelled = false
     const refresh = () => {
-      void refreshWorktrees(cwd).catch(() => {
+      return refreshWorktrees(cwd).catch(() => {
         if (!cancelled) setWorktreeStats(new Map())
       })
     }
-    refresh()
-    const timer = window.setInterval(refresh, WORKTREE_STATS_MS)
-    return () => { cancelled = true; window.clearInterval(timer) }
+    const stop = startPoll(refresh, WORKTREE_STATS_MS)
+    return () => { cancelled = true; stop() }
   }, [refreshWorktrees, snapshot?.run.baseCwd])
 
   // Keep the newest event in view while following the tail (index -1). A

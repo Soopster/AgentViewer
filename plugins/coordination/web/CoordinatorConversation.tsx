@@ -94,6 +94,7 @@ export default function CoordinatorConversation({ session, playbooksService, onI
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     let refreshing = false
+    let quiet = false
     let changes: EventSource | null = null
     // Transitions only, per lib/coordinatorSignals.ts: the first read is a
     // baseline, and a visible, focused page is already looking at this team.
@@ -127,6 +128,8 @@ export default function CoordinatorConversation({ session, playbooksService, onI
         const response = await fetch(`${endpoint}?provider=${session.provider}${instanceQuery}`, { signal: controller.signal })
         if (!response.ok) throw new Error('Could not refresh teammate state')
         const data = await response.json()
+        // Most chats have no team: ask about those less often.
+        quiet = !data.snapshot
         if (!disposed && data.snapshot && !changes) {
           changes = new EventSource('/api/agent-protocol/runs/changes')
           changes.onmessage = () => { void refresh() }
@@ -136,7 +139,7 @@ export default function CoordinatorConversation({ session, playbooksService, onI
         if (!disposed && observedRevision === revision.current) setNotice('Teammate state is unavailable; showing the last observation.')
       } finally {
         refreshing = false
-        if (!disposed) timer = setTimeout(refresh, 5000)
+        if (!disposed) timer = setTimeout(refresh, document.hidden || quiet ? 20_000 : 5000)
       }
     }
     void refresh()

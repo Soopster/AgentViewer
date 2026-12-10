@@ -92,6 +92,7 @@ export const TIMELINE_CALIBRATION_MAX_RATIO = 2
 // when a write is lost/delayed so "Syncing transcript…" can never stick forever.
 export const AWAITING_PERSISTED_TURN_TIMEOUT_MS = 15000
 export const REATTACH_POLL_MS = 2500
+export const REATTACH_IDLE_POLL_MS = 10_000
 // If the Claude send stream goes fully silent for this long — no data AND no
 // heartbeat (the server pulses one every 15s) — the socket is presumed dead.
 // We stop owning the stream and hand off to the persisted-window SSE + /running
@@ -103,6 +104,7 @@ export const CLAUDE_STREAM_STALL_MS = 45000
 export const STREAM_STALL_SENTINEL = Symbol('claude-stream-stall')
 export const PROGRAMMATIC_SCROLL_SUPPRESSION_MS = 120
 export const COMPOSER_GIT_SUMMARY_POLL_MS = 5000
+export const COMPOSER_GIT_SUMMARY_IDLE_POLL_MS = 30_000
 export const ESTIMATED_CHARS_PER_LINE = 92
 export const TIMELINE_BOTTOM_GUTTER_PX = 72
 export const TIMELINE_TARGET_TOP_GUTTER_PX = 72

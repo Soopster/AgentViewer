@@ -1,3 +1,4 @@
+import { startPoll } from '../web/poll'
 import { useEffect, useRef } from 'react'
 import { modAppCommands, modAppStore, type ModAppSnapshot } from './modApp'
 import { listLocalPluginManifests, subscribeLocalPlugins } from './catalog'
@@ -20,6 +21,7 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
     let stopped = false
     let pending = false
     let dirty = false
+    let sent = { signature: '', at: 0 }
     const publish = async () => {
       if (stopped) return
       if (pending) { dirty = true; return }
@@ -27,18 +29,25 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
       const current = latest.current
       modAppStore.publish({ ...current, focused: actions.readFocus ? actions.readFocus() : current.focused, version: 1, instanceId: instance.current, commands: modAppCommands(current.renderer, current.cwd, current.selectedKey) })
       try {
-        await publisher?.({ revision: ++revision.current, app: modAppStore.getSnapshot(), mods: listLocalPluginManifests().map(mod => ({ id: mod.id, title: mod.title, enabled: isPluginEnabled(mod.id) })), diagnostics: readLocalModDiagnostics() })
+        const body = { app: modAppStore.getSnapshot(), mods: listLocalPluginManifests().map(mod => ({ id: mod.id, title: mod.title, enabled: isPluginEnabled(mod.id) })), diagnostics: readLocalModDiagnostics() }
+        // A render that changed nothing sends nothing; the heartbeat keeps the file fresh.
+        const signature = JSON.stringify(body)
+        if (signature !== sent.signature || Date.now() - sent.at >= 9_000) {
+          await publisher?.({ revision: ++revision.current, ...body })
+          sent = { signature, at: Date.now() }
+        }
       } catch { /* inspection failures never interrupt the app */ }
       finally { pending = false; if (dirty) { dirty = false; queueMicrotask(() => { void publish() }) } }
     }
     void publish()
     let debounce: ReturnType<typeof setTimeout> | undefined
     soon.current = () => { clearTimeout(debounce); debounce = setTimeout(() => { void publish() }, 250) }
-    const timer = setInterval(() => { void publish() }, 5000)
+    // Inside the inspection file's 15s staleness window.
+    const stopHeartbeat = startPoll(publish, 10_000, { hiddenMs: 12_000, immediate: false })
     const offMods = subscribeLocalPlugins(() => { void publish() })
     const offEnabled = subscribePluginEnablement(() => { void publish() })
     const offErrors = subscribeModDiagnostics(() => { void publish() })
-    return () => { stopped = true; soon.current = () => {}; clearTimeout(debounce); clearInterval(timer); offMods(); offEnabled(); offErrors(); unbind() }
+    return () => { stopped = true; soon.current = () => {}; clearTimeout(debounce); stopHeartbeat(); offMods(); offEnabled(); offErrors(); unbind() }
   }, [value.renderer, actions])
   useEffect(() => {
     if (!instance.current) return

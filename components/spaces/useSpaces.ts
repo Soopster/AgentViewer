@@ -1,11 +1,12 @@
 'use client'
 
+import { startPoll } from '@/lib/web/poll'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SpacesAction, WebSpace, WebSpacesSnapshot, WebWorkspace, WebWorkspaceState } from '@/lib/spaces/web'
 
 /** Which space and workspace the Web shows. Per browser: the file's active ids are the terminal app's. */
 const ACTIVE_KEY = 'agentViewer:activeSpace'
-const POLL_MS = 5000
+const POLL_MS = 10_000
 
 type Active = { spaceId: string | null; workspaces: Record<string, string> }
 function readActive(): Active {
@@ -43,11 +44,10 @@ export function useSpaces(visible: boolean) {
   }, [])
   useEffect(() => {
     if (!visible) return
-    void load()
-    const timer = setInterval(() => { void load() }, POLL_MS)
+    const stop = startPoll(load, POLL_MS)
     const focus = () => { void load() }
     window.addEventListener('focus', focus)
-    return () => { clearInterval(timer); window.removeEventListener('focus', focus) }
+    return () => { stop(); window.removeEventListener('focus', focus) }
   }, [visible, load])
 
   const send = useCallback(async (action: SpacesAction): Promise<{ spaceId?: string; workspaceId?: string } | null> => {

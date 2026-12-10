@@ -5,6 +5,8 @@
  * "Spaces and workspaces" manager — the terminal app's three surfaces (SpacesNavigation.tsx),
  * over the same list.
  */
+import { readSessionsRunning } from '@/lib/web/sessionsRunning'
+import { startPoll } from '@/lib/web/poll'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { LayoutGrid, MoreHorizontal, Plus } from 'lucide-react'
 import type { Session } from '@/lib/types'
@@ -19,7 +21,7 @@ export const NEW_SPACE_ID = 'new-space'
 export type SpacesManagerRequest = { initialId?: string; closeId?: string; quickSwitch?: boolean }
 
 const MONO = "'IBM Plex Mono', ui-monospace, monospace"
-const LIVE_POLL_MS = 4000
+const LIVE_POLL_MS = 5000
 
 /** Running / needs-input per session, from the registry the sidebar and the terminal app poll. */
 export function useLiveSessionStates(visible: boolean): Map<string, SidebarLiveState> {
@@ -27,14 +29,13 @@ export function useLiveSessionStates(visible: boolean): Map<string, SidebarLiveS
   useEffect(() => {
     if (!visible) return
     let cancelled = false
-    const poll = () => void fetch('/api/sessions/running').then(async response => {
+    const stop = startPoll(async () => {
+      const response = await readSessionsRunning()
       if (!response.ok || cancelled) return
-      const next = liveStatesFromRegistry(await response.json())
+      const next = liveStatesFromRegistry(response.body as Parameters<typeof liveStatesFromRegistry>[0])
       setStates(previous => previous.size === next.size && [...next].every(([key, value]) => previous.get(key) === value) ? previous : next)
-    }).catch(() => {})
-    poll()
-    const timer = window.setInterval(poll, LIVE_POLL_MS)
-    return () => { cancelled = true; window.clearInterval(timer) }
+    }, LIVE_POLL_MS)
+    return () => { cancelled = true; stop() }
   }, [visible])
   return states
 }

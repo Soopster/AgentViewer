@@ -3,6 +3,7 @@
 // Web entry for Subagent transcripts: a session's captured subagents, and the
 // conversation of the one selected — what each was asked, every tool call it
 // made with its result, and what it answered.
+import { startPoll } from '@/lib/web/poll'
 import { useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
 import type { WebPluginView, WebPluginViewProps } from '@/components/shell/pluginTypes'
@@ -70,9 +71,9 @@ function Subagents({ services, placement, close, useState: useScopedState }: Web
     }
     poll()
     if (session.provider !== 'pi' && session.provider !== 'opencode') return () => controller.abort()
-    const timer = setInterval(poll, 5000)
+    const stop = startPoll(poll, 5000, { immediate: false })
     return () => {
-      clearInterval(timer)
+      stop()
       controller.abort()
     }
   }, [transcripts, session?.provider, session?.providerInstanceId, session?.sessionId, setSelected])

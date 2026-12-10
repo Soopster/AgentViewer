@@ -1,3 +1,4 @@
+import { startPoll } from '@/lib/web/poll'
 import { useEffect } from 'react'
 import type { SessionCatalogQuery } from './api'
 
@@ -5,7 +6,7 @@ type SessionCatalogBinding = {
   query: SessionCatalogQuery
   enabled: boolean
   visible: boolean
-  load: (query: SessionCatalogQuery, background?: boolean) => Promise<void>
+  load: (query: SessionCatalogQuery, background?: boolean) => Promise<boolean | void>
   cancel: () => void
 }
 
@@ -19,9 +20,6 @@ export function useSessionCatalogQuery({ query, enabled, visible, load, cancel }
 
   useEffect(() => {
     if (!enabled || !visible) return
-    const timer = window.setInterval(() => {
-      void load({ provider, providerInstanceId, projectDir, includeWorktrees }, true)
-    }, 5000)
-    return () => window.clearInterval(timer)
+    return startPoll(() => load({ provider, providerInstanceId, projectDir, includeWorktrees }, true), 5000, { immediate: false, maxMs: 20_000 })
   }, [provider, providerInstanceId, projectDir, includeWorktrees, enabled, visible, load])
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { withCooperativeInbox } from '@/lib/agentCoordination'
 import { isAgentProvider } from '@/lib/provider'
 import { withProviderRequest } from '@/lib/providerRequest'
+import { jsonWithEtag } from '@/lib/web/etagJson'
 import { listViewSessionMessageWindow, streamViewSessionTurn } from '@/lib/sessionBackend'
 
 export { maxDuration } from '@/lib/sessionBackend'
@@ -28,9 +29,7 @@ export async function GET(
   try {
     const window = await withProviderRequest(request, provider, undefined, () =>
       listViewSessionMessageWindow(sessionId, { limit, offset, tail, expectUuid }, provider))
-    return NextResponse.json({ sessionId, provider, ...window }, {
-      headers: { 'Cache-Control': 'private, max-age=2, stale-while-revalidate=8' },
-    })
+    return jsonWithEtag(request, { sessionId, provider, ...window })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error'
     return NextResponse.json({ error: message }, { status: 500 })

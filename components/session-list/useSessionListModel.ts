@@ -1,5 +1,7 @@
 'use client'
 
+import { readSessionsRunning } from '@/lib/web/sessionsRunning'
+import { startPoll } from '@/lib/web/poll'
 import { useState, useEffect, useMemo, useDeferredValue } from 'react'
 import type { Session } from '@/lib/types'
 import { isSessionPinned, useSessionInboxVersion } from './useSessionInbox'
@@ -72,14 +74,13 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
   const [liveStates, setLiveStates] = useState<Map<string, SidebarLiveState>>(() => new Map())
   useEffect(() => {
     let cancelled = false
-    const poll = () => void fetch('/api/sessions/running').then(async (response) => {
+    const stop = startPoll(async () => {
+      const response = await readSessionsRunning()
       if (!response.ok || cancelled) return
-      const next = liveStatesFromRegistry(await response.json())
+      const next = liveStatesFromRegistry(response.body as Parameters<typeof liveStatesFromRegistry>[0])
       setLiveStates((previous) => previous.size === next.size && [...next].every(([key, value]) => previous.get(key) === value) ? previous : next)
-    }).catch(() => {})
-    poll()
-    const id = window.setInterval(poll, LIVE_POLL_MS)
-    return () => { cancelled = true; window.clearInterval(id) }
+    }, LIVE_POLL_MS)
+    return () => { cancelled = true; stop() }
   }, [])
   const inboxVersion = useSessionInboxVersion()
   const debouncedSearchText = useDebouncedValue(searchText, 120)

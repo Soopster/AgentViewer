@@ -1,6 +1,7 @@
 'use client'
 
 // Web panel for the Chief of Staff: its own chunk, loaded on first open.
+import { startPoll } from '@/lib/web/poll'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
 import type { WebPluginView, WebPluginViewProps } from '@/components/shell/pluginTypes'
@@ -79,9 +80,8 @@ function ChiefOfStaffView({ services, close }: WebPluginViewProps) {
   }, [service, cwd])
   useEffect(() => {
     const controller = new AbortController()
-    reload(controller.signal)
-    const timer = setInterval(() => reload(controller.signal), REFRESH_MS)
-    return () => { controller.abort(); clearInterval(timer) }
+    const stop = startPoll(() => reload(controller.signal), REFRESH_MS)
+    return () => { controller.abort(); stop() }
   }, [reload])
 
   const send = useCallback(async (request: string) => {

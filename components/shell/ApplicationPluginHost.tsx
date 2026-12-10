@@ -1,4 +1,6 @@
 'use client'
+import { readSessionsRunning } from '@/lib/web/sessionsRunning'
+import { startPoll } from '@/lib/web/poll'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useModAppHost } from '../../lib/plugins/useModAppHost'
 import { useModSurfaces } from '../../lib/plugins/modSurfaces'
@@ -158,9 +160,10 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
       if (inFlight || controller.signal.aborted) return
       inFlight = true
       try {
-        const response = await fetch('/api/sessions/running', { signal: controller.signal })
+        const response = await readSessionsRunning()
         if (!response.ok) return
-        const body = await response.json()
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const body = response.body as any
         const activity = pluginRuntimeActivity(body)
         if (cancelled || controller.signal.aborted) return
         const since = new Map<string, number>((Array.isArray(body?.running) ? body.running : []).flatMap((entry: { sessionId?: string; provider?: string; providerInstanceId?: string; startedAt?: number }) =>
@@ -170,9 +173,9 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
       } catch { /* retain observer baseline through transient failures */ }
       finally { inFlight = false }
     }
-    void read()
-    const timer = window.setInterval(() => { void read() }, 2500)
-    return () => { cancelled = true; controller.abort(); window.clearInterval(timer) }
+    // A hidden page is when a "needs you" notification matters, so this one slows down rather than stops.
+    const stop = startPoll(read, 5000, { hiddenMs: 10_000 })
+    return () => { cancelled = true; controller.abort(); stop() }
   }, [acceptActivity])
   useEffect(() => subscribePluginCommands(id => {
     const command = getPluginCommand(id)

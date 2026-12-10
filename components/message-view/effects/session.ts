@@ -1,9 +1,11 @@
+import { startPoll } from '@/lib/web/poll'
+import { readGitSummaryShared } from '@/lib/web/gitSummary'
 import type { Session } from '../../../lib/types'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { MutableRefObject } from 'react'
 import { extractPendingPermissions, type PendingPermission } from '@/lib/permissions'
-import { REATTACH_POLL_MS } from '../constants'
+import { REATTACH_IDLE_POLL_MS, REATTACH_POLL_MS } from '../constants'
 import { type ThreadedMessage } from '@/lib/threading'
 import { type PendingMessageBaseline, type SteeredSendEntry, type LiveToolActivity } from '../types'
 import { AWAITING_PERSISTED_TURN_TIMEOUT_MS } from '../constants'
@@ -16,7 +18,7 @@ import { type TimelineScrollAnchor } from '@/lib/timelineVirtualizer'
 import { type TimelineEstimateBucket, type TimelineEstimateCalibration, type FailedSend, type RewindPreview, type RollbackPreview, type TimelineEstimateSample } from '../types'
 import { readJsonResponse } from '@/lib/httpResponse'
 import { type GitSummary } from '@/lib/gitProvider'
-import { COMPOSER_GIT_SUMMARY_POLL_MS } from '../constants'
+import { COMPOSER_GIT_SUMMARY_IDLE_POLL_MS, COMPOSER_GIT_SUMMARY_POLL_MS } from '../constants'
 import { gitSummariesMatch } from '../composerUi'
 import { type MessageDensity, type WebViewMode } from '../../MessageItem'
 import { type PierreDiffStyle } from '../../PierreDiffView'
@@ -49,13 +51,11 @@ export function runReattachRunningEffect(ctx: ReattachRunningEffectContext) {
   const probeKey = `${sessionProvider}:${sessionId}`
   setRunningProbeReadyKey(null)
   let cancelled = false
-  let timer: ReturnType<typeof setTimeout> | null = null
   const poll = async () => {
     if (cancelled) return
     // We own a live turn already — the stream renders it; don't double-track.
     if (sendInFlightRef.current || awaitingPersistedTurnRef.current) {
       if (reattachedRunningRef.current) setReattachedRunning(false)
-      timer = setTimeout(poll, REATTACH_POLL_MS)
       return
     }
     try {
@@ -95,12 +95,12 @@ export function runReattachRunningEffect(ctx: ReattachRunningEffectContext) {
     } catch {
       // best-effort; a failed probe just leaves the prior state
     }
-    if (!cancelled) timer = setTimeout(poll, REATTACH_POLL_MS)
   }
-  void poll()
+  // A blocked turn keeps asking quickly; an idle session backs off.
+  const stop = startPoll(async () => { await poll(); return reattachedRunningRef.current }, REATTACH_POLL_MS, { maxMs: REATTACH_IDLE_POLL_MS, hiddenMs: REATTACH_IDLE_POLL_MS })
   return () => {
     cancelled = true
-    if (timer) clearTimeout(timer)
+    stop()
   }
 }
 
@@ -362,33 +362,31 @@ export function runGitSummaryEffect(ctx: GitSummaryEffectContext) {
   }
 
   let cancelled = false
-  let timer: number | null = null
-  const controller = new AbortController()
+  let last: string | null = null
   setComposerGitSummary(null)
 
   const refresh = async () => {
     try {
-      const response = await fetch(`/api/git?action=summary&cwd=${encodeURIComponent(composerWorkingDirectory)}`, {
-        cache: 'no-store',
-        signal: controller.signal,
-      })
-      const data = await readJsonResponse(response) as { summary?: GitSummary | null }
+      const response = await readGitSummaryShared(composerWorkingDirectory)
+      const data = (response.ok ? response.body : null) as { summary?: GitSummary | null } | null
       if (!cancelled) {
-        const next = data.summary ?? null
+        const next = data?.summary ?? null
         setComposerGitSummary((current) => gitSummariesMatch(current, next) ? current : next)
+        // Three `git` processes per read: back off while the answer stays the same.
+        const text = JSON.stringify(next)
+        const changed = text !== last
+        last = text
+        return changed
       }
     } catch {
       // Best-effort: session metadata remains the branch fallback.
-    } finally {
-      if (!cancelled) timer = window.setTimeout(() => { void refresh() }, COMPOSER_GIT_SUMMARY_POLL_MS)
     }
   }
 
-  void refresh()
+  const stop = startPoll(refresh, COMPOSER_GIT_SUMMARY_POLL_MS, { maxMs: COMPOSER_GIT_SUMMARY_IDLE_POLL_MS })
   return () => {
     cancelled = true
-    controller.abort()
-    if (timer !== null) window.clearTimeout(timer)
+    stop()
   }
 }
 

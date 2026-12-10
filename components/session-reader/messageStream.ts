@@ -1,3 +1,4 @@
+import { whileVisible } from '@/lib/web/whileVisible'
 import type { Todo as OpenCodeTodo } from '@opencode-ai/sdk'
 import type { CodexPlanStep } from '@/lib/taskRegistry'
 import type { AgentProvider, Session, SessionMessage } from '@/lib/types'
@@ -42,9 +43,15 @@ type MessageStreamOptions = {
   poll: (session: Session, signal: AbortSignal) => Promise<void>
 }
 
+/** The stream for a transcript on screen; a hidden tab lets go of it and catches up on return. */
+export function connectSessionMessageStream(options: MessageStreamOptions): () => void {
+  if (typeof document === 'undefined') return openSessionMessageStream(options)
+  return whileVisible(() => openSessionMessageStream(options))
+}
+
 /** Owns one connection and its fallback/retry timers. Disposal also fences
  * queued events from a closed source so they cannot update a replacement tab. */
-export function connectSessionMessageStream({
+function openSessionMessageStream({
   session, getOffset, onMessages, onTodos, onPlan, poll,
 }: MessageStreamOptions): () => void {
   const abort = new AbortController()

@@ -1,3 +1,4 @@
+import { startPoll } from '@/lib/web/poll'
 import type { PluginMessagingService } from '../../../lib/plugins/messaging'
 import type { WebPluginViewProps } from '../../../components/shell/pluginTypes'
 import { createPluginResourceScope } from '../../../lib/plugins/lifecycle'
@@ -90,12 +91,11 @@ export function useCrossSessionMessaging({ service, initialRecipient, onRecipien
 
   useEffect(() => {
     if (!visible) return
-    void refresh(false)
-    const timer = window.setInterval(() => { void refresh(false) }, 5000)
+    const stop = startPoll(() => refresh(false), 5000)
     return () => {
       readRef.current?.abort.abort()
       readRef.current = null
-      window.clearInterval(timer)
+      stop()
     }
   }, [visible, refresh])
 

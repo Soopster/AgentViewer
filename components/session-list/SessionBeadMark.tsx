@@ -1,5 +1,6 @@
 'use client'
 
+import { startPoll } from '@/lib/web/poll'
 import { useSyncExternalStore } from 'react'
 import { beadMarkText, type BeadSessionMark } from '@/lib/beads/markText'
 import type { Session } from '@/lib/types'
@@ -8,16 +9,15 @@ import type { Session } from '@/lib/types'
 const POLL_MS = 10_000
 let marks = new Map<string, string[]>()
 let signature = ''
-let timer: ReturnType<typeof setInterval> | null = null
+let stop: (() => void) | null = null
 const listeners = new Set<() => void>()
 
-async function refresh() {
-  if (document.visibilityState === 'hidden') return
+async function refresh(): Promise<boolean | void> {
   try {
     const response = await fetch('/api/beads?marks=1', { cache: 'no-store' })
     if (!response.ok) return
     const text = await response.text()
-    if (text === signature) return
+    if (text === signature) return false
     signature = text
     marks = new Map((JSON.parse(text).result as BeadSessionMark[]).map(mark => [`${mark.provider}:${mark.sessionId}`, mark.ids]))
     for (const listener of listeners) listener()
@@ -25,8 +25,8 @@ async function refresh() {
 }
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  if (!timer) { void refresh(); timer = setInterval(() => { void refresh() }, POLL_MS) }
-  return () => { listeners.delete(listener); if (!listeners.size && timer) { clearInterval(timer); timer = null } }
+  stop ??= startPoll(refresh, POLL_MS, { maxMs: 60_000 })
+  return () => { listeners.delete(listener); if (!listeners.size && stop) { stop(); stop = null } }
 }
 
 export function SessionBeadMark({ session }: { session: Session }) {

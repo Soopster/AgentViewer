@@ -1,5 +1,6 @@
 'use client'
 
+import { startPoll } from '@/lib/web/poll'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CircleCheck, Pause, Pencil, Play, Target, Trash2, X } from 'lucide-react'
 import type { ComposerAccessoryProps } from '../../../lib/plugins/composer'
@@ -108,8 +109,7 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
   // not this tab is focused, so the strip has to follow it.
   useEffect(() => {
     if (goal?.status !== 'active' || !sessionKey || !visible || signal.aborted) return
-    const timer = window.setInterval(() => { void refresh() }, 4_000)
-    return () => window.clearInterval(timer)
+    return startPoll(refresh, 4_000, { immediate: false })
   }, [goal?.status, sessionKey, refresh, visible, signal])
 
   // The dialog is modal; Escape has to close it like every other overlay here.

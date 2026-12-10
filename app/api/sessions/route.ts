@@ -1,3 +1,4 @@
+import { jsonWithEtag } from '@/lib/web/etagJson'
 import { NextResponse } from 'next/server'
 import { isProviderSelection } from '@/lib/provider'
 import { normalizeProjectPath } from '@/lib/projectPaths'
@@ -27,9 +28,7 @@ export async function GET(request: Request) {
 
   try {
     const sessions = await listViewSessions({ limit, offset, dir, includeWorktrees, provider, providerInstanceId })
-    return NextResponse.json({ sessions }, {
-      headers: { 'Cache-Control': 'private, max-age=2, stale-while-revalidate=8' },
-    })
+    return jsonWithEtag(request, { sessions })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error'
     return NextResponse.json({ error: message }, { status: 500 })

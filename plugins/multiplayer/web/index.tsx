@@ -1,6 +1,7 @@
 'use client'
 
 // Web entry for Pair on this session: who else has it open, and its comments.
+import { startPoll } from '@/lib/web/poll'
 import { useEffect, useRef, useState } from 'react'
 import { livePresence, presenceLabel, type Presence, type SessionComment } from '@/lib/multiplayer/model'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
@@ -33,9 +34,8 @@ function MultiplayerView({ services, placement, close }: WebPluginViewProps) {
         if (live) setError(cause instanceof Error ? cause.message : String(cause))
       }
     }
-    void load()
-    const timer = window.setInterval(() => { void load() }, REFRESH_MS)
-    return () => { live = false; window.clearInterval(timer) }
+    const stop = startPoll(load, REFRESH_MS)
+    return () => { live = false; stop() }
   }, [service, key, tick])
 
   useEffect(() => { threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight }) }, [comments.length])

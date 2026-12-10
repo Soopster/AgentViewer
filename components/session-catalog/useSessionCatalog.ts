@@ -4,7 +4,7 @@ import type { Session } from '@/lib/types'
 import { fetchSessionCatalog, sessionCatalogQueryKey, catalogIncludesSessionInstance, type SessionCatalogQuery } from './api'
 import { stabilizeSessionIdentities } from './model'
 
-type CatalogRequest = { key: string; abort: AbortController; promise: Promise<void> }
+type CatalogRequest = { key: string; abort: AbortController; promise: Promise<boolean | void> }
 
 /** Owns one catalog resource. Query binding lives in useSessionCatalogQuery so
  * navigation can derive a query from the catalog without a dependency cycle. */
@@ -15,6 +15,7 @@ export function useSessionCatalog() {
   const requestRef = useRef<CatalogRequest | null>(null)
   const queryRef = useRef<SessionCatalogQuery | null>(null)
   const mountedRef = useRef(false)
+  const lastReadRef = useRef('')
 
   const cancel = useCallback(() => {
     requestRef.current?.abort.abort()
@@ -30,7 +31,7 @@ export function useSessionCatalog() {
     }
   }, [])
 
-  const load = useCallback((query: SessionCatalogQuery, background = false): Promise<void> => {
+  const load = useCallback((query: SessionCatalogQuery, background = false): Promise<boolean | void> => {
     if (!mountedRef.current) return Promise.resolve()
     queryRef.current = query
     const key = sessionCatalogQueryKey(query)
@@ -46,6 +47,11 @@ export function useSessionCatalog() {
         if (request.abort.signal.aborted || requestRef.current !== request) return
         setSessions(previous => stabilizeSessionIdentities(previous, incoming))
         setError(null)
+        // `false` lets the poll back off: each read is real work for the server.
+        const read = key + JSON.stringify(incoming)
+        const changed = read !== lastReadRef.current
+        lastReadRef.current = read
+        return changed
       } catch (cause) {
         if (!request.abort.signal.aborted && requestRef.current === request && !background) {
           setError(cause instanceof Error ? cause.message : 'Failed to load sessions')

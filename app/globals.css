@@ -1,4 +1,11 @@
-@import "tailwindcss";
+/* Only the folders that hold class names. Left to find its own sources, Tailwind watched the whole
+   repository, agent worktrees and their symlinks included: that crashed `next build --webpack` and
+   rebuilt CSS in `next dev` whenever an agent wrote a file. */
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../components";
+@source "../plugins";
+@source "../lib";
 @import "tw-animate-css";
 
 /* Oxanium and IBM Plex are served from app/fonts (SIL OFL 1.1, licenses beside them), under the

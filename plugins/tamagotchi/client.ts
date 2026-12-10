@@ -1,5 +1,6 @@
 'use client'
 
+import { startPoll } from '../../lib/web/poll'
 import { useSyncExternalStore } from 'react'
 import { sessionDisplayTitle } from '../../lib/sessionDisplayTitle'
 import { modAppStore } from '../../lib/plugins/modApp'
@@ -21,7 +22,7 @@ export function createPetClient(service: PetService) {
   let state = initial
   let read: AbortController | undefined
   let action: AbortController | undefined
-  let timer: ReturnType<typeof setInterval> | undefined
+  let stop: (() => void) | undefined
   const listeners = new Set<() => void>()
 
   function publish(change: Partial<State>) {
@@ -67,13 +68,12 @@ export function createPetClient(service: PetService) {
   function subscribe(listener: () => void) {
     listeners.add(listener)
     if (listeners.size === 1) {
-      void refresh()
-      timer = setInterval(() => { void refresh() }, 5_000)
+      stop = startPoll(refresh, 15_000)
     }
     return () => {
       listeners.delete(listener)
       if (listeners.size) return
-      clearInterval(timer)
+      stop?.()
       read?.abort()
       action?.abort()
       read = undefined

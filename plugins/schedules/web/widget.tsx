@@ -1,6 +1,7 @@
 'use client'
 
 // Corner widget: the next schedule to fire. Drawn only while one is enabled.
+import { startPoll } from '@/lib/web/poll'
 import { useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginWidgetModule } from '@/lib/plugins/types'
 import type { WebPluginWidget, WebPluginWidgetProps } from '@/components/shell/pluginTypes'
@@ -19,9 +20,8 @@ function NextRunWidget({ services }: WebPluginWidgetProps) {
     const load = () => service.list(controller.signal)
       .then(all => { if (!controller.signal.aborted) { setSchedules(all); setNow(Date.now()) } })
       .catch(() => {})
-    load()
-    const timer = setInterval(load, POLL_MS)
-    return () => { controller.abort(); clearInterval(timer) }
+    const stop = startPoll(load, POLL_MS)
+    return () => { controller.abort(); stop() }
   }, [service])
   const next = nextScheduledRun(schedules)
   if (!next) return null

@@ -17,6 +17,7 @@ import { routeFileOpen } from '../../lib/plugins/openInIde'
 import type { PersistedSearchResponse } from '../../lib/session-index/types'
 import { buildPrHandoffPrompt, resolvePrNextAction } from '../../lib/github/prWork'
 import { githubRepoArgument } from '../../lib/github/links'
+import { readGitSummaryShared } from '../../lib/web/gitSummary'
 import type { GithubPrDetail } from '../../lib/github/types'
 import { tightestPlanLimit } from '../../lib/sessionStripStats'
 import type { ClaudePlanLimits } from '../../lib/claudePlanLimits'
@@ -75,10 +76,9 @@ function pullRequestSource(pr: LinkedPullRequest & { readonly cwd: string }, lat
 }
 
 export async function readGit(cwd: string): Promise<GitSummary | null> {
-  const response = await fetch(`/api/git?${new URLSearchParams({ cwd, action: 'summary' })}`)
+  const response = await readGitSummaryShared(cwd)
   if (!response.ok) return null
-  const body = await response.json().catch(() => ({}))
-  return (body.summary as GitSummary | undefined) ?? null
+  return (response.body as { summary?: GitSummary } | null)?.summary ?? null
 }
 
 /** The transcript on screen stops its own turn, restoring queued text; any other is interrupted directly. */

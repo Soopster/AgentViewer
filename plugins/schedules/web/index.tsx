@@ -1,6 +1,7 @@
 'use client'
 
 // Web entry for the Schedules plugin: its own chunk, loaded on first open.
+import { startPoll } from '@/lib/web/poll'
 import { useCallback, useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
 import type { WebPluginView, WebPluginViewProps } from '@/components/shell/pluginTypes'
@@ -24,9 +25,8 @@ function SchedulesView({ services, close }: WebPluginViewProps) {
 
   useEffect(() => {
     const controller = new AbortController()
-    reload(controller.signal)
-    const timer = setInterval(() => reload(controller.signal), REFRESH_MS)
-    return () => { controller.abort(); clearInterval(timer) }
+    const stop = startPoll(() => reload(controller.signal), REFRESH_MS)
+    return () => { controller.abort(); stop() }
   }, [reload])
 
   const act = (work: Promise<void>) => work.then(() => reload()).catch((err: unknown) => setError(err instanceof Error ? err.message : 'Action failed'))

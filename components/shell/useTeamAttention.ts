@@ -1,3 +1,4 @@
+import { startPoll } from '@/lib/web/poll'
 import { useEffect, useState } from 'react'
 import { teamAttentionMark } from '@/lib/coordinatorAttention'
 import { readJsonResponse } from '@/lib/httpResponse'
@@ -44,9 +45,8 @@ export function useTeamAttention(visible: boolean): TeamAttention {
       } catch { /* retain existing marks across transient failures */ }
       finally { inFlight = false }
     }
-    void read()
-    const timer = window.setInterval(() => { void read() }, 5000)
-    return () => { abort.abort(); window.clearInterval(timer) }
+    const stop = startPoll(read, 10_000)
+    return () => { abort.abort(); stop() }
   }, [visible])
   return attention
 }

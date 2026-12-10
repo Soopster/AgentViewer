@@ -1,17 +1,20 @@
 'use client'
+import { startPoll } from '../web/poll'
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { PlanReviewService, PlanSnapshot, PlanTarget } from './planReview'
 type State = { snapshot: PlanSnapshot | null; error: string | null }
 const EMPTY: State = { snapshot: null, error: null }
 function createEntry(service: PlanReviewService, cwd: string, target: PlanTarget | undefined, dispose: () => void) {
-  let state = EMPTY, pending: Promise<void> | null = null, controller: AbortController | undefined, timer: ReturnType<typeof setInterval> | undefined
+  let state = EMPTY, pending: Promise<void | false> | null = null, controller: AbortController | undefined, stop: (() => void) | undefined
   const listeners = new Set<() => void>()
   const notify = () => { for (const listener of listeners) listener() }
   const refresh = () => {
     if (pending && !controller?.signal.aborted) return pending
     const current = new AbortController(); controller = current
     pending = service.read(cwd, target, current.signal).then(snapshot => {
-      if (!current.signal.aborted && JSON.stringify(snapshot) !== JSON.stringify(state.snapshot)) { state = { snapshot, error: null }; notify() }
+      if (current.signal.aborted) return
+      if (JSON.stringify(snapshot) === JSON.stringify(state.snapshot)) return false
+      state = { snapshot, error: null }; notify()
     }).catch(cause => { if (!current.signal.aborted) { state = { ...state, error: cause instanceof Error ? cause.message : String(cause) }; notify() } }).finally(() => { if (controller === current) pending = null })
     return pending
   }
@@ -26,8 +29,8 @@ function createEntry(service: PlanReviewService, cwd: string, target: PlanTarget
     },
     subscribe(listener: () => void) {
       listeners.add(listener)
-      if (listeners.size === 1) { void refresh(); timer = setInterval(() => { void refresh() }, 5000) }
-      return () => { listeners.delete(listener); if (!listeners.size) { clearInterval(timer); controller?.abort(); dispose() } }
+      if (listeners.size === 1) stop = startPoll(refresh, 10_000, { maxMs: 60_000 })
+      return () => { listeners.delete(listener); if (!listeners.size) { stop?.(); controller?.abort(); dispose() } }
     },
   }
 }
