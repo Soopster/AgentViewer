@@ -15,6 +15,7 @@
 //    supportedCommands() returns the init-captured list and never reflects
 //    mid-session changes, so the push must win.
 
+import { limitPercent } from '../sessionStripStats'
 import {
   deleteSession as deleteClaudeSession,
   getSessionInfo,
@@ -88,9 +89,9 @@ async function claudeUsageDiagnosticItems(q: unknown): Promise<{ plan: string[];
     if (Number.isNaN(at.getTime())) return ''
     return ` · resets ${at.toLocaleString()}`
   }
-  const window = (label: string, value: { utilization: number | null; resets_at: string | null } | null | undefined) => {
+  const window = (label: string, value: { utilization: number | null; utilization_precise?: number | null; resets_at: string | null } | null | undefined) => {
     if (!value || value.utilization == null) return
-    items.push(`${label} · ${Math.round(value.utilization)}%${formatReset(value.resets_at)}`)
+    items.push(`${label} · ${limitPercent(value.utilization_precise ?? value.utilization)}%${formatReset(value.resets_at)}`)
   }
   window('5-hour', limits.five_hour)
   window('7-day', limits.seven_day)

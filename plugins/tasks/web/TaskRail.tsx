@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { TaskGroup, TaskRegistry, TaskState, WorkflowRunSummary } from '@/lib/taskRegistry'
 import { groupAndSortTasks, isStoppableTask, splitWorkflowTasks } from '@/lib/taskRegistry'
 
@@ -133,11 +133,46 @@ function taskTooltip(task: TaskState, title: string, detail: string, meta: strin
   ].filter(Boolean).join('\n')
 }
 
+type ReadTaskOutput = (taskId: string, signal: AbortSignal) => Promise<{ available: boolean; output: string; totalBytes: number; truncated: boolean }>
+
+function hasShellOutput(task: TaskState): boolean {
+  return task.taskType === 'local_bash' || task.taskType === 'shell' || task.taskType === 'monitor'
+}
+
+const ESCAPE_SEQUENCES = /\x1b(?:\][^\x07\x1b]*(?:\x07|\x1b\\)|\[[0-?]*[ -/]*[@-~]|.)|[\x00-\x08\x0b-\x1f\x7f]/g
+
+/** Polls only while open and the task is running; reads once more after it ends. */
+function TaskOutput({ taskId, running, read }: { taskId: string; running: boolean; read: ReadTaskOutput }) {
+  const [text, setText] = useState('Reading output…')
+  const readRef = useRef(read)
+  readRef.current = read
+  useEffect(() => {
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const refresh = async () => {
+      try {
+        const result = await readRef.current(taskId, controller.signal)
+        if (controller.signal.aborted) return
+        setText(!result.available ? 'Output is available only while the session is live.'
+          : `${result.truncated ? '… (last 8 KiB)\n' : ''}${result.output.replace(ESCAPE_SEQUENCES, '')}` || 'No output yet.')
+      } catch (cause) {
+        if (controller.signal.aborted) return
+        setText(cause instanceof Error ? cause.message : 'Could not read the output')
+      }
+      if (running) timer = setTimeout(() => { void refresh() }, 2000)
+    }
+    void refresh()
+    return () => { controller.abort(); if (timer) clearTimeout(timer) }
+  }, [taskId, running])
+  return <pre style={{ margin: '0 12px 8px', padding: 8, maxHeight: 220, overflow: 'auto', background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 4, fontFamily: "'IBM Plex Mono', monospace", fontSize: 10.5, lineHeight: 1.4, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{text}</pre>
+}
+
 export function TaskRail({
   registry,
   onJumpToEvent,
   onClose,
   onStopTask,
+  onReadOutput,
 }: {
   registry: TaskRegistry
   onJumpToEvent: (uuid: string) => void
@@ -145,6 +180,8 @@ export function TaskRail({
   /** Cancel a running SDK background task via query.stopTask(). Absent when the
    *  viewed provider/session can't stop tasks (only Claude warm sessions can). */
   onStopTask?: (taskId: string) => void
+  /** Tail of a shell or Monitor task's output. Claude only. */
+  onReadOutput?: ReadTaskOutput
 }) {
   const { workflows, rest: nonWorkflowRegistry } = useMemo(() => splitWorkflowTasks(registry), [registry])
   const groups = useMemo(() => groupAndSortTasks(nonWorkflowRegistry), [nonWorkflowRegistry])
@@ -253,6 +290,7 @@ export function TaskRail({
                   completedIds={completedIds}
                   onJump={() => onJumpToEvent(task.latestEventUuid)}
                   onStop={onStopTask && isStoppableTask(task) ? () => onStopTask(task.id) : undefined}
+                  onReadOutput={onReadOutput && hasShellOutput(task) ? onReadOutput : undefined}
                 />
               ))}
             </section>
@@ -425,6 +463,7 @@ function TaskRailRow({
   completedIds,
   onJump,
   onStop,
+  onReadOutput,
 }: {
   task: TaskState
   isBlocked: boolean
@@ -432,7 +471,9 @@ function TaskRailRow({
   onJump: () => void
   /** Present only for a running SDK background task on a Claude warm session. */
   onStop?: () => void
+  onReadOutput?: ReadTaskOutput
 }) {
+  const [showOutput, setShowOutput] = useState(false)
   const openBlockers = isBlocked
     ? task.blockedBy.filter((id) => !completedIds.has(id))
     : []
@@ -571,6 +612,13 @@ function TaskRailRow({
         </div>
       </div>
       </button>
+      {onReadOutput && (
+        <button type="button" className="av-hover-control" aria-expanded={showOutput} onClick={() => setShowOutput((open) => !open)}
+          style={{ border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: '0 12px 6px 32px', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>
+          {showOutput ? '▾ output' : '▸ output'}
+        </button>
+      )}
+      {onReadOutput && showOutput && <TaskOutput taskId={task.id} running={task.status === 'in_progress' || task.status === 'paused'} read={onReadOutput} />}
     </div>
   )
 }

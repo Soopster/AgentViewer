@@ -198,6 +198,12 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
             }} />
             {row.previewBadge}
           </span>
+          {row.onCancelQueued && (
+            <button type="button" className="av-hover-control" onClick={row.onCancelQueued} title="Cancel this queued message" aria-label="Cancel this queued message"
+              style={{ border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: '0 4px', fontSize: 12, lineHeight: 1 }}>
+              ×
+            </button>
+          )}
         </div>
       )}
       {row.liveToolActivities && row.liveToolActivities.length > 0 && !streamMode && (

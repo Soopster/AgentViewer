@@ -9,6 +9,9 @@
 // from "API overloaded" to a substring matcher.
 //
 // These are pure mapping/classification checks — no network, no subprocess.
+import { cancelClaudeQueuedMessage } from '../lib/claudePool'
+import { summarizeClaudePlanLimits } from '../lib/claudePlanLimits'
+import { limitPercent } from '../lib/sessionStripStats'
 import assert from 'node:assert/strict'
 import { extractClaudeStreamToolResults, normalizeClaudeHistoryMessages, normalizeClaudeStreamThreadedMessage } from '../lib/claudeMapper'
 import { claudePermissionModeFromFrame } from '../lib/claudePermissionMode'
@@ -188,6 +191,19 @@ assert.equal(unchecked.defaultToDeny, true)
 assert.equal(unchecked.canApproveAlways, false)
 assert.match(unchecked.reason ?? '', /Auto mode could not check this call.*Run rm/)
 assert.equal(claudeAsk({})?.reason, undefined)
+
+// A blocked window can read 99.6: the strip must not call that 100%. The one-decimal
+// figure (SDK 0.3.341) is what gets read when the server sends it.
+assert.equal(limitPercent(99.6), 99)
+assert.equal(limitPercent(100), 100)
+assert.equal(limitPercent(41.5), 42)
+assert.equal(summarizeClaudePlanLimits({ rate_limits_available: true, rate_limits: { five_hour: { utilization: 100, utilization_precise: 99.6, resets_at: null } } } as never)?.windows[0]?.utilization, 99.6)
+
+// Cancelling a queued message answers from the CLI, never assumes: false once it
+// has started, and a runtime without the control says so.
+assert.equal(await cancelClaudeQueuedMessage({ cancelAsyncMessage: async () => true } as never, 'u'), true)
+assert.equal(await cancelClaudeQueuedMessage({ cancelAsyncMessage: async () => false } as never, 'u'), false)
+await assert.rejects(() => cancelClaudeQueuedMessage({} as never, 'u'), /cannot cancel/)
 
 // --- turn re-runs (resume_reason) ------------------------------------------
 // A worker restart makes the CLI re-run the interrupted turn automatically, and

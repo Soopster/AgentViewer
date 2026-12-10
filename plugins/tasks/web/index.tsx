@@ -20,7 +20,7 @@ function TasksSurface(props: WebPluginViewProps) {
     {presentation.error ? <div role="alert" style={{ color: 'var(--red)', padding: '8px 12px', fontSize: 12 }}>{presentation.error}</div> : null}
     {presentation.notice || presentation.stopping ? <div role="status" style={{ color: 'var(--text-2)', padding: '8px 12px', fontSize: 12 }}>{presentation.stopping ? `Stopping task #${presentation.stopping}…` : presentation.notice}</div> : null}
     <TaskRail registry={registry} onJumpToEvent={uuid => { if (presentation.jumpTo(uuid) && props.placement === 'overlay') presentation.closePanel() }}
-      onClose={presentation.closePanel} onStopTask={presentation.stopTask} />
+      onClose={presentation.closePanel} onStopTask={presentation.stopTask} onReadOutput={presentation.readOutput} />
   </div>
   if (props.placement !== 'overlay') return rail
   return <div role="dialog" aria-modal="true" aria-label="Tasks"

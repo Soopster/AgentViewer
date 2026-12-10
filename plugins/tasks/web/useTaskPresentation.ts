@@ -79,5 +79,6 @@ export function useTaskPresentation({ services, instanceId, useState: useScopedS
       }
     })()
   }, [control, identity, owner, instanceId])
-  return { visible, closePanel, jumpTo, stopTask: control?.stop && identity ? stopTask : undefined, error, notice, stopping }
+  const readOutput = useCallback((taskId: string, signal: AbortSignal) => control!.readOutput!(identity!, taskId, signal), [control, identity])
+  return { visible, closePanel, jumpTo, readOutput: control?.readOutput && identity ? readOutput : undefined, stopTask: control?.stop && identity ? stopTask : undefined, error, notice, stopping }
 }

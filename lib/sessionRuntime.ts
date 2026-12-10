@@ -39,6 +39,8 @@ type RunningSession = {
    * when the provider has no mid-turn delivery primitive.
    */
   steer?: (text: string) => Promise<unknown>
+  /** Drop a steered message still queued in the provider, by the uuid `steer` returned. */
+  cancelSteered?: (messageUuid: string) => Promise<boolean>
   requestId?: string
 }
 
@@ -378,6 +380,12 @@ export function listRunningSessionRefs(): Array<{ sessionId: string; provider: A
   return Array.from(runningSessions, ([key, running]) => ({ sessionId: key.startsWith('[') ? JSON.parse(key)[2] as string : key, provider: running.provider,
     ...(running.providerInstanceId ? { providerInstanceId: running.providerInstanceId } : {}),
     ...(running.startedAt ? { startedAt: running.startedAt } : {}) }))
+}
+
+/** False when there is no live turn or the message has already started: nothing was cancelled. */
+export async function cancelSteeredMessage(sessionId: string, messageUuid: string): Promise<boolean> {
+  const running = runningSessions.get(runtimeKey(sessionId))
+  return running?.cancelSteered ? running.cancelSteered(messageUuid) : false
 }
 
 export async function backgroundRunningSession(sessionId: string): Promise<boolean> {

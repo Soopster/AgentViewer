@@ -28,7 +28,7 @@ import { withTimeout } from "../../../withTimeout";
 import { claudeFallbackModelChain } from "../../../claudeModels";
 import { providerStartupTimeoutMs } from "../../../providerWarmup";
 import { PendingRequestGoneError } from "../../../pendingRequestGone";
-import { backgroundRunningSession, clearRunningSession, setRunningSession } from "../../../sessionRuntime";
+import { backgroundRunningSession, cancelSteeredMessage, clearRunningSession, setRunningSession } from "../../../sessionRuntime";
 import { retagCheckpointSession, type TurnCheckpoint } from "../../../checkpoints";
 import { appendPortableComposerContext, assertComposerAttachmentsSupported, planComposerAttachments, resolveLocalComposerAttachmentPath } from "../../../composerAttachments";
 import type { AgentProvider, ContextUsage, SendAttachment, ReasoningEffortLevel } from "../../../types";
@@ -821,6 +821,12 @@ export async function runAction({ sessionId, body, provider }: SessionActionPara
                 throw new Error('Continue this Claude session before opening its MCP App.');
             return readClaudeMcpApp(warm.query, serverName, toolName);
         }
+        if (action === 'cancelSteered') {
+            const messageUuid = typeof body.messageUuid === 'string' ? body.messageUuid.trim() : '';
+            if (!messageUuid)
+                throw new Error('messageUuid is required');
+            return { ok: true, cancelled: await cancelSteeredMessage(sessionId, messageUuid) };
+        }
         if (action === 'backgroundTasks') {
             const backgrounded = await backgroundRunningSession(sessionId);
             return { ok: true, backgrounded };
@@ -1414,6 +1420,7 @@ export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promis
                 requestId: turnRequestId,
                 interrupt: interruptTurn,
                 background: () => q.backgroundTasks(),
+                cancelSteered: (uuid) => claudePoolModule().cancelClaudeQueuedMessage(q, uuid),
                 steer: async (text) => {
                     const message = await buildClaudeUserMessage(text, []);
                     pushUserMessage(message);
@@ -1525,6 +1532,7 @@ export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promis
                                 requestId: turnRequestId,
                                 interrupt: interruptTurn,
                                 background: () => q.backgroundTasks(),
+                                cancelSteered: (uuid) => claudePoolModule().cancelClaudeQueuedMessage(q, uuid),
                                 steer: async (text) => {
                                     const message = await buildClaudeUserMessage(text, []);
                                     pushUserMessage(message);
@@ -1804,6 +1812,7 @@ export async function createClaudeStreamPooled(args: ClaudeStreamPooledArgs): Pr
                             return await claudePoolModule().interruptClaudeQuery(activeEntry.query, cancelQueued);
                         },
                         background: () => activeEntry.query.backgroundTasks(),
+                        cancelSteered: (uuid) => claudePoolModule().cancelClaudeQueuedMessage(activeEntry.query, uuid),
                         // Mid-turn user input rides the warm query's persistent input stream —
                         // the CLI queues it as steering, exactly like typing in Claude Code.
                         steer: async (text) => {

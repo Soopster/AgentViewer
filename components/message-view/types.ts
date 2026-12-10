@@ -96,6 +96,8 @@ export type TimelineRow = {
   showSession: boolean
   dimmed?: boolean
   previewBadge?: string
+  /** Withdraw a message still queued in the provider (the badge's ×). */
+  onCancelQueued?: () => void
   activityDetail?: string
   activityTone?: 'running' | 'syncing'
   liveToolActivities?: LiveToolActivity[]

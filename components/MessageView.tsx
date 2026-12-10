@@ -1398,6 +1398,19 @@ function MessageViewInner({
     visibleThreaded,
   ])
 
+  const cancelSteeredQueued = useCallback((messageUuid: string) => {
+    if (!session) return
+    void (async () => {
+      const response = await fetch(`/api/sessions/${session.sessionId}/actions`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: session.provider, providerInstanceId: session.providerInstanceId, action: 'cancelSteered', messageUuid }),
+      })
+      const data = await response.json().catch(() => ({})) as { error?: string; result?: { cancelled?: boolean } }
+      if (!response.ok || data.error) throw new Error(data.error ?? `Cancel failed (${response.status})`)
+      if (data.result?.cancelled !== true) { setSessionActionNotice('That message had already started, so it was not cancelled'); return }
+      setSteeredUserTexts((entries) => entries.filter((entry) => entry.messageUuid !== messageUuid))
+    })().catch((error: unknown) => setSessionActionError(error instanceof Error ? error.message : 'Could not cancel the queued message'))
+  }, [session, setSteeredUserTexts, setSessionActionNotice, setSessionActionError])
   const liveThreadedVisible = useMemo(
     () => (showTools ? liveThreadedMessages : stripToolCallBlocks(liveThreadedMessages)).filter(message => message.blocks.some(block => block.type !== 'thinking' || hasReasoningContent(block))),
     [liveThreadedMessages, showTools],
@@ -1441,7 +1454,10 @@ function MessageViewInner({
 
     // Messages steered into the running turn — newest input, shown last.
     steeredUserTexts.forEach((entry, index) => {
+      // Claude can withdraw one that has not started; other providers have no such control.
+      const queuedUuid = session?.provider === 'claude' && entry.state !== 'started' && entry.state !== 'completed' ? entry.messageUuid : undefined
       rows.push({
+        ...(queuedUuid ? { onCancelQueued: () => cancelSteeredQueued(queuedUuid) } : {}),
         key: `live:steered:${index}`,
         message: {
           role: 'user',
@@ -1476,6 +1492,7 @@ function MessageViewInner({
     session?.sessionId,
     showLiveTimelineOverlay,
     steeredUserTexts,
+    cancelSteeredQueued,
   ])
   const {
     timelineRows, renderedTimelineRows, hasTranscriptFocus, visualizerRows,

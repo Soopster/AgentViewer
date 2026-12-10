@@ -39,10 +39,12 @@ export function summarizeClaudePlanLimits(usage: SDKControlGetUsageResponse, now
   if (!usage.rate_limits_available || !usage.rate_limits) return null
   const limits = usage.rate_limits
   const windows: PlanLimitWindow[] = []
-  const add = (label: string, value: { utilization: number | null; resets_at: string | null } | null | undefined) => {
+  const add = (label: string, value: { utilization: number | null; utilization_precise?: number | null; resets_at: string | null } | null | undefined) => {
     if (!value || value.utilization == null || !Number.isFinite(value.utilization)) return
+    // The one-decimal figure is for display (SDK 0.3.341); the whole one decides presence.
+    const utilization = value.utilization_precise != null && Number.isFinite(value.utilization_precise) ? value.utilization_precise : value.utilization
     const resetsAt = value.resets_at ? Date.parse(value.resets_at) : NaN
-    windows.push({ label, utilization: value.utilization, resetsAt: Number.isFinite(resetsAt) ? resetsAt : null })
+    windows.push({ label, utilization, resetsAt: Number.isFinite(resetsAt) ? resetsAt : null })
   }
   add('5h', limits.five_hour)
   add('7d', limits.seven_day)

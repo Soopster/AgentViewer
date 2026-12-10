@@ -92,6 +92,18 @@ export async function interruptClaudeQuery(query: Query, cancelQueued = false): 
   return query.interrupt()
 }
 
+// Implemented by the SDK but absent from its public types (0.3.341), so feature-detected.
+type QueueControlQuery = Query & {
+  cancelAsyncMessage?: (messageUuid: string) => Promise<boolean | undefined>
+}
+
+/** Drop a message still waiting in the CLI's queue. False once it has been dequeued to run. */
+export async function cancelClaudeQueuedMessage(query: Query, messageUuid: string): Promise<boolean> {
+  const controlQuery = query as QueueControlQuery
+  if (typeof controlQuery.cancelAsyncMessage !== 'function') throw new Error('This Claude Code runtime cannot cancel a queued message')
+  return (await controlQuery.cancelAsyncMessage(messageUuid)) === true
+}
+
 /**
  * Claude 0.3.243+ reports how many queued user sends remain after each result.
  * A result with pending turns is not a pool turn boundary: detaching the

@@ -106,13 +106,18 @@ export function formatLimitReset(resetsAt: number, now = Date.now()): string {
   return `${at.toLocaleDateString('en', { weekday: 'short' })} ${clock}`
 }
 
+/** A whole percent that says 100% only when the limit is reached: 99.6 rounds up to a block that has not happened. */
+export function limitPercent(utilization: number): number {
+  return utilization < 100 ? Math.min(99, Math.round(utilization)) : Math.round(utilization)
+}
+
 /** One entry per plan window that has not reset; from 75% a window is urgent and always shown. */
 export function stripLimitEntries(windows: ReadonlyArray<{ label: string; utilization: number; resetsAt: number | null }>, now = Date.now()): StripStatEntry[] {
   const live = windows.filter(window => window.resetsAt === null || window.resetsAt > now)
   const top = Math.max(...live.map(window => window.utilization))
   let marked = false
   return live.map(window => {
-    const pct = Math.round(window.utilization)
+    const pct = limitPercent(window.utilization)
     const tightest = !marked && window.utilization === top
     marked ||= tightest
     return {
@@ -126,7 +131,7 @@ export function stripLimitEntries(windows: ReadonlyArray<{ label: string; utiliz
 export function tightestPlanLimit(limits: { windows: ReadonlyArray<{ label: string; utilization: number; resetsAt: number | null }> } | null, now = Date.now()): { label: string; percent: number } | undefined {
   const live = limits?.windows.filter(window => window.resetsAt === null || window.resetsAt > now) ?? []
   const top = live.reduce<(typeof live)[number] | undefined>((best, window) => !best || window.utilization > best.utilization ? window : best, undefined)
-  return top ? { label: top.label, percent: Math.round(top.utilization) } : undefined
+  return top ? { label: top.label, percent: limitPercent(top.utilization) } : undefined
 }
 
 /** The pull request in two words: its number and the thing that matters most about it. */
