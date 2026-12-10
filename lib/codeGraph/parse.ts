@@ -8,13 +8,13 @@ import type { CodeGraphLanguage } from './types'
 type TsParser = import('web-tree-sitter').Parser
 export type TsNode = import('web-tree-sitter').Node
 
-// The relative path is a variable on purpose: a literal `new URL('…', import.meta.url)` makes Turbopack try to bundle the
+// The relative path is a variable on purpose: a `new URL('…', import.meta.url)` (even via a constant) makes Turbopack try to bundle the
 // directory and fail the whole web build. The assets are found at run time: next to this module (the TUI, scripts), else
 // under the working directory (the Next server, where `outputFileTracingIncludes` carries them).
-const ASSETS_RELATIVE = '../../tui/tree-sitter-assets/'
+const ASSETS_RELATIVE = ['..', '..', 'tui', 'tree-sitter-assets']
 const assetsDirectory = () => {
   const candidates = [path.join(process.cwd(), 'tui/tree-sitter-assets')]
-  try { candidates.unshift(fileURLToPath(new URL(ASSETS_RELATIVE, import.meta.url))) } catch { /* a bundled module URL has no file path */ }
+  try { candidates.unshift(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ...ASSETS_RELATIVE)) } catch { /* a bundled module URL has no file path */ }
   return candidates.find(candidate => existsSync(path.join(candidate, 'csharp'))) ?? candidates[0]!
 }
 const GRAMMARS: Record<CodeGraphLanguage, string> = {
