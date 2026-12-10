@@ -603,7 +603,15 @@ class ClaudePool {
     const effortOptions = effortToSdk(opts.effort)
     const options: Options = {
       env: { ...CLAUDE_QUERY_ENV, ...currentProviderEnvironment() },
-      ...(currentProviderExecutable('') ? { pathToClaudeCodeExecutable: currentProviderExecutable('') } : {}),
+      // A user-supplied CLI may predate Claude Code 2.1.326, the first to read MCP
+      // servers from the initialize request (the SDK's default since 0.3.341), so
+      // it keeps the command-line delivery rather than failing at startup.
+      ...(currentProviderExecutable('')
+        ? { pathToClaudeCodeExecutable: currentProviderExecutable(''), mcpServersDelivery: 'argv' as const }
+        : {}),
+      // Behind a gateway that drops auto mode's safety check the call would be
+      // refused outright; ask the person instead (the card opens on Reject).
+      askWhenAutoModeCannotCheck: true,
       stderr: (data) => logClaudeSubprocessStderr(opts.sessionId, data),
       ...(opts.isPendingSession
         ? { sessionId: opts.sessionId }

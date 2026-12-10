@@ -695,7 +695,14 @@ export function extractClaudePermission(payload: unknown): PendingPermission | n
   const url = input ? stringField(input, 'url') : undefined
   const path = input ? (stringField(input, 'file_path') ?? stringField(input, 'path')) : undefined
   const diff = buildPermissionDiff(toolName, input)
-  const reason = stringField(data, 'description') ?? stringField(data, 'decisionReason') ?? stringField(data, 'blockedPath')
+  // Auto mode's safety check did not run (SDK 0.3.341 `autoModeUnchecked`): an
+  // approval runs the call unchecked, so say so, open on Reject and offer no
+  // always-allow rule, as for the two constraints below.
+  const autoModeUnchecked = data.autoModeUnchecked === true
+  const baseReason = stringField(data, 'description') ?? stringField(data, 'decisionReason') ?? stringField(data, 'blockedPath')
+  const reason = autoModeUnchecked
+    ? `Auto mode could not check this call, so it needs your review.${baseReason ? ` ${baseReason}` : ''}`
+    : baseReason
   const detail = reason ?? command ?? path
   const suggestions = data.suggestions
   // Two presentation constraints the CLI sends with the ask (SDK 0.3.270).
@@ -703,7 +710,7 @@ export function extractClaudePermission(payload: unknown): PendingPermission | n
   // grants more than the ask itself, so the affordance must not be offered at
   // all — it outranks having suggestions to offer. `defaultToNo` means approve
   // must not be one keystroke away.
-  const suppressAlwaysAllowRule = data.suppressAlwaysAllowRule === true
+  const suppressAlwaysAllowRule = data.suppressAlwaysAllowRule === true || autoModeUnchecked
   return {
     id,
     sessionId: stringField(data, 'sessionId'),
@@ -717,7 +724,7 @@ export function extractClaudePermission(payload: unknown): PendingPermission | n
     paths: path ? [path] : undefined,
     reason,
     canApproveAlways: !suppressAlwaysAllowRule && Array.isArray(suggestions) && suggestions.length > 0,
-    defaultToDeny: data.defaultToNo === true ? true : undefined,
+    defaultToDeny: data.defaultToNo === true || autoModeUnchecked ? true : undefined,
     mcpServer: readMcpServerProvenance(data.mcpServer),
   }
 }

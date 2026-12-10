@@ -94,7 +94,9 @@ for (const session of sessions) {
       + extra.map((event) => event.type).join(', '),
   )
   assert.ok(
-    journal.every((event) => activating.some((live) => live.id === event.id)),
+    // `session.usage_record` is bookkeeping the CLI writes to the journal that the SDK
+    // does not declare and a live session never replays, so it is not a transcript event.
+    journal.every((event) => (event.type as string) === 'session.usage_record' || activating.some((live) => live.id === event.id)),
     `${sessionId}: the journal has events the activating reader does not`,
   )
 

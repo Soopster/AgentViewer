@@ -180,6 +180,15 @@ assert.ok(denyFirstOptions.some((o) => o.response === 'once'), 'approve must sti
 // An ordinary ask is unchanged — this must not become "every card opens on Reject".
 assert.equal(defaultPermissionOptionIndex(claudeAsk({})!, permissionOptionsFor(claudeAsk({})!)), 0)
 
+// autoModeUnchecked (SDK 0.3.341): auto mode's safety check did not run, so an
+// approval runs the call unchecked. The card says so, opens on Reject and offers
+// no always-allow rule, whatever suggestions came with it.
+const unchecked = claudeAsk({ autoModeUnchecked: true, description: 'Run rm', suggestions: [{ type: 'addRules' }] })!
+assert.equal(unchecked.defaultToDeny, true)
+assert.equal(unchecked.canApproveAlways, false)
+assert.match(unchecked.reason ?? '', /Auto mode could not check this call.*Run rm/)
+assert.equal(claudeAsk({})?.reason, undefined)
+
 // --- turn re-runs (resume_reason) ------------------------------------------
 // A worker restart makes the CLI re-run the interrupted turn automatically, and
 // SDK 0.3.270 stamps `resume_reason` on the re-run's first reply frame. Without

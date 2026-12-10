@@ -471,6 +471,8 @@ export function createClaudePermissionBridge(sessionId: string, controller: Read
             // without them and offers the affordance the CLI said to withhold.
             defaultToNo: options.defaultToNo,
             suppressAlwaysAllowRule: options.suppressAlwaysAllowRule,
+            // Auto mode's safety check did not run for this call (SDK 0.3.341).
+            autoModeUnchecked: options.autoModeUnchecked,
         };
         enqueuePermissionEvent('permission.requested', requestData);
         return new Promise((resolve) => {
