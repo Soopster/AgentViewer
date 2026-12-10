@@ -5,7 +5,7 @@ import { listPendingProviderPermissionPayloads } from '../../../sessionControlPl
 import { coordinatorPermissionToken } from "../../../coordinatorNativePermission";
 import { extractPendingPermissions } from "../../../permissions";
 import { broadcastLiveSessionActivity, broadcastLiveSessionTurnEnd, broadcastLiveSessionTurnStart } from "../../../liveSessionHarness";
-import { approveAll, type ContextTier as CopilotContextTier, type MessageOptions as CopilotMessageOptions, type Model as CopilotModelInfo, type PermissionRequest as CopilotPermissionRequest, type PermissionRequestResult as CopilotPermissionRequestResult, type ElicitationContext as CopilotElicitationContext, type ElicitationResult as CopilotElicitationResult, type SessionEvent as CopilotSessionEvent } from '@microsoft/copilot-sdk';
+import { approveAll, ModelSwitchConfirmationRequiredError, type ContextTier as CopilotContextTier, type MessageOptions as CopilotMessageOptions, type Model as CopilotModelInfo, type PermissionRequest as CopilotPermissionRequest, type PermissionRequestResult as CopilotPermissionRequestResult, type ElicitationContext as CopilotElicitationContext, type ElicitationResult as CopilotElicitationResult, type SessionEvent as CopilotSessionEvent } from '@microsoft/copilot-sdk';
 import { withTimeout } from "../../../withTimeout";
 import { providerStartupTimeoutMs } from "../../../providerWarmup";
 import { type CopilotAgentMode, type CopilotPersistentMode, parseCopilotContextTier, parseCopilotMode, parseCopilotModeResponse } from "../../../copilotComposer";
@@ -477,6 +477,21 @@ export function copilotModelOptions(params: {
     };
     return Object.keys(options).length > 0 ? options : undefined;
 }
+/**
+ * Switch a live session's model. Since SDK 2.0.11 `setModel` throws when the new
+ * model cannot hold the conversation as it is and the runtime wants a compaction
+ * decision first; left alone that failed the whole turn. The user asked for this
+ * model, so compact and switch, as the CLI's own confirmation does on "yes".
+ */
+async function setCopilotModel(session: Awaited<ReturnType<typeof acquireCopilotSession>>, model: string, options: ReturnType<typeof copilotModelOptions>): Promise<void> {
+    try {
+        await session.setModel(model, options);
+    }
+    catch (error) {
+        if (!(error instanceof ModelSwitchConfirmationRequiredError)) throw error;
+        await session.switchModel(model, { ...options, compactionDecision: 'compact' });
+    }
+}
 export async function createCopilotStream(sessionId: string, signal: AbortSignal, body: Record<string, unknown>): Promise<Response> {
     const userMessage = String(body.message ?? '').trim();
     const turnRequestId = parseTurnRequestId(body);
@@ -733,13 +748,13 @@ export async function createCopilotStream(sessionId: string, signal: AbortSignal
                     ? effort
                     : undefined;
                 if (selectedModel) {
-                    await withTimeout(session.setModel(selectedModel, copilotModelOptions({ effort: copilotEffort, contextTier })), providerStartupTimeoutMs(selectedModel, 15000), 'Copilot model switch');
+                    await withTimeout(setCopilotModel(session, selectedModel, copilotModelOptions({ effort: copilotEffort, contextTier })), providerStartupTimeoutMs(selectedModel, 15000), 'Copilot model switch');
                 }
                 else if (copilotEffort || contextTier) {
                     const current = await withTimeout(session.rpc.model.getCurrent(), 5000, 'Copilot current model').catch(() => ({ modelId: undefined, contextTier: undefined }));
                     const nextModel = current.modelId;
                     if (nextModel && (copilotEffort || contextTier)) {
-                        await withTimeout(session.setModel(nextModel, copilotModelOptions({
+                        await withTimeout(setCopilotModel(session, nextModel, copilotModelOptions({
                             effort: copilotEffort,
                             contextTier: contextTier ?? parseCopilotContextTier(current.contextTier),
                         })), providerStartupTimeoutMs(nextModel, 15000), 'Copilot model switch');
@@ -811,7 +826,7 @@ export async function createCopilotStream(sessionId: string, signal: AbortSignal
                             }));
                             return;
                         }
-                        await withTimeout(session.setModel(requestedModel, copilotModelOptions({ effort: copilotEffort, contextTier })), providerStartupTimeoutMs(requestedModel, 15000), 'Copilot model switch');
+                        await withTimeout(setCopilotModel(session, requestedModel, copilotModelOptions({ effort: copilotEffort, contextTier })), providerStartupTimeoutMs(requestedModel, 15000), 'Copilot model switch');
                         safeEnqueue(copilotCommandResultEvent({
                             message: `Copilot model set to ${requestedModel}.`,
                         }));
@@ -906,7 +921,7 @@ export async function createCopilotStream(sessionId: string, signal: AbortSignal
                             return;
                         }
                         else if (resultRecord?.kind === 'set-model' && typeof resultRecord.model === 'string') {
-                            await withTimeout(session.setModel(resultRecord.model, copilotModelOptions({ effort: copilotEffort, contextTier })), providerStartupTimeoutMs(resultRecord.model, 15000), 'Copilot model switch');
+                            await withTimeout(setCopilotModel(session, resultRecord.model, copilotModelOptions({ effort: copilotEffort, contextTier })), providerStartupTimeoutMs(resultRecord.model, 15000), 'Copilot model switch');
                             safeEnqueue(copilotCommandResultEvent({
                                 message: [`Copilot model set to ${resultRecord.model}.`, resultRecord.warning].filter((part) => typeof part === 'string' && part).join(' '),
                                 model: resultRecord.model,
