@@ -39,11 +39,11 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     notes: ['Imported conversations are counted in the Analytics reports.', 'For a team view, push with agent-viewer replica postgres <url> --records --transcripts (omit the last flag to share reports only) and start agent-viewer web with AGENT_VIEWER_ARCHIVE_DATABASE set to that URL.'],
   },
   {
-    id: 'semantic-search', added: '2026-12-11', title: 'Search sessions by meaning',
+    id: 'semantic-search', added: '2026-12-11', title: 'Search all sessions',
     area: 'Review', plugin: 'semantic-search', command: 'semantic-search',
-    summary: 'Find related messages in agent sessions and imported chats using an embeddings endpoint you configure.',
-    tui: ['Open “Semantic search across sessions” from the command palette. Press c to enter the endpoint URL and model, then b to build the index.'],
-    web: ['Open “Semantic search across sessions” from the command palette, then use Configure and Build index before searching.'],
+    summary: 'One search over agent sessions and imported chats: full text, hybrid or semantic. Add project:name or since:7d to narrow, and sort by relevance or recency.',
+    tui: ['Open “Search all sessions” from the command palette. m switches the mode and s the sort. For semantic search, press c to enter an embeddings URL and model, then b to build the index.'],
+    web: ['Open “Search all sessions” from the command palette. Use Configure and Build index to add semantic search; full text works without it.'],
     notes: ['Queries and redacted conversation text are sent to the configured endpoint. A local embeddings server keeps that traffic on your machine.'],
   },
   {
