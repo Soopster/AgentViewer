@@ -57,6 +57,7 @@ import {
   syncPersistedSessions,
 } from './sessionPersistence'
 import { timeAsync } from './perfLog'
+import { createTrailingPace } from './trailingPace'
 import { pluginsMayPresentToolCards } from './plugins/toolCardsGate'
 import { withTimeout } from './withTimeout'
 import { PROVIDER_MODEL_DISCOVERY_TIMEOUT_MS } from './providerWarmup'
@@ -184,6 +185,10 @@ function messagesPersistSignature(messages: SessionMessage[]): string {
   return `${messages.length}:${last.uuid ?? ''}:${last.timestamp ?? ''}:${messagesUsageTally(messages)}`
 }
 
+// A running turn changes the transcript on every poll, and indexing it is work
+// the reader should not pay for each time.
+const messageIndexPace = createTrailingPace(5_000)
+
 async function syncMessagesBestEffort(
   provider: AgentProvider,
   sessionId: string,
@@ -198,15 +203,19 @@ async function syncMessagesBestEffort(
     rememberPersistedMessagesSignature(key, signature)
     return
   }
-  try {
-    await syncPersistedSessionMessages(provider, sessionId, durableMessages)
-    rememberPersistedMessagesSignature(key, signature)
-  } catch {
-    // Persistence is opportunistic and must not break live provider reads.
-  }
+  await messageIndexPace.run(key, async () => {
+    try {
+      await syncPersistedSessionMessages(provider, sessionId, durableMessages)
+      rememberPersistedMessagesSignature(key, signature)
+    } catch {
+      // Persistence is opportunistic and must not break live provider reads.
+    }
+  })
 }
 
 export async function removePersistedSessionBestEffort(provider: AgentProvider, sessionId: string, providerInstanceId?: string): Promise<void> {
+  // A run still waiting would put the deleted session back.
+  messageIndexPace.cancel(key => key.endsWith(`:${provider}:${sessionId}`))
   try {
     await removePersistedSession(provider, sessionId, providerInstanceId)
   } catch {

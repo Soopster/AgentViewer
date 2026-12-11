@@ -33,6 +33,7 @@ function messageEventsPath(session: Session, offset: number | null): string {
   else params.set('offset', String(offset))
   params.set('limit', String(MESSAGE_STREAM_LIMIT))
   params.set('backfill', String(MESSAGE_POLL_BACKFILL))
+  params.set('media', 'ref')
   if (session.provider) params.set('provider', session.provider)
   if (session.providerInstanceId) params.set('providerInstanceId', session.providerInstanceId)
   return `/api/sessions/${encodeURIComponent(session.sessionId)}/messages/events?${params.toString()}`

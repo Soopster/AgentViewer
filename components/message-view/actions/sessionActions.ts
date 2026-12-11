@@ -17,6 +17,7 @@ import { type TimelineRow } from '../types'
 import { TIMELINE_TARGET_TOP_GUTTER_PX } from '../constants'
 import { type ActiveTranscriptFilter } from '../types'
 import { rowContainsMessage } from '../timelineRows'
+import { inlineImageRefs } from '@/lib/web/inlineImageRefs'
 
 export type HandleExportContext = {
   session: Session | null
@@ -27,9 +28,12 @@ export type HandleExportContext = {
 
 export async function runHandleExport(ctx: HandleExportContext) {
   const {
-    session, setExporting, messages, setSessionActionError,
+    session, setExporting, setSessionActionError,
   } = ctx
   if (!session) return
+  setExporting(true)
+  // The exported file stands alone, so referenced images go back into it.
+  const messages = await inlineImageRefs(ctx.messages).catch(() => ctx.messages)
   const dirName  = session.customTitle ?? session.summary ?? getPrimarySessionTag(session.tag) ?? (pathBasename(session.cwd) || session.sessionId)
   const safeName = dirName.replace(/[^a-z0-9\-_]/gi, '-').toLowerCase()
   const filename = `${safeName}_${session.sessionId.slice(0, 8)}.html`

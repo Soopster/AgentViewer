@@ -1,4 +1,4 @@
-import { mergeOrderedSessionMessageWindow } from '@/lib/sessionMessageWindow'
+import { mergeOrderedSessionMessageWindow, sessionMessageWindowKey, sessionMessageWindowSignature } from '@/lib/sessionMessageWindow'
 import type { Session, SessionMessage } from '@/lib/types'
 import { MESSAGE_POLL_BACKFILL, type MessageStreamPayload } from './messageStream'
 import { mergeMessages } from './messageMerge'
@@ -18,6 +18,15 @@ export type SessionTranscriptWindow = {
 }
 export function emptySessionTranscript(): SessionTranscriptWindow {
   return { messages: [], count: 0, fullTranscript: false, externalWriter: false }
+}
+
+function keepUnchanged(previous: SessionMessage[], incoming: SessionMessage[]): SessionMessage[] {
+  if (!previous.length) return incoming
+  const shown = new Map(previous.map(message => [sessionMessageWindowKey(message), message]))
+  return incoming.map(message => {
+    const prior = shown.get(sessionMessageWindowKey(message))
+    return prior && sessionMessageWindowSignature(prior) === sessionMessageWindowSignature(message) ? prior : message
+  })
 }
 
 export function applySessionTranscriptWindow(
@@ -43,7 +52,9 @@ export function applySessionTranscriptWindow(
     const fullTranscript = !replace && previous.fullTranscript
     const cursorIndex = incoming.length - MESSAGE_POLL_BACKFILL
     const cursorUuid = count === nextOffset && cursorIndex >= 0 ? incoming[cursorIndex]?.uuid : undefined
-    let messages = replace ? incoming
+    // A replacement over what is already shown (a revisited session) keeps the
+    // unchanged objects, so their rows do not render again.
+    let messages = replace ? keepUnchanged(previous.messages, incoming)
       : mergeOrderedSessionMessageWindow(previous.messages, incoming, { offset, previousTotal: previous.count })
         ?? mergeMessages(previous.messages, incoming)
     if (!fullTranscript && messages.length > SINGLE_SESSION_MESSAGE_MEMORY_LIMIT) {

@@ -1,5 +1,8 @@
 import { SESSION_INITIAL_TAIL_LIMIT } from '@/lib/sessionMessageWindow'
 import { NextRequest } from 'next/server'
+import { refetchDelay } from '@/lib/web/refetchDelay'
+import { gzipEventStream } from '@/lib/web/gzipStream'
+import { slimForWire, wireMedia } from '@/lib/web/wireMessages'
 import { isAgentProvider } from '@/lib/provider'
 import { withProviderRequest } from '@/lib/providerRequest'
 import { listViewSessionMessageWindow, readViewSessionInfo } from '@/lib/sessionBackend'
@@ -98,19 +101,21 @@ function messageWindowPayload(
   sessionId: string,
   provider: AgentProvider | undefined,
   window: Awaited<ReturnType<typeof listViewSessionMessageWindow>>,
+  media: ReturnType<typeof wireMedia>,
   replace = false,
 ) {
   return {
     sessionId,
     provider,
     ...window,
+    messages: window.messages.map(message => slimForWire(message, media)),
     ...(replace ? { replace: true } : {}),
   }
 }
 
-async function readReplacementWindow(sessionId: string, provider: AgentProvider | undefined, limit: number) {
+async function readReplacementWindow(sessionId: string, provider: AgentProvider | undefined, limit: number, media: ReturnType<typeof wireMedia>) {
   const window = await listViewSessionMessageWindow(sessionId, { offset: 0, limit, tail: true }, provider)
-  return messageWindowPayload(sessionId, provider, window, true)
+  return messageWindowPayload(sessionId, provider, window, media, true)
 }
 
 // How far behind a cursor may fall before we stop walking it forward.
@@ -131,6 +136,7 @@ type WindowPumpOptions = {
   limit: number
   backfill: number
   offset: number | null
+  media: ReturnType<typeof wireMedia>
   enqueue: (event: string, data: unknown) => void
   close: () => void
   signal: AbortSignal
@@ -161,7 +167,7 @@ type WindowPump = {
  *  the catch-up window is lost. That ordering is load-bearing. */
 function createWindowPump(options: WindowPumpOptions): WindowPump {
   const {
-    sessionId, provider, limit, backfill, offset,
+    sessionId, provider, limit, backfill, offset, media,
     enqueue, close, signal, refetchDebounceMs, fallbackPollMs,
   } = options
 
@@ -182,6 +188,8 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
   let lastHeartbeat = Date.now()
   let inFlight = false
   let pending = false
+  let lastReadMs = 0
+  let lastReadEnd = 0
   let refetchTimer: ReturnType<typeof setTimeout> | undefined
   let fallbackTimer: ReturnType<typeof setTimeout> | undefined
   let heartbeatTimer: ReturnType<typeof setTimeout> | undefined
@@ -192,7 +200,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
   }
 
   const emitReplacement = async (replacementLimit: number, initialTail = false) => {
-    const replacement = await readReplacementWindow(sessionId, provider, replacementLimit)
+    const replacement = await readReplacementWindow(sessionId, provider, replacementLimit, media)
     enqueue('messages', initialTail ? { ...replacement, initialTail: true } : replacement)
     // The next read starts at the retained overlap, so an unchanged tail
     // should neither hash the full history nor send it back a second time.
@@ -234,7 +242,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     const externalWriter = window.externalWriter === true
     const externalWriterChanged = externalWriter !== lastExternalWriter
     if (window.messages.length > 0 && (signature !== lastSignature || externalWriterChanged)) {
-      enqueue('messages', messageWindowPayload(sessionId, provider, window))
+      enqueue('messages', messageWindowPayload(sessionId, provider, window, media))
       lastSignature = signature
       lastExternalWriter = externalWriter
       adoptCursor(window.offset, window.messages)
@@ -248,6 +256,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
       return
     }
     inFlight = true
+    const started = performance.now()
     try {
       await readWindow()
     } catch (err) {
@@ -256,10 +265,12 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
       return
     } finally {
       inFlight = false
+      lastReadEnd = performance.now()
+      lastReadMs = lastReadEnd - started
     }
     if (pending && !signal.aborted) {
       pending = false
-      void refetch()
+      scheduleRefetch(0)
     }
   }
 
@@ -269,7 +280,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     refetchTimer = setTimeout(() => {
       refetchTimer = undefined
       void refetch()
-    }, debounceMs)
+    }, refetchDelay(debounceMs, lastReadMs, performance.now() - lastReadEnd))
   }
 
   const scheduleFallback = () => {
@@ -315,6 +326,8 @@ async function getEventsResponse(
   const backfill = parsePositiveInt(searchParams.get('backfill'), DEFAULT_BACKFILL, MAX_BACKFILL)
   const offset = searchParams.get('tail') === '1' ? null : parseOffset(searchParams.get('offset'))
 
+  const media = wireMedia(sessionId, searchParams)
+
   const encoder = new TextEncoder()
   let closed = false
 
@@ -346,6 +359,7 @@ async function getEventsResponse(
           limit,
           backfill,
           offset,
+          media,
           enqueue,
           close,
           signal: request.signal,
@@ -360,6 +374,7 @@ async function getEventsResponse(
           limit,
           backfill,
           offset,
+          media,
           enqueue,
           close,
           signal: request.signal,
@@ -374,6 +389,7 @@ async function getEventsResponse(
           limit,
           backfill,
           offset,
+          media,
           enqueue,
           close,
           signal: request.signal,
@@ -387,6 +403,7 @@ async function getEventsResponse(
         limit,
         backfill,
         offset,
+        media,
         enqueue,
         close,
         signal: request.signal,
@@ -397,8 +414,10 @@ async function getEventsResponse(
     },
   })
 
-  return new Response(stream, {
+  const gzip = request.headers.get('accept-encoding')?.includes('gzip') ?? false
+  return new Response(gzip ? gzipEventStream(stream) : stream, {
     headers: {
+      ...(gzip ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {}),
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       'Connection': 'keep-alive',
@@ -419,6 +438,7 @@ type OpenCodePumpInput = {
   limit: number
   backfill: number
   offset: number | null
+  media: ReturnType<typeof wireMedia>
   enqueue: (event: string, data: unknown) => void
   close: () => void
   signal: AbortSignal
@@ -428,9 +448,9 @@ type GenericPumpInput = Omit<OpenCodePumpInput, 'provider'> & {
   provider: AgentProvider | undefined
 }
 
-async function pumpGenericLiveSession({ sessionId, provider, limit, backfill, offset, enqueue, close, signal }: GenericPumpInput): Promise<void> {
+async function pumpGenericLiveSession({ sessionId, provider, limit, backfill, offset, media, enqueue, close, signal }: GenericPumpInput): Promise<void> {
   const { refetch, scheduleRefetch, scheduleFallback, scheduleHeartbeat, clearTimers } = createWindowPump({
-    sessionId, provider, limit, backfill, offset, enqueue, close, signal,
+    sessionId, provider, limit, backfill, offset, media, enqueue, close, signal,
     refetchDebounceMs: GENERIC_REFETCH_DEBOUNCE_MS,
     fallbackPollMs: MESSAGE_STREAM_POLL_MS,
   })
@@ -476,13 +496,13 @@ async function pumpGenericLiveSession({ sessionId, provider, limit, backfill, of
   }
 }
 
-async function pumpOpenCode({ sessionId, provider, limit, backfill, offset, enqueue, close, signal }: OpenCodePumpInput): Promise<void> {
+async function pumpOpenCode({ sessionId, provider, limit, backfill, offset, media, enqueue, close, signal }: OpenCodePumpInput): Promise<void> {
   // Drive message refreshes off the live event stream. The opencode SDK
   // emits message.updated / message.part.updated / message.removed
   // whenever the persisted log changes — we just need to refetch and
   // re-emit the canonical window.
   const { refetch, scheduleRefetch, scheduleFallback, scheduleHeartbeat, clearTimers } = createWindowPump({
-    sessionId, provider, limit, backfill, offset, enqueue, close, signal,
+    sessionId, provider, limit, backfill, offset, media, enqueue, close, signal,
     refetchDebounceMs: OPENCODE_REFETCH_DEBOUNCE_MS,
     fallbackPollMs: OPENCODE_FALLBACK_POLL_MS,
   })
@@ -578,9 +598,9 @@ const CLAUDE_REFETCH_DEBOUNCE_MS = 80
 // promptly without the chattiness of the old 1500ms loop.
 const CLAUDE_FALLBACK_POLL_MS = 4000
 
-async function pumpClaude({ sessionId, provider, limit, backfill, offset, enqueue, close, signal }: OpenCodePumpInput): Promise<void> {
+async function pumpClaude({ sessionId, provider, limit, backfill, offset, media, enqueue, close, signal }: OpenCodePumpInput): Promise<void> {
   const { refetch, scheduleRefetch, scheduleFallback, scheduleHeartbeat, clearTimers } = createWindowPump({
-    sessionId, provider, limit, backfill, offset, enqueue, close, signal,
+    sessionId, provider, limit, backfill, offset, media, enqueue, close, signal,
     refetchDebounceMs: CLAUDE_REFETCH_DEBOUNCE_MS,
     fallbackPollMs: CLAUDE_FALLBACK_POLL_MS,
   })
@@ -648,9 +668,9 @@ function errorMessage(error: unknown): string {
 const CODEX_FALLBACK_POLL_MS = 30_000
 const CODEX_REFETCH_DEBOUNCE_MS = 80
 
-async function pumpCodex({ sessionId, provider, limit, backfill, offset, enqueue, close, signal }: OpenCodePumpInput): Promise<void> {
+async function pumpCodex({ sessionId, provider, limit, backfill, offset, media, enqueue, close, signal }: OpenCodePumpInput): Promise<void> {
   const { refetch, scheduleRefetch, scheduleFallback, scheduleHeartbeat, clearTimers } = createWindowPump({
-    sessionId, provider, limit, backfill, offset, enqueue, close, signal,
+    sessionId, provider, limit, backfill, offset, media, enqueue, close, signal,
     refetchDebounceMs: CODEX_REFETCH_DEBOUNCE_MS,
     fallbackPollMs: CODEX_FALLBACK_POLL_MS,
   })

@@ -190,6 +190,14 @@ from *holding* a thread:
 `npm run codex:resume:live` asks the app-server itself (`thread/unsubscribe` answers `unsubscribed`
 only for a subscribed thread); four mutations were verified to fail it.
 
+#### Codex polls read the thread index (load-bearing)
+
+`thread/list` rescans every rollout to repair its state database (~250ms in the app-server, on every
+sidebar poll); `useStateDbOnly: true` answers in ~6ms. `lib/codexThreadList.ts` scans on the first
+listing and every 60s behind a poll, and reads the index otherwise. The index resolves symlinks in
+`cwd`, so the scan's spelling is kept, and a folder-scoped listing always scans because that filter
+matches paths exactly.
+
 #### ACP-transport providers (`claude-acp`, `codex-acp`, `acp`)
 
 Sibling provider ids that drive `claude-agent-acp`/`codex-acp` over the Agent Client Protocol (`session/new → session/prompt → session/update`) as an alternate transport for the same two SDKs — not a `transport` flag on `'claude'`/`'codex'`, and not something OpenCode/Copilot/Pi get (no upstream ACP agent exists for them). `lib/acpAgentSpawn.ts` resolves the subprocess command (env override `CLAUDE_AGENT_ACP_PATH`/`CODEX_ACP_PATH`, else bare command on `PATH`) — the coordinator's `bin/agent-viewer-acp-client.mjs` hand-duplicates this table rather than importing it, since it runs under vanilla `node` with no TS loader. `lib/acpClientPool.ts` is the singleton subprocess/session pool (modeled on `lib/claudePool.ts`): buffers push-based `session/update` notifications into a monotonically indexed array so `lib/sessionBackend.ts`'s poll+offset message model can slice it, queues `session/request_permission`/`elicitation/create` for a real UI round-trip, and reaps idle/stalled subprocesses. `lib/acpMapper.ts` maps buffered ACP updates to `SessionMessage`. `lib/permissions.ts` bridges the pool's pending-request queue into the same `PendingPermission` UI every other provider uses.
@@ -415,6 +423,24 @@ differ only in which harness they subscribe to. **Each pump must keep subscribin
 before its first `refetch()`** — an event arriving during that first read sets `pending` and is
 picked up afterwards, so nothing published during catch-up is lost. It reads like incidental
 ordering; it is the thing that closes the reconnect gap. `MessageView.tsx` uses a custom absolute-positioning virtual scroll (`ResizeObserver` per-row + RAF batching), not `react-window`.
+
+**The web wire is slimmer than the transcript, and a revisit is shown from memory.** The messages
+routes drop thinking signatures (`lib/web/wireMessages.ts`; nothing in a browser reads them), and the
+event stream is gzipped by hand with a flush per frame (`lib/web/gzipStream.ts`; Next skips
+`no-transform` responses). With `media=ref` (the browser's reads) an image is sent as a URL,
+`messages/[uuid]/image`, keyed on a fingerprint of its bytes; anything that needs the bytes, such as
+HTML export, puts them back (`lib/web/inlineImageRefs.ts`). Only png, jpeg, gif and webp are ever
+served that way. `useSessionTranscript` keeps the last few transcripts left behind and shows
+one at once on return while the stream fetches a fresh tail. A tail only arrives on a new connection,
+so showing a kept one bumps `tailRequest`.
+
+**A transcript read indexes at once the first time, then at most every 5s per session**
+(`lib/trailingPace.ts` in `lib/sessionReads.ts`): a running turn changes the transcript on every poll.
+Removing a session cancels its waiting run, or it would be indexed again after deletion.
+
+**A live re-read waits in proportion to what the last one cost** (`lib/web/refetchDelay.ts`, applied
+in the events route's window pump). A busy turn finishes several messages a second, and on a long
+session each re-read is about 100ms of parsing, so back-to-back reads held half a core.
 
 ### Raw provider frames
 

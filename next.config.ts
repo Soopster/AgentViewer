@@ -36,6 +36,9 @@ const nextConfig: NextConfig = {
     // Persisting the dev graph costs about 900 MiB of settled RSS on a warmed
     // route workload. Recompile after dev restarts and keep the build cache.
     turbopackFileSystemCacheForDev: false,
+    // Server source maps cost about 270 MiB of dev server memory. Set the
+    // variable to debug a server stack trace against its source.
+    serverSourceMaps: process.env.AGENT_VIEWER_SERVER_SOURCE_MAPS === '1',
   },
   logging: {
     browserToTerminal: 'warn',

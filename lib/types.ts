@@ -66,7 +66,7 @@ export type ThinkingBlock = {
 export type ImageBlock = {
   type: 'image'
   // Anthropic API format
-  source?: { type: 'base64'; media_type: string; data: string }
+  source?: { type: 'base64'; media_type: string; data: string } | { type: 'url'; media_type: string; url: string }
   // Claude Code / SDK Read-tool format
   file?: {
     base64: string

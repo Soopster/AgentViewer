@@ -115,11 +115,19 @@ export async function noteCodeSeen(file: string, lines: string[], repoCwd?: stri
   return added.length
 }
 
+const reports = new WeakMap<object, { state: SeenState; records: number; result: ComprehensionReport }>()
+
 /** How much of the code agents wrote in the repository holding `cwd` a person has looked at. */
 export async function readComprehensionReport(cwd: string): Promise<ComprehensionReport> {
   const { report, files } = await readRepoEditedFiles(cwd)
   const state = seenState()
   await catchUp(state)
+  // Attributing every line of every edited file is the expensive part. The cost
+  // report is the same object until an edit or a file changes, and the store only
+  // grows, so these two say whether the last answer still holds.
+  const records = state.records.get(report.repoRoot) ?? 0
+  const last = reports.get(report)
+  if (last && last.state === state && last.records === records) return last.result
   const seen = state.repos.get(report.repoRoot) ?? new Map<string, Set<string>>()
   const empty = new Set<string>()
   const result = files
@@ -132,13 +140,15 @@ export async function readComprehensionReport(cwd: string): Promise<Comprehensio
     .sort((a, b) => b.unseenLines - a.unseenLines || (b.newestAgentEditAt ?? 0) - (a.newestAgentEditAt ?? 0) || a.path.localeCompare(b.path))
   const agentLines = result.reduce((sum, file) => sum + file.agentLines, 0)
   const unseenLines = result.reduce((sum, file) => sum + file.unseenLines, 0)
-  return {
+  const built: ComprehensionReport = {
     repoRoot: report.repoRoot,
     generatedAt: Date.now(),
     files: result,
     totals: { agentLines, unseenLines, files: result.length, filesFullyUnseen: result.filter(file => file.unseenLines === file.agentLines).length },
-    seenRecords: state.records.get(report.repoRoot) ?? 0,
+    seenRecords: records,
   }
+  reports.set(report, { state, records, result: built })
+  return built
 }
 
 /** A person says they have read the whole file: every line of it now counts as seen. */

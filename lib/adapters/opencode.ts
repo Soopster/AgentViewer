@@ -318,7 +318,7 @@ export const opencodeAdapter: SessionAdapter = {
     const model = latestUsage?.role === 'assistant'
       ? project.providers.providers.find(provider => provider.id === latestUsage.providerID)?.models[latestUsage.modelID]
       : undefined
-    const context = mapOpenCodeContextUsage(latestUsage, model?.limit.context)
+    const context = mapOpenCodeContextUsage(latestUsage, model?.limit?.context)
     const compaction = readSessionCompaction('opencode', sessionId)
     const nativeStatus = getOpenCodeSessionSnapshot(sessionId)?.status
     return {

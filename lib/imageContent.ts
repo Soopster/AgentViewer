@@ -1,7 +1,7 @@
 import type { ImageBlock } from './types'
 
 /** Normalize inline image bytes without fetching URLs or reading local files. */
-export function inlineImageBlock(value: unknown): ImageBlock | null {
+export function inlineImageBlock(value: unknown): (ImageBlock & { source: { type: 'base64'; media_type: string; data: string } }) | null {
   if (!value || typeof value !== 'object') return null
   const item = value as Record<string, unknown>
   if (item.type !== 'image' && item.type !== 'blob' && item.type !== 'resource' && item.type !== 'file') return null

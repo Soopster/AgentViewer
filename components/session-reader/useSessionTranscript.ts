@@ -7,6 +7,20 @@ import { applySessionTranscriptWindow, emptySessionTranscript, type SessionTrans
 import { useSessionMessageStream } from './useSessionMessageStream'
 
 const NO_MESSAGES: SessionMessage[] = []
+const RECENT_TRANSCRIPTS = 6
+const RECENT_MESSAGES = 8_000
+
+function rememberTranscript(recent: Map<string, SessionTranscriptWindow>, key: string, window: SessionTranscriptWindow) {
+  recent.delete(key)
+  recent.set(key, window)
+  let held = 0
+  for (const entry of recent.values()) held += entry.messages.length
+  for (const [oldest, entry] of recent) {
+    if (recent.size <= 1 || (recent.size <= RECENT_TRANSCRIPTS && held <= RECENT_MESSAGES)) break
+    recent.delete(oldest)
+    held -= entry.messages.length
+  }
+}
 
 export function useSessionTranscript({ session, visible }: { session: Session | null; visible: boolean }) {
   const [window, setWindow] = useState(emptySessionTranscript)
@@ -24,7 +38,25 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     messageCountRef.current = next.count
     setWindow(next)
   }, [])
+  // Transcripts left behind, so going back shows one at once while the stream
+  // fetches the current tail over it.
+  const recentRef = useRef(new Map<string, SessionTranscriptWindow>())
+  // The stream asks for a tail only as it connects, and the same session
+  // selected again would not otherwise reconnect it.
+  const [tailRequest, setTailRequest] = useState(0)
+  const showRecent = useCallback((key: string) => {
+    setTailRequest(request => request + 1)
+    const recent = recentRef.current.get(key)
+    needsTailRef.current = true
+    ownerRef.current = key
+    if (recent) publish(recent)
+    setLoading(!recent)
+  }, [publish])
   const clear = useCallback(() => {
+    const leaving = ownerRef.current
+    if (leaving && windowRef.current.messages.length && !windowRef.current.fullTranscript) {
+      rememberTranscript(recentRef.current, leaving, windowRef.current)
+    }
     loadAbortRef.current?.abort()
     loadAbortRef.current = null
     ownerRef.current = null
@@ -43,6 +75,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     clear()
     const key = sessionIdentityKey(target)
     if (target.isPending) return
+    if (!targetMessageId && recentRef.current.has(key)) return showRecent(key)
     ownerRef.current = key
     const abort = new AbortController()
     loadAbortRef.current = abort
@@ -67,7 +100,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
         setLoading(false)
       }
     }
-  }, [clear, publish])
+  }, [clear, publish, showRecent])
 
   const sessionId = session?.sessionId
   const selectedKey = session && !session.isPending ? sessionIdentityKey(session) : null
@@ -76,10 +109,8 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     // An explicit open (including a deep link) already owns its initial read.
     if (!sessionId || !selectedKey || ownerRef.current === selectedKey) return
     clear()
-    ownerRef.current = selectedKey
-    needsTailRef.current = true
-    setLoading(true)
-  }, [sessionId, selectedKey, clear])
+    showRecent(selectedKey)
+  }, [sessionId, selectedKey, clear, showRecent])
 
   const apply = useCallback((payload: MessageStreamPayload, expected: Session) => {
     if (loadAbortRef.current || ownerRef.current !== sessionIdentityKey(expected)) return
@@ -110,7 +141,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
   }, [apply])
   const ownsSelection = selectedKey !== null && ownerRef.current === selectedKey
   const { todos, plan } = useSessionMessageStream({
-    session, enabled: visible && ownsSelection && !failedLoad && (!loading || needsTailRef.current), messageCountRef, needsInitialTail, onMessages: apply, poll,
+    session, enabled: visible && ownsSelection && !failedLoad && (!loading || needsTailRef.current), messageCountRef, needsInitialTail, tailRequest, onMessages: apply, poll,
   })
   const retry = useCallback(() => {
     if (session && failedLoad && ownerRef.current === sessionIdentityKey(session)) {

@@ -20,6 +20,8 @@ type SessionMessageStreamOptions = {
   enabled: boolean
   messageCountRef: RefObject<number>
   needsInitialTail?: () => boolean
+  /** Changes when a tail is wanted again, which only a new connection delivers. */
+  tailRequest?: number
   onMessages: (payload: MessageStreamPayload, session: Session) => void
   poll: (session: Session, signal: AbortSignal) => Promise<boolean | void>
 }
@@ -28,7 +30,7 @@ type SessionMessageStreamOptions = {
  * page supplies transcript updates; this hook owns task state and connection
  * lifetime without depending on reader layout or navigation state. */
 export function useSessionMessageStream({
-  session, enabled, messageCountRef, needsInitialTail, onMessages, poll,
+  session, enabled, messageCountRef, needsInitialTail, tailRequest, onMessages, poll,
 }: SessionMessageStreamOptions) {
   const [snapshot, setSnapshot] = useState<StreamSnapshot | null>(null)
   const sessionId = session?.sessionId
@@ -54,7 +56,7 @@ export function useSessionMessageStream({
         ...(previous?.key === key ? previous : { key }), plan,
       })),
     })
-  }, [sessionId, provider, providerInstanceId, pending, key, enabled, messageCountRef, needsInitialTail, onMessages, poll])
+  }, [sessionId, provider, providerInstanceId, pending, key, enabled, messageCountRef, needsInitialTail, tailRequest, onMessages, poll])
 
   const current = snapshot?.key === key ? snapshot : null
   return {

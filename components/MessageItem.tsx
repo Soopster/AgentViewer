@@ -4096,6 +4096,9 @@ function ImageResultSection({ block }: { block: ImageBlock }) {
   if (block.source?.type === 'base64') {
     src = `data:${block.source.media_type};base64,${block.source.data}`
     mediaType = block.source.media_type
+  } else if (block.source?.type === 'url') {
+    src = block.source.url
+    mediaType = block.source.media_type
   } else if (block.file?.base64) {
     src = `data:${block.file.type};base64,${block.file.base64}`
     mediaType = block.file.type
@@ -4108,7 +4111,7 @@ function ImageResultSection({ block }: { block: ImageBlock }) {
   return (
     <div style={{ borderTop: '1px solid var(--border)', background: 'var(--bg)', padding: 12 }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" style={{ maxWidth: '100%', maxHeight: 480, display: 'block', borderRadius: 4, border: '1px solid var(--border)' }} />
+      <img src={src} alt="" loading="lazy" decoding="async" style={{ maxWidth: '100%', maxHeight: 480, display: 'block', borderRadius: 4, border: '1px solid var(--border)' }} />
       <div style={{ marginTop: 4, fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)' }}>
         {[mediaType, w && h ? `${w} × ${h}` : null].filter(Boolean).join(' · ')}
       </div>

@@ -12,6 +12,7 @@
 // Codex cannot delete threads, so deleteSession is absent and
 // CODEX_CAPABILITIES.deleteSession is false; registry.ts asserts that pair.
 
+import { createCodexThreadList } from '../codexThreadList'
 import { compactStableFingerprint } from '../compactFingerprint'
 import { readCodexReasoningMetadata } from '../codexReasoningStore'
 import { readCodexTurnUsage } from '../codexTurnUsageStore'
@@ -84,6 +85,9 @@ function readCodexModelList(): Promise<CodexModelListResponse> {
   return entry.response
 }
 
+const listCodexThreads = createCodexThreadList(async params =>
+  (await getCodexClient().request('thread/list', { ...params, sourceKinds: SESSION_LIST_SOURCE_KINDS })).data)
+
 export const codexAdapter: SessionAdapter = {
   provider: 'codex',
 
@@ -96,13 +100,14 @@ export const codexAdapter: SessionAdapter = {
   },
 
   async listSessions({ limit, offset, dir }) {
-    const client = getCodexClient()
-    const response = await client.request('thread/list', {
-      limit: limit + offset,
-      cwd: dir || undefined,
-      sourceKinds: SESSION_LIST_SOURCE_KINDS,
-    })
-    const page = response.data.slice(offset, offset + limit)
+    const request = async (params: { limit: number; useStateDbOnly?: boolean; cwd?: string }) =>
+      (await getCodexClient().request('thread/list', { ...params, sourceKinds: SESSION_LIST_SOURCE_KINDS })).data
+    // A folder filter matches paths exactly, and the index may spell them
+    // differently, so a scoped listing always scans.
+    const threads = dir
+      ? await request({ limit: limit + offset, cwd: dir })
+      : await listCodexThreads(currentProviderInstanceId('codex'), limit + offset)
+    const page = threads.slice(offset, offset + limit)
     const tags = await getCodexStoredTagsForSessions(page.map((thread) => thread.id))
     return page.map((thread) => withCodexActivityTime(thread, mapCodexThreadToSession(thread, tags[thread.id] ?? null)))
   },
