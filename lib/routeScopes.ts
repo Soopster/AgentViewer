@@ -81,6 +81,7 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/line-cost': { GET: 'read' },
   // Reports, rescans, secret findings and gist export: never for a read-only device.
   '/api/archive': { POST: 'write' },
+  '/api/panels': { POST: 'write' },
   '/api/comprehension': { GET: 'read', POST: 'write' },
   // Being present is part of reading a session; commenting is writing.
   '/api/multiplayer/presence': { GET: 'read', POST: 'read' },

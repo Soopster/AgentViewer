@@ -420,6 +420,7 @@ export type PluginServiceId =
   | 'line-cost'
   | 'archive'
   | 'session-export'
+  | 'panels'
   /** A repository's symbols and who calls whom: status, search, per-symbol reports, hot spots. */
   | 'code-graph'
   /** How much of the agents' code a person has read, and marking a file read. */

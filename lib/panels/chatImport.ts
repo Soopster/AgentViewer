@@ -1,0 +1,111 @@
+// Claude.ai and ChatGPT data exports (conversations.json, or the .zip holding
+// it) kept as searchable conversations of their own.
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readdir, readFile, rm } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import path from 'node:path'
+import { panelPath, readJson, writeJson } from './jsonFile'
+import type { PanelModule, PanelRow } from './types'
+
+export type ImportedMessage = { role: 'user' | 'assistant'; text: string; at: number }
+export type ImportedChat = { id: string; source: 'claude-ai' | 'chatgpt'; title: string; updatedAt: number; messages: ImportedMessage[] }
+
+const MAX_UNZIPPED = 1024 * 1024 * 1024
+const directory = () => panelPath('imports')
+const text = (value: unknown) => typeof value === 'string' ? value : ''
+const chatId = (source: string, own: string) => createHash('sha1').update(`${source}:${own}`).digest('hex').slice(0, 20)
+
+type Json = Record<string, any>
+
+function fromClaude(chat: Json): ImportedChat {
+  const messages = (chat.chat_messages as Json[]).map((message): ImportedMessage => ({
+    role: message.sender === 'human' ? 'user' : 'assistant',
+    text: (Array.isArray(message.content) ? message.content.filter((part: Json) => part.type === 'text').map((part: Json) => text(part.text)).join('\n') : '') || text(message.text),
+    at: Date.parse(message.created_at) || 0,
+  })).filter((message) => message.text.trim())
+  return { id: chatId('claude-ai', text(chat.uuid)), source: 'claude-ai', title: text(chat.name), updatedAt: Date.parse(chat.updated_at) || 0, messages }
+}
+
+function fromChatGpt(chat: Json): ImportedChat {
+  // The mapping is a tree; the conversation shown is the path to current_node.
+  const messages: ImportedMessage[] = []
+  const seen = new Set<string>()
+  for (let node = chat.current_node as string | undefined; node && !seen.has(node); node = chat.mapping[node]?.parent) {
+    seen.add(node)
+    const message = chat.mapping[node]?.message
+    const role = message?.author?.role
+    if (role !== 'user' && role !== 'assistant') continue
+    const body = (message.content?.parts ?? []).filter((part: unknown) => typeof part === 'string').join('\n')
+    if (body.trim()) messages.unshift({ role, text: body, at: (message.create_time ?? 0) * 1000 })
+  }
+  return { id: chatId('chatgpt', text(chat.conversation_id) || text(chat.id)), source: 'chatgpt', title: text(chat.title), updatedAt: (chat.update_time ?? 0) * 1000, messages }
+}
+
+export function parseExport(json: unknown): ImportedChat[] {
+  if (!Array.isArray(json)) throw new Error('Expected the list in conversations.json.')
+  const chats = (json as Json[]).flatMap((chat) => Array.isArray(chat?.chat_messages) ? [fromClaude(chat)] : chat?.mapping ? [fromChatGpt(chat)] : [])
+  if (json.length && !chats.length) throw new Error('This is not a Claude.ai or ChatGPT export.')
+  return chats.filter((chat) => chat.messages.length)
+}
+
+async function readExport(file: string): Promise<string> {
+  if (!file.toLowerCase().endsWith('.zip')) return readFile(file, 'utf8')
+  return new Promise((resolve, reject) => {
+    execFile('unzip', ['-p', file, 'conversations.json'], { maxBuffer: MAX_UNZIPPED }, (error, stdout) =>
+      error ? reject(new Error('Could not unzip it. Unzip it yourself and import conversations.json.')) : resolve(stdout))
+  })
+}
+
+export async function importChats(input: string): Promise<{ added: number; updated: number; unchanged: number }> {
+  const file = path.resolve(input.trim().replace(/^~(?=\/|$)/, homedir()))
+  const counts = { added: 0, updated: 0, unchanged: 0 }
+  for (const chat of parseExport(JSON.parse(await readExport(file)))) {
+    const target = path.join(directory(), `${chat.id}.json`)
+    const before = await readJson<ImportedChat | null>(target, null)
+    if (before && JSON.stringify(before) === JSON.stringify(chat)) { counts.unchanged += 1; continue }
+    await writeJson(target, chat)
+    counts[before ? 'updated' : 'added'] += 1
+  }
+  return counts
+}
+
+export async function readImports(): Promise<ImportedChat[]> {
+  const names = await readdir(directory()).catch(() => [] as string[])
+  const chats = await Promise.all(names.filter((name) => name.endsWith('.json')).map((name) => readJson<ImportedChat | null>(path.join(directory(), name), null).catch(() => null)))
+  return chats.filter((chat): chat is ImportedChat => chat !== null).sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+const transcript = (chat: ImportedChat) => chat.messages.map((message) => `## ${message.role === 'user' ? 'You' : 'Assistant'}\n${message.text}`).join('\n\n')
+
+export const chatImport: PanelModule = {
+  async read({ query }) {
+    const chats = await readImports()
+    const needle = query?.trim().toLowerCase()
+    const rows: PanelRow[] = []
+    for (const chat of chats) {
+      const hit = needle ? chat.messages.find((message) => message.text.toLowerCase().includes(needle)) : undefined
+      if (needle && !hit && !chat.title.toLowerCase().includes(needle)) continue
+      const at = hit ? hit.text.toLowerCase().indexOf(needle!) : 0
+      rows.push({ id: chat.id, label: chat.title || 'Untitled', detail: hit ? hit.text.slice(Math.max(at - 40, 0), at + 100).replace(/\s+/g, ' ') : `${chat.source} · ${chat.messages.length} messages`, right: chat.updatedAt ? new Date(chat.updatedAt).toLocaleDateString() : '', body: rows.length < 200 ? transcript(chat).slice(0, 40_000) : undefined })
+      if (rows.length >= 500) break
+    }
+    return {
+      title: 'Imported chats',
+      note: chats.length ? `${rows.length} of ${chats.length} conversations` : 'Import conversations.json (or the .zip) from a Claude.ai or ChatGPT data export.',
+      rows,
+      actions: [
+        { id: 'import', key: 'i', label: 'Import', input: 'Path to the export file' },
+        { id: 'delete', key: 'd', label: 'Remove', row: true, confirm: 'Remove this imported conversation?' },
+      ],
+    }
+  },
+  async act({ action, id, value }) {
+    if (action === 'import' && value) {
+      const counts = await importChats(value)
+      return `Imported ${counts.added} new, ${counts.updated} updated, ${counts.unchanged} unchanged`
+    }
+    if (action === 'delete' && id && /^[0-9a-f]{20}$/.test(id)) { await rm(path.join(directory(), `${id}.json`), { force: true }); return 'Removed' }
+    throw new Error('Unknown action')
+  },
+}

@@ -9,6 +9,7 @@ import { webPlaybooks } from './playbooksService'
 import { webDailySummary } from './dailySummaryService'
 import { webLineCost } from './lineCostService'
 import { webArchive, webSessionExport } from './archiveService'
+import { webPanels } from './panelService'
 import { webComprehension } from './comprehensionService'
 import { webMultiplayer } from './multiplayerService'
 import { webWhatsNew } from './whatsNewService'
@@ -97,7 +98,7 @@ function ActivePluginSurface({ ownerId, surfaceId, placement, sessionKey, cwd, p
   const [loadFailure, setFailure] = useState<Error | null>(null)
   const [View, setView] = useState<WebPluginView | null>(() => registry.peek(surface.pluginId)?.views[surfaceId] ?? null)
   const notifications = useScopedNotifications('web', instanceId)
-  const resolved = useMemo(() => resolvePluginServices(surface, { notifications, pstack: webPstack, 'matt-skills': webMattSkills, 'spec-kit': webSpecKit, compound: webCompound, 'run-launch': webRunLaunch, playbooks: webPlaybooks, 'daily-summary': webDailySummary, 'line-cost': webLineCost, archive: webArchive, 'session-export': webSessionExport, comprehension: webComprehension, multiplayer: webMultiplayer, 'whats-new': webWhatsNew, handoff: webHandoff, 'instructions-manager': webInstructionsManager, 'project-memory': webProjectMemory, 'code-graph': webCodeGraph, corrections: webCorrections, 'skills-manager': webSkillsManager, 'adaptive-ui': webAdaptiveUi, 'plan-review': webPlanReview, proof: webProof, 'second-opinion': webSecondOpinion, advisor: webAdvisor, 'focus-mode': webFocus, 'open-in-ide': webIde, checkpoints: webCheckpoints, 'session-insights': webSessionInsights, 'subagent-transcript': webSubagentTranscripts, bookmarks: webBookmarks, schedules: webSchedules, 'chief-of-staff': webChiefOfStaff, beads: webBeads, messaging: webMessaging, 'session-diagnostics': webSessionDiagnostics, ...offered }), [surface, offered, notifications])
+  const resolved = useMemo(() => resolvePluginServices(surface, { notifications, pstack: webPstack, 'matt-skills': webMattSkills, 'spec-kit': webSpecKit, compound: webCompound, 'run-launch': webRunLaunch, playbooks: webPlaybooks, 'daily-summary': webDailySummary, 'line-cost': webLineCost, archive: webArchive, panels: webPanels, 'session-export': webSessionExport, comprehension: webComprehension, multiplayer: webMultiplayer, 'whats-new': webWhatsNew, handoff: webHandoff, 'instructions-manager': webInstructionsManager, 'project-memory': webProjectMemory, 'code-graph': webCodeGraph, corrections: webCorrections, 'skills-manager': webSkillsManager, 'adaptive-ui': webAdaptiveUi, 'plan-review': webPlanReview, proof: webProof, 'second-opinion': webSecondOpinion, advisor: webAdvisor, 'focus-mode': webFocus, 'open-in-ide': webIde, checkpoints: webCheckpoints, 'session-insights': webSessionInsights, 'subagent-transcript': webSubagentTranscripts, bookmarks: webBookmarks, schedules: webSchedules, 'chief-of-staff': webChiefOfStaff, beads: webBeads, messaging: webMessaging, 'session-diagnostics': webSessionDiagnostics, ...offered }), [surface, offered, notifications])
   const { services } = resolved
   const failure = loadFailure ?? resolved.error
   useEffect(() => { if (failure) recordModDiagnostic(surface.pluginId, `surface:${surfaceId}`, failure) }, [failure, surface.pluginId, surfaceId])

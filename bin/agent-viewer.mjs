@@ -203,6 +203,17 @@ Modes:
   review     Inspect and annotate live code reviews (read/apply)
   beads      Dependency-aware issues for this repository: ready, claim, close, graph
   why        The sessions and prompts behind a file's lines or a commit
+  import     Import a Claude.ai or ChatGPT data export
+  friction   Recurring friction, and filing it as GitHub issues
+  semantic   Search sessions by meaning (your embeddings endpoint)
+  trash      Trashed sessions: list, restore, empty
+  prune      Move sessions matching filters to the trash
+  recall     Lessons extracted from past sessions
+  images     Search the text inside session images
+  sync       One archive across machines, through a shared folder
+  replica    Push session rows to PostgreSQL or ClickHouse
+  db         Database sizes, integrity check and compaction
+  capture    Exact usage of one non-interactive agent run
   git-hook   Tag commits made by an agent with an Agent-Session trailer
   report     Usage & costs, dashboard, activity, quality, session health, edits, secrets, export
   graph      Code Graph of this repository: sync, explore, search, callers, callees, impact
@@ -688,6 +699,15 @@ if (command === '-h' || command === '--help' || command === 'help') {
   if (!bunLauncher.command) failMissingBun()
   else {
     const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-report.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
+    child.on('error', error => { throw error })
+    forwardSignals(child)
+    trackExit(child)
+  }
+} else if (['import', 'friction', 'semantic', 'trash', 'prune', 'recall', 'images', 'sync', 'replica', 'db', 'capture'].includes(command)) {
+  const bunLauncher = resolveBunLauncher()
+  if (!bunLauncher.command) failMissingBun()
+  else {
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-tools.ts', import.meta.url)), ...args], { stdio: 'inherit' })
     child.on('error', error => { throw error })
     forwardSignals(child)
     trackExit(child)

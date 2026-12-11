@@ -1,4 +1,6 @@
 // The archive's entry point for hosts, the CLI and agent tools.
+import { withOtherMachines } from '../panels/archiveSync'
+import { readTrash } from '../panels/trashStore'
 import { reportMarkdown } from './format'
 import { generateInsight, readInsights } from './insights'
 import { readOutcomes } from './outcomes'
@@ -32,7 +34,8 @@ export async function readArchiveReport(request: ArchiveRequest, options: { refr
     else void scanArchive().catch(() => {})
     running = true
   }
-  const records = Object.values(state.records)
+  const trash = await readTrash()
+  const records = (await withOtherMachines(Object.values(state.records))).filter((record) => !trash[record.key])
   return buildReport(records, request, { ...scanStatus(), running, finishedAt }, Date.now(), await reportExtras(records, request))
 }
 

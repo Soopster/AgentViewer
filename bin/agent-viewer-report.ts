@@ -1,5 +1,6 @@
 // `agent-viewer report`: the session archive from a shell. Needs no daemon: it
 // reads the same archive the apps write, scanning first when it is stale.
+import { sessionRow } from '../lib/archive/rows'
 import { reportCsv, reportMarkdown } from '../lib/archive/format'
 import { buildReport, rangeStart, REPORT_VIEWS } from '../lib/archive/reports'
 import { generateArchiveInsight, reportExtras } from '../lib/archive/service'
@@ -130,15 +131,7 @@ async function main() {
       && (!option('outcome') || record.health.outcome === option('outcome')) && (!option('grade') || record.health.grade === option('grade'))
       && (!args.includes('--has-secret') || record.secrets.length > 0) && record.prompts + record.replies >= minimum)
       .sort((a, b) => (b.endedAt ?? b.modified) - (a.endedAt ?? a.modified))
-      .map((record) => ({
-        provider: record.provider, sessionId: record.sessionId, project: record.cwd, startedAt: record.startedAt && new Date(record.startedAt).toISOString(), endedAt: record.endedAt && new Date(record.endedAt).toISOString(),
-        prompts: record.prompts, replies: record.replies, toolCalls: Object.values(record.tools).reduce((sum, tool) => sum + tool.calls, 0), toolFailures: Object.values(record.tools).reduce((sum, tool) => sum + tool.errors, 0),
-        outcome: record.health.outcome, archetype: record.health.archetype, healthScore: record.health.score, healthGrade: record.health.grade || null, compactions: record.health.compactions,
-        models: [...new Set(record.usage.map((bucket) => bucket.model))],
-        inputTokens: record.usage.reduce((sum, bucket) => sum + bucket.input, 0), outputTokens: record.usage.reduce((sum, bucket) => sum + bucket.output, 0),
-        cacheReadTokens: record.usage.reduce((sum, bucket) => sum + bucket.cacheRead, 0), cacheWriteTokens: record.usage.reduce((sum, bucket) => sum + bucket.cacheWrite, 0),
-        costUsd: record.usage.reduce((sum, bucket) => sum + (bucket.cost ?? 0), 0), secretFindings: record.secrets.length,
-      }))
+      .map(sessionRow)
     process.stdout.write(option('format') === 'ndjson' ? rows.map((row) => `${JSON.stringify(row)}\n`).join('') : `${JSON.stringify({ sessions: rows }, null, 2)}\n`)
     return
   }

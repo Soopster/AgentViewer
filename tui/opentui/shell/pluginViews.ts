@@ -4,7 +4,7 @@ import { createPluginViewRegistry } from '../../../lib/plugins/activation'
 import type { PluginServiceId } from '../../../lib/plugins/types'
 import type { TuiPluginView } from './pluginTypes'
 
-export const TUI_PLUGIN_SERVICES: readonly PluginServiceId[] = ['pstack', 'matt-skills', 'spec-kit', 'compound', 'instructions-manager', 'project-memory', 'code-graph', 'corrections', 'skills-manager', 'adaptive-ui', 'plan-review', 'proof', 'second-opinion', 'advisor', 'focus-mode', 'open-in-ide', 'notifications', 'shell-overview', 'run-launch', 'playbooks', 'daily-summary', 'line-cost', 'archive', 'session-export', 'comprehension', 'multiplayer', 'whats-new', 'handoff', 'checkpoints', 'session-insights', 'session-tabs', 'bookmarks', 'schedules', 'chief-of-staff', 'beads', 'session-navigation', 'workspace-navigation', 'activity-control', 'provenance', 'remote-access', 'subagent-transcript', 'session-transcript', 'repository', 'composer', 'clipboard', 'open-file', 'directory-picker', 'scroll-preferences', 'notices', 'file-history', 'session', 'live-transcript', 'task-control', 'session-diagnostics', 'messaging', 'channel-bridge', 'ide-bridge', 'browser-location', 'window-selection', 'coordination', 'session-fleet', 'themes', 'view-studio', 'worktree-tasks']
+export const TUI_PLUGIN_SERVICES: readonly PluginServiceId[] = ['pstack', 'matt-skills', 'spec-kit', 'compound', 'instructions-manager', 'project-memory', 'code-graph', 'corrections', 'skills-manager', 'adaptive-ui', 'plan-review', 'proof', 'second-opinion', 'advisor', 'focus-mode', 'open-in-ide', 'notifications', 'shell-overview', 'run-launch', 'playbooks', 'daily-summary', 'line-cost', 'archive', 'session-export', 'panels', 'comprehension', 'multiplayer', 'whats-new', 'handoff', 'checkpoints', 'session-insights', 'session-tabs', 'bookmarks', 'schedules', 'chief-of-staff', 'beads', 'session-navigation', 'workspace-navigation', 'activity-control', 'provenance', 'remote-access', 'subagent-transcript', 'session-transcript', 'repository', 'composer', 'clipboard', 'open-file', 'directory-picker', 'scroll-preferences', 'notices', 'file-history', 'session', 'live-transcript', 'task-control', 'session-diagnostics', 'messaging', 'channel-bridge', 'ide-bridge', 'browser-location', 'window-selection', 'coordination', 'session-fleet', 'themes', 'view-studio', 'worktree-tasks']
 
 export const tuiPluginViews = createPluginViewRegistry<TuiPluginView>('tui', {
   'did-you-know': async () => (await import('../../../plugins/did-you-know/tui')).module,
@@ -52,6 +52,13 @@ export const tuiPluginViews = createPluginViewRegistry<TuiPluginView>('tui', {
   'daily-summary': async () => (await import('../../../plugins/daily-summary/tui')).module,
   'code-graph': async () => (await import('../../../plugins/code-graph/tui')).module,
   'session-export': async () => (await import('../../../plugins/session-export/tui')).module,
+  'chat-import': async () => (await import('../../../plugins/chat-import/tui')).module,
+  'session-recall': async () => (await import('../../../plugins/session-recall/tui')).module,
+  'image-search': async () => (await import('../../../plugins/image-search/tui')).module,
+  'archive-sync': async () => (await import('../../../plugins/archive-sync/tui')).module,
+  'friction-issues': async () => (await import('../../../plugins/friction-issues/tui')).module,
+  'semantic-search': async () => (await import('../../../plugins/semantic-search/tui')).module,
+  'session-trash': async () => (await import('../../../plugins/session-trash/tui')).module,
   'line-cost': async () => (await import('../../../plugins/line-cost/tui')).module,
   comprehension: async () => (await import('../../../plugins/comprehension/tui')).module,
   'agent-blame': async () => (await import('../../../plugins/agent-blame/tui')).module,

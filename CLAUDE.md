@@ -3542,6 +3542,17 @@ AgentsView's cross-session reports, built here over providers' SDK reads. `scann
 
 `npm run archive:smoke`.
 
+### List panels (`lib/panels/`, plugins `chat-import`, `friction-issues`, `semantic-search`, `session-trash`)
+
+One service (`panels`), one view per renderer (`PanelView`): rows plus actions, a `confirm` action takes two presses.
+Each panel is a module in `lib/panels/` and a CLI verb in `bin/agent-viewer-tools.ts`.
+
+- **Trash hides, it does not delete**: `listViewSessions` and the reports filter `~/.agent-viewer/archive/trash.json`;
+  only delete/empty touches a provider's store. `prune` moves matches to the trash.
+- **Semantic search sends nothing until an endpoint is configured**; text is secret-redacted first. The TUI builds
+  the index in a child process.
+- Imported chats are searched in their panel and in semantic search; they are not in the Analytics reports.
+
 ### Local data
 
 `.agent-viewer-data/` (gitignored) stores per-provider local-only state: tags, title overrides, selected provider. Do not commit it; do not expect it to exist on first run.

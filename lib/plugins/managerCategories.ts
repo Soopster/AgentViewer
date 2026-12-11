@@ -10,6 +10,9 @@ export const PLUGIN_CATEGORIES = ['Providers', 'Agents & coordination', 'Code & 
 export type PluginCategory = typeof PLUGIN_CATEGORIES[number]
 
 const BY_ID: Readonly<Record<string, PluginCategory>> = {
+  herdr: 'Agents & coordination',
+  corrections: 'Sessions & history',
+  'did-you-know': 'Interface', tamagotchi: 'Interface',
   coordination: 'Agents & coordination', handoff: 'Agents & coordination', messaging: 'Agents & coordination', bridges: 'Agents & coordination',
   pstack: 'Agents & coordination', 'matt-skills': 'Agents & coordination', 'spec-kit': 'Agents & coordination', 'compound-engineering': 'Agents & coordination', schedules: 'Agents & coordination', 'chief-of-staff': 'Agents & coordination', beads: 'Agents & coordination', 'chestertons-fence': 'Agents & coordination', subagents: 'Agents & coordination', 'run-dashboard': 'Agents & coordination',
   'second-opinion': 'Agents & coordination', advisor: 'Agents & coordination', 'pi-interview': 'Agents & coordination', 'web-results': 'Sessions & history',
@@ -18,7 +21,7 @@ const BY_ID: Readonly<Record<string, PluginCategory>> = {
   checkpoints: 'Code & repository', 'file-history': 'Code & repository', provenance: 'Code & repository', terminal: 'Code & repository', browser: 'Code & repository', diagnostics: 'Code & repository',
   better: 'Composer', goals: 'Composer', tips: 'Composer', 'composer-context': 'Composer', 'composer-tools': 'Composer', 'prompt-library': 'Composer',
   'skill-picker': 'Composer', 'skills-manager': 'Composer', 'instructions-manager': 'Composer', 'project-memory': 'Composer', 'adaptive-ui': 'Composer',
-  analytics: 'Sessions & history', 'session-export': 'Sessions & history', 'session-insights': 'Sessions & history', 'daily-summary': 'Sessions & history', 'line-cost': 'Sessions & history', comprehension: 'Sessions & history', 'agent-blame': 'Sessions & history', multiplayer: 'Agents & coordination', recaps: 'Sessions & history', bookmarks: 'Sessions & history',
+  analytics: 'Sessions & history', 'session-export': 'Sessions & history', 'chat-import': 'Sessions & history', 'session-recall': 'Sessions & history', 'image-search': 'Sessions & history', 'archive-sync': 'Sessions & history', 'friction-issues': 'Sessions & history', 'semantic-search': 'Sessions & history', 'session-trash': 'Sessions & history', 'session-insights': 'Sessions & history', 'daily-summary': 'Sessions & history', 'line-cost': 'Sessions & history', comprehension: 'Sessions & history', 'agent-blame': 'Sessions & history', multiplayer: 'Agents & coordination', recaps: 'Sessions & history', bookmarks: 'Sessions & history',
   'tab-manager': 'Sessions & history', desk: 'Sessions & history', 'whats-new': 'Sessions & history', 'feature-guide': 'Sessions & history', 'remote-access': 'Sessions & history', 'pi-activity': 'Sessions & history',
   toasts: 'Interface', 'focus-mode': 'Interface', 'open-in-ide': 'Code & repository', 'dynamic-island': 'Interface', 'omni-bar': 'Interface', 'mod-views': 'Interface', 'theme-picker': 'Interface', 'view-studio': 'Interface', 'worktree-tasks': 'Code & repository',
 }

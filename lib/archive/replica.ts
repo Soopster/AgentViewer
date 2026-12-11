@@ -1,0 +1,63 @@
+// Pushes the content-free session rows to PostgreSQL (through `psql`) or
+// ClickHouse (over HTTP), keyed by machine so several can share one database.
+import { spawn } from 'node:child_process'
+import { hostname } from 'node:os'
+import { sessionRow, type SessionRow } from './rows'
+import type { ArchiveRecord } from './types'
+
+const TABLE = 'agent_viewer_sessions'
+const COLUMNS: [name: string, pg: string, clickhouse: string, of: (row: SessionRow) => string | number | null][] = [
+  ['provider', 'text', 'String', (r) => r.provider], ['session_id', 'text', 'String', (r) => r.sessionId], ['project', 'text', 'Nullable(String)', (r) => r.project],
+  ['started_at', 'timestamptz', 'Nullable(String)', (r) => r.startedAt], ['ended_at', 'timestamptz', 'Nullable(String)', (r) => r.endedAt],
+  ['prompts', 'integer', 'UInt32', (r) => r.prompts], ['replies', 'integer', 'UInt32', (r) => r.replies], ['tool_calls', 'integer', 'UInt32', (r) => r.toolCalls], ['tool_failures', 'integer', 'UInt32', (r) => r.toolFailures],
+  ['outcome', 'text', 'String', (r) => r.outcome], ['health_grade', 'text', 'Nullable(String)', (r) => r.healthGrade], ['models', 'text', 'String', (r) => r.models.join(',')],
+  ['input_tokens', 'bigint', 'UInt64', (r) => r.inputTokens], ['output_tokens', 'bigint', 'UInt64', (r) => r.outputTokens], ['cache_read_tokens', 'bigint', 'UInt64', (r) => r.cacheReadTokens], ['cache_write_tokens', 'bigint', 'UInt64', (r) => r.cacheWriteTokens],
+  ['cost_usd', 'double precision', 'Float64', (r) => r.costUsd], ['secret_findings', 'integer', 'UInt32', (r) => r.secretFindings],
+]
+const names = ['machine', ...COLUMNS.map(([name]) => name)]
+const values = (record: ArchiveRecord, machine: string) => { const row = sessionRow(record); return [machine, ...COLUMNS.map(([, , , of]) => of(row))] }
+
+const literal = (value: string | number | null) => value === null ? 'NULL' : typeof value === 'number' ? String(Number.isFinite(value) ? value : 0) : `'${value.replaceAll('\u0000', '').replaceAll("'", "''")}'`
+
+export function postgresSql(records: ArchiveRecord[], machine = hostname()): string {
+  const update = names.filter((name) => !['machine', 'provider', 'session_id'].includes(name)).map((name) => `${name} = excluded.${name}`).join(', ')
+  return [
+    'SET standard_conforming_strings = on;',
+    'BEGIN;',
+    `CREATE TABLE IF NOT EXISTS ${TABLE} (machine text, ${COLUMNS.map(([name, type]) => `${name} ${type}`).join(', ')}, PRIMARY KEY (machine, provider, session_id));`,
+    ...records.map((record) => `INSERT INTO ${TABLE} (${names.join(', ')}) VALUES (${values(record, machine).map(literal).join(', ')}) ON CONFLICT (machine, provider, session_id) DO UPDATE SET ${update};`),
+    'COMMIT;', '',
+  ].join('\n')
+}
+
+export function pushPostgres(url: string, records: ArchiveRecord[]): Promise<void> {
+  if (!/^postgres(ql)?:\/\//.test(url)) throw new Error('Give a postgres:// URL.')
+  return new Promise((resolve, reject) => {
+    const child = spawn('psql', [url, '-q', '-v', 'ON_ERROR_STOP=1'], { stdio: ['pipe', 'ignore', 'pipe'] })
+    let errors = ''
+    child.stderr.on('data', (chunk) => { errors += chunk })
+    child.on('error', () => reject(new Error('Pushing to PostgreSQL needs psql on PATH.')))
+    child.on('close', (code) => code === 0 ? resolve() : reject(new Error(errors.trim() || `psql exited ${code}`)))
+    child.stdin.on('error', () => {})
+    child.stdin.end(postgresSql(records))
+  })
+}
+
+export async function pushClickHouse(url: string, records: ArchiveRecord[]): Promise<void> {
+  const base = new URL(url)
+  // Credentials in the URL go as headers: fetch refuses them in the address.
+  const headers: Record<string, string> = {}
+  if (base.username) headers['X-ClickHouse-User'] = decodeURIComponent(base.username)
+  if (base.password) headers['X-ClickHouse-Key'] = decodeURIComponent(base.password)
+  base.username = ''
+  base.password = ''
+  const query = async (sql: string, body?: string) => {
+    const target = new URL(base)
+    target.searchParams.set('query', sql)
+    const response = await fetch(target, { method: 'POST', headers, body: body ?? '', signal: AbortSignal.timeout(120_000) })
+    if (!response.ok) throw new Error(`ClickHouse answered ${response.status}: ${(await response.text()).slice(0, 200)}`)
+  }
+  await query(`CREATE TABLE IF NOT EXISTS ${TABLE} (machine String, ${COLUMNS.map(([name, , type]) => `${name} ${type}`).join(', ')}) ENGINE = ReplacingMergeTree ORDER BY (machine, provider, session_id)`)
+  const machine = hostname()
+  await query(`INSERT INTO ${TABLE} FORMAT JSONEachRow`, records.map((record) => JSON.stringify(Object.fromEntries(values(record, machine).map((value, at) => [names[at], value])))).join('\n'))
+}

@@ -22,6 +22,7 @@
 
 // Type-only, so it is erased at runtime and does not put a provider SDK back
 // into this module's graph — the whole point of the file.
+import { withoutTrashed } from './panels/trashStore'
 import type { ContextTier as CopilotContextTier } from '@microsoft/copilot-sdk'
 import type {
   AgentProvider,
@@ -331,7 +332,7 @@ async function listViewSessionsImpl(params: ListParams): Promise<Session[]> {
   const finish = async (sessions: Session[]): Promise<Session[]> => {
     const decorated = await applyRecaps(await applyInboxStates(sessions))
     await syncSessionsBestEffort(decorated)
-    return decorated
+    return withoutTrashed(decorated)
   }
 
   // A caller that names `acp` and no agent (the TUI, which has no instance

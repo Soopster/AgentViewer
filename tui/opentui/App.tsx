@@ -350,6 +350,7 @@ import { tuiCompound } from './shell/compoundService'
 import { tuiProvenance } from './shell/provenanceService'
 import { tuiLineCost } from './shell/lineCostService'
 import { tuiArchive, tuiSessionExport } from './shell/archiveService'
+import { tuiPanels } from './shell/panelService'
 import { tuiComprehension } from './shell/comprehensionService'
 import { tuiMultiplayer } from './shell/multiplayerService'
 import { tuiCheckpoints } from './shell/checkpointsService'
@@ -5838,6 +5839,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     provenance: tuiProvenance,
     'line-cost': tuiLineCost,
     archive: tuiArchive,
+    panels: tuiPanels,
     'session-export': tuiSessionExport,
     comprehension: tuiComprehension,
     multiplayer: tuiMultiplayer,

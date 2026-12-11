@@ -4,7 +4,7 @@ import { createPluginViewRegistry } from '@/lib/plugins/activation'
 import type { PluginServiceId } from '@/lib/plugins/types'
 import type { WebPluginView } from './pluginTypes'
 
-export const WEB_PLUGIN_SERVICES: readonly PluginServiceId[] = ['pstack', 'matt-skills', 'spec-kit', 'compound', 'instructions-manager', 'project-memory', 'code-graph', 'corrections', 'skills-manager', 'adaptive-ui', 'plan-review', 'proof', 'second-opinion', 'advisor', 'focus-mode', 'open-in-ide', 'notifications', 'run-launch', 'playbooks', 'daily-summary', 'line-cost', 'archive', 'session-export', 'comprehension', 'multiplayer', 'whats-new', 'handoff', 'checkpoints', 'session-insights', 'subagent-transcript', 'session-tabs', 'shell-overview', 'bookmarks', 'schedules', 'chief-of-staff', 'beads', 'session-navigation', 'workspace-navigation', 'activity-control', 'session-fleet', 'channel-bridge', 'ide-bridge', 'reader-slot', 'live-transcript', 'task-control', 'messaging', 'page-location', 'session', 'session-diagnostics', 'session-transcript', 'repository', 'composer', 'browser-location', 'session-pull-request', 'coordination']
+export const WEB_PLUGIN_SERVICES: readonly PluginServiceId[] = ['pstack', 'matt-skills', 'spec-kit', 'compound', 'instructions-manager', 'project-memory', 'code-graph', 'corrections', 'skills-manager', 'adaptive-ui', 'plan-review', 'proof', 'second-opinion', 'advisor', 'focus-mode', 'open-in-ide', 'notifications', 'run-launch', 'playbooks', 'daily-summary', 'line-cost', 'archive', 'session-export', 'panels', 'comprehension', 'multiplayer', 'whats-new', 'handoff', 'checkpoints', 'session-insights', 'subagent-transcript', 'session-tabs', 'shell-overview', 'bookmarks', 'schedules', 'chief-of-staff', 'beads', 'session-navigation', 'workspace-navigation', 'activity-control', 'session-fleet', 'channel-bridge', 'ide-bridge', 'reader-slot', 'live-transcript', 'task-control', 'messaging', 'page-location', 'session', 'session-diagnostics', 'session-transcript', 'repository', 'composer', 'browser-location', 'session-pull-request', 'coordination']
 
 export const webPluginViews = createPluginViewRegistry<WebPluginView>('web', {
   'did-you-know': async () => (await import('@/plugins/did-you-know/web')).module,
@@ -28,6 +28,13 @@ export const webPluginViews = createPluginViewRegistry<WebPluginView>('web', {
   'daily-summary': async () => (await import('@/plugins/daily-summary/web')).module,
   'code-graph': async () => (await import('@/plugins/code-graph/web')).module,
   'session-export': async () => (await import('@/plugins/session-export/web')).module,
+  'chat-import': async () => (await import('@/plugins/chat-import/web')).module,
+  'session-recall': async () => (await import('@/plugins/session-recall/web')).module,
+  'image-search': async () => (await import('@/plugins/image-search/web')).module,
+  'archive-sync': async () => (await import('@/plugins/archive-sync/web')).module,
+  'friction-issues': async () => (await import('@/plugins/friction-issues/web')).module,
+  'semantic-search': async () => (await import('@/plugins/semantic-search/web')).module,
+  'session-trash': async () => (await import('@/plugins/session-trash/web')).module,
   'line-cost': async () => (await import('@/plugins/line-cost/web')).module,
   comprehension: async () => (await import('@/plugins/comprehension/web')).module,
   'agent-blame': async () => (await import('@/plugins/agent-blame/web')).module,

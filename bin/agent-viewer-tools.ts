@@ -1,0 +1,150 @@
+// `agent-viewer import | friction | semantic | trash | prune`.
+import { writeFile } from 'node:fs/promises'
+import { captureRun } from '../lib/archive/capture'
+import { checkDatabase, compactDatabase, databaseFiles } from '../lib/archive/maintenance'
+import { pushClickHouse, pushPostgres } from '../lib/archive/replica'
+import { configureSync, publishRecords, readOtherMachines } from '../lib/panels/archiveSync'
+import { imageSearch, scanImages } from '../lib/panels/imageSearch'
+import { readEntries, recall, recallBrief } from '../lib/panels/recall'
+import { isAgentProvider } from '../lib/provider'
+import { readArchive } from '../lib/archive/store'
+import { scanArchive } from '../lib/archive/scanner'
+import { importChats } from '../lib/panels/chatImport'
+import { frictionIssues, frictionPatterns } from '../lib/panels/frictionIssues'
+import { buildIndex, configureEmbeddings, semanticSearch } from '../lib/panels/semanticSearch'
+import { deleteTrashed, pruneMatches, trashedFrom, type PruneFilter } from '../lib/panels/sessionTrash'
+import { addToTrash, readTrash, removeFromTrash } from '../lib/panels/trashStore'
+
+const HELP = `Usage:
+  agent-viewer import <conversations.json | export.zip>     Claude.ai or ChatGPT export
+  agent-viewer friction [list] [--project <path>] [--json]
+  agent-viewer friction file <id> --yes                     Create a GitHub issue
+  agent-viewer friction link <id> <url> | unlink <id>
+  agent-viewer semantic configure <url> <model>             e.g. http://localhost:11434/v1 nomic-embed-text
+  agent-viewer semantic build | search <text> [--json]
+  agent-viewer trash [list] | restore <id> | empty --yes
+  agent-viewer prune [--agent <p>] [--project <s>] [--before YYYY-MM-DD] [--max-messages <n>] [--first-message <s>] [--yes]
+                     Moves matching sessions to the trash; without --yes only lists them.
+  agent-viewer recall list|brief [<words>] [--project <path>] | extract <session-id> --provider <p> | accept <id> | delete <id>
+  agent-viewer images scan | search <text>                  Text inside session images (needs tesseract)
+  agent-viewer sync configure <folder> | publish | status   One archive across machines
+  agent-viewer replica postgres|clickhouse <url>            Push content-free session rows
+  agent-viewer db stats | check | compact --yes
+  agent-viewer capture --provider claude|codex [--result <file>] -- <command…>`
+
+const all = process.argv.slice(2)
+// Everything after `--` is the captured command, never this tool's flags.
+const split = all.indexOf('--')
+const args = split < 0 ? all : all.slice(0, split)
+const captured = split < 0 ? [] : all.slice(split + 1)
+const flag = (name: string) => { const at = args.indexOf(`--${name}`); return at >= 0 ? args[at + 1] : undefined }
+const has = (name: string) => args.includes(`--${name}`)
+const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json'].includes(args[at - 1])))
+const [command, verb, ...rest] = positional
+const print = (value: unknown) => console.log(JSON.stringify(value))
+
+async function main() {
+  if (has('help') || !command) { console.log(HELP); return }
+  if (command === 'import') {
+    if (!verb) throw new Error('Give the export file.')
+    const counts = await importChats(verb)
+    console.log(`Imported ${counts.added} new, ${counts.updated} updated, ${counts.unchanged} unchanged`)
+  } else if (command === 'friction') {
+    if (!verb || verb === 'list') {
+      await scanArchive()
+      const records = Object.values((await readArchive()).records)
+      const project = flag('project')
+      const list = frictionPatterns(project ? records.filter((record) => record.cwd?.startsWith(project)) : records).slice(0, 50)
+      if (has('json')) print(list.map(({ hits: _hits, ...pattern }) => pattern))
+      else for (const pattern of list) console.log(`${pattern.id}  ×${String(pattern.count).padEnd(4)} ${pattern.kind.padEnd(14)} ${pattern.text.replace(/\s+/g, ' ').slice(0, 90)}`)
+    } else if (['file', 'link', 'unlink'].includes(verb)) {
+      if (verb === 'file' && !has('yes')) throw new Error('This creates a GitHub issue. Add --yes.')
+      console.log(await frictionIssues.act({ panel: 'friction-issues', action: verb, id: rest[0], value: rest[1] }))
+    } else throw new Error(HELP)
+  } else if (command === 'semantic') {
+    if (verb === 'configure') console.log(await configureEmbeddings(rest.join(' ')))
+    else if (verb === 'build') {
+      await scanArchive()
+      const done = await buildIndex((progress) => { if (process.stderr.isTTY) process.stderr.write(`\r${progress.done}/${progress.total}`) })
+      console.log(`\nIndexed ${done.total - done.failed} sessions${done.failed ? `, ${done.failed} could not be read` : ''}`)
+    } else if (verb === 'search' && rest.length) {
+      const hits = await semanticSearch(rest.join(' '), Number(flag('limit') || 10))
+      const records = (await readArchive()).records
+      if (has('json')) print(hits.map((hit) => ({ ...hit, title: records[hit.key]?.title })))
+      else for (const hit of hits) console.log(`${hit.score.toFixed(2)}  ${records[hit.key]?.title || hit.key}\n      ${hit.text.replace(/\s+/g, ' ').slice(0, 160)}`)
+    } else throw new Error(HELP)
+  } else if (command === 'trash') {
+    const trash = await readTrash()
+    if (!verb || verb === 'list') {
+      if (has('json')) print(trash)
+      else for (const [id, entry] of Object.entries(trash)) console.log(`${id}  ${entry.title}`)
+    } else if (verb === 'restore' && rest[0]) { await removeFromTrash([rest[0]]); console.log('Restored') }
+    else if (verb === 'empty') {
+      if (!has('yes')) throw new Error(`This permanently deletes ${Object.keys(trash).length} sessions. Add --yes.`)
+      const result = await deleteTrashed(Object.keys(trash))
+      console.log(`Deleted ${result.deleted}`)
+      for (const line of result.failed) console.error(`Not deleted: ${line}`)
+    } else throw new Error(HELP)
+  } else if (command === 'prune') {
+    const max = flag('max-messages')
+    const filter: PruneFilter = { agent: flag('agent'), project: flag('project'), before: flag('before'), firstMessage: flag('first-message'), maxMessages: max === undefined ? undefined : Number(max) }
+    if (filter.maxMessages !== undefined && !Number.isFinite(filter.maxMessages)) throw new Error('--max-messages takes a number.')
+    await scanArchive()
+    const trash = await readTrash()
+    const matches = pruneMatches(Object.values((await readArchive()).records), filter).filter((record) => !trash[record.key])
+    for (const record of matches) console.log(`${record.provider}  ${record.sessionId}  ${record.title.slice(0, 70)}`)
+    if (!has('yes')) console.log(`${matches.length} sessions match. Add --yes to move them to the trash.`)
+    else { await addToTrash(matches.map(trashedFrom)); console.log(`Moved ${matches.length} sessions to the trash.`) }
+  } else if (command === 'recall') {
+    const project = flag('project')
+    if (verb === 'extract' && rest[0]) {
+      const provider = flag('provider') || 'claude'
+      if (!isAgentProvider(provider)) throw new Error('Unknown provider.')
+      console.log(await recall.act({ panel: 'session-recall', action: 'extract', session: { provider, sessionId: rest[0] } }))
+    } else if ((verb === 'accept' || verb === 'delete') && rest[0]) console.log(await recall.act({ panel: 'session-recall', action: verb, id: rest[0] }))
+    else if (verb === 'brief') console.log(recallBrief(await readEntries(), project, rest.join(' ')) || 'Nothing accepted yet.')
+    else for (const entry of await readEntries()) console.log(`${entry.id}  ${entry.status.padEnd(9)} ${entry.kind.padEnd(11)} ${entry.text}`)
+  } else if (command === 'images') {
+    if (verb === 'scan') {
+      await scanArchive()
+      const done = await scanImages((at, total) => { if (process.stderr.isTTY) process.stderr.write(`\r${at}/${total}`) })
+      console.log(`Read ${done.images} images in ${done.sessions} sessions`)
+    } else if (verb === 'search' && rest.length) {
+      const found = await imageSearch.read({ panel: 'image-search', query: rest.join(' ') })
+      for (const row of found.rows) console.log(`${row.ref?.provider}  ${row.ref?.sessionId}  ${row.detail}`)
+    } else throw new Error(HELP)
+  } else if (command === 'sync') {
+    if (verb === 'configure' && rest[0]) { console.log(await configureSync(rest[0])); await scanArchive(); console.log(`Published ${await publishRecords()} sessions`) }
+    else if (verb === 'publish') { await scanArchive(); console.log(`Published ${await publishRecords()} sessions`) }
+    else for (const machine of await readOtherMachines()) console.log(`${machine.machine}  ${machine.records.length} sessions  ${new Date(machine.at).toISOString()}`)
+  } else if (command === 'replica') {
+    if (!['postgres', 'clickhouse'].includes(verb) || !rest[0]) throw new Error(HELP)
+    await scanArchive()
+    const records = Object.values((await readArchive()).records)
+    await (verb === 'postgres' ? pushPostgres : pushClickHouse)(rest[0], records)
+    console.log(`Pushed ${records.length} sessions`)
+  } else if (command === 'db') {
+    const files = await databaseFiles()
+    if (!verb || verb === 'stats') for (const file of files) console.log(`${(file.bytes / 1048576).toFixed(1).padStart(8)} MB  ${file.path}`)
+    else if (verb === 'check') for (const file of files) console.log(`${await checkDatabase(file.path)}  ${file.path}`)
+    else if (verb === 'compact') {
+      if (!has('yes')) throw new Error(`This rewrites ${files.length} database files. Stop other agent-viewer processes and add --yes.`)
+      for (const file of files) {
+        try {
+          const done = await compactDatabase(file.path)
+          console.log(`${((done.before - done.after) / 1048576).toFixed(1).padStart(8)} MB freed  ${file.path}`)
+        } catch (error) { console.error(`Skipped ${file.path}: ${error instanceof Error ? error.message : String(error)}`) }
+      }
+    } else throw new Error(HELP)
+  } else if (command === 'capture') {
+    const provider = flag('provider')
+    if (provider !== 'claude' && provider !== 'codex') throw new Error('Capture takes --provider claude or codex.')
+    const result = await captureRun(provider, captured, { model: flag('model') })
+    const target = flag('result')
+    if (target) await writeFile(target, `${JSON.stringify(result)}\n`, { mode: 0o600 })
+    else process.stderr.write(`${JSON.stringify(result)}\n`)
+    process.exit(result.exitCode)
+  } else throw new Error(HELP)
+}
+
+main().then(() => process.exit(0), (error) => { console.error(error instanceof Error ? error.message : String(error)); process.exit(1) })

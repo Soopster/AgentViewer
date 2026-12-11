@@ -31,6 +31,13 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'archive-tools', added: '2026-12-11', title: 'Chat import, semantic search, session trash and friction issues',
+    area: 'Review', plugin: 'chat-import', command: 'chat-import',
+    summary: 'Import Claude.ai or ChatGPT exports, search sessions by meaning with your own embeddings endpoint, trash and restore sessions, and file recurring friction as GitHub issues.',
+    tui: ['Open "Import and search Claude.ai / ChatGPT chats", "Semantic search across sessions", "Session trash" or "File recurring friction as GitHub issues" from the command palette.'],
+    web: ['The same four commands are in the command palette.'],
+  },
+  {
     id: 'session-reports', title: 'Reports across every session: cost, dashboard, activity, quality, health, edits and secrets', added: '2026-12-11', area: 'Review', plugin: 'analytics', command: 'analytics-reports',
     summary: 'Analytics now covers every session of every agent as well as the open one (Dashboard, Usage, Activity, Quality, Edits, Secrets), with Session export beside it: cost with pairwise comparison, an activity calendar and timeline, session shape, velocity, tools, skills, agents and git outcomes, concurrency, health grades, a daily friction log, model-written insights, per-session tool-failure sequences and leaked credentials.',
     tui: ['⌃K u opens Analytics across all sessions; ⌃A opens it on the current session. s and S step through the sections.', 'In a report: j/k move over rows and panel choices (⇄), ⏎ steps a choice, opens a row or a session, o opens a row\'s session. p picks the agent, m the model, P the project, r the range, [ and ] move the window, ←/→ the page, y copies, c asks the agent about it.', 'Quality → Insights: G twice asks a model about your history (spends usage).', 'From a shell: agent-viewer report usage|dashboard|activity|quality|edits|secrets|session|insight|statusline|export (--help lists options; --json for scripts).'],
