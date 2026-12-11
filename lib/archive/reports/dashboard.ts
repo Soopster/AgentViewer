@@ -20,7 +20,7 @@ const median = (values: number[]) => quantile(values, 0.5) ?? 0
 export function dashboardReport(context: ReportContext, outcomes: ArchiveOutcomes | null): ArchiveBlock[] {
   const { window, view, option } = context
   const inWindow = (day: ArchiveDay) => day.day >= window.fromDay && day.day <= window.toDay
-  const sessions = window.records.map((record) => {
+  let sessions = window.records.map((record) => {
     const days = record.days.filter(inWindow)
     return {
       record, days,
@@ -30,6 +30,14 @@ export function dashboardReport(context: ReportContext, outcomes: ArchiveOutcome
       minutes: sum(record.intervals.map(([start, end]) => Math.max(0, end - start))) / 60_000,
     }
   }).filter((session) => session.messages > 0)
+  // The overview can be narrowed to the sessions that were busy on a weekday or in an hour.
+  if (view === 'overview') {
+    const weekday = option('weekday', 'Day', [['', 'All days'], ...WEEKDAYS.map((name, index) => [String(index), name] as [string, string])])
+    const hour = option('hour', 'Hour', [['', 'All hours'], ...Array.from({ length: 24 }, (_, at) => [String(at), `${String(at).padStart(2, '0')}:00`] as [string, string])])
+    if (weekday || hour) {
+      sessions = sessions.filter((session) => session.days.some((day) => (!weekday || (new Date(`${day.day}T12:00:00`).getDay() + 6) % 7 === Number(weekday)) && (!hour || day.hours[Number(hour)] > 0)))
+    }
+  }
   const records = sessions.map((session) => session.record)
 
   if (view === 'shape') return shape(context, sessions)

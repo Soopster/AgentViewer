@@ -3,6 +3,7 @@
 // report tabs, a time range, project scope, and rows that open their session.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent, ScrollBoxRenderable } from '@opentui/core'
+import { setColorBlindSafe } from '../../../lib/archive/colors'
 import { scanLabel, reportCsv, reportMarkdown } from '../../../lib/archive/format'
 import { reportLines, type LineTone } from '../../../lib/archive/lines'
 import { ARCHIVE_RANGES, RANGE_DAYS, RANGE_LABELS, type ArchiveControl, type ArchiveDocument, type ArchiveRange, type ArchiveRef, type ArchiveReportId, type ArchiveRequest } from '../../../lib/archive/types'
@@ -19,7 +20,7 @@ const SCAN_POLL_MS = 1_500
 const CONTROL_KEYS: Record<string, string> = { metric: 't', group: 'g', project: 'P', provider: 'p', model: 'm', automation: 'i', measure: 'v' }
 const SHORTCUTS = [
   { title: 'Navigate', rows: [['↑ / ↓, wheel', 'Scroll report'], ['PgUp / PgDn', 'Scroll one page'], ['Home / End', 'Go to the top or bottom'], ['j / k', 'Select the next or previous report row'], ['Tab / Shift+Tab', 'Move between filters and report rows'], ['Enter', 'Open the selected filter, row, or session']] },
-  { title: 'Change report', rows: [['← / →, 1–9', 'Switch views'], ['s / S', 'Switch Analytics sections'], ['r', 'Cycle date range'], ['[ / ]', 'Move date range earlier or later'], ['a', 'Toggle this project'], ['R', 'Rescan sessions']] },
+  { title: 'Change report', rows: [['← / →, 1–9', 'Switch views'], ['s / S', 'Switch Analytics sections'], ['r', 'Cycle date range'], ['[ / ]', 'Move date range earlier or later'], ['a', 'Toggle this project'], ['R', 'Rescan sessions'], ['b', 'Colour-blind safe chart colours']] },
   { title: 'Use results', rows: [['o', 'Open the selected session'], ['y / Y', 'Copy Markdown or CSV'], ['c', 'Add the report to the composer'], ['Esc', 'Close the current menu or report']] },
 ] as const
 
@@ -55,6 +56,8 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
   const [opened, setOpened] = useScoped<string[]>('opened', NONE_OPENED)
   const [custom, setCustom] = useScoped<{ from: string; to: string } | null>('window', null)
   const [asking, setAsking] = useState<'confirm' | 'running' | null>(null)
+  const [safeColors, setSafeColors] = useScoped<boolean>('safeColors', false)
+  setColorBlindSafe(safeColors)
   const session = services.session?.session ?? null
   const sessionRef = report === 'session' && session?.provider ? { provider: session.provider, sessionId: session.sessionId } : null
   const [document, setDocument] = useState<ArchiveDocument | null>(null)
@@ -97,7 +100,7 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
   const innerW = Math.max(popW - popoverFrameCells(docked) - 2, 1)
   const reportWidth = Math.max(innerW - 1, 20)
   const bodyRows = Math.max(popH - popoverFrameCells(docked) - 5 - (header ? 1 : 0), 1)
-  const lines = useMemo(() => document ? reportLines(document, reportWidth, new Set(opened)) : [], [document, reportWidth, opened])
+  const lines = useMemo(() => document ? reportLines(document, reportWidth, new Set(opened)) : [], [document, reportWidth, opened, safeColors])
   const selectable = useMemo(() => lines.flatMap((line, index) => line.ref || line.control || line.toggle ? [index] : []), [lines])
   const maxTop = Math.max(lines.length - bodyRows, 0)
   const first = Math.min(top, maxTop)
@@ -249,6 +252,7 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
       const control = toolbar.find((entry) => CONTROL_KEYS[entry.id] === key.sequence)
       if (control) { step(control); return true }
       if (key.sequence === 'a' && cwd) { setScoped((value) => !value); return true }
+      if (key.sequence === 'b') { setSafeColors((value) => !value); return true }
       if (key.sequence === 'R') { void serviceRef.current?.rescan().then(() => setTick((value) => value + 1)); return true }
       if (key.sequence === 'y' && document && services.clipboard) {
         void services.clipboard.write(reportMarkdown(document, 200)).then(() => services.notices?.show('info', 'Report copied as Markdown'))

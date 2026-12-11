@@ -2,7 +2,7 @@
 
 // The Web view of an archive report, shared by the plugins that read one.
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { seriesColor } from '@/lib/archive/colors'
+import { seriesColor, setColorBlindSafe } from '@/lib/archive/colors'
 import { formatUnit, reportCsv, reportMarkdown, scanLabel } from '@/lib/archive/format'
 import { squarify } from '@/lib/archive/treemap'
 import { ARCHIVE_RANGES, RANGE_LABELS, type ArchiveGroupRow, type ArchiveBlock, type ArchiveControl, type ArchiveDocument, type ArchiveRange, type ArchiveRef, type ArchiveReportId, type ArchiveRequest, type ArchiveTone } from '@/lib/archive/types'
@@ -315,6 +315,8 @@ const shade = (value: number, max: number): React.CSSProperties => value > 0 && 
   ? { background: '#2fa36b', opacity: 0.25 + 0.75 * (value / max) }
   : { background: 'var(--surface-3)' }
 
+const SAFE_COLORS_KEY = 'agentViewer:colorBlindSafe'
+
 export function ArchiveReportView({ report, services, placement, close, header }: WebPluginViewProps & { report: ArchiveReportId; header?: React.ReactNode }) {
   const service = services.archive
   const cwd = services.repository?.cwd ?? services.session?.session?.cwd ?? null
@@ -325,6 +327,8 @@ export function ArchiveReportView({ report, services, placement, close, header }
   const [custom, setCustom] = useState<{ from: string; to: string } | null>(null)
   const [asking, setAsking] = useState<'confirm' | 'running' | null>(null)
   const [focus, setFocus] = useState('')
+  const [safeColors, setSafeColors] = useState(() => typeof window !== 'undefined' && window.localStorage.getItem(SAFE_COLORS_KEY) === '1')
+  setColorBlindSafe(safeColors)
   const session = services.session?.session ?? null
   const sessionRef = report === 'session' && session?.provider ? { provider: session.provider, sessionId: session.sessionId } : null
   const [document_, setDocument] = useState<ArchiveDocument | null>(null)
@@ -401,6 +405,7 @@ export function ArchiveReportView({ report, services, placement, close, header }
         {report === 'quality' && document_?.view === 'insights' ? <input aria-label="Focus" placeholder="Optional focus" value={focus} onChange={(event) => setFocus(event.target.value)} style={{ fontSize: 12, width: 200 }} /> : null}
         {report === 'session' || (report === 'quality' && document_?.view === 'insights') ? <button type="button" disabled={asking === 'running'} onClick={generate} style={BUTTON}>{asking === 'confirm' ? 'Confirm: spends usage' : asking === 'running' ? 'Asking the model…' : report === 'session' ? 'Analyze tool effectiveness' : 'Generate insight'}</button> : null}
         {cwd && report !== 'session' ? <button type="button" aria-pressed={scoped} onClick={() => setScoped((value) => !value)} style={BUTTON}>{scoped ? 'This project' : 'All projects'}</button> : null}
+        <button type="button" aria-pressed={safeColors} title="Colour-blind safe chart colours" onClick={() => { window.localStorage.setItem(SAFE_COLORS_KEY, safeColors ? '0' : '1'); setSafeColors(!safeColors) }} style={BUTTON}>{safeColors ? 'Safe colours' : 'Colours'}</button>
         <button type="button" onClick={() => { void serviceRef.current?.rescan().then(() => setTick((value) => value + 1)) }} style={BUTTON}>Rescan</button>
         {document_ ? <button type="button" onClick={() => void navigator.clipboard.writeText(reportMarkdown(document_, 200))} style={BUTTON}>Copy</button> : null}
         {document_ ? <button type="button" onClick={() => {
