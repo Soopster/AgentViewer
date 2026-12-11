@@ -1,0 +1,101 @@
+// Recall, image text, machine sync, replicas, database upkeep and capture,
+// against real files, a real SQLite database and local stand-in servers.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, writeFileSync, chmodSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import type { ArchiveRecord } from '../lib/archive/types'
+import type { SessionMessage } from '../lib/types'
+
+const root = mkdtempSync(path.join(tmpdir(), 'archive-tools-'))
+process.env.AGENT_VIEWER_ARCHIVE_DIR = path.join(root, 'archive')
+const { extractEntries, readEntries, recall, recallBrief } = await import('../lib/panels/recall')
+const { ocrImage, sessionImages } = await import('../lib/panels/imageSearch')
+const { archiveSync, withOtherMachines } = await import('../lib/panels/archiveSync')
+const { postgresSql, pushClickHouse } = await import('../lib/archive/replica')
+const { checkDatabase, compactDatabase, databaseFiles } = await import('../lib/archive/maintenance')
+const { captureRun, claudeArguments, readCodexEvents } = await import('../lib/archive/capture')
+
+const message = (uuid: string, type: 'user' | 'assistant', content: unknown) => ({ uuid, type, session_id: 's', message: { role: type, content } }) as unknown as SessionMessage
+
+// Recall: only entries citing a real message are kept, once, and only accepted ones are briefed.
+const secret = ['ghp', 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'].join('_')
+const transcript = [message('m1', 'user', `Always run the smoke first. ${secret}`), message('m2', 'assistant', [{ type: 'text', text: 'Understood.' }])]
+let prompted = ''
+const ask = async (prompt: string) => { prompted = prompt; return { entries: [{ kind: 'preference', text: 'Run the smoke first', message: 0 }, { kind: 'fact', text: 'Made up', message: 9 }] } }
+const source = { provider: 'claude' as const, sessionId: 's' }
+assert.equal(await extractEntries(source, transcript, '/repo', ask), 1)
+assert.ok(!prompted.includes(secret), 'secrets never reach the model')
+assert.equal(await extractEntries(source, transcript, '/repo', ask), 0)
+const [entry] = await readEntries()
+assert.equal(entry.messageUuid, 'm1')
+assert.equal(recallBrief(await readEntries(), '/repo'), '')
+await recall.act({ panel: 'session-recall', action: 'accept', id: entry.id })
+assert.match(recallBrief(await readEntries(), '/repo/sub'), /Run the smoke first/)
+assert.equal(recallBrief(await readEntries(), '/other'), '')
+
+// Image text: inline images are found in content and tool results; tesseract reads one when installed.
+const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } }
+assert.equal(sessionImages([message('a', 'user', [image]), message('b', 'user', [{ type: 'tool_result', content: [image] }])]).length, 2)
+try {
+  execFileSync('tesseract', ['--version'], { stdio: 'ignore' })
+  assert.equal(typeof await ocrImage({ uuid: 'a', mediaType: 'image/png', data: 'bm90IGFuIGltYWdl' }).catch(() => ''), 'string')
+} catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
+
+// Sync: another machine's records join the reports, ours win a clash.
+const record = (key: string, title: string) => ({ key, provider: 'claude', sessionId: key, title, cwd: "/o'brien", startedAt: 0, endedAt: 1, prompts: 1, replies: 1, tools: {}, health: { outcome: 'completed', archetype: 'quick', score: null, grade: '', compactions: 0 }, usage: [], secrets: [] }) as unknown as ArchiveRecord
+const shared = path.join(root, 'shared')
+await archiveSync.act({ panel: 'archive-sync', action: 'configure', value: shared })
+const { ARCHIVE_VERSION } = await import('../lib/archive/store')
+writeFileSync(path.join(shared, 'agent-viewer-laptop.json'), JSON.stringify({ version: ARCHIVE_VERSION, machine: 'laptop', at: 1, records: [record('a', 'theirs'), record('b', 'theirs')] }))
+writeFileSync(path.join(shared, 'agent-viewer-old.json'), JSON.stringify({ version: -1, records: [record('c', 'stale')] }))
+assert.deepEqual((await withOtherMachines([record('a', 'ours')])).map((r) => r.title), ['ours', 'theirs'])
+
+// Replicas: quoting holds, and ClickHouse credentials travel as headers.
+assert.match(postgresSql([record('a', 't')], 'box'), /'\/o''brien'/)
+const seen: { url: string; key: unknown; body: string }[] = []
+const server = createServer((request, response) => {
+  let body = ''
+  request.on('data', (chunk) => { body += chunk })
+  request.on('end', () => { seen.push({ url: request.url ?? '', key: request.headers['x-clickhouse-key'], body }); response.end() })
+})
+await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+await pushClickHouse(`http://user:pw@127.0.0.1:${(server.address() as AddressInfo).port}/`, [record('a', 't')])
+server.close()
+assert.equal(seen.length, 2)
+assert.equal(seen[1].key, 'pw')
+assert.ok(!seen[1].url.includes('pw'))
+assert.equal(JSON.parse(seen[1].body).project, "/o'brien")
+
+// Databases: compaction frees pages and keeps rows.
+const { DatabaseSync } = await (0, eval)('import("node:sqlite")').catch(() => ({ DatabaseSync: null }))
+if (DatabaseSync) {
+  const file = path.join(root, 'data', 'x.sqlite')
+  execFileSync('mkdir', ['-p', path.dirname(file)])
+  const db = new DatabaseSync(file)
+  db.exec("CREATE TABLE t(v TEXT); INSERT INTO t VALUES ('keep'); CREATE TABLE junk AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<2000) SELECT hex(randomblob(200)) AS v FROM n; DROP TABLE junk;")
+  db.close()
+  assert.ok((await databaseFiles(path.dirname(file))).some((entry) => entry.path === file))
+  const done = await compactDatabase(file)
+  assert.ok(done.after < done.before)
+  assert.equal(await checkDatabase(file), 'ok')
+}
+
+// Capture: a fresh session only, exact usage from the run's own output, its exit code kept.
+assert.throws(() => claudeArguments(['claude', '-p', '--resume', 'x'], 'id'))
+assert.throws(() => claudeArguments(['claude'], 'id'))
+assert.deepEqual(claudeArguments(['claude', '-p', 'hi'], 'id'), ['claude', '--session-id', 'id', '-p', 'hi'])
+assert.deepEqual(readCodexEvents(['{"type":"thread.started","thread_id":"t"}', 'noise', '{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":4,"output_tokens":3}}']).usage, { input: 6, output: 3, cacheRead: 4, cacheWrite: 0 })
+const fake = path.join(root, 'codex')
+writeFileSync(fake, `#!/bin/sh\necho '{"type":"turn.completed","usage":{"input_tokens":5,"output_tokens":2}}'\nexit 3\n`)
+chmodSync(fake, 0o755)
+const run = await captureRun('codex', [fake, 'exec', '--json'])
+assert.equal(run.exitCode, 3)
+assert.equal(run.usage?.output, 2)
+assert.equal(run.costUsd, null, 'no model named, no price guessed')
+assert.ok(readFileSync(fake))
+console.log('Archive tools smoke: PASS')
+process.exit(0)

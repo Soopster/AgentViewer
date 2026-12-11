@@ -3552,6 +3552,11 @@ Each panel is a module in `lib/panels/` and a CLI verb in `bin/agent-viewer-tool
 - **Semantic search sends nothing until an endpoint is configured**; text is secret-redacted first. The TUI builds
   the index in a child process.
 - Imported chats are searched in their panel and in semantic search; they are not in the Analytics reports.
+- `session-recall`, `image-search` and `archive-sync` are panels too. Recall entries need a cited message and are
+  briefed only once accepted; image text is read by a local `tesseract`; sync writes each machine's records into a
+  shared folder, and this machine's record wins a clash.
+- `replica postgres|clickhouse` pushes content-free rows, `db` compacts the app's SQLite files, `capture` reports one
+  fresh `claude -p` / `codex exec --json` run's usage. `scripts/archiveToolsSmoke.ts` covers these.
 
 ### Local data
 
