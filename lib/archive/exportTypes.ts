@@ -8,8 +8,8 @@ export type ArchiveExportRequest = {
   title?: string
   /** Tool calls and their output as well as the conversation. */
   includeTools: boolean
-  /** `text` returns the markdown; `file` writes it; `gist` publishes a secret gist with `gh`. */
-  target: 'text' | 'file' | 'gist'
+  /** `text` returns the markdown; `file` writes it; `gist` publishes a secret gist with `gh`, `gist-public` a listed one. */
+  target: 'text' | 'file' | 'gist' | 'gist-public'
   format: 'markdown' | 'html'
 }
 

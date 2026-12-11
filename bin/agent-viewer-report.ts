@@ -39,7 +39,7 @@ Other:
              One document per closed UTC hour with activity, usage and a checksum
   conversations [<session-id>]   Visible user and assistant text as JSON lines, secrets redacted;
              filters: --range --project --provider
-  export <session-id> --provider <id> [--format markdown|html] [--file|--gist] [--no-tools]
+  export <session-id> --provider <id> [--format markdown|html] [--file|--gist|--public-gist] [--no-tools]
 
 Options:
   --view <id>       View of the report
@@ -111,7 +111,7 @@ async function main() {
     if (format !== 'markdown' && format !== 'html') fail('--format takes markdown or html')
     const { exportSession } = await import('../lib/archive/export')
     const record = Object.values((await readArchive()).records).find((entry) => entry.sessionId === sessionId && entry.provider === provider)
-    const target = args.includes('--gist') ? 'gist' : args.includes('--file') ? 'file' : 'text'
+    const target = args.includes('--public-gist') ? 'gist-public' : args.includes('--gist') ? 'gist' : args.includes('--file') ? 'file' : 'text'
     const result = await exportSession({
       provider: provider as ArchiveRequest['provider'] & string, sessionId, providerInstanceId: record?.providerInstanceId,
       title: record?.title, includeTools: !args.includes('--no-tools'), target, format,

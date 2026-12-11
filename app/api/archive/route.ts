@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       if (!isAgentProvider(query.provider) || typeof query.sessionId !== 'string' || !query.sessionId) {
         return NextResponse.json({ error: 'A session is required' }, { status: 400 })
       }
-      if (!['text', 'file', 'gist'].includes(query.target) || !['markdown', 'html'].includes(query.format)) {
+      if (!['text', 'file', 'gist', 'gist-public'].includes(query.target) || !['markdown', 'html'].includes(query.format)) {
         return NextResponse.json({ error: 'Unknown export target or format' }, { status: 400 })
       }
       return NextResponse.json({ result: await exportSession(query) })

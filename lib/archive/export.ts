@@ -76,7 +76,7 @@ export async function exportSession(request: ArchiveExportRequest, options: { cw
     const file = path.join(directory, name)
     await writeFile(file, content, { mode: 0o600 })
     // Secret (unlisted) by default: `gh gist create` publishes publicly only with --public.
-    const result = await runGh(directory, ['gist', 'create', file, '--desc', 'Agent Viewer session export'])
+    const result = await runGh(directory, ['gist', 'create', file, '--desc', 'Agent Viewer session export', ...(request.target === 'gist-public' ? ['--public'] : [])])
     const location = result.stdout.trim().split('\n').at(-1) ?? ''
     if (result.code !== 0 || !location.startsWith('https://')) throw new Error(result.stderr.trim() || 'gh could not create the gist')
     return { location, content: null, redacted }
