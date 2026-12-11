@@ -3555,6 +3555,9 @@ Each panel is a module in `lib/panels/` and a CLI verb in `bin/agent-viewer-tool
 - `session-recall`, `image-search` and `archive-sync` are panels too. Recall entries need a cited message and are
   briefed only once accepted; image text is read by a local `tesseract`; sync writes each machine's records into a
   shared folder, and this machine's record wins a clash.
+- Chat import also takes other agents' history folders (`historyImport.ts`): messages are recognised by shape, into
+  the import store, never as a provider. The five providers are still read only through their SDKs. Of AgentsView's
+  parser fixtures it reads 54; SQLite and protobuf stores are not read.
 - `replica postgres|clickhouse` pushes content-free rows, `db` compacts the app's SQLite files, `capture` reports one
   fresh `claude -p` / `codex exec --json` run's usage. `scripts/archiveToolsSmoke.ts` covers these.
 

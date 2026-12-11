@@ -1,15 +1,16 @@
 // Claude.ai and ChatGPT data exports (conversations.json, or the .zip holding
-// it) kept as searchable conversations of their own.
+// it) and other agents' history folders, kept as searchable conversations.
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readdir, readFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
+import { readHistory } from './historyImport'
 import { panelPath, readJson, writeJson } from './jsonFile'
 import type { PanelModule, PanelRow } from './types'
 
 export type ImportedMessage = { role: 'user' | 'assistant'; text: string; at: number }
-export type ImportedChat = { id: string; source: 'claude-ai' | 'chatgpt'; title: string; updatedAt: number; messages: ImportedMessage[] }
+export type ImportedChat = { id: string; source: string; title: string; updatedAt: number; messages: ImportedMessage[] }
 
 const MAX_UNZIPPED = 1024 * 1024 * 1024
 const directory = () => panelPath('imports')
@@ -60,7 +61,10 @@ async function readExport(file: string): Promise<string> {
 export async function importChats(input: string): Promise<{ added: number; updated: number; unchanged: number }> {
   const file = path.resolve(input.trim().replace(/^~(?=\/|$)/, homedir()))
   const counts = { added: 0, updated: 0, unchanged: 0 }
-  for (const chat of parseExport(JSON.parse(await readExport(file)))) {
+  const isExport = /(\.zip|conversations\.json)$/i.test(file)
+  const chats = isExport ? parseExport(JSON.parse(await readExport(file))) : await readHistory(file)
+  if (!chats.length) throw new Error('No conversations found there.')
+  for (const chat of chats) {
     const target = path.join(directory(), `${chat.id}.json`)
     const before = await readJson<ImportedChat | null>(target, null)
     if (before && JSON.stringify(before) === JSON.stringify(chat)) { counts.unchanged += 1; continue }
@@ -92,10 +96,10 @@ export const chatImport: PanelModule = {
     }
     return {
       title: 'Imported chats',
-      note: chats.length ? `${rows.length} of ${chats.length} conversations` : 'Import conversations.json (or the .zip) from a Claude.ai or ChatGPT data export.',
+      note: chats.length ? `${rows.length} of ${chats.length} conversations` : 'Import a Claude.ai or ChatGPT export, or another agent’s history folder (for example ~/.gemini).',
       rows,
       actions: [
-        { id: 'import', key: 'i', label: 'Import', input: 'Path to the export file' },
+        { id: 'import', key: 'i', label: 'Import', input: 'Export file or history folder' },
         { id: 'delete', key: 'd', label: 'Remove', row: true, confirm: 'Remove this imported conversation?' },
       ],
     }

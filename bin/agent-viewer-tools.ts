@@ -16,7 +16,7 @@ import { deleteTrashed, pruneMatches, trashedFrom, type PruneFilter } from '../l
 import { addToTrash, readTrash, removeFromTrash } from '../lib/panels/trashStore'
 
 const HELP = `Usage:
-  agent-viewer import <conversations.json | export.zip>     Claude.ai or ChatGPT export
+  agent-viewer import <export | folder>     Claude.ai/ChatGPT export, or another agent's history (~/.gemini)
   agent-viewer friction [list] [--project <path>] [--json]
   agent-viewer friction file <id> --yes                     Create a GitHub issue
   agent-viewer friction link <id> <url> | unlink <id>
