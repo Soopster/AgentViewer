@@ -592,10 +592,11 @@ async function pumpClaude({ sessionId, provider, limit, backfill, offset, enqueu
     for await (const event of subscription.events) {
       if (consumeAborted) break
       switch (event.type) {
-        // Live activity on the session's Query, a turn boundary, or the pool
-        // entry dying — in every case the persisted window may have changed,
-        // so refetch (debounced) and let the signature bail-out drop no-ops.
         case 'message':
+          // Raw text/thinking deltas are delivered by the send stream. The
+          // persisted reader refreshes at message boundaries and on fallback.
+          if (event.messageType !== 'stream_event') scheduleRefetch()
+          break
         case 'turn-start':
         case 'turn-end':
         case 'recycled':

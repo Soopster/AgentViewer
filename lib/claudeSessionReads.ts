@@ -140,6 +140,8 @@ async function readClaudeTranscriptToken(
   return `${fileSize}:${lastModified}:${subagentIds.length}:${subagentIds.at(-1) ?? ''}`
 }
 
+const transcriptReads = new Map<string, Promise<SessionMessage[]>>()
+
 export async function readClaudeSessionMessages(sessionId: string): Promise<SessionMessage[]> {
   const cacheKey = `claude:${currentProviderInstanceId('claude')}:${sessionId}`
   const subagentIds = await listSubagents(sessionId, claudeSessionStoreOptions()).catch(() => [] as string[])
@@ -156,8 +158,26 @@ export async function readClaudeSessionMessages(sessionId: string): Promise<Sess
   if (token) {
     const fresh = readMappedMessagesCache(cacheKey, token)
     if (fresh) return fresh
+    // A file update can wake multiple readers before any of them has filled the
+    // cache. Share the SDK parse for this exact revision, even across routes.
+    const readKey = JSON.stringify([cacheKey, token])
+    const pending = transcriptReads.get(readKey)
+    if (pending) return pending
+    const read = loadClaudeSessionMessages(sessionId, cacheKey, subagentIds, token, artifactToken)
+      .finally(() => transcriptReads.delete(readKey))
+    transcriptReads.set(readKey, read)
+    return read
   }
+  return loadClaudeSessionMessages(sessionId, cacheKey, subagentIds, token, artifactToken)
+}
 
+async function loadClaudeSessionMessages(
+  sessionId: string,
+  cacheKey: string,
+  subagentIds: string[],
+  token: string | null,
+  artifactToken: string,
+): Promise<SessionMessage[]> {
   const mainRaw = await getSessionMessages(sessionId, {
     includeSystemMessages: true,
     ...claudeSessionStoreOptions(),
