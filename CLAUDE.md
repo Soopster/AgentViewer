@@ -3555,6 +3555,8 @@ Each panel is a module in `lib/panels/` and a CLI verb in `bin/agent-viewer-tool
 - `usage-import` (Cursor Admin API, xAI CSV) becomes imported report records (`usageImport.ts`). `report hour|day|digest`
   (`periodExport.ts`) is why usage buckets carry `at`. `sync` also takes `s3://` (aws CLI) and `sync pull <host>`
   (`ssh host agent-viewer sync dump`). Session labels and parents are `lib/sessionAnnotations.mjs`.
+- `raw export|upload` (`rawSession.ts`) takes a Claude session's entries from the SDK's `importSessionToStore`, never
+  from its files; other providers have no raw form.
 - `project-map` holds folder → project name rules (`projects.json`). Records are relabelled when reports read them
   (`applyProjectRules`), never when scanned; git outcomes still read the real folders.
 - `session-recall`, `image-search` and `archive-sync` are panels too. Recall entries need a cited message and are

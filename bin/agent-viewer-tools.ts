@@ -14,6 +14,7 @@ import { frictionIssues, frictionPatterns } from '../lib/panels/frictionIssues'
 import { buildIndex, configureEmbeddings, semanticSearch } from '../lib/panels/semanticSearch'
 import { deleteTrashed, pruneMatches, trashedFrom, type PruneFilter } from '../lib/panels/sessionTrash'
 import { importCursorUsage, importXaiCsv } from '../lib/panels/usageImport'
+import { readRawSession, uploadRawSession } from '../lib/archive/rawSession'
 import { mapProject, projectInventory, readProjectRules, unmapProject } from '../lib/panels/projectMap'
 import { addToTrash, readTrash, removeFromTrash } from '../lib/panels/trashStore'
 
@@ -38,6 +39,8 @@ const HELP = `Usage:
   agent-viewer replica postgres <url> --records [--transcripts]
                      Push report records (and secret-redacted transcripts) for a shared web view:
                      run agent-viewer web with AGENT_VIEWER_ARCHIVE_DATABASE=<url>
+  agent-viewer raw export <session-id> [--out <file>] | upload <session-id> <url> [--reveal]
+                     A Claude session's own entries, secrets redacted (token: AGENT_VIEWER_RAW_TOKEN)
   agent-viewer db stats | check | compact --yes
   agent-viewer capture --provider claude|codex [--result <file>] -- <command…>`
 
@@ -48,7 +51,7 @@ const args = split < 0 ? all : all.slice(0, split)
 const captured = split < 0 ? [] : all.slice(split + 1)
 const flag = (name: string) => { const at = args.indexOf(`--${name}`); return at >= 0 ? args[at + 1] : undefined }
 const has = (name: string) => args.includes(`--${name}`)
-const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json', '--records', '--transcripts'].includes(args[at - 1])))
+const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json', '--records', '--transcripts', '--reveal'].includes(args[at - 1])))
 const [command, verb, ...rest] = positional
 const print = (value: unknown) => console.log(JSON.stringify(value))
 
@@ -174,6 +177,13 @@ async function main() {
       await flush()
       console.log(`Pushed ${sent} transcripts`)
     }
+  } else if (command === 'raw') {
+    if (!['export', 'upload'].includes(verb) || !rest[0] || (verb === 'upload' && !rest[1])) throw new Error(HELP)
+    const session = await readRawSession(rest[0], { reveal: has('reveal') })
+    if (verb === 'upload') { await uploadRawSession(session, rest[1], process.env.AGENT_VIEWER_RAW_TOKEN); console.log(`Uploaded ${session.sessionId} (${session.redacted} strings redacted)`) }
+    else if (flag('out')) { await writeFile(flag('out')!, JSON.stringify(session), { mode: 0o600 }); console.log(`Wrote ${flag('out')}`) }
+    else process.stdout.write(`${JSON.stringify(session)}\n`, () => process.exit(0))
+    if (verb === 'export' && !flag('out')) return new Promise<void>(() => {})
   } else if (command === 'db') {
     const files = await databaseFiles()
     if (!verb || verb === 'stats') for (const file of files) console.log(`${(file.bytes / 1048576).toFixed(1).padStart(8)} MB  ${file.path}`)

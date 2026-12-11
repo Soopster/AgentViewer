@@ -214,6 +214,7 @@ Modes:
   images     Search the text inside session images
   sync       One archive across machines, through a shared folder
   replica    Push session rows to PostgreSQL or ClickHouse
+  raw        Export or upload a Claude session's own entries
   db         Database sizes, integrity check and compaction
   capture    Exact usage of one non-interactive agent run
   git-hook   Tag commits made by an agent with an Agent-Session trailer
@@ -705,7 +706,7 @@ if (command === '-h' || command === '--help' || command === 'help') {
     forwardSignals(child)
     trackExit(child)
   }
-} else if (['import', 'friction', 'semantic', 'trash', 'prune', 'projects', 'usage-import', 'recall', 'images', 'sync', 'replica', 'db', 'capture'].includes(command)) {
+} else if (['import', 'friction', 'semantic', 'trash', 'prune', 'projects', 'usage-import', 'raw', 'recall', 'images', 'sync', 'replica', 'db', 'capture'].includes(command)) {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {

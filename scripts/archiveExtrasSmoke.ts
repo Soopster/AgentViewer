@@ -70,4 +70,22 @@ await sync.configureSync('s3://team/archive/')
 await sync.publishRecords()
 assert.deepEqual((await sync.readOtherMachines()).map((machine) => machine.machine).sort(), ['me@box', 'other'])
 assert.deepEqual((await sync.withOtherMachines([])).map((record) => record.key).sort(), ['bucket:1', 'remote:1'])
+// Raw entries come from the SDK's import, redacted unless asked, and go only over https.
+const { readRawSession, uploadRawSession } = await import('../lib/archive/rawSession')
+const load = async (_id: string, store: { append: (key: { projectKey: string; sessionId: string; subpath?: string }, entries: never[]) => Promise<void> }) => {
+  await store.append({ projectKey: 'p', sessionId: 's' }, [{ type: 'user', text: `key AKIA${'QZ7M2KD9XWPT4LRB'}` }] as never[])
+  await store.append({ projectKey: 'p', sessionId: 's', subpath: 'subagents/a' }, [{ type: 'user' }] as never[])
+}
+const raw = await readRawSession('s', { load: load as never })
+assert.deepEqual(raw.files.map((file) => file.subpath), [null, 'subagents/a'])
+assert.equal(raw.redacted, 1)
+assert.ok(!JSON.stringify(raw).includes('QZ7M2KD9XWPT4LRB'))
+assert.ok(JSON.stringify(await readRawSession('s', { load: load as never, reveal: true })).includes('QZ7M2KD9XWPT4LRB'))
+await assert.rejects(uploadRawSession(raw, 'http://example.com/x'), /https/)
+let received = ''
+const sink = createServer((request, response) => { request.on('data', (chunk) => { received += chunk }); request.on('end', () => response.end()) })
+await new Promise<void>((resolve) => sink.listen(0, resolve))
+await uploadRawSession(raw, `http://127.0.0.1:${(sink.address() as AddressInfo).port}/raw`, 't')
+sink.close()
+assert.equal(JSON.parse(received).sessionId, 's')
 console.log('archiveExtrasSmoke ok')
