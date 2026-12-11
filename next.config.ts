@@ -33,6 +33,9 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     optimizePackageImports: ['lucide-react', 'recharts'],
+    // Persisting the dev graph costs about 900 MiB of settled RSS on a warmed
+    // route workload. Recompile after dev restarts and keep the build cache.
+    turbopackFileSystemCacheForDev: false,
   },
   logging: {
     browserToTerminal: 'warn',
