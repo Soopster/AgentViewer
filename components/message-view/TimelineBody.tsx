@@ -1,5 +1,6 @@
 import { GithubRepoProvider } from '../github/repoContext'
 import type { Session } from '../../lib/types'
+import { useLayoutEffect, useRef } from 'react'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { SessionMessage } from '../../lib/types'
@@ -44,6 +45,7 @@ type TimelineBodyProps = {
   loading: boolean
   transcriptError?: string
   onRetryTranscript?: () => void
+  earlierHistory?: { load: () => void; loading: boolean; error?: string }
   handleVisualizerSelectMessage: (messageId: string) => void
   hasLiveTimeline: boolean
   transcriptSearch: string
@@ -92,7 +94,7 @@ export function TimelineBody(props: TimelineBodyProps) {
   const {
     maximized, onToggleMaximized, showReviewMode, session, isProject, threadedFull, diffStyle,
     diffOptions, handleReviewJumpToMessage, setShowReviewMode, showVisualizer, visualizerRows,
-    messages, loading, transcriptError, onRetryTranscript, handleVisualizerSelectMessage, hasLiveTimeline, transcriptSearch,
+    messages, loading, transcriptError, onRetryTranscript, earlierHistory, handleVisualizerSelectMessage, hasLiveTimeline, transcriptSearch,
     setTranscriptSearch, filtersOpen, setFiltersOpen, transcriptFilters, setTranscriptFilters, bookmarksOnly, bookmarkIds,
     setBookmarksOnly, renderedTimelineRows, hasTranscriptFocus, timelineRows, viewMode,
     streamHistoryItems, timelineRef, timelineContentRef, handleJumpToMessage, stickyHeaders,
@@ -102,6 +104,13 @@ export function TimelineBody(props: TimelineBodyProps) {
     handleDiffCommentToComposer, liveSubagentText, taskActiveForms, timelineRowElements,
     runningTurnLabel, autoFollow, setAutoFollow, scrollTimelineToBottom, readerAccessories,
   } = props
+  const fromBottomRef = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const timeline = timelineRef.current
+    if (earlierHistory || fromBottomRef.current === null || !timeline) return
+    timeline.scrollTop = timeline.scrollHeight - fromBottomRef.current
+    fromBottomRef.current = null
+  }, [earlierHistory, timelineRef, timelineRenderedHeight])
   const { workingAnimation } = useWebViewStyle()
   const showFlashingMarker = workingAnimation === 'flash' && Boolean(runningTurnLabel)
   return (
@@ -430,6 +439,19 @@ export function TimelineBody(props: TimelineBodyProps) {
         {!loading && hasLiveTimeline && !hasTranscriptTimeline && (
           <div className="av-transcript-no-results">
             No messages match the current filter.
+          </div>
+        )}
+        {!loading && hasTranscriptTimeline && earlierHistory && (
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginBottom: 16, fontSize: 12 }}>
+            <Button variant="outline" size="sm" disabled={earlierHistory.loading} onClick={() => {
+              const timeline = timelineRef.current
+              // Keep the reader's place: what loads goes above it.
+              if (timeline) fromBottomRef.current = timeline.scrollHeight - timeline.scrollTop
+              earlierHistory.load()
+            }}>
+              {earlierHistory.loading ? 'Loading earlier history…' : 'Load earlier history'}
+            </Button>
+            {earlierHistory.error && <span role="alert" style={{ color: 'var(--red)' }}>{earlierHistory.error}</span>}
           </div>
         )}
         {!loading && hasTranscriptTimeline && (

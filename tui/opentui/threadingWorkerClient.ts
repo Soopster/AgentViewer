@@ -4,7 +4,7 @@ import type { ThreadedMessage } from '../../lib/threading'
 import { deferTranscriptCardSearchText, withTranscriptCardPreview, type TuiTranscriptCard } from '../format'
 import type { TuiDensity } from '../theme'
 import type { ContextUsage, ProviderSelection, Session, SessionInfo, SessionMessage, SubagentSummary } from '../../lib/types'
-import { readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands } from '../../lib/tui/reads'
+import { readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory } from '../../lib/tui/reads'
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
 import { threadedMessageFingerprint } from './messageFingerprint'
 import { tuiWorkerUrl } from './workerUrl'
@@ -90,6 +90,7 @@ type Pending =
       resolve: (subagents: SubagentSummary[]) => void
       reject: (error: Error) => void
     }
+  | { kind: 'earlier'; resolve: (count: number) => void; reject: (error: Error) => void }
 
 type WorkerResponse = (
   | { id: number; ok: true; subagentCards: TuiTranscriptCard[] }
@@ -137,6 +138,7 @@ type WorkerResponse = (
   | { id: number; ok: true; metadata: TuiSessionMetadataResult }
   | { id: number; ok: true; affordances: TuiComposerAffordances }
   | { id: number; ok: true; subagents: SubagentSummary[] }
+  | { id: number; ok: true; earlierCount: number }
   | { id: number; ok: false; error: string }
 ) & { estimatedRetainedBytes?: number }
 
@@ -491,6 +493,8 @@ function ensureWorker(): Worker {
       entry.resolve(data.subagentCards)
     } else if (entry.kind === 'subagents' && 'subagents' in data) {
       entry.resolve(data.subagents)
+    } else if (entry.kind === 'earlier' && 'earlierCount' in data) {
+      entry.resolve(data.earlierCount)
     }
   }
   w.onerror = (event) => {
@@ -548,6 +552,21 @@ function readTuiSessionMetadataInWorker(session: Session): Promise<TuiSessionMet
   return new Promise<TuiSessionMetadataResult>((resolve, reject) => {
     pending.set(id, { kind: 'metadata', resolve, reject })
     w.postMessage({ kind: 'metadata', id, session })
+  })
+}
+
+/**
+ * Show a session with the conversation from before its compactions. Both
+ * isolates are told, and the worker reads it now so the caller learns how many
+ * messages that added (0: this conversation has not been compacted).
+ */
+export function loadTuiEarlierHistoryAsync(session: Session): Promise<number> {
+  wantTuiEarlierHistory(session)
+  const id = ++requestCounter
+  const w = ensureWorker()
+  return new Promise<number>((resolve, reject) => {
+    pending.set(id, { kind: 'earlier', resolve, reject })
+    w.postMessage({ kind: 'earlier', id, session })
   })
 }
 

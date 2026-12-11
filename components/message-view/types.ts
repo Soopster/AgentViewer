@@ -13,6 +13,7 @@ export type Props = {
   loading: boolean
   transcriptError?: string
   onRetryTranscript?: () => void
+  earlierHistory?: { load: () => void; loading: boolean; error?: string }
   session: Session | null
   targetMessageId?: string | null
   targetMessageRequestId?: number

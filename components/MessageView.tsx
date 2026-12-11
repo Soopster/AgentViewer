@@ -181,6 +181,7 @@ function MessageViewInner({
   loading,
   transcriptError,
   onRetryTranscript,
+  earlierHistory,
   session,
   targetMessageId,
   targetMessageRequestId = 0,
@@ -2269,6 +2270,7 @@ function MessageViewInner({
         loading={loading}
         transcriptError={transcriptError}
         onRetryTranscript={onRetryTranscript}
+        earlierHistory={earlierHistory}
         handleVisualizerSelectMessage={handleVisualizerSelectMessage}
         hasLiveTimeline={hasLiveTimeline}
         transcriptSearch={transcriptSearch}

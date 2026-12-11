@@ -16,8 +16,10 @@
 // So: **nothing here may import lib/sessionBackend.ts or lib/tui/service.ts.**
 // service.ts re-exports these three, so its callers are unaffected.
 
+import { compactionSummary, withEarlierHistory } from '../earlierHistory'
 import {
   getClaudeSubagentSummaries,
+  listViewEarlierMessages,
   getViewSubagentMessages,
   listViewSessionMessageWindow,
   listViewSessions,
@@ -83,10 +85,54 @@ export function noteTuiSessionInstance(session: Pick<Session, 'sessionId' | 'pro
   }
 }
 
+// Sessions whose transcript is shown with what compaction replaced. Each isolate
+// that reads a transcript asks for it separately, so the main isolate's
+// reconcile against persisted rows counts the same messages the reader shows.
+const earlierHistoryWanted = new Set<string>()
+const earlierHistoryRead = new Map<string, { summary: string; messages: SessionMessage[] }>()
+const EARLIER_HISTORY_KEPT = 4
+const earlierKey = (session: Pick<Session, 'sessionId' | 'provider' | 'providerInstanceId'>) =>
+  `${session.provider ?? 'claude'}:${session.providerInstanceId ?? ''}:${session.sessionId}`
+
+export function wantTuiEarlierHistory(session: Session, wanted = true): void {
+  if (wanted) earlierHistoryWanted.add(earlierKey(session))
+  else { earlierHistoryWanted.delete(earlierKey(session)); earlierHistoryRead.delete(earlierKey(session)) }
+}
+
+async function readEarlierMessages(session: Session): Promise<SessionMessage[]> {
+  if (isRemoteAttached()) {
+    const target = new URLSearchParams()
+    if (session.provider) target.set('provider', session.provider)
+    if (session.providerInstanceId) target.set('providerInstanceId', session.providerInstanceId)
+    return (await remoteJson<{ messages: SessionMessage[] }>(encodeSessionPath(session.sessionId, `/messages/earlier?${target}`))).messages
+  }
+  noteTuiSessionInstance(session)
+  return listViewEarlierMessages(session.sessionId, session.provider)
+}
+
+/** The tail with everything before the newest compaction put in front of it. */
+async function withTuiEarlierHistory(session: Session, tail: SessionMessage[]): Promise<{ messages: SessionMessage[]; earlierCount: number }> {
+  const key = earlierKey(session)
+  const summary = compactionSummary(tail)?.uuid
+  if (!summary || !earlierHistoryWanted.has(key)) return { messages: tail, earlierCount: 0 }
+  // What came before a compaction does not change, so it is read once per
+  // compaction; the poll that follows only re-reads the tail.
+  let read = earlierHistoryRead.get(key)
+  if (read?.summary !== summary) {
+    read = { summary, messages: await readEarlierMessages(session) }
+    earlierHistoryRead.delete(key)
+    earlierHistoryRead.set(key, read)
+    while (earlierHistoryRead.size > EARLIER_HISTORY_KEPT) earlierHistoryRead.delete(earlierHistoryRead.keys().next().value!)
+  }
+  const messages = withEarlierHistory(read.messages, tail)
+  return { messages, earlierCount: messages.length - tail.length }
+}
+
 export async function readTuiSessionDetailSource(session: Session): Promise<{
   info: SessionInfo | null
   rawMessages: SessionMessage[]
   externalWriter?: boolean
+  earlierCount?: number
 }> {
   const messageLimit = session.provider === 'claude'
     ? CLAUDE_MESSAGE_LIMIT
@@ -109,7 +155,8 @@ export async function readTuiSessionDetailSource(session: Session): Promise<{
         ),
       ),
     ])
-    return { info: infoResult.info, rawMessages: windowResult.messages, externalWriter: windowResult.externalWriter }
+    const { messages, earlierCount } = await withTuiEarlierHistory(session, windowResult.messages)
+    return { info: infoResult.info, rawMessages: messages, externalWriter: windowResult.externalWriter, earlierCount }
   }
   noteTuiSessionInstance(session)
   const [info, window] = await Promise.all([
@@ -121,10 +168,12 @@ export async function readTuiSessionDetailSource(session: Session): Promise<{
     ),
   ])
 
+  const { messages, earlierCount } = await withTuiEarlierHistory(session, window.messages)
   return {
     info,
-    rawMessages: window.messages,
+    rawMessages: messages,
     externalWriter: window.externalWriter,
+    earlierCount,
   }
 }
 

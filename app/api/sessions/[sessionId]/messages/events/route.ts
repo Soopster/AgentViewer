@@ -223,18 +223,18 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
 
     // The transcript shrank past where we were reading.
     if (window.messages.length === 0 && window.total < cursorOffset) {
-      await emitReplacement(limit)
+      await emitReplacement(SESSION_INITIAL_TAIL_LIMIT)
       return
     }
     // Our cursor no longer names the message it named last read.
     if (cursorUuid && window.messages.length > 0 && window.messages[0]?.uuid !== cursorUuid) {
-      await emitReplacement(limit)
+      await emitReplacement(SESSION_INITIAL_TAIL_LIMIT)
       return
     }
     // Too far behind to walk forward — see MESSAGE_CATCHUP_MAX_MESSAGES.
     const remaining = window.total - (window.offset + window.messages.length)
     if (remaining > MESSAGE_CATCHUP_MAX_MESSAGES) {
-      await emitReplacement(limit)
+      await emitReplacement(SESSION_INITIAL_TAIL_LIMIT)
       return
     }
 

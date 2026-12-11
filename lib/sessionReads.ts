@@ -493,6 +493,16 @@ export async function listViewSessionMessages(sessionId: string, params: Message
   return messages
 }
 
+export async function listViewEarlierMessages(sessionId: string, providerOverride?: AgentProvider): Promise<SessionMessage[]> {
+  const provider = await resolveProvider(providerOverride)
+  return withSessionInstance(provider, sessionId, async () => {
+    const adapter = await getSessionAdapter(provider)
+    const messages = await adapter.readEarlierMessages?.(sessionId) ?? []
+    const instanceId = currentProviderInstanceId(provider)
+    return messages.map(message => messageForProviderInstance(message, instanceId))
+  })
+}
+
 export async function getViewSubagentMessages(
   sessionId: string,
   agentId: string,

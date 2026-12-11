@@ -137,7 +137,7 @@ function Viewer() {
     },
   }), [spaces])
   const {
-    messages: sessionMessages, loading: loadingSessionMessages,
+    messages: sessionMessages, loading: loadingSessionMessages, earlierHistory,
     error: transcriptError, retry: retryTranscript,
     externalWriter: codexExternalWriter, todos: openCodeTodosForView, plan: codexPlanForView,
     load: loadSessionTranscript, clear: clearSessionTranscript,
@@ -602,6 +602,7 @@ function Viewer() {
                     loading={loadingMessages}
                     transcriptError={selectedProject ? undefined : transcriptError}
                     onRetryTranscript={retryTranscript}
+                    earlierHistory={selectedProject ? undefined : earlierHistory}
                     session={selectedSession}
                     targetMessageId={targetMessage?.messageId ?? null}
                     targetMessageRequestId={targetMessage?.requestId ?? 0}

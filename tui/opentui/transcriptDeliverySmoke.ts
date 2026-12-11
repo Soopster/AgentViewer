@@ -31,6 +31,7 @@ mock.module('../../lib/tui/reads', () => ({
   readTuiComposerOptions: async () => ({}),
   readTuiSubagentSummaries: async () => [],
   readTuiSubagentMessages: async () => [],
+  wantTuiEarlierHistory: () => {},
 }))
 
 // Exercise the real worker handler and client together, including actual clone

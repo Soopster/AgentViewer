@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import type { Session, SessionMessage } from '@/lib/types'
 import { MESSAGE_POLL_BACKFILL, type MessageStreamPayload } from './messageStream'
-import { fetchSessionTranscript, pollSessionTranscript } from './transcriptApi'
+import { fetchEarlierTranscript, fetchSessionTranscript, pollSessionTranscript } from './transcriptApi'
+import { compactionSummary, withEarlierHistory } from '@/lib/earlierHistory'
 import { applySessionTranscriptWindow, emptySessionTranscript, type SessionTranscriptWindow } from './sessionTranscriptWindow'
 import { useSessionMessageStream } from './useSessionMessageStream'
 
@@ -149,8 +150,35 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     }
   }, [session, failedLoad, load])
 
+  // Kept apart from the live window, whose offsets count from the last
+  // compaction. Another compaction changes the summary and drops it.
+  const [earlier, setEarlier] = useState<{ key: string; summary: string; messages?: SessionMessage[]; error?: string } | null>(null)
+  const claude = (session?.provider ?? 'claude') === 'claude'
+  const summary = useMemo(
+    () => ownsSelection && claude ? compactionSummary(window.messages)?.uuid : undefined,
+    [ownsSelection, claude, window.messages],
+  )
+  const current = earlier && summary && earlier.key === selectedKey && earlier.summary === summary ? earlier : null
+  const messages = useMemo(() => !ownsSelection ? NO_MESSAGES
+    : current?.messages ? withEarlierHistory(current.messages, window.messages) : window.messages,
+  [ownsSelection, current?.messages, window.messages])
+  const loadEarlier = useCallback(async () => {
+    if (!session || !selectedKey || !summary) return
+    const key = selectedKey
+    setEarlier({ key, summary })
+    try {
+      const loaded = await fetchEarlierTranscript(session, new AbortController().signal)
+      setEarlier(entry => entry?.key === key ? { key, summary, messages: loaded } : entry)
+    } catch (error) {
+      setEarlier(entry => entry?.key === key ? { key, summary, error: error instanceof Error ? error.message : String(error) } : entry)
+    }
+  }, [session, selectedKey, summary])
+
   return {
-    messages: ownsSelection ? window.messages : NO_MESSAGES,
+    earlierHistory: summary && !current?.messages
+      ? { load: loadEarlier, loading: Boolean(current && !current.error), error: current?.error }
+      : undefined,
+    messages,
     loading: Boolean(selectedKey) && (!ownsSelection || loading),
     error: ownsSelection ? failedLoad?.message : undefined,
     retry,

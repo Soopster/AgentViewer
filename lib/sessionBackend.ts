@@ -170,7 +170,7 @@ export async function rewindOrRollbackViewSession(params: ProviderSessionRequest
 export const maxDuration = 3600
 export {
   deleteViewSession, getClaudeSubagentSummaries, getViewSubagentMessages,
-  listViewSessionMessageWindow, listViewSessionMessages, listViewSessions,
+  listViewEarlierMessages, listViewSessionMessageWindow, listViewSessionMessages, listViewSessions,
   patchViewSession, readViewSessionComposerOptions, readViewSessionDiagnostics,
   readViewSessionInfo, readViewSessionModels, readViewSessionSlashCommands, windowForParams,
 } from './sessionReads'

@@ -69,6 +69,8 @@ export type ExecuteCommandPaletteContext = {
   setWorktreeConfirm: React.Dispatch<React.SetStateAction<'merge' | 'discard' | null>>
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   toggleSurfacePanelPlacement: () => void
+  sessionDetailMtimeRef: React.RefObject<Map<string, number>>
+  loader: TranscriptSessionLoader
   setWindowPickerOpen: React.Dispatch<React.SetStateAction<boolean>>
   openSurfaceWindow: (kind: WindowSurfaceKind, options?: { another?: boolean; fromPanelId?: string; fromTab?: WindowSurfaceId; cwd?: string }) => void
   gitRepoCwd: string

@@ -3,6 +3,7 @@ import { withCooperativeInbox } from '@/lib/agentCoordination'
 import { isAgentProvider } from '@/lib/provider'
 import { withProviderRequest } from '@/lib/providerRequest'
 import { jsonWithEtag } from '@/lib/web/etagJson'
+import { SESSION_INITIAL_TAIL_LIMIT } from '@/lib/sessionMessageWindow'
 import { slimForWire, wireMedia } from '@/lib/web/wireMessages'
 import { listViewSessionMessageWindow, streamViewSessionTurn } from '@/lib/sessionBackend'
 
@@ -28,8 +29,12 @@ export async function GET(
   const provider = isAgentProvider(providerParam) ? providerParam : undefined
 
   try {
-    const window = await withProviderRequest(request, provider, undefined, () =>
-      listViewSessionMessageWindow(sessionId, { limit, offset, tail, expectUuid }, provider))
+    const window = await withProviderRequest(request, provider, undefined, async () => {
+      const page = await listViewSessionMessageWindow(sessionId, { limit, offset, tail, expectUuid }, provider)
+      // The web replaces its whole transcript with this, so a page is not enough.
+      if (!page.replace || limit >= SESSION_INITIAL_TAIL_LIMIT || searchParams.get('media') !== 'ref') return page
+      return { ...await listViewSessionMessageWindow(sessionId, { limit: SESSION_INITIAL_TAIL_LIMIT, offset: 0, tail: true }, provider), replace: true }
+    })
     return jsonWithEtag(request, { sessionId, provider, ...window, messages: window.messages.map(message => slimForWire(message, wireMedia(sessionId, searchParams))) })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error'

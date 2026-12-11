@@ -38,6 +38,7 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   // contents, full tool output. The route enforces this itself too.
   '/api/sessions/[sessionId]/messages/[uuid]/raw': { GET: 'write' },
   '/api/sessions/[sessionId]/messages/[uuid]/image': { GET: 'read' },
+  '/api/sessions/[sessionId]/messages/earlier': { GET: 'read' },
   '/api/sessions/[sessionId]/reader': { GET: 'read' },
   '/api/sessions/[sessionId]/models': { GET: 'read' },
   '/api/sessions/[sessionId]/diagnostics': { GET: 'read' },

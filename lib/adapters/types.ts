@@ -133,6 +133,10 @@ export interface SessionAdapter {
    *  alike. */
   readAllMessages?(sessionId: string): Promise<{ messages: SessionMessage[]; externalWriter?: boolean }>
 
+  /** The conversation including what compaction replaced. Omitted → empty
+   *  list: for the other providers readAllMessages is already all of it. */
+  readEarlierMessages?(sessionId: string): Promise<SessionMessage[]>
+
   /** Transcript of one spawned subagent. Omitted → empty list: a provider
    *  without subagents has none, which is a real answer. */
   readSubagentMessages?(sessionId: string, agentId: string): Promise<SessionMessage[]>

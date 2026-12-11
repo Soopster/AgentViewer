@@ -36,6 +36,7 @@ import type { ContextUsage, ProviderSelection, Session, SessionInfo, SessionMess
 import {
   readTuiComposerOptions,
   readTuiSessionDetailSource,
+  wantTuiEarlierHistory,
   readTuiSessionMetadata,
   readTuiSessions,
   readTuiSlashCommands,
@@ -122,7 +123,8 @@ type SubagentsRequest = {
 }
 type RetainRequest = { kind: 'retain'; id: number; session: Session; retain: boolean }
 type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; session: Session; agentId: string; density: TuiDensity }
-type WorkerRequest = { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest
+type EarlierRequest = { kind: 'earlier'; id: number; session: Session }
+type WorkerRequest = EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest
 
 type WorkerResponse = (
   | {
@@ -174,6 +176,7 @@ type WorkerResponse = (
   | { id: number; ok: true; metadata: { currentModel: string | null; contextUsage: ContextUsage | null } }
   | { id: number; ok: true; subagentCards: TuiTranscriptCard[] }
   | { id: number; ok: true; subagents: Awaited<ReturnType<typeof readTuiSubagentSummaries>> }
+  | { id: number; ok: true; earlierCount: number }
   | { id: number; ok: true; affordances: {
       commands: Awaited<ReturnType<typeof readTuiSlashCommands>>
       options: Awaited<ReturnType<typeof readTuiComposerOptions>>
@@ -602,6 +605,12 @@ self.onmessage = async (event) => {
       const threaded = buildThreadedMessages(raw)
       const subagentCards = threaded.map(message => formatTranscriptCard(message, data.density))
       self.postMessage({ id: data.id, ok: true, subagentCards })
+      return
+    }
+    if (data.kind === 'earlier') {
+      wantTuiEarlierHistory(data.session)
+      const { earlierCount } = await readTuiSessionDetailSource(data.session)
+      self.postMessage({ id: data.id, ok: true, earlierCount: earlierCount ?? 0 })
       return
     }
     if (data.kind === 'subagents') {

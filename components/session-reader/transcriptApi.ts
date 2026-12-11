@@ -27,6 +27,16 @@ export async function fetchSessionTranscript(session: Session, targetMessageId: 
   }
 }
 
+export async function fetchEarlierTranscript(session: Session, signal: AbortSignal) {
+  const response = await fetch(withProviderQuery(
+    `/api/sessions/${encodeURIComponent(session.sessionId)}/messages/earlier`,
+    session.provider, session.providerInstanceId,
+  ) + (session.provider || session.providerInstanceId ? '&' : '?') + 'media=ref', { signal })
+  const data = await readJsonResponse(response)
+  if (data.error) throw new Error(data.error)
+  return (data.messages ?? []) as SessionMessage[]
+}
+
 export async function pollSessionTranscript(session: Session, offset: number, expectUuid: string | undefined, signal: AbortSignal) {
   const response = await fetch(withProviderQuery(
     `/api/sessions/${encodeURIComponent(session.sessionId)}/messages?offset=${offset}&limit=${MESSAGE_STREAM_LIMIT}`

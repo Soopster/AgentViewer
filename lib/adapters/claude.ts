@@ -15,6 +15,7 @@
 //    supportedCommands() returns the init-captured list and never reflects
 //    mid-session changes, so the push must win.
 
+import { readClaudeEarlierHistory } from '../claudeEarlierHistory'
 import { currentProviderInstanceId } from '../providerInstances'
 import { createStaleWhileRevalidate } from '../staleWhileRevalidate'
 import { limitPercent } from '../sessionStripStats'
@@ -329,6 +330,10 @@ export const claudeAdapter: SessionAdapter = {
 
   async readAllMessages(sessionId) {
     return { messages: await withProviderProcessEnvironment(() => readClaudeSessionMessages(sessionId)) }
+  },
+
+  async readEarlierMessages(sessionId) {
+    return withProviderProcessEnvironment(() => readClaudeEarlierHistory(sessionId))
   },
 
   async readSubagentMessages(sessionId, agentId) {

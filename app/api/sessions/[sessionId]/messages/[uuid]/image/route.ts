@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAgentProvider } from '@/lib/provider'
 import { withProviderRequest } from '@/lib/providerRequest'
-import { listViewSessionMessages } from '@/lib/sessionBackend'
+import { listViewEarlierMessages, listViewSessionMessages } from '@/lib/sessionBackend'
 import { imageKey, messageImages } from '@/lib/web/wireMessages'
 
 /** One image of one message, which the transcript names instead of carrying. */
@@ -16,8 +16,11 @@ export async function GET(
   const key = searchParams.get('v')
 
   try {
-    const messages = await withProviderRequest(request, provider, undefined, () =>
-      listViewSessionMessages(sessionId, { limit: 100_000, offset: 0 }, provider))
+    const messages = await withProviderRequest(request, provider, undefined, async () => {
+      const current = await listViewSessionMessages(sessionId, { limit: 100_000, offset: 0 }, provider)
+      // An image from before a compaction is only in the full history.
+      return current.some(message => message.uuid === uuid) ? current : listViewEarlierMessages(sessionId, provider)
+    })
     for (const message of messages) {
       if (message.uuid !== uuid) continue
       const image = messageImages((message.message as { content?: unknown } | undefined)?.content)
