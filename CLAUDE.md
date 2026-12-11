@@ -3557,6 +3557,8 @@ Each panel is a module in `lib/panels/` and a CLI verb in `bin/agent-viewer-tool
   (`ssh host agent-viewer sync dump`). Session labels and parents are `lib/sessionAnnotations.mjs`.
 - `raw export|upload` (`rawSession.ts`) takes a Claude session's entries from the SDK's `importSessionToStore`, never
   from its files; other providers have no raw form.
+- `lib/i18n/` translates report and panel titles and labels (never rows or names); `agentsview.json` is vendored by
+  `scripts/vendorAgentsViewMessages.mjs` (MIT), the rest is `extra.json`. Plugin `language`.
 - `session-filter` is AgentsView's list filters as search words (`min:3 status:unclean -single`), also `agent-viewer find`.
 - `project-map` holds folder → project name rules (`projects.json`). Records are relabelled when reports read them
   (`applyProjectRules`), never when scanned; git outcomes still read the real folders.

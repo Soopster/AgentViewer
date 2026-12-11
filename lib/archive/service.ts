@@ -7,6 +7,8 @@ import { readTrash } from '../panels/trashStore'
 import { reportMarkdown } from './format'
 import { generateInsight, readInsights } from './insights'
 import { readOutcomes } from './outcomes'
+import { translateReport } from '../i18n/languages'
+import { readLanguage } from '../i18n/setting'
 import { buildReport, reportWindow, type ReportExtras } from './reports'
 import { scanArchive, scanStatus } from './scanner'
 import { readArchive } from './store'
@@ -43,7 +45,7 @@ export async function readArchiveReport(request: ArchiveRequest, options: { refr
   const extras = await reportExtras(records, request)
   const rules = await readProjectRules()
   const asked = rules.length && request.cwd ? { ...request, cwd: mappedFolder(request.cwd, rules) } : request
-  return buildReport(applyProjectRules(records, rules), asked, { ...scanStatus(), running, finishedAt }, Date.now(), extras)
+  return translateReport(buildReport(applyProjectRules(records, rules), asked, { ...scanStatus(), running, finishedAt }, Date.now(), extras), await readLanguage())
 }
 
 /** Asks a model about the quality report of this scope and keeps the answer. Spends usage. */

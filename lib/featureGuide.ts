@@ -54,6 +54,14 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     web: ['Imported usage appears in Analytics. Open “Machine sync” to pull over SSH or choose an s3:// folder.'],
   },
   {
+    id: 'language', added: '2026-12-11', title: 'Reports in eight languages',
+    area: 'Review', plugin: 'language', command: 'language',
+    summary: 'Show reports and list panels in English, Spanish, French, Japanese, Korean, Chinese or Azerbaijani.',
+    tui: ['Open “Report language” from the command palette, select a language and press u.'],
+    web: ['Open “Report language” from the command palette and press use. `AGENT_VIEWER_LANG` overrides the choice.'],
+    notes: ['Only reports and list panels are translated; the rest of the app is English.'],
+  },
+  {
     id: 'session-filter', added: '2026-12-11', title: 'Filter every session',
     area: 'Review', plugin: 'session-filter', command: 'session-filter',
     summary: 'Find sessions by agent, project, prompt count, status, label or linked pull request.',

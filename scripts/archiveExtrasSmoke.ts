@@ -96,4 +96,17 @@ const extra = { now, labels: () => ['ticket=ABC'], pr: () => 'https://github.com
 assert.equal(sessionStatus(row, now), 'unclean')
 assert.ok(matchesFilter(row, 'agent:claude project:shop min:3 status:unclean label:ticket=ABC pr:o/r#12 -single -automated login', extra))
 for (const miss of ['min:4', 'status:stale', 'pr:o/r#1', 'agent:codex', 'absent']) assert.equal(matchesFilter(row, miss, extra), false, miss)
+// Titles and labels are translated; names and cells are not.
+const { translateReport, translate, LANGUAGES: languages } = await import('../lib/i18n/languages')
+const { readLanguage, setLanguage } = await import('../lib/i18n/setting')
+for (const [id] of languages) if (id !== 'en') assert.notEqual(translate('Every day', id), 'Every day', id)
+const spoken = translateReport({ title: 'Activity', views: [], controls: [{ id: 'project', label: 'Project', value: '', options: [{ id: '', label: 'All' }, { id: '/r/Files', label: 'Files' }] }],
+  blocks: [{ kind: 'table', title: 'Every day', columns: [{ label: 'Model' }], rows: [{ cells: ['Model'] }] }] } as never, 'fr')
+assert.equal(spoken.controls[0].options[1].label, 'Files')
+assert.notEqual(spoken.controls[0].options[0].label, 'All')
+assert.deepEqual((spoken.blocks[0] as { rows: { cells: string[] }[] }).rows[0].cells, ['Model'])
+assert.notEqual((spoken.blocks[0] as { title: string }).title, 'Every day')
+await setLanguage('ja'); assert.equal(await readLanguage(), 'ja')
+await assert.rejects(setLanguage('xx'))
+await setLanguage('en')
 console.log('archiveExtrasSmoke ok')

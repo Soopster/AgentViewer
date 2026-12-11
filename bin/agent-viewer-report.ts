@@ -2,6 +2,8 @@
 // reads the same archive the apps write, scanning first when it is stale.
 import { sessionRow } from '../lib/archive/rows'
 import { reportCsv, reportMarkdown } from '../lib/archive/format'
+import { translateReport } from '../lib/i18n/languages'
+import { readLanguage } from '../lib/i18n/setting'
 import { buildReport, rangeStart, REPORT_VIEWS } from '../lib/archive/reports'
 import { generateArchiveInsight, reportExtras } from '../lib/archive/service'
 import { scanArchive, scanStatus } from '../lib/archive/scanner'
@@ -219,7 +221,8 @@ async function main() {
   const rules = await readProjectRules()
   const records = applyProjectRules([...stored, ...await importedUsageRecords()], rules)
   if (request.cwd) request.cwd = mappedFolder(request.cwd, rules)
-  const document = buildReport(records, request, { ...scanStatus(), finishedAt: state.finishedAt }, Date.now(), extras)
+  const spoken = await readLanguage()
+  const document = translateReport(buildReport(records, request, { ...scanStatus(), finishedAt: state.finishedAt }, Date.now(), extras), spoken)
 
   if (statusline) {
     const since = rangeStart(range as ArchiveRange, Date.now())
@@ -231,7 +234,7 @@ async function main() {
     return
   }
   if (args.includes('--csv')) {
-    const all = report === 'dashboard' && !view ? REPORT_VIEWS.dashboard.map((entry) => buildReport(records, { ...request, view: entry.id }, scanStatus())) : document
+    const all = report === 'dashboard' && !view ? REPORT_VIEWS.dashboard.map((entry) => translateReport(buildReport(records, { ...request, view: entry.id }, scanStatus()), spoken)) : document
     process.stdout.write(reportCsv(all))
     return
   }
