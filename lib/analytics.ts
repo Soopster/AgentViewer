@@ -1,23 +1,51 @@
 import type { ThreadedBlock, ThreadedMessage } from './threading'
 import type { AgentProvider, SessionInfo, SessionMessage } from './types'
 
-export type Price = { in: number; out: number; cacheRead?: number; cacheWrite?: number }
+export type Price = { in: number; out: number; cacheRead?: number; cacheWrite?: number; longPrompt?: { over: number; factor: number; outFactor?: number } }
 
+// Anthropic list prices per million tokens. A 1-hour cache write is twice the
+// input price and a 5-minute one 1.25x (`cacheWrite`). Most specific first.
 const MODEL_PRICING: { match: RegExp; price: Price }[] = [
+  { match: /(fable|mythos)-5[-.]2/i,           price: { in: 8,     out: 40,   cacheRead: 0.2,  cacheWrite: 10 } },
+  { match: /fable|mythos/i,                    price: { in: 10,    out: 50,   cacheRead: 1,    cacheWrite: 12.5 } },
+  { match: /opus-5[-.]5/i,                     price: { in: 4,     out: 20,   cacheRead: 0.2,  cacheWrite: 5 } },
   // Opus 4.5 and later list at a third of Opus 4 / 4.1; the broader pattern below keeps the older price.
-  { match: /opus-4[-.]?[5-9]|opus-[5-9]/i,     price: { in: 5,     out: 25,   cacheRead: 0.5,  cacheWrite: 6.25 } },
+  { match: /opus-4[-.]?[5-9](?!\d)|opus-[5-9]/i, price: { in: 5,   out: 25,   cacheRead: 0.5,  cacheWrite: 6.25 } },
   { match: /opus-4|claude-opus-4/i,            price: { in: 15,    out: 75,   cacheRead: 1.5,  cacheWrite: 18.75 } },
   { match: /claude-3-opus|opus-3/i,            price: { in: 15,    out: 75 } },
-  // Sonnet 5 and later: Sonnet 4's list price assumed. Without an entry they fell to the bare /sonnet/
-  // rule, which has no cache rates, so every cache read was priced as full input (10x).
-  { match: /sonnet-[5-9]/i,                    price: { in: 3,     out: 15,   cacheRead: 0.3,  cacheWrite: 3.75 } },
+  { match: /sonnet-5[-.]5/i,                   price: { in: 2,     out: 10,   cacheRead: 0.1,  cacheWrite: 2.5 } },
+  { match: /sonnet-[5-9]/i,                    price: { in: 2,     out: 10,   cacheRead: 0.2,  cacheWrite: 2.5 } },
   { match: /sonnet-4|claude-sonnet-4/i,        price: { in: 3,     out: 15,   cacheRead: 0.3,  cacheWrite: 3.75 } },
   { match: /sonnet-3\.?5|claude-3-5-sonnet/i,  price: { in: 3,     out: 15,   cacheRead: 0.3,  cacheWrite: 3.75 } },
   { match: /sonnet/i,                          price: { in: 3,     out: 15 } },
-  { match: /haiku-4[-.]?[5-9]|haiku-[5-9]/i,   price: { in: 1,     out: 5,    cacheRead: 0.1,  cacheWrite: 1.25 } },
+  // Haiku 5.5 prompts over 100K tokens are billed at five times the rate.
+  { match: /haiku-5[-.]5/i,                    price: { in: 0.1,   out: 0.5,  cacheRead: 0.01, cacheWrite: 0.125, longPrompt: { over: 100_000, factor: 5 } } },
+  { match: /haiku-4[-.]?[5-9](?!\d)|haiku-[5-9]/i, price: { in: 1, out: 5,   cacheRead: 0.1,  cacheWrite: 1.25 } },
   { match: /haiku-4|claude-haiku-4/i,          price: { in: 0.8,   out: 4,    cacheRead: 0.08, cacheWrite: 1 } },
   { match: /haiku/i,                           price: { in: 0.25,  out: 1.25 } },
-  { match: /gpt-5|o5/i,                        price: { in: 5,     out: 40 } },
+  // OpenAI's list prices (developers.openai.com/api/docs/pricing). Most specific first.
+  { match: /gpt-6\.2-astra/i, price: { in: 8, out: 40, cacheRead: 0.4, cacheWrite: 10, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-6-astra/i, price: { in: 10, out: 50, cacheRead: 1, cacheWrite: 12.5, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-6\.[12]-sol/i, price: { in: 2, out: 10, cacheRead: 0.1, cacheWrite: 2.5, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-6\.1-terra/i, price: { in: 1, out: 5, cacheRead: 0.05, cacheWrite: 1.25, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-6-luna/i, price: { in: 0.1, out: 0.5, cacheRead: 0.01, cacheWrite: 0.125, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-6-sol/i, price: { in: 2, out: 10, cacheRead: 0.2, cacheWrite: 2.5, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-5\.6-terra/i, price: { in: 2, out: 12, cacheRead: 0.2, cacheWrite: 2.5, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-5\.6-luna/i, price: { in: 0.2, out: 1.2, cacheRead: 0.02, cacheWrite: 0.25, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-5\.6/i, price: { in: 5, out: 30, cacheRead: 0.5, cacheWrite: 6.25, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-5\.5-pro/i, price: { in: 30, out: 180, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-5\.5/i, price: { in: 5, out: 30, cacheRead: 0.5, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-5\.4-pro/i, price: { in: 30, out: 180, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-5\.4-mini/i, price: { in: 0.75, out: 4.5, cacheRead: 0.075 } },
+  { match: /gpt-5\.4-nano/i, price: { in: 0.2, out: 1.25, cacheRead: 0.02 } },
+  { match: /gpt-5\.4/i, price: { in: 2.5, out: 15, cacheRead: 0.25, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
+  { match: /gpt-5\.2-pro/i, price: { in: 21, out: 168 } },
+  { match: /gpt-5\.[23]/i, price: { in: 1.75, out: 14, cacheRead: 0.175 } },
+  { match: /gpt-5-nano/i, price: { in: 0.05, out: 0.4, cacheRead: 0.005 } },
+  { match: /gpt-5-mini|gpt-5\.1-codex-mini/i, price: { in: 0.25, out: 2, cacheRead: 0.025 } },
+  { match: /^(?:[\w-]+\/)?gpt-5(?:\.1)?(?:-codex(?:-max)?|-chat-latest)?(?:-\d{4}.*)?$/i, price: { in: 1.25, out: 10, cacheRead: 0.125 } },
+  // Models offered at no charge say so in their name.
+  { match: /-free$/i, price: { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 } },
   { match: /gpt-4o-mini|4o-mini/i,             price: { in: 0.15,  out: 0.6 } },
   { match: /gpt-4o|4o/i,                       price: { in: 2.5,   out: 10 } },
   { match: /o1-mini|o3-mini/i,                 price: { in: 1.1,   out: 4.4 } },
@@ -26,6 +54,21 @@ const MODEL_PRICING: { match: RegExp; price: Price }[] = [
   { match: /gemini-2.*pro/i,                   price: { in: 1.25,  out: 5 } },
   { match: /gemini/i,                          price: { in: 0.3,   out: 2.5 } },
 ]
+
+export type TokenCounts = { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h?: number }
+
+/** What one model call cost, split by kind. `cacheWrite1h` is the part of `cacheWrite` kept for an hour. */
+export function usageCost(price: Price, tokens: TokenCounts): { input: number; output: number; cacheRead: number; cacheWrite: number; total: number } {
+  const prompt = tokens.input + tokens.cacheRead + tokens.cacheWrite
+  const long = price.longPrompt && prompt > price.longPrompt.over ? price.longPrompt : null
+  const factor = (long?.factor ?? 1) / 1_000_000
+  const oneHour = Math.min(tokens.cacheWrite1h ?? 0, tokens.cacheWrite)
+  const input = tokens.input * price.in * factor
+  const output = tokens.output * price.out * (long?.outFactor ?? long?.factor ?? 1) / 1_000_000
+  const cacheRead = tokens.cacheRead * (price.cacheRead ?? price.in) * factor
+  const cacheWrite = ((tokens.cacheWrite - oneHour) * (price.cacheWrite ?? price.in) + oneHour * (price.cacheWrite === undefined ? price.in : price.in * 2)) * factor
+  return { input, output, cacheRead, cacheWrite, total: input + output + cacheRead + cacheWrite }
+}
 
 /** The listed price for a model, or null when it matches none (priceForModel then guesses Sonnet's). */
 export function knownPriceForModel(model: string | undefined | null): Price | null {
@@ -53,15 +96,16 @@ export function estimateSessionCostUsd(
   let any = false
   const seen = new Set<string>()
   for (const entry of messages) {
-    const api = entry.message as { id?: unknown; model?: unknown; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null } } | undefined
+    const api = entry.message as { id?: unknown; model?: unknown; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null; cache_creation_1h_input_tokens?: number } } | undefined
     const usage = api?.usage
     if (!usage || entry.type !== 'assistant') continue
     if (typeof api?.id === 'string') { if (seen.has(api.id)) continue; seen.add(api.id) }
     const price = priceForModel(typeof api?.model === 'string' ? api.model : fallbackModel)
-    const cacheRead = usage.cache_read_input_tokens ?? 0
-    const cacheWrite = usage.cache_creation_input_tokens ?? 0
-    total += ((usage.input_tokens ?? 0) * price.in + (usage.output_tokens ?? 0) * price.out
-      + cacheRead * (price.cacheRead ?? price.in) + cacheWrite * (price.cacheWrite ?? price.in)) / 1_000_000
+    total += usageCost(price, {
+      input: usage.input_tokens ?? 0, output: usage.output_tokens ?? 0,
+      cacheRead: usage.cache_read_input_tokens ?? 0, cacheWrite: usage.cache_creation_input_tokens ?? 0,
+      cacheWrite1h: usage.cache_creation_1h_input_tokens ?? 0,
+    }).total
     any = true
   }
   return any ? total : null
@@ -108,6 +152,8 @@ export type FileOps = {
 
 export type Analytics = {
   provider: AgentProvider | undefined
+  /** The transcript starts after a compaction, so these totals leave out what came before it. */
+  compacted: boolean
   model: string
   messages: number
   userMessages: number
@@ -319,7 +365,7 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
     readsByFile: new Map(), editsByFile: new Map(), bashByVerb: new Map(),
   }
   const empty: Analytics = {
-    provider: undefined, model: 'unknown',
+    provider: undefined, compacted: false, model: 'unknown',
     messages: 0, userMessages: 0, assistantMessages: 0, systemMessages: 0,
     toolUses: 0, toolErrors: 0,
     inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0,
@@ -380,6 +426,9 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
   const gaps: number[] = []
   const currentModel = info?.currentModel ?? 'unknown'
 
+  const costByCategory = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+  const rawByUuid = new Map(raw.map((entry) => [entry.uuid, entry.message as { id?: string; model?: string } | undefined]))
+  const countedApiIds = new Set<string>()
   for (let i = 0; i < threaded.length; i += 1) {
     const msg = threaded[i]!
     const stats = collectBlocks(msg.blocks, tools, ops)
@@ -430,7 +479,11 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
       currentChain = 0
     }
 
-    const u = msg.usage
+    const api = rawByUuid.get(msg.uuid)
+    // One API message is several rows, each repeating its usage.
+    const repeated = typeof api?.id === 'string' && countedApiIds.has(api.id)
+    if (typeof api?.id === 'string') countedApiIds.add(api.id)
+    const u = repeated ? undefined : msg.usage
     const mIn = u?.input_tokens ?? 0
     const mOut = u?.output_tokens ?? 0
     const mCr = u?.cache_read_input_tokens ?? 0
@@ -439,7 +492,7 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
     cacheReadTokens += mCr ?? 0; cacheWriteTokens += mCw ?? 0
 
     if (u && (mIn || mOut || mCr || mCw)) {
-      const key = currentModel
+      const key = api?.model ?? currentModel
       const bucket = models.get(key) ?? {
         model: key, inputTokens: 0, outputTokens: 0,
         cacheReadTokens: 0, cacheWriteTokens: 0, messages: 0, cost: 0,
@@ -449,6 +502,12 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
       bucket.cacheReadTokens += mCr ?? 0
       bucket.cacheWriteTokens += mCw ?? 0
       bucket.messages += 1
+      const spent = usageCost(priceForModel(key), { input: mIn, output: mOut, cacheRead: mCr ?? 0, cacheWrite: mCw ?? 0, cacheWrite1h: u.cache_creation_1h_input_tokens ?? 0 })
+      costByCategory.input += spent.input
+      costByCategory.output += spent.output
+      costByCategory.cacheRead += spent.cacheRead
+      costByCategory.cacheWrite += spent.cacheWrite
+      bucket.cost += spent.total
       models.set(key, bucket)
     }
 
@@ -467,22 +526,7 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
   }
   if (currentChain > 0) assistantChains.push(currentChain)
 
-  let cost = 0
-  const costByCategory = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
-  for (const bucket of models.values()) {
-    const p = priceForModel(bucket.model)
-    const cIn = (bucket.inputTokens  * p.in) / 1_000_000
-    const cOut = (bucket.outputTokens * p.out) / 1_000_000
-    const cCr = (bucket.cacheReadTokens  * (p.cacheRead  ?? p.in  * 0.1)) / 1_000_000
-    const cCw = (bucket.cacheWriteTokens * (p.cacheWrite ?? p.in  * 1.25)) / 1_000_000
-    const c = cIn + cOut + cCr + cCw
-    costByCategory.input += cIn
-    costByCategory.output += cOut
-    costByCategory.cacheRead += cCr
-    costByCategory.cacheWrite += cCw
-    bucket.cost = c
-    cost += c
-  }
+  const cost = [...models.values()].reduce((sum, bucket) => sum + bucket.cost, 0)
 
   if (startTs === null || endTs === null) {
     for (const m of raw) {
@@ -570,7 +614,15 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
     ? assistantChains.reduce((a, b) => a + b, 0) / assistantChains.length
     : 0
 
+  const compacted = raw.some((entry) => {
+    const message = entry.message as { subtype?: string; content?: unknown } | undefined
+    if (message?.subtype === 'compact_boundary') return true
+    const content = typeof message?.content === 'string' ? message.content : Array.isArray(message?.content) ? (message.content[0] as { text?: unknown })?.text : ''
+    return entry.type === 'user' && typeof content === 'string' && content.startsWith('This session is being continued from a previous conversation')
+  })
+
   return {
+    compacted,
     provider: info?.provider,
     model: info?.currentModel ?? 'unknown',
     messages: threaded.length,

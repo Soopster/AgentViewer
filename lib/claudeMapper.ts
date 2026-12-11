@@ -42,6 +42,7 @@ function messageUsage(value: unknown): ApiMessage['usage'] | undefined {
     output_tokens: record.output_tokens,
     cache_read_input_tokens: typeof record.cache_read_input_tokens === 'number' ? record.cache_read_input_tokens : null,
     cache_creation_input_tokens: typeof record.cache_creation_input_tokens === 'number' ? record.cache_creation_input_tokens : null,
+    ...(typeof asObject(record.cache_creation).ephemeral_1h_input_tokens === 'number' ? { cache_creation_1h_input_tokens: asObject(record.cache_creation).ephemeral_1h_input_tokens as number } : {}),
   }
 }
 

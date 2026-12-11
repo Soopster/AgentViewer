@@ -39,6 +39,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     notes: ['Imported conversations are counted in the Analytics reports.', 'For a team view, push with agent-viewer replica postgres <url> --records --transcripts (omit the last flag to share reports only) and start agent-viewer web with AGENT_VIEWER_ARCHIVE_DATABASE set to that URL.'],
   },
   {
+    id: 'chat-sync', added: '2026-12-11', title: 'Sync Claude.ai and ChatGPT from Chrome',
+    area: 'Review', plugin: 'chat-import', command: 'chat-import',
+    summary: 'A Chrome extension copies your web conversations into Imported chats, fetching only what changed. It talks to Agent Viewer through Chrome native messaging; nothing is sent anywhere else.',
+    tui: ['Run `agent-viewer chrome setup`, load the folder it prints in chrome://extensions, then press Sync in the extension. The chats appear in Imported chats.'],
+    web: ['The same setup; open “Imported chats” from the command palette to search them.'],
+  },
+  {
     id: 'semantic-search', added: '2026-12-11', title: 'Search all sessions',
     area: 'Review', plugin: 'semantic-search', command: 'semantic-search',
     summary: 'One search over agent sessions and imported chats: full text, hybrid or semantic. Add project:name or since:7d to narrow, and sort by relevance or recency.',
@@ -129,7 +136,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'Analytics now covers every session of every agent as well as the open one (Dashboard, Usage, Activity, Quality, Edits, Secrets), with Session export beside it: cost with pairwise comparison, an activity calendar and timeline, session shape, velocity, tools, skills, agents and git outcomes, concurrency, health grades, a daily friction log, model-written insights, per-session tool-failure sequences and leaked credentials.',
     tui: ['⌃K u opens Analytics across all sessions; ⌃A opens it on the current session. s and S step through the sections.', 'Scroll with ↑/↓, Page Up/Down, Home/End, the mouse wheel or the scrollbar. Tab and Shift+Tab move between filters and report rows, j/k select rows, and Enter opens the selection. Click a filter or chart control to choose a value. Press ? for shortcuts.', 'Quality → Insights: G twice asks a model about your history (spends usage).', 'From a shell: agent-viewer report usage|dashboard|activity|quality|edits|secrets|session|insight|statusline|export (--help lists options; --json for scripts).'],
     web: ['Open "Analytics: all sessions" from the command palette, or Session stats, and pick a section along the top. Charts, the treemap and the tables are clickable where they name a session.', 'Pick a custom window with the From and To dates, or click a day in the activity calendar.'],
-    notes: ['The first open reads every session once; later reads only what changed.', 'Costs are estimates at list price. Codex records usage only for turns sent from Agent Viewer; the Agent coverage page shows what is counted.', 'Secrets are stored redacted, never in full. Publishing a gist takes two presses.', 'Agents can read the same reports through the usage_report, dashboard_report, activity_report, quality_report, session_health, recent_edits and secret_findings tools.'],
+    notes: ['The first open reads every session once; later reads only what changed.', 'Costs are estimates at list price. Codex records usage only for turns sent from Agent Viewer; the Agent coverage page shows what is counted.', 'Secrets are stored redacted, never in full. Publishing a gist takes two presses.', 'Agents can read the same data through the analytics tools (reports, sessions, session_analytics, data, refresh).', 'Export everything with `agent-viewer report data --out all.json` or `report all --csv`; refresh with `report refresh`, the Refresh button, or R in the terminal.'],
   },
   {
     id: 'view-studio-glyphs-and-tabs', title: 'View Studio: choose the glyphs, borders and behaviour of a view', added: '2026-12-09', area: 'Customize', plugin: 'view-studio', command: 'view-studio-edit',

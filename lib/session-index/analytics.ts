@@ -1,4 +1,4 @@
-import { priceForModel } from '../analytics'
+import { priceForModel, usageCost } from '../analytics'
 import { isAgentProvider } from '../provider'
 import { normalizeProjectPath, pathBasename } from '../projectPaths'
 import type { AgentProvider } from '../types'
@@ -103,8 +103,7 @@ export function emptyCrossSessionAnalytics(): CrossSessionAnalytics {
 }
 
 function costFor(model: string | null, i: number, o: number, cr: number, cw: number): number {
-  const p = priceForModel(model)
-  return (i * p.in + o * p.out + cr * (p.cacheRead ?? p.in) + cw * (p.cacheWrite ?? p.in)) / 1_000_000
+  return usageCost(priceForModel(model), { input: i, output: o, cacheRead: cr, cacheWrite: cw }).total
 }
 
 export async function queryCrossSessionAnalytics(

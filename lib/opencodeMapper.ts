@@ -244,7 +244,8 @@ function messageUsage(info: Message): ApiMessage['usage'] | undefined {
   if (info.role !== 'assistant') return undefined
   return {
     input_tokens: info.tokens.input,
-    output_tokens: info.tokens.output,
+    // OpenCode counts reasoning apart from output; both are billed as output.
+    output_tokens: info.tokens.output + (info.tokens.reasoning ?? 0),
     cache_read_input_tokens: info.tokens.cache.read,
     cache_creation_input_tokens: info.tokens.cache.write,
   }
@@ -337,6 +338,7 @@ export function mapOpenCodeMessagesToSessionMessages(messages: OpenCodeMessageBu
         role: 'assistant',
         content: assistant.content || (entry.info.error?.data?.message ? `Error: ${entry.info.error.data.message}` : ''),
         usage: messageUsage(entry.info),
+        ...((entry.info as { modelID?: string }).modelID ? { model: (entry.info as { modelID?: string }).modelID } : {}),
       },
       timestamp,
     })

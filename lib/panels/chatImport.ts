@@ -62,19 +62,26 @@ async function readExport(file: string): Promise<string> {
   })
 }
 
+/** When the kept copy of a site's conversation was last updated, or null when there is none. */
+export async function hasImport(source: string, ownId: string): Promise<number | null> {
+  return (await readJson<ImportedChat | null>(path.join(directory(), `${chatId(source, ownId)}.json`), null))?.updatedAt ?? null
+}
+
+export async function saveChat(chat: ImportedChat): Promise<'added' | 'updated' | 'unchanged'> {
+  const target = path.join(directory(), `${chat.id}.json`)
+  const before = await readJson<ImportedChat | null>(target, null)
+  if (before && JSON.stringify(before) === JSON.stringify(chat)) return 'unchanged'
+  await writeJson(target, chat)
+  return before ? 'updated' : 'added'
+}
+
 export async function importChats(input: string): Promise<{ added: number; updated: number; unchanged: number }> {
   const file = path.resolve(input.trim().replace(/^~(?=\/|$)/, homedir()))
   const counts = { added: 0, updated: 0, unchanged: 0 }
   const isExport = /(\.zip|conversations\.json)$/i.test(file)
   const chats = isExport ? parseExport(JSON.parse(await readExport(file))) : await readHistory(file)
   if (!chats.length) throw new Error('No conversations found there.')
-  for (const chat of chats) {
-    const target = path.join(directory(), `${chat.id}.json`)
-    const before = await readJson<ImportedChat | null>(target, null)
-    if (before && JSON.stringify(before) === JSON.stringify(chat)) { counts.unchanged += 1; continue }
-    await writeJson(target, chat)
-    counts[before ? 'updated' : 'added'] += 1
-  }
+  for (const chat of chats) counts[await saveChat(chat)] += 1
   return counts
 }
 
@@ -136,7 +143,7 @@ export const chatImport: PanelModule = {
     }
     return {
       title: 'Imported chats',
-      note: chats.length ? `${rows.length} of ${chats.length} conversations` : 'Import a Claude.ai or ChatGPT export, or another agent’s history folder (for example ~/.gemini).',
+      note: chats.length ? `${rows.length} of ${chats.length} conversations` : 'Import a Claude.ai or ChatGPT export or another agent’s history folder, or sync from the browser: agent-viewer chrome setup.',
       rows,
       actions: [
         { id: 'import', key: 'i', label: 'Import', input: 'Export file or history folder' },

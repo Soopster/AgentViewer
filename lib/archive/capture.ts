@@ -2,7 +2,7 @@
 // exit code are left as they are; only `codex exec --json` output is also read.
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { knownPriceForModel } from '../analytics'
+import { knownPriceForModel, usageCost } from '../analytics'
 
 export type CaptureUsage = { input: number; output: number; cacheRead: number; cacheWrite: number }
 export type CaptureResult = { provider: 'claude' | 'codex'; sessionId: string | null; exitCode: number; durationMs: number; usage: CaptureUsage | null; models: string[]; costUsd: number | null; error?: string }
@@ -34,9 +34,9 @@ export function readCodexEvents(lines: string[]): { sessionId: string | null; us
   return { sessionId, usage }
 }
 
-function price(model: string | null, usage: CaptureUsage): number | null {
+function price(model: string | null, usage: CaptureUsage, cacheWrite1h = 0): number | null {
   const rates = model ? knownPriceForModel(model) : null
-  return rates ? (usage.input * rates.in + usage.output * rates.out + usage.cacheRead * (rates.cacheRead ?? rates.in) + usage.cacheWrite * (rates.cacheWrite ?? rates.in)) / 1_000_000 : null
+  return rates ? usageCost(rates, { ...usage, cacheWrite1h }).total : null
 }
 
 async function claudeUsage(sessionId: string) {
@@ -54,7 +54,7 @@ async function claudeUsage(sessionId: string) {
     const own = { input: message.usage.input_tokens ?? 0, output: message.usage.output_tokens ?? 0, cacheRead: message.usage.cache_read_input_tokens ?? 0, cacheWrite: message.usage.cache_creation_input_tokens ?? 0 }
     for (const key of Object.keys(usage) as (keyof CaptureUsage)[]) usage[key] += own[key]
     if (message.model) models.add(message.model)
-    const amount = price(message.model ?? null, own)
+    const amount = price(message.model ?? null, own, message.usage.cache_creation_1h_input_tokens)
     if (amount === null) priced = false
     else cost += amount
   }

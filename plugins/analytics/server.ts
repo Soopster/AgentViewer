@@ -1,7 +1,7 @@
 // The agent tools for the reports: the same blocks the views draw, as Markdown.
 import { PLUGIN_API_VERSION } from '../../lib/plugins/types'
 import type { PluginBehaviorModule } from '../../lib/plugins/behavior'
-import { archiveToolReport } from '../../lib/archive/tool'
+import { archiveToolData, archiveToolRefresh, archiveToolReport, archiveToolSessionAnalytics, archiveToolSessions } from '../../lib/archive/tool'
 
 export const behavior: PluginBehaviorModule = {
   apiVersion: PLUGIN_API_VERSION,
@@ -14,5 +14,9 @@ export const behavior: PluginBehaviorModule = {
     session_health: (args) => archiveToolReport('session', args),
     recent_edits: (args) => archiveToolReport('edits', args),
     secret_findings: (args) => archiveToolReport('secrets', args),
+    sessions: archiveToolSessions,
+    session_analytics: archiveToolSessionAnalytics,
+    data: archiveToolData,
+    refresh: archiveToolRefresh,
   },
 }

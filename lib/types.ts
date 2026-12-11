@@ -92,6 +92,8 @@ export type ApiMessage = {
     output_tokens: number
     cache_read_input_tokens?: number | null
     cache_creation_input_tokens?: number | null
+    /** The part of the cache writes kept for an hour, which costs more. */
+    cache_creation_1h_input_tokens?: number
   }
   /**
    * The API message's own id and model (Claude). One API message is written as

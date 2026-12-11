@@ -17,7 +17,7 @@ export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 /** The project a directory belongs to: a worktree under a repository counts as that repository. */
 export function projectRoot(cwd: string | null): string {
   if (!cwd) return ''
-  return cwd.replace(/[\\/](?:\.claude[\\/]|\.agent-viewer[\\/])?\.?worktrees[\\/].*$/, '').replace(/[\\/]+$/, '')
+  return cwd.replace(/^\/private(?=\/(?:var|tmp)\/)/, '').replace(/[\\/](?:\.claude[\\/]|\.agent-viewer[\\/])?\.?worktrees[\\/].*$/, '').replace(/[\\/]+$/, '')
 }
 
 export const projectName = (root: string) => pathBasename(root) || '(no project)'

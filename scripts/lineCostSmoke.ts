@@ -56,7 +56,7 @@ await syncPersistedSessionMessages('claude', 's1', [
 // s2: $0.04 at GPT-5 prices, shared 1:1 by two one-line rewrites of s1's lines.
 await syncPersistedSessionMessages('codex', 's2', [
   msg('s2', 'user', 'make normalization strict and read retries from config'),
-  msg('s2', 'assistant', [edit(path.join(repo, 'src', 'a.ts'), A[2], A3_NEW), edit(path.join(repo, 'src', 'b.ts'), B, B_NEW)], { model: 'gpt-5-codex', usage: usage(0, 1000) }),
+  msg('s2', 'assistant', [edit(path.join(repo, 'src', 'a.ts'), A[2], A3_NEW), edit(path.join(repo, 'src', 'b.ts'), B, B_NEW)], { model: 'gpt-5-codex', usage: usage(0, 4000) }),
 ])
 // s3: no usage recorded at all (relative path from a subdirectory cwd).
 await syncPersistedSessionMessages('pi', 's3', [

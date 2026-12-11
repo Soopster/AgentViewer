@@ -114,6 +114,7 @@ export default function AnalyticsPopover({ open, onClose, input, pane: controlle
         }}
       >
         {header}
+        {analytics.compacted ? <div style={{ padding: '6px 16px', fontSize: 12, color: 'var(--amber)' }}>Counts only what came after the last compaction. The Health tab has the whole session.</div> : null}
         {/* Header */}
         <div
           style={{

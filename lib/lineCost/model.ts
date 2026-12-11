@@ -16,7 +16,7 @@
 //
 // Pure: no database, no filesystem. lib/lineCost/service.ts feeds it.
 
-import { knownPriceForModel } from '../analytics'
+import { knownPriceForModel, usageCost } from '../analytics'
 import { attributeFileLines } from '../provenance'
 import { costByModel, groupFiles } from './groups'
 import type { UsageRow } from '../session-index/lineCost'
@@ -76,7 +76,8 @@ function messageCost(row: UsageRow): number | null {
   if (tokens === 0) return 0
   const price = knownPriceForModel(row.model)
   if (!price) return null
-  return (row.inputTokens * price.in + row.outputTokens * price.out + row.cacheReadTokens * (price.cacheRead ?? price.in) + row.cacheWriteTokens * (price.cacheWrite ?? price.in)) / 1_000_000
+  // The index does not say which cache writes were kept an hour, so they are priced at the 5-minute rate.
+  return usageCost(price, { input: row.inputTokens, output: row.outputTokens, cacheRead: row.cacheReadTokens, cacheWrite: row.cacheWriteTokens }).total
 }
 
 /**

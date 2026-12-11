@@ -3,7 +3,8 @@
 // each transcript into the search index. One scan at a time per process.
 import { listProviderSessionsForIndex, INDEX_REBUILD_PROVIDERS, INDEX_REBUILD_MESSAGE_LIMIT } from '../sessionIndexOperations'
 import { listViewSessionMessages } from '../sessionReads'
-import { isProviderDisabled } from '../providerInstances'
+import { isProviderDisabled, withProviderInstance, withProviderProcessEnvironment } from '../providerInstances'
+import { readClaudeHistory } from './claudeHistory'
 import { persistedSessionKey } from '../session-index/identity'
 import type { AgentProvider, Session, SessionMessage } from '../types'
 import { deriveRecord } from './derive'
@@ -30,7 +31,13 @@ const providerSource: ArchiveSource = {
     }
     return { sessions, failed }
   },
-  messages: (session) => listViewSessionMessages(session.sessionId, { offset: 0, limit: INDEX_REBUILD_MESSAGE_LIMIT }, session.provider, session.providerInstanceId),
+  messages: async (session) => {
+    const read = () => listViewSessionMessages(session.sessionId, { offset: 0, limit: INDEX_REBUILD_MESSAGE_LIMIT }, session.provider, session.providerInstanceId)
+    if ((session.provider ?? 'claude') !== 'claude') return read()
+    const whole = () => withProviderProcessEnvironment(() => readClaudeHistory(session.sessionId))
+    // A session the store import cannot read is still counted from what the transcript read gives.
+    return (session.providerInstanceId ? withProviderInstance(session.providerInstanceId, 'claude', whole) : whole()).catch(read)
+  },
 }
 
 let status: ArchiveScanStatus = { running: false, done: 0, total: 0, finishedAt: null, errors: 0 }

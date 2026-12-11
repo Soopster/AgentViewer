@@ -406,7 +406,8 @@ export function ArchiveReportView({ report, services, placement, close, header }
         {report === 'session' || (report === 'quality' && document_?.view === 'insights') ? <button type="button" disabled={asking === 'running'} onClick={generate} style={BUTTON}>{asking === 'confirm' ? 'Confirm: spends usage' : asking === 'running' ? 'Asking the model…' : report === 'session' ? 'Analyze tool effectiveness' : 'Generate insight'}</button> : null}
         {cwd && report !== 'session' ? <button type="button" aria-pressed={scoped} onClick={() => setScoped((value) => !value)} style={BUTTON}>{scoped ? 'This project' : 'All projects'}</button> : null}
         <button type="button" aria-pressed={safeColors} title="Colour-blind safe chart colours" onClick={() => { window.localStorage.setItem(SAFE_COLORS_KEY, safeColors ? '0' : '1'); setSafeColors(!safeColors) }} style={BUTTON}>{safeColors ? 'Safe colours' : 'Colours'}</button>
-        <button type="button" onClick={() => { void serviceRef.current?.rescan().then(() => setTick((value) => value + 1)) }} style={BUTTON}>Rescan</button>
+        <button type="button" title="Read sessions that changed since the last scan" disabled={document_?.scan.running} onClick={() => { void serviceRef.current?.rescan().then(() => setTick((value) => value + 1)) }} style={BUTTON}>{document_?.scan.running ? 'Refreshing…' : 'Refresh'}</button>
+        <button type="button" title="Read every session again" disabled={document_?.scan.running} onClick={() => { void serviceRef.current?.rescan(true).then(() => setTick((value) => value + 1)) }} style={BUTTON}>Re-read all</button>
         {document_ ? <button type="button" onClick={() => void navigator.clipboard.writeText(reportMarkdown(document_, 200))} style={BUTTON}>Copy</button> : null}
         {document_ ? <button type="button" onClick={() => {
           const url = URL.createObjectURL(new Blob([reportCsv(document_)], { type: 'text/csv' }))

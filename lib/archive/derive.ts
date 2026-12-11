@@ -1,6 +1,6 @@
 // Turns one session's transcript into its archive record. Pure: no I/O.
 import path from 'node:path'
-import { knownPriceForModel } from '../analytics'
+import { knownPriceForModel, usageCost } from '../analytics'
 import { CANDIDATE_THRESHOLD, isInterruptMarker, scoreCorrection } from '../corrections/detect'
 import { computeHealthReport } from '../healthScore'
 import { plainUserPromptText } from '../provenanceExtract'
@@ -157,8 +157,9 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
     if (row.inputTokens || row.outputTokens || row.cacheReadTokens || row.cacheWriteTokens) {
       const model = row.model ?? 'unknown'
       const price = knownPriceForModel(row.model)
+      const cacheWrite1h = row.cacheWriteTokens ? (message.message as Partial<ApiMessage>).usage?.cache_creation_1h_input_tokens ?? 0 : 0
       const cost = price
-        ? (row.inputTokens * price.in + row.outputTokens * price.out + row.cacheReadTokens * (price.cacheRead ?? price.in) + row.cacheWriteTokens * (price.cacheWrite ?? price.in)) / 1_000_000
+        ? usageCost(price, { input: row.inputTokens, output: row.outputTokens, cacheRead: row.cacheReadTokens, cacheWrite: row.cacheWriteTokens, cacheWrite1h }).total
         : null
       const hour = at ? at - (at % 3_600_000) : undefined
       const bucket = usage.get(`${date} ${hour} ${model}`) ?? { day: date, at: hour, model, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: price ? 0 : null }

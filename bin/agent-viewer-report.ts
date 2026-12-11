@@ -6,6 +6,9 @@ import { translateReport } from '../lib/i18n/languages'
 import { readLanguage } from '../lib/i18n/setting'
 import { buildReport, rangeStart, REPORT_VIEWS } from '../lib/archive/reports'
 import { generateArchiveInsight, reportExtras } from '../lib/archive/service'
+import { writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { exportAllData, sessionAnalytics, STORED_DATA, toJson, type StoredKind } from '../lib/archive/exportAll'
 import { scanArchive, scanStatus } from '../lib/archive/scanner'
 import { readArchive } from '../lib/archive/store'
 import { periodDocuments } from '../lib/archive/periodExport'
@@ -28,12 +31,17 @@ Reports:
   secrets    Credentials found in transcripts (views: ${REPORT_VIEWS.secrets.map((v) => v.id).join(', ')})
 
   session <session-id> --provider <id>  One session's health, friction and tool sequences
+  analytics <session-id> --provider <id>  One session's tokens, cost, tools, files and timing (JSON)
+  all        Every report and view at once (Markdown, --json or --csv)
+  data       Everything on record as one JSON document: session records, imported usage and chats,
+             insights, labels, trash, project rules, recall, friction links and image text;
+             --only <kind> for one of them
 
 Other:
   insight    Ask a model about the quality report and save the answer (spends usage);
              --template overview|prompts|context|tools --focus <text>, or
              insight <session-id> --provider <id> to judge that session's tool calls
-  scan       Read changed sessions now (--full re-reads all)
+  refresh    Read changed sessions now (--full re-reads all); also: scan
   export-sessions    One row per session as JSON (--format ndjson), content-free;
              filters: --range --project --provider --outcome <o> --grade <g> --has-secret --min-messages <n> --label <l>
   statusline One line: today's cost and tokens, for a shell prompt or status bar
@@ -57,7 +65,8 @@ Options:
   --limit <n>       Rows per section (default 40)
   --json            The report's data as JSON
   --csv             The report's numbers as CSV (dashboard: every page)
-  --no-scan         Answer from what is on record`
+  --no-scan         Answer from what is on record
+  --out <file>      Write to a file (0600) instead of the terminal`
 
 const args = process.argv.slice(2)
 
@@ -71,6 +80,16 @@ function option(name: string): string | undefined {
 function fail(message: string, code = 2): never {
   console.error(message)
   process.exit(code)
+}
+
+/** Standard output, or the --out file. */
+async function emit(text: string): Promise<void> {
+  const out = option('out')
+  if (out === undefined) { process.stdout.write(text); return }
+  if (!out) fail('--out takes a file path')
+  const target = path.resolve(process.env.AGENT_VIEWER_CALLER_CWD || process.cwd(), out)
+  await writeFile(target, text, { mode: 0o600 })
+  console.error(`Wrote ${target}`)
 }
 
 async function refresh(force: boolean, quiet: boolean) {
@@ -96,7 +115,23 @@ async function main() {
     fail(`--provider takes one of: ${INDEXABLE_PROVIDER_IDS.join(', ')}`)
   }
 
-  if (command === 'scan') {
+  if (command === 'data') {
+    await refresh(false, true)
+    const only = option('only')
+    if (only !== undefined && !Object.hasOwn(STORED_DATA, only)) fail(`--only takes: ${Object.keys(STORED_DATA).join(', ')}`)
+    await emit(`${toJson(only ? await STORED_DATA[only as StoredKind]() : await exportAllData())}\n`)
+    return
+  }
+
+  if (command === 'analytics') {
+    const sessionId = args[1]
+    if (!sessionId || sessionId.startsWith('--') || !provider) fail('Usage: agent-viewer report analytics <session-id> --provider <id>')
+    await refresh(false, true)
+    await emit(`${toJson(await sessionAnalytics(provider as NonNullable<ArchiveRequest['session']>['provider'], sessionId))}\n`)
+    return
+  }
+
+  if (command === 'scan' || command === 'refresh') {
     await refresh(true, args.includes('--json'))
     const status = scanStatus()
     const records = Object.keys((await readArchive()).records).length
@@ -118,7 +153,7 @@ async function main() {
       provider: provider as ArchiveRequest['provider'] & string, sessionId, providerInstanceId: record?.providerInstanceId,
       title: record?.title, includeTools: !args.includes('--no-tools'), target, format,
     })
-    process.stdout.write(result.content ?? `${result.location}\n`)
+    await emit(result.content ?? `${result.location}\n`)
     if (result.redacted) console.error(`${result.redacted} secret(s) redacted`)
     return
   }
@@ -152,7 +187,7 @@ async function main() {
       .sort((a, b) => (b.endedAt ?? b.modified) - (a.endedAt ?? a.modified))
       .map((record) => ({ ...sessionRow(record), ...readAnnotations()[record.sessionId] }))
       .filter((row) => !option('label') || (row as { labels?: string[] }).labels?.includes(option('label')!))
-    process.stdout.write(option('format') === 'ndjson' ? rows.map((row) => `${JSON.stringify(row)}\n`).join('') : `${JSON.stringify({ sessions: rows }, null, 2)}\n`)
+    await emit(option('format') === 'ndjson' ? rows.map((row) => `${JSON.stringify(row)}\n`).join('') : `${JSON.stringify({ sessions: rows }, null, 2)}\n`)
     return
   }
 
@@ -160,7 +195,7 @@ async function main() {
     await refresh(false, true)
     const records = [...Object.values((await readArchive()).records), ...await importedUsageRecords()]
     const documents = periodDocuments(applyProjectRules(records, await readProjectRules()), command, command === 'digest' ? [option('from') ?? '', option('to') ?? ''] : [args[1] ?? ''])
-    process.stdout.write(`${JSON.stringify(documents, null, 2)}\n`)
+    await emit(`${JSON.stringify(documents, null, 2)}\n`)
     return
   }
 
@@ -180,18 +215,21 @@ async function main() {
       : (record.endedAt ?? record.modified) >= since && (!root || record.cwd?.startsWith(root))) && (!provider || record.provider === provider))
     if (only && !records.length) fail(`No session ${only} on record.`, 1)
     let unread = 0
+    const lines: string[] = []
     for (const record of records) {
       const messages = await listViewSessionMessages(record.sessionId, { offset: 0, limit: 100_000 }, record.provider, record.providerInstanceId).catch(() => null)
       if (!messages) { unread += 1; continue }
       const { id: _id, source, ...chat } = sharedChat(record, messages)
-      process.stdout.write(`${JSON.stringify({ provider: source, sessionId: record.sessionId, project: record.cwd, ...chat })}\n`)
+      lines.push(`${JSON.stringify({ provider: source, sessionId: record.sessionId, project: record.cwd, ...chat })}\n`)
     }
+    await emit(lines.join(''))
     if (unread) console.error(`${unread} sessions could not be read`)
     return
   }
 
   const statusline = command === 'statusline'
-  const report = (statusline ? 'usage' : command) as ArchiveReportId
+  const everything = command === 'all'
+  const report = (statusline ? 'usage' : everything ? 'dashboard' : command) as ArchiveReportId
   if (!Object.hasOwn(REPORT_VIEWS, report)) fail(`Unknown command "${command}".\n\n${HELP}`)
   const view = option('view')
   if (view !== undefined && !REPORT_VIEWS[report].some((entry) => entry.id === view)) {
@@ -242,13 +280,19 @@ async function main() {
       : `${value('Total Cost')} ${range === '1d' ? 'today' : range} · ${value('Total Input')} in / ${value('Output Tokens')} out · ${sessions} sessions`)
     return
   }
-  if (args.includes('--csv')) {
-    const all = report === 'dashboard' && !view ? REPORT_VIEWS.dashboard.map((entry) => translateReport(buildReport(records, { ...request, view: entry.id }, scanStatus()), spoken)) : document
-    process.stdout.write(reportCsv(all))
-    return
-  }
-  const limit = Math.max(1, Number(option('limit') || 40) || 40)
-  process.stdout.write(args.includes('--json') ? `${JSON.stringify(document, null, 2)}\n` : reportMarkdown(document, limit))
+  const limit = Math.max(1, Number(option('limit') || (everything ? 1_000_000 : 40)) || 40)
+  // `all` is every view of every report; the others are one view, except a dashboard CSV, which is every page.
+  const wanted = everything ? (Object.keys(REPORT_VIEWS) as ArchiveReportId[]).filter((id) => id !== 'session')
+    : report === 'dashboard' && !view && args.includes('--csv') ? [report] : []
+  const documents = wanted.length
+    ? await Promise.all(wanted.flatMap((id) => REPORT_VIEWS[id].map(async (entry) => {
+        const asked = { ...request, report: id, view: entry.id }
+        return translateReport(buildReport(records, asked, { ...scanStatus(), finishedAt: state.finishedAt }, Date.now(), await reportExtras(stored, asked)), spoken)
+      })))
+    : [document]
+  if (args.includes('--csv')) await emit(reportCsv(documents))
+  else if (args.includes('--json')) await emit(`${JSON.stringify(everything ? documents : document, null, 2)}\n`)
+  else await emit(documents.map((entry) => reportMarkdown(entry, limit)).join('\n'))
 }
 
 main().then(() => process.exit(0), (error) => fail(error instanceof Error ? error.message : String(error), 1))

@@ -28,7 +28,8 @@ export function dashboardReport(context: ReportContext, outcomes: ArchiveOutcome
       messages: sum(days.map((day) => day.user + day.assistant + day.other)),
       output: sum(days.map((day) => day.output)),
       chars: sum(days.map((day) => day.chars ?? 0)),
-      minutes: sum(record.intervals.map(([start, end]) => Math.max(0, end - start))) / 60_000,
+      // Only the part of each run inside the window, as the messages are.
+      minutes: sum(record.intervals.map(([start, end]) => Math.max(0, Math.min(end, window.to) - Math.max(start, window.from)))) / 60_000,
     }
   }).filter((session) => session.messages > 0)
   // The overview can be narrowed to the sessions that were busy on a weekday or in an hour.

@@ -208,6 +208,7 @@ function mapSingleMessage(
             : am.errorMessage
             ? `Error: ${am.errorMessage}`
             : '',
+          ...(am.model ? { model: am.model } : {}),
           usage: am.usage ? {
             input_tokens: am.usage.input,
             output_tokens: am.usage.output,

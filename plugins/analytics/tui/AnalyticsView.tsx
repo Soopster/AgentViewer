@@ -318,6 +318,7 @@ function SummaryPane({ a, health, theme, width }: { a: Analytics; health: Health
         <text wrapMode="none"><span fg={theme.cyan}>┄ Session totals</span><span fg={theme.dim}>{`  ${a.provider ?? '—'} · ${a.model}`}</span></text>
       </box>
 
+      {a.compacted ? <text fg={theme.amber}>Counts only what came after the last compaction. The Health tab has the whole session.</text> : null}
       <HealthBlock health={health} theme={theme} width={width} />
 
       {/* KPI grid */}

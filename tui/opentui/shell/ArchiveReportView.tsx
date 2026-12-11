@@ -20,7 +20,7 @@ const SCAN_POLL_MS = 1_500
 const CONTROL_KEYS: Record<string, string> = { metric: 't', group: 'g', project: 'P', provider: 'p', model: 'm', automation: 'i', measure: 'v' }
 const SHORTCUTS = [
   { title: 'Navigate', rows: [['↑ / ↓, wheel', 'Scroll report'], ['PgUp / PgDn', 'Scroll one page'], ['Home / End', 'Go to the top or bottom'], ['j / k', 'Select the next or previous report row'], ['Tab / Shift+Tab', 'Move between filters and report rows'], ['Enter', 'Open the selected filter, row, or session']] },
-  { title: 'Change report', rows: [['← / →, 1–9', 'Switch views'], ['s / S', 'Switch Analytics sections'], ['r', 'Cycle date range'], ['[ / ]', 'Move date range earlier or later'], ['a', 'Toggle this project'], ['R', 'Rescan sessions'], ['b', 'Colour-blind safe chart colours']] },
+  { title: 'Change report', rows: [['← / →, 1–9', 'Switch views'], ['s / S', 'Switch Analytics sections'], ['r', 'Cycle date range'], ['[ / ]', 'Move date range earlier or later'], ['a', 'Toggle this project'], ['R / F', 'Refresh changed sessions / re-read all'], ['b', 'Colour-blind safe chart colours']] },
   { title: 'Use results', rows: [['o', 'Open the selected session'], ['y / Y', 'Copy Markdown or CSV'], ['c', 'Add the report to the composer'], ['Esc', 'Close the current menu or report']] },
 ] as const
 
@@ -253,7 +253,7 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
       if (control) { step(control); return true }
       if (key.sequence === 'a' && cwd) { setScoped((value) => !value); return true }
       if (key.sequence === 'b') { setSafeColors((value) => !value); return true }
-      if (key.sequence === 'R') { void serviceRef.current?.rescan().then(() => setTick((value) => value + 1)); return true }
+      if (key.sequence === 'R' || key.sequence === 'F') { void serviceRef.current?.rescan(key.sequence === 'F').then(() => setTick((value) => value + 1)); return true }
       if (key.sequence === 'y' && document && services.clipboard) {
         void services.clipboard.write(reportMarkdown(document, 200)).then(() => services.notices?.show('info', 'Report copied as Markdown'))
         return true
@@ -292,7 +292,7 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
     ...(cwd && report !== 'session' ? [`a ${scoped ? 'all projects' : 'this project'}`] : []),
     ...(report !== 'session' && range !== 'all' ? ['[/] earlier·later'] : []),
     ...(insights ? [asking === 'confirm' ? 'G again to spend usage' : asking === 'running' ? 'asking the model…' : 'G generate'] : []),
-    'R rescan',
+    'R refresh · F re-read all',
     ...(services.clipboard ? ['y copy · Y csv'] : []),
     ...(services.composer?.appendPrompt ? ['c ask'] : []),
   ].join(' · ')

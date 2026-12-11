@@ -219,7 +219,7 @@ Modes:
   db         Database sizes, integrity check and compaction
   capture    Exact usage of one non-interactive agent run
   git-hook   Tag commits made by an agent with an Agent-Session trailer
-  report     Usage & costs, dashboard, activity, quality, session health, edits, secrets, export
+  report     Usage & costs, dashboard, activity, quality, session health, edits, secrets, export, data (everything), refresh
   graph      Code Graph of this repository: sync, explore, search, callers, callees, impact
   ce         Compound Engineering helpers its skills call (ce help)
   advisor    Ask the Advisor model for a second opinion from a shell: ask, config, stats
@@ -266,6 +266,7 @@ Pairing a phone:
   agent-viewer lsp [--url <url|port>]     # agent blame as a language server for any editor
   agent-viewer lsp install <code|cursor|windsurf>  # the Agent blame extension for a VS Code-family editor
   agent-viewer pair --attach 4000 --scope read-only
+  agent-viewer chrome setup               # sync Claude.ai and ChatGPT conversations from Chrome
 
 Watching another machine's teams (the Coordinator rail lists them):
   agent-viewer pair --scope read-only     # on the other machine; copy the URL
@@ -694,6 +695,15 @@ if (command === '-h' || command === '--help' || command === 'help') {
   if (!bunLauncher.command) failMissingBun()
   else {
     const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-beads.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
+    child.on('error', error => { throw error })
+    forwardSignals(child)
+    trackExit(child)
+  }
+} else if (command === 'chrome') {
+  const bunLauncher = resolveBunLauncher()
+  if (!bunLauncher.command) failMissingBun()
+  else {
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-chrome.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
     child.on('error', error => { throw error })
     forwardSignals(child)
     trackExit(child)

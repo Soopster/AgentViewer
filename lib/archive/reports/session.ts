@@ -26,6 +26,7 @@ export function sessionReport(record: ArchiveRecord | undefined, insights: reado
       { label: 'Slowest call', value: vitals.slowest ? fmtDuration(vitals.slowest.ms) : 'Not measured', detail: vitals.slowest?.name },
       { label: 'Turns', value: String(record.turns.length), detail: `${record.prompts} prompts` },
       { label: 'Subagents', value: String(vitals.subagents) },
+      { label: 'Tokens', value: fmtNum(record.usage.reduce((sum, bucket) => sum + bucket.input + bucket.output + bucket.cacheRead + bucket.cacheWrite, 0)), detail: `${fmtNum(record.usage.reduce((sum, bucket) => sum + bucket.output, 0))} out` },
       { label: 'Cost', value: fmtCost(cost) },
     ],
   }, ...(review ? insightBlock(review) : []), {

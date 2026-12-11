@@ -14,6 +14,8 @@ const { deriveRecord } = await import('../lib/archive/derive')
 const { scanArchive } = await import('../lib/archive/scanner')
 const { readArchive } = await import('../lib/archive/store')
 const { buildReport, concurrency, REPORT_VIEWS } = await import('../lib/archive/reports')
+const { encodeFrame, handleSyncMessage, serveSync } = await import('../lib/chatSync/host')
+const { syncPlatform } = await import('../editors/chrome-chat-sync/sync.js')
 const { reviewRows } = await import('../lib/archive/insights')
 const { fuseHits, parseSearch } = await import('../lib/panels/semanticSearch')
 const { reportMarkdown } = await import('../lib/archive/format')
@@ -143,6 +145,24 @@ assert.match(only('laptop'), /1 sessions/)
 assert.match(only('local'), /1 sessions/)
 assert.match(only(''), /2 sessions/)
 assert.deepEqual(parseSearch('tyre pressure project:Shop since:2d', now), { text: 'tyre pressure', project: 'shop', since: now - 2 * 86_400_000 })
+// Browser sync: only new or changed conversations are fetched, over native messaging frames.
+const stored = '11111111-2222-3333-4444-555555555555'
+const detail = { uuid: stored, name: 'From the browser', updated_at: '2026-01-02T00:00:00Z', chat_messages: [{ sender: 'human', text: 'hello', created_at: '2026-01-01T00:00:00Z' }] }
+const asked: string[] = []
+const get = async (url: string) => {
+  asked.push(url)
+  if (url === '/api/organizations') return [{ uuid: stored, capabilities: ['chat'] }, { uuid: '../../etc', capabilities: ['chat'] }]
+  if (url.includes('chat_conversations_v2')) return { data: [{ uuid: stored, updated_at: detail.updated_at }], has_more: false }
+  return detail
+}
+const sync = () => syncPlatform({ source: 'claude-ai', get, host: handleSyncMessage, pause: async () => {} })
+assert.deepEqual(await sync(), { checked: 1, copied: 1, failed: 0 })
+assert.deepEqual(await sync(), { checked: 1, copied: 0, failed: 0 }, 'a kept conversation is not fetched again')
+assert.ok(!asked.some((url) => url.includes('..')), 'an id that is not a UUID is never put in a path')
+const replies: Buffer[] = []
+const frames = Buffer.concat([encodeFrame({ type: 'wanted', source: 'claude-ai', items: [{ id: stored, updatedAt: Date.parse('2026-02-01') }] }), encodeFrame({ type: 'wanted', source: 'nope', items: [] })])
+await serveSync((async function* () { yield frames.subarray(0, 3); yield frames.subarray(3) })(), (frame) => replies.push(frame))
+assert.deepEqual(replies.map((frame) => JSON.parse(frame.subarray(4).toString())), [{ wanted: [stored] }, { error: 'Unknown source.' }])
 const treemap = squarify([5, 3, 2], 100, 50)
 assert.ok(Math.abs(treemap.reduce((sum, rect) => sum + rect.width * rect.height, 0) - 5000) < 1e-6)
 assert.match(markdown('quality', 'friction'), /Correction/)
