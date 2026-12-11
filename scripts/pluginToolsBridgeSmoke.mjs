@@ -46,7 +46,7 @@ try {
   assert.equal(echo.annotations?.readOnlyHint, true); assert.equal(listed.find(tool => tool.name === 'demo_save').annotations?.readOnlyHint, false, 'a write tool says so, so the agent host asks the person')
   // Calls reach the app with the typed arguments; its answer is the result.
   const ok = await client.callTool({ name: 'demo_echo', arguments: { word: 'ab', times: 2 } })
-  assert.equal(ok.content[0].text, 'abab'); assert.ok(!ok.isError); assert.deepEqual(posts.at(-1), { name: 'demo_echo', args: { word: 'ab', times: 2 } })
+  assert.equal(ok.content[0].text, 'abab'); assert.ok(!ok.isError); assert.deepEqual(posts.at(-1), { name: 'demo_echo', args: { word: 'ab', times: 2 }, cwd: process.cwd() })
   const before = posts.length
   const refused = await client.callTool({ name: 'demo_echo', arguments: { times: 2 } }).catch(error => ({ isError: true, content: [{ text: String(error.message) }] }))
   assert.ok(refused.isError, 'a missing required argument is refused before the app is asked'); assert.equal(posts.length, before)

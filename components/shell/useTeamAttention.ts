@@ -41,10 +41,11 @@ export function useTeamAttention(visible: boolean): TeamAttention {
           if (mark) next[`${entry.provider}:${entry.sessionId}`] = mark
         }
         setAttention(previous => sameAttention(previous, next) ? previous : next)
+        return Object.keys(next).length > 0
       } catch { /* retain existing marks across transient failures */ }
       finally { inFlight = false }
     }
-    const stop = startPoll(read, 10_000)
+    const stop = startPoll(read, 10_000, { maxMs: 40_000 })
     return () => { abort.abort(); stop() }
   }, [visible])
   return attention

@@ -87,7 +87,7 @@ function Proof({ services, placement, close, useState: scopedState }: WebPluginV
   return <div role="dialog" aria-modal="true" aria-label="Proof" className="fixed inset-0 z-50 grid place-items-center bg-black/40"><div className="h-[min(800px,90vh)] w-[min(1000px,95vw)] overflow-hidden rounded-lg border shadow-xl">{body}</div></div>
 }
 function Status({ services }: React.ComponentProps<WebPluginWidget>) {
-  const { snapshot, error } = useProof(services?.proof, services?.repository?.cwd ?? null)
+  const { snapshot, error } = useProof(services?.proof, services?.repository?.cwd ?? null, true)
   if (!snapshot || (!snapshot.config.checks.length && !snapshot.runs.length)) return null
   return <div data-proof-status role="status" className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">Proof · {error ? 'freshness unavailable' : proofSummary(snapshot)}</div>
 }

@@ -1,5 +1,7 @@
 'use client'
 
+import { sharedJson } from '@/lib/web/poll'
+
 import { coordinatorAttentionCount } from '@/lib/coordinatorAttentionCount'
 import { coordinatorAgentActivity, coordinatorAgentNote, coordinatorAgentWorkspace, coordinatorDeathReason, coordinatorInstanceLabel, coordinatorStalledAgentIds, type CoordinatorInteractiveState } from '@/lib/coordinatorInteractiveState'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -91,7 +93,6 @@ export default function CoordinatorConversation({ session, playbooksService, onI
       }
     } catch { /* Storage may be disabled. In-memory retry remains available. */ }
     let disposed = false
-    const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     let refreshing = false
     let quiet = false
@@ -125,9 +126,9 @@ export default function CoordinatorConversation({ session, playbooksService, onI
       refreshing = true
       const observedRevision = revision.current
       try {
-        const response = await fetch(`${endpoint}?provider=${session.provider}${instanceQuery}`, { signal: controller.signal })
-        if (!response.ok) throw new Error('Could not refresh teammate state')
-        const data = await response.json()
+        const response = await sharedJson(`${endpoint}?provider=${session.provider}${instanceQuery}`)
+        if (!response.ok || !response.body) throw new Error('Could not refresh teammate state')
+        const data = response.body as CoordinatorInteractiveState
         // Most chats have no team: ask about those less often.
         quiet = !data.snapshot
         if (!disposed && data.snapshot && !changes) {
@@ -139,11 +140,17 @@ export default function CoordinatorConversation({ session, playbooksService, onI
         if (!disposed && observedRevision === revision.current) setNotice('Teammate state is unavailable; showing the last observation.')
       } finally {
         refreshing = false
-        if (!disposed) timer = setTimeout(refresh, document.hidden || quiet ? 20_000 : 5000)
+        if (!disposed) timer = setTimeout(refresh, quiet ? 60_000 : document.hidden ? 20_000 : 5000)
       }
     }
+    const onVisibility = () => { if (!document.hidden) void refresh() }
+    document.addEventListener('visibilitychange', onVisibility)
     void refresh()
-    return () => { disposed = true; changes?.close(); controller.abort(); clearTimeout(timer); for (const pending of notificationTimers) clearTimeout(pending) }
+    return () => {
+      disposed = true; changes?.close(); clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+      for (const pending of notificationTimers) clearTimeout(pending)
+    }
   }, [endpoint, session.provider, instanceQuery, requestKey, seenKey, alertsKey])
 
   async function send(body?: Omit<RequestBody, 'provider' | 'requestId'>) {

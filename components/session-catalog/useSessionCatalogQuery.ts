@@ -20,6 +20,6 @@ export function useSessionCatalogQuery({ query, enabled, visible, load, cancel }
 
   useEffect(() => {
     if (!enabled || !visible) return
-    return startPoll(() => load({ provider, providerInstanceId, projectDir, includeWorktrees }, true), 5000, { immediate: false, maxMs: 20_000 })
+    return startPoll(() => load({ provider, providerInstanceId, projectDir, includeWorktrees }, true), 5000, { immediate: false, maxMs: 40_000 })
   }, [provider, providerInstanceId, projectDir, includeWorktrees, enabled, visible, load])
 }

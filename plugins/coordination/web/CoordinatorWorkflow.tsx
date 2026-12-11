@@ -21,14 +21,18 @@ export default function CoordinatorWorkflow({ cwd, provider, service, disabled, 
   const [preview, setPreview] = useState<InteractiveWorkflowPreview | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
-    if (!service) return () => controller.abort()
+    if (!service || !open) return
+    setLoading(true)
     void service.list(cwd, controller.signal)
       .then(data => { if (controller.signal.aborted) return; setRecipes(data.playbooks); setName(data.playbooks[0]?.name ?? '') })
       .catch(error => { if (!controller.signal.aborted) setError(String(error)) })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [cwd, service])
+  }, [cwd, service, open])
   async function inspect() {
     setBusy(true); setError(''); setPreview(null)
     try {
@@ -42,9 +46,9 @@ export default function CoordinatorWorkflow({ cwd, provider, service, disabled, 
     } catch (error) { setError(String(error)) }
     finally { setBusy(false) }
   }
-  return <details className="rounded border p-2"><summary>Start a saved team workflow</summary>
+  return <details className="rounded border p-2" onToggle={event => setOpen(event.currentTarget.open)}><summary>Start a saved team workflow</summary>
     <p className="text-sm text-muted-foreground">Finish existing work first. Preview the full board before starting. Your conversation stays lead.</p>
-    {recipes.length ? <div className="space-y-2">
+    {loading ? <p className="text-sm">Loading workflows…</p> : recipes.length ? <div className="space-y-2">
       <label htmlFor={`${id}-recipe`}>Workflow</label>
       <NativeSelect id={`${id}-recipe`} value={name} disabled={disabled || busy} onChange={event => { setName(event.target.value); setPreview(null) }}>
         {recipes.map(recipe => <option key={recipe.name} value={recipe.name}>{recipe.name} · {recipe.taskCount} tasks</option>)}

@@ -730,9 +730,11 @@ function providerFromClientName(name, env = process.env) {
 // ── Tools that plugins and mods offer to agents ──────────────────────────────────────────────────────
 // The app lists them (GET /api/plugins/tools) and runs them (POST); this registers each as an MCP tool so an agent
 // in any CLI sees it beside the coord_* tools, and keeps the list current: a plugin turned off, or a mod reloaded,
-// changes the tools within PLUGIN_TOOL_SYNC_MS (the SDK sends `tools/list_changed` when one is added or removed).
+// changes the tools on the next sync (the SDK sends `tools/list_changed` when one is added or removed).
 // The app not running is not an error here: the coordinator tools still work, and the next sync tries again.
-const PLUGIN_TOOL_SYNC_MS = Math.max(200, Number(process.env.AGENT_VIEWER_PLUGIN_TOOL_SYNC_MS) || 30_000)
+const customPluginToolSyncMs = Number(process.env.AGENT_VIEWER_PLUGIN_TOOL_SYNC_MS)
+const PLUGIN_TOOL_SYNC_MS = Math.max(200, customPluginToolSyncMs || 30_000)
+const PLUGIN_TOOL_IDLE_SYNC_MS = customPluginToolSyncMs ? PLUGIN_TOOL_SYNC_MS : 60_000
 function pluginToolZod(field) {
   const base = field.t === 'string' ? z.string().min(field.min ?? 0).max(field.max ?? 40_000)
     : field.t === 'number' ? (field.int ? z.number().int() : z.number()).min(field.min ?? -Infinity).max(field.max ?? Infinity)
@@ -745,14 +747,16 @@ function syncPluginTools(serverInstance, taken) {
   const registered = new Map() // full name -> { handle, signature }
   const sync = async () => {
     let listed
-    try { listed = (await requestJson('/api/plugins/tools', undefined, 5_000))?.tools } catch { return }
-    if (!Array.isArray(listed)) return
+    try { listed = (await requestJson('/api/plugins/tools', undefined, 5_000))?.tools } catch { return true }
+    if (!Array.isArray(listed)) return true
+    let changed = false
     const live = new Set()
     for (const tool of listed) {
       if (typeof tool?.name !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(tool.name) || taken.has(tool.name) || tool.name.startsWith('coord_')) continue
       live.add(tool.name)
       const signature = JSON.stringify([tool.description, tool.scope, tool.fields, tool.timeoutMs])
       if (registered.get(tool.name)?.signature === signature) continue
+      changed = true
       registered.get(tool.name)?.handle.remove()
       const shape = Object.fromEntries(Object.entries(tool.fields ?? {}).map(([name, field]) => [name, pluginToolZod(field)]))
       const handle = serverInstance.registerTool(tool.name, {
@@ -769,11 +773,17 @@ function syncPluginTools(serverInstance, taken) {
       })
       registered.set(tool.name, { handle, signature })
     }
-    for (const [name, entry] of registered) if (!live.has(name)) { entry.handle.remove(); registered.delete(name) }
+    for (const [name, entry] of registered) {
+      if (!live.has(name)) { changed = true; entry.handle.remove(); registered.delete(name) }
+    }
+    return changed
   }
-  void sync()
-  const timer = setInterval(() => void sync(), PLUGIN_TOOL_SYNC_MS)
-  timer.unref?.()
+  const reconcile = async () => {
+    const changed = await sync().catch(() => true)
+    const timer = setTimeout(() => { void reconcile() }, changed ? PLUGIN_TOOL_SYNC_MS : PLUGIN_TOOL_IDLE_SYNC_MS)
+    timer.unref?.()
+  }
+  void reconcile()
 }
 
 function createMcpServer() {
