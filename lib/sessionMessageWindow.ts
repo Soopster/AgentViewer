@@ -52,6 +52,30 @@ export function mergeOrderedSessionMessageWindow(
   // its key/timestamp fallback rather than inventing missing absolute slots.
   if (incomingEnd < existingStart || incomingStart > existingEnd) return null
 
+  // Live updates normally touch only the last few positions. Compare those
+  // directly and copy once on change. Reorders still need the keyed repair
+  // below so a moved message retains its original object.
+  if (incomingStart >= existingStart) {
+    const base = incomingStart - existingStart
+    let result = existing
+    let aligned = true
+    for (let i = 0; i < incoming.length; i++) {
+      const prior = existing[base + i]
+      const message = incoming[i]
+      if (prior === message) continue
+      if (prior) {
+        if (sessionMessageWindowKey(prior) !== sessionMessageWindowKey(message)) {
+          aligned = false
+          break
+        }
+        if (sessionMessageWindowSignature(prior) === sessionMessageWindowSignature(message)) continue
+      }
+      if (result === existing) result = existing.slice()
+      result[base + i] = message
+    }
+    if (aligned) return result
+  }
+
   const start = Math.min(existingStart, incomingStart)
   const end = Math.max(existingEnd, incomingEnd)
   const merged: Array<SessionMessage | undefined> = new Array(end - start)

@@ -148,11 +148,7 @@ export function useActiveToolCountGroup(ctx: UseActiveToolCountGroupContext) {
     && session
     && pendingMessageBaselineRef.current?.sessionId === session.sessionId,
   )
-  const visiblePersistedMessageKeys = useMemo(() => {
-    const baseline = pendingMessageBaselineRef.current
-    if (!showLiveTimelineOverlay || !baseline || baseline.sessionId !== session?.sessionId) return null
-    return new Set(baseline.keys)
-  }, [messages, session?.sessionId, showLiveTimelineOverlay])
+  const visiblePersistedMessageKeys = showLiveTimelineOverlay ? pendingMessageBaselineRef.current?.messagesByKey : null
 
   return {
     activeToolCount, modelsPending, sendBusy, canSubmitMessage, composerConfig,

@@ -83,8 +83,7 @@ export type PendingMessageBaseline = {
   lastUuid: string | null
   lastFingerprint: string | null
   sessionId: string
-  keys: Set<string>
-  fingerprintsByKey: Map<string, string | null>
+  messagesByKey: ReadonlyMap<string, SessionMessage>
 }
 export type ComposerDraft = {
   text: string

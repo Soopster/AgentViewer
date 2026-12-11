@@ -1,3 +1,4 @@
+import { createTranscriptDelta } from '@/lib/web/transcriptDelta'
 import { SESSION_INITIAL_TAIL_LIMIT } from '@/lib/sessionMessageWindow'
 import { NextRequest } from 'next/server'
 import { refetchDelay } from '@/lib/web/refetchDelay'
@@ -48,49 +49,6 @@ function parsePositiveInt(value: string | null, fallback: number, max: number): 
 function parseOffset(value: string | null): number {
   const parsed = parseInt(value ?? '', 10)
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
-}
-
-function hashString(value: string): string {
-  let hash = 2166136261
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i)
-    hash = Math.imul(hash, 16777619)
-  }
-  return (hash >>> 0).toString(36)
-}
-
-// SessionMessage objects are immutable across reads: the mapped-message LRU
-// cache returns the same array (same object refs) on an unchanged transcript,
-// and any change rebuilds a fresh array of fresh objects. So a given reference
-// always yields the same signature — cache by identity to avoid re-serializing
-// every unchanged window message on idle/heartbeat refetch ticks. The WeakMap
-// self-collects when an evicted cache array drops its objects.
-const messageSigCache = new WeakMap<SessionMessage, string>()
-function messageSignature(message: SessionMessage): string {
-  const cached = messageSigCache.get(message)
-  if (cached !== undefined) return cached
-  let payload = ''
-  try {
-    payload = JSON.stringify(message.message)
-  } catch {
-    payload = String(message.message)
-  }
-  const signature = [
-    message.uuid,
-    message.type,
-    message.timestamp ?? '',
-    message.turnId ?? '',
-    message.origin?.kind ?? '',
-    message.parent_tool_use_id ?? '',
-    hashString(payload),
-  ].join(':')
-  messageSigCache.set(message, signature)
-  return signature
-}
-
-function messageWindowSignature(offset: number, messages: SessionMessage[]): string {
-  if (messages.length === 0) return `${offset}:0:`
-  return `${offset}:${messages.length}:${messages.map(messageSignature).join('|')}`
 }
 
 function sseFrame(event: string, data: unknown): string {
@@ -171,8 +129,9 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     enqueue, close, signal, refetchDebounceMs, fallbackPollMs,
   } = options
 
-  let lastSignature = ''
-  // Tracked separately from lastSignature (Codex only in practice): another
+  const delta = createTranscriptDelta(backfill)
+  let deliveredEnd = 0
+  // Tracked separately from the overlap (Codex only in practice): another
   // Codex client grabbing or releasing the rollout writer lock can flip this
   // while the (stale-cached) transcript signature stays byte-identical, so the
   // signature check alone would silently drop the flag flip and the client's
@@ -204,8 +163,8 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     enqueue('messages', initialTail ? { ...replacement, initialTail: true } : replacement)
     // The next read starts at the retained overlap, so an unchanged tail
     // should neither hash the full history nor send it back a second time.
-    const overlapStart = Math.max(0, replacement.messages.length - backfill)
-    lastSignature = messageWindowSignature(replacement.offset + overlapStart, replacement.messages.slice(overlapStart))
+    delta(replacement.offset, replacement.messages, true)
+    deliveredEnd = replacement.offset + replacement.messages.length
     lastExternalWriter = replacement.externalWriter === true
     adoptCursor(replacement.offset, replacement.messages)
   }
@@ -222,7 +181,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     )
 
     // The transcript shrank past where we were reading.
-    if (window.messages.length === 0 && window.total < cursorOffset) {
+    if (window.total < Math.max(cursorOffset, deliveredEnd)) {
       await emitReplacement(SESSION_INITIAL_TAIL_LIMIT)
       return
     }
@@ -238,12 +197,15 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
       return
     }
 
-    const signature = messageWindowSignature(window.offset, window.messages)
+    const payload = messageWindowPayload(sessionId, provider, window, media)
+    const skip = delta(window.offset, payload.messages)
     const externalWriter = window.externalWriter === true
-    const externalWriterChanged = externalWriter !== lastExternalWriter
-    if (window.messages.length > 0 && (signature !== lastSignature || externalWriterChanged)) {
-      enqueue('messages', messageWindowPayload(sessionId, provider, window, media))
-      lastSignature = signature
+    if (window.messages.length > 0 && (skip < payload.messages.length || externalWriter !== lastExternalWriter)) {
+      // Writer-only events still carry the overlap for existing readers.
+      enqueue('messages', skip && skip < payload.messages.length
+        ? { ...payload, offset: window.offset + skip, messages: payload.messages.slice(skip) }
+        : payload)
+      deliveredEnd = window.offset + window.messages.length
       lastExternalWriter = externalWriter
       adoptCursor(window.offset, window.messages)
       if (remaining > 0) pending = true
@@ -323,7 +285,7 @@ async function getEventsResponse(
   const providerParam = searchParams.get('provider')
   const provider = isAgentProvider(providerParam) ? providerParam : undefined
   const limit = parsePositiveInt(searchParams.get('limit'), DEFAULT_STREAM_LIMIT, MAX_STREAM_LIMIT)
-  const backfill = parsePositiveInt(searchParams.get('backfill'), DEFAULT_BACKFILL, MAX_BACKFILL)
+  const backfill = Math.min(limit - 1, parsePositiveInt(searchParams.get('backfill'), DEFAULT_BACKFILL, MAX_BACKFILL))
   const offset = searchParams.get('tail') === '1' ? null : parseOffset(searchParams.get('offset'))
 
   const media = wireMedia(sessionId, searchParams)

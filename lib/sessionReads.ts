@@ -194,7 +194,8 @@ async function syncMessagesBestEffort(
   sessionId: string,
   messages: SessionMessage[],
 ): Promise<void> {
-  const key = `${currentProviderInstanceId(provider)}:${provider}:${sessionId}`
+  const instanceId = currentProviderInstanceId(provider)
+  const key = `${instanceId}:${provider}:${sessionId}`
   const durableMessages = messages.filter((message) => message.ephemeral !== true)
   const signature = messagesPersistSignature(durableMessages)
   if (persistedMessagesSignature.get(key) === signature) {
@@ -205,7 +206,10 @@ async function syncMessagesBestEffort(
   }
   await messageIndexPace.run(key, async () => {
     try {
-      await syncPersistedSessionMessages(provider, sessionId, durableMessages)
+      // Stamp the full history only on an actual index write. Neither the
+      // durable filter nor the persistence signature depends on provenance.
+      await syncPersistedSessionMessages(provider, sessionId,
+        durableMessages.map(message => messageForProviderInstance(message, instanceId)))
       rememberPersistedMessagesSignature(key, signature)
     } catch {
       // Persistence is opportunistic and must not break live provider reads.
@@ -470,9 +474,10 @@ async function readMessageWindow(provider: AgentProvider, sessionId: string, par
   if (!adapter.readAllMessages) unsupported(provider, 'readAllMessages')
   const { messages: raw, externalWriter } = await adapter.readAllMessages(sessionId)
   const instanceId = currentProviderInstanceId(provider)
-  const messages = raw.map((message) => messageForProviderInstance(message, instanceId))
-  await syncMessagesBestEffort(provider, sessionId, messages)
-  const window = await withPluginToolCards(provider, instanceId, sessionId, windowForParams(messages, params))
+  const page = windowForParams(raw, params)
+  const messages = page.messages.map(message => messageForProviderInstance(message, instanceId))
+  await syncMessagesBestEffort(provider, sessionId, raw)
+  const window = await withPluginToolCards(provider, instanceId, sessionId, { ...page, messages })
   return externalWriter ? { ...window, externalWriter: true } : window
 }
 

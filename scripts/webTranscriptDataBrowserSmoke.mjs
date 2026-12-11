@@ -110,6 +110,11 @@ try {
   await page.waitForFunction(() => document.querySelector('output').textContent.includes('restored-history'))
   assert.equal((await read()).loading, false)
   assert.equal((await requests()).length, 10, 'restoration reuses the stream for its history')
+  await page.evaluate(payload => window.__streams.at(-1).emit('messages', payload), {
+    offset: 901, total: 902, messages: [message('delta', 'restored')],
+  })
+  await page.waitForFunction(() => document.querySelector('output').textContent.includes('delta'))
+  assert.deepEqual((await read()).messages, ['restored-history', 'delta'])
   const initialStreams = await page.evaluate(() => window.__streams.length)
   await page.clock.runFor(8100)
   assert.equal((await requests()).length, 10, 'the initial history cancels the download fallback')

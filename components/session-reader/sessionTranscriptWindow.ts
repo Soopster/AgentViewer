@@ -50,8 +50,6 @@ export function applySessionTranscriptWindow(
   } else {
     const count = replace ? nextOffset : Math.max(previous.count, nextOffset)
     const fullTranscript = !replace && previous.fullTranscript
-    const cursorIndex = incoming.length - MESSAGE_POLL_BACKFILL
-    const cursorUuid = count === nextOffset && cursorIndex >= 0 ? incoming[cursorIndex]?.uuid : undefined
     // A replacement over what is already shown (a revisited session) keeps the
     // unchanged objects, so their rows do not render again.
     let messages = replace ? keepUnchanged(previous.messages, incoming)
@@ -60,6 +58,8 @@ export function applySessionTranscriptWindow(
     if (!fullTranscript && messages.length > SINGLE_SESSION_MESSAGE_MEMORY_LIMIT) {
       messages = messages.slice(-SINGLE_SESSION_MESSAGE_MEMORY_LIMIT)
     }
+    // A compact SSE delta may contain fewer rows than the polling overlap.
+    const cursorUuid = count === nextOffset ? messages.at(-MESSAGE_POLL_BACKFILL)?.uuid : undefined
     next = { messages, count, cursorUuid, fullTranscript, externalWriter }
   }
   return next.messages === previous.messages && next.count === previous.count

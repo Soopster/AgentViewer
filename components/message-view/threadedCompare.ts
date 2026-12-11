@@ -1,4 +1,5 @@
 'use client'
+import { sessionMessageWindowSignature } from '../../lib/sessionMessageWindow'
 import { compactStableFingerprint } from '../../lib/compactFingerprint'
 import type { ThreadedMessage } from '../../lib/threading'
 import type { Session, SessionMessage } from '../../lib/types'
@@ -104,35 +105,23 @@ function sessionMessageThreadedKey(message: SessionMessage): string {
   return `${message.provider ?? 'claude'}:${message.uuid}`
 }
 export function sessionMessageFingerprint(message: SessionMessage | undefined): string | null {
-  if (!message) return null
-  return [
-    message.type,
-    message.uuid,
-    message.timestamp ?? '',
-    message.turnId ?? '',
-    message.origin?.kind ?? '',
-    compactStableFingerprint(message.message),
-  ].join('|')
+  return message ? message.uuid + '|' + sessionMessageWindowSignature(message) : null
 }
 export function isDurableSessionMessage(message: SessionMessage): boolean {
   return message.ephemeral !== true
 }
 export function buildPendingMessageBaseline(messages: SessionMessage[], sessionId: string): PendingMessageBaseline {
   const durableMessages = messages.filter(isDurableSessionMessage)
-  const keys = new Set<string>()
-  const fingerprintsByKey = new Map<string, string | null>()
-  for (const message of durableMessages) {
-    const key = sessionMessageThreadedKey(message)
-    keys.add(key)
-    fingerprintsByKey.set(key, sessionMessageFingerprint(message))
-  }
+  // The reader retains immutable objects for unchanged rows. Keep those
+  // references for the pending turn and only hash replacements on demand.
+  const messagesByKey = new Map<string, SessionMessage>()
+  for (const message of durableMessages) messagesByKey.set(sessionMessageThreadedKey(message), message)
   return {
     count: durableMessages.length,
     lastUuid: durableMessages.at(-1)?.uuid ?? null,
     lastFingerprint: sessionMessageFingerprint(durableMessages.at(-1)),
     sessionId,
-    keys,
-    fingerprintsByKey,
+    messagesByKey,
   }
 }
 export function retargetPendingMessageBaseline(
@@ -145,8 +134,7 @@ export function retargetPendingMessageBaseline(
       lastUuid: null,
       lastFingerprint: null,
       sessionId,
-      keys: new Set(),
-      fingerprintsByKey: new Map(),
+      messagesByKey: new Map(),
     }
   }
   return { ...baseline, sessionId }
@@ -154,7 +142,7 @@ export function retargetPendingMessageBaseline(
 export function messagesChangedSinceBaseline(messages: SessionMessage[], baseline: PendingMessageBaseline): SessionMessage[] {
   return messages.filter((message) => {
     const key = sessionMessageThreadedKey(message)
-    const previousFingerprint = baseline.fingerprintsByKey.get(key)
-    return previousFingerprint === undefined || previousFingerprint !== sessionMessageFingerprint(message)
+    const previous = baseline.messagesByKey.get(key)
+    return !previous || (previous !== message && sessionMessageWindowSignature(previous) !== sessionMessageWindowSignature(message))
   })
 }

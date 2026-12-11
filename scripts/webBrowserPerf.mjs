@@ -11,7 +11,7 @@ const toolLines = Number(process.env.WEB_PERF_TOOL_LINES ?? 100)
 const sessions = Array.from({ length: size }, (_, i) => ({
   sessionId: `perf-${i}`, provider: 'codex', summary: `Performance session ${i}`,
   firstPrompt: `Investigate fixture ${i}`, cwd: '/synthetic/performance',
-  lastModified: 1_700_000_000_000 + i * 1000,
+  lastModified: Date.now() - i * 1000,
 }))
 const messages = Array.from({ length: messageCount }, (_, i) => ({
   type: i % 2 === 0 ? 'user' : 'assistant', uuid: `message-${i}`, session_id: 'perf-0',
@@ -39,7 +39,7 @@ try {
     if (url.origin !== origin) return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
     apiRequests.add(url.pathname)
-    let data = {}
+    let data = null
     if (url.pathname === '/api/provider') data = { provider: 'codex', providerInstanceId: 'codex', instances: [] }
     else if (url.pathname === '/api/sessions') data = { sessions }
     else if (url.pathname.endsWith('/messages')) {
@@ -52,6 +52,7 @@ try {
       }), offset, total: messageCount }
     }
     else if (/^\/api\/sessions\/perf-\d+$/.test(url.pathname)) data = { info: sessions[Number(url.pathname.split('-').at(-1))] }
+    if (!data) return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' })
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) })
   })
   const page = await context.newPage()
@@ -78,7 +79,7 @@ try {
   console.log(JSON.stringify({ workload: 'browser-sidebar-ready', contentKind, sessions: size, readyMs,
     domNodes: await page.locator('*').count(), mountedSessionRows: await page.locator('[data-session-key]').count(),
     longTasks: await page.evaluate(() => window.__webPerfLongTasks), errors, apiRequests: [...apiRequests] }))
-  const search = page.getByPlaceholder('Search title, tags, path, prompt…')
+  const search = page.getByPlaceholder('Search sessions…')
   const searchStarted = performance.now()
   await search.fill('Performance session 0')
   await page.waitForFunction(() => document.querySelectorAll('[data-session-key]').length === 1)
@@ -107,7 +108,7 @@ try {
     durationMs: performance.now() - openStarted, mountedTranscriptRows: await page.locator('[data-timeline-key]').count(),
     domNodes: await page.locator('*').count(), longTasks: await page.evaluate(() => window.__webPerfLongTasks), errors }))
   await page.evaluate(() => { window.__webPerfLongTasks = [] })
-  const composer = page.locator('textarea').filter({ visible: true }).first()
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true })
   await composer.fill('')
   await composer.focus()
   const typingSamples = []
@@ -117,10 +118,11 @@ try {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     typingSamples.push(performance.now() - started)
   }
-  assert.equal(await composer.inputValue(), 'performance')
+  assert.equal(await composer.innerText(), 'performance')
   console.log(JSON.stringify({ workload: 'browser-composer-type-two-frames', contentKind, messages: messageCount, samplesMs: typingSamples,
     longTasks: await page.evaluate(() => window.__webPerfLongTasks) }))
   await page.evaluate(() => { window.__webPerfLongTasks = [] })
+  await page.getByRole('button', { name: 'Search and filter this transcript' }).click()
   const transcriptSearch = page.getByPlaceholder('Search turns, tools, paths, commands…')
   const searchTurn = `Fixture turn ${messageCount - 1}`
   let started = performance.now()
@@ -134,8 +136,9 @@ try {
   await report('browser-transcript-search-clear', started)
   for (const mode of ['STREAM', 'AGENTS', 'CONT', 'FULL']) {
     started = performance.now()
-    await page.locator('button').filter({ hasText: 'VIEW' }).first().click()
-    await page.locator('button').filter({ hasText: mode }).last().click()
+    await page.getByRole('button', { name: 'More actions', exact: true }).click()
+    await page.getByRole('button', { name: 'View settings…' }).click()
+    await page.getByRole('button', { name: new RegExp('^' + mode, 'i') }).last().click()
     await page.locator('[data-timeline-key]').first().waitFor()
     await report(`browser-mode-${mode.toLowerCase()}`, started)
     const scroller = await page.locator('[data-timeline-key]').first().evaluate(row => {
