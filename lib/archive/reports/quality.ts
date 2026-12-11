@@ -14,6 +14,8 @@ export type ArchiveInsight = {
   at: number
   title: string
   text: string
+  /** The friction-log day this summarises. */
+  day?: string
   /** The record this insight is about, for a tool-effectiveness review. */
   session?: string
   /** Its conclusions, each opening onto the calls it cites. */
@@ -41,6 +43,27 @@ const ADVICE: Record<string, string> = {
   repeated_failing_tool_cycles: 'Tool loops happen. A permission rule or hook can stop the failing command.',
 }
 
+// The areas a penalty belongs to; anything else counts as workflow.
+const SIGNAL_GROUPS: [string, string[]][] = [
+  ['Prompt maturity', ['constraintless_first_prompt', 'missing_success_criteria', 'code_task_without_context']],
+  ['Context health', ['compactions', 'mid_task_compactions', 'context_pressure_high']],
+  ['Tool reliability', ['tool_failure_signals', 'tool_retries', 'consecutive_failures', 'repeated_failing_tool_cycles', 'edit_churn']],
+  ['Workflow and outcome', []],
+]
+
+function signalTables(scored: ArchiveRecord[], penalties: Map<string, { points: number; records: ArchiveRecord[] }>): ArchiveBlock[] {
+  const grouped = new Set(SIGNAL_GROUPS.flatMap(([, keys]) => keys))
+  return SIGNAL_GROUPS.map(([title, keys]) => {
+    const own = [...penalties].filter(([key]) => keys.length ? keys.includes(key) : !grouped.has(key)).sort((a, b) => b[1].records.length - a[1].records.length)
+    const affected = new Set(own.flatMap(([, entry]) => entry.records)).size
+    return {
+      kind: 'table' as const, half: true, title: `${title} · ${affected} of ${scored.length} sessions`, empty: 'No affected sessions.',
+      columns: [{ label: 'Signal', grow: true }, { label: 'Sessions', align: 'right' as const }, { label: 'Share', align: 'right' as const }, { label: 'Outcome', align: 'right' as const }],
+      rows: own.map(([key, entry]) => ({ cells: [penaltyLabel(key), fmtNum(entry.records.length), pct(entry.records.length, scored.length), key.startsWith('outcome_') ? '—' : outcomeLift(entry.records, scored).replace(' · ', '') || '—'] })),
+    }
+  })
+}
+
 const severity = (points: number) => points >= 15 ? 'high' : points >= 8 ? 'medium' : 'low'
 const gradeOf = (score: number) => score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : score >= 40 ? 'D' : 'F'
 
@@ -49,7 +72,7 @@ export function qualityReport(context: ReportContext, insights: readonly Archive
   const automation = option('automation', 'Sessions', [['all', 'All sessions'], ['interactive', 'Interactive'], ['automated', 'Automated']])
   const records = window.records.filter((record) => (record.endedAt ?? 0) >= window.from && (record.startedAt ?? 0) <= window.to
     && (automation === 'all' || (record.health.archetype === 'automation') === (automation === 'automated')))
-  if (view === 'friction') return friction(context, records)
+  if (view === 'friction') return friction(context, records, insights)
   if (view === 'insights') return insightBlocks(context, insights)
   const scored = records.filter((record) => record.health.score !== null)
   const penalties = new Map<string, { points: number; records: ArchiveRecord[] }>()
@@ -148,7 +171,7 @@ function patterns(records: ArchiveRecord[], scored: ArchiveRecord[], penalties: 
     kind: 'table', title: 'Recommendations', empty: 'Nothing crosses a threshold in this range.',
     columns: [{ label: 'Next action', grow: true }, { label: 'Evidence' }],
     rows: recommendations.map(([key, entry]) => ({ cells: [ADVICE[key], `${entry.records.length} of ${scored.length} sessions`] })),
-  }, {
+  }, ...signalTables(scored, penalties), {
     kind: 'groups', title: `Quality patterns · ${scored.length} of ${records.length} sessions scored`, empty: 'No penalties in this range.',
     rows: ranked.map(([key, entry]) => {
       const mean = Math.round(entry.points / entry.records.length)
@@ -170,7 +193,7 @@ function patterns(records: ArchiveRecord[], scored: ArchiveRecord[], penalties: 
   }]
 }
 
-function friction({ window, option }: ReportContext, records: ArchiveRecord[]): ArchiveBlock[] {
+function friction({ window, option }: ReportContext, records: ArchiveRecord[], insights: readonly ArchiveInsight[]): ArchiveBlock[] {
   const all = records.flatMap((record) => record.friction.map((item) => ({ item, record, day: localDay(item.at) })))
   const days = [...new Set(all.filter((entry) => inRange(window, entry.item.at)).map((entry) => entry.day))].sort().reverse()
   const day = option('day', 'Day', [['all', 'Every day'], ...days.slice(0, 60).map((entry) => [entry, entry] as [string, string])], days[0] ?? 'all')
@@ -200,6 +223,7 @@ function friction({ window, option }: ReportContext, records: ArchiveRecord[]): 
       rows: own.slice(0, 60).map(({ item, record }) => ({ cells: [when(item.at), item.text, record.title], ref: refOf(record, item.uuid) })),
     })),
     ...(items.length ? [] : [{ kind: 'note' as const, tone: 'good' as const, text: 'No friction recorded for this day.' }]),
+    ...insights.filter((insight) => insight.day === day).slice(0, 1).flatMap((insight) => insightBlock(insight)),
   ]
 }
 

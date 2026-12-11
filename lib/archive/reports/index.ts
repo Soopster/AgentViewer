@@ -92,7 +92,7 @@ export function buildReport(records: readonly ArchiveRecord[], request: ArchiveR
     : request.report === 'dashboard' ? dashboardReport(context, extras.outcomes ?? null)
     : request.report === 'activity' ? activityReport(context)
     : request.report === 'quality' ? qualityReport(context, extras.insights ?? [])
-    : request.report === 'edits' ? editsReport(context)
+    : request.report === 'edits' ? editsReport(context, request.options?.path)
     : request.report === 'secrets' ? secretsReport(context)
     : sessionReport(records.find((record) => record.provider === request.session?.provider && record.sessionId === request.session?.sessionId), extras.insights)
 

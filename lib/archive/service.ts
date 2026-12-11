@@ -25,7 +25,7 @@ export async function reportExtras(records: ArchiveRecord[], request: ArchiveReq
     const scoped = request.cwd ? records.filter((record) => record.cwd?.startsWith(request.cwd!)) : records
     return { outcomes: await readOutcomes(scoped.filter((record) => (record.endedAt ?? record.modified) >= from), from || Date.parse('2000-01-01'), to, git === 'github') }
   }
-  if (request.report === 'session' || (request.report === 'quality' && request.view === 'insights')) return { insights: await readInsights() }
+  if (request.report === 'session' || (request.report === 'quality' && (request.view === 'insights' || request.view === 'friction'))) return { insights: await readInsights() }
   return {}
 }
 
@@ -55,6 +55,12 @@ export async function generateArchiveInsight(request: ArchiveRequest): Promise<{
     const record = records.find((entry) => entry.provider === request.session?.provider && entry.sessionId === request.session?.sessionId)
     if (!record) throw new Error('This session has not been read yet.')
     return { id: (await generateToolReview(record)).id }
+  }
+  if (request.view === 'friction') {
+    const shown = buildReport(records, request, scanStatus())
+    const day = shown.controls.find((control) => control.id === 'day')?.value
+    if (!day || day === 'all') throw new Error('Pick one day to summarise.')
+    return { id: (await generateInsight(reportMarkdown(shown, 40), 'friction', request.options?.focus, day)).id }
   }
   const parts = (['health', 'patterns', 'friction'] as const).map((view) =>
     reportMarkdown(buildReport(records, { ...request, report: 'quality', view, options: { ...request.options, day: 'all' } }, scanStatus()), 20))

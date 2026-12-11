@@ -67,6 +67,8 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
   const [top, setTop] = useState(0)
   const [picker, setPicker] = useState<{ id: string; index: number; top: number } | null>(null)
   const [help, setHelp] = useState(false)
+  // The path filter being typed on Recent edits; null when not typing.
+  const [typing, setTyping] = useState<string | null>(null)
   const helpScroll = useRef<ScrollBoxRenderable | null>(null)
   const serviceRef = useRef(service)
   serviceRef.current = service
@@ -196,7 +198,7 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
     start.setDate(start.getDate() - (length - 1))
     setCustom({ from: start.toLocaleDateString('sv-SE'), to: end.toLocaleDateString('sv-SE') })
   }
-  const insights = report === 'session' || (report === 'quality' && document?.view === 'insights')
+  const insights = report === 'session' || (report === 'quality' && (document?.view === 'insights' || document?.view === 'friction'))
   const generate = () => {
     if (asking !== 'confirm') { setAsking('confirm'); return }
     setAsking('running')
@@ -216,6 +218,14 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
         else if (key.name === 'up' || key.sequence === 'k') scroll?.scrollBy(-1)
         return true
       }
+      if (typing !== null) {
+        const apply = (path: string) => { setChoices((previous) => ({ ...previous, path, page: '1' })); setTop(0); setCursor(null) }
+        if (key.name === 'escape') { setTyping(null); apply('') }
+        else if (key.name === 'return') { setTyping(null); apply(typing) }
+        else if (key.name === 'backspace') setTyping(typing.slice(0, -1))
+        else if (!key.ctrl && !key.meta && key.sequence && key.sequence >= ' ' && key.sequence !== '\x7f') setTyping(typing + key.sequence)
+        return true
+      }
       if (picker && picked) {
         if (key.name === 'escape') setPicker(null)
         else if (key.name === 'return' || key.name === 'space') {
@@ -231,6 +241,7 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
       }
       if (key.name === 'escape' || key.sequence === 'q') { close(); return true }
       if (key.sequence === '?') { setHelp(true); return true }
+      if (key.sequence === '/' && report === 'edits') { setTyping(choices.path ?? ''); return true }
       if (key.name === 'down') { scrollTo(first + 1); return true }
       if (key.name === 'up') { scrollTo(first - 1); return true }
       if (key.sequence === 'j') { move(1); return true }
@@ -289,6 +300,7 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
     'esc close',
   ].join(' · ')
   const hints = [
+    ...(report === 'edits' ? [typing !== null ? `path: ${typing}▏ ⏎ apply · esc clear` : `/ filter path${choices.path ? ` (${choices.path})` : ''}`] : []),
     ...(cwd && report !== 'session' ? [`a ${scoped ? 'all projects' : 'this project'}`] : []),
     ...(report !== 'session' && range !== 'all' ? ['[/] earlier·later'] : []),
     ...(insights ? [asking === 'confirm' ? 'G again to spend usage' : asking === 'running' ? 'asking the model…' : 'G generate'] : []),
