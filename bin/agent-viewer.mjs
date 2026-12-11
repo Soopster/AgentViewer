@@ -12,7 +12,7 @@ const COORD_CLI_VERBS = ['run', 'join', 'runs', 'whoami', 'status', 'delegate', 
 // Mirrors SESSION_CLI_VERBS in agent-viewer-session-cli.mjs (sessionCliSmoke pins it).
 // Mirrors TERMINAL_CLI_VERBS in agent-viewer-terminal-cli.mjs (terminalControlSmoke pins it).
 const TERMINAL_CLI_VERBS = ['list', 'read', 'send', 'keys', 'run', 'wait', 'windows', 'window']
-const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain', 'search', 'tool-calls', 'usage', 'compactions', 'commits', 'watch']
+const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain', 'search', 'tool-calls', 'usage', 'compactions', 'commits', 'watch', 'label', 'parent']
 // Mirrors SCHEDULE_CLI_VERBS in agent-viewer-schedule-cli.mjs (scheduleCliSmoke pins it).
 const SCHEDULE_CLI_VERBS = ['list', 'add', 'rm', 'run', 'pause', 'resume']
 
@@ -209,6 +209,7 @@ Modes:
   trash      Trashed sessions: list, restore, empty
   prune      Move sessions matching filters to the trash
   projects   Report folders under one project name
+  usage-import  Billed usage from Cursor or an xAI export
   recall     Lessons extracted from past sessions
   images     Search the text inside session images
   sync       One archive across machines, through a shared folder
@@ -704,7 +705,7 @@ if (command === '-h' || command === '--help' || command === 'help') {
     forwardSignals(child)
     trackExit(child)
   }
-} else if (['import', 'friction', 'semantic', 'trash', 'prune', 'projects', 'recall', 'images', 'sync', 'replica', 'db', 'capture'].includes(command)) {
+} else if (['import', 'friction', 'semantic', 'trash', 'prune', 'projects', 'usage-import', 'recall', 'images', 'sync', 'replica', 'db', 'capture'].includes(command)) {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {

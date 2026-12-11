@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { captureRun } from '../lib/archive/capture'
 import { checkDatabase, compactDatabase, databaseFiles } from '../lib/archive/maintenance'
 import { pushClickHouse, pushPostgres, pushPostgresRecords, pushPostgresTranscripts, sharedChat, type SharedChat } from '../lib/archive/replica'
-import { configureSync, publishRecords, readOtherMachines } from '../lib/panels/archiveSync'
+import { configureSync, dumpRecords, pullMachine, publishRecords, readOtherMachines } from '../lib/panels/archiveSync'
 import { imageSearch, scanImages } from '../lib/panels/imageSearch'
 import { readEntries, recall, recallBrief } from '../lib/panels/recall'
 import { isAgentProvider } from '../lib/provider'
@@ -13,6 +13,7 @@ import { importChats } from '../lib/panels/chatImport'
 import { frictionIssues, frictionPatterns } from '../lib/panels/frictionIssues'
 import { buildIndex, configureEmbeddings, semanticSearch } from '../lib/panels/semanticSearch'
 import { deleteTrashed, pruneMatches, trashedFrom, type PruneFilter } from '../lib/panels/sessionTrash'
+import { importCursorUsage, importXaiCsv } from '../lib/panels/usageImport'
 import { mapProject, projectInventory, readProjectRules, unmapProject } from '../lib/panels/projectMap'
 import { addToTrash, readTrash, removeFromTrash } from '../lib/panels/trashStore'
 
@@ -29,7 +30,10 @@ const HELP = `Usage:
   agent-viewer projects [list] [--json] | map <folder> <name> | unmap <folder>
   agent-viewer recall list|brief [<words>] [--project <path>] | extract <session-id> --provider <p> | accept <id> | delete <id>
   agent-viewer images scan | search <text>                  Text inside session images (needs tesseract)
-  agent-viewer sync configure <folder> | publish | status   One archive across machines
+  agent-viewer sync configure <folder|s3://…> | publish | pull <host> | status
+                     One archive across machines: a shared folder, an S3 bucket (aws CLI) or SSH
+  agent-viewer usage-import cursor [--days <n>] [--email <e>] | grok <csv>
+                     Billed usage from Cursor's Admin API (CURSOR_ADMIN_API_KEY) or an xAI export
   agent-viewer replica postgres|clickhouse <url>            Push content-free session rows
   agent-viewer replica postgres <url> --records [--transcripts]
                      Push report records (and secret-redacted transcripts) for a shared web view:
@@ -130,7 +134,19 @@ async function main() {
       const found = await imageSearch.read({ panel: 'image-search', query: rest.join(' ') })
       for (const row of found.rows) console.log(`${row.ref?.provider}  ${row.ref?.sessionId}  ${row.detail}`)
     } else throw new Error(HELP)
+  } else if (command === 'usage-import') {
+    const key = process.env.CURSOR_ADMIN_API_KEY
+    if (verb === 'grok' && rest[0]) { const done = await importXaiCsv(rest[0]); console.log(`${done.added} new of ${done.total} usage lines`) }
+    else if (verb === 'cursor') {
+      if (!key) throw new Error('Set CURSOR_ADMIN_API_KEY to a Cursor team admin key.')
+      const days = Number(flag('days') || 30)
+      if (!(days > 0 && days <= 365)) throw new Error('--days takes 1 to 365.')
+      const done = await importCursorUsage({ key, days, email: flag('email'), base: process.env.CURSOR_API_URL })
+      console.log(`${done.added} new of ${done.total} usage events`)
+    } else throw new Error(HELP)
   } else if (command === 'sync') {
+    if (verb === 'dump') { await scanArchive(); process.stdout.write(JSON.stringify(await dumpRecords()), () => process.exit(0)); return new Promise<void>(() => {}) }
+    if (verb === 'pull' && rest[0]) { console.log(`Read ${await pullMachine(rest[0])} sessions from ${rest[0]}`); return }
     if (verb === 'configure' && rest[0]) { console.log(await configureSync(rest[0])); await scanArchive(); console.log(`Published ${await publishRecords()} sessions`) }
     else if (verb === 'publish') { await scanArchive(); console.log(`Published ${await publishRecords()} sessions`) }
     else for (const machine of await readOtherMachines()) console.log(`${machine.machine}  ${machine.records.length} sessions  ${new Date(machine.at).toISOString()}`)

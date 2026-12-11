@@ -155,13 +155,14 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
       const cost = price
         ? (row.inputTokens * price.in + row.outputTokens * price.out + row.cacheReadTokens * (price.cacheRead ?? price.in) + row.cacheWriteTokens * (price.cacheWrite ?? price.in)) / 1_000_000
         : null
-      const bucket = usage.get(`${date} ${model}`) ?? { day: date, model, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: price ? 0 : null }
+      const hour = at ? at - (at % 3_600_000) : undefined
+      const bucket = usage.get(`${date} ${hour} ${model}`) ?? { day: date, at: hour, model, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: price ? 0 : null }
       bucket.input += row.inputTokens
       bucket.output += row.outputTokens
       bucket.cacheRead += row.cacheReadTokens
       bucket.cacheWrite += row.cacheWriteTokens
       if (cost !== null) bucket.cost = (bucket.cost ?? 0) + cost
-      usage.set(`${date} ${model}`, bucket)
+      usage.set(`${date} ${hour} ${model}`, bucket)
     }
 
     for (const name of row.toolNames) {

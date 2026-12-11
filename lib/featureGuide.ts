@@ -47,6 +47,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     notes: ['Queries and redacted conversation text are sent to the configured endpoint. A local embeddings server keeps that traffic on your machine.'],
   },
   {
+    id: 'archive-extras', added: '2026-12-11', title: 'Billed usage, machine pulls and period exports',
+    area: 'Review', plugin: 'archive-sync', command: 'archive-sync',
+    summary: 'Add Cursor and Grok usage to the reports, read another machine over SSH or through S3, and export closed hours for other tools.',
+    tui: ['In a shell: `agent-viewer usage-import cursor`, `agent-viewer report day 2026-12-10`, `agent-viewer session label current ticket=42`.', 'In “Machine sync”, press s to pull a host over SSH.'],
+    web: ['Imported usage appears in Analytics. Open “Machine sync” to pull over SSH or choose an s3:// folder.'],
+  },
+  {
     id: 'project-map', added: '2026-12-11', title: 'Merge and rename projects in reports',
     area: 'Review', plugin: 'project-map', command: 'project-map',
     summary: 'Report the sessions under several folders as one named project. Rules change grouping only; nothing is moved.',

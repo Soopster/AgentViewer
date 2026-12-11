@@ -2,6 +2,7 @@
 import { withOtherMachines } from '../panels/archiveSync'
 import { importedRecords } from '../panels/chatImport'
 import { applyProjectRules, mappedFolder, readProjectRules } from '../panels/projectMap'
+import { importedUsageRecords } from '../panels/usageImport'
 import { readTrash } from '../panels/trashStore'
 import { reportMarkdown } from './format'
 import { generateInsight, readInsights } from './insights'
@@ -37,7 +38,7 @@ export async function readArchiveReport(request: ArchiveRequest, options: { refr
     running = true
   }
   const trash = await readTrash()
-  const records = (await withOtherMachines([...Object.values(state.records), ...await importedRecords()])).filter((record) => !trash[record.key])
+  const records = (await withOtherMachines([...Object.values(state.records), ...await importedRecords(), ...await importedUsageRecords()])).filter((record) => !trash[record.key])
   // Git outcomes read the real folders; the report groups by the mapped ones.
   const extras = await reportExtras(records, request)
   const rules = await readProjectRules()

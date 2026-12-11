@@ -6,6 +6,9 @@ import { buildReport, rangeStart, REPORT_VIEWS } from '../lib/archive/reports'
 import { generateArchiveInsight, reportExtras } from '../lib/archive/service'
 import { scanArchive, scanStatus } from '../lib/archive/scanner'
 import { readArchive } from '../lib/archive/store'
+import { periodDocuments } from '../lib/archive/periodExport'
+import { importedUsageRecords } from '../lib/panels/usageImport'
+import { readAnnotations } from '../lib/sessionAnnotations.mjs'
 import { applyProjectRules, mappedFolder, readProjectRules } from '../lib/panels/projectMap'
 import { ARCHIVE_RANGES, type ArchiveRange, type ArchiveReportId, type ArchiveRequest } from '../lib/archive/types'
 import { INDEXABLE_PROVIDER_IDS } from '../lib/extensions/providers/catalog'
@@ -28,8 +31,10 @@ Other:
   insight    Ask a model about the quality report and save the answer (spends usage)
   scan       Read changed sessions now (--full re-reads all)
   export-sessions    One row per session as JSON (--format ndjson), content-free;
-             filters: --range --project --provider --outcome <o> --grade <g> --has-secret --min-messages <n>
+             filters: --range --project --provider --outcome <o> --grade <g> --has-secret --min-messages <n> --label <l>
   statusline One line: today's cost and tokens, for a shell prompt or status bar
+  hour <YYYY-MM-DD-HH> | day <YYYY-MM-DD> | digest --from <day> --to <day>
+             One document per closed UTC hour with activity, usage and a checksum
   conversations [<session-id>]   Visible user and assistant text as JSON lines, secrets redacted;
              filters: --range --project --provider
   export <session-id> --provider <id> [--format markdown|html] [--file|--gist] [--no-tools]
@@ -134,8 +139,17 @@ async function main() {
       && (!option('outcome') || record.health.outcome === option('outcome')) && (!option('grade') || record.health.grade === option('grade'))
       && (!args.includes('--has-secret') || record.secrets.length > 0) && record.prompts + record.replies >= minimum)
       .sort((a, b) => (b.endedAt ?? b.modified) - (a.endedAt ?? a.modified))
-      .map(sessionRow)
+      .map((record) => ({ ...sessionRow(record), ...readAnnotations()[record.sessionId] }))
+      .filter((row) => !option('label') || (row as { labels?: string[] }).labels?.includes(option('label')!))
     process.stdout.write(option('format') === 'ndjson' ? rows.map((row) => `${JSON.stringify(row)}\n`).join('') : `${JSON.stringify({ sessions: rows }, null, 2)}\n`)
+    return
+  }
+
+  if (command === 'hour' || command === 'day' || command === 'digest') {
+    await refresh(false, true)
+    const records = [...Object.values((await readArchive()).records), ...await importedUsageRecords()]
+    const documents = periodDocuments(applyProjectRules(records, await readProjectRules()), command, command === 'digest' ? [option('from') ?? '', option('to') ?? ''] : [args[1] ?? ''])
+    process.stdout.write(`${JSON.stringify(documents, null, 2)}\n`)
     return
   }
 
@@ -203,7 +217,7 @@ async function main() {
   const stored = Object.values(state.records)
   const extras = await reportExtras(stored, request)
   const rules = await readProjectRules()
-  const records = applyProjectRules(stored, rules)
+  const records = applyProjectRules([...stored, ...await importedUsageRecords()], rules)
   if (request.cwd) request.cwd = mappedFolder(request.cwd, rules)
   const document = buildReport(records, request, { ...scanStatus(), finishedAt: state.finishedAt }, Date.now(), extras)
 

@@ -7,7 +7,7 @@
 // JSON on stdout; a failure is JSON on stderr with exit 1, a usage error exits 2,
 // and a `wait` that timed out exits 3 (the same codes as `coord`).
 
-export const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain', 'search', 'tool-calls', 'usage', 'compactions', 'commits', 'watch']
+export const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain', 'search', 'tool-calls', 'usage', 'compactions', 'commits', 'watch', 'label', 'parent']
 
 const WAIT_STATES = ['working', 'blocked', 'idle']
 const POLL_MS = 1000
@@ -15,6 +15,7 @@ const EXIT_TIMEOUT = 3
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { labelSession, readAnnotations, setParent } from '../lib/sessionAnnotations.mjs'
 import { classifyAnyAgent, explainScreen, findAgentManifest } from '../lib/terminalAgentDetect.mjs'
 
 class UsageError extends Error {}
@@ -37,6 +38,9 @@ const USAGE = `Usage: agent-viewer session <verb> [options]
   commits <id> [--provider <p>]           Commits made while the session ran, or stamped with it
   watch <id> [--provider <p>] [--timeout <ms>]
                                           New messages as JSON lines until interrupted
+  label <id> [k=v…] [--remove <label>] [--replace] [--clear]
+                                          Your own labels; list --label <label> filters by one
+  parent <id> [<parent-id>] [--clear]     The session that launched this one
   report --state working|blocked|idle --source <name> [--session <id>] [--seq <n>] [--ttl <ms>]
                                           An agent that is not an SDK provider says what it is
                                           doing (from a hook); a report lapses after --ttl
@@ -54,7 +58,7 @@ function normalizeUrl(value) {
   return /^https?:\/\//.test(value) ? value.replace(/\/+$/, '') : `http://${value.replace(/\/+$/, '')}`
 }
 
-export function parseSessionCliArgs(argv, booleans = new Set(['wait', 'compact'])) {
+export function parseSessionCliArgs(argv, booleans = new Set(['wait', 'compact', 'replace', 'clear'])) {
   const positionals = []
   const flags = {}
   for (let index = 0; index < argv.length; index += 1) {
@@ -238,6 +242,19 @@ export async function runSessionCli(argv) {
     if (typeof flags.provider === 'string') params.set('provider', flags.provider)
     if (flags.limit !== undefined) params.set('limit', String(numberFlag(flags, 'limit', 50)))
     result = await json(base, `/api/sessions${params.size ? `?${params}` : ''}`)
+    const annotations = readAnnotations()
+    const annotated = (result.sessions ?? result).map((session) => ({ ...session, ...annotations[session.sessionId] }))
+    const listed = typeof flags.label === 'string' ? annotated.filter((session) => session.labels?.includes(flags.label)) : annotated
+    result = Array.isArray(result) ? listed : { ...result, sessions: listed }
+  } else if (verb === 'label') {
+    const id = sessionId(rest[0])
+    const labels = rest.slice(1)
+    const remove = typeof flags.remove === 'string' ? [flags.remove] : []
+    if (!labels.length && !remove.length && !flags.clear) result = { sessionId: id, labels: readAnnotations()[id]?.labels ?? [] }
+    else result = { sessionId: id, ...labelSession(id, flags.clear ? [] : labels, { remove, replace: Boolean(flags.clear || flags.replace) }) }
+  } else if (verb === 'parent') {
+    const id = sessionId(rest[0])
+    result = { sessionId: id, ...(rest[1] || flags.clear ? setParent(id, flags.clear ? null : rest[1]) : readAnnotations()[id] ?? { labels: [], parent: null }) }
   } else if (verb === 'search') {
     const text = rest.join(' ').trim()
     if (!text) throw new UsageError('search needs the text to look for.')
@@ -272,7 +289,8 @@ export async function runSessionCli(argv) {
     const messages = await allMessages(base, id, query)
     result = verb === 'usage' ? { sessionId: id, models: usageOf(messages) } : { sessionId: id, toolCalls: toolCallsOf(messages) }
   } else if (verb === 'get') {
-    result = await readState(base, sessionId(rest[0]), flags)
+    const id = sessionId(rest[0])
+    result = { ...await readState(base, id, flags), ...readAnnotations()[id] }
   } else if (verb === 'read') {
     const id = sessionId(rest[0])
     const tail = numberFlag(flags, 'tail', 20)

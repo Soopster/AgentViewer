@@ -119,6 +119,8 @@ export type ArchiveService = {
 export type UsageBucket = {
   /** Local calendar day, YYYY-MM-DD. */
   day: string
+  /** Epoch ms of the UTC hour, for hourly exports. */
+  at?: number
   model: string
   input: number
   output: number
