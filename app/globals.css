@@ -54,6 +54,8 @@
 @custom-variant dark (&:is([data-theme="dark"] *));
 
 :root {
+  /* Panels draw highlights with this; each theme supplies --violet. */
+  --accent: var(--violet);
   --render-font: 'IBM Plex Sans', system-ui, sans-serif;
 }
 
