@@ -89,5 +89,6 @@ export function toolFacts(messages: SessionMessage[]): { tools: Record<string, A
     const last = (open as { sequence: ArchiveSequence }).sequence.steps.at(-1)!.status
     finish(last === 'open' ? 'open' : 'abandoned')
   }
+  if (calls.at(-1)?.result === null) vitals.orphan = true
   return { tools, sequences, vitals }
 }

@@ -142,7 +142,7 @@ export type ToolCategory = 'Read' | 'Edit' | 'Write' | 'Bash' | 'Grep' | 'Glob' 
 export type ArchiveToolUse = { calls: number; errors: number; empty: number; repeats: number; recovered: number; abandoned: number }
 export type ArchiveSequenceStep = { tool: string; status: 'ok' | 'error' | 'empty' | 'open'; uuid: string; input: string; ms: number }
 export type ArchiveSequence = { tool: string; steps: ArchiveSequenceStep[]; ending: 'recovered' | 'abandoned' | 'open' | 'unknown' }
-export type ArchiveVitals = { toolMs: number; slowest: { name: string; ms: number; uuid: string } | null; subagents: number }
+export type ArchiveVitals = { /** The transcript stops on a tool call that never answered. */ orphan?: boolean; toolMs: number; slowest: { name: string; ms: number; uuid: string } | null; subagents: number }
 
 /** What one session did on one local day. */
 export type ArchiveDay = {

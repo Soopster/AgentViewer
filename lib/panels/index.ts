@@ -9,6 +9,7 @@ const LOADERS: Record<PanelId, () => Promise<PanelModule>> = {
   'session-recall': async () => (await import('./recall')).recall,
   'image-search': async () => (await import('./imageSearch')).imageSearch,
   'archive-sync': async () => (await import('./archiveSync')).archiveSync,
+  'session-filter': async () => (await import('./sessionFilter')).sessionFilter,
   'project-map': async () => (await import('./projectMap')).projectMap,
 }
 

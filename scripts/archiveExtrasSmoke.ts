@@ -88,4 +88,12 @@ await new Promise<void>((resolve) => sink.listen(0, resolve))
 await uploadRawSession(raw, `http://127.0.0.1:${(sink.address() as AddressInfo).port}/raw`, 't')
 sink.close()
 assert.equal(JSON.parse(received).sessionId, 's')
+// The session list filters.
+const { matchesFilter, sessionStatus } = await import('../lib/panels/sessionFilter')
+const now = 10_000_000_000
+const row = { title: 'Fix login', sessionId: 's1', provider: 'claude', cwd: '/r/shop', prompts: 3, endedAt: now - 2 * 3_600_000, modified: 0, health: { archetype: 'standard' }, vitals: { orphan: true } } as never
+const extra = { now, labels: () => ['ticket=ABC'], pr: () => 'https://github.com/o/r/pull/12' }
+assert.equal(sessionStatus(row, now), 'unclean')
+assert.ok(matchesFilter(row, 'agent:claude project:shop min:3 status:unclean label:ticket=ABC pr:o/r#12 -single -automated login', extra))
+for (const miss of ['min:4', 'status:stale', 'pr:o/r#1', 'agent:codex', 'absent']) assert.equal(matchesFilter(row, miss, extra), false, miss)
 console.log('archiveExtrasSmoke ok')

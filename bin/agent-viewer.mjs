@@ -214,6 +214,7 @@ Modes:
   images     Search the text inside session images
   sync       One archive across machines, through a shared folder
   replica    Push session rows to PostgreSQL or ClickHouse
+  find       Filter sessions (min:3 status:unclean label:k=v -single)
   raw        Export or upload a Claude session's own entries
   db         Database sizes, integrity check and compaction
   capture    Exact usage of one non-interactive agent run
@@ -706,7 +707,7 @@ if (command === '-h' || command === '--help' || command === 'help') {
     forwardSignals(child)
     trackExit(child)
   }
-} else if (['import', 'friction', 'semantic', 'trash', 'prune', 'projects', 'usage-import', 'raw', 'recall', 'images', 'sync', 'replica', 'db', 'capture'].includes(command)) {
+} else if (['import', 'friction', 'semantic', 'trash', 'prune', 'projects', 'usage-import', 'raw', 'find', 'recall', 'images', 'sync', 'replica', 'db', 'capture'].includes(command)) {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {

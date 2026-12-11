@@ -54,6 +54,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     web: ['Imported usage appears in Analytics. Open “Machine sync” to pull over SSH or choose an s3:// folder.'],
   },
   {
+    id: 'session-filter', added: '2026-12-11', title: 'Filter every session',
+    area: 'Review', plugin: 'session-filter', command: 'session-filter',
+    summary: 'Find sessions by agent, project, prompt count, status, label or linked pull request.',
+    tui: ['Open “Find sessions” from the command palette, press / and type filters such as `min:3 status:unclean -single`. Press l to label a session.'],
+    web: ['Open “Find sessions” from the command palette and type filters in the search box. The shell has `agent-viewer find`.'],
+  },
+  {
     id: 'project-map', added: '2026-12-11', title: 'Merge and rename projects in reports',
     area: 'Review', plugin: 'project-map', command: 'project-map',
     summary: 'Report the sessions under several folders as one named project. Rules change grouping only; nothing is moved.',

@@ -15,6 +15,7 @@ import { buildIndex, configureEmbeddings, semanticSearch } from '../lib/panels/s
 import { deleteTrashed, pruneMatches, trashedFrom, type PruneFilter } from '../lib/panels/sessionTrash'
 import { importCursorUsage, importXaiCsv } from '../lib/panels/usageImport'
 import { readRawSession, uploadRawSession } from '../lib/archive/rawSession'
+import { findSessions, FILTER_HELP } from '../lib/panels/sessionFilter'
 import { mapProject, projectInventory, readProjectRules, unmapProject } from '../lib/panels/projectMap'
 import { addToTrash, readTrash, removeFromTrash } from '../lib/panels/trashStore'
 
@@ -41,6 +42,8 @@ const HELP = `Usage:
                      run agent-viewer web with AGENT_VIEWER_ARCHIVE_DATABASE=<url>
   agent-viewer raw export <session-id> [--out <file>] | upload <session-id> <url> [--reveal]
                      A Claude session's own entries, secrets redacted (token: AGENT_VIEWER_RAW_TOKEN)
+  agent-viewer find [words and filters] [--json]
+                     Sessions matching AgentsView's list filters
   agent-viewer db stats | check | compact --yes
   agent-viewer capture --provider claude|codex [--result <file>] -- <command…>`
 
@@ -184,6 +187,11 @@ async function main() {
     else if (flag('out')) { await writeFile(flag('out')!, JSON.stringify(session), { mode: 0o600 }); console.log(`Wrote ${flag('out')}`) }
     else process.stdout.write(`${JSON.stringify(session)}\n`, () => process.exit(0))
     if (verb === 'export' && !flag('out')) return new Promise<void>(() => {})
+  } else if (command === 'find') {
+    const words = [verb, ...rest].filter((word) => word && word !== '--json').join(' ')
+    const found = (await findSessions(words)).map(({ record, status, labels }) => ({ sessionId: record.sessionId, provider: record.provider, title: record.title, prompts: record.prompts, status, labels }))
+    if (has('json')) console.log(JSON.stringify(found))
+    else console.log(found.map((row) => `${row.sessionId}  ${row.provider}  ${row.status}  ${row.title}`).join('\n') || `No sessions. Filters: ${FILTER_HELP}`)
   } else if (command === 'db') {
     const files = await databaseFiles()
     if (!verb || verb === 'stats') for (const file of files) console.log(`${(file.bytes / 1048576).toFixed(1).padStart(8)} MB  ${file.path}`)
