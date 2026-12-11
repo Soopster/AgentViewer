@@ -6,6 +6,7 @@ import { readdir, readFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { deriveRecord } from '../archive/derive'
+import { readPostgresTranscripts } from '../archive/replica'
 import type { ArchiveRecord } from '../archive/types'
 import type { AgentProvider, SessionMessage } from '../types'
 import { readHistory } from './historyImport'
@@ -77,7 +78,24 @@ export async function importChats(input: string): Promise<{ added: number; updat
   return counts
 }
 
+let shared: { url: string; at: number; chats: ImportedChat[] } | null = null
+
+/** Conversations a team pushed to AGENT_VIEWER_ARCHIVE_DATABASE. */
+async function sharedChats(): Promise<ImportedChat[]> {
+  const url = process.env.AGENT_VIEWER_ARCHIVE_DATABASE
+  if (!url) return []
+  if (shared?.url !== url || Date.now() - shared.at > 60_000) shared = { url, at: Date.now(), chats: await readPostgresTranscripts(url) }
+  return shared.chats
+}
+
+/** What was imported here, plus what the team shared. */
 export async function readImports(): Promise<ImportedChat[]> {
+  const own = await localImports()
+  const ids = new Set(own.map((chat) => chat.id))
+  return [...own, ...(await sharedChats()).filter((chat) => !ids.has(chat.id))].sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+async function localImports(): Promise<ImportedChat[]> {
   const names = await readdir(directory()).catch(() => [] as string[])
   const chats = await Promise.all(names.filter((name) => name.endsWith('.json')).map((name) => readJson<ImportedChat | null>(path.join(directory(), name), null).catch(() => null)))
   return chats.filter((chat): chat is ImportedChat => chat !== null).sort((a, b) => b.updatedAt - a.updatedAt)
@@ -87,7 +105,7 @@ const transcript = (chat: ImportedChat) => chat.messages.map((message) => `## ${
 
 /** Imported conversations as report records, so Analytics counts them. */
 export async function importedRecords(): Promise<ArchiveRecord[]> {
-  const chats = await readImports()
+  const chats = await localImports()
   return chats.map((chat) => {
     const known = cache.get(chat.id)
     if (known && known.modified === chat.updatedAt) return known

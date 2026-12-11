@@ -57,6 +57,18 @@ function special(node: Json): Omit<Found, 'session' | 'at'>[] | null {
   if (node.type === 'ContentPart') return node.payload?.type === 'text' ? said('assistant', node.payload.text) : []
   if (node.type === 'session.input') return said('user', node.session_input?.prompt)
   if (node.type === 'assistant_message.end') return said('assistant', node.assistant_message_end?.assistant_message)
+  // fx events and Muse's session log.
+  if (typeof node.user?.text === 'string') return said('user', node.user.text)
+  if (typeof node.assistant?.text === 'string') return said('assistant', node.assistant.text)
+  if (typeof node.intent?.prompt === 'string') return said('user', node.intent.prompt)
+  if (node.kind === 'assistant_message_committed') return said('assistant', node.text)
+  // Visual Studio traces carry each turn's messages as a JSON string attribute.
+  if ((node.key === 'gen_ai.input.messages' || node.key === 'gen_ai.output.messages') && typeof node.value?.stringValue === 'string') {
+    const list = parsed(node.value.stringValue)
+    const spoken = Array.isArray(list) ? list.flatMap((item: Json) => item.role === 'user' ? said('user', item.parts) : item.role === 'assistant' ? said('assistant', item.parts) : []) : []
+    // Each request repeats what came before; keep the latest of each.
+    return node.key === 'gen_ai.input.messages' ? spoken.filter((message) => message.role === 'user').slice(-1) : spoken
+  }
   // Warp: what was asked; its replies are not stored locally.
   if (typeof node.Query?.text === 'string') return said('user', node.Query.text)
   // Kiro's database: one history entry holds both sides.
@@ -77,7 +89,8 @@ function walk(value: unknown, session: string, found: Found[], depth: number) {
   if (!value || typeof value !== 'object' || depth > 8) return
   if (Array.isArray(value)) { for (const item of value) walk(item, session, found, depth + 1); return }
   const node = value as Json
-  const own = typeof node.sessionId === 'string' ? node.sessionId : typeof node.session_id === 'string' ? node.session_id : session
+  const traced = Array.isArray(node.attributes) ? node.attributes.find((entry: Json) => entry?.key === 'gen_ai.conversation.id')?.value?.stringValue : undefined
+  const own = traced ?? (typeof node.sessionId === 'string' ? node.sessionId : typeof node.session_id === 'string' ? node.session_id : session)
   const events = special(node)
   if (events) { for (const event of events) found.push({ ...event, at: time(node), session: own }); return }
   const role = speaker(node)
@@ -105,7 +118,23 @@ function aider(markdown: string): Found[] {
   return found
 }
 
+const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', emsp: ' ', '#39': "'" }
+const unmarked = (html: string) => html.replace(/<(br|\/p|\/li|\/pre|\/h\d)\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&(#39|\w+);/g, (all, name) => ENTITIES[name] ?? all)
+
+/** Google Takeout's "My Activity" page for Gemini Apps: prompt, date, reply. */
+function geminiApps(html: string): Found[] {
+  return html.split('<div class="outer-cell').slice(1).flatMap((cell, at): Found[] => {
+    const body = /mdl-typography--body-1">Prompted(?:&nbsp;|\s)([\s\S]*?)<\/div>/.exec(cell)?.[1]
+    if (!body) return []
+    const [, prompt, date, reply] = /^([\s\S]*?)<br>\s*((?:[A-Z][a-z]{2} \d{1,2}, \d{4}|\d{1,2} [A-Z][a-z]{2} \d{4}),[^<]*)<br>([\s\S]*)$/.exec(body) ?? [, body, '', '']
+    const when = Date.parse(String(date).replace(/\s+/g, ' ')) || 0
+    const session = String(at)
+    return [{ role: 'user' as const, text: unmarked(prompt!).trim(), at: when, session }, { role: 'assistant' as const, text: unmarked(reply!).trim(), at: when, session }].filter((message) => message.text)
+  })
+}
+
 export function parseHistoryFile(name: string, content: string): Found[] {
+  if (name.endsWith('.html')) return content.includes('Gemini Apps') ? geminiApps(content) : []
   if (name.endsWith('.md')) return /^# aider chat started at /m.test(content) ? aider(content) : []
   const found: Found[] = []
   try {
@@ -122,7 +151,7 @@ export function parseHistoryFile(name: string, content: string): Found[] {
 }
 
 const DATABASE = /\.(sqlite3?|db|vscdb)$/i
-const WANTED = /\.(json|jsonl|ndjson|chat|md|sqlite3?|db|vscdb)$/i
+const WANTED = /\.(json|jsonl|ndjson|chat|md|html|sqlite3?|db|vscdb)$/i
 const MAX_ROWS = 100_000
 const SESSION_COLUMNS = ['session_id', 'conversation_id', 'thread_id', 'chat_id']
 const BODY_COLUMNS = ['content', 'parts', 'content_json', 'llm_data', 'user_data', 'text', 'message', 'data', 'value', 'input', 'conversation_data']
@@ -159,6 +188,20 @@ export async function parseDatabase(file: string): Promise<Found[]> {
   const db = await openReadOnly(file)
   const found: Found[] = []
   try {
+    // Piebald keeps a message's words three joins away from it.
+    const names = new Set(db.all("SELECT name FROM sqlite_master WHERE type = 'table'").map((row) => row.name))
+    if (names.has('message_node_text') && names.has('message_content_nodes')) {
+      for (const row of db.all(`SELECT m.parent_chat_id AS chat, m.role AS role, m.created_at AS created_at, t.content AS content
+        FROM messages m JOIN message_parts p ON p.parent_chat_message_id = m.id
+        JOIN message_part_text pt ON pt.message_part_id = p.id AND pt.is_thinking = 0
+        JOIN message_content_nodes n ON n.parent_text_part_id = p.id
+        JOIN message_node_text t ON t.node_id = n.id
+        ORDER BY m.id, p.part_index, n.node_index LIMIT ${MAX_ROWS}`)) {
+        const role = speaker({ role: row.role })
+        if (role && String(row.content).trim()) found.push({ role, text: String(row.content), at: time({ timestamp: row.created_at }), session: String(row.chat) })
+      }
+      return found
+    }
     for (const { name } of db.all("SELECT name FROM sqlite_master WHERE type = 'table'")) {
       const table = `"${String(name).replaceAll('"', '""')}"`
       const columns = db.all(`PRAGMA table_info(${table})`).map((column) => String(column.name))

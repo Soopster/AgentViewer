@@ -1,8 +1,11 @@
 // Pushes the content-free session rows to PostgreSQL (through `psql`) or
 // ClickHouse (over HTTP), keyed by machine so several can share one database.
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { hostname } from 'node:os'
 import { sessionRow, type SessionRow } from './rows'
+import { redactText } from './secrets'
+import type { SessionMessage } from '../types'
 import type { ArchiveRecord } from './types'
 
 const TABLE = 'agent_viewer_sessions'
@@ -71,6 +74,46 @@ export async function pushPostgresRecords(url: string, records: ArchiveRecord[])
 export async function readPostgresRecords(url: string): Promise<ArchiveRecord[]> {
   const output = await psql(url, ['-At', '-c', `SELECT record FROM ${RECORDS}`])
   return output.split('\n').filter(Boolean).map((line) => JSON.parse(line) as ArchiveRecord)
+}
+
+const TRANSCRIPTS = 'agent_viewer_transcripts'
+export type SharedChat = { id: string; source: string; title: string; updatedAt: number; messages: { role: 'user' | 'assistant'; text: string; at: number }[] }
+
+/** A session as what was said, secrets redacted; tool calls and output stay home. */
+export function sharedChat(record: ArchiveRecord, messages: SessionMessage[]): SharedChat {
+  return {
+    id: createHash('sha1').update(`${hostname()}:${record.key}`).digest('hex').slice(0, 20),
+    source: record.provider, title: redactText(record.title).text, updatedAt: record.modified,
+    messages: messages.flatMap((message) => {
+      if (message.type !== 'user' && message.type !== 'assistant') return []
+      const content = (message.message as { content?: unknown })?.content
+      const text = typeof content === 'string' ? content : Array.isArray(content) ? content.filter((block) => block?.type === 'text').map((block) => block.text).join('\n') : ''
+      return text.trim() ? [{ role: message.type, text: redactText(text).text.slice(0, 20_000), at: Date.parse(message.timestamp ?? '') || 0 }] : []
+    }),
+  }
+}
+
+export function postgresTranscriptSql(chats: SharedChat[], machine = hostname()): string {
+  return [
+    'SET standard_conforming_strings = on;',
+    'BEGIN;',
+    `CREATE TABLE IF NOT EXISTS ${TRANSCRIPTS} (machine text, id text, updated bigint, chat jsonb, PRIMARY KEY (machine, id));`,
+    ...chats.map((chat) => `INSERT INTO ${TRANSCRIPTS} VALUES (${literal(machine)}, ${literal(chat.id)}, ${Math.round(chat.updatedAt) || 0}, ${literal(JSON.stringify(chat).replaceAll('\\u0000', ''))}) ON CONFLICT (machine, id) DO UPDATE SET updated = excluded.updated, chat = excluded.chat;`),
+    'COMMIT;', '',
+  ].join('\n')
+}
+
+export async function pushPostgresTranscripts(url: string, chats: SharedChat[]): Promise<void> {
+  await psql(url, [], postgresTranscriptSql(chats))
+}
+
+/** The newest shared conversations; none when no transcripts were pushed. */
+export async function readPostgresTranscripts(url: string, limit = 1000): Promise<SharedChat[]> {
+  const output = await psql(url, ['-At', '-c', `SELECT chat FROM ${TRANSCRIPTS} ORDER BY updated DESC LIMIT ${limit}`]).catch((error: Error) => {
+    if (/does not exist/.test(error.message)) return ''
+    throw error
+  })
+  return output.split('\n').filter(Boolean).map((line) => JSON.parse(line) as SharedChat)
 }
 
 export async function pushClickHouse(url: string, records: ArchiveRecord[]): Promise<void> {

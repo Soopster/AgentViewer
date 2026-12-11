@@ -166,5 +166,14 @@ assert.match(JSON.stringify(report.controls), /otheragent/)
 const { postgresRecordsSql } = await import('../lib/archive/replica')
 assert.match(postgresRecordsSql([record('a', "it's")], 'box'), /it''s/)
 
+const html = '<div class="outer-cell"><div class="x mdl-typography--body-1">Prompted&nbsp;two<br>lines<br>Nov 9, 2026, 9:15:42 PM PST<br><p>a &amp; b</p></div></div>'
+assert.deepEqual(spoken('MyActivity.html', `<title>Gemini Apps</title>${html}`), ['user:two\nlines', 'assistant:a & b'])
+assert.deepEqual(spoken('e.jsonl', '{"event":{"user":{"text":"hi"}}}\n{"event":{"assistant":{"text":"yo"}}}'), ['user:hi', 'assistant:yo'])
+const { sharedChat, postgresTranscriptSql } = await import('../lib/archive/replica')
+const chat = sharedChat(record('a', secret), [message('1', 'user', `key ${secret}`), message('2', 'assistant', [{ type: 'tool_use', name: 'Bash' }, { type: 'text', text: 'done' }])])
+assert.ok(!JSON.stringify(chat).includes(secret))
+assert.equal(chat.messages.length, 2)
+assert.match(postgresTranscriptSql([chat]), /agent_viewer_transcripts/)
+
 console.log('Archive tools smoke: PASS')
 process.exit(0)

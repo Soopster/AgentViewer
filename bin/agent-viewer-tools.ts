@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises'
 import { captureRun } from '../lib/archive/capture'
 import { checkDatabase, compactDatabase, databaseFiles } from '../lib/archive/maintenance'
-import { pushClickHouse, pushPostgres, pushPostgresRecords } from '../lib/archive/replica'
+import { pushClickHouse, pushPostgres, pushPostgresRecords, pushPostgresTranscripts, sharedChat, type SharedChat } from '../lib/archive/replica'
 import { configureSync, publishRecords, readOtherMachines } from '../lib/panels/archiveSync'
 import { imageSearch, scanImages } from '../lib/panels/imageSearch'
 import { readEntries, recall, recallBrief } from '../lib/panels/recall'
@@ -29,7 +29,8 @@ const HELP = `Usage:
   agent-viewer images scan | search <text>                  Text inside session images (needs tesseract)
   agent-viewer sync configure <folder> | publish | status   One archive across machines
   agent-viewer replica postgres|clickhouse <url>            Push content-free session rows
-  agent-viewer replica postgres <url> --records             Push report records for a shared web view:
+  agent-viewer replica postgres <url> --records [--transcripts]
+                     Push report records (and secret-redacted transcripts) for a shared web view:
                      run agent-viewer web with AGENT_VIEWER_ARCHIVE_DATABASE=<url>
   agent-viewer db stats | check | compact --yes
   agent-viewer capture --provider claude|codex [--result <file>] -- <command…>`
@@ -41,7 +42,7 @@ const args = split < 0 ? all : all.slice(0, split)
 const captured = split < 0 ? [] : all.slice(split + 1)
 const flag = (name: string) => { const at = args.indexOf(`--${name}`); return at >= 0 ? args[at + 1] : undefined }
 const has = (name: string) => args.includes(`--${name}`)
-const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json', '--records'].includes(args[at - 1])))
+const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json', '--records', '--transcripts'].includes(args[at - 1])))
 const [command, verb, ...rest] = positional
 const print = (value: unknown) => console.log(JSON.stringify(value))
 
@@ -126,6 +127,23 @@ async function main() {
     if (has('records') && verb !== 'postgres') throw new Error('--records is for postgres.')
     await (has('records') ? pushPostgresRecords : verb === 'postgres' ? pushPostgres : pushClickHouse)(rest[0], records)
     console.log(`Pushed ${records.length} sessions`)
+    if (has('transcripts')) {
+      if (verb !== 'postgres') throw new Error('--transcripts is for postgres.')
+      const { listViewSessionMessages } = await import('../lib/sessionReads')
+      const trash = await readTrash()
+      let batch: SharedChat[] = []
+      let sent = 0
+      const flush = async () => { if (batch.length) await pushPostgresTranscripts(rest[0], batch); sent += batch.length; batch = [] }
+      for (const record of records) {
+        if (trash[record.key]) continue
+        const messages = await listViewSessionMessages(record.sessionId, { offset: 0, limit: 10_000 }, record.provider, record.providerInstanceId).catch(() => [])
+        const chat = sharedChat(record, messages)
+        if (chat.messages.length) batch.push(chat)
+        if (batch.length >= 25) await flush()
+      }
+      await flush()
+      console.log(`Pushed ${sent} transcripts`)
+    }
   } else if (command === 'db') {
     const files = await databaseFiles()
     if (!verb || verb === 'stats') for (const file of files) console.log(`${(file.bytes / 1048576).toFixed(1).padStart(8)} MB  ${file.path}`)

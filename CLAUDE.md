@@ -3560,7 +3560,8 @@ Each panel is a module in `lib/panels/` and a CLI verb in `bin/agent-viewer-tool
   databases are read the same way (zstd blobs included); protobuf stores are not read. Imports are report records
   too (`imported: true`, so no row links to a live session).
 - `replica postgres <url> --records` pushes whole records; `AGENT_VIEWER_ARCHIVE_DATABASE=<url>` makes any host's
-  reports include them (a shared web view). Records hold titles, paths and friction excerpts, no transcripts.
+  reports include them (a shared web view). Records hold titles, paths and friction excerpts. `--transcripts` also
+  pushes what was said (secrets redacted, no tool calls or output), read in that host's Chat import panel.
 - `replica postgres|clickhouse` pushes content-free rows, `db` compacts the app's SQLite files, `capture` reports one
   fresh `claude -p` / `codex exec --json` run's usage. `scripts/archiveToolsSmoke.ts` covers these.
 
