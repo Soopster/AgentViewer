@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { createCachedLookup } from './app/cachedLookup'
 import { markStartupReady } from './shell/startupReady'
 import { pluginWaiting } from '../../lib/plugins/runtimeActivity'
 import { isClaudeComposerPermissionMode } from '../../lib/claudePermissionMode'
@@ -6308,10 +6309,11 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     setSplitPaneCount, setWindowOrder, setSplitPinnedKeys,
   }, session, index, edge, fromPane))
 
+  const findFrame = useMemo(() => createCachedLookup(renderer.root), [renderer])
   const rectOf = (id: string) => {
     // A popover tab holds the reader's place, so the reader's frame is the tab's
     // (the transcript behind it is hidden and has no size of its own).
-    const box = renderer.root.findDescendantById(id === 'transcript-reader' && shownPopoverTab ? 'popover-tab-frame' : id) as unknown as { x: number; y: number; width: number; height: number } | null
+    const box = findFrame(id === 'transcript-reader' && shownPopoverTab ? 'popover-tab-frame' : id) as unknown as { x: number; y: number; width: number; height: number } | null
     return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null
   }
   // The same rectangle in the body's coordinates, for drawing an overlay over it.
