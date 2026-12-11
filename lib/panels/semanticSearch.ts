@@ -180,7 +180,7 @@ export function fuseHits(meaning: SemanticHit[], words: SemanticHit[], limit = 3
   return [...fused.values()].sort((a, b) => b.score - a.score).slice(0, limit)
 }
 
-async function wordSearch(query: string, limit = 30): Promise<SemanticHit[]> {
+async function wordSearch(query: string, limit = 60): Promise<SemanticHit[]> {
   const { searchPersistedSessions } = await import('../sessionPersistence')
   const keys = new Map(Object.values((await readArchive()).records).map((record) => [`${record.provider}:${record.sessionId}`, record.key]))
   const { results } = await searchPersistedSessions({ query, limit })
@@ -191,13 +191,46 @@ async function wordSearch(query: string, limit = 30): Promise<SemanticHit[]> {
   })
 }
 
-const modeFile = () => panelPath('search-mode.json')
-const searchMode = async () => (await readJson<{ mode?: string }>(modeFile(), {})).mode === 'meaning' ? 'meaning' : 'hybrid'
+export type SearchMode = 'words' | 'hybrid' | 'meaning'
+const MODES: Record<SearchMode, string> = { words: 'full text', hybrid: 'hybrid', meaning: 'semantic' }
+type Settings = { mode?: SearchMode; sort?: 'relevance' | 'recency' }
+const settingsFile = () => panelPath('search-mode.json')
 
-async function search(query: string): Promise<SemanticHit[]> {
-  const meaning = await semanticSearch(query)
-  // The word index may not exist yet; meaning alone still answers.
-  return await searchMode() === 'meaning' ? meaning : fuseHits(meaning, await wordSearch(query).catch(() => []))
+/** Without an embeddings endpoint there is only full text. */
+async function searchSettings(configured: boolean): Promise<Required<Settings>> {
+  const saved = await readJson<Settings>(settingsFile(), {})
+  const mode = saved.mode && saved.mode in MODES ? saved.mode : 'hybrid'
+  return { mode: configured ? mode : 'words', sort: saved.sort === 'recency' ? 'recency' : 'relevance' }
+}
+
+/** `project:name` and `since:7d` (or a date) narrow a search; the rest is searched for. */
+export function parseSearch(input: string, now = Date.now()): { text: string; project: string; since: number } {
+  let project = ''
+  let since = 0
+  const text = input.split(/\s+/).filter((word) => {
+    const own = /^project:(.+)$/i.exec(word)
+    const days = /^since:(\d+)d$/i.exec(word)
+    const day = /^since:(\d{4}-\d{2}-\d{2})$/i.exec(word)
+    if (own) project = own[1].toLowerCase()
+    else if (days) since = now - Number(days[1]) * 86_400_000
+    else if (day) since = Date.parse(`${day[1]}T00:00:00`)
+    else return true
+    return false
+  }).join(' ').trim()
+  return { text, project, since }
+}
+
+async function search(input: string, { mode, sort }: Required<Settings>): Promise<SemanticHit[]> {
+  const { text, project, since } = parseSearch(input)
+  if (!text) return []
+  // The word index may not exist yet; meaning alone still answers a hybrid search.
+  const hits = mode === 'words' ? await wordSearch(text)
+    : mode === 'meaning' ? await semanticSearch(text, 100)
+      : fuseHits(await semanticSearch(text, 100), await wordSearch(text).catch(() => []), 100)
+  const records: Record<string, ArchiveRecord> = (await readArchive()).records
+  const ended = (hit: SemanticHit) => records[hit.key]?.endedAt ?? records[hit.key]?.modified ?? 0
+  const kept = hits.filter((hit) => (!project || (records[hit.key]?.cwd ?? '').toLowerCase().includes(project)) && (!since || ended(hit) >= since))
+  return (sort === 'recency' ? kept.sort((a, b) => ended(b) - ended(a)) : kept).slice(0, 30)
 }
 
 async function describe(hits: SemanticHit[]): Promise<PanelRow[]> {
@@ -224,27 +257,36 @@ export const semanticSearchPanel: PanelModule = {
   async read({ query }) {
     const config = await embeddingConfig()
     const progress = await readJson<BuildProgress | null>(progressFile(), null).catch(() => null)
-    const state = !config ? 'No endpoint set. Press configure.'
+    const settings = await searchSettings(!!config)
+    const state = !config ? 'Full text only. Press configure to search by meaning too.'
       : progress?.running && Date.now() - progress.at < 120_000 ? `Indexing ${progress.done}/${progress.total}…`
         : progress?.error ? `Indexing stopped: ${progress.error}` : progress ? `${config.model} · index built ${new Date(progress.at).toLocaleString()}` : `${config.model} · press build to index`
     return {
-      title: 'Semantic search',
-      note: `${state} · ${await searchMode() === 'hybrid' ? 'meaning and words' : 'meaning only'}`,
-      rows: config && query?.trim() ? await describe(await search(query.trim())) : [],
+      title: 'Search all sessions',
+      note: `${MODES[settings.mode]} · by ${settings.sort} · project:name since:7d narrow · ${state}`,
+      rows: query?.trim() ? await describe(await search(query.trim(), settings)) : [],
       actions: [
+        ...(config ? [{ id: 'mode', key: 'm', label: 'Full text / hybrid / semantic' }] : []),
+        { id: 'sort', key: 's', label: 'Relevance / recency' },
         { id: 'configure', key: 'c', label: 'Configure', input: 'URL and model — conversation text is sent to this endpoint' },
         { id: 'build', key: 'b', label: 'Build index' },
-        { id: 'mode', key: 'm', label: 'Hybrid / meaning only' },
         { id: 'clear', key: 'x', label: 'Delete index', confirm: 'Delete every stored vector?' },
       ],
     }
   },
   async act({ action, value }) {
     if (action === 'configure' && value) return configureEmbeddings(value)
-    if (action === 'mode') {
-      const mode = await searchMode() === 'hybrid' ? 'meaning' : 'hybrid'
-      await writeJson(modeFile(), { mode })
-      return mode === 'hybrid' ? 'Searching by meaning and words' : 'Searching by meaning only'
+    if (action === 'mode' || action === 'sort') {
+      const saved = await readJson<Settings>(settingsFile(), {})
+      if (action === 'mode') {
+        const order = Object.keys(MODES) as SearchMode[]
+        const mode = order[(order.indexOf(saved.mode ?? 'hybrid') + 1) % order.length]
+        await writeJson(settingsFile(), { ...saved, mode })
+        return `Searching ${MODES[mode]}`
+      }
+      const sort = saved.sort === 'recency' ? 'relevance' : 'recency'
+      await writeJson(settingsFile(), { ...saved, sort })
+      return `Sorted by ${sort}`
     }
     if (action === 'build') {
       const config = await embeddingConfig()
