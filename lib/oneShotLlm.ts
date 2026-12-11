@@ -2,6 +2,8 @@
 // goal audits, session recaps) — never inside a user's session. Tool-less,
 // single-turn and not persisted, so a call leaves nothing in any session store.
 
+import { tmpdir } from 'node:os'
+
 export type StructuredQueryResult = {
   text: string
   structuredOutput?: unknown
@@ -30,9 +32,17 @@ export async function runStructuredQuery(input: {
       options: {
         env: CLAUDE_QUERY_ENV,
         model: input.model,
-        maxTurns: 1,
+        // A structured answer arrives as a tool call, which takes a second turn to close.
+        maxTurns: 3,
         persistSession: false,
-        // No tools — the model only ever sees the text we hand it.
+        // No tools — the model only ever sees the text we hand it. Without the
+        // three lines below it also loads every MCP server, tool and the
+        // project's instructions: ~140k tokens a call.
+        tools: [],
+        strictMcpConfig: true,
+        mcpServers: {},
+        settingSources: ['user'],
+        cwd: tmpdir(),
         allowedTools: [],
         permissionMode: 'default',
         abortController,
@@ -55,6 +65,9 @@ export async function runStructuredQuery(input: {
         if (msg.subtype === 'success' && msg.structured_output !== undefined) {
           structuredOutput = msg.structured_output
         }
+        // Say why there is no answer rather than reporting an empty one.
+        if (msg.subtype !== 'success') throw new Error(`The model call failed (${msg.subtype}).`)
+        if (msg.is_error) throw new Error(msg.result || 'The model call failed.')
         break
       }
     }

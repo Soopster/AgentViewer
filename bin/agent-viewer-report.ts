@@ -167,7 +167,7 @@ async function main() {
       : { report: 'quality', range: (option('range') as ArchiveRange) || '30d', options: { template: option('template') || 'overview', focus: option('focus') || '' } }
     const { id } = await generateArchiveInsight(request)
     const shown: ArchiveRequest = sessionId ? request : { report: 'quality', view: 'insights', options: { insight: id } }
-    const records = sessionId ? Object.values((await readArchive()).records) : []
+    const records = Object.values((await readArchive()).records)
     process.stdout.write(reportMarkdown(buildReport(records, shown, scanStatus(), Date.now(), await reportExtras(records, shown))))
     return
   }
