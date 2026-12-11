@@ -220,6 +220,15 @@ export function parseSearch(input: string, now = Date.now()): { text: string; pr
   return { text, project, since }
 }
 
+/** The panel's search for a script: full text, meaning or both, with `project:` and `since:` words. */
+export async function searchSessions(input: string, options: { mode?: SearchMode; sort?: 'relevance' | 'recency' } = {}): Promise<SemanticHit[]> {
+  const configured = !!await embeddingConfig()
+  const saved = await searchSettings(configured)
+  const mode = options.mode ?? saved.mode
+  if (mode !== 'words' && !configured) throw new Error('Meaning and hybrid search need an embeddings endpoint: agent-viewer semantic configure <url> <model>.')
+  return search(input, { mode, sort: options.sort ?? saved.sort })
+}
+
 async function search(input: string, { mode, sort }: Required<Settings>): Promise<SemanticHit[]> {
   const { text, project, since } = parseSearch(input)
   if (!text) return []

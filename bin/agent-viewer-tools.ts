@@ -11,7 +11,7 @@ import { readArchive } from '../lib/archive/store'
 import { scanArchive } from '../lib/archive/scanner'
 import { importChats } from '../lib/panels/chatImport'
 import { frictionIssues, frictionPatterns } from '../lib/panels/frictionIssues'
-import { buildIndex, configureEmbeddings, semanticSearch } from '../lib/panels/semanticSearch'
+import { buildIndex, configureEmbeddings, searchSessions, type SearchMode } from '../lib/panels/semanticSearch'
 import { deleteTrashed, pruneMatches, trashedFrom, type PruneFilter } from '../lib/panels/sessionTrash'
 import { importCursorUsage, importXaiCsv } from '../lib/panels/usageImport'
 import { readRawSession, uploadRawSession } from '../lib/archive/rawSession'
@@ -40,7 +40,7 @@ const HELP = `Usage:
   agent-viewer friction file <id> --yes                     Create a GitHub issue
   agent-viewer friction link <id> <url> | unlink <id>
   agent-viewer semantic configure <url> <model>             e.g. http://localhost:11434/v1 nomic-embed-text
-  agent-viewer semantic build | search <text> [--json]
+  agent-viewer semantic build | search <text> [--mode words|meaning|hybrid] [--sort recency] [--project <name>] [--since 7d|YYYY-MM-DD] [--limit <n>] [--json]
   agent-viewer trash [list] | restore <id> | empty --yes
   agent-viewer prune [--agent <p>] [--project <s>] [--before YYYY-MM-DD] [--max-messages <n>] [--first-message <s>] [--yes]
                      Moves matching sessions to the trash; without --yes only lists them.
@@ -69,7 +69,7 @@ const args = split < 0 ? all : all.slice(0, split)
 const captured = split < 0 ? [] : all.slice(split + 1)
 const flag = (name: string) => { const at = args.indexOf(`--${name}`); return at >= 0 ? args[at + 1] : undefined }
 const has = (name: string) => args.includes(`--${name}`)
-const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json', '--records', '--transcripts', '--reveal', '--check', '--force', '--print', '--no-mcp'].includes(args[at - 1])))
+const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json', '--records', '--transcripts', '--reveal', '--check', '--force', '--print', '--no-mcp', '--json'].includes(args[at - 1])))
 const [command, verb, ...rest] = positional
 const print = (value: unknown) => console.log(JSON.stringify(value))
 
@@ -142,7 +142,10 @@ async function main() {
       const done = await buildIndex((progress) => { if (process.stderr.isTTY) process.stderr.write(`\r${progress.done}/${progress.total}`) })
       console.log(`\nIndexed ${done.total - done.failed} sessions${done.failed ? `, ${done.failed} could not be read` : ''}`)
     } else if (verb === 'search' && rest.length) {
-      const hits = await semanticSearch(rest.join(' '), Number(flag('limit') || 10))
+      const mode = flag('mode') as SearchMode | undefined
+      if (mode && !['words', 'meaning', 'hybrid'].includes(mode)) throw new Error('--mode takes words, meaning or hybrid.')
+      const extra = [flag('project') ? `project:${flag('project')}` : '', flag('since') ? `since:${flag('since')}` : ''].filter(Boolean)
+      const hits = (await searchSessions([...rest, ...extra].join(' '), { mode, sort: flag('sort') === 'recency' ? 'recency' : undefined })).slice(0, Number(flag('limit') || 10))
       const records = (await readArchive()).records
       if (has('json')) print(hits.map((hit) => ({ ...hit, title: records[hit.key]?.title })))
       else for (const hit of hits) console.log(`${hit.score.toFixed(2)}  ${records[hit.key]?.title || hit.key}\n      ${hit.text.replace(/\s+/g, ' ').slice(0, 160)}`)
