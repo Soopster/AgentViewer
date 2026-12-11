@@ -72,6 +72,13 @@ await press('r')
 assert.equal(requests.at(-1)?.range, '90d')
 await press('p')
 assert.equal(requests.at(-1)?.provider, 'claude')
+await press('/')
+for (const letter of 'src') await press(letter)
+await press('return', '\r')
+assert.equal(requests.at(-1)?.options?.path, 'src', 'typed text filters recent edits by path')
+await press('/')
+await press('escape', '\x1b')
+assert.equal(requests.at(-1)?.options?.path, '')
 await act(async () => { setup.renderer.destroy() })
 
 for (const [placement, width, height] of [['overlay', 156, 40], ['window', 72, 20]] as const) {

@@ -3,6 +3,7 @@
 import { fmtNum } from '../../analytics'
 import { penaltyLabel } from '../../healthScore'
 import { localDay } from '../derive'
+import type { Diagnostic } from '../diagnostics'
 import type { ArchiveBlock, ArchiveGroupRow, ArchiveRecord, FrictionKind } from '../types'
 import {
   GRADE_LETTERS, GRADE_TONE, columns, dayAxis, inRange, mean, pct, plural, projectName, projectRoot, refOf, when,
@@ -67,12 +68,12 @@ function signalTables(scored: ArchiveRecord[], penalties: Map<string, { points: 
 const severity = (points: number) => points >= 15 ? 'high' : points >= 8 ? 'medium' : 'low'
 const gradeOf = (score: number) => score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : score >= 40 ? 'D' : 'F'
 
-export function qualityReport(context: ReportContext, insights: readonly ArchiveInsight[]): ArchiveBlock[] {
+export function qualityReport(context: ReportContext, insights: readonly ArchiveInsight[], diagnostics: readonly Diagnostic[] = []): ArchiveBlock[] {
   const { window, view, option } = context
   const automation = option('automation', 'Sessions', [['all', 'All sessions'], ['interactive', 'Interactive'], ['automated', 'Automated']])
   const records = window.records.filter((record) => (record.endedAt ?? 0) >= window.from && (record.startedAt ?? 0) <= window.to
     && (automation === 'all' || (record.health.archetype === 'automation') === (automation === 'automated')))
-  if (view === 'friction') return friction(context, records, insights)
+  if (view === 'friction') return friction(context, records, insights, diagnostics)
   if (view === 'insights') return insightBlocks(context, insights)
   const scored = records.filter((record) => record.health.score !== null)
   const penalties = new Map<string, { points: number; records: ArchiveRecord[] }>()
@@ -193,9 +194,10 @@ function patterns(records: ArchiveRecord[], scored: ArchiveRecord[], penalties: 
   }]
 }
 
-function friction({ window, option }: ReportContext, records: ArchiveRecord[], insights: readonly ArchiveInsight[]): ArchiveBlock[] {
+function friction({ window, option }: ReportContext, records: ArchiveRecord[], insights: readonly ArchiveInsight[], diagnostics: readonly Diagnostic[]): ArchiveBlock[] {
   const all = records.flatMap((record) => record.friction.map((item) => ({ item, record, day: localDay(item.at) })))
-  const days = [...new Set(all.filter((entry) => inRange(window, entry.item.at)).map((entry) => entry.day))].sort().reverse()
+  const outside = diagnostics.filter((entry) => inRange(window, entry.at))
+  const days = [...new Set([...all.filter((entry) => inRange(window, entry.item.at)).map((entry) => entry.day), ...outside.map((entry) => localDay(entry.at))])].sort().reverse()
   const day = option('day', 'Day', [['all', 'Every day'], ...days.slice(0, 60).map((entry) => [entry, entry] as [string, string])], days[0] ?? 'all')
   const items = all.filter((entry) => day === 'all' ? inRange(window, entry.item.at) : entry.day === day).sort((a, b) => b.item.at - a.item.at)
   // A pattern is one kind of finding with the same shape of text; new when never seen before this day.
@@ -209,6 +211,11 @@ function friction({ window, option }: ReportContext, records: ArchiveRecord[], i
     children: own.slice(0, 8).map((entry) => ({ label: entry.record.title, detail: when(entry.item.at), ref: refOf(entry.record, entry.item.uuid) })),
     more: Math.max(0, own.length - 8),
   }))
+  const reported = new Map<string, { source: string; message: string; count: number; last: number }>()
+  for (const entry of day === 'all' ? outside : diagnostics.filter((item) => localDay(item.at) === day)) {
+    const own = reported.get(`${entry.source}\n${entry.message}`) ?? { source: entry.source, message: entry.message, count: 0, last: 0 }
+    reported.set(`${entry.source}\n${entry.message}`, { ...own, count: own.count + 1, last: Math.max(own.last, entry.at) })
+  }
   const kinds = (Object.keys(FRICTION_LABELS) as FrictionKind[]).map((kind) => ({ kind, own: items.filter((entry) => entry.item.kind === kind) }))
   return [
     { kind: 'tiles', controls: ['day'], tiles: kinds.map(({ kind, own }) => ({ label: FRICTION_LABELS[kind], value: fmtNum(own.length), tone: own.length ? undefined : 'dim' as const })) },
@@ -217,12 +224,17 @@ function friction({ window, option }: ReportContext, records: ArchiveRecord[], i
       { kind: 'groups' as const, title: 'New patterns', empty: 'Nothing new this day.', rows: patternRows((key) => !before.has(key)) },
       { kind: 'groups' as const, title: 'Recurring patterns', empty: 'Nothing recurred.', rows: patternRows((key) => before.has(key)) },
     ]),
+    ...(reported.size ? [{
+      kind: 'table' as const, title: 'Outside agent sessions',
+      columns: [{ label: 'Source' }, { label: 'Message', grow: true }, { label: 'Count', align: 'right' as const }, { label: 'Last' }],
+      rows: [...reported.values()].sort((a, b) => b.count - a.count).map((entry) => ({ cells: [entry.source, entry.message, String(entry.count), when(entry.last)] })),
+    }] : []),
     ...kinds.filter(({ own }) => own.length).map(({ kind, own }) => ({
       kind: 'table' as const, title: FRICTION_LABELS[kind],
       columns: [{ label: 'When' }, { label: 'Detail', grow: true }, { label: 'Session' }],
       rows: own.slice(0, 60).map(({ item, record }) => ({ cells: [when(item.at), item.text, record.title], ref: refOf(record, item.uuid) })),
     })),
-    ...(items.length ? [] : [{ kind: 'note' as const, tone: 'good' as const, text: 'No friction recorded for this day.' }]),
+    ...(items.length || reported.size ? [] : [{ kind: 'note' as const, tone: 'good' as const, text: 'No friction recorded for this day.' }]),
     ...insights.filter((insight) => insight.day === day).slice(0, 1).flatMap((insight) => insightBlock(insight)),
   ]
 }

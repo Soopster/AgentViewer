@@ -23,6 +23,8 @@ export const STORED_DATA = {
   annotations: async () => readAnnotations(),
   trash: stored('trash.json'),
   projects: stored('projects.json'),
+  diagnostics: stored('diagnostics.json'),
+  automated: stored('automated.json'),
   recall: stored('recall.json'),
   friction: stored('friction-issues.json'),
   'image-text': stored('image-text.json'),

@@ -6,6 +6,7 @@ import type { ArchiveControl, ArchiveDocument, ArchiveRange, ArchiveRecord, Arch
 import { RANGE_DAYS } from '../types'
 import { activityReport } from './activity'
 import { dashboardReport } from './dashboard'
+import type { Diagnostic } from '../diagnostics'
 import { editsReport } from './edits'
 import { qualityReport, type ArchiveInsight } from './quality'
 import { secretsReport } from './secrets'
@@ -49,7 +50,7 @@ export function reportWindow(request: ArchiveRequest, now: number): Omit<Window,
   return { from, to: Math.max(from, to), now, fromDay: from ? localDay(from) : '0000', toDay: localDay(Math.max(from, to)) }
 }
 
-export type ReportExtras = { outcomes?: ArchiveOutcomes | null; insights?: readonly ArchiveInsight[] }
+export type ReportExtras = { outcomes?: ArchiveOutcomes | null; insights?: readonly ArchiveInsight[]; diagnostics?: readonly Diagnostic[] }
 
 export function buildReport(records: readonly ArchiveRecord[], request: ArchiveRequest, scan: ArchiveScanStatus, now = Date.now(), extras: ReportExtras = {}): ArchiveDocument {
   const range = request.range ?? '30d'
@@ -91,7 +92,7 @@ export function buildReport(records: readonly ArchiveRecord[], request: ArchiveR
   const blocks = request.report === 'usage' ? usageReport(context)
     : request.report === 'dashboard' ? dashboardReport(context, extras.outcomes ?? null)
     : request.report === 'activity' ? activityReport(context)
-    : request.report === 'quality' ? qualityReport(context, extras.insights ?? [])
+    : request.report === 'quality' ? qualityReport(context, extras.insights ?? [], extras.diagnostics ?? [])
     : request.report === 'edits' ? editsReport(context, request.options?.path)
     : request.report === 'secrets' ? secretsReport(context)
     : sessionReport(records.find((record) => record.provider === request.session?.provider && record.sessionId === request.session?.sessionId), extras.insights)

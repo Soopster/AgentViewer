@@ -178,6 +178,8 @@ export type ArchiveRecord = {
   startedAt: number | null
   endedAt: number | null
   prompts: number
+  /** The first thing a person typed, redacted; matched against custom automated patterns. */
+  opening?: string
   replies: number
   /** Sorted, non-overlapping [start, end] spans of activity. */
   intervals: [number, number][]

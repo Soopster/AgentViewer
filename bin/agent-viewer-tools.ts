@@ -1,5 +1,5 @@
 // `agent-viewer import | friction | semantic | trash | prune`.
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { captureRun } from '../lib/archive/capture'
 import { checkDatabase, compactDatabase, databaseFiles } from '../lib/archive/maintenance'
 import { pushClickHouse, pushPostgres, pushPostgresRecords, pushPostgresTranscripts, sharedChat, type SharedChat } from '../lib/archive/replica'
@@ -17,11 +17,21 @@ import { importCursorUsage, importXaiCsv } from '../lib/panels/usageImport'
 import { readRawSession, uploadRawSession } from '../lib/archive/rawSession'
 import { findSessions, FILTER_HELP } from '../lib/panels/sessionFilter'
 import { mapProject, projectInventory, readProjectRules, unmapProject } from '../lib/panels/projectMap'
+import path from 'node:path'
+import { SETUP_AGENTS, sessionStartNote, setupAgents, type SetupAgent } from '../lib/archive/agentSetup'
+import { automatedFile, readAutomatedPatterns } from '../lib/archive/automated'
+import { appendDiagnostic } from '../lib/archive/diagnostics'
 import { addToTrash, readTrash, removeFromTrash } from '../lib/panels/trashStore'
 
 const HELP = `Usage:
   agent-viewer import <export | folder>     Claude.ai/ChatGPT export, or another agent's history (~/.gemini)
   agent-viewer friction [list] [--project <path>] [--json]
+  agent-viewer friction append --source <name> --message <text> [--at <time>] [--id <uuid>]
+                     Record a failure that happened outside an agent session
+  agent-viewer automated [list] | add prefix|substring|exact <text> | remove <text>
+                     First prompts that mark a session as automated
+  agent-viewer agent setup [--agent claude|codex] [--check] [--force] [--print] [--no-mcp]
+                     Install the past-conversation search skill, MCP server and Claude session-start hook
   agent-viewer friction file <id> --yes                     Create a GitHub issue
   agent-viewer friction link <id> <url> | unlink <id>
   agent-viewer semantic configure <url> <model>             e.g. http://localhost:11434/v1 nomic-embed-text
@@ -54,7 +64,7 @@ const args = split < 0 ? all : all.slice(0, split)
 const captured = split < 0 ? [] : all.slice(split + 1)
 const flag = (name: string) => { const at = args.indexOf(`--${name}`); return at >= 0 ? args[at + 1] : undefined }
 const has = (name: string) => args.includes(`--${name}`)
-const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json', '--records', '--transcripts', '--reveal'].includes(args[at - 1])))
+const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json', '--records', '--transcripts', '--reveal', '--check', '--force', '--print', '--no-mcp'].includes(args[at - 1])))
 const [command, verb, ...rest] = positional
 const print = (value: unknown) => console.log(JSON.stringify(value))
 
@@ -72,9 +82,35 @@ async function main() {
       const list = frictionPatterns(project ? records.filter((record) => record.cwd?.startsWith(project)) : records).slice(0, 50)
       if (has('json')) print(list.map(({ hits: _hits, ...pattern }) => pattern))
       else for (const pattern of list) console.log(`${pattern.id}  ×${String(pattern.count).padEnd(4)} ${pattern.kind.padEnd(14)} ${pattern.text.replace(/\s+/g, ' ').slice(0, 90)}`)
+    } else if (verb === 'append') {
+      const at = flag('at')
+      const entry = await appendDiagnostic({ source: flag('source') ?? '', message: flag('message') ?? '', at: at ? Date.parse(at) : undefined, id: flag('id') })
+      print({ id: entry.id, at: new Date(entry.at).toISOString() })
     } else if (['file', 'link', 'unlink'].includes(verb)) {
       if (verb === 'file' && !has('yes')) throw new Error('This creates a GitHub issue. Add --yes.')
       console.log(await frictionIssues.act({ panel: 'friction-issues', action: verb, id: rest[0], value: rest[1] }))
+    } else throw new Error(HELP)
+  } else if (command === 'automated') {
+    const patterns = await readAutomatedPatterns()
+    const kinds = { prefix: 'prefixes', substring: 'substrings', exact: 'exactMatches' } as const
+    if (!verb || verb === 'list') console.log(JSON.stringify(patterns, null, 2))
+    else if (verb === 'add' || verb === 'remove') {
+      if (verb === 'add') {
+        const kind = kinds[rest[0] as keyof typeof kinds]
+        const text = rest.slice(1).join(' ').trim()
+        if (!kind || !text) throw new Error(HELP)
+        patterns[kind] = [...new Set([...patterns[kind], text])]
+      } else for (const kind of Object.values(kinds)) patterns[kind] = patterns[kind].filter((entry) => entry !== rest.join(' ').trim())
+      await mkdir(path.dirname(automatedFile()), { recursive: true })
+      await writeFile(automatedFile(), JSON.stringify(patterns), { mode: 0o600 })
+      console.log('Saved. Reports use it from now on.')
+    } else throw new Error(HELP)
+  } else if (command === 'agent') {
+    if (verb === 'session-start') console.log(sessionStartNote())
+    else if (verb === 'setup') {
+      const agent = flag('agent')
+      if (agent && !(SETUP_AGENTS as readonly string[]).includes(agent)) throw new Error('--agent takes claude or codex.')
+      for (const line of await setupAgents({ agents: agent ? [agent as SetupAgent] : undefined, check: has('check'), force: has('force'), print: has('print'), mcp: !has('no-mcp') })) console.log(line)
     } else throw new Error(HELP)
   } else if (command === 'semantic') {
     if (verb === 'configure') console.log(await configureEmbeddings(rest.join(' ')))

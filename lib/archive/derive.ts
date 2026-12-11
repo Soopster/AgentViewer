@@ -7,7 +7,7 @@ import { plainUserPromptText } from '../provenanceExtract'
 import { mapPersistedMessages } from '../session-index/messages'
 import { buildThreadedMessages } from '../threading'
 import type { ApiMessage, AgentProvider, SessionMessage } from '../types'
-import { findSecrets } from './secrets'
+import { findSecrets, redactText } from './secrets'
 import { toolCategory, toolFacts } from './toolStats'
 import type { ArchiveDay, ArchiveEdit, ArchiveFriction, ArchiveRecord, ArchiveSecret, ArchiveTurn, UsageBucket } from './types'
 
@@ -102,6 +102,7 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
   const subagentRuns: [number, number][] = []
   const times: number[] = []
   let prompts = 0
+  let opening = ''
   let replies = 0
   let turn: { at: number; first: number | null; last: number } | null = null
   let interrupted = false
@@ -135,6 +136,7 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
     } else if (row.isPrompt && raw) {
       closeTurn()
       prompts += 1
+      opening ||= redactText(typedText(raw).slice(0, 1024)).text
       if (at) turn = { at, first: null, last: at }
       if (scoreCorrection(raw, { followsReply: replied, interrupted }).score >= CANDIDATE_THRESHOLD) {
         friction.push({ at, kind: 'correction', text: typedText(raw).slice(0, 200), uuid: row.uuid })
@@ -230,6 +232,7 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
     startedAt: intervals[0]?.[0] ?? null,
     endedAt: intervals.at(-1)?.[1] ?? null,
     prompts,
+    opening,
     replies,
     intervals,
     subagentRuns,

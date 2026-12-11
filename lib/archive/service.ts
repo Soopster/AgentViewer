@@ -4,6 +4,8 @@ import { importedRecords } from '../panels/chatImport'
 import { applyProjectRules, mappedFolder, readProjectRules } from '../panels/projectMap'
 import { importedUsageRecords } from '../panels/usageImport'
 import { readTrash } from '../panels/trashStore'
+import { applyAutomatedPatterns, readAutomatedPatterns } from './automated'
+import { readDiagnostics } from './diagnostics'
 import { reportMarkdown } from './format'
 import { generateInsight, generateToolReview, readInsights } from './insights'
 import { readOutcomes } from './outcomes'
@@ -25,7 +27,8 @@ export async function reportExtras(records: ArchiveRecord[], request: ArchiveReq
     const scoped = request.cwd ? records.filter((record) => record.cwd?.startsWith(request.cwd!)) : records
     return { outcomes: await readOutcomes(scoped.filter((record) => (record.endedAt ?? record.modified) >= from), from || Date.parse('2000-01-01'), to, git === 'github') }
   }
-  if (request.report === 'session' || (request.report === 'quality' && (request.view === 'insights' || request.view === 'friction'))) return { insights: await readInsights() }
+  if (request.report === 'quality' && request.view === 'friction') return { insights: await readInsights(), diagnostics: await readDiagnostics() }
+  if (request.report === 'session' || (request.report === 'quality' && request.view === 'insights')) return { insights: await readInsights() }
   return {}
 }
 
@@ -45,7 +48,7 @@ export async function readArchiveReport(request: ArchiveRequest, options: { refr
   const extras = await reportExtras(records, request)
   const rules = await readProjectRules()
   const asked = rules.length && request.cwd ? { ...request, cwd: mappedFolder(request.cwd, rules) } : request
-  return translateReport(buildReport(applyProjectRules(records, rules), asked, { ...scanStatus(), running, finishedAt }, Date.now(), extras), await readLanguage())
+  return translateReport(buildReport(applyProjectRules(applyAutomatedPatterns(records, await readAutomatedPatterns()), rules), asked, { ...scanStatus(), running, finishedAt }, Date.now(), extras), await readLanguage())
 }
 
 /** Asks a model about this scope and keeps the answer: one session's tool calls, or the quality report. Spends usage. */
@@ -57,7 +60,7 @@ export async function generateArchiveInsight(request: ArchiveRequest): Promise<{
     return { id: (await generateToolReview(record)).id }
   }
   if (request.view === 'friction') {
-    const shown = buildReport(records, request, scanStatus())
+    const shown = buildReport(records, request, scanStatus(), Date.now(), await reportExtras(records, request))
     const day = shown.controls.find((control) => control.id === 'day')?.value
     if (!day || day === 'all') throw new Error('Pick one day to summarise.')
     return { id: (await generateInsight(reportMarkdown(shown, 40), 'friction', request.options?.focus, day)).id }
