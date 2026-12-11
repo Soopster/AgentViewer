@@ -138,6 +138,7 @@ function Viewer() {
   }), [spaces])
   const {
     messages: sessionMessages, loading: loadingSessionMessages,
+    error: transcriptError, retry: retryTranscript,
     externalWriter: codexExternalWriter, todos: openCodeTodosForView, plan: codexPlanForView,
     load: loadSessionTranscript, clear: clearSessionTranscript,
   } = useSessionTranscript({ session: selectedProject ? null : selectedSession, visible: documentVisible })
@@ -599,6 +600,8 @@ function Viewer() {
                   <MessageView
                     messages={messages}
                     loading={loadingMessages}
+                    transcriptError={selectedProject ? undefined : transcriptError}
+                    onRetryTranscript={retryTranscript}
                     session={selectedSession}
                     targetMessageId={targetMessage?.messageId ?? null}
                     targetMessageRequestId={targetMessage?.requestId ?? 0}

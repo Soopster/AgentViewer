@@ -179,6 +179,8 @@ function MessageViewInner({
   onInspectTeammate,
   messages,
   loading,
+  transcriptError,
+  onRetryTranscript,
   session,
   targetMessageId,
   targetMessageRequestId = 0,
@@ -2265,6 +2267,8 @@ function MessageViewInner({
         visualizerRows={visualizerRows}
         messages={messages}
         loading={loading}
+        transcriptError={transcriptError}
+        onRetryTranscript={onRetryTranscript}
         handleVisualizerSelectMessage={handleVisualizerSelectMessage}
         hasLiveTimeline={hasLiveTimeline}
         transcriptSearch={transcriptSearch}

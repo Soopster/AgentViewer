@@ -11,7 +11,7 @@ import { messageToCopyText } from '@/lib/threadedMessageText'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import dynamic from 'next/dynamic'
-import { Filter, Minimize2, Search, X } from 'lucide-react'
+import { Filter, LoaderCircle, Minimize2, Search, X } from 'lucide-react'
 import { MessageDensityProvider, ViewModeProvider, DiffStyleProvider, DiffOptionsProvider, type MessageDensity, type WebViewMode } from '../MessageItem'
 import { type PierreDiffStyle } from '../PierreDiffView'
 import { QuestionAnswerComposerContext, DiffCommentComposerContext, LiveSubagentTextContext, TaskActiveFormsContext, type DiffOptions } from '../messageItemShared'
@@ -42,6 +42,8 @@ type TimelineBodyProps = {
   visualizerRows: MessageVisualizerRow[]
   messages: SessionMessage[]
   loading: boolean
+  transcriptError?: string
+  onRetryTranscript?: () => void
   handleVisualizerSelectMessage: (messageId: string) => void
   hasLiveTimeline: boolean
   transcriptSearch: string
@@ -90,7 +92,7 @@ export function TimelineBody(props: TimelineBodyProps) {
   const {
     maximized, onToggleMaximized, showReviewMode, session, isProject, threadedFull, diffStyle,
     diffOptions, handleReviewJumpToMessage, setShowReviewMode, showVisualizer, visualizerRows,
-    messages, loading, handleVisualizerSelectMessage, hasLiveTimeline, transcriptSearch,
+    messages, loading, transcriptError, onRetryTranscript, handleVisualizerSelectMessage, hasLiveTimeline, transcriptSearch,
     setTranscriptSearch, filtersOpen, setFiltersOpen, transcriptFilters, setTranscriptFilters, bookmarksOnly, bookmarkIds,
     setBookmarksOnly, renderedTimelineRows, hasTranscriptFocus, timelineRows, viewMode,
     streamHistoryItems, timelineRef, timelineContentRef, handleJumpToMessage, stickyHeaders,
@@ -151,7 +153,17 @@ export function TimelineBody(props: TimelineBodyProps) {
           overflow: 'hidden',
         }}
       >
-        {!maximized && showReviewMode && session && !isProject ? (
+        {loading ? (
+          <div className="flex flex-1 items-center justify-center gap-2 px-4 text-sm text-[var(--text-2)]" role="status">
+            <LoaderCircle size={18} aria-hidden="true" className="motion-safe:animate-spin" />
+            {isProject ? 'Loading project messages…' : 'Loading transcript…'}
+          </div>
+        ) : transcriptError ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center text-sm text-[var(--text-2)]">
+            <p role="alert">Couldn’t load the transcript. {transcriptError}</p>
+            {onRetryTranscript && <Button variant="outline" size="sm" onClick={onRetryTranscript}>Retry</Button>}
+          </div>
+        ) : !maximized && showReviewMode && session && !isProject ? (
           <DiffReviewMode
             session={session}
             messages={threadedFull}
@@ -331,18 +343,6 @@ export function TimelineBody(props: TimelineBodyProps) {
                 }}
               >
 
-        {loading && (
-          <div
-            style={{
-              fontFamily: "'IBM Plex Mono', monospace",
-              fontSize: 12,
-              color: 'var(--text-3)',
-              letterSpacing: '0.04em',
-            }}
-          >
-            Loading…
-          </div>
-        )}
         {!loading && !hasLiveTimeline && (
           session ? (
             <div

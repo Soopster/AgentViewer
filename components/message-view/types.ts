@@ -11,6 +11,8 @@ export type Props = {
   onInspectTeammate?: (agent: ProtocolAgent) => void
   messages: SessionMessage[]
   loading: boolean
+  transcriptError?: string
+  onRetryTranscript?: () => void
   session: Session | null
   targetMessageId?: string | null
   targetMessageRequestId?: number

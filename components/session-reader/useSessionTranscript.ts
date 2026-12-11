@@ -11,6 +11,7 @@ const NO_MESSAGES: SessionMessage[] = []
 export function useSessionTranscript({ session, visible }: { session: Session | null; visible: boolean }) {
   const [window, setWindow] = useState(emptySessionTranscript)
   const [loading, setLoading] = useState(false)
+  const [failedLoad, setFailedLoad] = useState<{ message: string; targetMessageId?: string } | null>(null)
   const windowRef = useRef(window)
   const messageCountRef = useRef(0)
   const needsTailRef = useRef(false)
@@ -30,6 +31,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     needsTailRef.current = false
     publish(emptySessionTranscript())
     setLoading(false)
+    setFailedLoad(null)
   }, [publish])
   useEffect(() => () => {
     loadAbortRef.current?.abort()
@@ -55,7 +57,9 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
         externalWriter: target.provider === 'codex' && loaded.externalWriter,
       })
     } catch (error) {
-      if (!abort.signal.aborted) console.error('Failed to load messages:', error)
+      if (!abort.signal.aborted && ownerRef.current === key) {
+        setFailedLoad({ message: error instanceof Error ? error.message : String(error), targetMessageId })
+      }
     } finally {
       if (loadAbortRef.current === abort) {
         loadAbortRef.current = null
@@ -106,12 +110,19 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
   }, [apply])
   const ownsSelection = selectedKey !== null && ownerRef.current === selectedKey
   const { todos, plan } = useSessionMessageStream({
-    session, enabled: visible && ownsSelection && (!loading || needsTailRef.current), messageCountRef, needsInitialTail, onMessages: apply, poll,
+    session, enabled: visible && ownsSelection && !failedLoad && (!loading || needsTailRef.current), messageCountRef, needsInitialTail, onMessages: apply, poll,
   })
+  const retry = useCallback(() => {
+    if (session && failedLoad && ownerRef.current === sessionIdentityKey(session)) {
+      void load(session, failedLoad.targetMessageId)
+    }
+  }, [session, failedLoad, load])
 
   return {
     messages: ownsSelection ? window.messages : NO_MESSAGES,
     loading: Boolean(selectedKey) && (!ownsSelection || loading),
+    error: ownsSelection ? failedLoad?.message : undefined,
+    retry,
     externalWriter: ownsSelection && window.externalWriter,
     todos, plan, load, clear,
   }
