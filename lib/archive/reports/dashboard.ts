@@ -45,7 +45,7 @@ export function dashboardReport(context: ReportContext, outcomes: ArchiveOutcome
   if (view === 'shape') return shape(context, sessions)
   if (view === 'tools') return tools(context, records, inWindow)
   if (view === 'agents') return agents(context, sessions)
-  if (view === 'outcomes') return outcomeBlocks(context, outcomes)
+  if (view === 'outcomes') return outcomeBlocks(context, records, outcomes)
 
   const measure = option('heat', 'Measure', [['messages', 'Messages'], ['sessions', 'Sessions'], ['output', 'Output tokens']])
   const perDay = new Map<string, number>()
@@ -289,9 +289,8 @@ function agents({ window }: ReportContext, sessions: Session[]): ArchiveBlock[] 
   }]
 }
 
-function outcomeBlocks({ window, option }: ReportContext, outcomes: ArchiveOutcomes | null): ArchiveBlock[] {
+function outcomeBlocks({ option }: ReportContext, records: ArchiveRecord[], outcomes: ArchiveOutcomes | null): ArchiveBlock[] {
   const git = option('git', 'Git totals', [['off', 'Off'], ['on', 'On'], ['github', 'With pull requests']])
-  const records = window.records
   const count = (outcome: string) => records.filter((record) => record.health.outcome === outcome).length
   const blocks: ArchiveBlock[] = [{
     kind: 'split', title: 'Session outcomes', empty: 'No sessions in this range.',

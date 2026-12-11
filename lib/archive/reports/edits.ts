@@ -20,7 +20,8 @@ export function editsReport({ window, option }: ReportContext): ArchiveBlock[] {
   return [{
     kind: 'groups', controls: pages > 1 ? ['page'] : undefined, title: `${plural(files.size, 'file')} changed · ${plural(edits.length, 'edit')}`, empty: 'No edits in this range.',
     rows: [...files].slice((page - 1) * FILE_PAGE, page * FILE_PAGE).map(([key, file]) => ({
-      id: key, label: `${projectName(file.root)}/${file.path}`, detail: `${plural(file.entries.length, 'edit')} · ${plural(new Set(file.entries.map((entry) => entry.record.key)).size, 'session')}`, right: when(file.entries[0].edit.at), ref: refOf(file.entries[0].record, file.entries[0].edit.uuid),
+      id: key, // A file outside the session's project keeps its own path.
+      label: file.path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(file.path) ? file.path : `${projectName(file.root)}/${file.path}`, detail: `${plural(file.entries.length, 'edit')} · ${plural(new Set(file.entries.map((entry) => entry.record.key)).size, 'session')}`, right: when(file.entries[0].edit.at), ref: refOf(file.entries[0].record, file.entries[0].edit.uuid),
       children: file.entries.slice(0, EDITS_SHOWN).map(({ edit, record }) => ({ label: record.title, detail: `${edit.tool} · ${record.provider}`, right: when(edit.at), ref: refOf(record, edit.uuid) })),
       more: Math.max(0, file.entries.length - EDITS_SHOWN),
     })),
