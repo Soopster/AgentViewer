@@ -59,7 +59,11 @@ function main() {
   console.log('[prepare-desktop] assembling Next.js standalone resources...')
   rmSync(resourcesDir, { recursive: true, force: true })
   mkdirSync(resourcesDir, { recursive: true })
-  cpSync(standaloneDir, resourcesDir, { recursive: true })
+  cpSync(standaloneDir, resourcesDir, {
+    recursive: true,
+    // A prior production launch can recreate this runtime state after the build.
+    filter: (source) => path.basename(source) !== '.agent-viewer-data',
+  })
   // Standalone tracing intentionally excludes static/public assets — Next's
   // own docs require copying these in manually alongside server.js.
   cpSync(staticDir, path.join(resourcesDir, '.next', 'static'), { recursive: true })
