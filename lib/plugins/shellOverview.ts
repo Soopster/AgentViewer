@@ -73,6 +73,7 @@ export type PluginShellOverview = {
   /** Icon preference of the active OpenTUI view, including Studio drafts. */
   readonly terminalIconSet?: ViewIconSet
   readonly readGit: (cwd: string) => Promise<GitSummary | null>
+  readonly watchGit?: (cwd: string, listener: (summary: GitSummary | null) => void) => () => void
   readonly run: (action: ShellOverviewAction) => void
   /** Enabled, available plugin commands. Widgets choose their own shortcuts. */
   readonly commands?: {

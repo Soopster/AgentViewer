@@ -1,8 +1,15 @@
+import { invalidateSharedJson, sharedJson } from '@/lib/web/poll'
 import type { FocusService } from '../../lib/plugins/focusMode'
 async function request<T>(method: 'GET' | 'POST', body?: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
-  const response = await fetch('/api/focus', { method, signal, ...(method === 'POST' ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) })
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.error || 'Focus request failed')
+  signal?.throwIfAborted()
+  const response = method === 'GET'
+    ? await sharedJson('/api/focus', 1000)
+    : await fetch('/api/focus', { method, signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        .then(async response => ({ ok: response.ok, body: await response.json() }))
+  signal?.throwIfAborted()
+  const data = response.body as { result: T; error?: string } | null
+  if (!response.ok || !data) throw new Error(data?.error || 'Focus request failed')
+  if (method === 'POST') invalidateSharedJson('/api/focus')
   return data.result
 }
 export const webFocus: FocusService = {

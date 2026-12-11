@@ -1,7 +1,7 @@
 'use client'
 
-import { readSessionsRunning } from '@/lib/web/sessionsRunning'
-import { startPoll } from '@/lib/web/poll'
+import { invalidateSharedJson, sharedJson } from '@/lib/web/poll'
+import { subscribeSessionsRunning } from '@/lib/web/sessionsRunning'
 import { useState, useEffect, useMemo, useDeferredValue } from 'react'
 import type { Session } from '@/lib/types'
 import { isSessionPinned, useSessionInboxVersion } from './useSessionInbox'
@@ -14,7 +14,6 @@ import {
 } from '@/lib/sessionSidebarModel'
 
 const ACTIVITY_KEY = 'agentViewer:sidebarActivity'
-const LIVE_POLL_MS = 5000
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value)
@@ -52,16 +51,18 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
       const stored = window.localStorage.getItem(ACTIVITY_KEY)
       if (isSidebarActivity(stored)) setActivityState(stored)
     } catch { /* ignore storage failures */ }
-    void fetch('/api/sidebar-preferences').then(async (response) => {
-      if (!response.ok) return
-      const prefs = await response.json() as SharedSidebarPreferences
+    let live = true
+    void sharedJson('/api/sidebar-preferences', 1000).then(response => {
+      if (!live || !response.ok || !response.body) return
+      const prefs = response.body as SharedSidebarPreferences
       setSortMode(prefs.sort)
       setHideScratchState(prefs.hideScratch)
       setShowSettledState(prefs.showSettled)
     }).catch(() => {})
+    return () => { live = false }
   }, [])
   const patchShared = (patch: Partial<SharedSidebarPreferences>) => {
-    void fetch('/api/sidebar-preferences', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) }).catch(() => {})
+    void fetch('/api/sidebar-preferences', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) }).then(() => invalidateSharedJson('/api/sidebar-preferences'), () => {})
   }
   const setSort = (mode: 'project' | 'time') => { setSortMode(mode); patchShared({ sort: mode }) }
   const setHideScratch = (value: boolean) => { setHideScratchState(value); patchShared({ hideScratch: value }) }
@@ -73,14 +74,10 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
   // Running / needs-input, from the same registry the TUI polls.
   const [liveStates, setLiveStates] = useState<Map<string, SidebarLiveState>>(() => new Map())
   useEffect(() => {
-    let cancelled = false
-    const stop = startPoll(async () => {
-      const response = await readSessionsRunning()
-      if (!response.ok || cancelled) return
-      const next = liveStatesFromRegistry(response.body as Parameters<typeof liveStatesFromRegistry>[0])
+    return subscribeSessionsRunning(body => {
+      const next = liveStatesFromRegistry(body)
       setLiveStates((previous) => previous.size === next.size && [...next].every(([key, value]) => previous.get(key) === value) ? previous : next)
-    }, LIVE_POLL_MS)
-    return () => { cancelled = true; stop() }
+    })
   }, [])
   const inboxVersion = useSessionInboxVersion()
   const debouncedSearchText = useDebouncedValue(searchText, 120)

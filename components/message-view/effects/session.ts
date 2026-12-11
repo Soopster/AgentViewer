@@ -1,11 +1,11 @@
-import { startPoll } from '@/lib/web/poll'
-import { readGitSummaryShared } from '@/lib/web/gitSummary'
+import { subscribeGitSummary } from '@/lib/web/gitSummary'
 import type { Session } from '../../../lib/types'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { MutableRefObject } from 'react'
 import { extractPendingPermissions, type PendingPermission } from '@/lib/permissions'
-import { REATTACH_IDLE_POLL_MS, REATTACH_POLL_MS } from '../constants'
+import { subscribeSessionsRunning } from '@/lib/web/sessionsRunning'
+import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import { type ThreadedMessage } from '@/lib/threading'
 import { type PendingMessageBaseline, type SteeredSendEntry, type LiveToolActivity } from '../types'
 import { AWAITING_PERSISTED_TURN_TIMEOUT_MS } from '../constants'
@@ -18,7 +18,6 @@ import { type TimelineScrollAnchor } from '@/lib/timelineVirtualizer'
 import { type TimelineEstimateBucket, type TimelineEstimateCalibration, type FailedSend, type RewindPreview, type RollbackPreview, type TimelineEstimateSample } from '../types'
 import { readJsonResponse } from '@/lib/httpResponse'
 import { type GitSummary } from '@/lib/gitProvider'
-import { COMPOSER_GIT_SUMMARY_IDLE_POLL_MS, COMPOSER_GIT_SUMMARY_POLL_MS } from '../constants'
 import { gitSummariesMatch } from '../composerUi'
 import { type MessageDensity, type WebViewMode } from '../../MessageItem'
 import { type PierreDiffStyle } from '../../PierreDiffView'
@@ -48,60 +47,30 @@ export function runReattachRunningEffect(ctx: ReattachRunningEffectContext) {
   }
   const sessionId = session.sessionId
   const sessionProvider = session.provider ?? 'claude'
-  const probeKey = `${sessionProvider}:${sessionId}`
+  const probeKey = sessionIdentityKey(session)
   setRunningProbeReadyKey(null)
-  let cancelled = false
-  const poll = async () => {
-    if (cancelled) return
-    // We own a live turn already — the stream renders it; don't double-track.
+  return subscribeSessionsRunning(body => {
+    // Our own live stream supplies activity and approvals until it settles.
     if (sendInFlightRef.current || awaitingPersistedTurnRef.current) {
       if (reattachedRunningRef.current) setReattachedRunning(false)
       return
     }
-    try {
-      const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/running`, { cache: 'no-store' })
-      if (!cancelled && res.ok) {
-        const info = (await res.json().catch(() => null)) as
-          | {
-              running?: boolean
-              pendingPrompts?: Record<string, unknown>[]
-              pendingPermissions?: Record<string, unknown>[]
-            }
-          | null
-        if (cancelled) return
-        const running = info?.running === true
-        setReattachedRunning((prev) => (prev === running ? prev : running))
-        setRunningProbeReadyKey(probeKey)
-        // Re-surface any provider-native approval/question the turn is
-        // blocked on. The original SSE may be gone after reload/navigation,
-        // but the process-local resolver remains answerable by id.
-        const permissionPayloads = Array.isArray(info?.pendingPermissions)
-          ? info.pendingPermissions
-          : (Array.isArray(info?.pendingPrompts) ? info.pendingPrompts : []).map((data) => ({
-              type: 'claude_permission',
-              event: { type: 'permission.requested', data },
-            }))
-        const reattached = extractPendingPermissions(permissionPayloads, {
-          sessionId,
-          provider: sessionProvider,
-        })
-        setPendingPermissions((prev) => {
-          const others = prev.filter((p) => !(p.provider === sessionProvider && p.sessionId === sessionId))
-          const nextIds = [...others, ...reattached].map((p) => p.id).join('|')
-          const prevIds = prev.map((p) => p.id).join('|')
-          return nextIds === prevIds ? prev : [...others, ...reattached]
-        })
-      }
-    } catch {
-      // best-effort; a failed probe just leaves the prior state
-    }
-  }
-  // A blocked turn keeps asking quickly; an idle session backs off.
-  const stop = startPoll(async () => { await poll(); return reattachedRunningRef.current }, REATTACH_POLL_MS, { maxMs: REATTACH_IDLE_POLL_MS, hiddenMs: REATTACH_IDLE_POLL_MS })
-  return () => {
-    cancelled = true
-    stop()
-  }
+    const entry = body.running.find(candidate => sessionIdentityKey(candidate) === probeKey)
+    setReattachedRunning(Boolean(entry))
+    setRunningProbeReadyKey(probeKey)
+    // The original SSE may be gone after navigating away, but pending
+    // approvals and questions in the live registry remain answerable by id.
+    const payloads = entry?.pendingPermissions ?? entry?.pendingPrompts?.map(data => ({
+      type: 'claude_permission', event: { type: 'permission.requested', data },
+    })) ?? []
+    const reattached = extractPendingPermissions(payloads, { sessionId, provider: sessionProvider })
+    setPendingPermissions(previous => {
+      const others = previous.filter(p => p.provider !== sessionProvider || p.sessionId !== sessionId)
+      const next = [...others, ...reattached]
+      return next.map(p => p.id).join('|') === previous.map(p => p.id).join('|') ? previous : next
+    })
+  // A queued send needs a fresh activity probe for its selected target.
+  }, false)
 }
 
 export type OptimisticTextTimeoutEffectContext = {
@@ -361,33 +330,10 @@ export function runGitSummaryEffect(ctx: GitSummaryEffectContext) {
     return
   }
 
-  let cancelled = false
-  let last: string | null = null
   setComposerGitSummary(null)
-
-  const refresh = async () => {
-    try {
-      const response = await readGitSummaryShared(composerWorkingDirectory)
-      const data = (response.ok ? response.body : null) as { summary?: GitSummary | null } | null
-      if (!cancelled) {
-        const next = data?.summary ?? null
-        setComposerGitSummary((current) => gitSummariesMatch(current, next) ? current : next)
-        // Three `git` processes per read: back off while the answer stays the same.
-        const text = JSON.stringify(next)
-        const changed = text !== last
-        last = text
-        return changed
-      }
-    } catch {
-      // Best-effort: session metadata remains the branch fallback.
-    }
-  }
-
-  const stop = startPoll(refresh, COMPOSER_GIT_SUMMARY_POLL_MS, { maxMs: COMPOSER_GIT_SUMMARY_IDLE_POLL_MS })
-  return () => {
-    cancelled = true
-    stop()
-  }
+  return subscribeGitSummary(composerWorkingDirectory, next => {
+    setComposerGitSummary(current => gitSummariesMatch(current, next) ? current : next)
+  })
 }
 
 export type PanelPreferencesEffectContext = {

@@ -1,6 +1,5 @@
 'use client'
-import { readSessionsRunning } from '@/lib/web/sessionsRunning'
-import { startPoll } from '@/lib/web/poll'
+import { subscribeSessionsRunning } from '@/lib/web/sessionsRunning'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useModAppHost } from '../../lib/plugins/useModAppHost'
 import { useModSurfaces } from '../../lib/plugins/modSurfaces'
@@ -152,31 +151,13 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
       teams: new Map(current.sessions.flatMap(session => { const mark = teamAttentionRef.current?.[`${session.provider ?? 'claude'}:${session.sessionId}`]; return mark ? [[sessionIdentityKey(session), mark] as const] : [] })),
     })
   }, [publish])
-  useEffect(() => {
-    const controller = new AbortController()
-    let cancelled = false
-    let inFlight = false
-    const read = async () => {
-      if (inFlight || controller.signal.aborted) return
-      inFlight = true
-      try {
-        const response = await readSessionsRunning()
-        if (!response.ok) return
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const body = response.body as any
-        const activity = pluginRuntimeActivity(body)
-        if (cancelled || controller.signal.aborted) return
-        const since = new Map<string, number>((Array.isArray(body?.running) ? body.running : []).flatMap((entry: { sessionId?: string; provider?: string; providerInstanceId?: string; startedAt?: number }) =>
-          typeof entry.sessionId === 'string' && typeof entry.startedAt === 'number' ? [[sessionIdentityKey({ sessionId: entry.sessionId, provider: entry.provider as Session['provider'], providerInstanceId: entry.providerInstanceId }), entry.startedAt] as const] : []))
-        acceptActivity(activity, pluginPendingAsks(body), since, body)
-        setRunningSince(previous => JSON.stringify([...previous]) === JSON.stringify([...since]) ? previous : since)
-      } catch { /* retain observer baseline through transient failures */ }
-      finally { inFlight = false }
-    }
-    // A hidden page is when a "needs you" notification matters, so this one slows down rather than stops.
-    const stop = startPoll(read, 5000, { hiddenMs: 10_000 })
-    return () => { cancelled = true; controller.abort(); stop() }
-  }, [acceptActivity])
+  useEffect(() => subscribeSessionsRunning(body => {
+    const activity = pluginRuntimeActivity(body)
+    const since = new Map(body.running.flatMap(entry =>
+      typeof entry.startedAt === 'number' ? [[sessionIdentityKey(entry), entry.startedAt] as const] : []))
+    acceptActivity(activity, pluginPendingAsks(body), since, body)
+    setRunningSince(previous => JSON.stringify([...previous]) === JSON.stringify([...since]) ? previous : since)
+  }, false), [acceptActivity])
   useEffect(() => subscribePluginCommands(id => {
     const command = getPluginCommand(id)
     if (!command || !command.renderers.includes('web') || !isPluginEnabled(command.pluginId)) return false

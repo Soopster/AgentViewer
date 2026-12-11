@@ -46,6 +46,7 @@ try {
   })
   let requests = 0
   let activity = { running: [], waiting: [], attention: [] }
+  await page.route('**/api/sessions/*/running', () => assert.fail('the transcript must use the shared registry'))
   await page.route('**/api/sessions/running', route => { requests++; return route.fulfill({ json: activity }) })
   await page.clock.install()
   const initialRead = page.waitForResponse('**/api/sessions/running')
@@ -53,19 +54,30 @@ try {
   await page.getByRole('button', { name: 'Open alerts' }).waitFor()
   await initialRead
   assert.equal(await page.evaluate(() => globalThis.__alertViewLoads), 0, 'observation must not load UI')
+  const poll = async (ms) => {
+    const served = page.waitForResponse('**/api/sessions/running')
+    await page.clock.runFor(ms)
+    await (await served).finished()
+    await page.clock.runFor(50)
+  }
   await page.clock.runFor(100)
-  activity = { running: [{ sessionId: 'same', provider: 'claude', providerInstanceId: 'work', pendingPrompts: [{}], pendingPermissions: [] }], waiting: [], attention: [] }
-  await page.clock.runFor(2600)
+  assert.equal(requests, 1, 'activity consumers share the initial registry request')
+  activity = { running: [{ sessionId: 'same', provider: 'claude', providerInstanceId: 'work', pendingPrompts: [], pendingPermissions: [{ type: 'claude_permission', event: { type: 'permission.requested', data: { requestId: 'work-approval', toolName: 'Read' } } }] }], waiting: [], attention: [] }
+  await poll(5100)
   await page.getByRole('status').filter({ hasText: 'Work needs you' }).waitFor()
+  assert.equal(await page.getByTestId('reattach').textContent(), 'claude@personal:same/idle/')
+  await page.getByRole('button', { name: 'Read work session' }).click()
+  await poll(2600)
+  assert.equal(await page.getByTestId('reattach').textContent(), 'claude@work:same/running/work-approval')
   assert.equal(await page.evaluate(() => globalThis.__permissionRequests), 0)
   assert.equal(await page.evaluate(() => globalThis.__alertViewLoads), 0)
   await page.getByRole('button', { name: 'Disable observer' }).click()
   const disabledRequests = requests
-  await page.clock.runFor(8000)
+  await poll(5100)
   assert(requests > disabledRequests, 'the shell keeps the shared runtime feed live for app inspection while observers are disabled')
   assert.equal(await page.getByRole('status').count(), 0)
   await page.getByRole('button', { name: 'Enable observer' }).click()
-  await page.clock.runFor(2600)
+  await poll(5100)
   assert.equal(await page.getByRole('status').count(), 0, 're-enable must not replay disabled activity')
   await page.getByRole('button', { name: 'Open alerts' }).click()
   const dialog = page.getByRole('dialog', { name: 'Session alerts' })
@@ -74,17 +86,18 @@ try {
   await dialog.getByRole('button', { name: 'Allow desktop notifications' }).click()
   assert.equal(await page.evaluate(() => globalThis.__permissionRequests), 1)
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
-  await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }))
-  // Each step waits for the poll it triggers: polls are real (routed) fetches
-  // under a fake clock, and advancing the clock past one still in flight let
-  // the observer miss the turn under load.
-  const poll = async (ms) => { const served = page.waitForResponse('**/api/sessions/running'); await page.clock.runFor(ms); await served; await page.clock.runFor(50) }
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
   activity = { running: [{ sessionId: 'same', provider: 'claude', providerInstanceId: 'work', pendingPrompts: [], pendingPermissions: [] }], waiting: [], attention: [] }
-  await poll(2600)
-  await poll(16000)
+  await poll(10_100)
+  await poll(10_100)
+  await poll(10_100)
   activity = { running: [], waiting: [], attention: [] }
-  await poll(2600)
+  await poll(10_100)
   await page.waitForFunction(() => globalThis.__desktop.length === 1)
+  assert.equal(await page.getByTestId('reattach').textContent(), 'claude@work:same/idle/')
   assert.match((await page.evaluate(() => globalThis.__desktop[0])).body, /Work finished/)
   assert.deepEqual(errors, [])
   console.log('Web application plugin: PASS (view-independent delivery, configured accounts, disable/re-enable, explicit permission and background long-turn notification)')

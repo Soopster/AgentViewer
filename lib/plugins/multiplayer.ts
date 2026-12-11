@@ -7,6 +7,8 @@ export type PluginMultiplayerService = {
   readonly self: () => { clientId: string; name: string; kind: PresenceKind }
   readonly setName: (name: string) => void
   readonly heartbeat: (sessionKey: string | null, leaving?: boolean) => Promise<Presence[]>
+  /** Read the session thread together with its presence heartbeat when supported. */
+  readonly observe?: (sessionKey: string | null) => Promise<{ presence: Presence[]; comments: SessionComment[] }>
   readonly presence: (signal?: AbortSignal) => Promise<Presence[]>
   readonly comments: (sessionKey: string, signal?: AbortSignal) => Promise<SessionComment[]>
   readonly comment: (sessionKey: string, text: string, messageUuid?: string | null) => Promise<SessionComment>

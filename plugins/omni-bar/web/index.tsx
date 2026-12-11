@@ -46,24 +46,17 @@ function OmniBar({ services }: WebPluginWidgetProps) {
   const { items: layout, appearance } = useOmniLayoutProfile(omniLayoutStore, overview?.snapshot.spaces?.id)
   const stopArm = useStopArm(overview?.snapshot.sessionKey ?? null, overview?.snapshot.running ?? false)
   const cwd = overview?.snapshot.cwd ?? ''
-  const readGit = overview?.readGit
+  const watchGit = overview?.watchGit
   const bar = useRef<HTMLElement>(null)
   const columns = useColumns(bar, Boolean(overview))
   const [git, setGit] = useState<{ cwd: string; summary: GitSummary | null } | null>(null)
   useEffect(() => {
-    if (!cwd || !readGit) return undefined
-    let live = true
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const refresh = async () => {
-      try {
-        const summary = await readGit(cwd)
-        if (live) setGit(previous => previous?.cwd === cwd && JSON.stringify(previous.summary) === JSON.stringify(summary) ? previous : { cwd, summary })
-      } catch { /* a directory without Git still has workspace context */ }
-      finally { if (live) timer = setTimeout(() => { void refresh() }, 5_000) }
-    }
-    void refresh()
-    return () => { live = false; clearTimeout(timer) }
-  }, [cwd, readGit])
+    if (!cwd || !watchGit) return
+    return watchGit(cwd, summary => {
+      setGit(previous => previous?.cwd === cwd && JSON.stringify(previous.summary) === JSON.stringify(summary)
+        ? previous : { cwd, summary })
+    })
+  }, [cwd, watchGit])
   // A running turn's clock ticks once a second, and only while it runs.
   const [now, setNow] = useState(() => Date.now())
   const running = overview?.snapshot.running ?? false

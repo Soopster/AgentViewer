@@ -11,13 +11,13 @@ export function setModInspectionPublisher(next: NonNullable<typeof publisher>): 
 export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceId' | 'commands'>, actions: Parameters<typeof modAppStore.bind>[0] & { readFocus?: () => boolean | null }): void {
   const instance = useRef<string>('')
   const revision = useRef(0)
-  const latest = useRef(value)
-  latest.current = value
+  const latest = useRef({ value, readFocus: actions.readFocus })
+  latest.current = { value, readFocus: actions.readFocus }
+  useEffect(() => modAppStore.bind(actions), [actions])
   // Views see a change at once; the inspection file is written once per burst of them.
   const soon = useRef<() => void>(() => {})
   useEffect(() => {
     instance.current ||= `${value.renderer}-${globalThis.crypto.randomUUID()}`
-    const unbind = modAppStore.bind(actions)
     let stopped = false
     let pending = false
     let dirty = false
@@ -26,8 +26,8 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
       if (stopped) return
       if (pending) { dirty = true; return }
       pending = true
-      const current = latest.current
-      modAppStore.publish({ ...current, focused: actions.readFocus ? actions.readFocus() : current.focused, version: 1, instanceId: instance.current, commands: modAppCommands(current.renderer, current.cwd, current.selectedKey) })
+      const { value: current, readFocus } = latest.current
+      modAppStore.publish({ ...current, focused: readFocus ? readFocus() : current.focused, version: 1, instanceId: instance.current, commands: modAppCommands(current.renderer, current.cwd, current.selectedKey) })
       try {
         const body = { app: modAppStore.getSnapshot(), mods: listLocalPluginManifests().map(mod => ({ id: mod.id, title: mod.title, enabled: isPluginEnabled(mod.id) })), diagnostics: readLocalModDiagnostics() }
         // A render that changed nothing sends nothing; the heartbeat keeps the file fresh.
@@ -39,16 +39,18 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
       } catch { /* inspection failures never interrupt the app */ }
       finally { pending = false; if (dirty) { dirty = false; queueMicrotask(() => { void publish() }) } }
     }
-    void publish()
     let debounce: ReturnType<typeof setTimeout> | undefined
-    soon.current = () => { clearTimeout(debounce); debounce = setTimeout(() => { void publish() }, 250) }
+    soon.current = () => {
+      if (debounce !== undefined || stopped) return
+      debounce = setTimeout(() => { debounce = undefined; void publish() }, 250)
+    }
     // Inside the inspection file's 15s staleness window.
     const stopHeartbeat = startPoll(publish, 10_000, { hiddenMs: 12_000, immediate: false })
-    const offMods = subscribeLocalPlugins(() => { void publish() })
-    const offEnabled = subscribePluginEnablement(() => { void publish() })
-    const offErrors = subscribeModDiagnostics(() => { void publish() })
-    return () => { stopped = true; soon.current = () => {}; clearTimeout(debounce); stopHeartbeat(); offMods(); offEnabled(); offErrors(); unbind() }
-  }, [value.renderer, actions])
+    const offMods = subscribeLocalPlugins(() => soon.current())
+    const offEnabled = subscribePluginEnablement(() => soon.current())
+    const offErrors = subscribeModDiagnostics(() => soon.current())
+    return () => { stopped = true; soon.current = () => {}; clearTimeout(debounce); stopHeartbeat(); offMods(); offEnabled(); offErrors() }
+  }, [value.renderer])
   useEffect(() => {
     if (!instance.current) return
     modAppStore.publish({ ...value, focused: actions.readFocus ? actions.readFocus() : value.focused, version: 1, instanceId: instance.current, commands: modAppCommands(value.renderer, value.cwd, value.selectedKey) })

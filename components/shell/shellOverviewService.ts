@@ -17,7 +17,7 @@ import { routeFileOpen } from '../../lib/plugins/openInIde'
 import type { PersistedSearchResponse } from '../../lib/session-index/types'
 import { buildPrHandoffPrompt, resolvePrNextAction } from '../../lib/github/prWork'
 import { githubRepoArgument } from '../../lib/github/links'
-import { readGitSummaryShared } from '../../lib/web/gitSummary'
+import { readGitSummary, subscribeGitSummary } from '../../lib/web/gitSummary'
 import type { GithubPrDetail } from '../../lib/github/types'
 import { tightestPlanLimit } from '../../lib/sessionStripStats'
 import type { ClaudePlanLimits } from '../../lib/claudePlanLimits'
@@ -76,9 +76,7 @@ function pullRequestSource(pr: LinkedPullRequest & { readonly cwd: string }, lat
 }
 
 export async function readGit(cwd: string): Promise<GitSummary | null> {
-  const response = await readGitSummaryShared(cwd)
-  if (!response.ok) return null
-  return (response.body as { summary?: GitSummary } | null)?.summary ?? null
+  return readGitSummary(cwd).catch(() => null)
 }
 
 /** The transcript on screen stops its own turn, restoring queued text; any other is interrupted directly. */
@@ -179,6 +177,7 @@ export function useWebShellOverview(actions: WebShellActions): PluginShellOvervi
         snippet: matches[0]?.snippet ?? nativeSnippet ?? '',
       })),
       readGit,
+      watchGit: subscribeGitSummary,
       run,
       listSessions: () => app.sessions.map(toEntry),
       currentSession: selected ? () => toEntry(selected) : undefined,

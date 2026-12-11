@@ -47,6 +47,9 @@ function Fixture() {
   }
   const resource = target?.kind === 'project' ? project : session
   return <>
+    <button onClick={() => setTarget({ kind: 'session', session: {
+      sessionId: 'restored', provider: 'codex', providerInstanceId: 'work',
+    } })}>Restore session</button>
     <button onClick={() => loadSession('a')}>Session A</button>
     <button onClick={() => loadSession('b')}>Session B</button>
     <button onClick={() => loadSession('b', 'anchor')}>Deep link</button>

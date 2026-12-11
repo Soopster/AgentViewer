@@ -55,17 +55,63 @@ export function startPoll(task: () => unknown, everyMs: number, options: PollOpt
 
 export type SharedJson = { ok: boolean; status: number; body: unknown }
 
-const shared = new Map<string, { at: number; read: Promise<SharedJson> }>()
+const shared = new Map<string, { finishedAt?: number; read: Promise<SharedJson> }>()
 
-/** One request for everyone who asks for `url` within `maxAgeMs` of each other. */
-export function sharedJson(url: string, maxAgeMs: number): Promise<SharedJson> {
+/** Share an in-flight GET and, optionally, reuse a recent successful result. */
+export function sharedJson(url: string, maxAgeMs = 0): Promise<SharedJson> {
   const now = Date.now()
   const held = shared.get(url)
-  if (held && now - held.at < maxAgeMs) return held.read
-  for (const [key, entry] of shared) if (now - entry.at > 60_000) shared.delete(key)
-  const read = fetch(url, { cache: 'no-store' }).then(async response =>
-    ({ ok: response.ok, status: response.status, body: await response.json().catch(() => null) }))
-  shared.set(url, { at: now, read })
-  read.catch(() => { if (shared.get(url)?.read === read) shared.delete(url) })
-  return read
+  if (held && (held.finishedAt === undefined || now - held.finishedAt < maxAgeMs)) return held.read
+  for (const [key, entry] of shared) {
+    if (entry.finishedAt !== undefined && now - entry.finishedAt > 60_000) shared.delete(key)
+  }
+  const entry = {
+    finishedAt: undefined as number | undefined,
+    read: fetch(url, { cache: 'no-store' }).then(async response =>
+      ({ ok: response.ok, status: response.status, body: await response.json().catch(() => null) })),
+  }
+  shared.set(url, entry)
+  const discard = () => { if (shared.get(url) === entry) shared.delete(url) }
+  void entry.read.then(result => {
+    if (result.ok && result.body !== null) entry.finishedAt = Date.now()
+    else discard()
+  }, discard)
+  return entry.read
+}
+
+export function invalidateSharedJson(url: string): void {
+  shared.delete(url)
+}
+
+/** Fan out one poll to all mounted readers of a resource. */
+export function createSharedPoll<T>(read: () => Promise<T>, everyMs: number, options?: PollOptions, changed?: (value: T, previous: T | undefined) => boolean) {
+  const listeners = new Set<(value: T) => void>()
+  let stop: (() => void) | undefined
+  let latest: T | undefined
+  let generation = 0
+
+  return {
+    subscribe(listener: (value: T) => void, replay = true): () => void {
+      listeners.add(listener)
+      if (replay && latest !== undefined) listener(latest)
+      const current = generation
+      stop ??= startPoll(async () => {
+        const value = await read()
+        if (current !== generation) return
+        const active = changed?.(value, latest)
+        latest = value
+        for (const notify of listeners) notify(value)
+        return active
+      }, everyMs, options)
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size) return
+        generation++
+        stop?.()
+        stop = undefined
+        latest = undefined
+      }
+    },
+    get idle() { return listeners.size === 0 },
+  }
 }

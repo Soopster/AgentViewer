@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { invalidateSharedJson, sharedJson } from '@/lib/web/poll'
 import { readJsonResponse } from '@/lib/httpResponse'
 import { isProviderSelection } from '@/lib/provider'
 import type { ProviderInstanceSummary, ProviderSelection } from '@/lib/types'
@@ -48,8 +49,9 @@ export function useProviderSelection() {
     const current = () => !abort.signal.aborted && intentRef.current === intent
     void (async () => {
       try {
-        const response = await fetch('/api/provider', { signal: abort.signal })
-        const data = await readJsonResponse<ProviderResponse>(response)
+        const response = await sharedJson('/api/provider')
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const data = (response.body ?? {}) as ProviderResponse
         if (data.error) throw new Error(data.error)
         if (abort.signal.aborted) return
         // Instance discovery remains useful after a local navigation has
@@ -100,6 +102,7 @@ export function useProviderSelection() {
       })
       const data = await readJsonResponse<ProviderResponse>(response)
       if (data.error) throw new Error(data.error)
+      invalidateSharedJson('/api/provider')
       if (!current()) return false
       publish(next)
       return true

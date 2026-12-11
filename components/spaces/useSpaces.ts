@@ -1,6 +1,6 @@
 'use client'
 
-import { startPoll } from '@/lib/web/poll'
+import { invalidateSharedJson, sharedJson, startPoll } from '@/lib/web/poll'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SpacesAction, WebSpace, WebSpacesSnapshot, WebWorkspace, WebWorkspaceState } from '@/lib/spaces/web'
 
@@ -26,6 +26,8 @@ export function useSpaces(visible: boolean) {
   const [active, setActive] = useState<Active>({ spaceId: null, workspaces: {} })
   const [error, setError] = useState<string | null>(null)
   const generation = useRef(0)
+  const writes = useRef(0)
+  const lastRead = useRef<string | null>(null)
   useEffect(() => { setActive(readActive()) }, [])
   const remember = useCallback((next: Active) => {
     setActive(next)
@@ -33,18 +35,23 @@ export function useSpaces(visible: boolean) {
   }, [])
 
   const load = useCallback(async () => {
+    if (writes.current) return
     const mine = ++generation.current
     try {
-      const response = await fetch('/api/spaces', { cache: 'no-store' })
-      const body = await response.json() as WebSpacesSnapshot & { error?: string }
+      const response = await sharedJson('/api/spaces', 1000)
+      const body = response.body as (WebSpacesSnapshot & { error?: string }) | null
       if (mine !== generation.current) return
-      if (!response.ok) throw new Error(body.error ?? `Spaces could not be read (${response.status})`)
-      setSnapshot(body)
+      if (!response.ok || !body) throw new Error(body?.error ?? `Spaces could not be read (${response.status})`)
+      const signature = JSON.stringify(body)
+      const changed = signature !== lastRead.current
+      if (changed) setSnapshot(body)
+      lastRead.current = signature
+      return changed
     } catch (cause) { if (mine === generation.current) setError(cause instanceof Error ? cause.message : String(cause)) }
   }, [])
   useEffect(() => {
     if (!visible) return
-    const stop = startPoll(load, POLL_MS)
+    const stop = startPoll(load, POLL_MS, { maxMs: 30_000 })
     const focus = () => { void load() }
     window.addEventListener('focus', focus)
     return () => { stop(); window.removeEventListener('focus', focus) }
@@ -52,12 +59,17 @@ export function useSpaces(visible: boolean) {
 
   const send = useCallback(async (action: SpacesAction): Promise<{ spaceId?: string; workspaceId?: string } | null> => {
     const mine = ++generation.current
-    const response = await fetch('/api/spaces', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action) })
-    const body = await response.json().catch(() => ({})) as WebSpacesSnapshot & { error?: string; result?: { spaceId?: string; workspaceId?: string } | null }
-    if (!response.ok) { const message = body.error ?? `Spaces could not be saved (${response.status})`; setError(message); throw new Error(message) }
-    if (mine === generation.current) setSnapshot(body)
-    setError(null)
-    return body.result ?? null
+    writes.current++
+    invalidateSharedJson('/api/spaces')
+    lastRead.current = null
+    try {
+      const response = await fetch('/api/spaces', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action) })
+      const body = await response.json().catch(() => ({})) as WebSpacesSnapshot & { error?: string; result?: { spaceId?: string; workspaceId?: string } | null }
+      if (!response.ok) { const message = body.error ?? `Spaces could not be saved (${response.status})`; setError(message); throw new Error(message) }
+      if (mine === generation.current) setSnapshot(body)
+      setError(null)
+      return body.result ?? null
+    } finally { writes.current-- }
   }, [])
 
   const spaces = useMemo(() => snapshot?.spaces ?? [], [snapshot])
@@ -79,7 +91,7 @@ export function useSpaces(visible: boolean) {
     move: (id: string, delta: -1 | 1) => send({ action: 'move', id, delta }),
     close: (id: string) => send({ action: 'close', id }),
     saveWeb: (workspaceId: string, web: Partial<WebWorkspaceState>) => send({ action: 'set-web', workspaceId, web }),
-    reload: load,
+    reload: () => { invalidateSharedJson('/api/spaces'); return load() },
   }), [activate, send, load])
 
   return {

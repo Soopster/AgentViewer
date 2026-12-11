@@ -18,7 +18,7 @@ export type WebLocalPluginReport = { dir: string; refused: { id: string | null; 
 let modRevision: string | null = null
 setModInspectionPublisher(async value => {
   const response = await fetch('/api/plugins/inspection', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...value, modRevision }), keepalive: false })
-  if (!response.ok) return
+  if (!response.ok) throw new Error(`Inspection answered ${response.status}`)
   const result = await response.json()
   if (result.local) applyWebLocalPlugins(result)
   if (Array.isArray(result.diagnostics)) setRemoteModDiagnostics(result.diagnostics)

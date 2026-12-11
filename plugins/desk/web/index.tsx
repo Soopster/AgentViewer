@@ -5,8 +5,7 @@
 // run with Enter (<GO>): MON TOP DES GP WEI MOST ALRT CN HELP; `LAY 1|2|3|4|6`
 // picks the launchpad; a number loads that row of the active panel; anything
 // else searches. Its colours are fixed, as on the terminal.
-import { readSessionsRunning } from '@/lib/web/sessionsRunning'
-import { startPoll } from '@/lib/web/poll'
+import { subscribeSessionsRunning } from '@/lib/web/sessionsRunning'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
 import type { WebPluginView, WebPluginViewProps } from '@/components/shell/pluginTypes'
@@ -54,14 +53,10 @@ function Desk({ services, placement, close, useState: useScopedState }: WebPlugi
   const input = useRef<HTMLInputElement>(null)
   // The same registry the sidebar polls: running, waiting, needs you.
   useEffect(() => {
-    let live = true
-    const stop = startPoll(async () => {
-      const response = await readSessionsRunning()
-      if (!response.ok || !live) return
-      setActivity(liveStatesFromRegistry(response.body as Parameters<typeof liveStatesFromRegistry>[0]) as ReadonlyMap<string, DeskActivity>)
+    return subscribeSessionsRunning(body => {
+      setActivity(liveStatesFromRegistry(body) as ReadonlyMap<string, DeskActivity>)
       setNow(Date.now())
-    }, 3000)
-    return () => { live = false; stop() }
+    })
   }, [])
   useEffect(() => {
     if (docked) return undefined

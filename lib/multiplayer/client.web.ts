@@ -24,12 +24,23 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
+async function sendHeartbeat(sessionKey: string | null, leaving?: boolean, includeComments = false) {
+  const self = webMultiplayer.self()
+  return json<{ presence: Presence[]; comments?: SessionComment[] }>('/api/multiplayer/presence', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ...self, sessionKey, leaving, includeComments }), keepalive: Boolean(leaving),
+  })
+}
+
 export const webMultiplayer: PluginMultiplayerService = {
   self: () => ({ clientId: clientId(), name: (typeof window !== 'undefined' && window.localStorage.getItem(NAME_KEY)) || defaultName(), kind: 'web' }),
   setName: (next) => { if (next.trim()) window.localStorage.setItem(NAME_KEY, next.trim().slice(0, 60)) },
   async heartbeat(sessionKey, leaving) {
-    const self = webMultiplayer.self()
-    return (await json<{ presence: Presence[] }>('/api/multiplayer/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...self, sessionKey, leaving }), keepalive: Boolean(leaving) })).presence
+    return (await sendHeartbeat(sessionKey, leaving)).presence
+  },
+  async observe(sessionKey) {
+    const { presence, comments } = await sendHeartbeat(sessionKey, false, Boolean(sessionKey))
+    return { presence, comments: comments ?? (sessionKey ? await webMultiplayer.comments(sessionKey) : []) }
   },
   async presence(signal) {
     return (await json<{ presence: Presence[] }>('/api/multiplayer/presence', { signal })).presence

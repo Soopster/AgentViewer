@@ -5,6 +5,7 @@
 // this browser shows is its own (localStorage), and applying one sets the
 // web's existing display settings, which can still be toggled afterwards.
 import { useCallback, useEffect, useState } from 'react'
+import { invalidateSharedJson, sharedJson } from '@/lib/web/poll'
 import {
   BUILTIN_VIEW_SPECS, VIEW_SPEC_BASES, builtinViewSpec, customViewSpec, webSettingsFromSpec,
   type BuiltinViewOverrides, type CustomView, type ViewSpec, type WebViewSettings,
@@ -54,8 +55,8 @@ export function useWebViews(): WebViewLibrary {
   useEffect(() => { setActive(parseRef(readLocalStorageValue(WEB_ACTIVE_VIEW_KEY))) }, [])
   useEffect(() => {
     let cancelled = false
-    void fetch('/api/views').then(async (response) => {
-      const body = await response.json() as { views?: CustomView[]; builtins?: BuiltinViewOverrides; error?: string }
+    void sharedJson('/api/views', 1000).then(response => {
+      const body = (response.body ?? {}) as { views?: CustomView[]; builtins?: BuiltinViewOverrides; error?: string }
       if (cancelled) return
       if (!response.ok) { setError(body.error ?? `HTTP ${response.status}`); return }
       setViews(body.views ?? [])
@@ -82,6 +83,7 @@ export function useWebViews(): WebViewLibrary {
       const response = await fetch('/api/views', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) })
       const body = await response.json() as { views?: CustomView[]; builtins?: BuiltinViewOverrides; error?: string }
       if (!response.ok) { setError(body.error ?? `HTTP ${response.status}`); return false }
+      invalidateSharedJson('/api/views')
       setViews(body.views ?? [])
       setBuiltins(body.builtins ?? {})
       setError(null)
@@ -100,7 +102,7 @@ export function useWebViews(): WebViewLibrary {
     if (spec && base) publishWebViewStyle(webViewStyleOf(spec, BUILTIN_VIEW_SPECS[base]))
   }, [active, loaded, specFor, views])
 
-  return { views, builtins, loaded, error, active, specFor, choose, save, reload: () => setEpoch((n) => n + 1) }
+  return { views, builtins, loaded, error, active, specFor, choose, save, reload: () => { invalidateSharedJson('/api/views'); setEpoch(n => n + 1) } }
 }
 
 /** The web settings a spec asks for, for the caller to apply to its own state. */

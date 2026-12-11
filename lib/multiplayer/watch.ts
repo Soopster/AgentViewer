@@ -24,10 +24,12 @@ export function watchMultiplayer(service: PluginMultiplayerService, notify: (tex
     try {
       const key = selected
       const self = service.self()
-      const presence = await service.heartbeat(key)
+      const observed = await service.observe?.(key)
+      const presence = observed?.presence ?? await service.heartbeat(key)
       if (!key || key !== selected) return
       const others = othersOn(presence, key, self.clientId)
-      const comments = (await service.comments(key)).filter(comment => comment.clientId !== self.clientId)
+      const comments = (observed?.comments ?? await service.comments(key)).filter(comment => comment.clientId !== self.clientId)
+      if (key !== selected || stopped) return
       if (baselineFor !== key) {
         baselineFor = key
         present = new Set(others.map(entry => entry.clientId))

@@ -1,7 +1,6 @@
-import { startPoll } from '@/lib/web/poll'
+import { sharedJson, startPoll } from '@/lib/web/poll'
 import { useEffect, useState } from 'react'
 import { teamAttentionMark } from '@/lib/coordinatorAttention'
-import { readJsonResponse } from '@/lib/httpResponse'
 
 type AttentionEntry = {
   sessionId: string
@@ -28,11 +27,11 @@ export function useTeamAttention(visible: boolean): TeamAttention {
       if (inFlight || abort.signal.aborted) return
       inFlight = true
       try {
-        const response = await fetch('/api/agent-protocol/attention', { signal: abort.signal })
-        const data = await readJsonResponse<{ attention?: AttentionEntry[] }>(response)
-        if (abort.signal.aborted) return
+        const response = await sharedJson('/api/agent-protocol/attention', 1000)
+        if (!response.ok || abort.signal.aborted) return
+        const data = response.body as { attention?: AttentionEntry[] } | null
         const next: TeamAttention = {}
-        for (const entry of data.attention ?? []) {
+        for (const entry of data?.attention ?? []) {
           let reviewed: string[] = []
           try {
             const stored: unknown = JSON.parse(localStorage.getItem(`coordinator:seen:v1:${entry.provider}:${entry.sessionId}`) || '[]')

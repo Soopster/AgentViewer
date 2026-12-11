@@ -69,5 +69,11 @@ const good = await (await comments.POST(new Request('http://localhost/api/multip
 assert.equal(good.comment.device, null)
 const listed = await (await comments.GET(new Request(`http://localhost/api/multiplayer/comments?sessionKey=${encodeURIComponent(KEY)}`))).json()
 assert.equal(listed.comments.at(-1).text, 'from the browser')
+const observed = await (await presence.POST(new Request('http://localhost/api/multiplayer/presence', {
+  method: 'POST', body: JSON.stringify({ clientId: 'web-x', sessionKey: KEY, includeComments: true }),
+}))).json()
+assert.deepEqual(observed.comments, listed.comments, 'the heartbeat can return the same scoped thread')
+assert.ok(observed.presence.some((entry: { clientId: string }) => entry.clientId === 'web-x'))
+assert.equal(posted.comments, undefined, 'older callers get the original heartbeat payload')
 
 console.log('Multiplayer: presence per selected session, leave and lapse; joins and others\' comments announced once, no replay; devices from credentials only.')

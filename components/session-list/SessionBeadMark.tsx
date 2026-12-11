@@ -1,6 +1,6 @@
 'use client'
 
-import { startPoll } from '@/lib/web/poll'
+import { sharedJson, startPoll } from '@/lib/web/poll'
 import { useSyncExternalStore } from 'react'
 import { beadMarkText, type BeadSessionMark } from '@/lib/beads/markText'
 import type { Session } from '@/lib/types'
@@ -14,12 +14,14 @@ const listeners = new Set<() => void>()
 
 async function refresh(): Promise<boolean | void> {
   try {
-    const response = await fetch('/api/beads?marks=1', { cache: 'no-store' })
+    const response = await sharedJson('/api/beads?marks=1', 1000)
     if (!response.ok) return
-    const text = await response.text()
+    const result = (response.body as { result?: BeadSessionMark[] } | null)?.result
+    if (!Array.isArray(result)) return
+    const text = JSON.stringify(result)
     if (text === signature) return false
     signature = text
-    marks = new Map((JSON.parse(text).result as BeadSessionMark[]).map(mark => [`${mark.provider}:${mark.sessionId}`, mark.ids]))
+    marks = new Map(result.map(mark => [`${mark.provider}:${mark.sessionId}`, mark.ids]))
     for (const listener of listeners) listener()
   } catch { /* the last marks stay */ }
 }

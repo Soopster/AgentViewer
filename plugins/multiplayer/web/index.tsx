@@ -27,8 +27,9 @@ function MultiplayerView({ services, placement, close }: WebPluginViewProps) {
     let live = true
     const load = async () => {
       try {
-        const next = await service.heartbeat(key)
-        const thread = key ? await service.comments(key) : []
+        const observed = await service.observe?.(key)
+        const next = observed?.presence ?? await service.heartbeat(key)
+        const thread = observed?.comments ?? (key ? await service.comments(key) : [])
         if (live) { setPresence(next); setComments(thread); setError(null) }
       } catch (cause) {
         if (live) setError(cause instanceof Error ? cause.message : String(cause))
