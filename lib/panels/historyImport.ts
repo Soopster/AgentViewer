@@ -169,6 +169,39 @@ async function openReadOnly(file: string): Promise<Database> {
   return { all: (sql) => db.prepare(sql).all(), close: () => db.close() }
 }
 
+/** The bytes of the first length-delimited field `number` in a protobuf message. */
+function field(bytes: Uint8Array, number: number): Uint8Array | null {
+  let at = 0
+  const varint = () => {
+    let value = 0
+    for (let scale = 1; at < bytes.length; scale *= 128) {
+      const byte = bytes[at++]!
+      value += (byte & 127) * scale
+      if (byte < 128) break
+    }
+    return value
+  }
+  while (at < bytes.length) {
+    const tag = varint()
+    const wire = tag % 8
+    if (wire === 0) varint()
+    else if (wire === 1) at += 8
+    else if (wire === 5) at += 4
+    else if (wire === 2) {
+      const length = varint()
+      if (Math.floor(tag / 8) === number) return bytes.subarray(at, at + length)
+      at += length
+    } else return null
+  }
+  return null
+}
+
+const dig = (bytes: unknown, ...path: number[]) => {
+  let found = bytes instanceof Uint8Array ? bytes : null
+  for (const number of path) found = found && field(found, number)
+  return found ? Buffer.from(found).toString('utf8').trim() : ''
+}
+
 /** A column's value as text: Zed and others store their JSON compressed. */
 function columnText(value: unknown): string {
   if (typeof value === 'string') return value
@@ -202,6 +235,15 @@ export async function parseDatabase(file: string): Promise<Found[]> {
       }
       return found
     }
+    // Antigravity: one protobuf per step; 14 is a prompt, 15 the model's reply.
+    if (names.has('steps') && db.all('PRAGMA table_info(steps)').some((column) => column.name === 'step_payload')) {
+      for (const row of db.all(`SELECT step_type, step_payload FROM steps ORDER BY idx LIMIT ${MAX_ROWS}`)) {
+        const type = Number(row.step_type)
+        const text = type === 14 ? dig(row.step_payload, 19, 3, 1) : type === 15 ? dig(row.step_payload, 20, 1) : ''
+        if (text) found.push({ role: type === 14 ? 'user' : 'assistant', text, at: 0, session: 'steps' })
+      }
+      return found
+    }
     for (const { name } of db.all("SELECT name FROM sqlite_master WHERE type = 'table'")) {
       const table = `"${String(name).replaceAll('"', '""')}"`
       const columns = db.all(`PRAGMA table_info(${table})`).map((column) => String(column.name))
@@ -212,7 +254,7 @@ export async function parseDatabase(file: string): Promise<Found[]> {
         const own = String(row[session ?? 'id'] ?? row.key ?? name)
         const values = bodies.map((column) => { const text = columnText(row[column]); return /^\s*[[{]/.test(text) ? parsed(text) : text }).filter(Boolean)
         const role = speaker({ role: row.role, type: row.type, sender: row.sender })
-        const at = time({ timestamp: row.created_at ?? row.timestamp ?? row.start_ts ?? row.updated_at })
+        const at = time({ timestamp: row.created_at ?? row.timestamp ?? row.start_ts ?? row.created_timestamp ?? row.updated_at })
         const before = found.length
         if (role) {
           const text = values.map((value) => textOf(value)).find((value) => value.trim())?.trim()
