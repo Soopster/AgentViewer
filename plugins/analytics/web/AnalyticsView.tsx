@@ -56,9 +56,11 @@ type Props = {
   /** The selected pane, when the host keeps it (scoped plugin state). */
   pane?: PaneId
   onPaneChange?: (next: PaneId | ((previous: PaneId) => PaneId)) => void
+  /** A row above the pane tabs: the plugin's section bar. */
+  header?: React.ReactNode
 }
 
-export default function AnalyticsPopover({ open, onClose, input, pane: controlledPane, onPaneChange }: Props) {
+export default function AnalyticsPopover({ open, onClose, input, pane: controlledPane, onPaneChange, header }: Props) {
   const [localPane, setLocalPane] = useState<PaneId>(0)
   const pane = controlledPane ?? localPane
   const setPane = onPaneChange ?? setLocalPane
@@ -111,6 +113,7 @@ export default function AnalyticsPopover({ open, onClose, input, pane: controlle
           overflow: 'hidden',
         }}
       >
+        {header}
         {/* Header */}
         <div
           style={{

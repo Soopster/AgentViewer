@@ -1,0 +1,45 @@
+// The archive's entry point for hosts, the CLI and agent tools.
+import { reportMarkdown } from './format'
+import { generateInsight, readInsights } from './insights'
+import { readOutcomes } from './outcomes'
+import { buildReport, reportWindow, type ReportExtras } from './reports'
+import { scanArchive, scanStatus } from './scanner'
+import { readArchive } from './store'
+import type { ArchiveDocument, ArchiveRecord, ArchiveRequest } from './types'
+
+/** A report older than this starts a scan behind the answer. */
+const STALE_MS = 2 * 60_000
+
+/** What a report needs beyond the records: git history and saved insights. */
+export async function reportExtras(records: ArchiveRecord[], request: ArchiveRequest): Promise<ReportExtras> {
+  const git = request.options?.git
+  if (request.report === 'dashboard' && request.view === 'outcomes' && git && git !== 'off') {
+    const { from, to } = reportWindow(request, Date.now())
+    const scoped = request.cwd ? records.filter((record) => record.cwd?.startsWith(request.cwd!)) : records
+    return { outcomes: await readOutcomes(scoped.filter((record) => (record.endedAt ?? record.modified) >= from), from || Date.parse('2000-01-01'), to, git === 'github') }
+  }
+  if (request.report === 'quality' && request.view === 'insights') return { insights: await readInsights() }
+  return {}
+}
+
+export async function readArchiveReport(request: ArchiveRequest, options: { refresh?: boolean; scan?: () => void } = {}): Promise<ArchiveDocument> {
+  const state = await readArchive()
+  const scan = scanStatus()
+  const finishedAt = Math.max(state.finishedAt ?? 0, scan.finishedAt ?? 0) || null
+  let running = scan.running
+  if (options.refresh !== false && !running && (!finishedAt || Date.now() - finishedAt > STALE_MS)) {
+    if (options.scan) options.scan()
+    else void scanArchive().catch(() => {})
+    running = true
+  }
+  const records = Object.values(state.records)
+  return buildReport(records, request, { ...scanStatus(), running, finishedAt }, Date.now(), await reportExtras(records, request))
+}
+
+/** Asks a model about the quality report of this scope and keeps the answer. Spends usage. */
+export async function generateArchiveInsight(request: ArchiveRequest): Promise<{ id: string }> {
+  const records = Object.values((await readArchive()).records)
+  const parts = (['health', 'patterns', 'friction'] as const).map((view) =>
+    reportMarkdown(buildReport(records, { ...request, report: 'quality', view, options: { ...request.options, day: 'all' } }, scanStatus()), 20))
+  return { id: (await generateInsight(parts.join('\n'))).id }
+}

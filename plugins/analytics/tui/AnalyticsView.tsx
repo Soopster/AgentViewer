@@ -71,6 +71,8 @@ type Props = {
   onKeyHandlerReady: (handler: (key: AnalyticsKeyEvent) => void) => void
   /** Fill the given box inside a window, with no frame of its own. */
   docked?: boolean
+  /** A row above the pane tabs: the plugin's section bar. */
+  header?: React.ReactNode
   /** Shows the `⧉ window` button: break the popover out into a window. */
   onDetach?: () => void
   /** The selected pane, when the host keeps it (scoped plugin state). */
@@ -125,7 +127,7 @@ function Sparkline({
 // AnalyticsPopover
 // ---------------------------------------------------------------------------
 
-export function AnalyticsPopover({ detail, theme, width, height, onClose, onKeyHandlerReady, docked = false, onDetach, pane: controlledPane, onPaneChange }: Props) {
+export function AnalyticsPopover({ detail, theme, width, height, onClose, onKeyHandlerReady, docked = false, onDetach, pane: controlledPane, onPaneChange, header }: Props) {
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
   // Health is a cheap single-pass computation, so it stays on the main thread
   // rather than round-tripping through the analytics worker.
@@ -185,7 +187,7 @@ export function AnalyticsPopover({ detail, theme, width, height, onClose, onKeyH
   const popW = docked ? width : Math.min(width - 4, 140)
   const popH = docked ? height : Math.min(height - 4, 44)
   const tabsH = 3
-  const bodyH = popH - tabsH - frame
+  const bodyH = popH - tabsH - frame - (header ? 1 : 0)
   const popTop = Math.floor((height - popH) / 2)
   const popLeft = Math.floor((width - popW) / 2)
 
@@ -201,6 +203,7 @@ export function AnalyticsPopover({ detail, theme, width, height, onClose, onKeyH
       titleAlignment="left"
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
+      {header}
       {/* Tabs */}
       <box
         height={tabsH}

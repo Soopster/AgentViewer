@@ -55,6 +55,8 @@ export type HealthReport = {
   penalties: Record<string, number>
   outcome: OutcomeResult
   archetype: SessionArchetype
+  compactions: number
+  midTaskCompactions: number
 }
 
 // ── Tunables (mirrors agentsview RecencyWindow / window sizes) ──────────────────
@@ -912,6 +914,8 @@ export function computeHealthReport(input: AnalyticsInput | null, now: number = 
     penalties: {},
     outcome: { outcome: 'unknown', confidence: 'low', isRecent: false },
     archetype: 'quick',
+    compactions: 0,
+    midTaskCompactions: 0,
   }
   if (!input) return empty
 
@@ -970,7 +974,7 @@ export function computeHealthReport(input: AnalyticsInput | null, now: number = 
 
   const basis = buildBasis(scoreInput)
   if (!canScore(scoreInput, basis)) {
-    return { score: null, grade: '', basis, penalties: {}, outcome, archetype }
+    return { score: null, grade: '', basis, penalties: {}, outcome, archetype, compactions: pressure.compactionCount, midTaskCompactions: midTask }
   }
 
   const penalties = computePenalties(scoreInput)
@@ -978,7 +982,7 @@ export function computeHealthReport(input: AnalyticsInput | null, now: number = 
   for (const v of Object.values(penalties)) score -= v
   if (score < 0) score = 0
 
-  return { score, grade: gradeFromScore(score), basis, penalties, outcome, archetype }
+  return { score, grade: gradeFromScore(score), basis, penalties, outcome, archetype, compactions: pressure.compactionCount, midTaskCompactions: midTask }
 }
 
 // ── Display helpers ─────────────────────────────────────────────────────────────

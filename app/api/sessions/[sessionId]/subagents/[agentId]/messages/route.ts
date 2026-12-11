@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAgentProvider } from '@/lib/provider'
 import { getViewSubagentMessages } from '@/lib/sessionBackend'
 
-export { maxDuration } from '@/lib/sessionBackend'
+export const maxDuration = 3600
 
 export async function GET(
   request: NextRequest,

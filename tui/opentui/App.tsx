@@ -349,6 +349,7 @@ import { tuiSpecKit } from './shell/specKitService'
 import { tuiCompound } from './shell/compoundService'
 import { tuiProvenance } from './shell/provenanceService'
 import { tuiLineCost } from './shell/lineCostService'
+import { tuiArchive, tuiSessionExport } from './shell/archiveService'
 import { tuiComprehension } from './shell/comprehensionService'
 import { tuiMultiplayer } from './shell/multiplayerService'
 import { tuiCheckpoints } from './shell/checkpointsService'
@@ -5836,6 +5837,8 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     'activity-control': activityControl,
     provenance: tuiProvenance,
     'line-cost': tuiLineCost,
+    archive: tuiArchive,
+    'session-export': tuiSessionExport,
     comprehension: tuiComprehension,
     multiplayer: tuiMultiplayer,
     checkpoints: tuiCheckpoints,

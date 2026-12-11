@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isProviderSelection } from '@/lib/provider'
 import { normalizeProjectPath } from '@/lib/projectPaths'
-import { maxDuration, rebuildViewSessionIndex } from '@/lib/sessionBackend'
+import { rebuildViewSessionIndex } from '@/lib/sessionBackend'
 
-export { maxDuration }
+export const maxDuration = 3600
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}))

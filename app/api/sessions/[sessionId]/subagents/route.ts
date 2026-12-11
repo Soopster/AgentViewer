@@ -3,7 +3,7 @@ import { isAgentProvider } from '@/lib/provider'
 import { withProviderRequest } from '@/lib/providerRequest'
 import { getProviderSubagentSummaries } from '@/lib/sessionBackend'
 
-export { maxDuration } from '@/lib/sessionBackend'
+export const maxDuration = 3600
 
 export async function GET(
   request: NextRequest,

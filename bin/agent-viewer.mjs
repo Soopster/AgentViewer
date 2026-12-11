@@ -12,7 +12,7 @@ const COORD_CLI_VERBS = ['run', 'join', 'runs', 'whoami', 'status', 'delegate', 
 // Mirrors SESSION_CLI_VERBS in agent-viewer-session-cli.mjs (sessionCliSmoke pins it).
 // Mirrors TERMINAL_CLI_VERBS in agent-viewer-terminal-cli.mjs (terminalControlSmoke pins it).
 const TERMINAL_CLI_VERBS = ['list', 'read', 'send', 'keys', 'run', 'wait', 'windows', 'window']
-const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain']
+const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain', 'search', 'tool-calls', 'usage']
 // Mirrors SCHEDULE_CLI_VERBS in agent-viewer-schedule-cli.mjs (scheduleCliSmoke pins it).
 const SCHEDULE_CLI_VERBS = ['list', 'add', 'rm', 'run', 'pause', 'resume']
 
@@ -202,6 +202,9 @@ Modes:
   machines   List, add or remove other machines whose teams the TUI shows
   review     Inspect and annotate live code reviews (read/apply)
   beads      Dependency-aware issues for this repository: ready, claim, close, graph
+  why        The sessions and prompts behind a file's lines or a commit
+  git-hook   Tag commits made by an agent with an Agent-Session trailer
+  report     Usage & costs, dashboard, activity, quality, session health, edits, secrets, export
   graph      Code Graph of this repository: sync, explore, search, callers, callees, impact
   ce         Compound Engineering helpers its skills call (ce help)
   advisor    Ask the Advisor model for a second opinion from a shell: ask, config, stats
@@ -680,6 +683,27 @@ if (command === '-h' || command === '--help' || command === 'help') {
     forwardSignals(child)
     trackExit(child)
   }
+} else if (command === 'report') {
+  const bunLauncher = resolveBunLauncher()
+  if (!bunLauncher.command) failMissingBun()
+  else {
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-report.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
+    child.on('error', error => { throw error })
+    forwardSignals(child)
+    trackExit(child)
+  }
+} else if (command === 'why') {
+  const bunLauncher = resolveBunLauncher()
+  if (!bunLauncher.command) failMissingBun()
+  else {
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-why.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit', env: { ...process.env, AGENT_VIEWER_CALLER_CWD: process.env.AGENT_VIEWER_CALLER_CWD || process.cwd() } })
+    child.on('error', error => { throw error })
+    forwardSignals(child)
+    trackExit(child)
+  }
+} else if (command === 'git-hook') {
+  const { runGitHookCli } = await import('./agent-viewer-git-hook.mjs')
+  process.exitCode = runGitHookCli(args.slice(1))
 } else if (command === 'graph') {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()

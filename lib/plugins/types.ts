@@ -418,6 +418,8 @@ export type PluginServiceId =
   | 'provenance'
   /** What a repository's code cost to write, and how much of that spend survives. */
   | 'line-cost'
+  | 'archive'
+  | 'session-export'
   /** A repository's symbols and who calls whom: status, search, per-symbol reports, hot spots. */
   | 'code-graph'
   /** How much of the agents' code a person has read, and marking a file read. */

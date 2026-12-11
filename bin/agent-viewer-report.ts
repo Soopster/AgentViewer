@@ -1,0 +1,202 @@
+// `agent-viewer report`: the session archive from a shell. Needs no daemon: it
+// reads the same archive the apps write, scanning first when it is stale.
+import { reportCsv, reportMarkdown } from '../lib/archive/format'
+import { buildReport, rangeStart, REPORT_VIEWS } from '../lib/archive/reports'
+import { generateArchiveInsight, reportExtras } from '../lib/archive/service'
+import { scanArchive, scanStatus } from '../lib/archive/scanner'
+import { readArchive } from '../lib/archive/store'
+import { ARCHIVE_RANGES, type ArchiveRange, type ArchiveReportId, type ArchiveRequest } from '../lib/archive/types'
+import { INDEXABLE_PROVIDER_IDS } from '../lib/extensions/providers/catalog'
+
+const STALE_MS = 2 * 60_000
+
+const HELP = `Usage: agent-viewer report <command> [options]
+
+Reports:
+  usage      Tokens and cost (views: ${REPORT_VIEWS.usage.map((v) => v.id).join(', ')})
+  dashboard  Activity calendar, shape, tools, agents, outcomes (views: ${REPORT_VIEWS.dashboard.map((v) => v.id).join(', ')})
+  activity   When agents ran (views: ${REPORT_VIEWS.activity.map((v) => v.id).join(', ')})
+  quality    Health, friction and patterns (views: ${REPORT_VIEWS.quality.map((v) => v.id).join(', ')})
+  edits      Recently changed files (views: ${REPORT_VIEWS.edits.map((v) => v.id).join(', ')})
+  secrets    Credentials found in transcripts (views: ${REPORT_VIEWS.secrets.map((v) => v.id).join(', ')})
+
+  session <session-id> --provider <id>  One session's health, friction and tool sequences
+
+Other:
+  insight    Ask a model about the quality report and save the answer (spends usage)
+  scan       Read changed sessions now (--full re-reads all)
+  export-sessions    One row per session as JSON (--format ndjson), content-free;
+             filters: --range --project --provider --outcome <o> --grade <g> --has-secret --min-messages <n>
+  statusline One line: today's cost and tokens, for a shell prompt or status bar
+  export <session-id> --provider <id> [--format markdown|html] [--file|--gist] [--no-tools]
+
+Options:
+  --view <id>       View of the report
+  --range <r>       ${ARCHIVE_RANGES.join(', ')} (default 30d; statusline 1d)
+  --from <day>      Start of a custom window, YYYY-MM-DD
+  --to <day>        End of a custom window
+  --set <id=value>  A report's own choice, e.g. --set measure=user (repeatable)
+  --project [dir]   Only this project (default: the current directory)
+  --provider <id>   Only this agent
+  --model <name>    Only this model
+  --group <g>       Usage split: project, model, agent
+  --metric <m>      Usage as cost or tokens
+  --limit <n>       Rows per section (default 40)
+  --json            The report's data as JSON
+  --csv             The report's numbers as CSV (dashboard: every page)
+  --no-scan         Answer from what is on record`
+
+const args = process.argv.slice(2)
+
+function option(name: string): string | undefined {
+  const at = args.indexOf(`--${name}`)
+  if (at < 0) return undefined
+  const value = args[at + 1]
+  return value && !value.startsWith('--') ? value : ''
+}
+
+function fail(message: string, code = 2): never {
+  console.error(message)
+  process.exit(code)
+}
+
+async function refresh(force: boolean, quiet: boolean) {
+  const { finishedAt } = await readArchive()
+  if (args.includes('--no-scan') || (!force && finishedAt && Date.now() - finishedAt < STALE_MS)) return
+  const show = !quiet && process.stderr.isTTY
+  const timer = show ? setInterval(() => {
+    const { done, total } = scanStatus()
+    if (total) process.stderr.write(`\rReading sessions ${done}/${total}…`)
+  }, 200) : null
+  try {
+    await scanArchive({ full: args.includes('--full') })
+  } finally {
+    if (timer) { clearInterval(timer); process.stderr.write('\r\x1b[K') }
+  }
+}
+
+async function main() {
+  const command = args[0]
+  if (!command || command === 'help' || args.includes('--help')) { console.log(HELP); return }
+  const provider = option('provider')
+  if (provider !== undefined && !(INDEXABLE_PROVIDER_IDS as readonly string[]).includes(provider)) {
+    fail(`--provider takes one of: ${INDEXABLE_PROVIDER_IDS.join(', ')}`)
+  }
+
+  if (command === 'scan') {
+    await refresh(true, args.includes('--json'))
+    const status = scanStatus()
+    const records = Object.keys((await readArchive()).records).length
+    console.log(args.includes('--json') ? JSON.stringify({ read: status.done, onRecord: records, errors: status.errors })
+      : `Read ${status.done} changed sessions; ${records} on record${status.errors ? `; ${status.errors} unreadable` : ''}.`)
+    return
+  }
+
+  if (command === 'export') {
+    const sessionId = args[1]
+    if (!sessionId || sessionId.startsWith('--')) fail('Usage: agent-viewer report export <session-id> --provider <id>')
+    if (!provider) fail('--provider is required for export')
+    const format = option('format') || 'markdown'
+    if (format !== 'markdown' && format !== 'html') fail('--format takes markdown or html')
+    const { exportSession } = await import('../lib/archive/export')
+    const record = Object.values((await readArchive()).records).find((entry) => entry.sessionId === sessionId && entry.provider === provider)
+    const target = args.includes('--gist') ? 'gist' : args.includes('--file') ? 'file' : 'text'
+    const result = await exportSession({
+      provider: provider as ArchiveRequest['provider'] & string, sessionId, providerInstanceId: record?.providerInstanceId,
+      title: record?.title, includeTools: !args.includes('--no-tools'), target, format,
+    })
+    process.stdout.write(result.content ?? `${result.location}\n`)
+    if (result.redacted) console.error(`${result.redacted} secret(s) redacted`)
+    return
+  }
+
+  if (command === 'insight') {
+    await refresh(false, args.includes('--json'))
+    const { id } = await generateArchiveInsight({ report: 'quality', range: (option('range') as ArchiveRange) || '30d' })
+    process.stdout.write(reportMarkdown(buildReport([], { report: 'quality', view: 'insights', options: { insight: id } }, scanStatus(), Date.now(), await reportExtras([], { report: 'quality', view: 'insights' }))))
+    return
+  }
+
+  if (command === 'export-sessions') {
+    await refresh(false, true)
+    const range = (option('range') || 'all') as ArchiveRange
+    if (!(ARCHIVE_RANGES as readonly string[]).includes(range)) fail(`--range takes: ${ARCHIVE_RANGES.join(', ')}`)
+    const since = rangeStart(range, Date.now())
+    const project = option('project')
+    const root = project === undefined ? null : project || process.env.AGENT_VIEWER_CALLER_CWD || process.cwd()
+    const minimum = Number(option('min-messages') || 0)
+    const rows = Object.values((await readArchive()).records).filter((record) => (record.endedAt ?? record.modified) >= since
+      && (!provider || record.provider === provider) && (!root || record.cwd?.startsWith(root))
+      && (!option('outcome') || record.health.outcome === option('outcome')) && (!option('grade') || record.health.grade === option('grade'))
+      && (!args.includes('--has-secret') || record.secrets.length > 0) && record.prompts + record.replies >= minimum)
+      .sort((a, b) => (b.endedAt ?? b.modified) - (a.endedAt ?? a.modified))
+      .map((record) => ({
+        provider: record.provider, sessionId: record.sessionId, project: record.cwd, startedAt: record.startedAt && new Date(record.startedAt).toISOString(), endedAt: record.endedAt && new Date(record.endedAt).toISOString(),
+        prompts: record.prompts, replies: record.replies, toolCalls: Object.values(record.tools).reduce((sum, tool) => sum + tool.calls, 0), toolFailures: Object.values(record.tools).reduce((sum, tool) => sum + tool.errors, 0),
+        outcome: record.health.outcome, archetype: record.health.archetype, healthScore: record.health.score, healthGrade: record.health.grade || null, compactions: record.health.compactions,
+        models: [...new Set(record.usage.map((bucket) => bucket.model))],
+        inputTokens: record.usage.reduce((sum, bucket) => sum + bucket.input, 0), outputTokens: record.usage.reduce((sum, bucket) => sum + bucket.output, 0),
+        cacheReadTokens: record.usage.reduce((sum, bucket) => sum + bucket.cacheRead, 0), cacheWriteTokens: record.usage.reduce((sum, bucket) => sum + bucket.cacheWrite, 0),
+        costUsd: record.usage.reduce((sum, bucket) => sum + (bucket.cost ?? 0), 0), secretFindings: record.secrets.length,
+      }))
+    process.stdout.write(option('format') === 'ndjson' ? rows.map((row) => `${JSON.stringify(row)}\n`).join('') : `${JSON.stringify({ sessions: rows }, null, 2)}\n`)
+    return
+  }
+
+  const statusline = command === 'statusline'
+  const report = (statusline ? 'usage' : command) as ArchiveReportId
+  if (!Object.hasOwn(REPORT_VIEWS, report)) fail(`Unknown command "${command}".\n\n${HELP}`)
+  const view = option('view')
+  if (view !== undefined && !REPORT_VIEWS[report].some((entry) => entry.id === view)) {
+    fail(`--view for ${report} takes: ${REPORT_VIEWS[report].map((entry) => entry.id).join(', ')}`)
+  }
+  const range = option('range') ?? (statusline ? '1d' : '30d')
+  if (!(ARCHIVE_RANGES as readonly string[]).includes(range)) fail(`--range takes: ${ARCHIVE_RANGES.join(', ')}`)
+  const project = option('project')
+
+  // A status line is run on every prompt: it never waits for a scan.
+  if (!statusline) await refresh(false, args.includes('--json'))
+  const sessionId = report === 'session' ? args[1] : undefined
+  if (report === 'session' && (!sessionId || sessionId.startsWith('--') || !provider)) fail('Usage: agent-viewer report session <session-id> --provider <id>')
+  const options: Record<string, string> = {}
+  for (let at = args.indexOf('--set'); at >= 0; at = args.indexOf('--set', at + 1)) {
+    const [id, ...value] = (args[at + 1] ?? '').split('=')
+    if (!id || !value.length) fail('--set takes id=value')
+    options[id] = value.join('=')
+  }
+  for (const id of ['group', 'metric']) { const value = option(id); if (value) options[id] = value }
+  const state = await readArchive()
+  const request: ArchiveRequest = {
+    report,
+    view,
+    range: range as ArchiveRange,
+    cwd: project === undefined ? null : project || process.env.AGENT_VIEWER_CALLER_CWD || process.cwd(),
+    provider: provider as ArchiveRequest['provider'],
+    model: option('model') || null,
+    from: option('from') || null,
+    to: option('to') || null,
+    session: sessionId ? { provider: provider as ArchiveRequest['provider'] & string, sessionId } : null,
+    options,
+  }
+  const records = Object.values(state.records)
+  const document = buildReport(records, request, { ...scanStatus(), finishedAt: state.finishedAt }, Date.now(), await reportExtras(records, request))
+
+  if (statusline) {
+    const since = rangeStart(range as ArchiveRange, Date.now())
+    const sessions = Object.values(state.records).filter((record) => record.usage.length && (record.endedAt ?? 0) >= since).length
+    const tiles = document.blocks.flatMap((block) => block.kind === 'tiles' ? block.tiles : [])
+    const value = (label: string) => tiles.find((tile) => tile.label === label)?.value ?? '0'
+    console.log(args.includes('--json') ? JSON.stringify({ range, cost: value('Total Cost'), input: value('Total Input'), output: value('Output Tokens'), sessions: String(sessions) })
+      : `${value('Total Cost')} ${range === '1d' ? 'today' : range} · ${value('Total Input')} in / ${value('Output Tokens')} out · ${sessions} sessions`)
+    return
+  }
+  if (args.includes('--csv')) {
+    const all = report === 'dashboard' && !view ? REPORT_VIEWS.dashboard.map((entry) => buildReport(records, { ...request, view: entry.id }, scanStatus())) : document
+    process.stdout.write(reportCsv(all))
+    return
+  }
+  const limit = Math.max(1, Number(option('limit') || 40) || 40)
+  process.stdout.write(args.includes('--json') ? `${JSON.stringify(document, null, 2)}\n` : reportMarkdown(document, limit))
+}
+
+main().then(() => process.exit(0), (error) => fail(error instanceof Error ? error.message : String(error), 1))

@@ -5,7 +5,7 @@ import { withProviderRequest } from '@/lib/providerRequest'
 import { jsonWithEtag } from '@/lib/web/etagJson'
 import { listViewSessionMessageWindow, streamViewSessionTurn } from '@/lib/sessionBackend'
 
-export { maxDuration } from '@/lib/sessionBackend'
+export const maxDuration = 3600
 
 export async function GET(
   request: NextRequest,

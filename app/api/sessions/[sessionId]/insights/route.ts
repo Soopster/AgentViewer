@@ -13,7 +13,7 @@ import {
   parseCoachInsights,
 } from '@/lib/coachInsights'
 
-export { maxDuration } from '@/lib/sessionBackend'
+export const maxDuration = 3600
 
 // Default to a fast, inexpensive model — coaching is an opt-in, structured task
 // over a small aggregate, not a reasoning-heavy job.

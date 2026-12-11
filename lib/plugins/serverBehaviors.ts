@@ -36,6 +36,7 @@ declare global {
 }
 
 const BUNDLED_BEHAVIORS: Record<string, () => Promise<PluginBehaviorModule>> = {
+  'analytics': async () => (await import('../../plugins/analytics/server')).behavior,
   'web-results': async () => (await import('../../plugins/web-results/server')).behavior,
   beads: async () => (await import('../../plugins/beads/server')).behavior,
   'project-memory': async () => (await import('../../plugins/project-memory/server')).behavior,

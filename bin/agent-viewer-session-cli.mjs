@@ -7,7 +7,7 @@
 // JSON on stdout; a failure is JSON on stderr with exit 1, a usage error exits 2,
 // and a `wait` that timed out exits 3 (the same codes as `coord`).
 
-export const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain']
+export const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain', 'search', 'tool-calls', 'usage']
 
 const WAIT_STATES = ['working', 'blocked', 'idle']
 const POLL_MS = 1000
@@ -28,6 +28,10 @@ const USAGE = `Usage: agent-viewer session <verb> [options]
   wait <id> --until working|blocked|idle [--timeout <ms>] [--provider <p>]
                                           Exit 0 when reached, 3 on timeout
   interrupt <id> [--provider <p>]         Stop the running turn
+  search <text> [--provider <p>] [--limit <n>] [--tool <name>] [--role user|assistant]
+                                          Full-text search over indexed messages
+  tool-calls <id> [--provider <p>]        Every tool call with its input and outcome
+  usage <id> [--provider <p>]             Token counts by model
   report --state working|blocked|idle --source <name> [--session <id>] [--seq <n>] [--ttl <ms>]
                                           An agent that is not an SDK provider says what it is
                                           doing (from a hook); a report lapses after --ttl
@@ -150,6 +154,40 @@ async function runPrompt(base, id, text, flags) {
   return { sessionId: id, sent: true, ended: true, ...(await readState(base, id, flags)) }
 }
 
+export function toolCallsOf(messages) {
+  const calls = []
+  const byId = new Map()
+  for (const message of messages) {
+    if (!Array.isArray(message.message?.content)) continue
+    for (const block of message.message.content) {
+      if (block.type === 'tool_use') {
+        const call = { name: block.name, input: block.input, messageUuid: message.uuid, outcome: 'pending' }
+        calls.push(call)
+        byId.set(block.id, call)
+      } else if (block.type === 'tool_result' && byId.has(block.tool_use_id)) {
+        byId.get(block.tool_use_id).outcome = block.is_error ? 'error' : 'ok'
+      }
+    }
+  }
+  return calls
+}
+
+export function usageOf(messages) {
+  const models = {}
+  // One API message is one usage, however many rows carry it.
+  const seen = new Set()
+  for (const { message } of messages) {
+    if (!message?.usage || (message.id && seen.has(message.id))) continue
+    if (message.id) seen.add(message.id)
+    const total = (models[message.model ?? 'unknown'] ??= { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })
+    total.input += message.usage.input_tokens ?? 0
+    total.output += message.usage.output_tokens ?? 0
+    total.cacheRead += message.usage.cache_read_input_tokens ?? 0
+    total.cacheWrite += message.usage.cache_creation_input_tokens ?? 0
+  }
+  return models
+}
+
 export async function runSessionCli(argv) {
   const { positionals, flags } = parseSessionCliArgs(argv)
   const [verb, ...rest] = positionals
@@ -165,6 +203,17 @@ export async function runSessionCli(argv) {
     if (typeof flags.provider === 'string') params.set('provider', flags.provider)
     if (flags.limit !== undefined) params.set('limit', String(numberFlag(flags, 'limit', 50)))
     result = await json(base, `/api/sessions${params.size ? `?${params}` : ''}`)
+  } else if (verb === 'search') {
+    const text = rest.join(' ').trim()
+    if (!text) throw new UsageError('search needs the text to look for.')
+    const params = new URLSearchParams({ q: text, limit: String(numberFlag(flags, 'limit', 25)) })
+    for (const [flag, name] of [['provider', 'provider'], ['tool', 'toolName'], ['role', 'role']]) if (typeof flags[flag] === 'string') params.set(name, flags[flag])
+    result = await json(base, `/api/session-index/search?${params}`)
+  } else if (verb === 'tool-calls' || verb === 'usage') {
+    const id = sessionId(rest[0])
+    const body = await json(base, `/api/sessions/${encodeURIComponent(id)}/messages?all=1${query ? `&${query}` : ''}`)
+    const messages = body.messages ?? body
+    result = verb === 'usage' ? { sessionId: id, models: usageOf(messages) } : { sessionId: id, toolCalls: toolCallsOf(messages) }
   } else if (verb === 'get') {
     result = await readState(base, sessionId(rest[0]), flags)
   } else if (verb === 'read') {

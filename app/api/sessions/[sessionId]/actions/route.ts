@@ -4,7 +4,7 @@ import { withProviderRequest } from '@/lib/providerRequest'
 import { isPendingRequestGone, PENDING_REQUEST_GONE_CODE } from '@/lib/pendingRequestGone'
 import { runViewSessionAction } from '@/lib/sessionBackend'
 
-export { maxDuration } from '@/lib/sessionBackend'
+export const maxDuration = 3600
 
 export async function POST(
   request: NextRequest,

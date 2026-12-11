@@ -16,6 +16,8 @@ export type WebPluginServices = {
   'daily-summary'?: import('../../lib/plugins/dailySummary').PluginDailySummaryService
   'code-graph'?: import('../../lib/plugins/codeGraph').CodeGraphService
   'line-cost'?: import('../../lib/plugins/lineCost').PluginLineCostService
+  archive?: import('../../lib/plugins/archive').ArchiveService
+  'session-export'?: import('../../lib/plugins/archive').SessionExportService
   comprehension?: import('../../lib/plugins/comprehension').PluginComprehensionService
   multiplayer?: import('../../lib/plugins/multiplayer').PluginMultiplayerService
   'whats-new'?: import('../../lib/plugins/whatsNew').PluginWhatsNewService

@@ -104,6 +104,7 @@ function main() {
       'plugins/dynamic-island/tui/taskWorker.ts',
       'plugins/editor/tui/editorProjectSearchWorker.ts',
       'lib/codeGraph/indexWorker.ts',
+      'lib/archive/scanWorker.ts',
       'plugins/editor/tui/editorHighlightWorker.ts',
       'tui/opentui/composerMentionWorker.ts',
       'tui/opentui/gitDiffHighlightWorker.ts',
