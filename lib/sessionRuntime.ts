@@ -184,8 +184,16 @@ export function setRunningSession(sessionId: string, session: RunningSession): v
 
 export function setWaitingSession(state: Omit<WaitingSession, 'updatedAt'>): void {
   const active = currentProviderInstance()
-  const instance = state.providerInstanceId ?? (active?.provider === state.provider ? active.id : undefined)
-    ?? runningSessions.get(runtimeKey(state.sessionId, runningSessions, state))?.providerInstanceId
+  let instance = state.providerInstanceId ?? (active?.provider === state.provider ? active.id : undefined)
+  // SDK notifications can arrive outside the request context. Inherit a
+  // running owner only when the provider and session identify it uniquely.
+  if (instance === undefined && !runningSessions.has(runtimeKey(state.sessionId, runningSessions, state))) {
+    for (const [key, running] of runningSessions) {
+      if (running.provider !== state.provider || JSON.parse(key)[2] !== state.sessionId) continue
+      if (instance !== undefined) throw new Error('Provider instance context is required for an ambiguous session ID')
+      instance = running.providerInstanceId ?? running.provider
+    }
+  }
   if (instance && instance !== state.provider) state = { ...state, providerInstanceId: instance }
   const key = runtimeKey(state.sessionId, waitingSessions, { ...state, providerInstanceId: instance })
   const observations = getSessionRuntimeState().waitingObservations!

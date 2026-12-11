@@ -158,6 +158,10 @@ try {
   await act(async () => { await setup.mockMouse.release(initial.x + 7, initial.y + 2) }); await settle(250)
   const moved = frame('floating-window')!
   check(moved && moved.x === initial.x && moved.y === initial.y, 'cancelled title drag did not restore the floating frame')
+  const { dismissAllToasts } = await import('./toastStore')
+  await act(async () => { dismissAllToasts() })
+  await settle(100)
+  await act(async () => { await setup.renderOnce() })
   const handle = frame('floating-resize')!
   await act(async () => { await setup.mockMouse.pressDown(handle.x, handle.y) }); await settle(50)
   await act(async () => { await setup.mockMouse.emitMouseEvent('drag', handle.x - 5, handle.y - 2) }); await settle(100)

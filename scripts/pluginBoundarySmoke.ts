@@ -63,6 +63,8 @@ for (const dir of ['app', 'components', 'tui', 'lib', 'bin']) {
       const target = resolve(file, specifier)
       if (!path.isAbsolute(target)) continue
       const targetRel = rel(target)
+      // The bundled mod registry loads its metadata at boot and its server module on demand.
+      if (rel(file) === 'lib/plugins/localPlugins.ts' && /^plugins\/compact-memory-transcript\/(plugin\.json|server\.mjs)$/.test(targetRel)) continue
       if (targetRel.startsWith('plugins/') && !/\/manifest(\.ts)?$/.test(targetRel)) deny(file, specifier, 'only a renderer loader list may import a plugin view; import its manifest via lib/plugins/catalog')
     }
   }

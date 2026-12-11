@@ -27,8 +27,8 @@ assert.equal(isMultiInstanceSurface('agents' as never), false)
 
 // Built-in transcript views: one table feeds the menu, labels, descriptions, validation and base list.
 import { TRANSCRIPT_VIEWS, TRANSCRIPT_VIEW_LABELS, TRANSCRIPT_VIEW_DESCRIPTIONS, TRANSCRIPT_VIEW_DISPLAY_NAMES, VIEW_SPEC_BASES, BUILTIN_VIEW_SPECS } from '../tui/viewSpec'
-assert.deepEqual([...TRANSCRIPT_VIEWS], ['conversation', 'full', 'continue', 'stream', 'agents', 'chat', 'transcript', 'scrollback', 'codex', 'claude-code', 'copilot', 'opencode', 'engineering'])
-assert.deepEqual(Object.values(TRANSCRIPT_VIEW_LABELS), ['CONVERSATION', 'FULL', 'CONTINUE', 'STREAM', 'AGENTS', 'CHAT', 'TRANSCRIPT', 'SCROLLBACK', 'CODEX', 'CLAUDE', 'COPILOT', 'OPENCODE', 'ENGINEERING'])
+assert.deepEqual([...TRANSCRIPT_VIEWS], ['conversation', 'full', 'continue', 'stream', 'agents', 'chat', 'transcript', 'scrollback', 'codex', 'claude-code', 'antigravity', 'copilot', 'opencode', 'engineering'])
+assert.deepEqual(Object.values(TRANSCRIPT_VIEW_LABELS), ['CONVERSATION', 'FULL', 'CONTINUE', 'STREAM', 'AGENTS', 'CHAT', 'TRANSCRIPT', 'SCROLLBACK', 'CODEX', 'CLAUDE', 'ANTIGRAVITY', 'COPILOT', 'OPENCODE', 'ENGINEERING'])
 assert.equal(TRANSCRIPT_VIEW_DISPLAY_NAMES['claude-code'], 'Claude')
 assert.equal(TRANSCRIPT_VIEW_DISPLAY_NAMES.opencode, 'OpenCode')
 assert.equal(TRANSCRIPT_VIEW_DESCRIPTIONS.chat, 'Composer flows inline with the conversation, no dock')

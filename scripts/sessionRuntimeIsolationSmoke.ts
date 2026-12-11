@@ -16,6 +16,10 @@ await withProviderInstance('codex', 'codex', async () => {
   assert.equal(listRunningSessionRefs().filter(ref => ref.sessionId === id).length, 2)
   assert.equal(listWaitingSessions().filter(ref => ref.sessionId === id).length, 2)
   globalThis.__agentViewerProviderInstanceStorage!.exit(() => assert.throws(() => getRunningSession(id), /ambiguous session ID/))
+  globalThis.__agentViewerProviderInstanceStorage!.exit(() => assert.throws(
+    () => setWaitingSession({ sessionId: id, provider: 'codex', backgroundTasks: [], sessionCrons: [] }),
+    /ambiguous session ID/,
+  ))
   for (const name of ['audit-A', 'audit-B']) await scope(name, async () => {
     assert.equal(getRunningSession(id)?.providerInstanceId, name)
     assert.equal(readWaitingSessionObservation(id)?.providerInstanceId, name)

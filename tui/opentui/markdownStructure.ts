@@ -54,13 +54,18 @@ export function markdownTableRows(table: Tokens.Table, prefix: string): Markdown
 
 export function markdownListItems(list: Tokens.List, prefix: string): { markerWidth: number; items: MarkdownListItem[] } {
   const start = Number(list.start) || 1
-  const items = list.items.map((item, index) => ({
-    key: `${prefix}:item:${index}`, marker: list.ordered ? `${start + index}.` : '-',
-    // Coalesced native Markdown keeps the original marker and indentation,
-    // including task checkboxes and explicit ordered-list numbering.
-    body: item.raw.replace(/\n+$/, ''),
-    marginBottom: /\n[ \t]*\n$/.test(item.raw) ? 1 : 0,
-  }))
+  const items = list.items.map((item, index) => {
+    const marker = list.ordered ? `${start + index}.` : '-'
+    const children = item.tokens.filter(token => token.type !== 'space')
+    const sourceMarker = item.raw.match(/^ *(\d+)[.)]/)?.[1]
+    let body = item.raw.replace(/\n+$/, '')
+    if ((list.loose && children.length > 1) || (list.ordered && Number(sourceMarker) !== start + index)) {
+      // A standalone item needs the original list's spacing and ordinal.
+      const content = children.map(token => token.raw.replace(/\n+$/, '')).join(list.loose ? '\n\n' : '\n')
+      body = `${marker} ${content.replace(/\n(?=.)/g, `\n${' '.repeat(marker.length + 1)}`)}`
+    }
+    return { key: `${prefix}:item:${index}`, marker, body, marginBottom: list.loose && index < list.items.length - 1 ? 1 : 0 }
+  })
   return { markerWidth: list.ordered ? Math.max(String(start).length, String(start + items.length - 1).length) + 1 : 1, items }
 }
 

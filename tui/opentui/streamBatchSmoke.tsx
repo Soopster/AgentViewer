@@ -108,7 +108,8 @@ try {
     // per-token updates. Do not force renderer.flush() for every token.
     await wait(2)
   }
-  delta(' BATCH_END')
+  // Place the tail marker on its own row so the compact card can't clip it.
+  delta('\nBATCH_END')
   await wait(200)
   await setup.flush()
   const renders = readRootRenderCount() - before

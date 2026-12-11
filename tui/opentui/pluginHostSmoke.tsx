@@ -165,7 +165,7 @@ mock.module(fileURLToPath(new URL('../../plugins/analytics/tui/index.tsx', impor
       ? <box id="fixture-analytics" position="absolute" top={14} left={40} zIndex={50} width={44} height={3} border borderStyle="single" borderColor={theme.border}><text fg={theme.text}>FIXTURE ANALYTICS visits={visits}</text></box>
       : <text id="fixture-analytics" fg={theme.text}>FIXTURE ANALYTICS visits={visits}</text>
   }
-  return { module: { apiVersion: 1, pluginId: 'analytics', views: { analytics: FixtureAnalytics } } }
+  return { module: { apiVersion: 1, pluginId: 'analytics', views: { analytics: FixtureAnalytics, 'analytics-reports': FixtureAnalytics } } }
 })
 
 const { tuiPluginViews } = await import('./shell/pluginViews')
@@ -362,9 +362,10 @@ check(moduleEvaluations === 1, 'retrying a render failure re-evaluated the modul
 const firstVisits = Number(/visits=(\d+)/.exec(screen())![1])
 // Scoped state survives the move into a window (⌃⇧W), and keys still route.
 await key('w', { ctrl: true, shift: true })
-await waitFor('placement choice or window', () => screen().includes('beside') || !!setup.renderer.root.findDescendantById('surface-frame:analytics'))
-if (!setup.renderer.root.findDescendantById('surface-frame:analytics')) await key('return')
-await waitFor('analytics in a window', () => !!setup.renderer.root.findDescendantById('surface-frame:analytics') && screen().includes('FIXTURE ANALYTICS'))
+const analyticsWindow = () => setup.renderer.root.findDescendantById('surface-frame:analytics')
+await waitFor('placement choice or window', () => screen().includes('beside') || !!analyticsWindow())
+if (!analyticsWindow()) await key('return')
+await waitFor('analytics in a window', () => !!analyticsWindow() && screen().includes('FIXTURE ANALYTICS'))
 const movedVisits = Number(/visits=(\d+)/.exec(screen())![1])
 check(movedVisits === firstVisits + 1, `scoped state did not survive the move to a window: ${firstVisits} → ${movedVisits}`)
 console.log('A plugin loads on first open only, a render failure stays local and retries, and scoped state survives overlay → window.')
@@ -418,9 +419,10 @@ await waitFor('the plugin manager again', () => !!setup.renderer.root.findDescen
 await key('/')
 for (const character of 'git') await key(character)
 await key('return')
-await key('return')
-await waitFor('Git on', () => screen().includes('● Git'))
+await key(' ')
+await waitFor('Git on', () => isPluginEnabled('git'))
 await key('escape')
+await waitFor('the re-opened manager closed', () => !setup.renderer.root.findDescendantById('plugin-manager'))
 await key('g', { ctrl: true })
 await waitFor('the Git overlay after re-enabling', () => screen().includes('[: Actions]'))
 check(isPluginEnabled('git') && !readPluginSettingsFile().disabled.includes('git'), 'turning Git back on was not saved')

@@ -69,6 +69,12 @@ const settle = async () => {
 await settle()
 const scroll = setup.renderer.root.findDescendantById('transcript-scroll') as ScrollBoxRenderable
 assert.ok(scroll)
+// The transcript opens with a compact preview. Focus the reader and expand the
+// diff through the same shortcut a user presses before scrolling the full patch.
+await act(async () => { setup.mockInput.pressKey('b', { ctrl: true }) })
+await act(async () => { setup.mockInput.pressKey('1') })
+await act(async () => { setup.mockInput.pressKey('e') })
+await settle()
 await act(async () => { scroll.scrollTo(0) })
 await settle()
 assert.ok(setup.captureCharFrame().includes('added_00000'), setup.captureCharFrame())

@@ -60,11 +60,17 @@ export function MarkdownList({ block, renderBody, ...props }: SelectableMarkdown
   block: MarkdownBlock & { list: NonNullable<MarkdownBlock['list']> }
   renderBody: (content: string, width: number, key: string) => React.ReactNode
 }) {
-  const bodyWidth = props.width
-  return <VirtualTranscriptRows rows={block.list.items} threshold={0} rowKey={item => item.key}
+  // Each list item owns a native Markdown subtree. A smaller buffer keeps
+  // mounted nodes bounded while scrolling through single-line items.
+  return <VirtualTranscriptRows rows={block.list.items} threshold={0} overscanRows={24} rowKey={item => item.key}
     documentKey={`${props.documentKey}:${block.key}:list`} geometryKey={`list:${props.width}`}
-    estimateHeight={item => Math.max(1, Math.ceil(item.body.length / bodyWidth)) + item.marginBottom}
-    renderRow={item => <box width={bodyWidth} marginBottom={item.marginBottom} flexDirection="column">{renderBody(item.body, bodyWidth, item.key)}</box>} />
+    estimateHeight={item => Math.max(1, Math.ceil(item.body.length / props.width)) + item.marginBottom}
+    renderRow={item => {
+      const padding = block.list.markerWidth - item.marker.length
+      return <box width={props.width} paddingLeft={padding} marginBottom={item.marginBottom} flexDirection="column">
+        {renderBody(item.body, Math.max(1, props.width - padding), item.key)}
+      </box>
+    }} />
 }
 
 export function MarkdownTable({ block, ...props }: SelectableMarkdownProps & { block: MarkdownBlock & { table: NonNullable<MarkdownBlock['table']> } }) {

@@ -22,17 +22,15 @@ export function buildMarkdownBlocks(content: string, chunkCharacters = 4096, str
     key: createHash('sha256').update(content).digest('hex'), content,
     estimatedRows: Math.max(1, content.split('\n').length), marginBottom: 0,
   }]
-  const blocks: Array<{ raw: string; structured: boolean; lastType: string; token?: Tokens.Code | Tokens.List | Tokens.Table }> = []
+  const blocks: Array<{ raw: string; token?: Tokens.Code | Tokens.List | Tokens.Table }> = []
   let raw = ''
-  let lastType = ''
   const structured = new Set(['code', 'table', 'blockquote', 'list', 'hr'])
-  const flush = () => { if (raw.trim()) blocks.push({ raw, structured: false, lastType }); raw = '' }
+  const flush = () => { if (raw.trim()) blocks.push({ raw }); raw = '' }
   for (const token of tokens) {
-    if (structured.has(token.type)) { flush(); blocks.push({ raw: token.raw, structured: true, lastType: token.type, token: token as Tokens.Code | Tokens.List | Tokens.Table }) }
+    if (structured.has(token.type)) { flush(); blocks.push({ raw: token.raw, token: token as Tokens.Code | Tokens.List | Tokens.Table }) }
     else {
       if (raw.length >= chunkCharacters && token.type !== 'space') flush()
       raw += token.raw
-      if (token.type !== 'space') lastType = token.type
     }
   }
   flush()
@@ -42,7 +40,7 @@ export function buildMarkdownBlocks(content: string, chunkCharacters = 4096, str
     key,
     content: block.raw,
     estimatedRows: Math.max(1, block.raw.split('\n').length),
-    marginBottom: index === blocks.length - 1 || block.lastType === 'heading' ? 0 : 1,
+      marginBottom: index === blocks.length - 1 ? 0 : 1,
     }
     if (block.token?.type === 'code' && block.token.text.split('\n').length > structuredRows) result.code = { content: block.token.text, language: block.token.lang ?? '' }
     if (block.token?.type === 'list' && block.token.items.length > structuredRows) result.list = markdownListItems(block.token, key)

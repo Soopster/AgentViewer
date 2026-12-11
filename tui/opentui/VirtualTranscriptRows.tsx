@@ -14,7 +14,7 @@ export const TranscriptViewportContext = createContext<RefObject<ScrollBoxRender
  * extent, while only visible blocks/rows and overscan own native renderables.
  * Measurement keys include document geometry (e.g. width and diff layout).
  */
-export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geometryKey, renderRow, jumpKey, documentKey = '', threshold = 160 }: {
+export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geometryKey, renderRow, jumpKey, documentKey = '', threshold = 160, overscanRows }: {
   rows: readonly Row[]
   rowKey: (row: Row, index: number) => string
   estimateHeight: (row: Row, index: number) => number
@@ -22,6 +22,7 @@ export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geome
   renderRow: (row: Row, index: number) => React.ReactNode
   documentKey?: string
   threshold?: number
+  overscanRows?: number
   jumpKey?: string
 }) {
   const viewport = useContext(TranscriptViewportContext)
@@ -44,7 +45,7 @@ export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geome
   }, [rows, geometryKey])
   useLayoutEffect(() => { measurements.current = model.measurements }, [model])
   const virtual = Boolean(viewport && rows.length > threshold)
-  const [range, setRange] = useState(() => model.index.window(0, viewport?.current?.viewport.height || 24))
+  const [range, setRange] = useState(() => model.index.window(0, viewport?.current?.viewport.height || 24, overscanRows))
   const currentRange = useRef(range)
   const idForKey = (key: string) => `virtual-row:${JSON.stringify([documentKey, key])}`
   const restoreLookup = useRef<{ id: string; model: typeof model; index: number } | null>(null)
@@ -69,7 +70,7 @@ export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geome
     // A far-offscreen block needs one placeholder, not a window at either end.
     const next = relativeTop + sb.viewport.height < -sb.viewport.height || relativeTop > model.index.total + sb.viewport.height
       ? { start: 0, end: 0, before: 0, after: model.index.total }
-      : model.index.window(relativeTop, sb.viewport.height)
+      : model.index.window(relativeTop, sb.viewport.height, overscanRows)
     const previous = currentRange.current
     if (previous.start !== next.start || previous.end !== next.end || previous.before !== next.before || previous.after !== next.after) {
       currentRange.current = next

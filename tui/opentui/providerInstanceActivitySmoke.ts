@@ -28,8 +28,10 @@ try {
   assert.equal(activity.attention.find(entry => entry.id === noteId)?.providerInstanceId, 'work')
   setWaitingSession({ sessionId: id, provider: 'codex', backgroundTasks: [{ id: 'task', type: 'agent', status: 'running', description: 'Updated outside the request context' }], sessionCrons: [] })
   assert.equal(listWaitingSessions().find(entry => entry.sessionId === id)?.providerInstanceId, 'work', 'background observations inherit their running owner')
-  setRunningSession('default-running', { provider: 'codex', interrupt: async () => {} })
-  assert.deepEqual(listRunningSessionRefs().find(entry => entry.sessionId === 'default-running'), { sessionId: 'default-running', provider: 'codex' }, 'default runtime wire shape stays compatible')
+  assert.equal(listWaitingSessions().filter(entry => entry.sessionId === id).length, 1, 'the observation updates the existing waiting entry')
+  const startedAt = Date.now()
+  setRunningSession('default-running', { provider: 'codex', startedAt, interrupt: async () => {} })
+  assert.deepEqual(listRunningSessionRefs().find(entry => entry.sessionId === 'default-running'), { sessionId: 'default-running', provider: 'codex', startedAt }, 'the default runtime omits the provider instance ID')
 } finally {
   clearRunningSession(id); clearRunningSession('default-running'); clearWaitingSession(id)
   if (noteId) dismissViewerAttention(noteId)

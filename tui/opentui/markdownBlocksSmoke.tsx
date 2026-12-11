@@ -7,7 +7,7 @@ import { testRender, act } from './testRender'
 import { buildSyntaxStyle } from './App'
 import { DARK_THEME } from '../theme'
 import { buildMarkdownBlocks } from './markdownBlocks'
-import { MarkdownBlockBody } from './SelectableMarkdown'
+import { MarkdownBlockBody, NativeSelectableMarkdown } from './SelectableMarkdown'
 const samples = [
  'First **bold** paragraph with Unicode 界 and emoji 😀.\n\nSecond paragraph.\n\nThird paragraph.',
  '# Heading\n\nA paragraph.\n\n## Another heading\n\nMore prose.',
@@ -22,11 +22,12 @@ const render = async (content: string, partition: boolean, structured = false, w
  const Body = () => {
   const renderer = useRenderer()
   const style = React.useMemo(() => buildSyntaxStyle(DARK_THEME, renderer.nativeScene), [renderer])
+  const props = { syntaxStyle: style, fg: DARK_THEME.text, width,
+   selectionColors: { selectionBg: DARK_THEME.surface3, selectionFg: DARK_THEME.text }, borderColor: DARK_THEME.border }
   return <box width={width} flexDirection="column">{partition ? buildMarkdownBlocks(content, 16, structured ? 0 : 160).map(block =>
-   <box key={block.key} flexDirection="column" marginBottom={block.marginBottom}>{structured ? <MarkdownBlockBody block={block} content={block.content} syntaxStyle={style} fg={DARK_THEME.text} width={width}
-      selectionColors={{ selectionBg: DARK_THEME.surface3, selectionFg: DARK_THEME.text }} borderColor={DARK_THEME.border} />
-    : <markdown content={block.content} syntaxStyle={style} fg={DARK_THEME.text} width={width} streaming={false} tableOptions={{ widthMode: 'content', borders: true, borderColor: DARK_THEME.border, selectable: true }} />}</box>
-  ) : <markdown content={content} syntaxStyle={style} fg={DARK_THEME.text} width={width} streaming={false} tableOptions={{ widthMode: 'content', borders: true, borderColor: DARK_THEME.border, selectable: true }} />}</box>
+   <box key={block.key} flexDirection="column" marginBottom={block.marginBottom}>{structured ? <MarkdownBlockBody {...props} block={block} content={block.content} />
+    : <NativeSelectableMarkdown {...props} content={block.content} />}</box>
+  ) : <NativeSelectableMarkdown {...props} content={content} />}</box>
  }
  const setup = await testRender(<Body />, { width, height: 55 })
  for (let i = 0; i < (structured ? 40 : 12); i++) await act(async () => { await setup.flush(); await new Promise(resolve => setTimeout(resolve, 16)) })
@@ -36,13 +37,19 @@ const render = async (content: string, partition: boolean, structured = false, w
  }
  await act(async () => { await visit(setup.renderer.root); await setup.flush() })
  const frame = setup.captureCharFrame()
- const spans = setup.captureSpans().lines.map(line => line.spans.map(span => ({ ...span, attributes: getBaseAttributes(span.attributes) })))
+ // Layout padding and a painted space are visually equivalent when their
+ // background matches. Compare visible glyph styles independently of span grouping.
+ const spans = setup.captureSpans().lines.map(line => line.spans.flatMap(span => Array.from(span.text, character =>
+  character === ' ' ? { character, bg: span.bg } : {
+   character, bg: span.bg, fg: span.fg, attributes: getBaseAttributes(span.attributes),
+  })))
  setup.renderer.destroy()
  return { frame, spans }
 }
 const structuredSamples = [
  'Before\n\n```js\n/* a comment\n   across lines */\nconst text = `界 😀\nmultiline`;\nconsole.log(text)\n```\n\nAfter',
  'Before\n\n99. **first** item\n100. next\n101. third\n\nAfter',
+ '99. first\n99. second\n   continues here\n99. third',
  '- first\n  - nested\n    - deeper\n- second\n\n  more prose\n\n- third',
  '- [x] done\n- [ ] pending\n- `code` and **bold**',
  '| **Heading** | Other |\n| --- | --- |\n| a **bold** cell | a much longer value that wraps |\n| 界 😀 | `code` |\n| [label](https://example.test) | last |',
@@ -54,12 +61,14 @@ const structuredSamples = [
 for (const width of [30, 60]) for (const sample of structuredSamples) {
  const expected = await render(sample, false, false, width)
  const actual = await render(sample, true, true, width)
- assert.deepEqual(actual, expected, `Structured partition changed text/colors at ${width}: ${JSON.stringify(sample)}`)
+ assert.equal(actual.frame, expected.frame, `Structured partition changed text at ${width}: ${JSON.stringify(sample)}`)
+ assert.deepEqual(actual.spans, expected.spans, `Structured partition changed colors at ${width}: ${JSON.stringify(sample)}`)
 }
 for (const sample of samples) {
  const expected = await render(sample, false)
  const actual = await render(sample, true)
- assert.deepEqual(actual, expected, `Partition changed Markdown rendering: ${JSON.stringify(sample)}`)
+ assert.equal(actual.frame, expected.frame, `Partition changed Markdown text: ${JSON.stringify(sample)}`)
+ assert.deepEqual(actual.spans, expected.spans, `Partition changed Markdown colors: ${JSON.stringify(sample)}`)
 }
 console.log('Markdown blocks passed: prose, Unicode, headings, fences, nested lists, quotes, tables and reference links')
 process.exit(0)
