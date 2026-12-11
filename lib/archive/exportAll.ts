@@ -25,6 +25,7 @@ export const STORED_DATA = {
   projects: stored('projects.json'),
   diagnostics: stored('diagnostics.json'),
   automated: stored('automated.json'),
+  pricing: stored('pricing.json'),
   recall: stored('recall.json'),
   friction: stored('friction-issues.json'),
   'image-text': stored('image-text.json'),

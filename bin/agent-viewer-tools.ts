@@ -20,6 +20,8 @@ import { mapProject, projectInventory, readProjectRules, unmapProject } from '..
 import path from 'node:path'
 import { SETUP_AGENTS, sessionStartNote, setupAgents, type SetupAgent } from '../lib/archive/agentSetup'
 import { automatedFile, readAutomatedPatterns } from '../lib/archive/automated'
+import { knownPriceForModel } from '../lib/analytics'
+import { pricingFile, readCustomPricing } from '../lib/archive/pricing'
 import { appendDiagnostic } from '../lib/archive/diagnostics'
 import { addToTrash, readTrash, removeFromTrash } from '../lib/panels/trashStore'
 
@@ -30,6 +32,9 @@ const HELP = `Usage:
                      Record a failure that happened outside an agent session
   agent-viewer automated [list] | add prefix|substring|exact <text> | remove <text>
                      First prompts that mark a session as automated
+  agent-viewer pricing [list] | set <model> --input <$/Mtok> --output <$/Mtok> [--cache-read <n>] [--cache-write <n>]
+                     | alias <model> <priced-model> | remove <model>
+                     Your own prices for models the built-in list lacks; reports use them from now on
   agent-viewer agent setup [--agent claude|codex] [--check] [--force] [--print] [--no-mcp]
                      Install the past-conversation search skill, MCP server and Claude session-start hook
   agent-viewer friction file <id> --yes                     Create a GitHub issue
@@ -105,6 +110,24 @@ async function main() {
       await writeFile(automatedFile(), JSON.stringify(patterns), { mode: 0o600 })
       console.log('Saved. Reports use it from now on.')
     } else throw new Error(HELP)
+  } else if (command === 'pricing') {
+    const pricing = await readCustomPricing()
+    if (!verb || verb === 'list') console.log(JSON.stringify(pricing, null, 2))
+    else {
+      const model = rest[0]
+      if (!model) throw new Error(HELP)
+      if (verb === 'remove') delete pricing[model]
+      else if (verb === 'alias') {
+        if (!rest[1] || !knownPriceForModel(rest[1])) throw new Error('Name a model the built-in list prices.')
+        pricing[model] = { priceAs: rest[1] }
+      } else if (verb === 'set') {
+        const rate = (name: string) => { const value = flag(name); if (value === undefined) return undefined; const n = Number(value); if (!Number.isFinite(n) || n < 0) throw new Error(`--${name} takes a price in dollars per million tokens.`); return n }
+        pricing[model] = { input: rate('input') ?? 0, output: rate('output') ?? 0, cacheRead: rate('cache-read'), cacheWrite: rate('cache-write') }
+      } else throw new Error(HELP)
+      await mkdir(path.dirname(pricingFile()), { recursive: true })
+      await writeFile(pricingFile(), JSON.stringify(pricing), { mode: 0o600 })
+      console.log('Saved. Reports use it from now on.')
+    }
   } else if (command === 'agent') {
     if (verb === 'session-start') console.log(sessionStartNote())
     else if (verb === 'setup') {

@@ -5,6 +5,7 @@ import { applyProjectRules, mappedFolder, readProjectRules } from '../panels/pro
 import { importedUsageRecords } from '../panels/usageImport'
 import { readTrash } from '../panels/trashStore'
 import { applyAutomatedPatterns, readAutomatedPatterns } from './automated'
+import { applyCustomPricing, readCustomPricing } from './pricing'
 import { readDiagnostics } from './diagnostics'
 import { reportMarkdown } from './format'
 import { generateInsight, generateToolReview, readInsights } from './insights'
@@ -48,7 +49,7 @@ export async function readArchiveReport(request: ArchiveRequest, options: { refr
   const extras = await reportExtras(records, request)
   const rules = await readProjectRules()
   const asked = rules.length && request.cwd ? { ...request, cwd: mappedFolder(request.cwd, rules) } : request
-  return translateReport(buildReport(applyProjectRules(applyAutomatedPatterns(records, await readAutomatedPatterns()), rules), asked, { ...scanStatus(), running, finishedAt }, Date.now(), extras), await readLanguage())
+  return translateReport(buildReport(applyProjectRules(applyCustomPricing(applyAutomatedPatterns(records, await readAutomatedPatterns()), await readCustomPricing()), rules), asked, { ...scanStatus(), running, finishedAt }, Date.now(), extras), await readLanguage())
 }
 
 /** Asks a model about this scope and keeps the answer: one session's tool calls, or the quality report. Spends usage. */

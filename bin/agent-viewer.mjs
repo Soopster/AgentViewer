@@ -219,6 +219,7 @@ Modes:
   db         Database sizes, integrity check and compaction
   capture    Exact usage of one non-interactive agent run
   agent      Set Claude Code and Codex up to search past conversations (agent setup)
+  pricing    Your own per-million-token prices for models the built-in list lacks
   automated  Your own first-prompt patterns for automated sessions
   git-hook   Tag commits made by an agent with an Agent-Session trailer
   report     Usage & costs, dashboard, activity, quality, session health, edits, secrets, export, data (everything), refresh
@@ -719,7 +720,7 @@ if (command === '-h' || command === '--help' || command === 'help') {
     forwardSignals(child)
     trackExit(child)
   }
-} else if (['import', 'friction', 'semantic', 'trash', 'prune', 'projects', 'usage-import', 'raw', 'find', 'recall', 'images', 'sync', 'replica', 'db', 'capture', 'automated', 'agent'].includes(command)) {
+} else if (['import', 'friction', 'semantic', 'trash', 'prune', 'projects', 'usage-import', 'raw', 'find', 'recall', 'images', 'sync', 'replica', 'db', 'capture', 'automated', 'agent', 'pricing'].includes(command)) {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {

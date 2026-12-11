@@ -1,5 +1,6 @@
 // `agent-viewer report`: the session archive from a shell. Needs no daemon: it
 // reads the same archive the apps write, scanning first when it is stale.
+import { applyCustomPricing, readCustomPricing } from '../lib/archive/pricing'
 import { applyAutomatedPatterns, readAutomatedPatterns } from '../lib/archive/automated'
 import { sessionRow } from '../lib/archive/rows'
 import { reportCsv, reportMarkdown } from '../lib/archive/format'
@@ -267,7 +268,7 @@ async function main() {
   const stored = Object.values(state.records)
   const extras = await reportExtras(stored, request)
   const rules = await readProjectRules()
-  const records = applyProjectRules(applyAutomatedPatterns([...stored, ...await importedUsageRecords()], await readAutomatedPatterns()), rules)
+  const records = applyProjectRules(applyCustomPricing(applyAutomatedPatterns([...stored, ...await importedUsageRecords()], await readAutomatedPatterns()), await readCustomPricing()), rules)
   if (request.cwd) request.cwd = mappedFolder(request.cwd, rules)
   const spoken = await readLanguage()
   const document = translateReport(buildReport(records, request, { ...scanStatus(), finishedAt: state.finishedAt }, Date.now(), extras), spoken)
