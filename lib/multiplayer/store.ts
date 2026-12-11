@@ -13,7 +13,7 @@ const DIR = path.join('.agent-viewer-data', 'multiplayer')
 const MAX_COMMENTS_READ = 2_000
 
 function file(name: string): string {
-  return path.resolve(process.cwd(), DIR, name)
+  return path.resolve(/* turbopackIgnore: true */ process.cwd(), DIR, name)
 }
 
 async function readPresenceFile(): Promise<Presence[]> {

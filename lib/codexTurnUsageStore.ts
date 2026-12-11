@@ -27,7 +27,7 @@ export type CodexTurnUsageMap = Record<string, CodexTurnUsage>
 const MAX_TURNS = 2_000
 
 function filename(sessionId: string) {
-  return path.join(process.cwd(), '.agent-viewer-data', 'codex-turn-usage', encodeURIComponent(currentProviderInstanceId('codex')), `${encodeURIComponent(sessionId)}.json`)
+  return path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'codex-turn-usage', encodeURIComponent(currentProviderInstanceId('codex')), `${encodeURIComponent(sessionId)}.json`)
 }
 
 const count = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0

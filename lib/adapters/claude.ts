@@ -15,6 +15,8 @@
 //    supportedCommands() returns the init-captured list and never reflects
 //    mid-session changes, so the push must win.
 
+import { currentProviderInstanceId } from '../providerInstances'
+import { createStaleWhileRevalidate } from '../staleWhileRevalidate'
 import { limitPercent } from '../sessionStripStats'
 import {
   deleteSession as deleteClaudeSession,
@@ -262,6 +264,10 @@ export async function claudeListHasEntry(sessionId: string): Promise<boolean> {
   return Boolean(await getSessionInfo(sessionId))
 }
 
+const coldSlashCommands = createStaleWhileRevalidate<Awaited<ReturnType<Query['supportedCommands']>>>({
+  freshMs: 30_000, maxStaleMs: 10 * 60_000, isEmpty: commands => commands.length === 0,
+})
+
 export const claudeAdapter: SessionAdapter = {
   provider: 'claude',
 
@@ -380,13 +386,18 @@ export const claudeAdapter: SessionAdapter = {
       const commands = await warm.query.supportedCommands().catch(() => [])
       return mapCommands(commands)
     }
-    const q = createSessionControlQuery(sessionId)
-    try {
-      const commands = await q.supportedCommands().catch(() => [])
-      return mapCommands(commands)
-    } finally {
-      q.close()
-    }
+    // A cold read costs a CLI spawn (~600ms) and every opened session asks, so the
+    // answer is kept per account and project: sessions there share one command set.
+    const info = await withProviderProcessEnvironment(() => getSessionInfo(sessionId, claudeSessionStoreOptions())).catch(() => undefined)
+    const cwd = info?.cwd
+    return mapCommands(await coldSlashCommands(`${currentProviderInstanceId('claude')}\n${cwd ?? ''}`, async () => {
+      const q = createSessionControlQuery(sessionId, undefined, cwd)
+      try {
+        return await q.supportedCommands().catch(() => [])
+      } finally {
+        q.close()
+      }
+    }))
   },
 
   async readDiagnostics(sessionId) {

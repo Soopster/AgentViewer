@@ -26,11 +26,13 @@ export function openPrompt(): AsyncIterable<SDKUserMessage> {
   }
 }
 
-export function createSessionControlQuery(sessionId: string, model?: string): Query {
+export function createSessionControlQuery(sessionId: string, model?: string, cwd?: string): Query {
   return query({
     prompt: openPrompt(),
     options: {
       resume: sessionId,
+      // Resuming does not restore the session's directory; project commands depend on it.
+      ...(cwd ? { cwd } : {}),
       // Omit when unset so the CLI resumes with whatever model the session was
       // last running — forcing a literal default here would override custom
       // deployments (Bedrock/Vertex, proxied base URLs, non-default

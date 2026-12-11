@@ -15,7 +15,7 @@ import { Filter, Minimize2, Search, X } from 'lucide-react'
 import { MessageDensityProvider, ViewModeProvider, DiffStyleProvider, DiffOptionsProvider, type MessageDensity, type WebViewMode } from '../MessageItem'
 import { type PierreDiffStyle } from '../PierreDiffView'
 import { QuestionAnswerComposerContext, DiffCommentComposerContext, LiveSubagentTextContext, TaskActiveFormsContext, type DiffOptions } from '../messageItemShared'
-import MessageSessionVisualizer, { type MessageVisualizerRow } from '../MessageSessionVisualizer'
+import type { MessageVisualizerRow } from '../MessageSessionVisualizer'
 import StreamHistoryRail, { type StreamHistoryItem } from '../StreamHistoryRail'
 import { type ColorTreatment } from '@/lib/colorTreatment'
 import { type TimelineRow, type ActiveTranscriptFilter } from './types'
@@ -23,6 +23,9 @@ import { TIMELINE_TARGET_TOP_GUTTER_PX, TRANSCRIPT_FILTERS, TRANSCRIPT_FILTER_LA
 import { LiveSpinner } from './composerUi'
 import { DiffReviewMode } from './lazyPanels'
 import { useWebViewStyle } from './webViewStyle'
+
+// Only the visualizer view mode draws it.
+const MessageSessionVisualizer = dynamic(() => import('../MessageSessionVisualizer'), { ssr: false })
 
 type TimelineBodyProps = {
   maximized: boolean

@@ -9,7 +9,7 @@ import type { AgentProvider, ProviderInstanceSummary } from './types'
 import { providerPluginId } from './plugins/providerPlugins'
 import { pluginSettingsPath, readPluginSettingsFile } from './plugins/settingsFile'
 
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 const INSTANCE_FILE = path.join(DATA_DIR, 'provider-instances.json')
 const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/
 

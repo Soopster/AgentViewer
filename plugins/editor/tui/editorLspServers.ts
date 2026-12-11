@@ -220,10 +220,10 @@ export function loadEditorLspConfig(root: string): LoadedConfig {
   if (cached) return cached
   let loaded: LoadedConfig = { config: {}, source: null, error: null }
   for (const filename of CONFIG_FILENAMES) {
-    const candidate = join(root, filename)
-    if (!existsSync(candidate)) continue
+    const candidate = join(/* turbopackIgnore: true */ root, filename)
+    if (!existsSync(/* turbopackIgnore: true */ candidate)) continue
     try {
-      loaded = { config: parseConfig(readFileSync(candidate, 'utf8')), source: candidate, error: null }
+      loaded = { config: parseConfig(readFileSync(/* turbopackIgnore: true */ candidate, 'utf8')), source: candidate, error: null }
     } catch (error) {
       loaded = { config: {}, source: candidate, error: error instanceof Error ? error.message : 'unreadable' }
     }

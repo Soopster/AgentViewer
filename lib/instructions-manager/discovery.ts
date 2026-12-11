@@ -9,7 +9,7 @@ export const digest = (value: string | Uint8Array) => createHash('sha256').updat
 export const instructionsContext = async (): Promise<InstructionsContext> => ({ home: homedir(), environment: process.env, instances: await listProviderInstances(), dataDir: process.env.AGENT_VIEWER_INSTRUCTIONS_DATA_DIR || path.join(homedir(), '.agent-viewer', 'instructions-manager') })
 const expand = (value: string, home: string, cwd: string) => path.resolve(cwd, value === '~' ? home : value.startsWith('~/') ? path.join(home, value.slice(2)) : value)
 export async function canonicalPath(file: string): Promise<string> {
-  try { return await realpath(file) } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; const parent = path.dirname(file); return parent === file ? file : path.join(await canonicalPath(parent), path.basename(file)) }
+  try { return await realpath(file) } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; const parent = path.dirname(file); return parent === file ? file : path.join(/* turbopackIgnore: true */ await canonicalPath(parent), path.basename(file)) }
 }
 export const within = (root: string, file: string) => { const relative = path.relative(root, file); return !relative || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative)) }
 const BASENAMES = ['AGENTS.md', 'AGENTS.override.md', 'AGENTS.MD', 'CLAUDE.md', 'CLAUDE.MD', 'CLAUDE.local.md', 'GEMINI.md']
@@ -42,7 +42,7 @@ export async function discoverInstructions(cwd: string, context: InstructionsCon
   const shared = ['Codex', 'OpenCode', 'Pi', 'Copilot', 'Claude (version/settings dependent)']
   const consumerFor = (name: string) => name === 'AGENTS.MD' || name === 'CLAUDE.MD' ? ['Pi fallback'] : name === 'CLAUDE.local.md' ? ['Claude'] : name === 'AGENTS.override.md' ? ['Codex override', 'Pi override'] : name.startsWith('CLAUDE') ? ['Claude', 'Copilot (CLAUDE.md)'] : name === 'GEMINI.md' ? ['Copilot compatibility'] : shared
   const addDirectory = async (dir: string, scope: 'project' | 'nested' | 'ancestor', missing = false) => {
-    for (const name of BASENAMES) await add(path.join(dir, name), scope, consumerFor(name), `Directory guidance: ${dir}; descendants and precedence depend on provider.`, missing && ['AGENTS.md', 'AGENTS.override.md', 'CLAUDE.md', 'CLAUDE.local.md'].includes(name))
+    for (const name of BASENAMES) await add(path.join(/* turbopackIgnore: true */ dir, name), scope, consumerFor(name), `Directory guidance: ${dir}; descendants and precedence depend on provider.`, missing && ['AGENTS.md', 'AGENTS.override.md', 'CLAUDE.md', 'CLAUDE.local.md'].includes(name))
     await add(path.join(dir, '.claude', 'CLAUDE.md'), scope, ['Claude', 'Copilot'], 'Claude project instructions; Copilot compatibility.', missing)
     await add(path.join(dir, '.github', 'copilot-instructions.md'), scope, ['Copilot'], 'Repository-wide Copilot instructions.', missing)
     if (scope !== 'ancestor') {
@@ -67,12 +67,12 @@ export async function discoverInstructions(cwd: string, context: InstructionsCon
     }
     if (instance.provider === 'codex') {
       const base = root(env.CODEX_HOME || path.join(home, '.codex'))
-      for (const name of ['AGENTS.md', 'AGENTS.override.md']) await add(path.join(base, name), 'user', [label], 'Global Codex instructions; override takes priority when applicable.', true)
+      for (const name of ['AGENTS.md', 'AGENTS.override.md']) await add(path.join(/* turbopackIgnore: true */ base, name), 'user', [label], 'Global Codex instructions; override takes priority when applicable.', true)
     }
     if (instance.provider === 'opencode') await add(path.join(root(env.OPENCODE_CONFIG_DIR || path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'opencode')), 'AGENTS.md'), 'user', [label], 'Global OpenCode guidance; custom config instructions are not expanded.', true)
     if (instance.provider === 'pi') {
       const base = root(env.PI_CODING_AGENT_DIR || path.join(home, '.pi', 'agent'))
-      for (const name of ['AGENTS.override.md', 'AGENTS.md', 'AGENTS.MD', 'CLAUDE.md', 'CLAUDE.MD']) await add(path.join(base, name), 'user', [label], 'Pi global context candidate; first supported file wins. SYSTEM.md replacement is outside this manager.', name === 'AGENTS.md')
+      for (const name of ['AGENTS.override.md', 'AGENTS.md', 'AGENTS.MD', 'CLAUDE.md', 'CLAUDE.MD']) await add(path.join(/* turbopackIgnore: true */ base, name), 'user', [label], 'Pi global context candidate; first supported file wins. SYSTEM.md replacement is outside this manager.', name === 'AGENTS.md')
     }
     if (instance.provider === 'copilot') {
       await add(path.join(home, '.copilot', 'copilot-instructions.md'), 'user', [label], 'User Copilot instructions across repositories.', true)

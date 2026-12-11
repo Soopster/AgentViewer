@@ -39,7 +39,7 @@ export type ContextTransfer = {
 const READ_TAIL_LINES = 5000
 
 function file(): string {
-  return path.join(process.cwd(), '.agent-viewer-data', 'context-transfers.jsonl')
+  return path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'context-transfers.jsonl')
 }
 
 export function recordContextTransfer(input: Omit<ContextTransfer, 'id' | 'at'> & { at?: number }): ContextTransfer {

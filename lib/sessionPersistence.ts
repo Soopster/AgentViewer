@@ -34,7 +34,7 @@ import { isAgentProvider } from './provider'
 import { normalizeProjectPath } from './projectPaths'
 import type { AgentProvider, Session, SessionMessage } from './types'
 
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 const INDEX_DIR = path.join(DATA_DIR, 'session-index')
 const MESSAGE_DIR = path.join(INDEX_DIR, 'messages')
 const SESSIONS_FILE = path.join(INDEX_DIR, 'sessions.json')

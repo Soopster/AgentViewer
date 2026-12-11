@@ -42,7 +42,7 @@ export function snapshotLocalModEntry(pluginDir: string, entryPath: string, revi
   const cacheKey = JSON.stringify([logicalRoot, sourceRoot, revision])
   const cached = snapshots.get(cacheKey)
   if (cached) return path.join(cached.root, relativeEntry)
-  const destination = path.join(temporaryRoot(), randomUUID())
+  const destination = path.join(/* turbopackIgnore: true */ temporaryRoot(), randomUUID())
   mkdirSync(destination, { mode: 0o700 })
   let files = 0, entries = 0, bytes = 0
   const walk = (source: string, target: string, depth: number) => {
@@ -75,8 +75,8 @@ export function snapshotLocalModEntry(pluginDir: string, entryPath: string, revi
     // logical package location when the active install is a symlink.
     const dependencies = nearestDependencies(sourceRoot) ?? nearestDependencies(logicalRoot)
     if (dependencies) symlinkSync(dependencies, path.join(destination, 'node_modules'), 'dir')
-    const result = path.join(destination, relativeEntry)
-    if (!statSync(result).isFile()) throw new Error('Mod snapshot entry was excluded from the source copy')
+    const result = path.join(/* turbopackIgnore: true */ destination, relativeEntry)
+    if (!statSync(/* turbopackIgnore: true */ result).isFile()) throw new Error('Mod snapshot entry was excluded from the source copy')
     snapshots.set(cacheKey, { root: destination, sourceRoot })
     return result
   } catch (error) { rmSync(destination, { recursive: true, force: true }); throw error }

@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
       switch (body.action) {
         case 'add-space': {
           if (typeof body.cwd !== 'string' || !body.cwd.trim()) throw new Error('Choose an existing project directory')
-          const cwd = path.resolve(root(), body.cwd.trim().replace(/^~(?=\/|$)/, process.env.HOME ?? '~'))
+          const cwd = path.resolve(/* turbopackIgnore: true */ root(), body.cwd.trim().replace(/^~(?=\/|$)/, process.env.HOME ?? '~'))
           let directory = false
           try { directory = statSync(cwd).isDirectory() } catch { /* missing */ }
           if (!directory) throw new Error('Choose an existing project directory')

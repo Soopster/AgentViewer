@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   const caseSensitive = params.get('case') === '1'
   const args = ['grep', '-n', '-I', '--no-color', '--untracked', '-F', ...(caseSensitive ? [] : ['-i']), '-e', query, '--', '.']
   const stdout = await new Promise<string>((done) => {
-    execFile('git', args, { cwd: resolve(cwd), maxBuffer: 8 * 1024 * 1024, timeout: 10_000 }, (error, out) => {
+    execFile('git', args, { cwd: resolve(/* turbopackIgnore: true */ cwd), maxBuffer: 8 * 1024 * 1024, timeout: 10_000 }, (error, out) => {
       // Exit 1 is "no matches"; anything else with no output is a failure we report as none.
       done(typeof out === 'string' ? out : String(out ?? ''))
       void error

@@ -5,7 +5,7 @@ import { currentProviderInstanceId } from './providerInstances'
 import type { CodexReasoningMetadata } from './codexReasoning'
 
 function filename(sessionId: string) {
-  return path.join(process.cwd(), '.agent-viewer-data', 'codex-reasoning', encodeURIComponent(currentProviderInstanceId('codex')), `${encodeURIComponent(sessionId)}.json`)
+  return path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'codex-reasoning', encodeURIComponent(currentProviderInstanceId('codex')), `${encodeURIComponent(sessionId)}.json`)
 }
 export async function readCodexReasoningMetadata(sessionId: string): Promise<CodexReasoningMetadata> {
   try {

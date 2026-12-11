@@ -7,7 +7,7 @@ import type { SpecPipeline } from './types'
 
 interface Store { bindings: Record<string, { root: string; feature: string; at: number }>; pipelines: SpecPipeline[] }
 
-const storeFile = () => path.join(process.cwd(), '.agent-viewer-data', 'spec-kit.json')
+const storeFile = () => path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'spec-kit.json')
 const MAX_BINDINGS = 300, MAX_PIPELINES = 100
 
 export async function readStore(): Promise<Store> {

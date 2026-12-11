@@ -61,7 +61,7 @@ export async function readFormulas(repoRoot: string): Promise<{ formulas: Formul
   const formulas: Formula[] = [], problems: string[] = []
   for (const dir of formulaDirs(repoRoot)) {
     let names: string[]
-    try { names = await readdir(dir) } catch { continue }
+    try { names = await readdir(/* turbopackIgnore: true */ dir) } catch { continue }
     for (const name of names.filter(item => item.endsWith('.formula.json')).sort().slice(0, 100)) {
       try {
         const formula = parseFormula(JSON.parse(await readFile(path.join(dir, name), 'utf8')))

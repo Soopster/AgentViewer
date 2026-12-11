@@ -47,7 +47,7 @@ export function codexReviewArgs(schemaFile: string, outputFile: string, model: s
 /** One tool-less `codex exec` turn whose reply must match `schema`, returned parsed. Shared with the Advisor plugin. */
 export async function runCodexOneShot({ prompt, model, signal, schema, scratchPrefix = 'agent-viewer-second-opinion-' }: { prompt: string; model: string; signal: AbortSignal; schema: Record<string, unknown>; scratchPrefix?: string }): Promise<unknown> {
   // An empty directory: with nothing to read, the prompt is all it sees.
-  const scratch = await mkdtemp(path.join(tmpdir(), scratchPrefix))
+  const scratch = await mkdtemp(path.join(/* turbopackIgnore: true */ tmpdir(), scratchPrefix))
   const workdir = path.join(scratch, 'work')
   const schemaFile = path.join(scratch, 'schema.json')
   const outputFile = path.join(scratch, 'reply.json')
@@ -55,7 +55,7 @@ export async function runCodexOneShot({ prompt, model, signal, schema, scratchPr
     await mkdir(workdir)
     await writeFile(schemaFile, JSON.stringify(schema), 'utf8')
     await new Promise<void>((resolve, reject) => {
-      const child = spawn(codexExecutable(), codexReviewArgs(schemaFile, outputFile, model), {
+      const child = spawn(/* turbopackIgnore: true */ codexExecutable(), codexReviewArgs(schemaFile, outputFile, model), {
         cwd: workdir, stdio: ['pipe', 'ignore', 'pipe'], shell: false,
       })
       let stderr = ''

@@ -9,7 +9,7 @@ import { buildPrGuidePrompt, normalizePrGuide, PR_GUIDE_SCHEMA, type PrGuide } f
 import { fetchGithubPr } from './prs'
 
 const WRITE_TIMEOUT_MS = 5 * 60_000
-const directory = () => process.env.AGENT_VIEWER_PR_GUIDE_DIR ?? path.join(process.cwd(), '.agent-viewer-data', 'pr-guides')
+const directory = () => process.env.AGENT_VIEWER_PR_GUIDE_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'pr-guides')
 const fileFor = (cwd: string, number: number) => path.join(directory(), `${createHash('sha256').update(`${cwd}\u0000${number}`).digest('hex').slice(0, 32)}.json`)
 
 export async function readPrGuide(cwd: string, number: number): Promise<PrGuide | null> {

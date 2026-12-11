@@ -8,7 +8,7 @@ const isStoredTheme = (value: unknown): value is string => VALID_TUI_THEMES.incl
 import type { TuiDensity, TuiThemeMode, TuiTranscriptView } from '../tui/theme'
 import { TRANSCRIPT_VIEWS, isPluginViewId, normalizeBuiltinViewOverrides, normalizeCustomViews, type BuiltinViewOverrides, type CustomView } from '../tui/viewSpec'
 
-const TUI_STATE_FILE = path.join(process.cwd(), '.agent-viewer-data', 'tui.json')
+const TUI_STATE_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'tui.json')
 // Any theme id: the host's own, or one a plugin registers (plugins/themes-*). An id nothing
 // provides falls back to the light default when it is resolved, and is kept in the file
 // so the choice returns when its plugin does.

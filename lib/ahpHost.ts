@@ -61,7 +61,7 @@ import { AhpTerminalError, AhpTerminalManager } from './ahpTerminals'
 export const AHP_PROTOCOL_VERSIONS = SUPPORTED_PROTOCOL_VERSIONS
 export const AHP_COORDINATOR_REQUEST_METHOD = 'agent-viewer/coordinator'
 const REPLAY_LIMIT = 1_000
-const AHP_STATE_DIR = path.join(process.cwd(), '.agent-viewer-data', 'agent-coordination')
+const AHP_STATE_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'agent-coordination')
 const AHP_CLIENTS_FILE = path.join(AHP_STATE_DIR, 'ahp-clients.json')
 
 type JsonRpcId = number

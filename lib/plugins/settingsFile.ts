@@ -11,12 +11,12 @@ export function pluginSettingsPath(): string {
   // Smokes that exercise every provider point this at an empty file, so a
   // user's own switches do not change what they test.
   if (process.env.AGENT_VIEWER_PLUGIN_SETTINGS) return process.env.AGENT_VIEWER_PLUGIN_SETTINGS
-  return path.join(process.cwd(), '.agent-viewer-data', 'plugins.json')
+  return path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'plugins.json')
 }
 
 export function readPluginSettingsFile(file = pluginSettingsPath()): PluginSettings {
   try {
-    return decodePluginSettings(JSON.parse(readFileSync(file, 'utf8')))
+    return decodePluginSettings(JSON.parse(readFileSync(/* turbopackIgnore: true */ file, 'utf8')))
   } catch {
     return DEFAULT_PLUGIN_SETTINGS
   }

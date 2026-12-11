@@ -16,7 +16,7 @@ import {
 } from './sessionGoals'
 import type { AgentProvider } from './types'
 
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 const GOALS_FILE = path.join(DATA_DIR, 'session-goals.json')
 
 export type SessionGoalTarget = {

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import path from 'node:path'
 import type { SelectedLineRange } from '@pierre/diffs'
 
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 const FILE = path.join(DATA_DIR, 'diff-review-v1.json')
 
 export type TuiDiffReviewPreferences = {

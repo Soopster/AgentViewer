@@ -3,8 +3,9 @@ import { Atkinson_Hyperlegible, Inter, Lexend, Merriweather, Noto_Sans, Open_San
 import './globals.css'
 import './view-style.css'
 import { ProviderLoadingToasts } from '@/components/ProviderLoadingToasts'
-import { THEME_META, THEME_STYLE_ELEMENT_PREFIX, themeStyleText } from '@/lib/themes'
-import { PLUGIN_MANIFESTS } from '@/lib/plugins/catalog'
+import { THEME_META } from '@/lib/themes'
+import { BUNDLED_THEMES, bundledThemeStylesheet } from '@/lib/bundledThemeStyles'
+import { createHash } from 'node:crypto'
 import { RouteTransition } from '@/components/RouteTransition'
 import { RENDER_FONT_IDS, RENDER_FONT_STORAGE_KEY } from '@/lib/renderFonts'
 import { COLOR_TREATMENTS, COLOR_TREATMENT_STORAGE_KEY } from '@/lib/colorTreatment'
@@ -66,13 +67,12 @@ export const metadata: Metadata = {
   description: 'Browse Claude Code sessions and messages',
 }
 
-// Bundled theme packs (plugins/themes-*) are data: their CSS is rendered here so a saved
-// theme paints correctly on the first frame, before any plugin code has run.
-const BUNDLED_THEMES = PLUGIN_MANIFESTS.flatMap(manifest => ('themes' in manifest ? manifest.themes : []) as readonly { id: string; category: 'dark' | 'light'; css?: string; rules?: string }[]).filter(theme => theme.css)
 const THEME_CATEGORIES: Record<string, string> = {
   ...Object.fromEntries(Object.entries(THEME_META).map(([id, meta]) => [id, meta.category])),
   ...Object.fromEntries(BUNDLED_THEMES.map(theme => [theme.id, theme.category])),
 }
+
+const THEMES_HREF = `/themes.css?v=${createHash('sha256').update(bundledThemeStylesheet()).digest('hex').slice(0, 12)}`
 
 // Runs synchronously before first paint — prevents a flash of the wrong theme or render font.
 // Safe: this is a static literal, not user-supplied content.
@@ -87,8 +87,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body><RouteTransition>{children}</RouteTransition><ProviderLoadingToasts />
-        {/* After the page's own stylesheets, so a theme's extra rules win ties the way they did in globals.css. */}
-        {BUNDLED_THEMES.map(theme => <style key={theme.id} id={THEME_STYLE_ELEMENT_PREFIX + theme.id} dangerouslySetInnerHTML={{ __html: themeStyleText(theme.id, theme.css!, theme.rules) }} />)}
+        {/* React hoists this into <head> and holds paint for it. Its precedence group follows the
+            page stylesheets, so a theme's extra rules win ties. */}
+        <link rel="stylesheet" href={THEMES_HREF} precedence="themes" />
       </body>
     </html>
   )

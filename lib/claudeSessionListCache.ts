@@ -67,7 +67,7 @@ const PATCH_MAX_CHANGED = 24
 /** A patched page is written back at most this often: while a turn runs every
  *  poll patches, and the snapshot only has to be close enough to patch from. */
 const SNAPSHOT_WRITE_INTERVAL_MS = 60_000
-const SNAPSHOT_FILE = join(process.cwd(), '.agent-viewer-data', 'claude-session-list.json')
+const SNAPSHOT_FILE = join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'claude-session-list.json')
 const SNAPSHOT_VERSION = 1
 /** The SDK reads a transcript's last 64KB for the fields a list entry carries,
  *  and for the marker below. */
@@ -334,7 +334,7 @@ function saveSnapshot(): void {
     for (const [key, page] of listCache) {
       pages[key] = { token: page.token, stamps: Object.fromEntries(page.stamps), entries: page.entries, derivedAt: page.derivedAt }
     }
-    mkdirSync(join(SNAPSHOT_FILE, '..'), { recursive: true })
+    mkdirSync(join(/* turbopackIgnore: true */ SNAPSHOT_FILE, '..'), { recursive: true })
     const temporary = `${SNAPSHOT_FILE}.${process.pid}.${Date.now()}.tmp`
     writeFileSync(temporary, JSON.stringify({ version: SNAPSHOT_VERSION, pages }))
     renameSync(temporary, SNAPSHOT_FILE)

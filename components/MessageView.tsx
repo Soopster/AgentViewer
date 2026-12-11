@@ -86,7 +86,7 @@ import { DEFAULT_DIFF_OPTIONS, QuestionAnswerComposerContext, DiffCommentCompose
 import ProviderIcon from './ProviderIcon'
 import BranchSwitcher from './BranchSwitcher'
 import { buildTaskRegistry, buildTaskRegistryFromCodexPlan, buildTaskRegistryFromTodos } from '@/lib/taskRegistry'
-import MessageSessionVisualizer, { type MessageVisualizerRow } from './MessageSessionVisualizer'
+import type { MessageVisualizerRow } from './MessageSessionVisualizer'
 import StreamHistoryRail, { type StreamHistoryItem } from './StreamHistoryRail'
 import { getContinueInCliCommand } from '@/lib/cliContinue'
 import { commandResultExpectsTranscript, isNativeComposerCommandText } from '@/lib/composerCommands'

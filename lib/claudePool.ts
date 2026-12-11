@@ -704,7 +704,7 @@ class ClaudePool {
       return value
     }
     return createHash('sha256').update(JSON.stringify(canonical({
-      ...opts, cwd: resolve(opts.cwd ?? process.cwd()), permissionMode: opts.permissionMode ?? 'default',
+      ...opts, cwd: resolve(/* turbopackIgnore: true */ opts.cwd ?? process.cwd()), permissionMode: opts.permissionMode ?? 'default',
       enableWorkflow: Boolean(opts.enableWorkflow), additionalDirectories: opts.additionalDirectories ?? [],
       instance: currentProviderInstanceId('claude'),
       env,
@@ -770,7 +770,7 @@ class ClaudePool {
       // The input stream is EMPTY until adoption. Even a refused claim can
       // never consume the user's message; cold fallback has nothing to replay.
       const q = setup.spare.claim({ prompt: setup.iterable, options: {
-        cwd: resolve(opts.cwd ?? process.cwd()), permissionMode: opts.permissionMode ?? 'default',
+        cwd: resolve(/* turbopackIgnore: true */ opts.cwd ?? process.cwd()), permissionMode: opts.permissionMode ?? 'default',
       } })
       const claim = await Promise.race([setup.spare.claimed, new Promise<never>((_, reject) => {
         timer = setTimeout(() => { setup.close(); reject(new Error('Native Claude claim timed out')) }, 30_000)

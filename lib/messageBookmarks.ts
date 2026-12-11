@@ -5,7 +5,7 @@ import type { AgentProvider } from './types'
 // Bookmarks are local-only state — like tags/title overrides, providers cannot
 // store per-message metadata of their own, so Agent Viewer mirrors them here.
 // One flat JSON file under .agent-viewer-data/, keyed by `${provider}::${sessionId}`.
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 const BOOKMARK_FILE = path.join(DATA_DIR, 'message-bookmarks.json')
 
 export type MessageBookmark = {

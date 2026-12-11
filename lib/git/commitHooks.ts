@@ -22,6 +22,6 @@ if (['pre-commit', 'prepare-commit-msg', 'commit-msg'].includes(name)) {
 }
 `, { mode: 0o600 })
   for (const hook of ['pre-commit', 'prepare-commit-msg', 'commit-msg', 'post-commit', 'post-rewrite']) {
-    await writeFile(join(directory, hook), `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(guard)} ${quote(hook)} "$@"\n`, { mode: 0o700 })
+    await writeFile(join(/* turbopackIgnore: true */ directory, hook), `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(guard)} ${quote(hook)} "$@"\n`, { mode: 0o700 })
   }
 }

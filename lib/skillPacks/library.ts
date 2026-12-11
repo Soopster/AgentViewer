@@ -12,7 +12,7 @@ export function skillPackLibrary(id: string, envVar: string) {
       const beside = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../plugins', id)
       if (existsSync(path.join(beside, 'adapter.md'))) return beside
     } catch {}
-    return path.join(process.cwd(), 'plugins', id)
+    return path.join(/* turbopackIgnore: true */ process.cwd(), 'plugins', id)
   }
   const libraryDir = () => path.join(dir(), 'vendor')
   const skillsDir = () => path.join(libraryDir(), 'skills')

@@ -7,12 +7,12 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { FOCUS_HELD_LIMIT, FOCUS_MAX_MINUTES, FOCUS_MIN_MINUTES, type FocusHeldItem, type FocusService, type FocusState } from '../plugins/focusMode'
 
-const file = () => process.env.AGENT_VIEWER_FOCUS_FILE ?? path.join(process.cwd(), '.agent-viewer-data', 'focus.json')
+const file = () => process.env.AGENT_VIEWER_FOCUS_FILE ?? path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'focus.json')
 const EMPTY: FocusState = { active: null, held: [], last: null }
 
 async function load(): Promise<FocusState> {
   try {
-    const parsed = JSON.parse(await readFile(file(), 'utf8')) as Partial<FocusState>
+    const parsed = JSON.parse(await readFile(/* turbopackIgnore: true */ file(), 'utf8')) as Partial<FocusState>
     return { active: parsed.active ?? null, held: Array.isArray(parsed.held) ? parsed.held : [], last: parsed.last ?? null }
   } catch { return EMPTY }
 }

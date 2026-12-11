@@ -14,7 +14,7 @@ export interface CosEntry {
 export const COS_REPORT_MAX_CHARS = 4000
 
 function file(): string {
-  return path.join(process.env.AGENT_VIEWER_COS_DIR ?? path.join(process.cwd(), '.agent-viewer-data'), 'chief-of-staff.json')
+  return path.join(process.env.AGENT_VIEWER_COS_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data'), 'chief-of-staff.json')
 }
 
 export function readCosEntries(): Record<string, CosEntry> {

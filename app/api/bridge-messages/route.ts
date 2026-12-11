@@ -6,7 +6,7 @@ import { NextResponse } from 'next/server'
 import type { AgentProvider } from '@/lib/types'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 const BRIDGE_MESSAGES_FILE = path.join(DATA_DIR, 'bridge-messages.json')
 
 export type BridgeMessage = {

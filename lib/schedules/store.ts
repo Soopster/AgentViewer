@@ -9,7 +9,7 @@ import { SCHEDULE_RUN_HISTORY_MAX, type Schedule, type ScheduleRun, type Schedul
  */
 
 function dataDir(): string {
-  return process.env.AGENT_VIEWER_SCHEDULES_DIR ?? path.join(process.cwd(), '.agent-viewer-data')
+  return process.env.AGENT_VIEWER_SCHEDULES_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 }
 
 export function schedulesFile(): string {

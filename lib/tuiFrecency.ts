@@ -13,7 +13,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeF
 
 import path from 'node:path'
 
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 const FILE = path.join(DATA_DIR, 'frecency.jsonl')
 
 /** Beyond this the table is trimmed to the most recently used entries on load. */

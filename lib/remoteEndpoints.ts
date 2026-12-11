@@ -30,7 +30,7 @@ export interface AdvertisedEndpoint {
   label: string
 }
 
-const ENDPOINTS_FILE = path.join(process.cwd(), '.agent-viewer-data', 'remote-endpoints.json')
+const ENDPOINTS_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'remote-endpoints.json')
 
 /** Preference when the user hasn't chosen: the address a phone on the same
  *  Wi-Fi actually reaches, then a tunnel, then anything else, then loopback

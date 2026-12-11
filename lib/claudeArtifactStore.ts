@@ -94,4 +94,4 @@ export function createClaudeArtifactStore(directory: string) {
   }
 }
 
-export const claudeArtifactStore = createClaudeArtifactStore(path.join(process.cwd(), '.agent-viewer-data', 'claude-artifacts'))
+export const claudeArtifactStore = createClaudeArtifactStore(path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'claude-artifacts'))

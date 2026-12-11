@@ -80,7 +80,7 @@ export function readSpacesFile(file: string): SpacesFileRead {
   let invalid = false
   for (const candidate of [file, `${file}.bak`]) {
     let text: string
-    try { text = readFileSync(candidate, 'utf8') } catch { if (existsSync(candidate)) invalid = true; continue }
+    try { text = readFileSync(/* turbopackIgnore: true */ candidate, 'utf8') } catch { if (existsSync(/* turbopackIgnore: true */ candidate)) invalid = true; continue }
     const state = parseSpacesState(text)
     if (state) return { state, text: candidate === file ? text : null, invalid, fromBackup: candidate !== file }
     invalid = true

@@ -28,7 +28,7 @@ declare global {
 }
 
 function storeFile(): string {
-  return path.resolve(process.cwd(), STORE_DIR, STORE_FILE)
+  return path.resolve(/* turbopackIgnore: true */ process.cwd(), STORE_DIR, STORE_FILE)
 }
 
 function seenState(): SeenState {

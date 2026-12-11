@@ -49,7 +49,7 @@ async function projectRules(cwd: string): Promise<{ origin: string; text: string
   const found: { origin: string; text: string }[] = []
   let total = 0
   for (const name of ['AGENTS.md', 'CLAUDE.md']) {
-    const text = await readFile(path.join(cwd, name), 'utf8').catch(() => null)
+    const text = await readFile(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ cwd, name), 'utf8').catch(() => null)
     if (!text?.trim()) continue
     const room = Math.min(RULES_FILE_MAX, RULES_TOTAL_MAX - total)
     if (room <= 0) break

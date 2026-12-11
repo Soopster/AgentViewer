@@ -116,16 +116,6 @@ export function ComposerStatusBanner({
   )
 }
 export function LiveSpinner({ label }: { label: string} ) {
-  const [frame, setFrame] = useState(0)
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setFrame((current) => (current + 1) % SPINNER_FRAMES.length)
-    }, 80)
-
-    return () => window.clearInterval(timer)
-  }, [])
-
   return (
     <span
       aria-label={label}
@@ -138,13 +128,9 @@ export function LiveSpinner({ label }: { label: string} ) {
         color: 'var(--text-3)',
       }}
     >
-      <span
-        aria-hidden="true"
-        style={{
-          color: 'var(--text-3)',
-        }}
-      >
-        {SPINNER_FRAMES[frame]}
+      {/* Frames slide under a one-line window: a transform runs on the compositor, so waiting costs no renders or layouts. */}
+      <span aria-hidden="true" className="av-live-spinner">
+        <span>{SPINNER_FRAMES.map(frame => <span key={frame}>{frame}</span>)}</span>
       </span>
       <span>{label}</span>
     </span>

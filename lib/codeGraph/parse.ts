@@ -13,7 +13,7 @@ export type TsNode = import('web-tree-sitter').Node
 // under the working directory (the Next server, where `outputFileTracingIncludes` carries them).
 const ASSETS_RELATIVE = ['..', '..', 'tui', 'tree-sitter-assets']
 const assetsDirectory = () => {
-  const candidates = [path.join(process.cwd(), 'tui/tree-sitter-assets')]
+  const candidates = [path.join(/* turbopackIgnore: true */ process.cwd(), 'tui/tree-sitter-assets')]
   try { candidates.unshift(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ...ASSETS_RELATIVE)) } catch { /* a bundled module URL has no file path */ }
   return candidates.find(candidate => existsSync(path.join(candidate, 'csharp'))) ?? candidates[0]!
 }
@@ -51,7 +51,7 @@ async function parserFor(language: CodeGraphLanguage): Promise<TsParser> {
   if (!pending) {
     pending = loadModule().then(async ({ Parser, Language }) => {
       const parser = new Parser()
-      parser.setLanguage(await Language.load(path.join(assetsDirectory(), GRAMMARS[language])))
+      parser.setLanguage(await Language.load(path.join(/* turbopackIgnore: true */ assetsDirectory(), GRAMMARS[language])))
       return parser
     })
     parsers.set(language, pending)

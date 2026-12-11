@@ -17,7 +17,7 @@
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-const TOUCH_FILE = path.join(process.cwd(), '.agent-viewer-data', 'codex-resume-touches.json')
+const TOUCH_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'codex-resume-touches.json')
 const TOUCH_LIMIT = 512
 
 /** Thread key → the `updatedAt` (seconds) our resume left behind. */

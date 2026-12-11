@@ -15,7 +15,7 @@ import { ReviewerUnavailableError, SECOND_OPINION_DEFAULT_MODELS, SECOND_OPINION
 const REVIEW_TIMEOUT_MS = 5 * 60_000
 const MAX_RECORDS = 60
 
-const directory = () => process.env.AGENT_VIEWER_SECOND_OPINION_DIR ?? path.join(process.cwd(), '.agent-viewer-data', 'second-opinion')
+const directory = () => process.env.AGENT_VIEWER_SECOND_OPINION_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'second-opinion')
 const fileFor = (root: string) => path.join(directory(), `${createHash('sha256').update(root).digest('hex').slice(0, 32)}.json`)
 
 type StoreFile = { version: 1; settings: SecondOpinionSettings; reviews: SecondOpinionRecord[] }

@@ -24,7 +24,7 @@ export async function canonicalSkillPath(input: string): Promise<string> {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     const parent = path.dirname(input)
     if (parent === input) return input
-    return path.join(await canonicalSkillPath(parent), path.basename(input))
+    return path.join(/* turbopackIgnore: true */ await canonicalSkillPath(parent), path.basename(input))
   }
 }
 const expand = (value: string, home: string, cwd: string) => path.resolve(cwd, value === '~' ? home : value.startsWith('~/') ? path.join(home, value.slice(2)) : value)

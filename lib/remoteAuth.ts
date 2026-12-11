@@ -74,7 +74,7 @@ function cookieValue(cookieHeader: string | null, name: string): string | null {
 
 // --- State ----------------------------------------------------------------
 
-const REMOTE_AUTH_FILE = path.join(process.cwd(), '.agent-viewer-data', 'remote-access.json')
+const REMOTE_AUTH_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'remote-access.json')
 
 /** Minted for a QR code; single-use and short-lived. */
 export interface RemotePairing {

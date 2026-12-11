@@ -9,7 +9,7 @@ async function size(file: string): Promise<number> {
   return stat(file).then((info) => info.size, () => 0)
 }
 
-export async function databaseFiles(dataDirectory = path.join(process.cwd(), '.agent-viewer-data')): Promise<DatabaseFile[]> {
+export async function databaseFiles(dataDirectory = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')): Promise<DatabaseFile[]> {
   const found: DatabaseFile[] = []
   const walk = async (directory: string, depth: number) => {
     for (const entry of await readdir(directory, { withFileTypes: true }).catch(() => [])) {

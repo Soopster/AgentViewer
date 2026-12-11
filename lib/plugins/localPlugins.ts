@@ -65,7 +65,7 @@ function discoverDirectories(dir: string, directories: readonly string[], revisi
       continue
     }
     const { manifest, problems } = parseLocalPluginManifest(raw, reserved)
-    const entry = SERVER_ENTRIES.map(file => path.join(pluginDir, file)).find(file => existsSync(file)) ?? null
+    const entry = SERVER_ENTRIES.map(file => path.join(/* turbopackIgnore: true */ pluginDir, file)).find(file => existsSync(file)) ?? null
     if (manifest && !entry && localManifestNeedsServer(manifest)) problems.push(`no server module (${SERVER_ENTRIES.join(', ')})`)
     if (!manifest || problems.length) { refused.push({ dir: pluginDir, id: manifest?.id ?? (typeof (raw as { id?: unknown })?.id === 'string' ? (raw as { id: string }).id : null), problems }); continue }
     reserved.add(manifest.id)

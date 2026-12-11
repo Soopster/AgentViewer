@@ -6,7 +6,7 @@ import path from 'node:path'
 
 export type LastSeen = { cardKey: string; at: number }
 const MAX_ENTRIES = 200
-const file = () => path.join(process.cwd(), '.agent-viewer-data', 'tui-last-seen.json')
+const file = () => path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'tui-last-seen.json')
 
 function readAll(): Record<string, LastSeen> {
   try {

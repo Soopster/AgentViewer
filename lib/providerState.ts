@@ -4,7 +4,7 @@ import type { ProviderSelection } from './types'
 import { isAgentProvider } from './provider'
 import { listProviderInstances, resolveProviderInstance } from './providerInstances'
 
-const PROVIDER_FILE = path.join(process.cwd(), '.agent-viewer-data', 'provider.json')
+const PROVIDER_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'provider.json')
 
 // Any provider id is a valid selection. This used to be a list of six, so
 // choosing an ACP provider was saved and then read back as Claude: the choice

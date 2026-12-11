@@ -22,7 +22,7 @@ export function observedWorkerActivity(actionable, runnable) {
 }
 
 export function coordinatorStateRoot() {
-  return path.resolve(process.env.AGENT_VIEWER_COORD_HOME || path.join(os.homedir(), '.agent-viewer', 'coordinator'))
+  return path.resolve(/* turbopackIgnore: true */ process.env.AGENT_VIEWER_COORD_HOME || path.join(os.homedir(), '.agent-viewer', 'coordinator'))
 }
 
 export function workerRecordPath(identityFile) {
@@ -167,9 +167,9 @@ export async function listWorkerRecords(root = coordinatorStateRoot(), options =
       const terminal = ['stopped', 'handed_off', 'failed'].includes(record.status)
       const unresolved = ['prepared', 'submitted', 'uncertain'].includes(record.providerAttempt?.state)
       if (!options.readOnly && !unresolved && (terminal || stale) && Number.isFinite(updatedAt) && Date.now() - updatedAt > WORKER_RETENTION_MS) {
-        const logFile = path.resolve(record.logFile || workerLogPath(record.identityFile))
+        const logFile = path.resolve(/* turbopackIgnore: true */ record.logFile || workerLogPath(record.identityFile))
         const identityFile = typeof record.identityFile === 'string' ? path.resolve(record.identityFile) : null
-        const stateRoot = path.resolve(root)
+        const stateRoot = path.resolve(/* turbopackIgnore: true */ root)
         const identityInsideStateRoot = identityFile?.startsWith(`${stateRoot}${path.sep}`)
         const logInsideStateRoot = logFile.startsWith(`${stateRoot}${path.sep}`)
         await Promise.allSettled([
@@ -195,7 +195,7 @@ export async function listWorkerRecords(root = coordinatorStateRoot(), options =
 
 export async function resolveWorkerRecord(selector, root = coordinatorStateRoot()) {
   const records = await listWorkerRecords(root)
-  const resolved = path.resolve(selector || '.')
+  const resolved = path.resolve(/* turbopackIgnore: true */ selector || '.')
   const exact = records.find((record) => record.identityFile && path.resolve(record.identityFile) === resolved)
   if (exact) return exact
   const matches = records.filter((record) => (

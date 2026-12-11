@@ -54,7 +54,7 @@ const AHP_TOOL_RESULT_CONTENT_TYPE_SUBAGENT = 'subagent' as ToolResultSubagentCo
 // spawnToolInput below) — written under the server cwd so AhpResourceAccess's
 // existing file:// root grants (which always include process.cwd()) can
 // resolve them without a bespoke resource scheme.
-const AHP_TASK_PROMPT_DIR = path.join(process.cwd(), '.agent-viewer-data', 'ahp-task-prompts')
+const AHP_TASK_PROMPT_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'ahp-task-prompts')
 // Inline tool input below this size; larger prompts get a ContentRef instead,
 // matching the SDK's guidance to lazy-load large tool inputs rather than
 // inline them in every snapshot/diff.

@@ -26,6 +26,8 @@ export const THEME_GROUPS: Array<{ category: ThemeCategory; label: string; theme
 const BUILTIN_IDS: ReadonlySet<string> = new Set(THEMES)
 export const THEME_STYLE_ELEMENT_PREFIX = 'agent-viewer-theme-'
 const STYLE_ELEMENT_PREFIX = THEME_STYLE_ELEMENT_PREFIX
+/** What `css` reads as for a bundled theme in the browser: its rules are in /themes.css (lib/build/strip-theme-payload-loader.cjs). */
+export const SERVER_STYLED_THEME_CSS = '@server'
 
 /** The stylesheet text for one theme; the server renders it before first paint and registerTheme writes the same text. */
 export function themeStyleText(id: string, css: string, rules?: string): string {
@@ -72,7 +74,7 @@ export function registerTheme(theme: ThemeRegistration): () => void {
   THEME_META[theme.id] = { category: theme.category, icon: theme.icon, label: theme.label }
   if (!known) THEMES.push(theme.id)
   rebuildThemeGroups()
-  if (typeof document !== 'undefined') {
+  if (typeof document !== 'undefined' && theme.css !== SERVER_STYLED_THEME_CSS) {
     const elementId = STYLE_ELEMENT_PREFIX + theme.id
     const style = document.getElementById(elementId) ?? document.createElement('style')
     style.id = elementId

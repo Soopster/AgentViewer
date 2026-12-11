@@ -31,7 +31,7 @@ export type CoordinatorHookPayload = {
 export const COMMAND_HOOK_TIMEOUT_MS = 10_000
 
 export function commandHooksFilePath(): string {
-  return path.join(path.resolve(process.env.AGENT_VIEWER_COORD_HOME || path.join(os.homedir(), '.agent-viewer', 'coordinator')), 'hooks.json')
+  return path.join(path.resolve(/* turbopackIgnore: true */ process.env.AGENT_VIEWER_COORD_HOME || path.join(os.homedir(), '.agent-viewer', 'coordinator')), 'hooks.json')
 }
 
 export function parseCommandHooks(value: unknown): CoordinatorCommandHook[] {

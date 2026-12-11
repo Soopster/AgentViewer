@@ -65,7 +65,7 @@ export async function exportSession(request: ArchiveExportRequest, options: { cw
   if (request.target === 'text') return { location: null, content, redacted }
   const name = `${slug(title)}-${request.sessionId.slice(0, 8)}.${request.format === 'html' ? 'html' : 'md'}`
   if (request.target === 'file') {
-    const directory = path.join(options.cwd ?? process.cwd(), '.agent-viewer-data', 'exports')
+    const directory = path.join(options.cwd ?? /* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'exports')
     await mkdir(directory, { recursive: true })
     const location = path.join(directory, name)
     await writeFile(location, content, { mode: 0o600 })
@@ -73,7 +73,7 @@ export async function exportSession(request: ArchiveExportRequest, options: { cw
   }
   const directory = await mkdtemp(path.join(tmpdir(), 'agent-viewer-gist-'))
   try {
-    const file = path.join(directory, name)
+    const file = path.join(/* turbopackIgnore: true */ directory, name)
     await writeFile(file, content, { mode: 0o600 })
     // Secret (unlisted) by default: `gh gist create` publishes publicly only with --public.
     const result = await runGh(directory, ['gist', 'create', file, '--desc', 'Agent Viewer session export', ...(request.target === 'gist-public' ? ['--public'] : [])])

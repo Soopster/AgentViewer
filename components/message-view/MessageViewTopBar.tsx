@@ -25,8 +25,10 @@ import { useOptionalSidebar } from '@/components/ui/sidebar'
 import { webSettingsFromSpec, type CustomViewOverrides, type ViewSpec } from '@/tui/viewSpec'
 import { WEB_VIEW_PANELS_EVENT, publishWebViewStyle, webViewStyleOf } from './webViewStyle'
 import { useWebViews } from './useWebViews'
-import { WebViewStudio } from './WebViewStudio'
+import dynamic from 'next/dynamic'
 import type { ActiveTranscriptFilter } from './types'
+
+const WebViewStudio = dynamic(() => import('./WebViewStudio').then(module => module.WebViewStudio), { ssr: false })
 
 type MessageViewTopBarProps = {
   maximized: boolean
@@ -216,7 +218,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
         {/* Without a top-bar header this toolbar is the header. */}
         {headerSlot ? null : <div ref={setHeaderStatusSlot} className="av-header-status" />}
         <div className="av-reader-toolbar-group" role="group" aria-label="Tools">
-        <Link href="/terminal" transitionTypes={['route']} className="av-header-button av-header-link av-hover-control" title="Embedded TUI terminal">
+        <Link href="/terminal" prefetch={false} transitionTypes={['route']} className="av-header-button av-header-link av-hover-control" title="Embedded TUI terminal">
           <Terminal size={13} aria-hidden="true" />Terminal
         </Link>
         <div ref={reviewRef} style={{ position: 'relative', flexShrink: 0 }}>

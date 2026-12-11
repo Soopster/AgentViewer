@@ -24,7 +24,7 @@ const advertised: SeatCheck = async (seat, cwd) =>
 
 async function readRoles(): Promise<{ roles: PstackRoles; problems: PstackRoleProblem[] }> {
   let source: string
-  try { source = await readFile(pstackConfigFile(), 'utf8') } catch (error) {
+  try { source = await readFile(/* turbopackIgnore: true */ pstackConfigFile(), 'utf8') } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { roles: {}, problems: [] }
     return { roles: {}, problems: [{ role: 'pstack.json', message: String(error) }] }
   }

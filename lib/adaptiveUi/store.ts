@@ -58,7 +58,7 @@ export function loadCardRules(dir = recipesDir()): LoadedCardRules {
   const rules: CardRule[] = []
   const invalid: InvalidRuleFile[] = []
   const seen = new Set<string>()
-  for (const name of readdirSync(dir).filter(file => file.endsWith('.json')).sort().slice(0, MAX_FILES)) {
+  for (const name of readdirSync(/* turbopackIgnore: true */ dir).filter(file => file.endsWith('.json')).sort().slice(0, MAX_FILES)) {
     try {
       const path = join(dir, name)
       if (statSync(path).size > MAX_FILE_BYTES) { invalid.push({ file: name, problems: [`larger than ${MAX_FILE_BYTES} bytes`] }); continue }

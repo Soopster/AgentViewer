@@ -25,7 +25,7 @@ function checkoutRoot(cwd: string): string {
 
 export function mattSetup(cwd: string): MattSkillsState['setup'] {
   const root = checkoutRoot(cwd)
-  const files = SETUP_FILES.map(file => ({ path: file, exists: existsSync(path.join(root, file)) }))
+  const files = SETUP_FILES.map(file => ({ path: file, exists: existsSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ root, file)) }))
   return { root, configured: files[0]!.exists, files }
 }
 

@@ -13,7 +13,7 @@ export type ClaudeHookEventRecord = {
   payload: Record<string, unknown>
 }
 
-const HOOK_DIR = path.join(process.cwd(), '.agent-viewer-data', 'claude-hook-events')
+const HOOK_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'claude-hook-events')
 const MAX_HOOK_FILE_BYTES = 8 * 1024 * 1024
 const REDACTED_KEY = /(authorization|api[-_]?key|token|secret|password|cookie|credential)/i
 

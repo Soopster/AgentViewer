@@ -161,3 +161,7 @@
 .av-web-composer-git-cluster[data-strip-color='bright'] * { color: var(--text) !important; }
 
 .av-web-composer-strip-row { flex-basis: 100%; display: flex; flex-wrap: wrap; }
+
+.av-live-spinner { display: inline-block; height: 1.25em; line-height: 1.25em; overflow: hidden; }
+.av-live-spinner > span { display: flex; flex-direction: column; will-change: transform; animation: av-live-spinner 640ms steps(8) infinite; }
+@keyframes av-live-spinner { to { transform: translateY(-100%); } }

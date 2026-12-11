@@ -12,7 +12,7 @@ export type GraphDatabase = { exec(sql: string): void; prepare(sql: string): Sta
 
 export type FileRecord = { path: string; lang: string; size: number; mtime: number; hash: string; status: FileStatus; reason: string }
 
-export const codeGraphDirectory = () => process.env.AGENT_VIEWER_CODE_GRAPH_DIR || path.join(process.cwd(), '.agent-viewer-data', 'code-graph')
+export const codeGraphDirectory = () => process.env.AGENT_VIEWER_CODE_GRAPH_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'code-graph')
 export const codeGraphFile = (root: string) => path.join(codeGraphDirectory(), `${createHash('sha256').update(root).digest('hex')}.sqlite`)
 
 const SCHEMA = `

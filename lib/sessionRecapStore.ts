@@ -13,7 +13,7 @@ import { readPluginSettingsFile } from './plugins/settingsFile'
 import { sanitizeSessionRecap, sessionRecapKey, type SessionRecap } from './sessionRecap'
 import type { AgentProvider } from './types'
 
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 const RECAPS_FILE = path.join(DATA_DIR, 'session-recaps.json')
 const MAX_RECAPS = 500
 

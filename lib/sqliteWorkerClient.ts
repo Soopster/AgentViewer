@@ -49,7 +49,7 @@ async function ensureWorker(dbFile: string): Promise<NodeWorker | null> {
     // eval-dynamic-import for the same reason as node:sqlite: avoid Turbopack
     // externalizing the node: builtin into a broken require shim inside ESM.
     const { Worker } = await (0, eval)('import("node:worker_threads")') as typeof import('node:worker_threads')
-    const workerPath = path.join(process.cwd(), 'lib', 'sqliteReadWorker.mjs')
+    const workerPath = path.join(/* turbopackIgnore: true */ process.cwd(), 'lib', 'sqliteReadWorker.mjs')
     const worker = new Worker(workerPath, { workerData: { dbFile } })
 
     worker.on('message', (msg: { id: number; rows?: Row[]; error?: string }) => {

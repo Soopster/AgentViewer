@@ -1782,7 +1782,7 @@ function externalParticipantInstructions(participant: ExternalProtocolParticipan
 }
 
 async function participantWorktree(cwd: string): Promise<{ cwd: string; branch: string }> {
-  const resolved = path.resolve(cwd.trim() || process.cwd())
+  const resolved = path.resolve(/* turbopackIgnore: true */ cwd.trim() || process.cwd())
   const worktree = await findWorktreeTaskForCwd(resolved).catch(() => null)
   return { cwd: worktree?.path ?? resolved, branch: worktree?.branch ?? '' }
 }
@@ -2367,7 +2367,7 @@ export async function joinExternalProtocolRun(
 ): Promise<ExternalProtocolParticipantResult> {
   const name = normalizeParticipantName(params.participantName)
   const worktree = await participantWorktree(params.cwd)
-  const joinerPaths = [path.resolve(params.cwd.trim() || process.cwd()), worktree.cwd]
+  const joinerPaths = [path.resolve(/* turbopackIgnore: true */ params.cwd.trim() || process.cwd()), worktree.cwd]
   const joinerRoot = await findRepoRoot(worktree.cwd).catch(() => null)
   if (joinerRoot) joinerPaths.push(joinerRoot)
   const result = await enqueueWrite((db) => {
@@ -2408,7 +2408,7 @@ export async function joinExternalProtocolRun(
     }
   })
   notifyRunChanged(result.participant.runId)
-  const memoryTail = await readProjectMemoryTail(joinerRoot ?? path.resolve(worktree.cwd))
+  const memoryTail = await readProjectMemoryTail(joinerRoot ?? path.resolve(/* turbopackIgnore: true */ worktree.cwd))
   return { ...result, instructions: externalParticipantInstructions(result.participant, memoryTail) }
 }
 

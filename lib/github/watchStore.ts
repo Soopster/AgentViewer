@@ -28,7 +28,7 @@ export type PrWatch = {
 
 export type PrWatchTarget = { provider: AgentProvider; sessionId: string; providerInstanceId?: ProviderInstanceId }
 
-const dataDir = () => process.env.AGENT_VIEWER_PR_WATCH_DIR ?? path.join(process.cwd(), '.agent-viewer-data')
+const dataDir = () => process.env.AGENT_VIEWER_PR_WATCH_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 export const prWatchFile = () => path.join(dataDir(), 'pr-watches.json')
 
 export function readPrWatches(): PrWatch[] {

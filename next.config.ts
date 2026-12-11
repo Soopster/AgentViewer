@@ -24,8 +24,12 @@ const nextConfig: NextConfig = {
   // unexcluded lets each rebuild sweep up the last one's artifacts —
   // confirmed by finding a stray .git/info/exclude nested three levels
   // deep inside a rebuilt src-tauri/resources/next-standalone/.
+  // Matched against every route and the instrumentation hook, so `**` rather
+  // than `*`. Agent checkouts under .claude hold thousands of files, and
+  // .agent-viewer-data holds the remote-access credential: neither may be
+  // traced into the packaged output.
   outputFileTracingExcludes: {
-    '*': ['.agent-viewer-data/**', '.git/**', 'src-tauri/**'],
+    '**': ['.agent-viewer-data/**', '.agent-viewer-worktrees/**', '.claude/**', '.opencode/**', '.git/**', '.remember/**', 'src-tauri/**', 'design/**'],
   },
   experimental: {
     optimizePackageImports: ['lucide-react', 'recharts'],
@@ -34,6 +38,11 @@ const nextConfig: NextConfig = {
     browserToTerminal: 'warn',
   },
   devIndicators: false,
+  turbopack: {
+    rules: {
+      '**/plugins/themes-*/manifest.ts': { condition: 'browser', loaders: ['./lib/build/strip-theme-payload-loader.cjs'], as: '*.ts' },
+    },
+  },
   // Keep agent SDKs as server-side externals — they use Node.js APIs and native
   // modules (filesystem, process spawning, Koffi) that Turbopack cannot bundle.
   serverExternalPackages: [

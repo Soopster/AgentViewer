@@ -10,7 +10,7 @@ import path from 'node:path'
  * prompts. A scratch chat is real conversation and must stay visible.
  */
 function scratchRoot(): string {
-  return path.join(process.cwd(), '.agent-viewer-data', 'scratch')
+  return path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'scratch')
 }
 
 /** Make a fresh directory for one scratch chat. */

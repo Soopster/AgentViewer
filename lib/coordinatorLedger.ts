@@ -38,7 +38,7 @@ import type { AgentProvider } from './types'
 export type LedgerDatabase = any
 type Row = Record<string, unknown>
 
-export const COORDINATION_DATA_DIR = path.join(process.cwd(), '.agent-viewer-data', 'agent-coordination')
+export const COORDINATION_DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'agent-coordination')
 export const COORDINATION_DB_FILE = path.join(COORDINATION_DATA_DIR, 'coordination.sqlite')
 /** A snapshot carries the newest terminal tasks only; attention ids must come from the same window. */
 export const TERMINAL_TASK_HISTORY_WINDOW = 300

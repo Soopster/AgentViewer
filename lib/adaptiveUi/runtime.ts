@@ -26,7 +26,7 @@ declare global {
   // eslint-disable-next-line no-var
   var __agentViewerAdaptiveUi: State | undefined
 }
-const stateFile = () => join(process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR || join(process.cwd(), '.agent-viewer-data', 'adaptive-ui'), 'state.json')
+const stateFile = () => join(process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR || join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'adaptive-ui'), 'state.json')
 const USAGE_TOOLS_MAX = 300
 export const AUTO_DRAFT_AFTER = 5
 /** Automatic drafts per day, however many tools qualify: a model call each, so a ceiling the person can read. */
@@ -74,7 +74,7 @@ function schedulePersist(s: State): void {
     s.dirty = false
     try {
       const file = stateFile()
-      mkdirSync(join(file, '..'), { recursive: true, mode: 0o700 })
+      mkdirSync(join(/* turbopackIgnore: true */ file, '..'), { recursive: true, mode: 0o700 })
       const temp = `${file}.${process.pid}.tmp`
       writeFileSync(temp, JSON.stringify({ shapes: s.book.list(), model: s.model, interactions: Object.fromEntries(s.interactions), dismissed: [...s.dismissed].slice(-200), autoDraft: s.autoDraft, auto: s.auto }), { mode: 0o600 })
       renameSync(temp, file)

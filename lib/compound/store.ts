@@ -6,7 +6,7 @@ import type { CePipeline } from './types'
 
 interface Store { pipelines: CePipeline[] }
 
-export const dataDir = () => path.join(process.cwd(), '.agent-viewer-data', 'compound')
+export const dataDir = () => path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'compound')
 const storeFile = () => path.join(dataDir(), 'pipelines.json')
 const MAX_PIPELINES = 100
 

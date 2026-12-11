@@ -16,7 +16,7 @@ import path from 'node:path'
 import { currentProviderInstance, withProviderInstance } from './providerInstances'
 import type { AgentProvider } from './types'
 
-const INDEX_FILE = path.join(process.cwd(), '.agent-viewer-data', 'session-instances.json')
+const INDEX_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'session-instances.json')
 const MAX_ENTRIES = 2000
 
 let cache: { mtimeMs: number; entries: Map<string, string> } | null = null

@@ -194,7 +194,7 @@ const stores = new Map<string, ClaudeSqliteSessionStore>()
 export function configuredClaudeSessionStore(): SessionStore | undefined {
   if (process.env[STORE_MODE_ENV]?.trim().toLowerCase() !== 'sqlite') return undefined
   const configuredPath = process.env[STORE_PATH_ENV]?.trim() || DEFAULT_STORE_PATH
-  const path = isAbsolute(configuredPath) ? configuredPath : resolve(process.cwd(), configuredPath)
+  const path = isAbsolute(configuredPath) ? configuredPath : resolve(/* turbopackIgnore: true */ process.cwd(), configuredPath)
   let store = stores.get(path)
   if (!store) {
     store = new ClaudeSqliteSessionStore(path)

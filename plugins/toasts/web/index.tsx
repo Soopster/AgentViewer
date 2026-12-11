@@ -14,7 +14,8 @@ function Toasts() {
   const items = useSyncExternalStore(webNotifications.subscribe, webNotifications.getSnapshot, webNotifications.getServerSnapshot)
   const [now, setNow] = useState(() => Date.now())
   // Expired toasts leave on their own; the feed drops them, this just repaints.
-  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
+  const expiring = items.some(item => item.expiresAt && item.expiresAt > now)
+  useEffect(() => { if (!expiring) return undefined; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [expiring])
   const visible = items.filter(item => !item.expiresAt || item.expiresAt > now).slice(0, 5)
   if (visible.length === 0) return null
   return (

@@ -10,7 +10,7 @@ import type { AgentProvider } from './types'
 
 // Bridge messages are local-only, read-only history of sent/reply messages.
 // Stored one flat JSON file under .agent-viewer-data/, keyed by `${provider}::${sessionId}`.
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 const BRIDGE_MESSAGES_FILE = path.join(DATA_DIR, 'bridge-messages.json')
 const CHANNEL_OUTBOX_FILE = path.join(DATA_DIR, 'channel-bridge-outbox.json')
 

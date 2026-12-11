@@ -6,7 +6,7 @@ import path from 'node:path'
 // message history. Agent Viewer supplies the missing session layer itself:
 // each session is one JSON file under .agent-viewer-data/lmstudio-sessions/,
 // holding the full chat history plus local-only title/tag/model metadata.
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data', 'lmstudio-sessions')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'lmstudio-sessions')
 
 export function lmstudioBaseUrl(): string {
   return (process.env.LMSTUDIO_BASE_URL ?? 'http://localhost:1234/v1').replace(/\/+$/, '')

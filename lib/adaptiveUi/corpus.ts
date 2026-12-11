@@ -34,7 +34,7 @@ export const emptyCorpus = (): Corpus => ({ version: 1, tools: {}, scanned: {}, 
 
 // ── persistence ────────────────────────────────────────────────────────────────────────────────────
 
-export function adaptiveUiStateDir(): string { return process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR || join(process.cwd(), '.agent-viewer-data', 'adaptive-ui') }
+export function adaptiveUiStateDir(): string { return process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR || join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'adaptive-ui') }
 const corpusFile = () => join(adaptiveUiStateDir(), 'corpus.json')
 
 export function loadCorpus(): Corpus {

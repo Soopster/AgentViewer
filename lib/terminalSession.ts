@@ -54,7 +54,7 @@ function resolvePayload(): { exec: string; args: string[] } {
   }
   return {
     exec: 'bun',
-    args: ['run', path.join(process.cwd(), 'tui', 'opentui', 'main.tsx')],
+    args: ['run', path.join(/* turbopackIgnore: true */ process.cwd(), 'tui', 'opentui', 'main.tsx')],
   }
 }
 
