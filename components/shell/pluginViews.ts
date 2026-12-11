@@ -34,6 +34,7 @@ export const webPluginViews = createPluginViewRegistry<WebPluginView>('web', {
   'archive-sync': async () => (await import('@/plugins/archive-sync/web')).module,
   'friction-issues': async () => (await import('@/plugins/friction-issues/web')).module,
   'semantic-search': async () => (await import('@/plugins/semantic-search/web')).module,
+  'project-map': async () => (await import('@/plugins/project-map/web')).module,
   'session-trash': async () => (await import('@/plugins/session-trash/web')).module,
   'line-cost': async () => (await import('@/plugins/line-cost/web')).module,
   comprehension: async () => (await import('@/plugins/comprehension/web')).module,

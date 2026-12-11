@@ -13,6 +13,7 @@ import { importChats } from '../lib/panels/chatImport'
 import { frictionIssues, frictionPatterns } from '../lib/panels/frictionIssues'
 import { buildIndex, configureEmbeddings, semanticSearch } from '../lib/panels/semanticSearch'
 import { deleteTrashed, pruneMatches, trashedFrom, type PruneFilter } from '../lib/panels/sessionTrash'
+import { mapProject, projectInventory, readProjectRules, unmapProject } from '../lib/panels/projectMap'
 import { addToTrash, readTrash, removeFromTrash } from '../lib/panels/trashStore'
 
 const HELP = `Usage:
@@ -25,6 +26,7 @@ const HELP = `Usage:
   agent-viewer trash [list] | restore <id> | empty --yes
   agent-viewer prune [--agent <p>] [--project <s>] [--before YYYY-MM-DD] [--max-messages <n>] [--first-message <s>] [--yes]
                      Moves matching sessions to the trash; without --yes only lists them.
+  agent-viewer projects [list] [--json] | map <folder> <name> | unmap <folder>
   agent-viewer recall list|brief [<words>] [--project <path>] | extract <session-id> --provider <p> | accept <id> | delete <id>
   agent-viewer images scan | search <text>                  Text inside session images (needs tesseract)
   agent-viewer sync configure <folder> | publish | status   One archive across machines
@@ -98,6 +100,18 @@ async function main() {
     for (const record of matches) console.log(`${record.provider}  ${record.sessionId}  ${record.title.slice(0, 70)}`)
     if (!has('yes')) console.log(`${matches.length} sessions match. Add --yes to move them to the trash.`)
     else { await addToTrash(matches.map(trashedFrom)); console.log(`Moved ${matches.length} sessions to the trash.`) }
+  } else if (command === 'projects') {
+    if (verb === 'map' && rest.length > 1) { await mapProject(rest[0], rest.slice(1).join(' ')); console.log('Rule added') }
+    else if (verb === 'unmap' && rest[0]) console.log(await unmapProject(rest[0]) ? 'Rule removed' : 'No rule for that folder')
+    else if (!verb || verb === 'list') {
+      await scanArchive()
+      const projects = await projectInventory()
+      if (has('json')) print({ projects, rules: await readProjectRules() })
+      else {
+        for (const entry of projects) console.log(`${String(entry.sessions).padStart(5)}  ${entry.name}  ${entry.folders.join(', ')}`)
+        for (const rule of await readProjectRules()) console.log(`rule   ${rule.prefix} -> ${rule.project}`)
+      }
+    } else throw new Error(HELP)
   } else if (command === 'recall') {
     const project = flag('project')
     if (verb === 'extract' && rest[0]) {

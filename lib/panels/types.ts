@@ -2,7 +2,7 @@
 // semantic search and the session trash are all drawn this way. Browser-safe.
 import type { AgentProvider } from '../types'
 
-export const PANEL_IDS = ['chat-import', 'friction-issues', 'semantic-search', 'session-trash', 'session-recall', 'image-search', 'archive-sync'] as const
+export const PANEL_IDS = ['chat-import', 'friction-issues', 'semantic-search', 'session-trash', 'session-recall', 'image-search', 'archive-sync', 'project-map'] as const
 export type PanelId = (typeof PANEL_IDS)[number]
 
 export type PanelRow = {

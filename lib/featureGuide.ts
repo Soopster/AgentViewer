@@ -47,6 +47,14 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     notes: ['Queries and redacted conversation text are sent to the configured endpoint. A local embeddings server keeps that traffic on your machine.'],
   },
   {
+    id: 'project-map', added: '2026-12-11', title: 'Merge and rename projects in reports',
+    area: 'Review', plugin: 'project-map', command: 'project-map',
+    summary: 'Report the sessions under several folders as one named project. Rules change grouping only; nothing is moved.',
+    tui: ['Open “Project mapping” from the command palette. Select a project and press r to rename or merge it, a to add a “folder = name” rule, x twice on a rule to remove it.'],
+    web: ['Open “Project mapping” from the command palette, then rename a project or add a rule.'],
+    notes: ['From a shell: `agent-viewer projects map ~/work/api backend`.'],
+  },
+  {
     id: 'session-trash', added: '2026-12-11', title: 'Trash and restore sessions',
     area: 'Review', plugin: 'session-trash', command: 'session-trash',
     summary: 'Move sessions out of lists and reports while keeping them available to restore from Session trash.',

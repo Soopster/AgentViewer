@@ -58,6 +58,7 @@ export const tuiPluginViews = createPluginViewRegistry<TuiPluginView>('tui', {
   'archive-sync': async () => (await import('../../../plugins/archive-sync/tui')).module,
   'friction-issues': async () => (await import('../../../plugins/friction-issues/tui')).module,
   'semantic-search': async () => (await import('../../../plugins/semantic-search/tui')).module,
+  'project-map': async () => (await import('../../../plugins/project-map/tui')).module,
   'session-trash': async () => (await import('../../../plugins/session-trash/tui')).module,
   'line-cost': async () => (await import('../../../plugins/line-cost/tui')).module,
   comprehension: async () => (await import('../../../plugins/comprehension/tui')).module,

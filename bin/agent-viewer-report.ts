@@ -6,6 +6,7 @@ import { buildReport, rangeStart, REPORT_VIEWS } from '../lib/archive/reports'
 import { generateArchiveInsight, reportExtras } from '../lib/archive/service'
 import { scanArchive, scanStatus } from '../lib/archive/scanner'
 import { readArchive } from '../lib/archive/store'
+import { applyProjectRules, mappedFolder, readProjectRules } from '../lib/panels/projectMap'
 import { ARCHIVE_RANGES, type ArchiveRange, type ArchiveReportId, type ArchiveRequest } from '../lib/archive/types'
 import { INDEXABLE_PROVIDER_IDS } from '../lib/extensions/providers/catalog'
 
@@ -29,6 +30,8 @@ Other:
   export-sessions    One row per session as JSON (--format ndjson), content-free;
              filters: --range --project --provider --outcome <o> --grade <g> --has-secret --min-messages <n>
   statusline One line: today's cost and tokens, for a shell prompt or status bar
+  conversations [<session-id>]   Visible user and assistant text as JSON lines, secrets redacted;
+             filters: --range --project --provider
   export <session-id> --provider <id> [--format markdown|html] [--file|--gist] [--no-tools]
 
 Options:
@@ -136,6 +139,32 @@ async function main() {
     return
   }
 
+  if (command === 'conversations') {
+    await refresh(false, true)
+    const range = (option('range') || 'all') as ArchiveRange
+    if (!(ARCHIVE_RANGES as readonly string[]).includes(range)) fail(`--range takes: ${ARCHIVE_RANGES.join(', ')}`)
+    const since = rangeStart(range, Date.now())
+    const project = option('project')
+    const root = project === undefined ? null : project || process.env.AGENT_VIEWER_CALLER_CWD || process.cwd()
+    const only = args[1]?.startsWith('--') ? undefined : args[1]
+    const { listViewSessionMessages } = await import('../lib/sessionReads')
+    const { sharedChat } = await import('../lib/archive/replica')
+    const { readTrash } = await import('../lib/panels/trashStore')
+    const trash = await readTrash()
+    const records = Object.values((await readArchive()).records).filter((record) => !trash[record.key] && (only ? record.sessionId === only
+      : (record.endedAt ?? record.modified) >= since && (!root || record.cwd?.startsWith(root))) && (!provider || record.provider === provider))
+    if (only && !records.length) fail(`No session ${only} on record.`, 1)
+    let unread = 0
+    for (const record of records) {
+      const messages = await listViewSessionMessages(record.sessionId, { offset: 0, limit: 100_000 }, record.provider, record.providerInstanceId).catch(() => null)
+      if (!messages) { unread += 1; continue }
+      const { id: _id, source, ...chat } = sharedChat(record, messages)
+      process.stdout.write(`${JSON.stringify({ provider: source, sessionId: record.sessionId, project: record.cwd, ...chat })}\n`)
+    }
+    if (unread) console.error(`${unread} sessions could not be read`)
+    return
+  }
+
   const statusline = command === 'statusline'
   const report = (statusline ? 'usage' : command) as ArchiveReportId
   if (!Object.hasOwn(REPORT_VIEWS, report)) fail(`Unknown command "${command}".\n\n${HELP}`)
@@ -171,8 +200,12 @@ async function main() {
     session: sessionId ? { provider: provider as ArchiveRequest['provider'] & string, sessionId } : null,
     options,
   }
-  const records = Object.values(state.records)
-  const document = buildReport(records, request, { ...scanStatus(), finishedAt: state.finishedAt }, Date.now(), await reportExtras(records, request))
+  const stored = Object.values(state.records)
+  const extras = await reportExtras(stored, request)
+  const rules = await readProjectRules()
+  const records = applyProjectRules(stored, rules)
+  if (request.cwd) request.cwd = mappedFolder(request.cwd, rules)
+  const document = buildReport(records, request, { ...scanStatus(), finishedAt: state.finishedAt }, Date.now(), extras)
 
   if (statusline) {
     const since = rangeStart(range as ArchiveRange, Date.now())

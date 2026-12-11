@@ -9,6 +9,7 @@ const LOADERS: Record<PanelId, () => Promise<PanelModule>> = {
   'session-recall': async () => (await import('./recall')).recall,
   'image-search': async () => (await import('./imageSearch')).imageSearch,
   'archive-sync': async () => (await import('./archiveSync')).archiveSync,
+  'project-map': async () => (await import('./projectMap')).projectMap,
 }
 
 export const isPanelId = (value: unknown): value is PanelId => PANEL_IDS.includes(value as PanelId)

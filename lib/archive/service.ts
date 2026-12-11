@@ -1,6 +1,7 @@
 // The archive's entry point for hosts, the CLI and agent tools.
 import { withOtherMachines } from '../panels/archiveSync'
 import { importedRecords } from '../panels/chatImport'
+import { applyProjectRules, mappedFolder, readProjectRules } from '../panels/projectMap'
 import { readTrash } from '../panels/trashStore'
 import { reportMarkdown } from './format'
 import { generateInsight, readInsights } from './insights'
@@ -37,7 +38,11 @@ export async function readArchiveReport(request: ArchiveRequest, options: { refr
   }
   const trash = await readTrash()
   const records = (await withOtherMachines([...Object.values(state.records), ...await importedRecords()])).filter((record) => !trash[record.key])
-  return buildReport(records, request, { ...scanStatus(), running, finishedAt }, Date.now(), await reportExtras(records, request))
+  // Git outcomes read the real folders; the report groups by the mapped ones.
+  const extras = await reportExtras(records, request)
+  const rules = await readProjectRules()
+  const asked = rules.length && request.cwd ? { ...request, cwd: mappedFolder(request.cwd, rules) } : request
+  return buildReport(applyProjectRules(records, rules), asked, { ...scanStatus(), running, finishedAt }, Date.now(), extras)
 }
 
 /** Asks a model about the quality report of this scope and keeps the answer. Spends usage. */

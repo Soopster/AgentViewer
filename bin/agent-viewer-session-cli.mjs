@@ -7,12 +7,13 @@
 // JSON on stdout; a failure is JSON on stderr with exit 1, a usage error exits 2,
 // and a `wait` that timed out exits 3 (the same codes as `coord`).
 
-export const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain', 'search', 'tool-calls', 'usage']
+export const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain', 'search', 'tool-calls', 'usage', 'compactions', 'commits', 'watch']
 
 const WAIT_STATES = ['working', 'blocked', 'idle']
 const POLL_MS = 1000
 const EXIT_TIMEOUT = 3
 
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { classifyAnyAgent, explainScreen, findAgentManifest } from '../lib/terminalAgentDetect.mjs'
 
@@ -32,6 +33,10 @@ const USAGE = `Usage: agent-viewer session <verb> [options]
                                           Full-text search over indexed messages
   tool-calls <id> [--provider <p>]        Every tool call with its input and outcome
   usage <id> [--provider <p>]             Token counts by model
+  compactions <id> [--provider <p>]       Where the context was compacted, with the summary
+  commits <id> [--provider <p>]           Commits made while the session ran, or stamped with it
+  watch <id> [--provider <p>] [--timeout <ms>]
+                                          New messages as JSON lines until interrupted
   report --state working|blocked|idle --source <name> [--session <id>] [--seq <n>] [--ttl <ms>]
                                           An agent that is not an SDK provider says what it is
                                           doing (from a hook); a report lapses after --ttl
@@ -188,6 +193,36 @@ export function usageOf(messages) {
   return models
 }
 
+/** Each provider records a compaction differently. */
+export function compactionsOf(messages) {
+  return messages.flatMap((message) => {
+    const content = message.message?.content
+    const text = typeof content === 'string' ? content : Array.isArray(content) ? content.map((block) => block?.text ?? '').join('') : message.message?.text ?? ''
+    const found = message.message?.subtype === 'compact_boundary' || message.uuid?.endsWith('-compaction')
+      || (message.type === 'user' && text.startsWith('This session is being continued from a previous conversation'))
+      || /^Context compaction( completed\.)?$/.test(text.trim())
+    return found ? [{ messageUuid: message.uuid, timestamp: message.timestamp ?? null, summary: text }] : []
+  })
+}
+
+/** Commits stamped with the session, and others made between its first and last message. */
+export function commitsOf(cwd, id, messages) {
+  const times = messages.map((message) => Date.parse(message.timestamp ?? '')).filter(Number.isFinite)
+  const log = (...filters) => {
+    const out = execFileSync('git', ['-C', cwd, 'log', '--all', '--format=%H%x00%cI%x00%an%x00%s', ...filters], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    return out.split('\n').filter(Boolean).map((line) => { const [hash, date, author, subject] = line.split('\0'); return { hash, date, author, subject } })
+  }
+  const stamped = log('--fixed-strings', `--grep=:${id}`, '--grep=Agent-Session:', '--all-match').map((commit) => ({ ...commit, evidence: 'trailer' }))
+  const during = times.length ? log(`--since=${new Date(Math.min(...times)).toISOString()}`, `--until=${new Date(Math.max(...times)).toISOString()}`) : []
+  const seen = new Set(stamped.map((commit) => commit.hash))
+  return [...stamped, ...during.filter((commit) => !seen.has(commit.hash)).map((commit) => ({ ...commit, evidence: 'time' }))]
+}
+
+async function allMessages(base, id, query) {
+  const body = await json(base, `/api/sessions/${encodeURIComponent(id)}/messages?all=1${query ? `&${query}` : ''}`)
+  return body.messages ?? body
+}
+
 export async function runSessionCli(argv) {
   const { positionals, flags } = parseSessionCliArgs(argv)
   const [verb, ...rest] = positionals
@@ -209,10 +244,32 @@ export async function runSessionCli(argv) {
     const params = new URLSearchParams({ q: text, limit: String(numberFlag(flags, 'limit', 25)) })
     for (const [flag, name] of [['provider', 'provider'], ['tool', 'toolName'], ['role', 'role']]) if (typeof flags[flag] === 'string') params.set(name, flags[flag])
     result = await json(base, `/api/session-index/search?${params}`)
+  } else if (verb === 'compactions') {
+    const id = sessionId(rest[0])
+    result = { sessionId: id, compactions: compactionsOf(await allMessages(base, id, query)) }
+  } else if (verb === 'commits') {
+    const id = sessionId(rest[0])
+    const info = await json(base, `/api/sessions/${encodeURIComponent(id)}${query ? `?${query}` : ''}`)
+    const cwd = info.info?.cwd ?? info.cwd
+    if (!cwd) throw new Error('This session records no folder.')
+    result = { sessionId: id, cwd, commits: commitsOf(cwd, id, await allMessages(base, id, query)) }
+  } else if (verb === 'watch') {
+    const id = sessionId(rest[0])
+    const timeoutMs = numberFlag(flags, 'timeout', 0)
+    const deadline = timeoutMs > 0 ? Date.now() + timeoutMs : Infinity
+    const seen = new Set((await allMessages(base, id, query)).map((message) => message.uuid))
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+      for (const message of await allMessages(base, id, query)) {
+        if (seen.has(message.uuid)) continue
+        seen.add(message.uuid)
+        console.log(JSON.stringify(message))
+      }
+    }
+    return 0
   } else if (verb === 'tool-calls' || verb === 'usage') {
     const id = sessionId(rest[0])
-    const body = await json(base, `/api/sessions/${encodeURIComponent(id)}/messages?all=1${query ? `&${query}` : ''}`)
-    const messages = body.messages ?? body
+    const messages = await allMessages(base, id, query)
     result = verb === 'usage' ? { sessionId: id, models: usageOf(messages) } : { sessionId: id, toolCalls: toolCallsOf(messages) }
   } else if (verb === 'get') {
     result = await readState(base, sessionId(rest[0]), flags)

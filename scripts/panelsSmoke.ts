@@ -1,7 +1,9 @@
 // Chat import, the session trash, friction issues and semantic search against
 // real files and a local stand-in embeddings endpoint.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtemp } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -12,6 +14,8 @@ process.env.AGENT_VIEWER_ARCHIVE_DIR = path.join(root, 'archive')
 const { chatImport, importChats, parseExport, readImports } = await import('../lib/panels/chatImport')
 const { frictionIssues, frictionPatterns, issueFor } = await import('../lib/panels/frictionIssues')
 const { addToTrash, withoutTrashed, readTrash } = await import('../lib/panels/trashStore')
+const { applyProjectRules, mappedFolder, projectMap, readProjectRules } = await import('../lib/panels/projectMap')
+const { compactionsOf, commitsOf } = await import('../bin/agent-viewer-session-cli.mjs')
 const { pruneMatches, sessionTrash } = await import('../lib/panels/sessionTrash')
 const search = await import('../lib/panels/semanticSearch')
 
@@ -66,4 +70,26 @@ const hits = await search.semanticSearchPanel.read({ panel: 'semantic-search', q
 assert.equal(hits.rows[0].label, 'Tyres')
 server.close()
 console.log('Panels smoke: PASS')
+// Project rules: the longest folder wins, a sibling with the same start does not match.
+await projectMap.act({ panel: 'project-map', action: 'map', value: '/w/api/ = backend' })
+await projectMap.act({ panel: 'project-map', action: 'map', value: '/w/api/docs=handbook' })
+const rules = await readProjectRules()
+assert.equal(mappedFolder('/w/api/src', rules), 'backend')
+assert.equal(mappedFolder('/w/api/docs/a', rules), 'handbook')
+assert.equal(mappedFolder('/w/api-old', rules), '/w/api-old')
+assert.equal(applyProjectRules([{ cwd: '/w/api' } as never], rules)[0].cwd, 'backend')
+await assert.rejects(projectMap.act({ panel: 'project-map', action: 'map', value: 'relative=x' }))
+await projectMap.act({ panel: 'project-map', action: 'unmap', id: 'rule:/w/api' })
+assert.deepEqual((await readProjectRules()).map((rule) => rule.project), ['handbook'])
+
+// Session commands: compactions by each provider's shape, commits by trailer or time.
+const row = (type: string, text: string, at = '2026-01-01T00:00:00Z') => ({ type, uuid: text.slice(0, 4), timestamp: at, message: { content: text } })
+assert.equal(compactionsOf([row('user', 'This session is being continued from a previous conversation.'), row('assistant', 'Context compaction completed.'), row('user', 'hello')]).length, 2)
+const repo = await mkdtemp(path.join(tmpdir(), 'av-commits-'))
+const git = (...args: string[]) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { stdio: 'pipe', env: { ...process.env, GIT_COMMITTER_DATE: args.includes('old') ? '2020-01-01T00:00:00Z' : '2026-01-01T00:30:00Z' } })
+git('init', '-q')
+git('commit', '-q', '--allow-empty', '-m', 'old\n\nAgent-Session: claude:abc')
+git('commit', '-q', '--allow-empty', '-m', 'inside')
+const commits = commitsOf(repo, 'abc', [row('user', 'a'), row('assistant', 'b', '2026-01-01T01:00:00Z')])
+assert.deepEqual(commits.map((commit) => `${commit.subject}:${commit.evidence}`), ['old:trailer', 'inside:time'])
 process.exit(0)
