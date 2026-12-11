@@ -3551,13 +3551,16 @@ Each panel is a module in `lib/panels/` and a CLI verb in `bin/agent-viewer-tool
   only delete/empty touches a provider's store. `prune` moves matches to the trash.
 - **Semantic search sends nothing until an endpoint is configured**; text is secret-redacted first. The TUI builds
   the index in a child process.
-- Imported chats are searched in their panel and in semantic search; they are not in the Analytics reports.
+- Imported chats are searched in their panel and in semantic search, and counted in the Analytics reports.
 - `session-recall`, `image-search` and `archive-sync` are panels too. Recall entries need a cited message and are
   briefed only once accepted; image text is read by a local `tesseract`; sync writes each machine's records into a
   shared folder, and this machine's record wins a clash.
 - Chat import also takes other agents' history folders (`historyImport.ts`): messages are recognised by shape, into
-  the import store, never as a provider. The five providers are still read only through their SDKs. Of AgentsView's
-  parser fixtures it reads 54; SQLite and protobuf stores are not read.
+  the import store, never as a provider. The five providers are still read only through their SDKs. Agent SQLite
+  databases are read the same way (zstd blobs included); protobuf stores are not read. Imports are report records
+  too (`imported: true`, so no row links to a live session).
+- `replica postgres <url> --records` pushes whole records; `AGENT_VIEWER_ARCHIVE_DATABASE=<url>` makes any host's
+  reports include them (a shared web view). Records hold titles, paths and friction excerpts, no transcripts.
 - `replica postgres|clickhouse` pushes content-free rows, `db` compacts the app's SQLite files, `capture` reports one
   fresh `claude -p` / `codex exec --json` run's usage. `scripts/archiveToolsSmoke.ts` covers these.
 

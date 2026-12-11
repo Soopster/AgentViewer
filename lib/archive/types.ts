@@ -157,6 +157,8 @@ export type ArchiveDay = {
 }
 
 export type ArchiveRecord = {
+  /** From an imported history: there is no live session to open. */
+  imported?: boolean
   key: string
   provider: AgentProvider
   providerInstanceId?: string

@@ -5,6 +5,9 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
+import { deriveRecord } from '../archive/derive'
+import type { ArchiveRecord } from '../archive/types'
+import type { AgentProvider, SessionMessage } from '../types'
 import { readHistory } from './historyImport'
 import { panelPath, readJson, writeJson } from './jsonFile'
 import type { PanelModule, PanelRow } from './types'
@@ -81,6 +84,25 @@ export async function readImports(): Promise<ImportedChat[]> {
 }
 
 const transcript = (chat: ImportedChat) => chat.messages.map((message) => `## ${message.role === 'user' ? 'You' : 'Assistant'}\n${message.text}`).join('\n\n')
+
+/** Imported conversations as report records, so Analytics counts them. */
+export async function importedRecords(): Promise<ArchiveRecord[]> {
+  const chats = await readImports()
+  return chats.map((chat) => {
+    const known = cache.get(chat.id)
+    if (known && known.modified === chat.updatedAt) return known
+    const provider = chat.source as AgentProvider
+    const messages = chat.messages.map((message, at): SessionMessage => ({
+      type: message.role, uuid: `${chat.id}:${at}`, session_id: chat.id, parent_tool_use_id: null,
+      timestamp: message.at ? new Date(message.at).toISOString() : undefined,
+      message: { role: message.role, content: [{ type: 'text', text: message.text }] },
+    } as SessionMessage))
+    const record = { ...deriveRecord({ key: `import:${chat.id}`, provider, sessionId: chat.id, title: chat.title, cwd: null, modified: chat.updatedAt }, messages), imported: true }
+    cache.set(chat.id, record)
+    return record
+  })
+}
+const cache = new Map<string, ArchiveRecord>()
 
 export const chatImport: PanelModule = {
   async read({ query }) {

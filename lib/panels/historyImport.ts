@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { zstdDecompressSync } from 'node:zlib'
 import type { ImportedChat, ImportedMessage } from './chatImport'
 
 type Json = Record<string, any>
@@ -19,7 +20,7 @@ function textOf(value: unknown, depth = 0): string {
   if (Array.isArray(value)) return value.map((part) => textOf(part, depth + 1)).filter(Boolean).join('\n')
   const part = value as Json
   if (part.type && /tool|thinking|reasoning|image/i.test(String(part.type))) return ''
-  for (const key of ['text', 'content', 'parts', 'message', 'data', 'value']) {
+  for (const key of ['text', 'Text', 'content', 'Content', 'parts', 'message', 'data', 'value', 'prompt', 'query', 'Prompt', 'Response']) {
     const found = textOf(part[key], depth + 1)
     if (found) return found
   }
@@ -27,7 +28,7 @@ function textOf(value: unknown, depth = 0): string {
 }
 
 function speaker(node: Json): 'user' | 'assistant' | null {
-  const names = [node.variant, node.role, node.sender, node.author?.role ?? node.author, node.message?.role, node.payload?.role, node.data?.role, node.type, node.kind, node.source]
+  const names = [node.User ? 'user' : node.Agent ? 'agent' : null, node.variant, node.role, node.sender, node.author?.role ?? node.author, node.message?.role, node.payload?.role, node.data?.role, node.type, node.kind, node.source]
   for (const name of names) {
     if (typeof name !== 'string') continue
     const key = name.toLowerCase().replace(/[.:-]/g, '_')
@@ -56,6 +57,12 @@ function special(node: Json): Omit<Found, 'session' | 'at'>[] | null {
   if (node.type === 'ContentPart') return node.payload?.type === 'text' ? said('assistant', node.payload.text) : []
   if (node.type === 'session.input') return said('user', node.session_input?.prompt)
   if (node.type === 'assistant_message.end') return said('assistant', node.assistant_message_end?.assistant_message)
+  // Warp: what was asked; its replies are not stored locally.
+  if (typeof node.Query?.text === 'string') return said('user', node.Query.text)
+  // Kiro's database: one history entry holds both sides.
+  if (node.user?.content?.Prompt || node.assistant?.Response || node.assistant?.ToolUse) return [...said('user', node.user?.content?.Prompt?.prompt), ...said('assistant', node.assistant?.Response?.content ?? node.assistant?.ToolUse?.content)]
+  // Cursor's database: a bubble's type is 1 for the person, 2 for the agent.
+  if ((node.type === 1 || node.type === 2) && typeof node.text === 'string' && ('bubbleId' in node || '_v' in node)) return said(node.type === 1 ? 'user' : 'assistant', node.text)
   // VS Code and Positron chat: one request holds the prompt and the reply.
   if (typeof node.message?.text === 'string' && Array.isArray(node.response)) {
     const reply = node.response.map((part: Json) => typeof part?.value === 'string' ? part.value : '').join('')
@@ -63,6 +70,8 @@ function special(node: Json): Omit<Found, 'session' | 'at'>[] | null {
   }
   return null
 }
+
+const parsed = (value: string): unknown => { try { return JSON.parse(value) } catch { return null } }
 
 function walk(value: unknown, session: string, found: Found[], depth: number) {
   if (!value || typeof value !== 'object' || depth > 8) return
@@ -72,9 +81,13 @@ function walk(value: unknown, session: string, found: Found[], depth: number) {
   const events = special(node)
   if (events) { for (const event of events) found.push({ ...event, at: time(node), session: own }); return }
   const role = speaker(node)
-  const text = role ? textOf(node.content || node.blocks || (node.parts ?? node.text ?? node.message ?? node.payload ?? node.data)).trim() : ''
+  const text = role ? textOf(node.User?.content || node.Agent?.content || node.content || node.Content || node.blocks || (node.parts ?? node.text ?? node.message ?? node.payload ?? node.data)).trim() : ''
   if (role && text) { found.push({ role, text, at: time(node), session: own }); return }
-  for (const child of Object.values(node)) walk(child, own, found, depth + 1)
+  for (const [key, child] of Object.entries(node)) {
+    // Some stores keep a record as a JSON string inside another record.
+    if (typeof child === 'string' && key.endsWith('_json') && child.startsWith('{')) walk(parsed(child), own, found, depth + 1)
+    else walk(child, own, found, depth + 1)
+  }
 }
 
 function aider(markdown: string): Found[] {
@@ -108,7 +121,70 @@ export function parseHistoryFile(name: string, content: string): Found[] {
   return found
 }
 
-const WANTED = /\.(json|jsonl|ndjson|chat|md)$/i
+const DATABASE = /\.(sqlite3?|db|vscdb)$/i
+const WANTED = /\.(json|jsonl|ndjson|chat|md|sqlite3?|db|vscdb)$/i
+const MAX_ROWS = 100_000
+const SESSION_COLUMNS = ['session_id', 'conversation_id', 'thread_id', 'chat_id']
+const BODY_COLUMNS = ['content', 'parts', 'content_json', 'llm_data', 'user_data', 'text', 'message', 'data', 'value', 'input', 'conversation_data']
+
+type Database = { all: (sql: string) => Json[]; close: () => void }
+
+async function openReadOnly(file: string): Promise<Database> {
+  if (process.versions.bun) {
+    const { Database } = await (0, eval)('import("bun:sqlite")')
+    const db = new Database(file, { readonly: true })
+    return { all: (sql) => db.query(sql).all(), close: () => db.close() }
+  }
+  const { DatabaseSync } = await (0, eval)('import("node:sqlite")')
+  const db = new DatabaseSync(file, { readOnly: true })
+  return { all: (sql) => db.prepare(sql).all(), close: () => db.close() }
+}
+
+/** A column's value as text: Zed and others store their JSON compressed. */
+function columnText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (!(value instanceof Uint8Array)) return ''
+  const bytes = Buffer.from(value)
+  const zstd = bytes.length > 4 && bytes.readUInt32LE(0) === 0xfd2fb528
+  try {
+    return (zstd ? zstdDecompressSync(bytes, { maxOutputLength: MAX_FILE }) : bytes).toString('utf8')
+  } catch {
+    return ''
+  }
+}
+
+/** Agent databases (Crush, Goose, Zed, Cursor, Shelley, Warp, Kiro): any table
+ * whose rows name a speaker, or hold JSON that does. */
+export async function parseDatabase(file: string): Promise<Found[]> {
+  const db = await openReadOnly(file)
+  const found: Found[] = []
+  try {
+    for (const { name } of db.all("SELECT name FROM sqlite_master WHERE type = 'table'")) {
+      const table = `"${String(name).replaceAll('"', '""')}"`
+      const columns = db.all(`PRAGMA table_info(${table})`).map((column) => String(column.name))
+      const bodies = BODY_COLUMNS.filter((column) => columns.includes(column))
+      if (!bodies.length) continue
+      const session = SESSION_COLUMNS.find((column) => columns.includes(column))
+      for (const row of db.all(`SELECT * FROM ${table} LIMIT ${MAX_ROWS}`)) {
+        const own = String(row[session ?? 'id'] ?? row.key ?? name)
+        const values = bodies.map((column) => { const text = columnText(row[column]); return /^\s*[[{]/.test(text) ? parsed(text) : text }).filter(Boolean)
+        const role = speaker({ role: row.role, type: row.type, sender: row.sender })
+        const at = time({ timestamp: row.created_at ?? row.timestamp ?? row.start_ts ?? row.updated_at })
+        const before = found.length
+        if (role) {
+          const text = values.map((value) => textOf(value)).find((value) => value.trim())?.trim()
+          if (text) found.push({ role, text, at, session: own })
+        } else for (const value of values) if (typeof value === 'object') walk(value, own, found, 0)
+        for (let index = before; index < found.length; index += 1) found[index].at ||= at
+      }
+    }
+  } catch {
+    // Not a database we can read.
+  } finally {
+    db.close()
+  }
+  return found
+}
 
 async function filesUnder(target: string): Promise<string[]> {
   if ((await stat(target)).isFile()) return [target]
@@ -131,8 +207,8 @@ export async function readHistory(target: string): Promise<ImportedChat[]> {
   const source = target.split(path.sep).reverse().find((part) => /^\.[a-z]/i.test(part))?.slice(1) ?? path.basename(target)
   for (const file of await filesUnder(target)) {
     const info = await stat(file).catch(() => null)
-    if (!info || info.size > MAX_FILE) continue
-    const messages = parseHistoryFile(file, await readFile(file, 'utf8').catch(() => ''))
+    if (!info || info.size > (DATABASE.test(file) ? 4 * MAX_FILE : MAX_FILE)) continue
+    const messages = DATABASE.test(file) ? await parseDatabase(file).catch(() => []) : parseHistoryFile(file, await readFile(file, 'utf8').catch(() => ''))
     const sessions = new Map<string, Found[]>()
     for (const message of messages) sessions.set(message.session, [...sessions.get(message.session) ?? [], message])
     for (const [session, rows] of sessions) {

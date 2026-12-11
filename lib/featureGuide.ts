@@ -36,6 +36,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'Bring conversations from a Claude.ai or ChatGPT export, or another agent’s history folder (such as ~/.gemini), into Agent Viewer to search and read them.',
     tui: ['Open “Import and search Claude.ai / ChatGPT chats” from the command palette. Press i and enter the path to conversations.json, the export ZIP or a history folder.'],
     web: ['Open “Import and search Claude.ai / ChatGPT chats” from the command palette, then choose Import and enter the path on the Agent Viewer host.'],
+    notes: ['Imported conversations are counted in the Analytics reports.', 'For a team view, push with agent-viewer replica postgres <url> --records and start agent-viewer web with AGENT_VIEWER_ARCHIVE_DATABASE set to that URL.'],
     notes: ['Imported chats are searchable in Imported chats and Semantic search. Analytics reports cover agent sessions.'],
   },
   {

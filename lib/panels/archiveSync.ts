@@ -4,6 +4,7 @@
 import { readdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import path from 'node:path'
+import { readPostgresRecords } from '../archive/replica'
 import { ARCHIVE_VERSION, readArchive } from '../archive/store'
 import type { ArchiveRecord } from '../archive/types'
 import { panelPath, readJson, writeJson } from './jsonFile'
@@ -37,10 +38,24 @@ export async function readOtherMachines(): Promise<Shared[]> {
   return shared.filter((entry): entry is Shared => entry?.version === ARCHIVE_VERSION && Array.isArray(entry.records))
 }
 
+const DATABASE_TTL_MS = 60_000
+let database: { url: string; at: number; records: ArchiveRecord[] } | null = null
+
+/** Records a team pushed to the database named by AGENT_VIEWER_ARCHIVE_DATABASE. */
+async function databaseRecords(): Promise<ArchiveRecord[]> {
+  const url = process.env.AGENT_VIEWER_ARCHIVE_DATABASE
+  if (!url) return []
+  if (database?.url === url && Date.now() - database.at < DATABASE_TTL_MS) return database.records
+  const records = await readPostgresRecords(url)
+  database = { url, at: Date.now(), records }
+  return records
+}
+
 /** This machine's records first: a session both hold is counted once. */
 export async function withOtherMachines(own: ArchiveRecord[]): Promise<ArchiveRecord[]> {
   const merged = new Map(own.map((record) => [record.key, record]))
   for (const machine of await readOtherMachines()) for (const record of machine.records) if (!merged.has(record.key)) merged.set(record.key, record)
+  for (const record of await databaseRecords()) if (!merged.has(record.key)) merged.set(record.key, record)
   return [...merged.values()]
 }
 

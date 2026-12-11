@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises'
 import { captureRun } from '../lib/archive/capture'
 import { checkDatabase, compactDatabase, databaseFiles } from '../lib/archive/maintenance'
-import { pushClickHouse, pushPostgres } from '../lib/archive/replica'
+import { pushClickHouse, pushPostgres, pushPostgresRecords } from '../lib/archive/replica'
 import { configureSync, publishRecords, readOtherMachines } from '../lib/panels/archiveSync'
 import { imageSearch, scanImages } from '../lib/panels/imageSearch'
 import { readEntries, recall, recallBrief } from '../lib/panels/recall'
@@ -29,6 +29,8 @@ const HELP = `Usage:
   agent-viewer images scan | search <text>                  Text inside session images (needs tesseract)
   agent-viewer sync configure <folder> | publish | status   One archive across machines
   agent-viewer replica postgres|clickhouse <url>            Push content-free session rows
+  agent-viewer replica postgres <url> --records             Push report records for a shared web view:
+                     run agent-viewer web with AGENT_VIEWER_ARCHIVE_DATABASE=<url>
   agent-viewer db stats | check | compact --yes
   agent-viewer capture --provider claude|codex [--result <file>] -- <command…>`
 
@@ -39,7 +41,7 @@ const args = split < 0 ? all : all.slice(0, split)
 const captured = split < 0 ? [] : all.slice(split + 1)
 const flag = (name: string) => { const at = args.indexOf(`--${name}`); return at >= 0 ? args[at + 1] : undefined }
 const has = (name: string) => args.includes(`--${name}`)
-const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json'].includes(args[at - 1])))
+const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json', '--records'].includes(args[at - 1])))
 const [command, verb, ...rest] = positional
 const print = (value: unknown) => console.log(JSON.stringify(value))
 
@@ -121,7 +123,8 @@ async function main() {
     if (!['postgres', 'clickhouse'].includes(verb) || !rest[0]) throw new Error(HELP)
     await scanArchive()
     const records = Object.values((await readArchive()).records)
-    await (verb === 'postgres' ? pushPostgres : pushClickHouse)(rest[0], records)
+    if (has('records') && verb !== 'postgres') throw new Error('--records is for postgres.')
+    await (has('records') ? pushPostgresRecords : verb === 'postgres' ? pushPostgres : pushClickHouse)(rest[0], records)
     console.log(`Pushed ${records.length} sessions`)
   } else if (command === 'db') {
     const files = await databaseFiles()

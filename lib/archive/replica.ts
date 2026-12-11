@@ -30,17 +30,47 @@ export function postgresSql(records: ArchiveRecord[], machine = hostname()): str
   ].join('\n')
 }
 
-export function pushPostgres(url: string, records: ArchiveRecord[]): Promise<void> {
+export async function pushPostgres(url: string, records: ArchiveRecord[]): Promise<void> {
+  await psql(url, [], postgresSql(records))
+}
+
+const RECORDS = 'agent_viewer_records'
+
+/** Whole report records (titles, paths, counts and redacted findings, no
+ * transcripts), so any `agent-viewer web` pointed at the database shows them. */
+export function postgresRecordsSql(records: ArchiveRecord[], machine = hostname()): string {
+  return [
+    'SET standard_conforming_strings = on;',
+    'BEGIN;',
+    `CREATE TABLE IF NOT EXISTS ${RECORDS} (machine text, key text, record jsonb, PRIMARY KEY (machine, key));`,
+    ...records.map((record) => `INSERT INTO ${RECORDS} VALUES (${literal(machine)}, ${literal(record.key)}, ${literal(JSON.stringify(record).replaceAll('\\u0000', ''))}) ON CONFLICT (machine, key) DO UPDATE SET record = excluded.record;`),
+    'COMMIT;', '',
+  ].join('\n')
+}
+
+function psql(url: string, args: string[], input = ''): Promise<string> {
   if (!/^postgres(ql)?:\/\//.test(url)) throw new Error('Give a postgres:// URL.')
   return new Promise((resolve, reject) => {
-    const child = spawn('psql', [url, '-q', '-v', 'ON_ERROR_STOP=1'], { stdio: ['pipe', 'ignore', 'pipe'] })
+    const child = spawn('psql', [url, '-q', '-v', 'ON_ERROR_STOP=1', ...args], { stdio: ['pipe', 'pipe', 'pipe'] })
+    let output = ''
     let errors = ''
+    child.stdout.setEncoding('utf8')
+    child.stdout.on('data', (chunk) => { output += chunk })
     child.stderr.on('data', (chunk) => { errors += chunk })
-    child.on('error', () => reject(new Error('Pushing to PostgreSQL needs psql on PATH.')))
-    child.on('close', (code) => code === 0 ? resolve() : reject(new Error(errors.trim() || `psql exited ${code}`)))
+    child.on('error', () => reject(new Error('PostgreSQL needs psql on PATH.')))
+    child.on('close', (code) => code === 0 ? resolve(output) : reject(new Error(errors.trim() || `psql exited ${code}`)))
     child.stdin.on('error', () => {})
-    child.stdin.end(postgresSql(records))
+    child.stdin.end(input)
   })
+}
+
+export async function pushPostgresRecords(url: string, records: ArchiveRecord[]): Promise<void> {
+  await psql(url, [], postgresRecordsSql(records))
+}
+
+export async function readPostgresRecords(url: string): Promise<ArchiveRecord[]> {
+  const output = await psql(url, ['-At', '-c', `SELECT record FROM ${RECORDS}`])
+  return output.split('\n').filter(Boolean).map((line) => JSON.parse(line) as ArchiveRecord)
 }
 
 export async function pushClickHouse(url: string, records: ArchiveRecord[]): Promise<void> {

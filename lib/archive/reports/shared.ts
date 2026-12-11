@@ -21,7 +21,7 @@ export function projectRoot(cwd: string | null): string {
 }
 
 export const projectName = (root: string) => pathBasename(root) || '(no project)'
-export const refOf = (record: ArchiveRecord, messageUuid?: string): ArchiveRef => ({ provider: record.provider, sessionId: record.sessionId, providerInstanceId: record.providerInstanceId, messageUuid })
+export const refOf = (record: ArchiveRecord, messageUuid?: string): ArchiveRef | undefined => record.imported ? undefined : ({ provider: record.provider, sessionId: record.sessionId, providerInstanceId: record.providerInstanceId, messageUuid })
 export const pct = (part: number, whole: number) => whole > 0 ? `${Math.round((part / whole) * 100)}%` : '—'
 export const when = (ms: number) => ms ? `${localDay(ms).slice(5)} ${new Date(ms).toTimeString().slice(0, 5)}` : '—'
 export const plural = (n: number, word: string) => `${fmtNum(n)} ${word}${n === 1 ? '' : 's'}`

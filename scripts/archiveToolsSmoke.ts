@@ -130,5 +130,41 @@ const filed = await frictionIssues.act({ panel: 'friction-issues', action: 'file
 assert.match(filed, /issues\/7/)
 assert.match(await frictionIssues.act({ panel: 'friction-issues', action: 'file', id: pattern.id }), /^Already filed/)
 assert.equal(readFileSync(path.join(root, 'gh.log'), 'utf8').match(/issue create/g)?.length, 1)
+// Agent databases, with the schemas AgentsView's parsers read.
+const { parseDatabase } = await import('../lib/panels/historyImport')
+if (process.versions.bun) {
+  const { Database } = await (0, eval)('import("bun:sqlite")')
+  const { zstdCompressSync } = await import('node:zlib')
+  const build = async (name: string, sql: string, rows: [string, unknown[]][] = []) => {
+    const file = path.join(root, `${name}.db`)
+    const db = new Database(file)
+    db.exec(sql)
+    for (const [insert, values] of rows) db.query(insert).run(...values)
+    db.close()
+    return (await parseDatabase(file)).map((m) => `${m.role}:${m.text}`)
+  }
+  const both = ['user:hi', 'assistant:yo']
+  assert.deepEqual(await build('crush', 'CREATE TABLE messages (id, session_id, role, parts)', [['INSERT INTO messages VALUES (1,2,?,?)', ['user', '[{"type":"text","data":{"text":"hi"}}]']], ['INSERT INTO messages VALUES (2,2,?,?)', ['assistant', '[{"type":"text","data":{"text":"yo"}}]']]]), both)
+  assert.deepEqual(await build('shelley', 'CREATE TABLE messages (conversation_id, type, llm_data)', [['INSERT INTO messages VALUES (1,?,?)', ['user', '{"Role":0,"Content":[{"Type":2,"Text":"hi"}]}']], ['INSERT INTO messages VALUES (1,?,?)', ['agent', '{"Role":1,"Content":[{"Type":3,"Thinking":"x"},{"Type":2,"Text":"yo"}]}']]]), both)
+  assert.deepEqual(await build('zed', 'CREATE TABLE threads (id, data_type, data BLOB)', [['INSERT INTO threads VALUES (1,?,?)', ['zstd', zstdCompressSync(Buffer.from('{"messages":[{"User":{"content":[{"Text":"hi"}]}},{"Agent":{"content":[{"Text":"yo"}]}}]}'))]]]), both)
+  assert.deepEqual(await build('cursor', 'CREATE TABLE cursorDiskKV (key, value BLOB)', [['INSERT INTO cursorDiskKV VALUES (?,?)', ['bubbleId:c:1', '{"bubbleId":"1","type":1,"text":"hi"}']], ['INSERT INTO cursorDiskKV VALUES (?,?)', ['bubbleId:c:2', '{"bubbleId":"2","type":2,"text":"yo"}']]]), both)
+  assert.deepEqual(await build('kiro', 'CREATE TABLE conversations_v2 (key, conversation_id, value)', [['INSERT INTO conversations_v2 VALUES (1,2,?)', ['{"history":[{"user":{"content":{"Prompt":{"prompt":"hi"}}},"assistant":{"Response":{"content":"yo"}}}]}']]]), both)
+  assert.deepEqual(await build('warp', 'CREATE TABLE ai_queries (conversation_id, input, start_ts)', [['INSERT INTO ai_queries VALUES (1,?,?)', ['[{"Query":{"text":"hi"}}]', '2026-01-01 00:00:00']]]), ['user:hi'])
+}
+
+// Imports count in the reports and cannot be opened as live sessions.
+const { importedRecords } = await import('../lib/panels/chatImport')
+const { refOf } = await import('../lib/archive/reports/shared')
+const imported = await importedRecords()
+assert.equal(imported.length, 2)
+assert.equal(imported[0].prompts, 1)
+assert.equal(refOf(imported[0]), undefined)
+const { readArchiveReport } = await import('../lib/archive/service')
+const report = await readArchiveReport({ report: 'usage', range: 'all' }, { refresh: false })
+assert.match(JSON.stringify(report.controls), /otheragent/)
+
+const { postgresRecordsSql } = await import('../lib/archive/replica')
+assert.match(postgresRecordsSql([record('a', "it's")], 'box'), /it''s/)
+
 console.log('Archive tools smoke: PASS')
 process.exit(0)
