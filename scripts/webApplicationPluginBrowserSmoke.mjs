@@ -43,6 +43,7 @@ try {
       constructor(title, options) { globalThis.__desktop.push({ title, body: options.body }) }
     }
     document.hasFocus = () => true
+    window.EventSource = undefined // Exercise the shared JSON fallback.
   })
   let requests = 0
   let activity = { running: [], waiting: [], attention: [] }

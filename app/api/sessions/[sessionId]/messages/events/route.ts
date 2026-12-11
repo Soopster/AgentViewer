@@ -1,3 +1,4 @@
+import { SESSION_INITIAL_TAIL_LIMIT } from '@/lib/sessionMessageWindow'
 import { NextRequest } from 'next/server'
 import { isAgentProvider } from '@/lib/provider'
 import { withProviderRequest } from '@/lib/providerRequest'
@@ -129,7 +130,7 @@ type WindowPumpOptions = {
   provider: AgentProvider | undefined
   limit: number
   backfill: number
-  offset: number
+  offset: number | null
   enqueue: (event: string, data: unknown) => void
   close: () => void
   signal: AbortSignal
@@ -190,12 +191,55 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     cursorUuid = messages[cursorOffset - windowOffset]?.uuid
   }
 
-  const emitReplacement = async () => {
-    const replacement = await readReplacementWindow(sessionId, provider, limit)
-    enqueue('messages', replacement)
-    lastSignature = messageWindowSignature(replacement.offset, replacement.messages)
+  const emitReplacement = async (replacementLimit: number, initialTail = false) => {
+    const replacement = await readReplacementWindow(sessionId, provider, replacementLimit)
+    enqueue('messages', initialTail ? { ...replacement, initialTail: true } : replacement)
+    // The next read starts at the retained overlap, so an unchanged tail
+    // should neither hash the full history nor send it back a second time.
+    const overlapStart = Math.max(0, replacement.messages.length - backfill)
+    lastSignature = messageWindowSignature(replacement.offset + overlapStart, replacement.messages.slice(overlapStart))
     lastExternalWriter = replacement.externalWriter === true
     adoptCursor(replacement.offset, replacement.messages)
+  }
+
+  const readWindow = async () => {
+    if (cursorOffset === null) {
+      await emitReplacement(SESSION_INITIAL_TAIL_LIMIT, true)
+      return
+    }
+    const window = await listViewSessionMessageWindow(
+      sessionId,
+      { offset: cursorOffset, limit, tail: false },
+      provider,
+    )
+
+    // The transcript shrank past where we were reading.
+    if (window.messages.length === 0 && window.total < cursorOffset) {
+      await emitReplacement(limit)
+      return
+    }
+    // Our cursor no longer names the message it named last read.
+    if (cursorUuid && window.messages.length > 0 && window.messages[0]?.uuid !== cursorUuid) {
+      await emitReplacement(limit)
+      return
+    }
+    // Too far behind to walk forward — see MESSAGE_CATCHUP_MAX_MESSAGES.
+    const remaining = window.total - (window.offset + window.messages.length)
+    if (remaining > MESSAGE_CATCHUP_MAX_MESSAGES) {
+      await emitReplacement(limit)
+      return
+    }
+
+    const signature = messageWindowSignature(window.offset, window.messages)
+    const externalWriter = window.externalWriter === true
+    const externalWriterChanged = externalWriter !== lastExternalWriter
+    if (window.messages.length > 0 && (signature !== lastSignature || externalWriterChanged)) {
+      enqueue('messages', messageWindowPayload(sessionId, provider, window))
+      lastSignature = signature
+      lastExternalWriter = externalWriter
+      adoptCursor(window.offset, window.messages)
+      if (remaining > 0) pending = true
+    }
   }
 
   const refetch = async () => {
@@ -205,39 +249,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     }
     inFlight = true
     try {
-      const window = await listViewSessionMessageWindow(
-        sessionId,
-        { offset: cursorOffset, limit, tail: false },
-        provider,
-      )
-
-      // The transcript shrank past where we were reading.
-      if (window.messages.length === 0 && window.total < cursorOffset) {
-        await emitReplacement()
-        return
-      }
-      // Our cursor no longer names the message it named last read.
-      if (cursorUuid && window.messages.length > 0 && window.messages[0]?.uuid !== cursorUuid) {
-        await emitReplacement()
-        return
-      }
-      // Too far behind to walk forward — see MESSAGE_CATCHUP_MAX_MESSAGES.
-      const remaining = window.total - (window.offset + window.messages.length)
-      if (remaining > MESSAGE_CATCHUP_MAX_MESSAGES) {
-        await emitReplacement()
-        return
-      }
-
-      const signature = messageWindowSignature(window.offset, window.messages)
-      const externalWriter = window.externalWriter === true
-      const externalWriterChanged = externalWriter !== lastExternalWriter
-      if (window.messages.length > 0 && (signature !== lastSignature || externalWriterChanged)) {
-        enqueue('messages', messageWindowPayload(sessionId, provider, window))
-        lastSignature = signature
-        lastExternalWriter = externalWriter
-        adoptCursor(window.offset, window.messages)
-        if (remaining > 0) pending = true
-      }
+      await readWindow()
     } catch (err) {
       enqueue('error', { error: err instanceof Error ? err.message : 'Unknown error' })
       close()
@@ -301,7 +313,7 @@ async function getEventsResponse(
   const provider = isAgentProvider(providerParam) ? providerParam : undefined
   const limit = parsePositiveInt(searchParams.get('limit'), DEFAULT_STREAM_LIMIT, MAX_STREAM_LIMIT)
   const backfill = parsePositiveInt(searchParams.get('backfill'), DEFAULT_BACKFILL, MAX_BACKFILL)
-  let offset = parseOffset(searchParams.get('offset'))
+  const offset = searchParams.get('tail') === '1' ? null : parseOffset(searchParams.get('offset'))
 
   const encoder = new TextEncoder()
   let closed = false
@@ -406,7 +418,7 @@ type OpenCodePumpInput = {
   provider: AgentProvider
   limit: number
   backfill: number
-  offset: number
+  offset: number | null
   enqueue: (event: string, data: unknown) => void
   close: () => void
   signal: AbortSignal

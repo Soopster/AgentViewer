@@ -16,7 +16,7 @@ const thread = {
   source: 'cli', path: '/tmp/activity-smoke.jsonl', turns: [],
 }
 const calls: string[] = []
-mock.module('../lib/codexClient', () => ({ getCodexClient: () => ({
+const client = {
   request: async (method: string) => {
     calls.push(method)
     if (method === 'thread/read') return { thread }
@@ -28,7 +28,9 @@ mock.module('../lib/codexClient', () => ({ getCodexClient: () => ({
     }
     throw new Error(`Unexpected request: ${method}`)
   },
-}) }))
+}
+let activeClient = client
+mock.module('../lib/codexClient', () => ({ getCodexClient: () => activeClient }))
 const { readCodexThreadModel, markCodexThreadResumed } = await import('../lib/codexThreads')
 const { codexAdapter } = await import('../lib/adapters/codex')
 const { prewarmViewSession } = await import('../lib/sessionBackend')
@@ -44,6 +46,12 @@ thread.model = 'gpt-native-persisted'
 assert.equal((await codexAdapter.readSessionInfo!(thread.id))?.currentModel, 'gpt-native-persisted')
 assert.equal((await codexAdapter.readModels!(thread.id))?.currentModel, 'gpt-native-persisted')
 assert.equal(calls.includes('thread/resume'), false, 'native persisted model metadata must remain read-only')
+await codexAdapter.readProviderModels!(thread.cwd)
+assert.equal(calls.filter(method => method === 'model/list').length, 1, 'the same connection reuses model discovery')
+activeClient = { ...client }
+await codexAdapter.readProviderModels!(thread.cwd)
+assert.equal(calls.filter(method => method === 'model/list').length, 2, 'a different connection gets its own model list')
+
 
 markCodexThreadResumed(thread.id, 'gpt-test')
 assert.deepEqual(await readCodexThreadModel(thread.id, thread.recencyAt), { model: 'gpt-test' }, 'real turns still supply the current model')

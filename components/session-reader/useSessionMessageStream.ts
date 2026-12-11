@@ -19,15 +19,16 @@ type SessionMessageStreamOptions = {
   session: Session | null
   enabled: boolean
   messageCountRef: RefObject<number>
+  needsInitialTail?: () => boolean
   onMessages: (payload: MessageStreamPayload, session: Session) => void
-  poll: (session: Session, signal: AbortSignal) => Promise<void>
+  poll: (session: Session, signal: AbortSignal) => Promise<boolean | void>
 }
 
 /** Stream metadata belongs to the complete provider/session identity. The
  * page supplies transcript updates; this hook owns task state and connection
  * lifetime without depending on reader layout or navigation state. */
 export function useSessionMessageStream({
-  session, enabled, messageCountRef, onMessages, poll,
+  session, enabled, messageCountRef, needsInitialTail, onMessages, poll,
 }: SessionMessageStreamOptions) {
   const [snapshot, setSnapshot] = useState<StreamSnapshot | null>(null)
   const sessionId = session?.sessionId
@@ -43,7 +44,7 @@ export function useSessionMessageStream({
     setSnapshot({ key })
     return connectSessionMessageStream({
       session: target,
-      getOffset: () => Math.max(0, messageCountRef.current - MESSAGE_POLL_BACKFILL),
+      getOffset: () => needsInitialTail?.() ? null : Math.max(0, messageCountRef.current - MESSAGE_POLL_BACKFILL),
       onMessages,
       poll,
       onTodos: todos => setSnapshot(previous => ({
@@ -53,7 +54,7 @@ export function useSessionMessageStream({
         ...(previous?.key === key ? previous : { key }), plan,
       })),
     })
-  }, [sessionId, provider, providerInstanceId, pending, key, enabled, messageCountRef, onMessages, poll])
+  }, [sessionId, provider, providerInstanceId, pending, key, enabled, messageCountRef, needsInitialTail, onMessages, poll])
 
   const current = snapshot?.key === key ? snapshot : null
   return {

@@ -15,7 +15,7 @@ import { type QueuedWebSend } from '../types'
 import { getWebComposerQueueStore } from '../composerStorage'
 import { type TimelineScrollAnchor } from '@/lib/timelineVirtualizer'
 import { type SessionComposerOptions } from '@/lib/types'
-import { withProviderQuery } from '../threadedCompare'
+import { readWebReaderSection } from '@/lib/web/readerBootstrap'
 import { normalizeSelectValue } from '../composerUi'
 
 export type MentionSearchEffectContext = {
@@ -86,25 +86,23 @@ export function runMentionSearchEffect(ctx: MentionSearchEffectContext) {
 }
 
 export type SlashCommandsEffectContext = {
-  commandSessionId: string | undefined
+  session: Session | null
   setLiveSlashCommands: Dispatch<SetStateAction<SlashCommandSuggestion[]>>
-  commandSessionProvider: AgentProvider | undefined
 }
 
 export function runSlashCommandsEffect(ctx: SlashCommandsEffectContext) {
   const {
-    commandSessionId, setLiveSlashCommands, commandSessionProvider,
+    session, setLiveSlashCommands,
   } = ctx
-  if (!commandSessionId) {
+  if (!session) {
     setLiveSlashCommands([])
     return
   }
   const controller = new AbortController()
-  const url = `/api/sessions/${commandSessionId}/commands?provider=${encodeURIComponent(commandSessionProvider ?? 'claude')}`
-  void fetch(url, { signal: controller.signal })
-    .then((res) => res.ok ? res.json() : null)
-    .then((data) => {
-      if (controller.signal.aborted || !data || !Array.isArray(data.commands)) return
+  void readWebReaderSection(session, 'commands')
+    .then(response => {
+      const data = response.body as { commands?: SlashCommandSuggestion[] } | null
+      if (controller.signal.aborted || !response.ok || !Array.isArray(data?.commands)) return
       setLiveSlashCommands(data.commands.map((entry: { command: string; description: string; argumentHint?: string; builtin?: boolean }) => ({
         command: entry.command,
         description: entry.description ?? '',
@@ -280,10 +278,10 @@ export function runComposerOptionsEffect(ctx: ComposerOptionsEffectContext) {
   }
 
   const controller = new AbortController()
-  fetch(withProviderQuery(`/api/sessions/${session.sessionId}/composer`, session.provider, session.providerInstanceId), { signal: controller.signal })
-    .then((res) => res.ok ? res.json() : null)
-    .then((data: SessionComposerOptions | null) => {
-      if (controller.signal.aborted || !data) return
+  void readWebReaderSection(session, 'composer')
+    .then(response => {
+      const data = response.body as SessionComposerOptions | null
+      if (controller.signal.aborted || !response.ok || !data) return
       setComposerOptions(data)
       if (session.provider === 'opencode') {
         const agents = data.agents ?? []

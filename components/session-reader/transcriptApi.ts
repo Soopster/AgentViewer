@@ -1,3 +1,4 @@
+import { SESSION_INITIAL_TAIL_LIMIT } from '@/lib/sessionMessageWindow'
 import { readJsonResponse } from '@/lib/httpResponse'
 import type { ProviderSelection, Session, SessionMessage } from '@/lib/types'
 import { MESSAGE_STREAM_LIMIT, type MessageStreamPayload } from './messageStream'
@@ -12,7 +13,7 @@ export function withProviderQuery(path: string, provider?: ProviderSelection, pr
 }
 
 export async function fetchSessionTranscript(session: Session, targetMessageId: string | undefined, signal: AbortSignal) {
-  const query = targetMessageId ? 'limit=100000&all=1' : 'limit=2000&tail=1'
+  const query = targetMessageId ? 'limit=100000&all=1' : `limit=${SESSION_INITIAL_TAIL_LIMIT}&tail=1`
   const response = await fetch(withProviderQuery(
     `/api/sessions/${encodeURIComponent(session.sessionId)}/messages?${query}`,
     session.provider, session.providerInstanceId,

@@ -5,6 +5,7 @@
 // this browser shows is its own (localStorage), and applying one sets the
 // web's existing display settings, which can still be toggled afterwards.
 import { useCallback, useEffect, useState } from 'react'
+import { useWebStartup } from '@/components/shell/WebStartupProvider'
 import { invalidateSharedJson, sharedJson } from '@/lib/web/poll'
 import {
   BUILTIN_VIEW_SPECS, VIEW_SPEC_BASES, builtinViewSpec, customViewSpec, webSettingsFromSpec,
@@ -45,6 +46,7 @@ export type WebViewLibrary = {
 }
 
 export function useWebViews(): WebViewLibrary {
+  const startup = useWebStartup()
   const [views, setViews] = useState<CustomView[]>([])
   const [builtins, setBuiltins] = useState<BuiltinViewOverrides>({})
   const [loaded, setLoaded] = useState(false)
@@ -55,7 +57,8 @@ export function useWebViews(): WebViewLibrary {
   useEffect(() => { setActive(parseRef(readLocalStorageValue(WEB_ACTIVE_VIEW_KEY))) }, [])
   useEffect(() => {
     let cancelled = false
-    void sharedJson('/api/views', 1000).then(response => {
+    const read = epoch === 0 ? startup.read : sharedJson
+    void read('/api/views', 1000).then(response => {
       const body = (response.body ?? {}) as { views?: CustomView[]; builtins?: BuiltinViewOverrides; error?: string }
       if (cancelled) return
       if (!response.ok) { setError(body.error ?? `HTTP ${response.status}`); return }
@@ -65,7 +68,7 @@ export function useWebViews(): WebViewLibrary {
       setLoaded(true)
     }).catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : String(err)) })
     return () => { cancelled = true }
-  }, [epoch])
+  }, [epoch, startup])
 
   const specFor = useCallback((ref: WebViewRef): ViewSpec | null => {
     if (ref.kind === 'builtin') return builtinViewSpec(ref.view, builtins)
@@ -83,6 +86,7 @@ export function useWebViews(): WebViewLibrary {
       const response = await fetch('/api/views', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) })
       const body = await response.json() as { views?: CustomView[]; builtins?: BuiltinViewOverrides; error?: string }
       if (!response.ok) { setError(body.error ?? `HTTP ${response.status}`); return false }
+      startup.invalidate('/api/views')
       invalidateSharedJson('/api/views')
       setViews(body.views ?? [])
       setBuiltins(body.builtins ?? {})
@@ -92,7 +96,7 @@ export function useWebViews(): WebViewLibrary {
       setError(err instanceof Error ? err.message : String(err))
       return false
     }
-  }, [])
+  }, [startup])
 
   // The shown view's styling follows edits made here or in the terminal.
   useEffect(() => {

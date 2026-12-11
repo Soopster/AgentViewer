@@ -16,6 +16,7 @@ import { compactStableFingerprint } from '../compactFingerprint'
 import { readCodexReasoningMetadata } from '../codexReasoningStore'
 import { readCodexTurnUsage } from '../codexTurnUsageStore'
 import { getCodexClient } from '../codexClient'
+import type { CodexModelListResponse } from '../codexProtocol'
 import { getCodexProjectDiagnostics } from '../codexHarness'
 import { withTimeout } from '../withTimeout'
 import { codexActivityUpdatedAt } from '../codexResumeTouch'
@@ -60,6 +61,28 @@ const SESSION_LIST_SOURCE_KINDS: ThreadSourceKind[] = [
   'subAgentThreadSpawn',
   'unknown',
 ]
+
+const MODEL_LIST_TTL_MS = 30_000
+const modelLists = new WeakMap<ReturnType<typeof getCodexClient>, {
+  response: Promise<CodexModelListResponse>
+  expiresAt?: number
+}>()
+
+function readCodexModelList(): Promise<CodexModelListResponse> {
+  const client = getCodexClient()
+  const cached = modelLists.get(client)
+  if (cached && (cached.expiresAt === undefined || cached.expiresAt > Date.now())) return cached.response
+  const entry = {
+    response: withTimeout(client.request('model/list', {}), PROVIDER_MODEL_DISCOVERY_TIMEOUT_MS, 'Codex model list'),
+    expiresAt: undefined as number | undefined,
+  }
+  modelLists.set(client, entry)
+  void entry.response.then(
+    () => { entry.expiresAt = Date.now() + MODEL_LIST_TTL_MS },
+    () => { if (modelLists.get(client) === entry) modelLists.delete(client) },
+  )
+  return entry.response
+}
 
 export const codexAdapter: SessionAdapter = {
   provider: 'codex',
@@ -150,30 +173,21 @@ export const codexAdapter: SessionAdapter = {
     return { messages: writeMappedMessagesCache(`codex:${sessionId}`, reasoningSignature, messages), externalWriter: false }
   },
 
-  async readProviderModels(cwd) {
-    const response = await getCodexClient().request('model/list', {})
+  async readProviderModels() {
+    const response = await readCodexModelList()
     return mapCodexModelsToSessionModels(response.data)
   },
 
   async readModels(sessionId) {
-    const client = getCodexClient()
-    // Custom model providers (proxied base URLs, non-default profiles) can
-    // leave the app-server slow to answer model/list on a cold connection —
-    // without a timeout the composer's model picker hangs indefinitely
-    // instead of falling back to an empty list the UI can recover from.
-    // The thread's last turn says whether a model learned earlier still holds;
-    // reading it is cheap, and a resume is not (readCodexThreadModel).
-    const thread = await readCodexThread(sessionId, false).catch(() => null)
-    const activityAt = thread ? codexThreadActivityAt(thread) : undefined
     const [modelsResponse, resume] = await Promise.all([
-      withTimeout(
-        client.request('model/list', {}),
-        PROVIDER_MODEL_DISCOVERY_TIMEOUT_MS,
-        'Codex model list',
-      )
-        .catch(() => ({ data: [] as Parameters<typeof mapCodexModelsToSessionModels>[0] })),
-      thread?.model ? Promise.resolve({ model: thread.model, unknown: undefined })
-        : withTimeout(readCodexThreadModel(sessionId, activityAt), 8000, 'Codex model metadata').catch(() => null),
+      readCodexModelList().catch(() => ({ data: [] as CodexModelListResponse['data'] })),
+      (async () => {
+        // The per-thread model remains fresh without resuming a passive reader.
+        const thread = await readCodexThread(sessionId, false).catch(() => null)
+        if (thread?.model) return { model: thread.model, unknown: undefined }
+        return withTimeout(readCodexThreadModel(sessionId, thread ? codexThreadActivityAt(thread) : undefined),
+          8000, 'Codex model metadata').catch(() => null)
+      })(),
     ])
     return {
       models: mapCodexModelsToSessionModels(modelsResponse.data),

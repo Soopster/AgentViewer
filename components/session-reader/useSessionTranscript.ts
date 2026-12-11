@@ -13,6 +13,8 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
   const [loading, setLoading] = useState(false)
   const windowRef = useRef(window)
   const messageCountRef = useRef(0)
+  const needsTailRef = useRef(false)
+  const needsInitialTail = useCallback(() => needsTailRef.current, [])
   const ownerRef = useRef<string | null>(null)
   const loadAbortRef = useRef<AbortController | null>(null)
 
@@ -25,6 +27,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     loadAbortRef.current?.abort()
     loadAbortRef.current = null
     ownerRef.current = null
+    needsTailRef.current = false
     publish(emptySessionTranscript())
     setLoading(false)
   }, [publish])
@@ -63,29 +66,47 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
   }, [clear, publish])
 
   const sessionId = session?.sessionId
-  const provider = session?.provider
-  const providerInstanceId = session?.providerInstanceId
   const selectedKey = session && !session.isPending ? sessionIdentityKey(session) : null
   useEffect(() => {
     // Workspace restore commits a selection without invoking the click handler.
     // An explicit open (including a deep link) already owns its initial read.
     if (!sessionId || !selectedKey || ownerRef.current === selectedKey) return
-    void load({ sessionId, provider, providerInstanceId })
-  }, [sessionId, provider, providerInstanceId, selectedKey, load])
+    clear()
+    ownerRef.current = selectedKey
+    needsTailRef.current = true
+    setLoading(true)
+  }, [sessionId, selectedKey, clear])
 
   const apply = useCallback((payload: MessageStreamPayload, expected: Session) => {
     if (loadAbortRef.current || ownerRef.current !== sessionIdentityKey(expected)) return
-    publish(applySessionTranscriptWindow(windowRef.current, payload, expected))
+    if (needsTailRef.current) {
+      if (!payload.initialTail || !payload.replace || !Array.isArray(payload.messages)
+        || (payload.sessionId && payload.sessionId !== expected.sessionId)
+        || (payload.provider && payload.provider !== (expected.provider ?? 'claude'))) return
+      needsTailRef.current = false
+      setLoading(false)
+    }
+    const previous = windowRef.current
+    const next = applySessionTranscriptWindow(previous, payload, expected)
+    if (next === previous) return false
+    publish(next)
+    return true
   }, [publish])
   const poll = useCallback(async (target: Session, signal: AbortSignal) => {
+    if (ownerRef.current !== sessionIdentityKey(target)) return
+    if (needsTailRef.current) {
+      const result = await fetchSessionTranscript(target, undefined, signal)
+      if (!signal.aborted && needsTailRef.current) return apply({ ...result, replace: true, initialTail: true }, target)
+      return
+    }
     const current = windowRef.current
     const payload = await pollSessionTranscript(target,
       Math.max(0, current.count - MESSAGE_POLL_BACKFILL), current.cursorUuid, signal)
-    if (!signal.aborted) apply(payload, target)
+    if (!signal.aborted) return apply(payload, target)
   }, [apply])
   const ownsSelection = selectedKey !== null && ownerRef.current === selectedKey
   const { todos, plan } = useSessionMessageStream({
-    session, enabled: visible && ownsSelection && !loading, messageCountRef, onMessages: apply, poll,
+    session, enabled: visible && ownsSelection && (!loading || needsTailRef.current), messageCountRef, needsInitialTail, onMessages: apply, poll,
   })
 
   return {

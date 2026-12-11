@@ -1,6 +1,8 @@
 import { compactStableFingerprint } from './compactFingerprint'
 import type { SessionMessage } from './types'
 
+export const SESSION_INITIAL_TAIL_LIMIT = 2000
+
 const signatureCache = new WeakMap<SessionMessage, string>()
 
 export function sessionMessageWindowKey(message: SessionMessage): string {

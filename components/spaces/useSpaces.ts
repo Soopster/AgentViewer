@@ -1,5 +1,6 @@
 'use client'
 
+import { useWebStartup } from '@/components/shell/WebStartupProvider'
 import { invalidateSharedJson, sharedJson, startPoll } from '@/lib/web/poll'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SpacesAction, WebSpace, WebSpacesSnapshot, WebWorkspace, WebWorkspaceState } from '@/lib/spaces/web'
@@ -22,6 +23,8 @@ export type SpacesModel = ReturnType<typeof useSpaces>
  * with the server's answer; a failure is kept in `error` until the next success.
  */
 export function useSpaces(visible: boolean) {
+  const startup = useWebStartup()
+  const bootstrapped = useRef(false)
   const [snapshot, setSnapshot] = useState<WebSpacesSnapshot | null>(null)
   const [active, setActive] = useState<Active>({ spaceId: null, workspaces: {} })
   const [error, setError] = useState<string | null>(null)
@@ -38,9 +41,11 @@ export function useSpaces(visible: boolean) {
     if (writes.current) return
     const mine = ++generation.current
     try {
-      const response = await sharedJson('/api/spaces', 1000)
+      const read = bootstrapped.current ? sharedJson : startup.read
+      const response = await read('/api/spaces', 1000)
       const body = response.body as (WebSpacesSnapshot & { error?: string }) | null
       if (mine !== generation.current) return
+      bootstrapped.current = true
       if (!response.ok || !body) throw new Error(body?.error ?? `Spaces could not be read (${response.status})`)
       const signature = JSON.stringify(body)
       const changed = signature !== lastRead.current
@@ -48,7 +53,7 @@ export function useSpaces(visible: boolean) {
       lastRead.current = signature
       return changed
     } catch (cause) { if (mine === generation.current) setError(cause instanceof Error ? cause.message : String(cause)) }
-  }, [])
+  }, [startup])
   useEffect(() => {
     if (!visible) return
     const stop = startPoll(load, POLL_MS, { maxMs: 30_000 })
@@ -60,6 +65,7 @@ export function useSpaces(visible: boolean) {
   const send = useCallback(async (action: SpacesAction): Promise<{ spaceId?: string; workspaceId?: string } | null> => {
     const mine = ++generation.current
     writes.current++
+    bootstrapped.current = true
     invalidateSharedJson('/api/spaces')
     lastRead.current = null
     try {
@@ -91,7 +97,7 @@ export function useSpaces(visible: boolean) {
     move: (id: string, delta: -1 | 1) => send({ action: 'move', id, delta }),
     close: (id: string) => send({ action: 'close', id }),
     saveWeb: (workspaceId: string, web: Partial<WebWorkspaceState>) => send({ action: 'set-web', workspaceId, web }),
-    reload: () => { invalidateSharedJson('/api/spaces'); return load() },
+    reload: () => { bootstrapped.current = true; invalidateSharedJson('/api/spaces'); return load() },
   }), [activate, send, load])
 
   return {

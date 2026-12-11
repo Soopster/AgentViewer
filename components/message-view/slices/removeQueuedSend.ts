@@ -98,11 +98,5 @@ export function useRemoveQueuedSendGroup(ctx: UseRemoveQueuedSendGroupContext) {
     return groupSkillCommands(filterSlashCommands(merged, firstLine.slice(1)), firstLine.slice(1))
   }, [inputText, liveSlashCommands, session?.provider, pluginSlashCommands])
 
-  const commandSessionId = session?.sessionId
-  const commandSessionProvider = session?.provider
-
-  return {
-    removeQueuedSend, editQueuedSend, updateComposerHints, slashCommands, commandSessionId,
-    commandSessionProvider,
-  }
+  return { removeQueuedSend, editQueuedSend, updateComposerHints, slashCommands }
 }

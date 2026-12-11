@@ -50,6 +50,7 @@ import { getPluginCommand, getPluginSurface, isPluginPanelSurfaceId, isPluginSur
 import { dispatchPluginCommand, subscribePluginCommands } from '@/lib/plugins/commandBus'
 import type { WebPluginServices } from '@/components/shell/pluginTypes'
 import { isPluginEnabled } from '@/lib/plugins/enablement'
+import { WebStartupProvider } from '@/components/shell/WebStartupProvider'
 import { usePluginSettingsSync } from '@/components/shell/usePluginSettingsSync'
 
 import { PaletteActionsPublisher, type PaletteActionsInput } from '@/components/command-palette/paletteActions'
@@ -66,6 +67,10 @@ type ComposerInsertRequest = {
 }
 
 export default function Home() {
+  return <WebStartupProvider><Viewer /></WebStartupProvider>
+}
+
+function Viewer() {
   const {
     sessions, loading: catalogLoading, error: catalogError,
     load: loadCatalog, cancel: cancelCatalog, update: updateCatalog, refresh: fetchSessions,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { invalidateSharedJson, sharedJson } from '@/lib/web/poll'
+import { useWebStartup } from '@/components/shell/WebStartupProvider'
+import { invalidateSharedJson } from '@/lib/web/poll'
 import { readJsonResponse } from '@/lib/httpResponse'
 import { isProviderSelection } from '@/lib/provider'
 import type { ProviderInstanceSummary, ProviderSelection } from '@/lib/types'
@@ -24,6 +25,7 @@ function sameTarget(a: ProviderTarget, b: ProviderTarget): boolean {
  * a response. Persisted switches remain serialized even after local navigation
  * supersedes their UI result, since aborting HTTP cannot undo a server write. */
 export function useProviderSelection() {
+  const startup = useWebStartup()
   const [target, setTarget] = useState(DEFAULT_TARGET)
   const [instances, setInstances] = useState<ProviderInstanceSummary[]>([])
   const [ready, setReady] = useState(false)
@@ -49,7 +51,7 @@ export function useProviderSelection() {
     const current = () => !abort.signal.aborted && intentRef.current === intent
     void (async () => {
       try {
-        const response = await sharedJson('/api/provider')
+        const response = await startup.read('/api/provider')
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const data = (response.body ?? {}) as ProviderResponse
         if (data.error) throw new Error(data.error)
@@ -74,7 +76,7 @@ export function useProviderSelection() {
       switchRef.current?.abort()
       switchRef.current = null
     }
-  }, [publish])
+  }, [publish, startup])
 
   const adopt = useCallback((provider: ProviderSelection, instance?: string) => {
     if (!mountedRef.current) return
@@ -102,6 +104,7 @@ export function useProviderSelection() {
       })
       const data = await readJsonResponse<ProviderResponse>(response)
       if (data.error) throw new Error(data.error)
+      startup.invalidate('/api/provider')
       invalidateSharedJson('/api/provider')
       if (!current()) return false
       publish(next)
@@ -116,7 +119,7 @@ export function useProviderSelection() {
       }
       if (current()) setReady(true)
     }
-  }, [publish])
+  }, [publish, startup])
 
   const currentTarget = useCallback(() => ({ ...targetRef.current }), [])
 

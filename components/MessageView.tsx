@@ -15,6 +15,7 @@ import ContextComposer, { type ContextComposerHandle } from './ContextComposer'
 import { contextReference, contextReferences, createContextAttachment, projectComposerContext, readComposerContext, restoreContextAttachments, referencedComposerAttachments, removeContextReference } from '@/lib/composerContext'
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { readWebReaderSection } from '@/lib/web/readerBootstrap'
 import type { ProtocolAgent } from '@/lib/agentProtocol'
 import Link from 'next/link'
 import { isClaudeComposerPermissionMode } from '@/lib/claudePermissionMode'
@@ -594,11 +595,15 @@ function MessageViewInner({
   // Load session info (git branch, summary, etc.) when session changes
   useEffect(() => {
     if (!session) { setSessionInfo(null); return }
-    fetch(withProviderQuery(`/api/sessions/${session.sessionId}`, session.provider, session.providerInstanceId))
-      .then(readJsonResponse)
-      .then(data => { if (!data.error) setSessionInfo(data.info) })
+    let cancelled = false
+    void readWebReaderSection(session, 'info')
+      .then(response => {
+        const data = response.body as { info?: SessionInfo } | null
+        if (!cancelled && response.ok && data?.info) setSessionInfo(data.info)
+      })
       .catch(() => {})
-  }, [session?.provider, session?.sessionId])
+    return () => { cancelled = true }
+  }, [session?.provider, session?.providerInstanceId, session?.sessionId, session?.isPending])
 
   const composerWorkingDirectory = sessionInfo?.cwd ?? session?.cwd ?? null
   useEffect(() => {
@@ -631,15 +636,15 @@ function MessageViewInner({
     setBookmarksOnly(false)
     if (!session || session.isPending) { setBookmarkIds(new Set()); return }
     let cancelled = false
-    fetch(withProviderQuery(`/api/sessions/${session.sessionId}/bookmarks`, session.provider, session.providerInstanceId))
-      .then(readJsonResponse)
-      .then(data => {
-        if (cancelled || !Array.isArray(data?.ids)) return
-        setBookmarkIds(new Set(data.ids as string[]))
+    void readWebReaderSection(session, 'bookmarks')
+      .then(response => {
+        const data = response.body as { ids?: string[] } | null
+        if (cancelled || !response.ok || !Array.isArray(data?.ids)) return
+        setBookmarkIds(new Set(data.ids))
       })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [session?.provider, session?.sessionId, session?.isPending])
+  }, [session?.provider, session?.providerInstanceId, session?.sessionId, session?.isPending])
   const {
     toggleBookmark, refreshSessionModels,
   } = useBuildBookmarkMetaGroup({
@@ -685,7 +690,7 @@ function MessageViewInner({
 
   useEffect(() => runComposerOptionsEffect({
     session, setComposerOptions, setSelectedAgent, setSelectedCopilotMode,
-  }), [session?.provider, session?.sessionId])
+  }), [session?.provider, session?.providerInstanceId, session?.sessionId, session?.isPending])
 
   useEffect(() => {
     if (selectedEffort === 'auto') return
@@ -1022,8 +1027,7 @@ function MessageViewInner({
     void sendMessage()
   }, [modelsLoading, sendMessage, session?.sessionId])
   const {
-    removeQueuedSend, editQueuedSend, updateComposerHints, slashCommands, commandSessionId,
-    commandSessionProvider,
+    removeQueuedSend, editQueuedSend, updateComposerHints, slashCommands,
   } = useRemoveQueuedSendGroup({
     commitQueuedSends, queuedSendsRef, setInputText, inputTextRef, setAttachments, textareaRef,
     resizeComposer, mentionQuery, setMentionActiveIndex, setMentionQuery, slashOpen,
@@ -1031,8 +1035,8 @@ function MessageViewInner({
   })
 
   useEffect(() => runSlashCommandsEffect({
-    commandSessionId, setLiveSlashCommands, commandSessionProvider,
-  }), [commandSessionId, commandSessionProvider])
+    session, setLiveSlashCommands,
+  }), [session?.provider, session?.providerInstanceId, session?.sessionId, session?.isPending])
 
   useEffect(() => runMentionSearchEffect({
     mentionQuery, mentionAbortRef, setMentionResults, activeProvider, composerMentionAgentOptions,

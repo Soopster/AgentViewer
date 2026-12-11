@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { readViewRuntimeActivity } from '@/lib/sessionActivity'
+import { sessionActivityStream } from '@/lib/sessionActivityStream'
 import { isAgentProvider } from '@/lib/provider'
 import { dismissViewerAttention, postViewerAttention } from '@/lib/viewerAttention'
 
@@ -7,7 +8,8 @@ import { dismissViewerAttention, postViewerAttention } from '@/lib/viewerAttenti
 // provider-native approvals/questions the turn is blocked on. Process-local,
 // like the per-session /running probe. Powers remotely-attached TUIs (fleet
 // strip, attention inbox, live-turn reattach).
-export async function GET() {
+export async function GET(request: Request) {
+  if (new URL(request.url).searchParams.get('stream') === '1') return sessionActivityStream(request.signal)
   return NextResponse.json(
     readViewRuntimeActivity(),
     { headers: { 'Cache-Control': 'no-store' } },

@@ -1,6 +1,6 @@
 'use client'
 
-import { whileVisible } from '@/lib/web/whileVisible'
+import { subscribeWebPiActivity } from '@/lib/web/sessionsRunning'
 import { webActivityFeed } from '../../../lib/plugins/activityFeed'
 import { piStartupActivity } from '../../../lib/plugins/piStartupActivity'
 import { useActivitySource } from '../../../lib/plugins/useActivityFeed'
@@ -38,16 +38,7 @@ export function PiActivityWidget() {
   const [now, setNow] = useState(() => Date.now())
   const wasActive = useRef(false)
 
-  useEffect(() => {
-    // Every open stream holds one of the browser's six connections to this host.
-    return whileVisible(() => {
-      const source = new EventSource('/api/pi/activity')
-      source.addEventListener('activity', (event) => {
-        try { setSnapshot(JSON.parse((event as MessageEvent<string>).data) as PiActivitySnapshot) } catch { /* malformed frame */ }
-      })
-      return () => source.close()
-    })
-  }, [])
+  useEffect(() => subscribeWebPiActivity(setSnapshot), [])
 
   useEffect(() => {
     if (snapshot.active && !wasActive.current) setOpen(true)

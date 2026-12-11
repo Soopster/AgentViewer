@@ -1,6 +1,7 @@
 'use client'
 
-import { invalidateSharedJson, sharedJson } from '@/lib/web/poll'
+import { useWebStartup } from '@/components/shell/WebStartupProvider'
+import { invalidateSharedJson } from '@/lib/web/poll'
 import { subscribeSessionsRunning } from '@/lib/web/sessionsRunning'
 import { useState, useEffect, useMemo, useDeferredValue } from 'react'
 import type { Session } from '@/lib/types'
@@ -25,6 +26,7 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
 }
 
 export function useSessionListModel(sessions: Session[], selectedKey?: string | null, keyOf?: (session: Session) => string, openSessions: readonly Session[] = [], { explorer = false, searchEnabled = true } = {}) {
+  const startup = useWebStartup()
   const [searchText, setSearchText] = useState('')
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [sortMode, setSortMode] = useState<'project' | 'time'>('project')
@@ -52,7 +54,7 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
       if (isSidebarActivity(stored)) setActivityState(stored)
     } catch { /* ignore storage failures */ }
     let live = true
-    void sharedJson('/api/sidebar-preferences', 1000).then(response => {
+    void startup.read('/api/sidebar-preferences', 1000).then(response => {
       if (!live || !response.ok || !response.body) return
       const prefs = response.body as SharedSidebarPreferences
       setSortMode(prefs.sort)
@@ -60,8 +62,9 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
       setShowSettledState(prefs.showSettled)
     }).catch(() => {})
     return () => { live = false }
-  }, [])
+  }, [startup])
   const patchShared = (patch: Partial<SharedSidebarPreferences>) => {
+    startup.invalidate('/api/sidebar-preferences')
     void fetch('/api/sidebar-preferences', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) }).then(() => invalidateSharedJson('/api/sidebar-preferences'), () => {})
   }
   const setSort = (mode: 'project' | 'time') => { setSortMode(mode); patchShared({ sort: mode }) }

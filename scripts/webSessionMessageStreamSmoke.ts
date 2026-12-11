@@ -3,7 +3,6 @@ import { connectSessionMessageStream } from '../components/session-reader/messag
 import type { Session } from '../lib/types'
 
 // Deterministic transport checks: no real provider, network, or wall-clock waits.
-const intervals = new Map<number, () => void>()
 const timeouts = new Map<number, { run: () => void; delay: number }>()
 let nextTimer = 0
 class FakeSource {
@@ -20,8 +19,6 @@ class FakeSource {
 const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
 const previousSource = Object.getOwnPropertyDescriptor(globalThis, 'EventSource')
 Object.defineProperty(globalThis, 'window', { configurable: true, value: {
-  setInterval: (run: () => void) => { intervals.set(++nextTimer, run); return nextTimer },
-  clearInterval: (id: number) => intervals.delete(id),
   setTimeout: (run: () => void, delay: number) => { timeouts.set(++nextTimer, { run, delay }); return nextTimer },
   clearTimeout: (id: number) => timeouts.delete(id),
 } })
@@ -66,8 +63,7 @@ try {
   first.onerror?.()
   assert.equal(first.closed, true)
   assert.equal(pollCount, 1)
-  intervals.forEach(run => run())
-  assert.equal(pollCount, 1, 'fallback polls cannot overlap')
+  assert.equal(timeouts.size, 1, 'only reconnect is scheduled while a fallback read is pending')
   first.emit('todos', { sessionId: session.sessionId, todos: [1] })
   assert.equal(delivered.length, 2, 'closed sources cannot deliver queued events')
   offset = 120
@@ -80,12 +76,11 @@ try {
     assert.equal(retry(), delay, 'reconnect backoff is capped')
   }
   latest().onopen?.()
-  assert.equal(intervals.size, 0, 'healthy SSE stops fallback polling')
+  assert.equal(pollSignal?.aborted, true, 'healthy SSE cancels an obsolete fallback read')
   latest().onerror?.()
   assert.equal([...timeouts.values()][0]!.delay, 2000, 'a healthy connection resets backoff')
   stop()
   assert.equal(pollSignal?.aborted, true)
-  assert.equal(intervals.size, 0)
   assert.equal(timeouts.size, 0)
   const count = delivered.length
   latest().emit('plan', { sessionId: session.sessionId, plan: [1] })
@@ -100,12 +95,18 @@ try {
   let fallbackCount = 0
   const stopFallback = connectSessionMessageStream({
     session, getOffset: () => 0, onMessages: () => {}, onTodos: () => {}, onPlan: () => {},
-    poll: async () => { fallbackCount++ },
+    poll: async () => ++fallbackCount === 3,
   })
   assert.equal(fallbackCount, 1)
-  assert.equal(intervals.size, 1)
+  await Promise.resolve()
+  assert.equal(retry(), 4000, 'an unchanged transcript backs off')
+  await Promise.resolve()
+  assert.equal(retry(), 8000)
+  await Promise.resolve()
+  assert.equal(retry(), 2000, 'new messages restore the fast fallback')
+  await Promise.resolve()
   stopFallback()
-  assert.equal(intervals.size, 0)
+  assert.equal(timeouts.size, 0)
   console.log('Web session message stream: delivery, retry, fallback, cancellation, and cleanup passed')
 } finally {
   if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow)
