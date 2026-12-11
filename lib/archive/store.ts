@@ -7,7 +7,7 @@ import { withFileLock } from '../fileLock'
 import type { ArchiveRecord } from './types'
 
 /** Bump when `deriveRecord` changes what it records: older records are re-read. */
-export const ARCHIVE_VERSION = 5
+export const ARCHIVE_VERSION = 6
 
 export type ArchiveState = { version: number; finishedAt: number | null; records: Record<string, ArchiveRecord> }
 

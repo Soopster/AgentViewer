@@ -13,6 +13,7 @@ const LOADERS: Record<PanelId, () => Promise<PanelModule>> = {
   'archive-sync': async () => (await import('./archiveSync')).archiveSync,
   'session-filter': async () => (await import('./sessionFilter')).sessionFilter,
   language: async () => (await import('./language')).language,
+  about: async () => (await import('./about')).about,
   'project-map': async () => (await import('./projectMap')).projectMap,
 }
 

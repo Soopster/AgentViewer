@@ -152,6 +152,8 @@ export type ArchiveDay = {
   /** System entries and tool results. */
   other: number
   output: number
+  /** Characters of assistant text. */
+  chars: number
   /** Messages per local hour. */
   hours: number[]
   tools: Partial<Record<ToolCategory, number>>
@@ -161,6 +163,10 @@ export type ArchiveDay = {
 export type ArchiveRecord = {
   /** From an imported history: there is no live session to open. */
   imported?: boolean
+  /** The other machine it was read from; unset for this one. */
+  machine?: string
+  /** From each subagent's start to its result. */
+  subagentRuns: [number, number][]
   key: string
   provider: AgentProvider
   providerInstanceId?: string

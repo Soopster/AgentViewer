@@ -98,6 +98,8 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
   const edits: ArchiveEdit[] = []
   const secrets: ArchiveSecret[] = []
   const secretHashes = new Set<string>()
+  const subagentStarts = new Map<string, number>()
+  const subagentRuns: [number, number][] = []
   const times: number[] = []
   let prompts = 0
   let replies = 0
@@ -116,12 +118,15 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
     const message = messages[index]
     if (at) times.push(at)
     const date = localDay(at || session.modified)
-    const day = days.get(date) ?? { day: date, user: 0, assistant: 0, other: 0, output: 0, hours: new Array<number>(24).fill(0), tools: {}, skills: {} }
+    const day = days.get(date) ?? { day: date, user: 0, assistant: 0, other: 0, output: 0, hours: new Array<number>(24).fill(0), chars: 0, tools: {}, skills: {} }
     days.set(date, day)
     if (row.isPrompt) day.user += 1
     else if (row.type === 'assistant') day.assistant += 1
     else day.other += 1
     day.output += row.outputTokens
+    const parts = (message.message as Partial<ApiMessage> | undefined)?.content
+    // Only what the agent wrote: the indexed text also carries tool names and inputs.
+    if (row.type === 'assistant') day.chars += typeof parts === 'string' ? parts.length : Array.isArray(parts) ? parts.reduce((total, block) => total + (block.type === 'text' ? String(block.text).length : 0), 0) : 0
     if (at) day.hours[new Date(at).getHours()] += 1
     const raw = message.type === 'user' ? plainUserPromptText(message) : null
     if (raw && isInterruptMarker(raw)) {
@@ -181,7 +186,12 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
     const content = (message.message as Partial<ApiMessage> | undefined)?.content
     if (Array.isArray(content)) {
       for (const block of content as unknown as Record<string, unknown>[]) {
+        if (block?.type === 'tool_result' && at) {
+          const started = subagentStarts.get(String(block.tool_use_id))
+          if (started && at > started) subagentRuns.push([started, at])
+        }
         if (block?.type !== 'tool_use') continue
+        if ((block.name === 'Task' || block.name === 'Agent') && at) subagentStarts.set(String(block.id), at)
         const input = (block.input ?? {}) as Record<string, unknown>
         const filePath = typeof input.file_path === 'string' ? input.file_path : typeof input.path === 'string' ? input.path : ''
         const skill = block.name === 'Skill' && typeof input.skill === 'string' ? input.skill
@@ -221,6 +231,7 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
     prompts,
     replies,
     intervals,
+    subagentRuns,
     usage: [...usage.values()],
     tools,
     days: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)),

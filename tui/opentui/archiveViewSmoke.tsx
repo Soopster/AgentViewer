@@ -15,9 +15,9 @@ const now = Date.now()
 const day = new Date(now).toLocaleDateString('sv-SE')
 const record: ArchiveRecord = {
   key: 'claude:s1', provider: 'claude', sessionId: 's1', title: 'Fix the build', cwd: '/repo', modified: now,
-  startedAt: now - 60_000, endedAt: now, prompts: 1, replies: 1, intervals: [[now - 60_000, now]],
+  startedAt: now - 60_000, endedAt: now, prompts: 1, replies: 1, subagentRuns: [], intervals: [[now - 60_000, now]],
   usage: [{ day, model: 'claude-sonnet', input: 100, output: 50, cacheRead: 0, cacheWrite: 0, cost: null }],
-  tools: {}, skills: {}, turns: [], days: [{ day, user: 1, assistant: 1, other: 0, output: 50, hours: Array(24).fill(0), tools: {}, skills: {} }],
+  tools: {}, skills: {}, turns: [], days: [{ day, user: 1, assistant: 1, other: 0, output: 50, chars: 0, hours: Array(24).fill(0), tools: {}, skills: {} }],
   sequences: [], vitals: { toolMs: 0, slowest: null, subagents: 0 },
   health: { score: 55, grade: 'D', basis: ['outcome', 'tool_health'], outcome: 'completed', archetype: 'quick', penalties: { tool_retries: 10 }, compactions: 0, midTaskCompactions: 0 },
   friction: [], secrets: [], edits: [{ path: 'src/a.ts', at: now - 1000, tool: 'Edit', uuid: 'm1' }],

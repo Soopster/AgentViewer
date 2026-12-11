@@ -71,6 +71,7 @@ import { manifest as archiveSync } from '../../plugins/archive-sync/manifest'
 import { manifest as frictionIssues } from '../../plugins/friction-issues/manifest'
 import { manifest as semanticSearch } from '../../plugins/semantic-search/manifest'
 import { manifest as language } from '../../plugins/language/manifest'
+import { manifest as about } from '../../plugins/about/manifest'
 import { manifest as projectMap } from '../../plugins/project-map/manifest'
 import { manifest as sessionFilter } from '../../plugins/session-filter/manifest'
 import { manifest as sessionTrash } from '../../plugins/session-trash/manifest'
@@ -97,7 +98,7 @@ import { manifest as piInterview } from '../../plugins/pi-interview/manifest'
 import { manifest as webResults } from '../../plugins/web-results/manifest'
 import type { LocalPluginManifest } from './localManifest'
 
-export const PLUGIN_MANIFESTS = [pstack, mattSkills, specKit, compoundEngineering, instructionsManager, beads, projectMemory, codeGraph, corrections, workflowPacks, webResults, piInterview, skillsManager, adaptiveUi, planReview, proof, secondOpinion, advisor, chestertonsFence, focusMode, openInIde, loadingScreen, toasts, dynamicIsland, omniBar, analytics, git, files, editor, messaging, tasks, bridges, diagnostics, terminal, browser, subagents, pullRequests, checkpoints, fileHistory, coordination, herdr, desk, recaps, github, dailySummary, whatsNew, featureGuide, handoff, bookmarks, schedules, chiefOfStaff, skillPicker, provenance, lineCost, sessionExport, chatImport, sessionRecall, imageSearch, archiveSync, frictionIssues, semanticSearch, sessionTrash, projectMap, sessionFilter, language, comprehension, agentBlame, multiplayer, remoteAccess, piActivity, runDashboard, modViews, sessionInsights, didYouKnow, tabManager, sessionAlerts, tamagotchi, composerContext, promptLibrary, composerTools, better, goals, tips, composerStrip, themePicker, viewStudio, worktreeTasks, themesClassic, themesBrand, themesMaterial, themesTerminal] as const satisfies readonly PluginManifest[]
+export const PLUGIN_MANIFESTS = [pstack, mattSkills, specKit, compoundEngineering, instructionsManager, beads, projectMemory, codeGraph, corrections, workflowPacks, webResults, piInterview, skillsManager, adaptiveUi, planReview, proof, secondOpinion, advisor, chestertonsFence, focusMode, openInIde, loadingScreen, toasts, dynamicIsland, omniBar, analytics, git, files, editor, messaging, tasks, bridges, diagnostics, terminal, browser, subagents, pullRequests, checkpoints, fileHistory, coordination, herdr, desk, recaps, github, dailySummary, whatsNew, featureGuide, handoff, bookmarks, schedules, chiefOfStaff, skillPicker, provenance, lineCost, sessionExport, chatImport, sessionRecall, imageSearch, archiveSync, frictionIssues, semanticSearch, sessionTrash, projectMap, sessionFilter, language, about, comprehension, agentBlame, multiplayer, remoteAccess, piActivity, runDashboard, modViews, sessionInsights, didYouKnow, tabManager, sessionAlerts, tamagotchi, composerContext, promptLibrary, composerTools, better, goals, tips, composerStrip, themePicker, viewStudio, worktreeTasks, themesClassic, themesBrand, themesMaterial, themesTerminal] as const satisfies readonly PluginManifest[]
 
 type BundledManifest = (typeof PLUGIN_MANIFESTS)[number]
 export type PluginId = BundledManifest['id']

@@ -69,7 +69,7 @@ export function activityReport({ window, option }: ReportContext): ArchiveBlock[
       { label: 'Models', value: String(new Set(records.flatMap((record) => record.usage.map((bucket) => bucket.model))).size) },
       { label: 'Total Cost', value: fmtCost(cost) },
     ],
-  }, measure === 'concurrency' ? concurrencyChart(spans, window, splitBy === 'kind' ? (record) => automated(record) ? 'Automated' : 'Interactive' : (record) => record.provider) : messageChart(records, window, measure as 'user' | 'assistant'),
+  }, measure === 'concurrency' ? concurrencyChart(splitBy === 'kind' ? [...spans, ...subagentSpans(filtered)] : spans, window, splitBy === 'kind' ? (span) => span.subagent ? 'Subagents' : automated(span.record) ? 'Automated' : 'Interactive' : (span) => span.record.provider) : messageChart(records, window, measure as 'user' | 'assistant'),
   { kind: 'heatmap', half: true, title: 'Agent minutes by day and hour', noun: 'agent minutes', rowLabels: WEEKDAYS, values: grid.values },
   {
     kind: 'bars', half: true, controls: ['breakdown', 'weigh'], title: weigh === 'cost' ? 'Cost breakdown' : 'Agent time breakdown', empty: 'No activity in this range.',
@@ -114,19 +114,29 @@ function messageChart(records: ArchiveRecord[], window: Window, role: 'user' | '
 }
 
 /** The most agents of each kind working at once, per slice of the range. */
-function concurrencyChart(spans: Span[], window: Window, nameOf: (record: ArchiveRecord) => string): ArchiveBlock {
-  const from = window.from || spans[0]?.start || window.to
+/** Subagents run beside the session that started them. */
+function subagentSpans({ records, from, to }: Window): KindSpan[] {
+  return records.flatMap((record) => (record.subagentRuns ?? []).flatMap(([start, end]) => {
+    const clipped = { start: Math.max(start, from), end: Math.min(end, to), record, subagent: true }
+    return clipped.end > clipped.start ? [clipped] : []
+  }))
+}
+
+type KindSpan = Span & { subagent?: boolean }
+
+function concurrencyChart(spans: KindSpan[], window: Window, nameOf: (span: KindSpan) => string): ArchiveBlock {
+  const from = window.from || spans.reduce((first, span) => Math.min(first, span.start), window.to)
   const step = [HOUR_MS / 4, HOUR_MS, 2 * HOUR_MS, 6 * HOUR_MS, 12 * HOUR_MS, DAY_MS, 7 * DAY_MS].find((size) => (window.to - from) / size <= CHART_COLUMNS) ?? 30 * DAY_MS
   const count = Math.max(1, Math.ceil((window.to - from) / step))
   const labels = Array.from({ length: count }, (_, index) => {
     const at = from + index * step
     return step < DAY_MS && window.to - from <= 2 * DAY_MS ? new Date(at).toTimeString().slice(0, 5) : localDay(at)
   })
-  const agents = [...new Set(spans.map((span) => nameOf(span.record)))].sort().reverse()
+  const agents = [...new Set(spans.map((span) => nameOf(span)))].sort().reverse()
   const series = agents.map((name, color) => ({ name, color: color % SERIES_LIMIT, values: new Array<number>(count).fill(0) }))
   // One pass over the edges; at each new peak of a slice the split by agent is recorded.
   const edges = spans.flatMap((span) => {
-    const agent = agents.indexOf(nameOf(span.record))
+    const agent = agents.indexOf(nameOf(span))
     return [[span.start, 1, agent], [span.end, -1, agent]]
   }).sort((a, b) => a[0] - b[0] || a[1] - b[1])
   const live = new Array<number>(agents.length).fill(0)

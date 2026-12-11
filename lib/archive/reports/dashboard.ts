@@ -27,6 +27,7 @@ export function dashboardReport(context: ReportContext, outcomes: ArchiveOutcome
       user: sum(days.map((day) => day.user)),
       messages: sum(days.map((day) => day.user + day.assistant + day.other)),
       output: sum(days.map((day) => day.output)),
+      chars: sum(days.map((day) => day.chars ?? 0)),
       minutes: sum(record.intervals.map(([start, end]) => Math.max(0, end - start))) / 60_000,
     }
   }).filter((session) => session.messages > 0)
@@ -125,7 +126,7 @@ export function dashboardReport(context: ReportContext, outcomes: ArchiveOutcome
   }]
 }
 
-type Session = { record: ArchiveRecord; days: ArchiveDay[]; user: number; messages: number; output: number; minutes: number }
+type Session = { record: ArchiveRecord; days: ArchiveDay[]; user: number; messages: number; output: number; chars: number; minutes: number }
 
 function histogram(title: string, values: number[], buckets: Bucket[]): ArchiveBlock {
   return {
@@ -160,6 +161,7 @@ function shape({ window }: ReportContext, sessions: Session[]): ArchiveBlock[] {
       { label: 'Turn cycle p50', value: fmtDuration(quantile(cycle, 0.5)), detail: `p90 ${fmtDuration(quantile(cycle, 0.9))}` },
       { label: 'Messages / active min', value: rate(sum(sessions.map((session) => session.messages))) },
       { label: 'Tool calls / active min', value: rate(calls) },
+      { label: 'Chars / active min', value: activeMinutes ? fmtNum(sum(sessions.map((session) => session.chars)) / activeMinutes) : '—' },
       { label: 'Output tokens / active min', value: activeMinutes ? fmtNum(sum(sessions.map((session) => session.output)) / activeMinutes) : '—' },
     ],
   }, {

@@ -1,0 +1,28 @@
+// Which Agent Viewer is running: version, commit and where it keeps its data.
+import { execFile } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { archiveDirectory } from '../archive/store'
+import type { PanelModule, PanelRow } from './types'
+
+const run = promisify(execFile)
+
+export const about: PanelModule = {
+  async read() {
+    const root = process.env.AGENT_VIEWER_ROOT ?? process.cwd()
+    const pkg = await readFile(path.join(root, 'package.json'), 'utf8').then((text) => JSON.parse(text) as { name?: string; version?: string }).catch(() => null)
+    // An installed copy has no repository; the version alone identifies it.
+    const git = pkg?.name === 'agent-viewer' ? await run('git', ['-C', root, 'log', '-1', '--format=%h%x09%cs']).then(({ stdout }) => stdout.trim().split('\t')).catch(() => []) : []
+    const rows: PanelRow[] = [
+      { id: 'version', label: 'Version', right: pkg?.name === 'agent-viewer' ? pkg.version ?? 'unknown' : 'unknown' },
+      ...(git[0] ? [{ id: 'commit', label: 'Commit', right: git[0] }, { id: 'date', label: 'Commit date', right: git[1] ?? '' }] : []),
+      { id: 'runtime', label: 'Runtime', right: process.versions.bun ? `Bun ${process.versions.bun}` : `Node ${process.versions.node}` },
+      { id: 'archive', label: 'Report archive', detail: archiveDirectory() },
+    ]
+    return { title: 'About Agent Viewer', note: 'A local viewer for AI agent sessions.', rows, actions: [] }
+  },
+  async act() {
+    throw new Error('Nothing to do here.')
+  },
+}

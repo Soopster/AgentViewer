@@ -60,6 +60,7 @@ export const tuiPluginViews = createPluginViewRegistry<TuiPluginView>('tui', {
   'semantic-search': async () => (await import('../../../plugins/semantic-search/tui')).module,
   'project-map': async () => (await import('../../../plugins/project-map/tui')).module,
   language: async () => (await import('../../../plugins/language/tui')).module,
+  about: async () => (await import('../../../plugins/about/tui')).module,
   'session-filter': async () => (await import('../../../plugins/session-filter/tui')).module,
   'session-trash': async () => (await import('../../../plugins/session-trash/tui')).module,
   'line-cost': async () => (await import('../../../plugins/line-cost/tui')).module,

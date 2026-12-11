@@ -36,6 +36,7 @@ export const webPluginViews = createPluginViewRegistry<WebPluginView>('web', {
   'semantic-search': async () => (await import('@/plugins/semantic-search/web')).module,
   'project-map': async () => (await import('@/plugins/project-map/web')).module,
   language: async () => (await import('@/plugins/language/web')).module,
+  about: async () => (await import('@/plugins/about/web')).module,
   'session-filter': async () => (await import('@/plugins/session-filter/web')).module,
   'session-trash': async () => (await import('@/plugins/session-trash/web')).module,
   'line-cost': async () => (await import('@/plugins/line-cost/web')).module,

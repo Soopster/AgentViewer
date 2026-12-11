@@ -62,7 +62,11 @@ export function buildReport(records: readonly ArchiveRecord[], request: ArchiveR
   const chosenProject = request.options?.project && projects.includes(request.options.project) ? request.options.project : ''
   const scope = root || chosenProject
   const model = request.model && models.includes(request.model) ? request.model : null
+  const machines = [...new Set(records.flatMap((record) => record.machine ? [record.machine] : []))].sort()
+  // 'local' is this machine, whose records carry no name.
+  const machine = ['local', ...machines].find((entry) => entry === request.options?.machine) ?? ''
   let selected = records.filter((record) => {
+    if (machine && (record.machine ?? 'local') !== machine) return false
     if (request.provider && record.provider !== request.provider) return false
     if (!scope) return true
     const own = projectRoot(record.cwd)
@@ -95,6 +99,7 @@ export function buildReport(records: readonly ArchiveRecord[], request: ArchiveR
   if (request.report !== 'session') {
     if (!root) controls.push({ id: 'project', label: 'Project', value: chosenProject, options: [{ id: '', label: 'All' }, ...projects.map((id) => ({ id, label: projectName(id) }))] })
     controls.push({ id: 'provider', label: 'Agent', value: request.provider ?? '', options: [{ id: '', label: 'All' }, ...providers.map((id) => ({ id, label: id }))] })
+    if (machines.length) controls.push({ id: 'machine', label: 'Machine', value: machine, options: [{ id: '', label: 'All' }, { id: 'local', label: 'This machine' }, ...machines.map((id) => ({ id, label: id }))] })
     if (models.length) controls.push({ id: 'model', label: 'Model', value: model ?? '', options: [{ id: '', label: 'All' }, ...models.map((id) => ({ id, label: id }))] })
   }
   const subtitle = request.report === 'session'

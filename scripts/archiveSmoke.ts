@@ -129,6 +129,19 @@ assert.match(markdown('dashboard', 'overview', undefined, { hour: '0', weekday: 
 const busyHours = records.flatMap((entry) => entry.days.flatMap((day) => day.hours.flatMap((count, hour) => count ? [hour] : [])))
 const quiet = Array.from({ length: 24 }, (_, hour) => hour).find((hour) => !busyHours.includes(hour))!
 assert.match(markdown('dashboard', 'overview', undefined, { hour: String(quiet) }), /\*\*Sessions:\*\* 0/, 'an hour nobody worked leaves no session')
+const spawned = deriveRecord({ key: 'claude:s9', provider: 'claude', sessionId: 's9', title: 'Spawn', cwd: '/repo', modified: now }, [
+  { type: 'assistant', uuid: 'a', session_id: 's9', parent_tool_use_id: null, timestamp: new Date(now - 60_000).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Looking' }, { type: 'tool_use', id: 't1', name: 'Task', input: {} }] } },
+  { type: 'user', uuid: 'b', session_id: 's9', parent_tool_use_id: null, timestamp: new Date(now - 30_000).toISOString(), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'done' }] } },
+] as never)
+assert.deepEqual(spawned.subagentRuns, [[now - 60_000, now - 30_000]])
+assert.equal(spawned.days.reduce((total, day) => total + day.chars, 0), 'Looking'.length)
+const withSubagent = buildReport([spawned], { report: 'activity' }, scan, now).blocks.find((block) => block.kind === 'chart')
+assert.ok(withSubagent?.kind === 'chart' && withSubagent.series.some((series) => series.name === 'Subagents'))
+const elsewhere = [records[0], { ...records[1], machine: 'laptop' }]
+const only = (machine: string) => buildReport(elsewhere, { report: 'usage', options: { machine } }, scan, now).subtitle
+assert.match(only('laptop'), /1 sessions/)
+assert.match(only('local'), /1 sessions/)
+assert.match(only(''), /2 sessions/)
 const treemap = squarify([5, 3, 2], 100, 50)
 assert.ok(Math.abs(treemap.reduce((sum, rect) => sum + rect.width * rect.height, 0) - 5000) < 1e-6)
 assert.match(markdown('quality', 'friction'), /Correction/)

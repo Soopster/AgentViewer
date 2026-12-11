@@ -96,7 +96,7 @@ async function databaseRecords(): Promise<ArchiveRecord[]> {
 /** This machine's records first: a session both hold is counted once. */
 export async function withOtherMachines(own: ArchiveRecord[]): Promise<ArchiveRecord[]> {
   const merged = new Map(own.map((record) => [record.key, record]))
-  for (const machine of await readOtherMachines()) for (const record of machine.records) if (!merged.has(record.key)) merged.set(record.key, record)
+  for (const machine of await readOtherMachines()) for (const record of machine.records) if (!merged.has(record.key)) merged.set(record.key, { ...record, machine: machine.machine })
   for (const record of await databaseRecords()) if (!merged.has(record.key)) merged.set(record.key, record)
   return [...merged.values()]
 }
