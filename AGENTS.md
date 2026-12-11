@@ -224,3 +224,11 @@ Concrete recipes for typical asks. Each lists every file you usually need to tou
 - **Add an OpenTUI feature keybinding or modal** → its plugin manifest and TUI surface adapter. Core input precedence stays in `tui/opentui/App.tsx`; heavy work stays in workers, outside the render thread.
 
 Verification after a change: `npx tsc --noEmit` (web) and/or `npm run tui:check` (OpenTUI). There is no test runner.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
