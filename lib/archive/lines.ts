@@ -10,10 +10,12 @@ export type ReportSpan = { text: string; tone: LineTone }
 export type ReportLine = {
   spans: ReportSpan[]
   ref?: ArchiveRef
-  /** Enter or a click steps this control. */
+  /** Enter or a click opens this control. */
   control?: string
   /** Enter or a click opens or closes this row. */
   toggle?: string
+  /** The clickable columns of an action in a side-by-side row. */
+  actionColumns?: { from: number; to: number }
 }
 
 /** At this width two half panels sit side by side. */
@@ -286,7 +288,11 @@ export function reportLines(document: ArchiveDocument, width: number, opened: Re
       const right = draw(next, width - half - 1)
       for (let row = 0; row < Math.max(left.length, right.length); row += 1) {
         const side = [left[row], right[row]].find((entry) => entry?.ref || entry?.control || entry?.toggle)
-        lines.push({ ref: side?.ref, control: side?.control, toggle: side?.toggle, spans: [...fit(left[row]?.spans ?? [], half), span(' '), ...(right[row]?.spans ?? [])] })
+        lines.push({
+          ref: side?.ref, control: side?.control, toggle: side?.toggle,
+          actionColumns: side ? (side === left[row] ? { from: 0, to: half } : { from: half + 1, to: width }) : undefined,
+          spans: [...fit(left[row]?.spans ?? [], half), span(' '), ...(right[row]?.spans ?? [])],
+        })
       }
       index += 1
       continue

@@ -21,6 +21,7 @@ function AnalyticsSurface(props: TuiPluginViewProps & { session: boolean }) {
   // `s` and `S` step through the sections ahead of whatever is showing.
   const register: TuiPluginViewProps['registerKeys'] = (handler) => registerKeys(handler && ((key) => {
     if ((key.sequence === 's' || key.sequence === 'S') && !key.ctrl) {
+      if (section !== 'current' && handler(key)) return true
       const at = sections.findIndex((entry) => entry.id === sectionRef.current)
       setSection(sections[(at + (key.sequence === 's' ? 1 : -1) + sections.length) % sections.length].id)
       return true
