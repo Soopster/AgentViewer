@@ -48,17 +48,17 @@ export type ArchiveBlock = Placed & (
   /** A time series: columns per label, one stacked segment per series. */
   | { kind: 'chart'; title: string; unit: ArchiveUnit; labels: string[]; series: { name: string; color: number; values: number[] }[]; tones?: (ArchiveTone | undefined)[]; max?: number; caption?: string; empty?: string }
   /** Parts of a whole, as tiles sized by share with a ranked list beside them. */
-  | { kind: 'treemap'; title: string; items: { label: string; value: number; text: string; share: number; color: number }[]; empty?: string }
+  | { kind: 'treemap'; title: string; items: { label: string; value: number; text: string; share: number; color: number; /** The control choice that narrows the report to this item. */ pick?: { control: string; value: string } }[]; empty?: string }
   /** One bar divided into its parts. */
   | { kind: 'split'; title: string; parts: { label: string; value: number; tone?: ArchiveTone }[]; empty?: string }
   /** A numbered list of sessions. */
   | { kind: 'ranked'; title: string; rows: { pill: string; label: string; sub: string; middle?: string; value: string; ref?: ArchiveRef }[]; empty?: string }
-  | { kind: 'bars'; title: string; rows: { label: string; value: number; text: string; detail?: string; tone?: ArchiveTone; color?: number; ref?: ArchiveRef }[]; footer?: { text: string; tone?: ArchiveTone }; empty?: string }
+  | { kind: 'bars'; title: string; rows: { label: string; value: number; text: string; detail?: string; tone?: ArchiveTone; color?: number; ref?: ArchiveRef; /** Segments of the bar, summing to `value`. */ parts?: { label: string; value: number; color: number }[] }[]; footer?: { text: string; tone?: ArchiveTone }; empty?: string }
   | { kind: 'table'; title: string; columns: { label: string; align?: 'right'; grow?: boolean }[]; rows: { cells: string[]; ref?: ArchiveRef; tone?: ArchiveTone }[]; empty?: string }
   /** Days as a contribution calendar: one column per week, Monday first; -1 pads. */
   | { kind: 'calendar'; title: string; weeks: number[][]; months: { column: number; label: string }[]; days: string[][]; unit: ArchiveUnit }
   /** Hour-of-week intensity: one row per weekday, 24 columns. */
-  | { kind: 'heatmap'; title: string; rowLabels: string[]; values: number[][] }
+  | { kind: 'heatmap'; title: string; noun: string; rowLabels: string[]; values: number[][] }
   | { kind: 'note'; text: string; tone?: ArchiveTone }
   /** Rows that open to show what is under them. */
   | { kind: 'groups'; title: string; rows: ArchiveGroupRow[]; empty?: string }

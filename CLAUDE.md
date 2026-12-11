@@ -3535,6 +3535,7 @@ AgentsView's cross-session reports, built here over providers' SDK reads. `scann
 - Impure inputs are read by `service.ts` and passed in: git outcomes (`outcomes.ts`, opt-in, spawns per repository) and
   saved insights (`insights.ts`, a model call made only on request, two presses).
 - Per-session facts (tool empty/repeat/recovery rates, error sequences, timing) come from `toolStats.ts` at derive time.
+- A session's tool-effectiveness review (`insights.ts`, `reviewRows`) keeps only conclusions that cite a call it was shown.
 - **Secrets are never stored** (`secrets.ts`: redacted preview and hash). `/api/archive` is POST only, so write scope.
 - The TUI scans in a worker (`scanWorker.ts`, also listed in `scripts/prepareDesktopResources.mjs`).
 - `agent-viewer report <usage|dashboard|activity|quality|edits|secrets|session|insight|scan|statusline|export>` needs no daemon.

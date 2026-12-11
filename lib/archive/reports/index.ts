@@ -90,7 +90,7 @@ export function buildReport(records: readonly ArchiveRecord[], request: ArchiveR
     : request.report === 'quality' ? qualityReport(context, extras.insights ?? [])
     : request.report === 'edits' ? editsReport(context)
     : request.report === 'secrets' ? secretsReport(context)
-    : sessionReport(records.find((record) => record.provider === request.session?.provider && record.sessionId === request.session?.sessionId))
+    : sessionReport(records.find((record) => record.provider === request.session?.provider && record.sessionId === request.session?.sessionId), extras.insights)
 
   if (request.report !== 'session') {
     if (!root) controls.push({ id: 'project', label: 'Project', value: chosenProject, options: [{ id: '', label: 'All' }, ...projects.map((id) => ({ id, label: projectName(id) }))] })

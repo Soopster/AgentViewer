@@ -103,7 +103,7 @@ export function dashboardReport(context: ReportContext, outcomes: ArchiveOutcome
   }, { kind: 'calendar', controls: ['heat'], title: 'Activity', unit: 'count', ...calendar(axis, perDay) }, {
     kind: 'chart', controls: ['bucket', 'count', ...(counted === 'messages' ? ['share'] : [])], title: 'Activity timeline', unit: 'count', labels, series, empty: 'No activity in this range.', ...(share ? { max: 100 } : {}),
   },
-  { kind: 'heatmap', half: true, title: 'Messages by day and hour', rowLabels: WEEKDAYS, values: grid.values },
+  { kind: 'heatmap', half: true, title: 'Messages by day and hour', noun: 'messages', rowLabels: WEEKDAYS, values: grid.values },
   {
     kind: 'ranked', half: true, controls: ['rank'], title: 'Top sessions', empty: 'No sessions in this range.',
     rows: [...sessions].sort((a, b) => rankOf(b) - rankOf(a)).slice(0, 10).map((session) => ({
@@ -216,9 +216,9 @@ function tools({ window }: ReportContext, records: ArchiveRecord[], inWindow: (d
     rows: [...categories].sort((a, b) => b[1] - a[1]).map(([name, calls], index) => ({ label: name, value: calls, text: fmtNum(calls), color: index % SERIES_LIMIT })),
   }, { kind: 'chart', half: true, title: 'Tool usage over time', unit: 'count', labels: axis.labels, series: trend([...categoryDays]), empty: 'No tool calls in this range.' }, {
     kind: 'table', title: 'Tools', empty: 'No tool calls in this range.',
-    columns: [{ label: 'Tool', grow: true }, { label: 'Calls', align: 'right' }, { label: 'Failed', align: 'right' }, { label: 'Empty rate', align: 'right' }, { label: 'Repeat rate', align: 'right' }, { label: 'Recovery rate', align: 'right' }, { label: 'Sessions', align: 'right' }],
+    columns: [{ label: 'Tool', grow: true }, { label: 'Calls', align: 'right' }, { label: 'Share', align: 'right' }, { label: 'Failed', align: 'right' }, { label: 'Empty rate', align: 'right' }, { label: 'Repeat rate', align: 'right' }, { label: 'Recovery rate', align: 'right' }, { label: 'Sessions', align: 'right' }],
     rows: [...totals].sort((a, b) => b[1].calls - a[1].calls).slice(0, 30).map(([name, use]) => ({
-      cells: [name, fmtNum(use.calls), pct(use.errors, use.calls), pct(use.empty, use.calls), pct(use.repeats, use.calls), use.recovered + use.abandoned ? pct(use.recovered, use.recovered + use.abandoned) : 'n/a', fmtNum(use.sessions.length)],
+      cells: [name, fmtNum(use.calls), pct(use.calls, [...totals.values()].reduce((a, b) => a + b.calls, 0)), pct(use.errors, use.calls), pct(use.empty, use.calls), pct(use.repeats, use.calls), use.recovered + use.abandoned ? pct(use.recovered, use.recovered + use.abandoned) : 'n/a', fmtNum(use.sessions.length)],
       ref: refOf([...use.sessions].sort((a, b) => b.tools[name].errors - a.tools[name].errors)[0]),
     })),
   }, {
@@ -246,11 +246,21 @@ function agents({ window }: ReportContext, sessions: Session[]): ArchiveBlock[] 
   const used = (names: RegExp) => sessions.filter((session) => Object.keys(session.record.tools).some((tool) => names.test(tool))).length
   return [{
     kind: 'table', title: 'Agent comparison', empty: 'No sessions in this range.',
-    columns: [{ label: 'Agent', grow: true }, { label: 'Sessions', align: 'right' }, { label: 'Messages', align: 'right' }, { label: 'Msg/session', align: 'right' }, { label: 'Avg min', align: 'right' }, { label: 'Tool calls', align: 'right' }, { label: 'First reply p50', align: 'right' }, { label: 'Health', align: 'right' }, { label: 'Cost', align: 'right' }],
-    rows: rows.map(({ name, own, records, usage, scored, first }) => ({ cells: [
-      name, fmtNum(own.length), fmtNum(sum(own.map((session) => session.messages))), mean(own.map((session) => session.messages)).toFixed(1), mean(own.map((session) => session.minutes)).toFixed(1),
-      fmtNum(sum(records.map((record) => sum(Object.values(record.tools).map((tool) => tool.calls))))), fmtDuration(quantile(first, 0.5)), scored.length ? String(Math.round(mean(scored))) : '—', usage.cost ? `$${usage.cost.toFixed(2)}` : '—',
-    ] })),
+    columns: [{ label: 'Agent', grow: true }, { label: 'Sessions', align: 'right' }, { label: 'Messages', align: 'right' }, { label: 'Msg/session', align: 'right' }, { label: 'Avg min', align: 'right' }, { label: 'Tool calls', align: 'right' }, { label: 'Msg/min', align: 'right' }, { label: 'Tools/min', align: 'right' }, { label: 'First reply p50', align: 'right' }, { label: 'Turn p50', align: 'right' }, { label: 'Health', align: 'right' }, { label: 'Cost', align: 'right' }, { label: 'Top categories' }],
+    rows: rows.map(({ name, own, records, usage, scored, first }) => {
+      const minutes = sum(own.map((session) => session.minutes))
+      const messages = sum(own.map((session) => session.messages))
+      const categories = new Map<string, number>()
+      for (const record of records) for (const [tool, use] of Object.entries(record.tools)) categories.set(toolCategory(tool), (categories.get(toolCategory(tool)) ?? 0) + use.calls)
+      const calls = sum([...categories.values()])
+      const perMinute = (value: number) => minutes ? (value / minutes).toFixed(1) : '—'
+      const cycle = records.flatMap((record) => record.turns.flatMap((turn) => inRange(window, turn.at) ? [turn.durationMs] : []))
+      return { cells: [
+        name, fmtNum(own.length), fmtNum(messages), mean(own.map((session) => session.messages)).toFixed(1), mean(own.map((session) => session.minutes)).toFixed(1),
+        fmtNum(calls), perMinute(messages), perMinute(calls), fmtDuration(quantile(first, 0.5)), fmtDuration(quantile(cycle, 0.5)), scored.length ? String(Math.round(mean(scored))) : '—', usage.cost ? `$${usage.cost.toFixed(2)}` : '—',
+        [...categories].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([category]) => category).join(', '),
+      ] }
+    }),
   }, {
     kind: 'treemap', half: true, title: 'Agent mix (sessions)', empty: 'No sessions in this range.',
     items: rows.sort((a, b) => b.own.length - a.own.length).map((row, color) => ({ label: row.name, value: row.own.length, text: plural(row.own.length, 'session'), share: row.own.length / sessions.length, color })),

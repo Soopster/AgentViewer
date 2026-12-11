@@ -84,7 +84,7 @@ export function usageReport({ request, view, window, option }: ReportContext): A
     series: [...stacked].sort((a, b) => a[0] - b[0]).map(([color, values]) => ({ name: seriesName(color), color, values })),
   }, {
     kind: 'treemap', controls: ['group', 'scale'], title: metric === 'cost' ? 'Cost attribution' : 'Token attribution', empty: none,
-    items: groups.filter(([, value]) => metricOf(value) > 0).slice(0, 100).map(([key, value]) => ({ label: label(key), value: sized(metricOf(value)), text: text(value), share: whole ? metricOf(value) / whole : 0, color: colorOf.get(key)! })),
+    items: groups.filter(([, value]) => metricOf(value) > 0).slice(0, 100).map(([key, value]) => ({ label: label(key), value: sized(metricOf(value)), text: text(value), share: whole ? metricOf(value) / whole : 0, color: colorOf.get(key)!, pick: key ? { control: group === 'agent' ? 'provider' : group, value: key } : undefined })),
   }]
 
   // Two slices side by side, by default the two largest.

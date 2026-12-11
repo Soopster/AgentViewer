@@ -168,6 +168,38 @@ export async function semanticSearch(query: string, limit = 30): Promise<Semanti
   return hits.sort((a, b) => b.score - a.score).slice(0, limit)
 }
 
+/** Reciprocal rank fusion: a session ranked well by either list rises, by both rises most. */
+export function fuseHits(meaning: SemanticHit[], words: SemanticHit[], limit = 30): SemanticHit[] {
+  const fused = new Map<string, SemanticHit>()
+  for (const list of [meaning, words]) {
+    list.forEach((hit, rank) => {
+      const before = fused.get(hit.key)
+      fused.set(hit.key, { ...(before ?? hit), score: (before?.score ?? 0) + 1 / (60 + rank) })
+    })
+  }
+  return [...fused.values()].sort((a, b) => b.score - a.score).slice(0, limit)
+}
+
+async function wordSearch(query: string, limit = 30): Promise<SemanticHit[]> {
+  const { searchPersistedSessions } = await import('../sessionPersistence')
+  const keys = new Map(Object.values((await readArchive()).records).map((record) => [`${record.provider}:${record.sessionId}`, record.key]))
+  const { results } = await searchPersistedSessions({ query, limit })
+  return results.flatMap((result): SemanticHit[] => {
+    const key = keys.get(`${result.session.provider}:${result.session.sessionId}`)
+    const match = result.matches[0]
+    return key && match ? [{ key, score: result.score, uuid: match.uuid, role: match.type, text: redactText(match.snippet).text }] : []
+  })
+}
+
+const modeFile = () => panelPath('search-mode.json')
+const searchMode = async () => (await readJson<{ mode?: string }>(modeFile(), {})).mode === 'meaning' ? 'meaning' : 'hybrid'
+
+async function search(query: string): Promise<SemanticHit[]> {
+  const meaning = await semanticSearch(query)
+  // The word index may not exist yet; meaning alone still answers.
+  return await searchMode() === 'meaning' ? meaning : fuseHits(meaning, await wordSearch(query).catch(() => []))
+}
+
 async function describe(hits: SemanticHit[]): Promise<PanelRow[]> {
   const records: Record<string, ArchiveRecord> = (await readArchive()).records
   const imports = new Map((await readImports()).map((chat) => [`import:${chat.id}`, chat]))
@@ -197,17 +229,23 @@ export const semanticSearchPanel: PanelModule = {
         : progress?.error ? `Indexing stopped: ${progress.error}` : progress ? `${config.model} · index built ${new Date(progress.at).toLocaleString()}` : `${config.model} · press build to index`
     return {
       title: 'Semantic search',
-      note: state,
-      rows: config && query?.trim() ? await describe(await semanticSearch(query.trim())) : [],
+      note: `${state} · ${await searchMode() === 'hybrid' ? 'meaning and words' : 'meaning only'}`,
+      rows: config && query?.trim() ? await describe(await search(query.trim())) : [],
       actions: [
         { id: 'configure', key: 'c', label: 'Configure', input: 'URL and model — conversation text is sent to this endpoint' },
         { id: 'build', key: 'b', label: 'Build index' },
+        { id: 'mode', key: 'm', label: 'Hybrid / meaning only' },
         { id: 'clear', key: 'x', label: 'Delete index', confirm: 'Delete every stored vector?' },
       ],
     }
   },
   async act({ action, value }) {
     if (action === 'configure' && value) return configureEmbeddings(value)
+    if (action === 'mode') {
+      const mode = await searchMode() === 'hybrid' ? 'meaning' : 'hybrid'
+      await writeJson(modeFile(), { mode })
+      return mode === 'hybrid' ? 'Searching by meaning and words' : 'Searching by meaning only'
+    }
     if (action === 'build') {
       const config = await embeddingConfig()
       if (!config) throw new Error('Set an embeddings endpoint first.')

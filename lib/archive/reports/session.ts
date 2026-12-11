@@ -4,16 +4,17 @@ import { fmtCost, fmtDuration, fmtNum } from '../../analytics'
 import { archetypeLabel, penaltyLabel, type SessionArchetype } from '../../healthScore'
 import type { ArchiveBlock, ArchiveRecord } from '../types'
 import { GRADE_TONE, pct, refOf, when } from './shared'
-import { FRICTION_LABELS } from './quality'
+import { FRICTION_LABELS, insightBlock, type ArchiveInsight } from './quality'
 
 const ENDING = { recovered: ['Recovered', 'good'], abandoned: ['Abandoned', 'bad'], open: ['Open', 'warn'], unknown: ['Unknown', undefined] } as const
 const STATUS = { ok: 'returned content', error: 'error', empty: 'empty', open: 'no result' } as const
 
-export function sessionReport(record: ArchiveRecord | undefined): ArchiveBlock[] {
+export function sessionReport(record: ArchiveRecord | undefined, insights: readonly ArchiveInsight[] = []): ArchiveBlock[] {
   if (!record) return [{ kind: 'note', tone: 'dim', text: 'This session has not been read yet. It appears after the next scan.' }]
   const { health, vitals } = record
   const calls = Object.values(record.tools).reduce((sum, tool) => sum + tool.calls, 0)
   const cost = record.usage.reduce((sum, bucket) => sum + (bucket.cost ?? 0), 0)
+  const review = insights.find((entry) => entry.session === record.key)
   const penalties = Object.entries(health.penalties).sort((a, b) => b[1] - a[1])
   return [{
     kind: 'tiles', tiles: [
@@ -27,6 +28,12 @@ export function sessionReport(record: ArchiveRecord | undefined): ArchiveBlock[]
       { label: 'Subagents', value: String(vitals.subagents) },
       { label: 'Cost', value: fmtCost(cost) },
     ],
+  }, ...(review ? insightBlock(review) : []), {
+    kind: 'bars', title: 'Turn activity', empty: 'No timed turns.',
+    rows: record.turns.slice(-30).map((turn, index) => ({
+      label: `${record.turns.length - Math.min(30, record.turns.length) + index + 1} · ${when(turn.at)}`, value: turn.durationMs, text: fmtDuration(turn.durationMs),
+      detail: turn.firstResponseMs === null ? undefined : `first reply ${fmtDuration(turn.firstResponseMs)}`, color: 0,
+    })),
   }, {
     kind: 'table', title: 'Penalties', empty: 'No deductions.',
     columns: [{ label: 'Points', align: 'right' }, { label: 'Signal', grow: true }],

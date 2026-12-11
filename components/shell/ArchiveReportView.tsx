@@ -60,7 +60,8 @@ function Chart({ block }: { block: Extract<ArchiveBlock, { kind: 'chart' }> }) {
   const [style, setStyle] = useState(stackable ? 'area' : 'bars')
   const [hover, setHover] = useState<number | null>(null)
   const totals = block.labels.map((_, column) => block.series.reduce((sum, series) => sum + series.values[column], 0))
-  const max = block.max ?? Math.max(0, ...totals)
+  // Lines are not stacked, so the scale is the largest single series.
+  const max = block.max ?? Math.max(0, ...(style === 'lines' ? block.series.flatMap((series) => series.values) : totals))
   const count = block.labels.length
   const slot = CHART_WIDTH / Math.max(count, 1)
   const y = (value: number) => CHART_HEIGHT - (max ? value / max * (CHART_HEIGHT - 6) : 0)
@@ -70,7 +71,7 @@ function Chart({ block }: { block: Extract<ArchiveBlock, { kind: 'chart' }> }) {
     series.values.forEach((value, column) => { below[column] += value })
     return { series, base, top: [...below] }
   })
-  const actions = stackable && count > 1 ? <Segments label="Chart style" value={style} onSelect={setStyle} options={[{ id: 'area', label: 'Area' }, { id: 'bars', label: 'Bars' }]} /> : undefined
+  const actions = stackable && count > 1 ? <Segments label="Chart style" value={style} onSelect={setStyle} options={[{ id: 'area', label: 'Area' }, { id: 'lines', label: 'Lines' }, { id: 'bars', label: 'Bars' }]} /> : undefined
   return (
     <Panel title={block.title} actions={actions}>
       {!max || !block.series.length ? <Empty text={block.empty} /> : (
@@ -82,7 +83,9 @@ function Chart({ block }: { block: Extract<ArchiveBlock, { kind: 'chart' }> }) {
             </div>
             <svg viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} preserveAspectRatio="none" role="img" aria-label={block.title} style={{ flex: 1, height: CHART_HEIGHT, minWidth: 0 }} onMouseLeave={() => setHover(null)}>
               {[0, 0.5, 1].map((part) => <line key={part} x1="0" x2={CHART_WIDTH} y1={y(max * part)} y2={y(max * part)} stroke="var(--border)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />)}
-              {style === 'area' && count > 1
+              {style === 'lines' && count > 1
+                ? block.series.map((series, at) => <polyline key={`${series.name}:${at}`} fill="none" stroke={seriesColor(series.color)} strokeWidth={2} vectorEffect="non-scaling-stroke" points={series.values.map((value, column) => `${(column + 0.5) * slot},${y(value)}`).join(' ')} />)
+                : style === 'area' && count > 1
                 ? layers.map(({ series, base, top }, at) => <path key={`${series.name}:${at}`} fill={seriesColor(series.color)} fillOpacity={0.9}
                     d={`M${top.map((value, column) => `${(column + 0.5) * slot},${y(value)}`).join(' L')} L${base.map((value, column) => `${(column + 0.5) * slot},${y(value)}`).reverse().join(' L')} Z`} />)
                 : layers.map(({ series, base, top }) => top.map((value, column) => series.values[column] > 0
@@ -101,9 +104,10 @@ function Chart({ block }: { block: Extract<ArchiveBlock, { kind: 'chart' }> }) {
   )
 }
 
-function Treemap({ block }: { block: Extract<ArchiveBlock, { kind: 'treemap' }> }) {
+function Treemap({ block, pick }: { block: Extract<ArchiveBlock, { kind: 'treemap' }>; pick: (control: string, value: string) => void }) {
   const [mode, setMode] = useState('treemap')
   const rects = squarify(block.items.map((item) => item.value), 1000, 260)
+  const choose = (item: (typeof block.items)[number]) => item.pick ? { role: 'button', tabIndex: 0, onClick: () => pick(item.pick!.control, item.pick!.value), onKeyDown: (event: React.KeyboardEvent) => { if (event.key === 'Enter') pick(item.pick!.control, item.pick!.value) } } : {}
   return (
     <Panel title={block.title} actions={<Segments label="Attribution style" value={mode} onSelect={setMode} options={[{ id: 'treemap', label: 'Treemap' }, { id: 'list', label: 'List' }]} />}>
       {!block.items.length ? <Empty text={block.empty} /> : (
@@ -113,7 +117,7 @@ function Treemap({ block }: { block: Extract<ArchiveBlock, { kind: 'treemap' }> 
               {rects.map((rect) => {
                 const item = block.items[rect.index]
                 return (
-                  <div key={rect.index} title={`${item.label} · ${item.text} · ${(item.share * 100).toFixed(1)}%`} style={{ position: 'absolute', left: `${rect.x / 10}%`, top: rect.y, width: `calc(${rect.width / 10}% - 2px)`, height: Math.max(rect.height - 2, 1), background: seriesColor(item.color), borderRadius: 3, color: '#fff', padding: rect.width > 80 && rect.height > 34 ? '4px 6px' : 0, overflow: 'hidden', fontSize: 11, lineHeight: 1.35 }}>
+                  <div key={rect.index} {...choose(item)} title={`${item.label} · ${item.text} · ${(item.share * 100).toFixed(1)}%${item.pick ? ' · click to filter' : ''}`} style={{ cursor: item.pick ? 'pointer' : 'default', position: 'absolute', left: `${rect.x / 10}%`, top: rect.y, width: `calc(${rect.width / 10}% - 2px)`, height: Math.max(rect.height - 2, 1), background: seriesColor(item.color), borderRadius: 3, color: '#fff', padding: rect.width > 80 && rect.height > 34 ? '4px 6px' : 0, overflow: 'hidden', fontSize: 11, lineHeight: 1.35 }}>
                     {rect.width > 80 && rect.height > 34 ? <><strong style={{ fontSize: 13 }}>{item.label}</strong><br />{item.text}<br />{(item.share * 100).toFixed(1)}%</> : null}
                   </div>
                 )
@@ -122,7 +126,7 @@ function Treemap({ block }: { block: Extract<ArchiveBlock, { kind: 'treemap' }> 
           ) : null}
           <ol style={{ flex: '1 1 220px', margin: 0, padding: 0, listStyle: 'none', fontSize: 12, maxHeight: 260, overflow: 'auto' }}>
             {block.items.map((item, index) => (
-              <li key={`${item.label}:${index}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
+              <li key={`${item.label}:${index}`} {...choose(item)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', cursor: item.pick ? 'pointer' : 'default' }}>
                 <span style={{ width: 18, textAlign: 'right', ...MUTED }}>{index + 1}</span>
                 <span style={{ width: 8, height: 8, borderRadius: 4, background: seriesColor(item.color) }} />
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
@@ -176,7 +180,7 @@ function Prose({ text }: { text: string }) {
   )
 }
 
-function Block({ block, open, pickDay }: { block: ArchiveBlock; open: (ref: ArchiveRef) => void; pickDay: (day: string) => void }) {
+function Block({ block, open, pickDay, pick }: { block: ArchiveBlock; open: (ref: ArchiveRef) => void; pickDay: (day: string) => void; pick: (control: string, value: string) => void }) {
   if (block.kind === 'prose') return <Panel title={block.title}><Prose text={block.text} /></Panel>
   if (block.kind === 'groups') return <Panel title={block.title}><Groups rows={block.rows} empty={block.empty} open={open} /></Panel>
   if (block.kind === 'tiles') {
@@ -194,7 +198,7 @@ function Block({ block, open, pickDay }: { block: ArchiveBlock; open: (ref: Arch
   }
   if (block.kind === 'note') return <p style={{ margin: 0, fontSize: 12, color: block.tone ? TONES[block.tone] : 'var(--text-2)' }}>{block.text}</p>
   if (block.kind === 'chart') return <Chart block={block} />
-  if (block.kind === 'treemap') return <Treemap block={block} />
+  if (block.kind === 'treemap') return <Treemap block={block} pick={pick} />
   if (block.kind === 'heatmap') {
     const max = Math.max(0, ...block.values.flat())
     return (
@@ -204,7 +208,7 @@ function Block({ block, open, pickDay }: { block: ArchiveBlock; open: (ref: Arch
           {Array.from({ length: 24 }, (_, hour) => <span key={hour}>{hour % 3 === 0 ? hour : ''}</span>)}
           {block.values.map((row, day) => [
             <span key={`d${day}`}>{block.rowLabels[day]}</span>,
-            ...row.map((value, hour) => <span key={`${day}-${hour}`} title={`${block.rowLabels[day]} ${hour}:00 — ${Math.round(value)} agent minutes`} style={{ height: 14, borderRadius: 2, ...shade(value, max) }} />),
+            ...row.map((value, hour) => <span key={`${day}-${hour}`} title={`${block.rowLabels[day]} ${hour}:00 — ${Math.round(value)} ${block.noun}`} style={{ height: 14, borderRadius: 2, ...shade(value, max) }} />),
           ])}
         </div>
       </Panel>
@@ -268,11 +272,14 @@ function Block({ block, open, pickDay }: { block: ArchiveBlock; open: (ref: Arch
     const detailed = block.rows.some((row) => row.detail)
     return (
       <Panel title={block.title}>
+        {block.rows[0]?.parts ? <Legend items={block.rows[0].parts.map((part) => ({ label: part.label, color: seriesColor(part.color) }))} /> : null}
         {block.rows.map((row, at) => (
           <div key={`${row.label}:${at}`} style={{ display: 'grid', gridTemplateColumns: `minmax(24px, max-content) minmax(60px, 1fr) 64px${detailed ? ' minmax(0, 1.2fr)' : ''}`, gap: 10, alignItems: 'center', fontSize: 12, padding: '3px 0' }}>
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: detailed ? 160 : 96, color: row.tone ? TONES[row.tone] : undefined }} title={row.label}>{row.label}</span>
             <span style={{ height: 10, borderRadius: 3, background: 'var(--surface-3)' }}>
-              <span style={{ display: 'block', height: 10, borderRadius: 3, width: `${max > 0 ? Math.max((row.value / max) * 100, row.value > 0 ? 1 : 0) : 0}%`, background: row.color !== undefined ? seriesColor(row.color) : row.tone ? TONES[row.tone] : 'var(--accent)' }} />
+              <span style={{ display: 'flex', overflow: 'hidden', height: 10, borderRadius: 3, width: `${max > 0 ? Math.max((row.value / max) * 100, row.value > 0 ? 1 : 0) : 0}%` }}>
+                {(row.parts ?? [{ label: row.label, value: row.value || 1, color: row.color }]).map((part) => <span key={part.label} title={row.parts ? `${part.label} ${Math.round(part.value / row.value * 100)}%` : undefined} style={{ flex: `${part.value} 1 0`, background: part.color !== undefined ? seriesColor(part.color) : row.tone ? TONES[row.tone] : 'var(--accent)' }} />)}
+              </span>
             </span>
             <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{row.text}</span>
             {detailed ? <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...MUTED }}>{row.detail}</span> : null}
@@ -317,6 +324,7 @@ export function ArchiveReportView({ report, services, placement, close, header }
   const [choices, setChoices] = useState<Record<string, string>>({})
   const [custom, setCustom] = useState<{ from: string; to: string } | null>(null)
   const [asking, setAsking] = useState<'confirm' | 'running' | null>(null)
+  const [focus, setFocus] = useState('')
   const session = services.session?.session ?? null
   const sessionRef = report === 'session' && session?.provider ? { provider: session.provider, sessionId: session.sessionId } : null
   const [document_, setDocument] = useState<ArchiveDocument | null>(null)
@@ -371,7 +379,7 @@ export function ArchiveReportView({ report, services, placement, close, header }
   const generate = () => {
     if (asking !== 'confirm') { setAsking('confirm'); return }
     setAsking('running')
-    void serviceRef.current?.insight(request).then(({ id }) => { setChoices((previous) => ({ ...previous, insight: id })); setTick((value) => value + 1) })
+    void serviceRef.current?.insight({ ...request, options: { ...choices, focus } }).then(({ id }) => { setChoices((previous) => ({ ...previous, insight: id })); setTick((value) => value + 1) })
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not generate')).finally(() => setAsking(null))
   }
 
@@ -390,7 +398,8 @@ export function ArchiveReportView({ report, services, placement, close, header }
           <input type="date" aria-label="From" value={custom?.from ?? document_?.window?.from ?? ''} onChange={(event) => setCustom(event.target.value ? { from: event.target.value, to: custom?.to ?? new Date().toLocaleDateString('sv-SE') } : null)} style={{ fontSize: 12 }} />
           <input type="date" aria-label="To" value={custom?.to ?? ''} onChange={(event) => setCustom(event.target.value ? { from: custom?.from ?? event.target.value, to: event.target.value } : null)} style={{ fontSize: 12 }} />
         </>}
-        {report === 'quality' && document_?.view === 'insights' ? <button type="button" disabled={asking === 'running'} onClick={generate} style={BUTTON}>{asking === 'confirm' ? 'Confirm: spends usage' : asking === 'running' ? 'Asking the model…' : 'Generate insight'}</button> : null}
+        {report === 'quality' && document_?.view === 'insights' ? <input aria-label="Focus" placeholder="Optional focus" value={focus} onChange={(event) => setFocus(event.target.value)} style={{ fontSize: 12, width: 200 }} /> : null}
+        {report === 'session' || (report === 'quality' && document_?.view === 'insights') ? <button type="button" disabled={asking === 'running'} onClick={generate} style={BUTTON}>{asking === 'confirm' ? 'Confirm: spends usage' : asking === 'running' ? 'Asking the model…' : report === 'session' ? 'Analyze tool effectiveness' : 'Generate insight'}</button> : null}
         {cwd && report !== 'session' ? <button type="button" aria-pressed={scoped} onClick={() => setScoped((value) => !value)} style={BUTTON}>{scoped ? 'This project' : 'All projects'}</button> : null}
         <button type="button" onClick={() => { void serviceRef.current?.rescan().then(() => setTick((value) => value + 1)) }} style={BUTTON}>Rescan</button>
         {document_ ? <button type="button" onClick={() => void navigator.clipboard.writeText(reportMarkdown(document_, 200))} style={BUTTON}>Copy</button> : null}
@@ -414,7 +423,7 @@ export function ArchiveReportView({ report, services, placement, close, header }
               <div key={`${document_.view}-${index}`} style={{ flex: block.half ? '1 1 420px' : '1 1 100%', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                 <PanelControls.Provider value={(block.controls ?? []).map((id) => document_.controls.find((control) => control.id === id)).filter((control) => control !== undefined).map(control_)}>
                   {block.kind === 'tiles' && block.controls?.length ? <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>{block.controls.map((id) => { const control = document_.controls.find((entry) => entry.id === id); return control ? control_(control) : null })}</div> : null}
-                  <Block block={block} open={open} pickDay={(day) => setCustom(custom?.from === day && custom.to === day ? null : { from: day, to: day })} />
+                  <Block block={block} open={open} pickDay={(day) => setCustom(custom?.from === day && custom.to === day ? null : { from: day, to: day })} pick={(control, value) => setChoices((previous) => ({ ...previous, [control]: previous[control] === value ? '' : value }))} />
                 </PanelControls.Provider>
               </div>
             ))}

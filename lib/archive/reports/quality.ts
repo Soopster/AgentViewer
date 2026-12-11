@@ -3,13 +3,24 @@
 import { fmtNum } from '../../analytics'
 import { penaltyLabel } from '../../healthScore'
 import { localDay } from '../derive'
-import type { ArchiveBlock, ArchiveRecord, FrictionKind } from '../types'
+import type { ArchiveBlock, ArchiveGroupRow, ArchiveRecord, FrictionKind } from '../types'
 import {
   GRADE_LETTERS, GRADE_TONE, columns, dayAxis, inRange, mean, pct, plural, projectName, projectRoot, refOf, when,
   type ReportContext,
 } from './shared'
 
-export type ArchiveInsight = { id: string; at: number; title: string; text: string }
+export type ArchiveInsight = {
+  id: string
+  at: number
+  title: string
+  text: string
+  /** The record this insight is about, for a tool-effectiveness review. */
+  session?: string
+  /** Its conclusions, each opening onto the calls it cites. */
+  rows?: ArchiveGroupRow[]
+}
+
+export const INSIGHT_TEMPLATES: [string, string][] = [['overview', 'Usage review'], ['prompts', 'Prompt maturity'], ['context', 'Context health'], ['tools', 'Tool reliability']]
 
 export const FRICTION_LABELS: Record<FrictionKind, string> = {
   'tool-failures': 'Tool failures', correction: 'Corrections', frustration: 'Frustration', interrupt: 'Interrupted', workaround: 'Workarounds', deferral: 'Deferrals', 'gave-up': 'Gave up',
@@ -109,6 +120,16 @@ export function qualityReport(context: ReportContext, insights: readonly Archive
   }]
 }
 
+/** How much more often sessions with a signal ended unfinished than those without it. */
+function outcomeLift(affected: ArchiveRecord[], scored: ArchiveRecord[]): string {
+  const unfinished = (record: ArchiveRecord) => record.health.outcome === 'abandoned' || record.health.outcome === 'errored'
+  const own = new Set(affected)
+  const others = scored.filter((record) => !own.has(record))
+  const base = others.filter(unfinished).length / Math.max(1, others.length)
+  const rate = affected.filter(unfinished).length / Math.max(1, affected.length)
+  return base > 0 ? ` · ${(rate / base).toFixed(1)}x incomplete` : ''
+}
+
 function patterns(records: ArchiveRecord[], scored: ArchiveRecord[], penalties: Map<string, { points: number; records: ArchiveRecord[] }>): ArchiveBlock[] {
   const ranked = [...penalties].sort((a, b) => b[1].points - a[1].points)
   const recommendations = ranked.filter(([key, entry]) => ADVICE[key] && entry.records.length >= 3 && entry.records.length / scored.length >= 0.1).slice(0, 5)
@@ -133,7 +154,7 @@ function patterns(records: ArchiveRecord[], scored: ArchiveRecord[], penalties: 
       const mean = Math.round(entry.points / entry.records.length)
       return {
         id: `pattern:${key}`, label: penaltyLabel(key), right: `${entry.points} pts`,
-        detail: `${severity(mean)} · ${plural(entry.records.length, 'session')} (${pct(entry.records.length, scored.length)}) · avg -${mean}`,
+        detail: `${severity(mean)} · ${plural(entry.records.length, 'session')} (${pct(entry.records.length, scored.length)}) · avg -${mean}${outcomeLift(entry.records, scored)}`,
         tone: severity(mean) === 'high' ? 'bad' as const : severity(mean) === 'medium' ? 'warn' as const : undefined,
         children: [...entry.records].sort((a, b) => b.health.penalties[key] - a.health.penalties[key]).slice(0, 8).map((record) => ({ label: record.title, detail: projectName(projectRoot(record.cwd)), right: `-${record.health.penalties[key]}`, ref: refOf(record) })),
         more: Math.max(0, entry.records.length - 8),
@@ -182,9 +203,17 @@ function friction({ window, option }: ReportContext, records: ArchiveRecord[]): 
   ]
 }
 
+/** A saved insight: its prose, and the calls it cites. */
+export function insightBlock(insight: ArchiveInsight, controls?: string[]): ArchiveBlock[] {
+  return [
+    { kind: 'prose', controls, title: `${insight.title} · ${when(insight.at)}`, text: insight.text },
+    ...(insight.rows?.length ? [{ kind: 'groups' as const, title: 'Model assessment', rows: insight.rows }] : []),
+  ]
+}
+
 function insightBlocks({ option }: ReportContext, insights: readonly ArchiveInsight[]): ArchiveBlock[] {
+  option('template', 'Template', INSIGHT_TEMPLATES)
   if (!insights.length) return [{ kind: 'note', tone: 'dim', text: 'No saved insights. Generating one sends this report to a model (it spends usage); the answer is kept here.' }]
   const chosen = option('insight', 'Insight', insights.map((entry) => [entry.id, `${localDay(entry.at)} ${entry.title}`] as [string, string]))
-  const insight = insights.find((entry) => entry.id === chosen)!
-  return [{ kind: 'prose', controls: ['insight'], title: `${insight.title} · ${when(insight.at)}`, text: insight.text }]
+  return insightBlock(insights.find((entry) => entry.id === chosen)!, ['insight'])
 }

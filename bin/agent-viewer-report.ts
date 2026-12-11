@@ -30,7 +30,9 @@ Reports:
   session <session-id> --provider <id>  One session's health, friction and tool sequences
 
 Other:
-  insight    Ask a model about the quality report and save the answer (spends usage)
+  insight    Ask a model about the quality report and save the answer (spends usage);
+             --template overview|prompts|context|tools --focus <text>, or
+             insight <session-id> --provider <id> to judge that session's tool calls
   scan       Read changed sessions now (--full re-reads all)
   export-sessions    One row per session as JSON (--format ndjson), content-free;
              filters: --range --project --provider --outcome <o> --grade <g> --has-secret --min-messages <n> --label <l>
@@ -123,8 +125,15 @@ async function main() {
 
   if (command === 'insight') {
     await refresh(false, args.includes('--json'))
-    const { id } = await generateArchiveInsight({ report: 'quality', range: (option('range') as ArchiveRange) || '30d' })
-    process.stdout.write(reportMarkdown(buildReport([], { report: 'quality', view: 'insights', options: { insight: id } }, scanStatus(), Date.now(), await reportExtras([], { report: 'quality', view: 'insights' }))))
+    const sessionId = args[1] && !args[1].startsWith('--') ? args[1] : undefined
+    if (sessionId && !provider) fail('--provider is required for a session')
+    const request: ArchiveRequest = sessionId
+      ? { report: 'session', session: { provider: provider as NonNullable<ArchiveRequest['session']>['provider'], sessionId } }
+      : { report: 'quality', range: (option('range') as ArchiveRange) || '30d', options: { template: option('template') || 'overview', focus: option('focus') || '' } }
+    const { id } = await generateArchiveInsight(request)
+    const shown: ArchiveRequest = sessionId ? request : { report: 'quality', view: 'insights', options: { insight: id } }
+    const records = sessionId ? Object.values((await readArchive()).records) : []
+    process.stdout.write(reportMarkdown(buildReport(records, shown, scanStatus(), Date.now(), await reportExtras(records, shown))))
     return
   }
 

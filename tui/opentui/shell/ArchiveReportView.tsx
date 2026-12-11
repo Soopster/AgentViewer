@@ -193,7 +193,7 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
     start.setDate(start.getDate() - (length - 1))
     setCustom({ from: start.toLocaleDateString('sv-SE'), to: end.toLocaleDateString('sv-SE') })
   }
-  const insights = report === 'quality' && document?.view === 'insights'
+  const insights = report === 'session' || (report === 'quality' && document?.view === 'insights')
   const generate = () => {
     if (asking !== 'confirm') { setAsking('confirm'); return }
     setAsking('running')

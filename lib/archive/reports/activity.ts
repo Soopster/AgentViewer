@@ -19,15 +19,11 @@ export function activityReport({ window, option }: ReportContext): ArchiveBlock[
   const load = concurrency(spans)
   const grid = weekGrid()
   const perProject = new Map<string, number>()
-  const perModel = new Map<string, number>()
-  const perAgent = new Map<string, number>()
   const minutes = new Map<string, { ms: number; first: number; last: number }>()
   const add = (map: Map<string, number>, key: string, value: number) => map.set(key, (map.get(key) ?? 0) + value)
   for (const span of spans) {
     const ms = span.end - span.start
     add(perProject, projectRoot(span.record.cwd), ms)
-    add(perAgent, span.record.provider, ms)
-    add(perModel, span.record.usage.at(-1)?.model ?? 'unknown', ms)
     const own = minutes.get(span.record.key) ?? { ms: 0, first: span.start, last: span.end }
     minutes.set(span.record.key, { ms: own.ms + ms, first: Math.min(own.first, span.start), last: Math.max(own.last, span.end) })
     // Split at hour boundaries so a long span fills every hour it covered.
@@ -44,10 +40,24 @@ export function activityReport({ window, option }: ReportContext): ArchiveBlock[
   let cost = 0
   for (const value of usage.values()) cost += value.cost
   const interactive = records.filter((record) => record.health.archetype !== 'automation').length
+  const automated = (record: ArchiveRecord) => record.health.archetype === 'automation'
   const idle = window.from ? Math.max(0, window.to - window.from - load.activeMs) : 0
   const measure = option('measure', 'Chart', MEASURES)
   const breakdown = option('breakdown', 'Breakdown', [['project', 'Project'], ['model', 'Model'], ['agent', 'Agent']])
-  const source = breakdown === 'model' ? perModel : breakdown === 'agent' ? perAgent : perProject
+  const weigh = option('weigh', 'Weigh by', [['minutes', 'Agent-min'], ['cost', 'Cost']])
+  const keyOf = (record: ArchiveRecord, model: string) => breakdown === 'model' ? model : breakdown === 'agent' ? record.provider : projectRoot(record.cwd)
+  // Each row split by who drove the work.
+  const split = new Map<string, [number, number]>()
+  const credit = (record: ArchiveRecord, key: string, value: number) => {
+    const own = split.get(key) ?? [0, 0]
+    own[automated(record) ? 1 : 0] += value
+    split.set(key, own)
+  }
+  if (weigh === 'minutes') for (const span of spans) credit(span.record, keyOf(span.record, span.record.usage.at(-1)?.model ?? 'unknown'), span.end - span.start)
+  else for (const record of records) {
+    for (const bucket of record.usage) if (bucket.day >= window.fromDay && bucket.day <= window.toDay && bucket.cost) credit(record, keyOf(record, bucket.model), bucket.cost)
+  }
+  const splitBy = option('split', 'Split by', [['kind', 'Kind'], ['agent', 'Agent']])
 
   return [{
     kind: 'tiles', tiles: [
@@ -59,19 +69,23 @@ export function activityReport({ window, option }: ReportContext): ArchiveBlock[
       { label: 'Models', value: String(new Set(records.flatMap((record) => record.usage.map((bucket) => bucket.model))).size) },
       { label: 'Total Cost', value: fmtCost(cost) },
     ],
-  }, measure === 'concurrency' ? concurrencyChart(spans, window) : messageChart(records, window, measure as 'user' | 'assistant'),
-  { kind: 'heatmap', half: true, title: 'Agent minutes by day and hour', rowLabels: WEEKDAYS, values: grid.values },
+  }, measure === 'concurrency' ? concurrencyChart(spans, window, splitBy === 'kind' ? (record) => automated(record) ? 'Automated' : 'Interactive' : (record) => record.provider) : messageChart(records, window, measure as 'user' | 'assistant'),
+  { kind: 'heatmap', half: true, title: 'Agent minutes by day and hour', noun: 'agent minutes', rowLabels: WEEKDAYS, values: grid.values },
   {
-    kind: 'bars', half: true, controls: ['breakdown'], title: 'Agent time breakdown', empty: 'No activity in this range.',
-    rows: [...source].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([key, ms], index) => ({ label: breakdown === 'project' ? projectName(key) : key, value: ms, text: fmtDuration(ms), color: Math.min(index, SERIES_LIMIT - 1) })),
+    kind: 'bars', half: true, controls: ['breakdown', 'weigh'], title: weigh === 'cost' ? 'Cost breakdown' : 'Agent time breakdown', empty: 'No activity in this range.',
+    rows: [...split].sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1]).slice(0, 12).map(([key, [own, auto]]) => ({
+      label: breakdown === 'project' ? projectName(key) : key, value: own + auto, text: weigh === 'cost' ? fmtCost(own + auto) : fmtDuration(own + auto),
+      detail: auto ? `${Math.round(auto / (own + auto) * 100)}% automated` : undefined,
+      parts: [{ label: 'Interactive', value: own, color: 0 }, { label: 'Automated', value: auto, color: 2 }],
+    })),
   }, {
     kind: 'table', title: 'Sessions', empty: 'No activity in this range.',
-    columns: [{ label: 'Session', grow: true }, { label: 'Model' }, { label: 'Project' }, { label: 'Agent' }, { label: 'Agent-min', align: 'right' }, { label: 'Cost', align: 'right' }, { label: 'Window' }],
+    columns: [{ label: 'Session', grow: true }, { label: 'Kind' }, { label: 'Model' }, { label: 'Project' }, { label: 'Agent' }, { label: 'Agent-min', align: 'right' }, { label: 'Cost', align: 'right' }, { label: 'Window' }],
     rows: [...minutes].sort((a, b) => b[1].ms - a[1].ms).slice(0, 50).map(([key, value]) => {
       const record = known.get(key)!
       const own = [...new Set(record.usage.map((bucket) => bucket.model))]
       const spent = usage.get(key)
-      return { cells: [record.title, own.length > 1 ? 'mixed' : own[0] ?? '—', projectName(projectRoot(record.cwd)), record.provider, fmtNum(value.ms / 60_000), spent ? fmtCost(spent.cost) : '—', `${when(value.first)}–${when(value.last)}`], ref: refOf(record) }
+      return { cells: [record.title, automated(record) ? 'Auto' : '', own.length > 1 ? 'mixed' : own[0] ?? '—', projectName(projectRoot(record.cwd)), record.provider, fmtNum(value.ms / 60_000), spent ? fmtCost(spent.cost) : '—', `${when(value.first)}–${when(value.last)}`], ref: refOf(record) }
     }),
   }]
 }
@@ -100,7 +114,7 @@ function messageChart(records: ArchiveRecord[], window: Window, role: 'user' | '
 }
 
 /** The most agents of each kind working at once, per slice of the range. */
-function concurrencyChart(spans: Span[], window: Window): ArchiveBlock {
+function concurrencyChart(spans: Span[], window: Window, nameOf: (record: ArchiveRecord) => string): ArchiveBlock {
   const from = window.from || spans[0]?.start || window.to
   const step = [HOUR_MS / 4, HOUR_MS, 2 * HOUR_MS, 6 * HOUR_MS, 12 * HOUR_MS, DAY_MS, 7 * DAY_MS].find((size) => (window.to - from) / size <= CHART_COLUMNS) ?? 30 * DAY_MS
   const count = Math.max(1, Math.ceil((window.to - from) / step))
@@ -108,11 +122,11 @@ function concurrencyChart(spans: Span[], window: Window): ArchiveBlock {
     const at = from + index * step
     return step < DAY_MS && window.to - from <= 2 * DAY_MS ? new Date(at).toTimeString().slice(0, 5) : localDay(at)
   })
-  const agents = [...new Set(spans.map((span) => span.record.provider))].sort()
+  const agents = [...new Set(spans.map((span) => nameOf(span.record)))].sort().reverse()
   const series = agents.map((name, color) => ({ name, color: color % SERIES_LIMIT, values: new Array<number>(count).fill(0) }))
   // One pass over the edges; at each new peak of a slice the split by agent is recorded.
   const edges = spans.flatMap((span) => {
-    const agent = agents.indexOf(span.record.provider)
+    const agent = agents.indexOf(nameOf(span.record))
     return [[span.start, 1, agent], [span.end, -1, agent]]
   }).sort((a, b) => a[0] - b[0] || a[1] - b[1])
   const live = new Array<number>(agents.length).fill(0)
@@ -132,5 +146,5 @@ function concurrencyChart(spans: Span[], window: Window): ArchiveBlock {
     total += change
     record(column)
   }
-  return { kind: 'chart', controls: ['measure'], title: 'Concurrency', unit: 'count', labels, series, caption: `peak agents at once per ${step >= DAY_MS ? `${Math.round(step / DAY_MS)}d` : step >= HOUR_MS ? `${step / HOUR_MS}h` : `${step / 60_000}m`}`, empty: 'No activity in this range.' }
+  return { kind: 'chart', controls: ['measure', 'split'], title: 'Concurrency', unit: 'count', labels, series, caption: `peak agents at once per ${step >= DAY_MS ? `${Math.round(step / DAY_MS)}d` : step >= HOUR_MS ? `${step / HOUR_MS}h` : `${step / 60_000}m`}`, empty: 'No activity in this range.' }
 }
