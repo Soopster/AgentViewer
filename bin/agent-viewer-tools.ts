@@ -20,6 +20,9 @@ import { mapProject, projectInventory, readProjectRules, unmapProject } from '..
 import path from 'node:path'
 import { SETUP_AGENTS, sessionStartNote, setupAgents, type SetupAgent } from '../lib/archive/agentSetup'
 import { automatedFile, readAutomatedPatterns } from '../lib/archive/automated'
+import { listViewSessionMessages } from '../lib/sessionReads'
+import { textOfMessage } from '../lib/sessionGoals'
+import { redactText } from '../lib/archive/secrets'
 import { knownPriceForModel } from '../lib/analytics'
 import { pricingFile, readCustomPricing } from '../lib/archive/pricing'
 import { appendDiagnostic } from '../lib/archive/diagnostics'
@@ -40,7 +43,7 @@ const HELP = `Usage:
   agent-viewer friction file <id> --yes                     Create a GitHub issue
   agent-viewer friction link <id> <url> | unlink <id>
   agent-viewer semantic configure <url> <model>             e.g. http://localhost:11434/v1 nomic-embed-text
-  agent-viewer semantic build | search <text> [--mode words|meaning|hybrid] [--sort recency] [--project <name>] [--since 7d|YYYY-MM-DD] [--limit <n>] [--json]
+  agent-viewer semantic build | search <text> [--mode words|meaning|hybrid] [--sort recency] [--project <name>] [--since 7d|YYYY-MM-DD] [--limit <n>] [--context <n>] [--json]
   agent-viewer trash [list] | restore <id> | empty --yes
   agent-viewer prune [--agent <p>] [--project <s>] [--before YYYY-MM-DD] [--max-messages <n>] [--first-message <s>] [--yes]
                      Moves matching sessions to the trash; without --yes only lists them.
@@ -147,8 +150,23 @@ async function main() {
       const extra = [flag('project') ? `project:${flag('project')}` : '', flag('since') ? `since:${flag('since')}` : ''].filter(Boolean)
       const hits = (await searchSessions([...rest, ...extra].join(' '), { mode, sort: flag('sort') === 'recency' ? 'recency' : undefined })).slice(0, Number(flag('limit') || 10))
       const records = (await readArchive()).records
-      if (has('json')) print(hits.map((hit) => ({ ...hit, title: records[hit.key]?.title })))
-      else for (const hit of hits) console.log(`${hit.score.toFixed(2)}  ${records[hit.key]?.title || hit.key}\n      ${hit.text.replace(/\s+/g, ' ').slice(0, 160)}`)
+      // --context N: the N messages either side of each hit, secrets redacted.
+      const around = Math.max(0, Math.min(20, Number(flag('context') || 0)))
+      const context = async (hit: (typeof hits)[number]) => {
+        const record = records[hit.key]
+        if (!around || !record || !hit.uuid) return []
+        const messages = await listViewSessionMessages(record.sessionId, { offset: 0, limit: 5000 }, record.provider, record.providerInstanceId).catch(() => [])
+        const at = messages.findIndex((message) => message.uuid === hit.uuid)
+        return at < 0 ? [] : messages.slice(Math.max(0, at - around), at + around + 1).flatMap((message) => {
+          const text = redactText(textOfMessage(message)).text.replace(/\s+/g, ' ').slice(0, 300)
+          return text ? [{ uuid: message.uuid, role: message.type, text, hit: message.uuid === hit.uuid }] : []
+        })
+      }
+      if (has('json')) print(await Promise.all(hits.map(async (hit) => ({ ...hit, title: records[hit.key]?.title, ...(around ? { context: await context(hit) } : {}) }))))
+      else for (const hit of hits) {
+        console.log(`${hit.score.toFixed(2)}  ${records[hit.key]?.title || hit.key}\n      ${hit.text.replace(/\s+/g, ' ').slice(0, 160)}`)
+        for (const line of await context(hit)) console.log(`      ${line.hit ? '▸' : ' '} ${line.role}: ${line.text.slice(0, 160)}`)
+      }
     } else throw new Error(HELP)
   } else if (command === 'trash') {
     const trash = await readTrash()
