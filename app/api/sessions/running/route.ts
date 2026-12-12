@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { readViewRuntimeActivity } from '@/lib/sessionActivity'
 import { sessionActivityStream } from '@/lib/sessionActivityStream'
 import { isAgentProvider } from '@/lib/provider'
+import { jsonWithEtag } from '@/lib/web/etagJson'
 import { dismissViewerAttention, postViewerAttention } from '@/lib/viewerAttention'
 
 // Every session with a turn running in THIS server process, including any
@@ -10,10 +11,7 @@ import { dismissViewerAttention, postViewerAttention } from '@/lib/viewerAttenti
 // strip, attention inbox, live-turn reattach).
 export async function GET(request: Request) {
   if (new URL(request.url).searchParams.get('stream') === '1') return sessionActivityStream(request.signal)
-  return NextResponse.json(
-    readViewRuntimeActivity(),
-    { headers: { 'Cache-Control': 'no-store' } },
-  )
+  return jsonWithEtag(request, readViewRuntimeActivity())
 }
 
 export async function DELETE(request: Request) {
