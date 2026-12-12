@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { GitListRows } from './GitListRows'
 import React from 'react'
 import type { RefObject } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
@@ -37,7 +38,7 @@ export function GitSidebar({ theme, width, height, repository, rows, cursor, sel
     </box>
     <box height={1} flexShrink={0} />
     <scrollbox id="git-navigation-scroll" ref={scrollRef} flexGrow={1} minHeight={0} width={width - 1} scrollY scrollX={false}>
-      {rows.slice(2).map((item, index) => row(item, index + 2))}
+      <GitListRows rows={rows.slice(2)} height={height} scrollRef={scrollRef}>{(item, index) => row(item, index + 2)}</GitListRows>
       {rows.length === 2 && filter ? <text fg={theme.dim}> No matches</text> : null}
     </scrollbox>
     <box position="absolute" top={0} right={0} width={1} height={height}><GitDivider id="git-sidebar-divider" vertical width={1} height={height} size={width} theme={theme} onResize={onResize} /></box>

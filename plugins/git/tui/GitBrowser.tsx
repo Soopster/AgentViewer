@@ -61,11 +61,10 @@ export function GitBrowser(props: GitPopoverProps) {
 function RepositoryBrowser(props: GitPopoverProps & { active: boolean; switchRoot: (root: string) => void }) {
   const { theme, cwd, active, width, height, docked, onClose, switchRoot } = props
   const contextCwd = cwd || process.cwd()
-  const workspace = useGitWorkspace(contextCwd, localWorkspaceTransport)
+  const workspace = useGitWorkspace(contextCwd, localWorkspaceTransport, { active, previewFiles: false })
   const icons = useTuiIcons()
   const { snapshot } = workspace
   const root = snapshot?.root ?? contextCwd
-  useEffect(() => { if (active) void workspace.refresh() }, [active, workspace.refresh])
   const [worktrees, setWorktrees] = useState<BrowseWorktree[]>([])
   const [selection, setSelection] = useState<Navigation>({ id: 'local', label: 'Local Changes', kind: 'local' })
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(GROUPS))
@@ -116,6 +115,15 @@ function RepositoryBrowser(props: GitPopoverProps & { active: boolean; switchRoo
   const detailH = Math.max(3, popH - frame - 4 - (showHistory ? historyH : 0))
   const isLocal = selection.kind === 'local'
   const historyRef = selection.kind === 'branch' ? `refs/heads/${selection.ref}` : selection.kind === 'remote-branch' ? `refs/remotes/${selection.ref}` : selection.kind === 'tag' ? `refs/tags/${selection.ref}` : '--all'
+  const remoteGroups = useMemo(() => {
+    const groups = new Map<string, Navigation[]>()
+    for (const branch of snapshot?.remoteBranches ?? []) {
+      let items = groups.get(branch.remote)
+      if (!items) groups.set(branch.remote, items = [])
+      items.push({ id: `remote:${branch.name}`, label: branch.branch, kind: 'remote-branch', ref: branch.name })
+    }
+    return groups
+  }, [snapshot?.remoteBranches])
   const navigation = useMemo(() => {
     const rows: Navigation[] = [{ id: 'local', label: `Local Changes (${snapshot?.files.length ?? 0})`, kind: 'local' }, { id: 'history', label: 'All Commits', kind: 'history' }]
     const query = sidebarFilter.trim().toLowerCase()
@@ -132,16 +140,16 @@ function RepositoryBrowser(props: GitPopoverProps & { active: boolean; switchRoo
     append('Worktrees', worktrees.map(w => ({ id: w.path, label: `${w.branch} · ${w.path.split('/').pop()}`, kind: 'worktree', path: w.path })))
     append('Branches', snapshot?.branchRefs.map(b => ({ id: `branch:${b.name}`, label: `${b.name === snapshot.branch ? `${icons.g('●')} ` : ''}${b.name}`, kind: 'branch', ref: b.name })) ?? [])
     const remotes = snapshot?.remotes ?? []
-    const matchingRemotes = query ? remotes.filter(remote => remote.toLowerCase().includes(query) || snapshot?.remoteBranches.some(b => b.remote === remote && b.name.toLowerCase().includes(query))) : remotes
+    const matchingRemotes = query ? remotes.filter(remote => remote.toLowerCase().includes(query) || remoteGroups.get(remote)?.some(item => item.ref!.toLowerCase().includes(query))) : remotes
     if (!query || 'remotes'.includes(query) || matchingRemotes.length) {
       rows.push({ id: 'Remotes', label: `${icons.tree(Boolean(query) || !collapsed.has('Remotes'))} ${icons.nerd ? `${icons.icon('remote', '')} ` : ''}Remotes (${remotes.length})`, kind: 'group' })
-      if (query || !collapsed.has('Remotes')) for (const remote of ('remotes'.includes(query) ? remotes : matchingRemotes)) append(remote, snapshot?.remoteBranches.filter(b => b.remote === remote).map(b => ({ id: `remote:${b.name}`, label: b.branch, kind: 'remote-branch', ref: b.name })) ?? [], 1, true, 'remotes'.includes(query) ? '' : query)
+      if (query || !collapsed.has('Remotes')) for (const remote of ('remotes'.includes(query) ? remotes : matchingRemotes)) append(remote, remoteGroups.get(remote) ?? [], 1, true, 'remotes'.includes(query) ? '' : query)
     }
     append('Tags', tags.map(name => ({ id: `tag:${name}`, label: name, kind: 'tag', ref: name })))
     append('Stashes', snapshot?.stashes.map(s => ({ id: s.sha, label: s.label, kind: 'stash', ref: s.sha, selector: s.selector })) ?? [])
     append('Submodules', submodules.map(path => ({ id: `module:${path}`, label: path, kind: 'submodule', path })))
     return rows
-  }, [snapshot, worktrees, collapsed, sidebarFilter, tags, submodules, icons])
+  }, [snapshot, worktrees, collapsed, sidebarFilter, tags, submodules, icons, remoteGroups])
   useEffect(() => {
     let live = true
     void Promise.all([browseWorktrees(root), git(root, ['for-each-ref', '--format=%(refname:strip=2)', 'refs/tags']), git(root, ['ls-files', '--stage', '-z'])]).then(([trees, tagNames, staged]) => {

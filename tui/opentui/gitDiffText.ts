@@ -55,10 +55,24 @@ export function layoutDiffText(text: string, columns: number, tabWidth: number, 
 }
 
 export function diffTextHeight(text: string, columns: number, tabWidth: number, wrap: boolean): number {
-  return wrap ? layoutDiffText(text, columns, tabWidth, true).length : 1
+  if (!wrap) return 1
+  // ASCII glyphs and expanded tabs wrap cell by cell. Avoid allocating
+  // styled spans for every offscreen line just to count rows.
+  if (ascii.test(text)) return Math.max(1, Math.ceil(asciiWidth(text, Math.max(1, tabWidth)) / Math.max(1, columns)))
+  return layoutDiffText(text, columns, tabWidth, true).length
+}
+
+function asciiWidth(text: string, tabWidth: number): number {
+  let width = text.length
+  for (let i = text.indexOf('\t'); i >= 0; i = text.indexOf('\t', i + 1)) {
+    const column = i + (width - text.length)
+    width += tabWidth - column % tabWidth - 1
+  }
+  return width
 }
 
 export function diffTextWidth(text: string, tabWidth: number): number {
+  if (ascii.test(text)) return asciiWidth(text, tabWidth)
   let width = 0
   for (const glyph of graphemes(text)) width += glyph === '\t' ? tabWidth - width % tabWidth : glyph.length === 1 && glyph.charCodeAt(0) < 127 ? 1 : runtime.Bun.stringWidth(glyph)
   return width

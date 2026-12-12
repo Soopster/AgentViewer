@@ -11,6 +11,16 @@ assert.equal(diffTextWidth('a\tb界c', 4), 8)
 assert.deepEqual(text(layoutDiffText('界abc', 3, 4, false, 1)), [' ab'])
 assert.deepEqual(text(layoutDiffText('e\u0301界', 2, 4, true)), ['e\u0301', '界'])
 assert.equal(layoutDiffText('abcd', 2, 4, true, 0, [{text:'abcd', fg:'#ffffff', bg:'#123456'}])[1]?.[0]?.bg, '#123456')
+for (const line of ['', 'a', 'a\tb\t', '\t\tword', 'x'.repeat(127), 'a\t界😀', 'e\u0301']) {
+  for (const tabs of [1, 2, 4, 8]) {
+    const cells = text(layoutDiffText(line, 512, tabs, false)).join('')
+    const runtime = globalThis as typeof globalThis & { Bun: { stringWidth(text: string): number } }
+    assert.equal(diffTextWidth(line, tabs), runtime.Bun.stringWidth(cells))
+    for (const width of [1, 2, 7, 40]) {
+      assert.equal(diffTextHeight(line, width, tabs, true), layoutDiffText(line, width, tabs, true).length)
+    }
+  }
+}
 assert.equal(resolveDiffLayout('auto', 99), 'stack')
 assert.equal(resolveDiffLayout('auto', 100), 'split')
 assert.equal(resolveDiffLayout('stack', 180), 'stack')

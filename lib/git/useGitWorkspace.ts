@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { filesForSide, patchRows, type IndexSide, type WorkflowDraft, type WorkspaceAction, type WorkspacePreview, type WorkspaceSnapshot, type WorkspaceTransport } from './workspaceTypes'
 
-export function useGitWorkspace(cwd: string, transport: WorkspaceTransport) {
+export function useGitWorkspace(cwd: string, transport: WorkspaceTransport, {
+  active = true, previewFiles = true, refreshRevision, navigationDelayMs = 0,
+}: { active?: boolean; previewFiles?: boolean; navigationDelayMs?: number; refreshRevision?: string | number } = {}) {
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null)
   const [side, setSide] = useState<IndexSide>('unstaged')
   const [path, setPath] = useState<string | null>(null)
@@ -20,18 +22,35 @@ export function useGitWorkspace(cwd: string, transport: WorkspaceTransport) {
       if (scope === generation.current && request === reads.current && !operation.current) { setSnapshot(next); setError(null) }
     } catch (error) { if (scope === generation.current && request === reads.current && !operation.current) setError(error instanceof Error ? error.message : String(error)) }
   }, [cwd, transport])
-  useEffect(() => { void refresh() }, [refresh])
-  const files = useMemo(() => filesForSide(snapshot?.files ?? [], side), [snapshot?.files, side])
+  useEffect(() => { if (active) void refresh() }, [active, refresh, refreshRevision])
+  const files = useMemo(() => previewFiles ? filesForSide(snapshot?.files ?? [], side) : [], [previewFiles, snapshot?.files, side])
   const rows = useMemo(() => patchRows(preview?.patch ?? ''), [preview?.patch])
-  const activePath = files.some(file => file.path === path) ? path : files[0]?.path ?? null
+  const activePath = useMemo(() => path && files.some(file => file.path === path) ? path : files[0]?.path ?? null, [files, path])
+  const lastPreview = useRef<{ cwd: string; side: IndexSide; path: string } | null>(null)
   useEffect(() => {
+    if (!previewFiles) return
+    // Never keep an actionable patch for the previous file while navigating.
+    setPreview(null)
+    setSelected(new Set())
+    if (!activePath) { lastPreview.current = null; return }
+    const previous = lastPreview.current
+    lastPreview.current = { cwd, side, path: activePath }
+    const moving = previous?.cwd === cwd && previous.side === side && previous.path !== activePath
     let live = true
-    setPreview(null); setSelected(new Set())
-    if (snapshot && activePath) void transport.preview(cwd, side, activePath).then(next => {
-      if (live) setPreview(next)
-    }).catch(error => { if (live) setError(error instanceof Error ? error.message : String(error)) })
-    return () => { live = false }
-  }, [cwd, transport, side, activePath, snapshot?.revision])
+    const load = () => {
+      void transport.preview(cwd, side, activePath).then(next => {
+        if (live) setPreview(next)
+      }).catch(error => { if (live) setError(error instanceof Error ? error.message : String(error)) })
+    }
+    // A preview validates the entire repository twice. Coalesce key repeat,
+    // but load the first file and explicit refreshes immediately.
+    const timer = moving && navigationDelayMs > 0 ? setTimeout(load, navigationDelayMs) : undefined
+    if (!timer) load()
+    return () => {
+      live = false
+      if (timer) clearTimeout(timer)
+    }
+  }, [cwd, transport, side, activePath, snapshot?.revision, previewFiles, navigationDelayMs])
   const run = useCallback(async (action: WorkspaceAction) => {
     if (operation.current) return false
     operation.current = true

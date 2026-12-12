@@ -15,6 +15,8 @@ import { runGitCommand } from '../../lib/gitNodeProvider'
 import { buildPierreDiffView } from './pierreDiffView'
 
 const cwd = await mkdtemp(join(tmpdir(), 'git-review-stream-'))
+const previousReviewDirectory = process.env.AGENT_VIEWER_REVIEW_DIR
+process.env.AGENT_VIEWER_REVIEW_DIR = join(cwd, '.git', 'review-store')
 const git = (...args: string[]) => execFileSync('git', args, { cwd })
 const content = (name: string) => Array.from({ length: 80 }, (_, index) => `${name}-${index}`).join('\n') + '\n'
 let key: ((event: { name: string; sequence: string; ctrl: boolean; shift: boolean }) => void) | null = null
@@ -126,4 +128,8 @@ try {
     assert(setup.captureCharFrame().includes('alpha-old'), 'earlier files remain in the review stream')
   } finally { act(() => setup.renderer.destroy()) }
   console.log('Git review stream smoke passed: all file types, tree jumps, cached navigation, refresh, cross-file hunks, scoped notes/composer')
-} finally { await rm(cwd, { recursive: true, force: true }) }
+} finally {
+  if (previousReviewDirectory === undefined) delete process.env.AGENT_VIEWER_REVIEW_DIR
+  else process.env.AGENT_VIEWER_REVIEW_DIR = previousReviewDirectory
+  await rm(cwd, { recursive: true, force: true })
+}

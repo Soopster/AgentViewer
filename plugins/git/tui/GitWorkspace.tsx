@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { GitListRows } from './GitListRows'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
 import type { GitPopoverProps, GitKeyEvent } from './GitPopover'
@@ -12,15 +13,14 @@ import { GitWorkflowMenu } from './GitWorkflowMenu'
 import { GitConflictEditor } from './GitConflictEditor'
 import type { WorkspaceSnapshot } from '../../../lib/git/workspaceTypes'
 import type { WorkflowContext } from '../../../lib/git/workflowMenu'
-import { buildGitFileTree, gitFileTreeDirectories, DiffCodeText, useWindowVisible } from '../../../tui/opentui/shell/sdkDiff'
+import { prepareGitFileTree, gitFileTreeDirectories, DiffCodeText, useWindowVisible } from '../../../tui/opentui/shell/sdkDiff'
 import { PopoverDetachButton, popoverRootProps, useTuiIcons } from '../../../tui/opentui/shell/sdk'
 
 type Section = 'files' | 'branches' | 'commits' | 'stashes'
 export function GitWorkspace({ cwd, theme, width, height, docked, zIndex = 50, onClose, onReview, onKeyHandlerReady, onKeyCaptureChange, onDetach, embedded = false, startCompose = false, onRepositoryChange, onBusyChange, refreshRevision, focused = true }: GitPopoverProps & { onReview: () => void; startCompose?: boolean }) {
   const visible = useWindowVisible()
   const icons = useTuiIcons()
-  const root = cwd || process.cwd(), workspace = useGitWorkspace(root, localWorkspaceTransport)
-  useEffect(() => { if (refreshRevision !== undefined) void workspace.refresh() }, [refreshRevision, workspace.refresh])
+  const root = cwd || process.cwd(), workspace = useGitWorkspace(root, localWorkspaceTransport, { active: visible, refreshRevision, navigationDelayMs: 65 })
   const { snapshot, side, files, path, preview, busy, selected, commitPreview } = workspace
   const [section, setSection] = useState<Section>('files')
   const [remoteBranches, setRemoteBranches] = useState(false)
@@ -29,11 +29,12 @@ export function GitWorkspace({ cwd, theme, width, height, docked, zIndex = 50, o
   const [collapsedDirs, setCollapsedDirs] = useState<Set<string>>(() => new Set())
   const [treePath, setTreePath] = useState<string | null>(null)
   const fileScroll = useRef<ScrollBoxRenderable>(null)
+  const fileTree = useMemo(() => prepareGitFileTree(files), [files])
   const fileNodes = useMemo(() => {
     const expanded = gitFileTreeDirectories(files)
     for (const dir of collapsedDirs) expanded.delete(dir)
-    return buildGitFileTree(files, expanded)
-  }, [files, collapsedDirs])
+    return fileTree.visibleNodes(expanded)
+  }, [files, fileTree, collapsedDirs])
   const treeIndex = Math.max(0, fileNodes.findIndex(node => node.path === (treePath ?? path)))
   const treeNode = fileNodes[treeIndex]
   useEffect(() => { setTreePath(null); setCollapsedDirs(new Set()) }, [root, side])
@@ -68,7 +69,16 @@ export function GitWorkspace({ cwd, theme, width, height, docked, zIndex = 50, o
   const [anchor, setAnchor] = useState<number | null>(null)
   const [focus, setFocus] = useState<'list' | 'diff' | 'compose' | 'confirm'>(startCompose ? 'compose' : 'list')
   useEffect(() => { if (startCompose) setFocus('compose') }, [startCompose])
-  useEffect(() => { onRepositoryChange?.() }, [snapshot?.revision, snapshot?.workflowRevision, snapshot?.head, onRepositoryChange])
+  // The parent already owns the opening snapshot. Notify it only when
+  // staging or an external refresh actually changes this repository.
+  const previousSnapshot = useRef<WorkspaceSnapshot | null>(null)
+  useEffect(() => {
+    const previous = previousSnapshot.current
+    previousSnapshot.current = snapshot
+    if (previous && snapshot && previous.root === snapshot.root && (
+      previous.revision !== snapshot.revision || previous.workflowRevision !== snapshot.workflowRevision || previous.head !== snapshot.head
+    )) onRepositoryChange?.()
+  }, [snapshot, onRepositoryChange])
   useEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false) }, [busy, onBusyChange])
   const [message, setMessage] = useState(() => readCommitDraft(root))
   const [amend, setAmend] = useState(false)
@@ -252,7 +262,7 @@ export function GitWorkspace({ cwd, theme, width, height, docked, zIndex = 50, o
             <text fg={section === 'files' ? theme.surface : theme.muted} wrapMode="none">{`[2] ${side === 'staged' ? 'Staged' : 'Unstaged'} · t switch (${files.length})`}</text>
           </box>
           <scrollbox id="git-workspace-files" ref={fileScroll} flexGrow={1} scrollY scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}>
-            {fileNodes.map((node, index) => {
+            <GitListRows rows={fileNodes} height={embedded ? sidebarH : fileH} scrollRef={fileScroll}>{(node, index) => {
               const active = section === 'files' && index === treeIndex
               const conflict = node.kind === 'file' && isConflictEntry(node.x, node.y)
               const flags = node.kind === 'file' ? conflict ? node.x + node.y : node.x.trim() || node.y.trim() || '??' : ''
@@ -268,7 +278,7 @@ export function GitWorkspace({ cwd, theme, width, height, docked, zIndex = 50, o
                 <text fg={theme.cyan} wrapMode="none">{active ? '▎' : ' '}</text>
                 <text fg={active ? theme.text : color} wrapMode="none">{label}</text>
               </box>
-            })}
+            }}</GitListRows>
             {files.length === 0 ? <text fg={theme.dim}>empty</text> : null}
           </scrollbox>
         </box>

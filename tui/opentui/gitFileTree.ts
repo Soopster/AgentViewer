@@ -8,12 +8,17 @@ export type GitFileTreeNode =
   | { kind: 'file'; path: string; name: string; depth: number; x: string; y: string; previousPath?: string }
 
 export function buildGitFileTree(entries: GitStatusEntry[], expandedDirs: Set<string>): GitFileTreeNode[] {
-  if (entries.length === 0) return []
+  return prepareGitFileTree(entries).visibleNodes(expandedDirs)
+}
+
+// Sorting and path splitting depend only on status, not on which folders
+// are open. Reuse that structure for cursor follow and directory toggles.
+export function prepareGitFileTree(entries: GitStatusEntry[]) {
 
   // Use @pierre/trees for correct tree-aware sorting (dirs before files per level,
   // consistent with the web GitPopover). Map from path → sort index.
   const filePaths = entries.map((e) => e.path)
-  const sortedFilePaths = sortTreePaths(filePaths)
+  const sortedFilePaths = filePaths.length ? sortTreePaths(filePaths) : []
 
   // Build the nested dir/file structure in sorted order.
   interface DirData { subdirs: Map<string, DirData>; files: GitStatusEntry[] }
@@ -33,7 +38,6 @@ export function buildGitFileTree(entries: GitStatusEntry[], expandedDirs: Set<st
     cur.files.push(entry)
   }
 
-  const nodes: GitFileTreeNode[] = []
 
   // Walk a chain of single-subdir/no-file dirs, collecting paths for display flattening.
   // e.g. tui/ → opentui/ (no files, one subdir) → returns chainPath='tui/opentui', chainDir=opentui's DirData
@@ -50,26 +54,30 @@ export function buildGitFileTree(entries: GitStatusEntry[], expandedDirs: Set<st
     return { chainPath: currentPath, chainDir: currentDir, chainPaths }
   }
 
-  function visit(dir: DirData, prefix: string, depth: number) {
-    for (const [name, subdir] of dir.subdirs.entries()) {
-      const dirPath = prefix ? `${prefix}/${name}` : name
-      const { chainPath, chainDir, chainPaths } = walkChain(subdir, dirPath)
-      const expanded = expandedDirs.has(chainPath)
-      // Display name is the full flattened path segment, e.g. 'tui/opentui'
-      const displayName = chainPath.slice(prefix ? prefix.length + 1 : 0)
-      nodes.push({ kind: 'dir', path: chainPath, name: displayName, depth, expanded, chainPaths })
-      if (expanded) {
-        visit(chainDir, chainPath, depth + 1)
+  function visibleNodes(expandedDirs: ReadonlySet<string>) {
+    const nodes: GitFileTreeNode[] = []
+    function visit(dir: DirData, prefix: string, depth: number) {
+      for (const [name, subdir] of dir.subdirs.entries()) {
+        const dirPath = prefix ? `${prefix}/${name}` : name
+        const { chainPath, chainDir, chainPaths } = walkChain(subdir, dirPath)
+        const expanded = expandedDirs.has(chainPath)
+        // Display name is the full flattened path segment, e.g. 'tui/opentui'
+        const displayName = chainPath.slice(prefix ? prefix.length + 1 : 0)
+        nodes.push({ kind: 'dir', path: chainPath, name: displayName, depth, expanded, chainPaths })
+        if (expanded) {
+          visit(chainDir, chainPath, depth + 1)
+        }
+      }
+      for (const entry of dir.files) {
+        const name = entry.path.split('/').at(-1) ?? entry.path
+        nodes.push({ kind: 'file', path: entry.path, name, depth, x: entry.x, y: entry.y, previousPath: entry.previousPath })
       }
     }
-    for (const entry of dir.files) {
-      const name = entry.path.split('/').at(-1) ?? entry.path
-      nodes.push({ kind: 'file', path: entry.path, name, depth, x: entry.x, y: entry.y, previousPath: entry.previousPath })
-    }
-  }
 
-  visit(root, '', 0)
-  return nodes
+    visit(root, '', 0)
+    return nodes
+  }
+  return { paths: sortedFilePaths, visibleNodes }
 }
 
 export function gitFileTreeDirectories(entries: GitStatusEntry[]): Set<string> {

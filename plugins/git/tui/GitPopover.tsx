@@ -4,6 +4,7 @@ import { useWindowVisible } from '../../../tui/opentui/shell/sdkDiff'
 import { GitDivider } from './GitDivider'
 import { GitBrowser } from './GitBrowser'
 import { PopoverDetachButton, popoverRootProps, popoverFrameCells, ShortcutHelp, useTuiIcons, type ShortcutHelpGroup } from '../../../tui/opentui/shell/sdk'
+import { GitListRows } from './GitListRows'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useReview } from '../../../lib/review/useReview'
 import { localReviewTransport } from '../../../lib/review/localTransport'
@@ -13,7 +14,7 @@ import { useRenderer } from '@opentui/react'
 import type { MouseEvent, ScrollBoxRenderable } from '@opentui/core'
 import type { SelectedLineRange } from '@pierre/diffs'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
-import { sortTreePaths, buildGitFileTree as buildVisibleNodes, gitFileTreeDirectories as allDirPaths } from '../../../tui/opentui/shell/sdkDiff'
+import { prepareGitFileTree, gitFileTreeDirectories as allDirPaths } from '../../../tui/opentui/shell/sdkDiff'
 import { describeOperation, isConflictEntry, renameOriginLabel } from '../../../lib/gitWorkspaceStatus'
 import { fetchGitData, fetchGitPaneContent, type GitData, type GitDiffSource, type GitStatusEntry, type GitTurnRef } from '../../../lib/gitProvider'
 import { fetchSourceDiff, fetchSourceStatus, listGitTurnsForMenu } from '../../../lib/gitDiffSources'
@@ -486,6 +487,8 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   const selectSearchRow = useCallback((index: number) => { setDiffCursorRow(index); setDiffSelectionAnchorRow(null) }, [])
   const repoCwd = cwd || process.cwd()
   const [data, setData] = useState<GitData | null>(null)
+  // The watcher already fetched this exact snapshot's patch for comparison.
+  const watchedPatch = useRef<{ data: GitData; patch: string } | null>(null)
   const [loading, setLoading] = useState(true)
   const [contentLoading, setContentLoading] = useState(false)
   const [pane, setPane] = useState<PaneId>(2)
@@ -500,6 +503,17 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   const filterEditingRef = useRef(false)
   const [jumpFilePath, setJumpFilePath] = useState<string | undefined>()
   const normalizedFilter = fileFilter.trim().toLocaleLowerCase()
+  // Stack and split rows repeat the same file path for every line.
+  const fileMatches = useMemo(() => {
+    const matches = new Map<string, boolean>()
+    return (path: string) => {
+      const known = matches.get(path)
+      if (known !== undefined) return known
+      const match = matchesDiffFile(path, normalizedFilter)
+      matches.set(path, match)
+      return match
+    }
+  }, [normalizedFilter, data])
   const closeFileFilter = useCallback(() => { filterEditingRef.current = false; setFilterEditing(false) }, [])
   const [showLineNumbers, setShowLineNumbers] = useState(true)
   const [showHunkHeaders, setShowHunkHeaders] = useState(true)
@@ -657,6 +671,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   useEffect(() => {
     setData(null)
     watchSignatureRef.current = ''
+    watchedPatch.current = null
     void refreshGitDataRef.current()
   }, [repoCwd, sourceKey, refreshRevision])
 
@@ -675,6 +690,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
         const signature = JSON.stringify([next.branch, next.upstream, next.ahead, next.behind, next.status, next.branches, next.commits, patch])
         if (!cancelled && signature !== watchSignatureRef.current) {
           watchSignatureRef.current = signature
+          watchedPatch.current = { data: next, patch }
           setData(next)
         }
       } catch {
@@ -688,6 +704,11 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     return () => { cancelled = true; clearInterval(timer) }
   }, [visible, diffSource, loadGitData, repoCwd, watching])
 
+  const fullTree = useMemo(() => prepareGitFileTree(data?.status ?? []), [data])
+  const filteredTree = useMemo(() => normalizedFilter && data
+    ? prepareGitFileTree(data.status.filter(entry => fileMatches(entry.path)))
+    : fullTree, [data, fullTree, normalizedFilter, fileMatches])
+
   // When data loads, expand all dirs and place cursor on the first file node
   useEffect(() => {
     if (!data) return
@@ -695,18 +716,18 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     setExpandedDirs(dirs)
     // Compute nodes inline so we can find the first file without waiting for
     // visibleNodes to recompute in a separate render cycle.
-    const nodes = buildVisibleNodes(data.status, dirs)
+    const nodes = fullTree.visibleNodes(dirs)
     const firstFile = nodes.findIndex((n) => n.kind === 'file')
     const previousFile = nodes.findIndex(node => node.kind === 'file' && node.path === (initialFilePath ?? selectedFilePathRef.current))
     setTreeCursor(previousFile >= 0 ? previousFile : firstFile >= 0 ? firstFile : 0)
     branchesScrollRef.current?.scrollTo(0)
     commitsScrollRef.current?.scrollTo(0)
-  }, [data, initialFilePath])
+  }, [data, fullTree, initialFilePath])
 
   // Visible tree nodes (recomputed when data or expanded state changes)
   const visibleNodes = useMemo(
-    () => (data ? buildVisibleNodes(data.status.filter(entry => matchesDiffFile(entry.path, normalizedFilter)), expandedDirs) : []),
-    [data, expandedDirs, normalizedFilter],
+    () => filteredTree.visibleNodes(expandedDirs),
+    [filteredTree, expandedDirs],
   )
 
   // The file selected by the tree cursor (skip dirs for diff purposes)
@@ -716,7 +737,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   }, [visibleNodes, treeCursor])
 
   // Count the comparison's files, including files inside collapsed directories.
-  const orderedFilePaths = useMemo(() => data ? sortTreePaths(data.status.filter(entry => matchesDiffFile(entry.path, normalizedFilter)).map(entry => entry.path)) : [], [data, normalizedFilter])
+  const orderedFilePaths = filteredTree.paths
   const fileCount = orderedFilePaths.length
   const filePosition = selectedFilePath ? orderedFilePaths.indexOf(selectedFilePath) + 1 : 0
 
@@ -765,6 +786,14 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
       }
     }
 
+    if (pane === 2 && watchedPatch.current?.data === data) {
+      loadedContentKeyRef.current = contentKey
+      setLoadedContentKey(contentKey)
+      setRightContent(watchedPatch.current.patch || '(no changes)')
+      setContentLoading(false)
+      watchedPatch.current = null
+      return
+    }
     if (loadedContentKeyRef.current !== contentKey) setRightContent('Loading…')
     setContentLoading(true)
     // Debounce keeps rapid navigation (j/k) from spawning a git process per
@@ -1336,17 +1365,19 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     [baseDiffView, contextExpansions])
   const rightDiffView = useMemo(() => {
     if (!contextDiffView || !normalizedFilter) return contextDiffView
-    const rows = contextDiffView.rows.filter(row => row.filePath && matchesDiffFile(row.filePath, normalizedFilter))
-    const splitRows = contextDiffView.splitRows.filter(row => row.filePath && matchesDiffFile(row.filePath, normalizedFilter))
+    const rows = contextDiffView.rows.filter(row => row.filePath && fileMatches(row.filePath))
+    const splitRows = contextDiffView.splitRows.filter(row => row.filePath && fileMatches(row.filePath))
     const empty: TuiPierreDiffRow = { key: 'empty-filter', tone: 'meta', text: 'No files match this filter. / to edit, Esc to clear.' }
     return { ...contextDiffView, rows: rows.length ? rows : [empty], splitRows: splitRows.length ? splitRows : [empty] }
-  }, [contextDiffView, normalizedFilter])
+  }, [contextDiffView, normalizedFilter, fileMatches])
   const diffLines = useMemo(() => {
+    if (pane === 2 && fileDiffMode === 'viewer' && rightDiffView && rightContent !== 'Loading…') return []
     if (pane !== 2 || !normalizedFilter) return rightContent.split('\n')
-    const patch = [...(baseDiffView?.patches ?? [])].filter(([path]) => matchesDiffFile(path, normalizedFilter)).map(([, text]) => text).join('\n')
+    const patch = [...(baseDiffView?.patches ?? [])].filter(([path]) => fileMatches(path)).map(([, text]) => text).join('\n')
     return (patch || 'No files match this filter. / to edit, Esc to clear.').split('\n')
-  }, [baseDiffView, normalizedFilter, pane, rightContent])
+  }, [baseDiffView, normalizedFilter, pane, rightContent, fileDiffMode, rightDiffView, fileMatches])
   const plainDiffRows = useMemo(() => {
+    if (!diffLines.length) return []
     const pathsByHeader = new Map<string, string>()
     for (const [path, patch] of baseDiffView?.patches ?? []) pathsByHeader.set(patch.split('\n', 1)[0]!, path)
     let filePath: string | undefined
@@ -1519,18 +1550,17 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     if (!path || !data) return
     const identity = JSON.stringify([loadedContentKey, fileDiffMode, normalizedFilter, path])
     if (syncedViewportFile.current === identity) return
-    const entries = data.status.filter(entry => matchesDiffFile(entry.path, normalizedFilter))
-    if (!entries.some(entry => entry.path === path)) return
+    if (!filteredTree.paths.includes(path)) return
     const expanded = new Set(expandedDirs)
     for (const directory of allDirPaths([{ x: ' ', y: 'M', path }])) expanded.add(directory)
-    const nodes = buildVisibleNodes(entries, expanded)
+    const nodes = expanded.size === expandedDirs.size ? visibleNodes : filteredTree.visibleNodes(expanded)
     const index = nodes.findIndex(node => node.kind === 'file' && node.path === path)
     if (index < 0) return
     syncedViewportFile.current = identity
     if (expanded.size !== expandedDirs.size) setExpandedDirs(expanded)
     // Scroll-follow is passive: only explicit tree navigation changes the diff's jump target.
     setTreeCursor(index)
-  }, [visible, pane, fileDiffMode, loadedContentKey, contentKey, diffProgress?.filePath, normalizedFilter, data, expandedDirs])
+  }, [visible, pane, fileDiffMode, loadedContentKey, contentKey, diffProgress?.filePath, normalizedFilter, data, expandedDirs, visibleNodes, filteredTree])
   function clampLeftPaneWidth(nextWidth: number): number {
     return Math.max(minLeftW, Math.min(nextWidth, maxLeftW))
   }
@@ -1680,7 +1710,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
             scrollY
             scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}
           >
-            {visibleNodes.map((node, i) => {
+            <GitListRows rows={visibleNodes} height={fileTreeH} scrollRef={fileTreeScrollRef}>{(node, i) => {
               const isCursor = i === treeCursor && pane === 2
               const indent = '  '.repeat(node.depth)
               let label: string
@@ -1697,7 +1727,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
               }
               return (
                 <box
-                  key={node.path}
+                  key={node.path} height={1} flexShrink={0}
                   width={Math.max(0, leftW - 3)}
                   paddingX={1}
                   flexDirection="row"
@@ -1722,7 +1752,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                   <text fg={labelColor} wrapMode="none">{label}</text>
                 </box>
               )
-            })}
+            }}</GitListRows>
             {(!data || data.status.length === 0) ? (
               <box paddingX={1}><text fg={theme.dim}>clean</text></box>
             ) : null}

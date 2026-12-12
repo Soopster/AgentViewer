@@ -15,13 +15,14 @@ export async function readWorkflowFacts(root: string) {
     git(root, ['config', '--null', '--get-regexp', '^remote\\..*\\.(url|pushurl|fetch)$']).catch(() => ''),
   ])
   const remotes = remotesRaw.trimEnd().split('\n').filter(Boolean)
+  const longestFirst = [...remotes].sort((a, b) => b.length - a.length)
   const branchRefs: WorkspaceBranch[] = [], remoteBranches: WorkspaceRemoteBranch[] = []
   for (const line of refs.trimEnd().split('\n').filter(Boolean)) {
     const [ref, sha, upstream, worktreePath, symbolic] = line.split('\0')
     if (symbolic) continue
     if (ref!.startsWith('refs/heads/')) branchRefs.push({ name: ref!.slice(11), sha: sha!, upstream: upstream || null, worktreePath: worktreePath || null })
     else {
-      const name = ref!.slice(13), remote = [...remotes].sort((a, b) => b.length - a.length).find(remote => name.startsWith(remote + '/'))
+      const name = ref!.slice(13), remote = longestFirst.find(remote => name.startsWith(remote + '/'))
       if (remote) remoteBranches.push({ name, sha: sha!, remote, branch: name.slice(remote.length + 1) })
     }
   }
