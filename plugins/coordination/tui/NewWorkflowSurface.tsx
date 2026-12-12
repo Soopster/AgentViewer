@@ -104,8 +104,8 @@ function NewWorkflow({ services, useState: usePluginState, instanceId, theme, wi
     if (!scope || !isActive(scope) || pending.current) return
     const prompt = (coordTextareaRef.current?.plainText ?? coordDraft).trim()
     const selectedPlaybook = coordPlaybooks.find(entry => entry.name === coordPlaybookName)
-    if (!prompt && !selectedPlaybook) { setCoordError('Add a workflow brief or select a playbook'); return }
-    if (selectedPlaybook?.expectsArgs && !coordPlaybookArgsDraft.trim()) { setCoordError('This playbook requires arguments'); return }
+    if (!prompt && !selectedPlaybook) { setCoordModalFocus('prompt'); setCoordError('Add a workflow brief or select a playbook'); return }
+    if (selectedPlaybook?.expectsArgs && !coordPlaybookArgsDraft.trim()) { setCoordModalFocus('playbookArgs'); setCoordError('This playbook requires arguments'); return }
     const positive = (value: string, label: string) => {
       if (!value.trim()) return undefined
       const number = Number(value)
@@ -161,6 +161,10 @@ function NewWorkflow({ services, useState: usePluginState, instanceId, theme, wi
     const handled = (action: () => void) => { consumed = true; action() }
     const isCtrl = (name: string) => key.ctrl && key.name === name
     if (key.name === 'escape') { close(); return true }
+    if (key.name === 'f2' || key.name === 'f3' || key.name === 'f4') {
+      setCoordModalFocus(key.name === 'f2' ? 'prompt' : key.name === 'f3' ? 'playbook' : 'launch')
+      return true
+    }
     if (key.name === 'tab') {
         handled(() => setCoordModalFocus((current) => moveCoordModalFocus(current, key.shift ? -1 : 1)))
       } else if (isCtrl('t')) {

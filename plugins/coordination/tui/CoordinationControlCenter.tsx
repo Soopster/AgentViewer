@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/react */
 import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps, useTuiIcons } from '../../../tui/opentui/shell/sdk'
-import { useMemo } from 'react'
+import type { BoxRenderable, ScrollBoxRenderable } from '@opentui/core'
+import { useMemo, useEffect, useRef, type RefObject } from 'react'
 import type { AgentProtocolEvent, ProtocolAgent, ProtocolRun, ProtocolRunSnapshot, ProtocolTask } from '../../../lib/agentProtocol'
 import type { WorktreeTask } from '../../../lib/tui/service'
 import { getProviderAccent, type TuiThemePalette } from '../../../tui/theme'
@@ -12,9 +13,11 @@ type FleetSummary = {
   agents: number
   working: number
   queued: number
-  attention: number
   providers: ReadonlyMap<string, number>
 }
+
+export type TaskFilter = 'all' | 'attention' | 'active' | 'done'
+export type EventFilter = 'all' | 'attention' | 'messages' | 'tasks'
 
 type Props = {
   theme: TuiThemePalette
@@ -24,6 +27,9 @@ type Props = {
   docked?: boolean
   /** Shows the `⧉ window` button: break the control center out into a window. */
   onDetach?: () => void
+  zoom: boolean
+  taskDetailRef: RefObject<ScrollBoxRenderable | null>
+  eventDetailRef: RefObject<ScrollBoxRenderable | null>
   runs: ProtocolRun[]
   runId: string | null
   snapshot: ProtocolRunSnapshot | null
@@ -37,8 +43,11 @@ type Props = {
   inspectedAgent: ProtocolAgent | null
   selectedEvent: AgentProtocolEvent | null
   selectedLocks: ProtocolRunSnapshot['locks']
-  taskFilter: string
-  eventFilter: string
+  taskFilter: TaskFilter
+  eventFilter: EventFilter
+  taskCounts: { filter: TaskFilter; count: number }[]
+  eventCounts: { filter: EventFilter; count: number }[]
+  onTaskFilter: (filter: TaskFilter) => void
   selectedTaskPlanState?: 'awaiting' | 'approved' | 'rejected'
   canCopyJoinCommand: boolean
   now: number
@@ -49,15 +58,13 @@ type Props = {
   pendingLabel: string | null
   onMessageDraft: (value: string) => void
   onSubmitMessage: () => void
-  // Mouse navigation. Clicking a pane focuses it, clicking a row selects that
-  // row, and the wheel moves the selection within a pane — the same operations
-  // the keyboard offers, so neither input mode is second-class.
+  // Runs and tasks scroll independently. Wheel steps select agents and events.
   onFocusSection?: (section: ControlCenterSection) => void
   onSelectRun?: (runId: string) => void
   onSelectTask?: (taskId: string) => void
   onSelectAgent?: (agentId: string) => void
   onSelectEvent?: (eventIndex: number) => void
-  onEventFilter?: (filter: 'all' | 'attention' | 'messages' | 'tasks') => void
+  onEventFilter?: (filter: EventFilter) => void
   onScrollSection?: (section: ControlCenterSection, delta: number) => void
   onActivateSelection?: (section: ControlCenterSection) => void
 }
@@ -65,11 +72,10 @@ type Props = {
 const PROVIDERS = ['codex', 'claude', 'copilot', 'opencode', 'pi', 'acp'] as const
 const ACTIVE_TASKS = new Set(['claimed', 'planning', 'planned', 'in_progress'])
 const TERMINAL_TASKS = new Set(['completed', 'failed', 'cancelled'])
-const ATTENTION_EVENTS = new Set(['agent.blocked', 'task.failed', 'lock.denied', 'plan.rejected', 'review.requested', 'phase.reported', 'phase.rejected', 'decision.raised', 'model.drift'])
+export const ATTENTION_EVENTS = new Set(['agent.blocked', 'task.failed', 'lock.denied', 'plan.rejected', 'review.requested', 'phase.reported', 'phase.rejected', 'decision.raised', 'model.drift'])
 const STUCK_AGENT_STATUSES = new Set(['blocked', 'failed', 'stopped'])
 const ERROR_EVENT_TYPES = new Set(['task.failed', 'agent.blocked'])
 const LIVE_AGENT_STATUSES = new Set(['ready', 'idle', 'working', 'blocked'])
-const DETAIL_BODY_ROWS = 2
 const AGENT_FRESH_MS = 90_000
 const AGENT_DEAD_MS = 5 * 60_000
 
@@ -85,42 +91,19 @@ function fit(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, Math.max(0, max - 1))}…`
 }
 
-/**
- * Word-wrap into exactly `maxLines` cells-wide lines, each padded to `width`.
- *
- * The detail body used a single `<text wrapMode="word">`, whose wrap path does
- * not write the cell a space occupies — so wherever a space fell, the previous
- * frame's glyph survived and the summary rendered as
- * "ReclaimedTtask-3aafterhcc-transcript's", stitched together with leftovers
- * from the coloured agent names drawn above. Emitting pre-wrapped, space-padded
- * lines writes every cell every frame, and also keeps the body inside the
- * region's fixed height instead of silently overflowing it.
- */
-function wrapPadded(text: string, width: number, maxLines: number): string[] {
-  if (width <= 0 || maxLines <= 0) return []
-  const words = text.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
+// Write spaces as well as glyphs to avoid stale cells after a selection change.
+function wrapPadded(text: string, width: number): string[] {
   const lines: string[] = []
-  let current = ''
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word
-    if (candidate.length <= width) { current = candidate; continue }
-    if (current) lines.push(current)
-    if (lines.length >= maxLines) break
-    // A single word longer than the region: hard-split rather than drop it.
-    current = word.length <= width ? word : word.slice(0, width)
-  }
-  if (current && lines.length < maxLines) lines.push(current)
-  const clipped = lines.slice(0, maxLines)
-  if (lines.length > maxLines || (clipped.length === maxLines && words.length > 0)) {
-    const last = clipped[maxLines - 1]
-    if (last && last.length === width && text.replace(/\s+/g, ' ').trim().length > clipped.join(' ').length) {
-      clipped[maxLines - 1] = `${last.slice(0, Math.max(width - 1, 0))}…`
+  for (const paragraph of text.split('\n')) {
+    let line = ''
+    for (let word of paragraph.split(/\s+/).filter(Boolean)) {
+      if (line && line.length + word.length + 1 > width) { lines.push(line); line = '' }
+      while (word.length > width) { lines.push(word.slice(0, width)); word = word.slice(width) }
+      line = line ? `${line} ${word}` : word
     }
+    lines.push(line)
   }
-  // Always return exactly `maxLines`: a shorter body must still write the rows a
-  // longer one occupied last frame, otherwise the old text stays on screen.
-  while (clipped.length < maxLines) clipped.push('')
-  return clipped.map((line) => line.padEnd(width, ' '))
+  return lines.map(line => line.padEnd(width))
 }
 
 function age(iso: string | undefined, now: number): string {
@@ -172,10 +155,6 @@ function runTitle(run: ProtocolRun): string {
   return run.prompt.split('\n')[0]?.trim() || run.id
 }
 
-function visibleWorkflowGroup(runs: ProtocolRun[], selectedRunId: string | null, limit = 4): ProtocolRun[] {
-  return visibleWindow(runs, runs.findIndex((run) => run.id === selectedRunId), limit)
-}
-
 function visibleWindow<T>(items: T[], selectedIndex: number, limit: number): T[] {
   if (items.length <= limit) return items
   if (selectedIndex < 0) return items.slice(0, limit)
@@ -183,7 +162,7 @@ function visibleWindow<T>(items: T[], selectedIndex: number, limit: number): T[]
   return items.slice(start, start + limit)
 }
 
-function taskStage(task: ProtocolTask): 'queued' | 'active' | 'verify' {
+export function taskStage(task: ProtocolTask): 'queued' | 'active' | 'verify' {
   const phase = task.phase?.trim().toLowerCase()
   if (phase === 'queued' || phase === 'active' || phase === 'verify') return phase
   if (task.status === 'pending') return 'queued'
@@ -213,10 +192,52 @@ function taskTone(task: ProtocolTask, theme: TuiThemePalette): string {
 
 function agentLiveness(agent: ProtocolAgent, now: number): AgentLiveness {
   if (agent.turnActive) return 'fresh'
+  if (agent.liveness) return agent.liveness.status
   if (!agent.lastSeenAt) return 'dead'
   const heartbeatAge = Math.max(0, now - new Date(agent.lastSeenAt).getTime())
   if (heartbeatAge <= AGENT_FRESH_MS) return 'fresh'
   return heartbeatAge <= AGENT_DEAD_MS ? 'stale' : 'dead'
+}
+
+function shortRunId(id: string): string {
+  return id.length <= 10 ? id : id.slice(-6)
+}
+
+function contactLabel(agent: ProtocolAgent, now: number): string {
+  if (agent.turnActive) return 'streaming'
+  if (!LIVE_AGENT_STATUSES.has(agent.status)) return agent.status
+  if (!agent.lastSeenAt && agent.liveness?.ageSeconds == null) return 'no heartbeat'
+  const last = agent.lastSeenAt ? age(agent.lastSeenAt, now) : `${agent.liveness?.ageSeconds}s`
+  return `${agentLiveness(agent, now) === 'fresh' ? 'seen' : 'stale'} ${last} ago`
+}
+
+// Count a run once, regardless of how many delivery rows a broadcast created.
+function runSignals(snapshot: ProtocolRunSnapshot, now: number) {
+  const { run, tasks, agents, events, locks, messages } = snapshot
+  const terminal = ['completed', 'failed', 'stopped'].includes(run.status)
+  const stale = terminal ? [] : agents.filter(agent => LIVE_AGENT_STATUSES.has(agent.status) && agentLiveness(agent, now) !== 'fresh')
+  const missing = stale.filter(agent => !agent.lastSeenAt && agent.liveness?.ageSeconds == null).length
+  const plans = new Set<string>()
+  for (const event of events) {
+    if (!event.taskId) continue
+    if (event.type === 'task.planned') plans.add(event.taskId)
+    if (event.type === 'plan.approved' || event.type === 'plan.rejected') plans.delete(event.taskId)
+  }
+  const review = run.requireReview && run.review.status === 'pending' && tasks.length > 0 && tasks.every(task => TERMINAL_TASKS.has(task.status))
+  const alerts = [
+    [stale.length - missing, 'stale'], [missing, 'no heartbeat'],
+    [agents.filter(agent => agent.status === 'blocked' || agent.status === 'failed').length, 'agents blocked/failed'],
+    [tasks.filter(task => task.status === 'blocked').length, 'blocked'],
+    [tasks.filter(task => task.status === 'failed').length, 'failed'],
+    [messages.filter(message => message.replyRequired && !message.resolvedAt).length, 'replies due'],
+    [messages.filter(message => !message.deliveredAt).length, 'undelivered'],
+    [locks.filter(lock => lock.status === 'denied').length, 'denied locks'],
+    [tasks.filter(task => plans.has(task.id) && !TERMINAL_TASKS.has(task.status)).length, 'plans pending'],
+    [run.phaseReports.filter(report => report.status === 'awaiting_approval').length + Number(review), 'gates'],
+    [tasks.flatMap(task => task.receipt?.needsDecision ?? []).filter(d => d.status === 'open').length, 'decisions'],
+  ] as const
+  const issues = alerts.filter(([count]) => count > 0)
+  return { stale, issues, attention: run.status === 'failed' || run.status === 'blocked' || (!terminal && issues.length > 0) }
 }
 
 function eventClass(event: AgentProtocolEvent): EventClass {
@@ -260,6 +281,7 @@ export function CoordinationControlCenter({
   height,
   docked = false,
   onDetach,
+  zoom, taskDetailRef, eventDetailRef,
   runs,
   runId,
   snapshot,
@@ -273,7 +295,7 @@ export function CoordinationControlCenter({
   inspectedAgent,
   selectedEvent,
   selectedLocks,
-  taskFilter,
+  taskFilter, taskCounts, eventCounts, onTaskFilter,
   eventFilter,
   selectedTaskPlanState,
   canCopyJoinCommand,
@@ -301,23 +323,39 @@ export function CoordinationControlCenter({
   const popTop = Math.max(Math.floor((height - popH) / 2), 0)
   const popLeft = Math.max(Math.floor((width - popW) / 2), 0)
   const innerW = Math.max(popW - frame, 1)
-  const headerH = 3
-  const metricsH = 4
-  const promptH = 2
-  const footerH = 2
-  const bodyH = Math.max(popH - headerH - metricsH - promptH - footerH - frame, 8)
-  const leftW = Math.max(24, Math.floor(innerW * 0.27))
-  const rightW = Math.max(31, Math.floor(innerW * 0.29))
-  const centerW = Math.max(innerW - leftW - rightW - 2, 20)
-  // Keep enough room below for Live Activity's fixed detail region. The
-  // inspector has a deliberately reduced compact layout at this height.
-  const inspectorH = 12
-  const showProviderHealth = innerW >= 165
-  const showTaskColumns = centerW >= 58
-  const showInspectorDetails = rightW >= 40 && inspectorH >= 20
-  const showActivityColumns = rightW >= 40
-  // Title, four filters and the position are about seventy cells side by side.
-  const activityHeaderOneRow = rightW >= 72
+  const single = zoom || innerW < 112 || popH - frame < 34
+  const headerH = 2
+  const metricsH = 1
+  const promptH = 1
+  const footerH = 1
+  const bodyH = Math.max(popH - headerH - metricsH - promptH - footerH - frame, 1)
+  const leftW = single ? innerW : Math.floor(innerW * 0.27)
+  const rightW = single ? innerW : Math.floor(innerW * 0.32)
+  const centerW = single ? innerW : innerW - leftW - rightW - 2
+  const inspectorH = single ? bodyH : Math.max(12, Math.min(16 + (snapshot?.agents.length ?? 0), Math.floor(bodyH * 0.44)))
+  const showProviderCounts = innerW >= 165
+  const showTaskColumns = centerW >= 58 && bodyH >= 19
+  const showInspectorDetails = rightW >= 40 && inspectorH >= 17
+  const showActivityColumns = rightW >= 56
+  const listRef = useRef<ScrollBoxRenderable>(null)
+  const runRow = useRef<BoxRenderable>(null)
+  const boardRef = useRef<ScrollBoxRenderable>(null)
+  const taskRow = useRef<BoxRenderable>(null)
+  const scrollbars = useMemo(() => ({ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface3 } }), [theme])
+  const boardRows = filteredTasks.length * 2 + 3
+  // Sparse boards lend spare rows to the selected task without starving a long list.
+  const spareRows = bodyH - (showTaskColumns ? 10 : 7) - boardRows
+  const detailRows = bodyH < 19 ? 4 : Math.max(Math.floor(bodyH * 0.30), spareRows)
+  const showList = !single || section === 'overview'
+  const showBoard = !single || section === 'tasks'
+  useEffect(() => {
+    if (runRow.current) listRef.current?.scrollChildIntoView(runRow.current)
+  }, [runId, showList, bodyH])
+  useEffect(() => {
+    if (taskRow.current) boardRef.current?.scrollChildIntoView(taskRow.current)
+  }, [selectedTask?.id, selectedTask?.status, taskFilter, runId, showBoard, bodyH])
+  useEffect(() => { taskDetailRef.current?.scrollTo(0) }, [taskDetailRef, runId, selectedTask?.id])
+  useEffect(() => { eventDetailRef.current?.scrollTo(0) }, [eventDetailRef, runId, selectedEvent?.timestamp, selectedEvent?.summary])
   const run = snapshot?.run ?? null
   const agents = snapshot?.agents ?? []
   const tasks = snapshot?.tasks ?? []
@@ -368,9 +406,25 @@ export function CoordinationControlCenter({
     if (run && snapshot) combined.set(run.id, snapshot)
     return combined
   }, [fleetSnapshots, run, snapshot])
+  const signals = useMemo(() => new Map(runs.map(entry => {
+    const data = snapshotsById.get(entry.id)
+    return [entry.id, data ? runSignals(data, now) : undefined] as const
+  })), [runs, snapshotsById, now])
+  const attentionRuns = runs.filter(entry => signals.get(entry.id)?.attention ?? ['blocked', 'failed'].includes(entry.status)).length
+  const titles = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const entry of runs) counts.set(runTitle(entry), (counts.get(runTitle(entry)) ?? 0) + 1)
+    return new Map(runs.map(entry => {
+      const title = runTitle(entry)
+      if (counts.get(title) === 1 && title !== 'Interactive collaboration in this conversation') return [entry.id, title]
+      const data = snapshotsById.get(entry.id)
+      const topic = data?.tasks.find(task => ACTIVE_TASKS.has(task.status))?.title || data?.tasks[0]?.title || data?.run.summary || title
+      return [entry.id, `#${shortRunId(entry.id)}  ${topic.split('\n')[0]}`]
+    }))
+  }, [runs, snapshotsById])
   const groupedRuns = useMemo(() => [
     { label: 'NEEDS ATTENTION', runs: runs.filter((entry) => entry.status === 'blocked' || entry.status === 'failed') },
-    { label: 'RUNNING', runs: runs.filter((entry) => ['planning', 'running', 'synthesizing'].includes(entry.status)) },
+    { label: 'OPEN', runs: runs.filter((entry) => ['planning', 'running', 'synthesizing'].includes(entry.status)) },
     { label: 'RECENT', runs: runs.filter((entry) => ['completed', 'stopped'].includes(entry.status)) },
   ], [runs])
   const stagedTasks = useMemo(() => ({
@@ -378,13 +432,9 @@ export function CoordinationControlCenter({
     active: filteredTasks.filter((task) => taskStage(task) === 'active'),
     verify: filteredTasks.filter((task) => taskStage(task) === 'verify'),
   }), [filteredTasks])
-  const activityFooterH = 1
-  // border-top (1) + the DETAIL header (1) + DETAIL_BODY_ROWS. Sized so the
-  // header and a two-line body both fit: at 3 the body's second line had no row
-  // to live in, so it overlapped the header — the header vanished and its
-  // coloured glyphs bled through the body text ("SupervisionGcheckpoint").
-  const activityDetailH = 2 + DETAIL_BODY_ROWS
-  const eventRows = Math.max(bodyH - inspectorH - activityDetailH - (activityHeaderOneRow ? 6 : 7), 3)
+  const feedH = single ? bodyH : bodyH - inspectorH
+  const activityDetailH = Math.max(4, Math.floor(feedH * 0.31))
+  const eventRows = Math.max(feedH - activityDetailH - 4, 1)
   const selectedEventIndex = selectedEvent ? filteredEvents.indexOf(selectedEvent) : filteredEvents.length - 1
   const visibleEvents = visibleWindow(filteredEvents, selectedEventIndex, eventRows)
   const latestAgentEvent = inspectedAgent ? [...events].reverse().find((event) => event.agentId === inspectedAgent.id) : undefined
@@ -460,17 +510,13 @@ export function CoordinationControlCenter({
   const completed = tasks.filter((task) => task.status === 'completed').length
   const undelivered = messages.filter((message) => !message.deliveredAt).length
   const unansweredReplies = messages.filter((message) => message.replyRequired && !message.resolvedAt)
-  const staleAgents = agents.filter((agent) => LIVE_AGENT_STATUSES.has(agent.status) && agentLiveness(agent, now) !== 'fresh')
-  const deniedLocks = locks.filter((lock) => lock.status === 'denied')
-  const failedTasks = tasks.filter((task) => task.status === 'failed')
+  const selectedSignals = run ? signals.get(run.id) : undefined
+  const staleAgents = selectedSignals?.stale ?? []
   const openDecisions = tasks.flatMap((task) => task.receipt?.needsDecision ?? []).filter((decision) => decision.status === 'open')
-  const pendingControlGates = (run?.phaseReports.filter((report) => report.status === 'awaiting_approval').length ?? 0)
-    + (run?.requireReview && run.review.status === 'pending' && tasks.length > 0 && tasks.every((task) => TERMINAL_TASKS.has(task.status)) ? 1 : 0)
-  const hasRunAttention = unansweredReplies.length > 0 || staleAgents.length > 0 || deniedLocks.length > 0 || failedTasks.length > 0 || openDecisions.length > 0 || pendingControlGates > 0
   const providerSummary = PROVIDERS.map((provider) => ({ provider, count: fleet.providers.get(provider) ?? 0 }))
   const inspectedAgentIndex = inspectedAgent ? agents.findIndex((agent) => agent.id === inspectedAgent.id) : -1
   const topologyAgentIndex = inspectedAgent ? topologyAgents.findIndex((agent) => agent.id === inspectedAgent.id) : -1
-  const inspectedLiveness = inspectedAgent ? agentLiveness(inspectedAgent, now) : 'dead'
+  const inspectedStale = inspectedAgent && staleAgents.includes(inspectedAgent)
   // "external:<agentId>" is a synthetic id with no transcript behind it. Saying
   // so once is the useful part; echoing the raw id only pushed the line past the
   // pane width so it truncated mid-token ("external:external-").
@@ -507,7 +553,7 @@ export function CoordinationControlCenter({
     })
   })()
   const workspace = run?.baseCwd.split('/').filter(Boolean).at(-1) ?? '—'
-  const branch = agents.find((agent) => agent.role === 'lead')?.worktreeBranch || 'main'
+  const branch = agents.find((agent) => agent.role === 'lead')?.worktreeBranch
   const runElapsed = run ? elapsed(run.createdAt, ['completed', 'failed', 'stopped'].includes(run.status) ? run.updatedAt : now) : '—'
   const runSeconds = run ? Math.max(1, Math.floor((new Date(['completed', 'failed', 'stopped'].includes(run.status) ? run.updatedAt : now).getTime() - new Date(run.createdAt).getTime()) / 1000)) : 1
   const eventsPerMinute = events.length > 0 ? (events.length / runSeconds) * 60 : 0
@@ -517,7 +563,7 @@ export function CoordinationControlCenter({
   const assignedTasks = tasks.filter((task) => task.ownerAgentId).length
   const activeLocks = locks.filter((lock) => lock.status === 'active').length
   const lastActivityAge = events.length > 0 ? age(events.at(-1)?.timestamp, now) : '—'
-  const topologyLabel = ` TOPOLOGY · ${agents.length} agents · ${snapshot?.messages.length ?? 0} messages `
+  const topologyLabel = rightW < 42 ? ` TOPOLOGY · ${agents.length} agents ` : ` TOPOLOGY · ${agents.length} agents · ${snapshot?.messages.length ?? 0} messages `
   // Split the inspector's remaining rows between the mail log and the topology
   // tree instead of hard-coding both. The topology only needs one row per agent,
   // so on a small roster the leftover rows go to mail exchanges — previously
@@ -528,7 +574,7 @@ export function CoordinationControlCenter({
   // before giving the remainder to topology so the sum can never exceed the
   // actual inner height.
   const inspectorContentRows = Math.max(inspectorH - 2, 0)
-  const compactInspector = inspectorH <= 13
+  const compactInspector = inspectorH < 17
   const showCompactLocks = selectedLocks.length > 0 || inspectedDeniedLocks.length > 0
   // Compact: header(2), agent/state/tasks/locks(4), topology header(1).
   // Session and the verbose mail heading are omitted; one combined mail row is
@@ -543,33 +589,78 @@ export function CoordinationControlCenter({
   const selectedEventAgent = selectedEvent ? agentsById.get(selectedEvent.agentId) : undefined
   const selectedEventMessage = selectedEvent ? messageMetaByEvent.get(selectedEvent) : undefined
   const selectedEventBody = selectedEventMessage?.body ?? selectedEvent?.detail ?? selectedEvent?.summary ?? 'No detail'
-  const detailWidth = Math.max(rightW - 4, 8)
-  const detailBodyLines = wrapPadded(selectedEventBody, detailWidth, DETAIL_BODY_ROWS)
+  const detailWidth = Math.max(rightW - 5, 8)
+  const detailBodyLines = useMemo(() => wrapPadded(selectedEventBody, detailWidth), [selectedEventBody, detailWidth])
   const contextualKeys = section === 'overview'
     ? run ? 'j/k workflow · enter board · [/] switch run' : 'n create first workflow'
     : section === 'tasks'
       ? `j/k task${selectedTask?.ownerAgentId ? ' · ↵ transcript' : ''} · / filter${selectedTaskPlanState === 'awaiting' ? ' · a approve · R reject' : selectedTask && (selectedTask.status === 'blocked' || selectedTask.status === 'failed') ? ' · R rerun' : ''} · f fail · m ${selectedTask?.ownerAgentId ? 'owner' : 'lead'}`
       : section === 'team'
         ? `j/k agent${inspectedAgent ? ` · ↵ transcript · x interrupt${run?.useWorktrees === false ? '' : ' · w merge'} · m message${STUCK_AGENT_STATUSES.has(inspectedAgent.status) ? ' · R rerun' : ''}` : ''}`
-        : `j/k event${selectedEventAgent ? ' · ↵ transcript' : ''} · g tail · / filter · m ${selectedEventAgent ? 'event agent' : 'lead'}`
+        : `j/k event${selectedEventAgent ? ' · ↵ transcript' : ''} · PgUp/PgDn detail · g tail · / filter · m ${selectedEventAgent ? 'event agent' : 'lead'}`
   const globalKeys = innerW >= 154
-    ? `O watch run · 1-4 focus · tab next · click/wheel · G agent changes · n new · M broadcast · s stop · D delete${run?.useWorktrees === false ? '' : ' · c cleanup'}${canCopyJoinCommand ? ' · i join cmd' : ''} · r refresh · q close`
-    : 'O watch run · 1-4 focus · tab · G changes · n new · M all · s stop · r refresh · q close'
-  const footerText = `${contextualKeys}  │  ${globalKeys}`
+    ? `O watch run · 1-4 focus · tab next · click/wheel · G changes · n new · M broadcast · s stop · D delete${run?.useWorktrees === false ? '' : ' · c cleanup'}${canCopyJoinCommand ? ' · i join cmd' : ''} · r refresh · q close`
+    : 'G changes · 1-4 focus · O watch run · tab · n new · M all · s stop · r refresh · q close'
+  const footerText = single
+    ? `${zoom ? 'z restore' : '1-4 focus'} · ${contextualKeys} · n new · q close`
+    : `${contextualKeys} · z zoom · ${globalKeys}`
   const promptHint = run?.status === 'blocked' && run.resumeCapsule?.nextAction
     ? fit(`NEXT · ${run.resumeCapsule.nextAction}`, innerW - 2)
     : canRerunTask
     ? 'R rerun failed/blocked · M broadcast · m message focused agent'
     : 'Message the current context… · M broadcast · m message focused agent'
-  const activityFooterText = rightW >= 40 ? '4 focus  ·  g tail  ·  / filter  ·  m message' : '4 focus  ·  g tail'
-  const metricWidth = Math.max(14, Math.floor((innerW - 4) / 5))
-  const attentionCount = hasRunAttention ? Math.max(1, fleet.attention) : fleet.attention
+  const task = selectedTask
+  const receipt = task?.receipt
+  const owner = task?.ownerAgentId ? agentsById.get(task.ownerAgentId) : null
+  const taskInfo = task ? [
+    [theme.text, `${task.title} · ${task.status} · ${owner?.name ?? 'unassigned'}`],
+    [theme.amber, selectedTaskPlanState === 'awaiting' ? 'Plan awaiting approval · a approve · R reject' : ''],
+    [theme.red, taskBlockReasonById.has(task.id) ? `Last blocker · ${taskBlockReasonById.get(task.id)}` : ''],
+    [theme.amber, taskLockContentionById.get(task.id)?.join(' · ')],
+    ...locks.filter(lock => lock.taskId === task.id && lock.status === 'active').map(lock => [theme.cyan, `Lock · ${lock.mode} · ${lock.path}`]),
+    ...(receipt?.needsDecision ?? []).filter(d => d.status === 'open').map(d => [theme.amber, `Decision · ${d.question}`]),
+    [theme.muted, task.resultSummary || task.prompt],
+    [theme.muted, task.requestedModel ? `Requested · ${task.requestedProvider ?? owner?.provider ?? '—'} / ${task.requestedModel}` : ''],
+    [theme.cyan, task.paths.length ? `Scope · ${task.paths.join(', ')}` : ''],
+    [theme.muted, task.blockedBy.length ? `Depends on · ${task.blockedBy.map(id => id + ' (' + (taskById.get(id)?.status ?? 'missing') + ')').join(', ')}` : ''],
+    [theme.muted, taskDependentsById.has(task.id) ? `Unlocks · ${taskDependentsById.get(task.id)?.join(', ')}` : ''],
+    [theme.muted, task.verifyCommands?.length ? `Checks · ${task.verifyCommands.join(' · ')}` : ''],
+    [theme.cyan, receipt ? `Receipt · ${receipt.actualProvider} / ${receipt.actualModel ?? 'unknown model'} · ${receipt.provenance} · ${receipt.usage?.totalTokens ?? '—'} tokens` : ''],
+    [theme.muted, receipt?.filesChanged.length ? `Changed · ${receipt.filesChanged.join(', ')}` : ''],
+    ...(receipt?.verification ?? []).map(check => [check.passed ? theme.green : theme.red, `${check.passed ? 'PASS' : 'FAIL'} · ${check.command} ${check.summary ?? ''}`]),
+    [theme.muted, task.resultDetail],
+    [theme.muted, task.resultSummary ? task.prompt : ''],
+  ] : []
+  const pendingMail = new Map<string, { count: number; latest: ProtocolRunSnapshot['messages'][number] }>()
+  for (const message of messages) {
+    if (message.deliveredAt) continue
+    const previous = pendingMail.get(message.toAgentId)
+    pendingMail.set(message.toAgentId, {
+      count: (previous?.count ?? 0) + 1,
+      latest: previous && previous.latest.createdAt > message.createdAt ? previous.latest : message,
+    })
+  }
+  const flaggedAgents = agents.filter(agent => staleAgents.includes(agent) || pendingMail.has(agent.id) || ['blocked', 'failed'].includes(agent.status))
+  const runInfo = run ? [
+    [theme.cyan, `RUN · ${run.id} · ${run.status} · ${run.autonomy} autonomy`],
+    [theme.amber, run.resumeCapsule?.nextAction ? `Next · ${run.resumeCapsule.nextAction}` : ''],
+    ...unansweredReplies.map(message => [theme.amber, `Reply due · ${agentsById.get(message.fromAgentId)?.name ?? message.fromAgentId} → ${agentsById.get(message.toAgentId)?.name ?? message.toAgentId} · ${message.body}`]),
+    ...openDecisions.map(decision => [theme.amber, `Decision · ${decision.question}`]),
+    [theme.muted, run.budget ? `Limits · ${run.budget.maxTokens ?? '—'} tokens · ${run.budget.maxDurationMinutes ?? '—'} minutes · ${run.budget.maxCostUsd ?? '—'} USD` : ''],
+    [theme.cyan, run.acceptanceContract?.userVisibleAcceptance.length ? `Acceptance · ${run.acceptanceContract.userVisibleAcceptance.join(' · ')}` : ''],
+    [theme.text, run.summary || run.prompt],
+    [theme.muted, run.summary ? run.prompt : ''],
+    [theme.muted, `Review · ${run.requireReview ? run.review.status : 'optional'} · ${run.requirePlanApproval ? 'plan approval required' : 'automatic plans'} · ${run.requireReceipts ? 'receipts required' : 'optional receipts'}`],
+    [theme.muted, run.gateCommand ? `Gate · ${run.gateCommand}` : ''],
+  ] : []
+  const alerts = selectedSignals?.issues ?? []
+  const hasRunAttention = selectedSignals?.attention
   const metrics = [
     { icon: icons.nerd ? icons.icon('tasks', '◇') : '◇', label: 'WORKFLOWS', value: runs.length, tone: theme.cyan },
     { icon: '♧', label: 'AGENTS', value: fleet.agents, tone: theme.violet },
     { icon: '∿', label: 'WORKING', value: fleet.working, tone: theme.green },
     { icon: '◷', label: 'QUEUED', value: fleet.queued, tone: theme.amber },
-    { icon: '!', label: 'ATTENTION', value: attentionCount, tone: attentionCount > 0 ? theme.red : theme.dim },
+    { icon: '!', label: 'RUNS TO CHECK', value: attentionRuns, tone: attentionRuns > 0 ? theme.amber : theme.dim },
   ]
 
   return (
@@ -581,107 +672,91 @@ export function CoordinationControlCenter({
       flexDirection="column"
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
-      <box height={headerH} paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border} flexDirection="column">
-        <box height={1} flexDirection="row" alignItems="center" overflow="hidden">
+      <box height={headerH} paddingX={1} flexShrink={0}>
+        <box height={1} flexDirection="row" overflow="hidden">
           <text fg={theme.cyan} wrapMode="none">AGENT CONTROL CENTER</text>
-          <text fg={theme.dim} wrapMode="none">{'  |  Workspace: '}</text>
-          <text fg={theme.text} wrapMode="none">{fit(workspace, 18)}</text>
-          <text fg={theme.dim} wrapMode="none">{'  |  Branch: '}</text>
-          <text fg={theme.text} wrapMode="none">{fit(branch, 16)}</text>
-          <text fg={theme.dim} wrapMode="none">{'  |  Elapsed: '}</text>
-          <text fg={theme.text} wrapMode="none">{runElapsed}</text>
-          <text fg={theme.dim} wrapMode="none">{'  |  System: '}</text>
-          <text fg={fleet.attention > 0 || hasRunAttention ? theme.amber : theme.green} wrapMode="none">{fleet.attention > 0 || hasRunAttention ? 'ATTENTION' : 'HEALTHY'}</text>
+          <text fg={theme.text} wrapMode="none">{`   ${fit(workspace, 20)}${branch ? ' / ' + fit(branch, 18) : ''}   ·   ${run?.status.toUpperCase() ?? '—'}   ${runElapsed}   ·   ${checkoutIsShared ? 'shared checkout' : 'isolated checkouts'}${busy ? ' · refreshing' : ''}`}</text>
           <box flexGrow={1} />
-          {showProviderHealth ? providerSummary.map(({ provider, count }) => (
-            <box key={provider} marginLeft={1} height={1} flexDirection="row">
-              <text fg={getProviderAccent(provider)} wrapMode="none">{`[${provider.toUpperCase()} `}</text>
-              <text fg={count > 0 ? theme.green : theme.dim} wrapMode="none">{count > 0 ? `${icons.g('●')} OK` : `${icons.g('●')} —`}</text>
-              <text fg={getProviderAccent(provider)} wrapMode="none">{']'}</text>
-            </box>
+          {showProviderCounts ? providerSummary.map(({ provider, count }) => (
+            <text key={provider} fg={count ? getProviderAccent(provider) : theme.dim} wrapMode="none">{`  ${provider.toUpperCase()} ${count}`}</text>
           )) : null}
         </box>
-        <box height={1} flexDirection="row" alignItems="center" overflow="hidden">
-          <text fg={hasRunAttention ? theme.amber : theme.green} wrapMode="none">{hasRunAttention ? `ATTENTION · ${fleet.agents} agents` : `ATTENTION · clear · ${fleet.agents} agents`}</text>
-          {/* Compact labels: at 120 cols the long form overran the row, and the
-              flexGrow spacer collapsed to 0 so the last counter's VALUE was
-              clipped — an attention row that hides the number it exists to show. */}
-          <text flexShrink={0} fg={unansweredReplies.length > 0 ? theme.amber : theme.dim} wrapMode="none">{`  replies ${unansweredReplies.length}`}</text>
-          <text flexShrink={0} fg={staleAgents.length > 0 ? theme.amber : theme.dim} wrapMode="none">{`  · stale ${staleAgents.length}`}</text>
-          <text flexShrink={0} fg={deniedLocks.length > 0 ? theme.amber : theme.dim} wrapMode="none">{`  · denied locks ${deniedLocks.length}`}</text>
-          <text flexShrink={0} fg={failedTasks.length > 0 ? theme.red : theme.dim} wrapMode="none">{`  · failed ${failedTasks.length}`}</text>
-          <text flexShrink={0} fg={pendingControlGates > 0 || openDecisions.length > 0 ? theme.amber : theme.dim} wrapMode="none">{`  · gates ${pendingControlGates} · decisions ${openDecisions.length}`}</text>
-          <box flexGrow={1} minWidth={2} />
-          {run ? <text flexShrink={1} fg={checkoutIsShared ? theme.amber : theme.green} wrapMode="none">{checkoutIsShared ? 'shared checkout' : 'isolated checkouts'}</text> : null}
-          {busy ? <text fg={theme.amber} wrapMode="none">{'  ·  refreshing'}</text> : null}
+        <box height={1} flexDirection="row" overflow="hidden">
+          <text fg={hasRunAttention ? theme.amber : theme.green} wrapMode="none">{loadError ?? (!run ? runs.length ? 'Loading run…' : 'No run selected' : hasRunAttention ? 'RUN ATTENTION' : alerts.length ? 'RUN HISTORY' : 'RUN CLEAR')}</text>
+          {alerts.map(([value, label]) =>
+            <text key={label} fg={value ? theme.amber : theme.dim} wrapMode="none">{`  ${label} ${value}`}</text>)}
+          {innerW >= 145 && run ? <text fg={theme.muted} wrapMode="none">{`   │   #${shortRunId(run.id)} · ${run.autonomy} autonomy · ${run.requireReview ? run.review.status + ' review' : 'review optional'}`}</text> : null}
         </box>
       </box>
-
-      <box height={metricsH} paddingX={1} paddingTop={1} flexDirection="row" overflow="hidden">
-        {metrics.map((metric, index) => (
-          <box key={metric.label} width={metricWidth} height={3} marginRight={index === metrics.length - 1 ? 0 : 1} paddingX={1} border borderStyle="single" borderColor={metric.tone} flexDirection="row" alignItems="center" overflow="hidden">
-            <text fg={metric.tone} wrapMode="none">{`${metric.icon} `}</text>
-            <box flexDirection="column" minWidth={0} overflow="hidden">
-              <text fg={metric.tone} wrapMode="none">{String(metric.value)}</text>
-              <text fg={theme.dim} wrapMode="none">{fit(metric.label, Math.max(metricWidth - 5, 6))}</text>
-            </box>
-          </box>
-        ))}
+      <box height={metricsH} flexShrink={0} paddingX={1} backgroundColor={theme.surface2} flexDirection="row" justifyContent="space-between" overflow="hidden">
+        {single ? (['overview', 'tasks', 'team', 'events'] as const).map((key, i) =>
+          <text key={key} onMouseUp={() => onFocusSection?.(key)} fg={section === key ? theme.cyan : theme.muted}>{`${i + 1} ${['Runs', 'Board', 'Team', 'Feed'][i]}`}</text>)
+          : metrics.map(metric => <text key={metric.label} fg={metric.tone} wrapMode="none">{`${metric.icon} ${metric.label}  ${metric.value}`}</text>)}
       </box>
-
       <box height={bodyH} minHeight={0} flexDirection="row" overflow="hidden">
-        <box width={leftW} height={bodyH} marginRight={1} paddingX={1} border borderStyle="single" borderColor={section === 'overview' ? theme.cyan : theme.muted} flexDirection="column" overflow="hidden"
+        {showList ? (
+        <box width={leftW} height={bodyH} marginRight={single ? 0 : 1} paddingX={1} border borderStyle="single" borderColor={section === 'overview' ? theme.cyan : theme.muted} flexDirection="column" overflow="hidden"
           onMouseUp={() => onFocusSection?.('overview')}
-          onMouseScroll={(event) => onScrollSection?.('overview', event.scroll?.direction === 'up' ? -1 : 1)}
         >
           <box height={2} border={['bottom']} borderStyle="single" borderColor={section === 'overview' ? theme.cyan : theme.border} backgroundColor={section === 'overview' ? theme.surface3 : theme.surface} flexDirection="row" alignItems="center">
             <text fg={section === 'overview' ? theme.cyan : theme.text} wrapMode="none">{`[1] WORKFLOWS  ${runs.length}`}</text>
             <box flexGrow={1} />
-            <text fg={theme.dim} wrapMode="none">{'▽'}</text>
+            <text fg={theme.dim} wrapMode="none">{leftW >= 39 ? 'DONE  AGE' : 'AGE'}</text>
           </box>
+          <scrollbox ref={listRef} flexGrow={1} minHeight={1} scrollbarOptions={scrollbars}>
           {runs.length === 0 ? (
             <text fg={loadError ? theme.red : theme.dim} wrapMode="none">{fit(loadError ?? 'No workflows. Press n to start one.', leftW - 2)}</text>
           ) : groupedRuns.filter((group) => group.runs.length > 0).map((group, groupIndex) => (
             <box key={group.label} flexDirection="column">
               {groupIndex > 0 ? <text fg={theme.border} wrapMode="none">{'─'.repeat(Math.max(leftW - 2, 1))}</text> : null}
-              <text fg={group.label === 'NEEDS ATTENTION' ? theme.amber : group.label === 'RUNNING' ? theme.green : theme.cyan} wrapMode="none">{group.label}</text>
-              {visibleWorkflowGroup(group.runs, runId).map((entry) => {
+              <text fg={group.label === 'NEEDS ATTENTION' ? theme.amber : theme.cyan} wrapMode="none">{`${group.label} · ${group.runs.length}`}</text>
+              {group.runs.map((entry) => {
                 const selected = entry.id === runId
                 const entrySnapshot = snapshotsById.get(entry.id)
                 const entryTasks = entrySnapshot?.tasks ?? []
                 const entryDone = entryTasks.filter((task) => task.status === 'completed').length
-                const providerNames = entrySnapshot?.agents.map((agent) => agent.provider.toUpperCase()) ?? [entry.provider.toUpperCase()]
+                const progress = `${entryTasks.length ? entryDone + '/' + entryTasks.length : '—'} ${age(entry.updatedAt, now)}`
+                const health = signals.get(entry.id)
+                const issue = health?.attention ? health.issues[0] : undefined
+                const tone = health?.attention ? theme.amber : entrySnapshot ? workflowTone(entry, theme) : theme.dim
+                const providerNames = entrySnapshot?.agents.length ? entrySnapshot.agents.map(agent => agent.provider.toUpperCase()) : [entry.provider.toUpperCase()]
                 return (
-                  <box key={entry.id} height={2} paddingX={1} backgroundColor={selected && section === 'overview' ? theme.cyan : selected ? theme.surface3 : theme.surface} flexDirection="column"
+                  <box key={entry.id} ref={selected ? runRow : undefined} height={2} flexShrink={0} backgroundColor={selected && section === 'overview' ? theme.cyan : selected ? theme.surface3 : theme.surface} flexDirection="column"
                     onMouseUp={() => { onFocusSection?.('overview'); onSelectRun?.(entry.id) }}
                   >
                     <box height={1} flexDirection="row">
-                      <text fg={selected && section === 'overview' ? theme.surface : workflowTone(entry, theme)} wrapMode="none">{selected ? `${icons.g('▶')} ` : `${icons.g('●')} `}</text>
-                      <text fg={selected && section === 'overview' ? theme.surface : theme.muted} wrapMode="none">{fit(runTitle(entry), Math.max(leftW - 14, 8))}</text>
+                      <text fg={selected && section === 'overview' ? theme.surface : tone} wrapMode="none">{selected ? `${icons.g('▶')} ` : health?.attention ? '! ' : `${icons.g('●')} `}</text>
+                      <text fg={selected && section === 'overview' ? theme.surface : theme.muted} wrapMode="none">{fit(titles.get(entry.id) ?? entry.id, Math.max(leftW - progress.length - 8, 1))}</text>
                       <box flexGrow={1} />
-                      <text fg={selected && section === 'overview' ? theme.surface : theme.dim} wrapMode="none">{`${entryDone}/${entryTasks.length || '—'} ${age(entry.updatedAt, now)}`}</text>
+                      <text fg={selected && section === 'overview' ? theme.surface : theme.dim} wrapMode="none">{progress}</text>
                     </box>
-                    <text fg={selected && section === 'overview' ? theme.surface : getProviderAccent(entry.provider)} wrapMode="none">{fit(`   ${[...new Set(providerNames)].join('  ')}`, leftW - 4)}</text>
+                    <text fg={selected && section === 'overview' ? theme.surface : issue ? theme.amber : theme.dim} wrapMode="none">{fit(`  ${issue ? issue.join(' ') + ' · ' : ''}${entry.status} · ${[...new Set(providerNames)].join(' ')}`, leftW - 5)}</text>
                   </box>
                 )
               })}
             </box>
           ))}
-          <box flexGrow={1} />
-          <box height={3} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="column">
+          </scrollbox>
+          <box height={3} flexShrink={0} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="column">
             <text fg={theme.dim} wrapMode="none">{fit(`${runs.length} workflows · ${fleet.agents} agents`, leftW - 2)}</text>
             <text fg={section === 'overview' ? theme.cyan : theme.dim} wrapMode="none">{'1 focus · j/k select · [/] switch'}</text>
           </box>
-        </box>
+        </box>) : null}
 
-        <box width={centerW} height={bodyH} marginRight={1} paddingX={1} border borderStyle="single" borderColor={section === 'tasks' ? theme.cyan : theme.muted} flexDirection="column" overflow="hidden"
+        {showBoard ? <box width={centerW} height={bodyH} marginRight={single ? 0 : 1} paddingX={1} border borderStyle="single" borderColor={section === 'tasks' ? theme.cyan : theme.muted} flexDirection="column" overflow="hidden"
           onMouseUp={() => onFocusSection?.('tasks')}
-          onMouseScroll={(event) => onScrollSection?.('tasks', event.scroll?.direction === 'up' ? -1 : 1)}
         >
           <box height={2} border={['bottom']} borderStyle="single" borderColor={section === 'tasks' ? theme.cyan : theme.border} backgroundColor={section === 'tasks' ? theme.surface3 : theme.surface} flexDirection="row" alignItems="center">
-            <text fg={section === 'tasks' ? theme.cyan : theme.text} wrapMode="none">{`[2] WORK BOARD  ${run ? fit(runTitle(run), Math.max(centerW - 34, 12)) : '—'}`}</text>
+            <text fg={section === 'tasks' ? theme.cyan : theme.text} wrapMode="none">{`[2] WORK BOARD  ${run ? fit(titles.get(run.id) ?? runTitle(run), Math.max(centerW - 34, 12)) : '—'}`}</text>
             <box flexGrow={1} />
-            <text fg={theme.dim} wrapMode="none">{`[${completed}/${tasks.length} done]${taskFilter === 'all' ? '' : ` · ${taskFilter}`}`}</text>
+            <text fg={theme.dim} wrapMode="none">{`[${completed}/${tasks.length} done]`}</text>
+          </box>
+          <box height={1} flexShrink={0} flexDirection="row" justifyContent="space-between">
+            {taskCounts.map(({ filter, count }) =>
+              <text key={filter} fg={taskFilter === filter ? theme.cyan : theme.dim} bg={taskFilter === filter ? theme.surface3 : theme.surface}
+                wrapMode="none" onMouseUp={() => onTaskFilter(filter)}>
+                {`${centerW < 46 && filter === 'attention' ? 'ALERTS' : filter.toUpperCase()} ${count}`}
+              </text>)}
           </box>
           {showTaskColumns ? (
             <box height={2} border={['bottom']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
@@ -690,18 +765,18 @@ export function CoordinationControlCenter({
               <text fg={theme.dim} wrapMode="none">{'ASSIGNED     ELAPSED   STATE'}</text>
             </box>
           ) : null}
-          {(['queued', 'active', 'verify'] as const).map((stage, stageIndex) => {
+          <scrollbox ref={boardRef} flexGrow={1} minHeight={1} scrollbarOptions={scrollbars}>
+          {!filteredTasks.length ? <text fg={theme.dim}>{tasks.length ? 'No tasks match this filter' : 'No tasks yet'}</text> : null}
+          {(['queued', 'active', 'verify'] as const).map(stage => {
             const stageTasks = stagedTasks[stage]
-            const stageLimit = stage === 'active' ? 5 : 4
-            const visibleStageTasks = visibleWindow(stageTasks, stageTasks.findIndex((task) => task.id === selectedTask?.id), stageLimit)
+            if (!stageTasks.length) return null
             return (
             <box key={stage} flexDirection="column">
-              {stageIndex > 0 ? <text fg={theme.border} wrapMode="none">{'· '.repeat(Math.max(Math.floor((centerW - 4) / 2), 1))}</text> : null}
               <text fg={stage === 'active' ? theme.green : stage === 'verify' ? theme.violet : theme.cyan} wrapMode="none">{`${stage.toUpperCase()}  (${stageTasks.length})`}</text>
-              {visibleStageTasks.map((task, taskIndex) => {
+              {stageTasks.map((task, taskIndex) => {
                 const owner = task.ownerAgentId ? agentsById.get(task.ownerAgentId) : null
                 const selected = selectedTask?.id === task.id
-                const isLast = taskIndex === visibleStageTasks.length - 1
+                const isLast = taskIndex === stageTasks.length - 1
                 const branch = isLast ? '└─' : '├─'
                 const continuation = isLast ? '  ' : '│ '
                 const dependencies = task.blockedBy.map((id) => `${id}:${taskById.get(id)?.status ?? 'missing'}`)
@@ -710,25 +785,26 @@ export function CoordinationControlCenter({
                 const lockContention = taskLockContentionById.get(task.id) ?? []
                 const taskDetail = [
                   task.id,
+                  blockReason ? `blocked: ${blockReason}` : '',
+                  lockContention.length > 0 ? `locks: ${lockContention.join(',')}` : '',
+                  dependencies.length > 0 ? `← ${dependencies.join(',')}` : '',
+                  dependents.length > 0 ? `→ ${dependents.join(',')}` : '',
+                  owner?.provider.toUpperCase(),
+                  task.paths[0] ?? task.resultSummary ?? task.prompt.split('\n')[0],
                   task.roleName ? `role: ${task.roleName}` : '',
                   `seat: ${task.seat}`,
                   task.requestedModel ? `requested: ${task.requestedProvider ?? owner?.provider ?? 'provider'}/${task.requestedModel}` : '',
                   task.receipt?.actualModel ? `actual: ${task.receipt.actualProvider}/${task.receipt.actualModel}` : '',
                   task.receipt ? `receipt: ${task.receipt.provenance}${task.receipt.usage?.totalTokens !== undefined ? ` · ${task.receipt.usage.totalTokens} tok` : ''}` : '',
-                  task.paths[0] ?? task.status,
-                  dependencies.length > 0 ? `← ${dependencies.join(',')}` : '',
-                  dependents.length > 0 ? `→ ${dependents.join(',')}` : '',
-                  blockReason ? `blocked: ${blockReason}` : '',
-                  lockContention.length > 0 ? `locks: ${lockContention.join(',')}` : '',
                 ].filter(Boolean).join(' · ')
                 return (
-                  <box key={task.id} height={2} paddingX={1} backgroundColor={selected && section === 'tasks' ? theme.cyan : selected ? theme.surface3 : theme.surface} flexDirection="column"
+                  <box key={task.id} ref={selected ? taskRow : undefined} height={2} flexShrink={0} backgroundColor={selected && section === 'tasks' ? theme.cyan : selected ? theme.surface3 : theme.surface} flexDirection="column"
                     onMouseUp={() => { onFocusSection?.('tasks'); if (selected && section === 'tasks') onActivateSelection?.('tasks'); else onSelectTask?.(task.id) }}
                   >
                     <box height={1} flexDirection="row" overflow="hidden">
                       <text fg={selected && section === 'tasks' ? theme.surface : theme.dim} wrapMode="none">{`${branch} `}</text>
                       <text fg={selected && section === 'tasks' ? theme.surface : taskTone(task, theme)} wrapMode="none">{`${taskMarker(task)} `}</text>
-                      <text fg={selected && section === 'tasks' ? theme.surface : theme.muted} wrapMode="none">{fit(task.title, Math.max(centerW - (showTaskColumns ? 46 : 32), 8))}</text>
+                      <text fg={selected && section === 'tasks' ? theme.surface : theme.muted} wrapMode="none">{fit(task.title, Math.max(centerW - (showTaskColumns ? 44 : 26), 8))}</text>
                       <box flexGrow={1} />
                       <text fg={selected && section === 'tasks' ? theme.surface : owner ? getProviderAccent(owner.provider) : theme.dim} wrapMode="none">{fit(owner?.name ?? 'unassigned', showTaskColumns ? 12 : 8).padEnd(showTaskColumns ? 12 : 8)}</text>
                       <text fg={selected && section === 'tasks' ? theme.surface : theme.dim} wrapMode="none">{` ${elapsed(task.createdAt, TERMINAL_TASKS.has(task.status) ? task.updatedAt : now).padStart(showTaskColumns ? 7 : 4)}${showTaskColumns ? '  ' : ''}`}</text>
@@ -741,44 +817,46 @@ export function CoordinationControlCenter({
             </box>
             )
           })}
-          <box flexGrow={1} />
-          {showTaskColumns ? <box height={7} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" overflow="hidden">
-            <box width="48%" paddingX={1} border={['right']} borderStyle="single" borderColor={theme.border} flexDirection="column">
-              <text fg={theme.dim} wrapMode="none">THROUGHPUT (events/min)</text>
-              <box flexDirection="row">
-                <text fg={theme.dim} wrapMode="none">{'3.0 - '}</text>
-                <text fg={theme.cyan} wrapMode="none">{activitySparkline(events, Math.max(Math.floor(centerW * 0.18), 10))}</text>
-                <text fg={theme.dim} wrapMode="none">{'  '}</text>
-                <box flexGrow={1} />
-                <text fg={theme.muted} wrapMode="none">{`Now: ${eventsPerMinute.toFixed(1)}`}</text>
+          </scrollbox>
+          {bodyH >= 14 ? <box height={detailRows} flexShrink={0} backgroundColor={theme.surface2}>
+            <text fg={theme.cyan} wrapMode="none">{fit(` ${task ? 'TASK · ' + task.id : 'RUN DETAILS'}   ·   PgUp/PgDn`, centerW - 4)}</text>
+            <scrollbox ref={taskDetailRef} flexGrow={1} minHeight={1} scrollbarOptions={scrollbars} paddingX={1}>
+              {taskInfo.map(([color, text], i) => text ? <text key={i} fg={color} wrapMode="word">{text}</text> : null)}
+              {flaggedAgents.length && hasRunAttention ? <box marginTop={1} flexShrink={0}>
+                <text fg={theme.amber} wrapMode="none">{fit('AGENTS TO CHECK  ·  select to inspect', centerW - 7)}</text>
+                {flaggedAgents.map(agent => {
+                  const pending = pendingMail.get(agent.id)
+                  const count = pending?.count ?? 0
+                  const assignment = agent.taskId || tasks.find(item => item.ownerAgentId === agent.id && ACTIVE_TASKS.has(item.status))?.id || (agent.role === agent.name ? '' : agent.role)
+                  return <box key={agent.id} flexShrink={0} onMouseUp={event => {
+                    event.stopPropagation()
+                    onSelectAgent?.(agent.id)
+                    onFocusSection?.('team')
+                  }}>
+                    <box flexDirection="row" height={1}>
+                      <text fg={theme.cyan} wrapMode="none">{fit(agent.name, 13).padEnd(14)}</text>
+                      <text fg={theme.muted} wrapMode="none">{fit([contactLabel(agent, now), count ? count + ' undelivered' : '', assignment, agent.provider.toUpperCase()].filter(Boolean).join(' · '), centerW - 21)}</text>
+                    </box>
+                    {pending && centerW >= 58 ? <text fg={theme.dim} wrapMode="none">
+                      {fit(`  ↳ ${pending.latest.kind} · ${age(pending.latest.createdAt, now)} ago · ${pending.latest.body.replace(/\s+/g, ' ')}`, centerW - 7)}
+                    </text> : null}
+                  </box>
+                })}
+              </box> : null}
+              <box flexShrink={0} marginTop={1}>
+                {runInfo.map(([color, text], i) => text ? <text key={i} fg={color} wrapMode="word">{text}</text> : null)}
               </box>
-              <text fg={theme.dim} wrapMode="none">{`1.5 -${' '.repeat(Math.max(Math.floor(centerW * 0.25), 10))}`}</text>
-              <box flexDirection="row"><text fg={theme.dim} wrapMode="none">{'0   - '}</text><box flexGrow={1} /><text fg={theme.muted} wrapMode="none">{`Run: ${events.length} events`}</text></box>
-            </box>
-            <box width="22%" paddingX={1} border={['right']} borderStyle="single" borderColor={theme.border} flexDirection="column">
-              <text fg={theme.dim} wrapMode="none">RUN STATE</text>
-              <text fg={activeTasks > 0 ? theme.green : theme.muted} wrapMode="none">{`Active:  ${activeTasks}`}</text>
-              <text fg={blockedTasks > 0 ? theme.amber : theme.muted} wrapMode="none">{`Blocked: ${blockedTasks}`}</text>
-              <text fg={undelivered > 0 ? theme.violet : theme.muted} wrapMode="none">{`Mail:    ${undelivered}`}</text>
-            </box>
-            <box flexGrow={1} paddingX={1} flexDirection="column">
-              <text fg={theme.dim} wrapMode="none">OWNERSHIP</text>
-              <text fg={assignedTasks < tasks.length ? theme.amber : theme.muted} wrapMode="none">{`Tasks:  ${assignedTasks}/${tasks.length} assigned`}</text>
-              <text fg={activeLocks > 0 ? theme.cyan : theme.muted} wrapMode="none">{`Locks:  ${activeLocks}`}</text>
-              <text fg={theme.muted} wrapMode="none">{`Latest: ${lastActivityAge} ago`}</text>
-            </box>
-          </box> : (
-            <box height={7} border={['top']} borderStyle="single" borderColor={theme.border} paddingX={1} flexDirection="column">
-              <text fg={theme.dim} wrapMode="none">PROGRESS</text>
-              <text fg={theme.cyan} wrapMode="none">{`${completed}/${tasks.length} done · elapsed ${runElapsed}`}</text>
-              <text fg={theme.dim} wrapMode="none">FLEET</text>
-              <text fg={theme.green} wrapMode="none">{`${fleet.working} working · ${fleet.queued} queued · ${fleet.attention} attention`}</text>
-              <text fg={theme.dim} wrapMode="none">{`RUN CONTROL  mail ${undelivered}`}</text>
-            </box>
-          )}
-        </box>
+            </scrollbox>
+          </box> : null}
+          <box height={showTaskColumns ? 3 : 2} flexShrink={0}>
+            <text fg={blockedTasks ? theme.amber : theme.muted} wrapMode="none">{fit(`RUN STATE · ${activeTasks} active · ${blockedTasks} blocked/failed · ${undelivered} undelivered`, centerW - 4)}</text>
+            <text fg={theme.muted} wrapMode="none">{fit(`OWNERSHIP · ${assignedTasks}/${tasks.length} assigned · ${activeLocks} locks · last ${lastActivityAge} ago`, centerW - 4)}</text>
+            {showTaskColumns ? <text fg={theme.cyan} wrapMode="none">{fit(`THROUGHPUT (events/min) · avg ${eventsPerMinute.toFixed(1)}  ${activitySparkline(events, Math.max(centerW - 44, 6))}`, centerW - 4)}</text> : null}
+          </box>
+        </box> : null}
 
-        <box width={rightW} height={bodyH} flexDirection="column" overflow="hidden">
+        {!single || section === 'team' || section === 'events' ? <box width={rightW} height={bodyH} flexDirection="column" overflow="hidden">
+          {!single || section === 'team' ?
           <box height={inspectorH} paddingX={1} border borderStyle="single" borderColor={section === 'team' ? theme.cyan : theme.muted} flexDirection="column" overflow="hidden"
             onMouseUp={() => onFocusSection?.('team')}
             onMouseScroll={(event) => onScrollSection?.('team', event.scroll?.direction === 'up' ? -1 : 1)}
@@ -794,8 +872,8 @@ export function CoordinationControlCenter({
                 {!compactInspector ? <box height={1} flexShrink={0} flexDirection="row" overflow="hidden"><box width={10} flexShrink={0}><text fg={theme.dim} wrapMode="none">Session:</text></box><box flexGrow={1} minWidth={0} overflow="hidden"><text fg={inspectedAgent.sessionId.startsWith('external:') ? theme.amber : theme.muted} wrapMode="none">{fit(`${inspectedSessionIdentity} · ${inspectedAgent.client?.name ?? 'managed'}`, rightW - 14)}</text></box></box> : null}
                 <box height={1} flexShrink={0} flexDirection="row" overflow="hidden">
                   <box width={10} flexShrink={0}><text fg={theme.dim} wrapMode="none">State:</text></box>
-                  <box flexGrow={1} minWidth={0} overflow="hidden"><text fg={inspectedLiveness === 'dead' ? theme.red : inspectedLiveness === 'stale' ? theme.amber : inspectedAgent.turnActive ? theme.green : theme.cyan} wrapMode="none">
-                    {fit(`${inspectedAgent.status}${inspectedAgent.turnActive ? ' · streaming' : ''} · ${(inspectedAgent.progressEvidence?.signal ?? 'heartbeat').replace(/_/g, ' ')} ${age(inspectedAgent.progressEvidence?.observedAt ?? inspectedAgent.lastSeenAt, now)} ago · ${inspectedLiveness}`, rightW - 14)}
+                  <box flexGrow={1} minWidth={0} overflow="hidden"><text fg={inspectedStale ? theme.amber : inspectedAgent.turnActive ? theme.green : theme.cyan} wrapMode="none">
+                    {fit(`${inspectedAgent.status}${inspectedStale ? ' (last)' : ''} · ${contactLabel(inspectedAgent, now)}${inspectedAgent.progressEvidence ? ' · ' + inspectedAgent.progressEvidence.signal.replace(/_/g, ' ') : ''}`, rightW - 14)}
                   </text></box>
                 </box>
                 <box height={1} flexShrink={0} flexDirection="row" overflow="hidden"><box width={10} flexShrink={0}><text fg={theme.dim} wrapMode="none">Tasks:</text></box><box flexGrow={1} minWidth={0} overflow="hidden"><text fg={theme.text} wrapMode="none">{fit(`claimed ${inspectedActiveTasks.map((task) => task.id).join(',') || '—'} · completed ${inspectedCompletedTasks.map((task) => task.id).join(',') || '—'}`, rightW - 14)}</text></box></box>
@@ -804,9 +882,9 @@ export function CoordinationControlCenter({
                   <box height={1} flexShrink={0} flexDirection="row" overflow="hidden"><box width={10} flexShrink={0}><text fg={theme.red} wrapMode="none">Blocker:</text></box><box flexGrow={1} minWidth={0} overflow="hidden"><text fg={theme.red} wrapMode="none">{fit(inspectedBlockedReason, rightW - 14)}</text></box></box>
                 ) : null}
                 {showInspectorDetails ? (
-                  <box height={1} flexShrink={0} flexDirection="row" overflow="hidden"><box width={10} flexShrink={0}><text fg={theme.dim} wrapMode="none">Checkout:</text></box><box flexGrow={1} minWidth={0} overflow="hidden"><text fg={theme.muted} wrapMode="none">{fit(`${inspectedAgent.worktreeBranch || 'main'} · ${worktree ? `${worktree.dirtyFiles} dirty, ${worktree.aheadCommits} ahead` : 'shared'} · ${latestAgentEvent?.type ?? 'idle'}`, rightW - 14)}</text></box></box>
+                  <box height={1} flexShrink={0} flexDirection="row" overflow="hidden"><box width={10} flexShrink={0}><text fg={theme.dim} wrapMode="none">Checkout:</text></box><box flexGrow={1} minWidth={0} overflow="hidden"><text fg={theme.muted} wrapMode="none">{fit(`${inspectedAgent.worktreeBranch || 'branch unknown'} · ${worktree ? `${worktree.dirtyFiles} dirty, ${worktree.aheadCommits} ahead` : inspectedAgent.worktreePath === run?.baseCwd ? 'shared' : 'stats unavailable'} · ${latestAgentEvent?.type ?? 'idle'}`, rightW - 14)}</text></box></box>
                 ) : null}
-                {!compactInspector ? <box height={1} flexShrink={0} flexDirection="row" overflow="hidden"><box width={10} flexShrink={0}><text fg={theme.violet} wrapMode="none">MAIL</text></box><box flexGrow={1} minWidth={0} overflow="hidden"><text fg={theme.muted} wrapMode="none">{fit(`sent ${inspectedMailSent} · received ${inspectedMailReceived} · latest exchanges`, rightW - 14)}</text></box></box> : null}
+                {!compactInspector ? <box height={1} flexShrink={0} flexDirection="row" overflow="hidden"><box width={10} flexShrink={0}><text fg={theme.violet} wrapMode="none">{'MAIL  '}</text></box><box flexGrow={1} minWidth={0} overflow="hidden"><text fg={theme.muted} wrapMode="none">{fit(`sent ${inspectedMailSent} · received ${inspectedMailReceived} · latest exchanges`, rightW - 14)}</text></box></box> : null}
                 {compactInspector ? (
                   <box height={1} flexShrink={0} overflow="hidden"><text fg={theme.violet} wrapMode="none">{fit(compactInspectedMessage ? `MAIL  ${compactInspectedMessage}` : `MAIL  sent ${inspectedMailSent} · received ${inspectedMailReceived}`, rightW - 4)}</text></box>
                 ) : recentInspectedMessages.slice(0, inspectorMailRows).map((message) => {
@@ -838,6 +916,7 @@ export function CoordinationControlCenter({
                   const mail = agentMailCounts.get(agent.id) ?? { sent: 0, received: 0 }
                   const dependencies = agentTask?.blockedBy ?? []
                   const dependents = agentTask ? taskDependentsById.get(agentTask.id) ?? [] : []
+                  const unresponsive = staleAgents.includes(agent)
                   const branchGlyph = agent.role === 'lead' ? (icons.nerd ? icons.icon('agent', '◆') : '◆') : index === visible.length - 1 ? '└─' : '├─'
                   const edge = agentTask
                     ? `${agentTask.id}${dependencies.length > 0 ? ` ←${dependencies.join(',')}` : ''}${dependents.length > 0 ? ` →${dependents.join(',')}` : ''}`
@@ -848,7 +927,7 @@ export function CoordinationControlCenter({
                     >
                       <text fg={agent.id === inspectedAgent.id ? theme.cyan : theme.dim} wrapMode="none">{`${agent.id === inspectedAgent.id ? icons.g('▶') : ' '} ${branchGlyph} `}</text>
                       <box width={10} flexShrink={0} overflow="hidden"><text fg={getProviderAccent(agent.provider)} wrapMode="none">{fit(agent.name, 10)}</text></box>
-                      <text fg={agent.status === 'blocked' || agent.status === 'failed' ? theme.amber : agent.turnActive || agent.status === 'working' ? theme.green : theme.dim} wrapMode="none">{` ${agent.turnActive || agent.status === 'working' ? '●' : '○'} `}</text>
+                      <text fg={unresponsive || agent.status === 'blocked' || agent.status === 'failed' ? theme.amber : agent.turnActive || agent.status === 'working' ? theme.green : theme.dim} wrapMode="none">{` ${unresponsive ? '!' : agent.turnActive || agent.status === 'working' ? '●' : '○'} `}</text>
                       {/* Mail sent and received. */}
                       <text fg={theme.violet} wrapMode="none">{`↑${mail.sent} ↓${mail.received} `}</text>
                       <text fg={theme.muted} wrapMode="none">{fit(edge, Math.max(rightW - 29, 8))}</text>
@@ -857,51 +936,26 @@ export function CoordinationControlCenter({
                 })}
               </>
             ) : <text fg={theme.dim} wrapMode="none">No agent selected</text>}
-          </box>
+          </box> : null}
 
-          <box flexGrow={1} minHeight={0} marginTop={1} paddingX={1} border borderStyle="single" borderColor={section === 'events' ? theme.cyan : theme.muted} flexDirection="column" overflow="hidden"
+          {!single || section === 'events' ? <box height={feedH} minHeight={0} paddingX={rightW < 42 ? 0 : 1} border borderStyle="single" borderColor={section === 'events' ? theme.cyan : theme.muted} flexDirection="column" overflow="hidden"
             onMouseUp={() => onFocusSection?.('events')}
             onMouseScroll={(event) => onScrollSection?.('events', event.scroll?.direction === 'up' ? -1 : 1)}
           >
-            {/* One header row: the title, its filters, and the position. It was
-                two — "ACTIVITY · LIVE" over "[4] LIVE ACTIVITY" — which named
-                the pane twice and cost the feed a row. */}
-            <box height={activityHeaderOneRow ? 2 : 3} border={['bottom']} borderStyle="single" borderColor={section === 'events' ? theme.cyan : theme.border} backgroundColor={section === 'events' ? theme.surface3 : theme.surface} flexDirection="column" overflow="hidden">
-              {/* A pane too narrow for the title and the count side by side
-                  keeps the count on a row of its own, where it used to be. */}
-              {activityHeaderOneRow ? null : (
-                <box height={1} flexDirection="row" alignItems="center" overflow="hidden">
-                  <box flexGrow={1} />
-                  <text fg={theme.dim} wrapMode="none">{`${events.length} events · ${Math.max(selectedEventIndex + 1, 0)}/${filteredEvents.length}`}</text>
-                </box>
-              )}
-              <box height={1} flexDirection="row" alignItems="center" overflow="hidden">
-                <text flexShrink={0} fg={section === 'events' ? theme.cyan : theme.text} wrapMode="none">[4] LIVE ACTIVITY</text>
-                {showActivityColumns ? (
-                  <>
-                    {([
-                      ['all', 'ALL', events.length],
-                      ['attention', 'Attention', events.filter((event) => ATTENTION_EVENTS.has(event.type)).length],
-                      ['messages', 'Messages', events.filter((event) => event.type === 'message').length],
-                      ['tasks', 'Tasks', events.filter((event) => event.type.startsWith('task.')).length],
-                    ] as const).map(([value, label, count]) => (
-                      <box key={value} marginLeft={1} paddingX={1} backgroundColor={eventFilter === value ? theme.surface3 : theme.surface}
-                        onMouseUp={() => { onFocusSection?.('events'); onEventFilter?.(value) }}>
-                        <text fg={eventFilter === value ? theme.cyan : theme.dim} wrapMode="none">{`${label} ${count}`}</text>
-                      </box>
-                    ))}
-                  </>
-                ) : null}
-                {activityHeaderOneRow ? (
-                  <>
-                    <box flexGrow={1} />
-                    {/* "ALL n" beside it is the event count; this is the position. */}
-                    <text flexShrink={0} fg={theme.dim} wrapMode="none">{`  ${Math.max(selectedEventIndex + 1, 0)}/${filteredEvents.length}`}</text>
-                  </>
-                ) : null}
+            <box height={2} flexShrink={0} backgroundColor={section === 'events' ? theme.surface3 : theme.surface}>
+              <box height={1} flexDirection="row" justifyContent="space-between">
+                <text fg={section === 'events' ? theme.cyan : theme.text} wrapMode="none">{rightW >= 56 && lastActivityAge !== '—' ? `[4] LIVE ACTIVITY · ${lastActivityAge} ago` : '[4] LIVE ACTIVITY'}</text>
+                <text fg={theme.dim} wrapMode="none">{`${events.length} events · ${Math.max(selectedEventIndex + 1, 0)}/${filteredEvents.length}`}</text>
+              </box>
+              <box height={1} flexDirection="row" justifyContent="space-between">
+                {eventCounts.map(({ filter: value, count }) =>
+                  <text key={value} fg={eventFilter === value ? theme.cyan : theme.dim} wrapMode="none"
+                    onMouseUp={() => { onFocusSection?.('events'); onEventFilter?.(value) }}>
+                    {`${rightW >= 52 ? value.toUpperCase() : value.slice(0, 3).toUpperCase()} ${count}`}
+                  </text>)}
               </box>
             </box>
-            <box height={eventRows} flexGrow={0} minHeight={0} flexDirection="column" overflow="hidden">
+            <box height={eventRows} flexShrink={0} minHeight={0} flexDirection="column" overflow="hidden">
               {visibleEvents.length === 0 ? <text fg={theme.dim} wrapMode="none">No activity yet</text> : visibleEvents.map((event, index) => {
                 const message = messageMetaByEvent.get(event)
                 const sender = agentsById.get(event.agentId)?.name ?? event.agentId
@@ -915,7 +969,7 @@ export function CoordinationControlCenter({
                 // "!?" (unanswered) visible, never `request…` which hides it.
                 const activityMarker = message?.replyRequired ? message.unanswered ? ` ${icons.g('?')}` : ` ${icons.g('✓')}` : ''
                 const activityKind = message ? message.kind : event.type
-                const activityWidth = showActivityColumns ? 14 : 8
+                const activityWidth = showActivityColumns ? 14 : 10
                 const activityType = message?.unanswered
                   ? 'request ?'
                   : `${fit(activityKind, Math.max(activityWidth - activityMarker.length, 3))}${activityMarker}`
@@ -927,7 +981,7 @@ export function CoordinationControlCenter({
                 const selected = selectedEvent === event
                 const focused = selected && section === 'events'
                 return (
-                  <box key={`${event.timestamp ?? index}:${index}`} height={1} backgroundColor={focused ? theme.surface3 : theme.surface} flexDirection="row" overflow="hidden"
+                  <box key={`${event.timestamp ?? index}:${index}`} height={1} backgroundColor={selected ? theme.surface3 : theme.surface} flexDirection="row" overflow="hidden"
                     // The feed is windowed, so the row index is not the index
                     // into filteredEvents — map back or clicks select the wrong
                     // event as soon as the list scrolls.
@@ -945,13 +999,13 @@ export function CoordinationControlCenter({
                     {/* paddingLeft must stay on both widths: without it a full-width
                         pair ("lead→nova") butts straight against the kind column
                         and reads as one word ("lead→novaresponse"). */}
-                    <box width={showActivityColumns ? 16 : 12} paddingLeft={1} overflow="hidden"><text fg={focused ? theme.text : eventTone(event, theme)} wrapMode="none">{activityType}</text></box>
+                    <box width={showActivityColumns ? 16 : 11} paddingLeft={1} overflow="hidden"><text fg={focused ? theme.text : eventTone(event, theme)} wrapMode="none">{activityType}</text></box>
                     <box flexGrow={1} minWidth={0} paddingLeft={1} overflow="hidden"><text fg={focused ? theme.text : theme.muted} wrapMode="none">{fit(activityDetail, Math.max(rightW - (showActivityColumns ? 41 : 27), 5))}</text></box>
                   </box>
                 )
               })}
             </box>
-            <box height={activityDetailH} paddingX={1} border={['top']} borderStyle="single" borderColor={selectedEvent ? eventTone(selectedEvent, theme) : theme.border} flexDirection="column" overflow="hidden">
+            <box height={activityDetailH} flexShrink={0} border={['top']} borderStyle="single" borderColor={selectedEvent ? eventTone(selectedEvent, theme) : theme.border} flexDirection="column" overflow="hidden">
               {selectedEvent ? (
                 <>
                   {/* Both the header and every body row are padded to the same
@@ -960,22 +1014,17 @@ export function CoordinationControlCenter({
                   <text fg={selectedEventMessage?.unanswered ? theme.amber : eventTone(selectedEvent, theme)} wrapMode="none">
                     {fit(`DETAIL · ${eventClassLabel(eventClass(selectedEvent))} · ${selectedEvent.type}${selectedEventMessage?.replyRequired ? selectedEventMessage.unanswered ? ' · REPLY REQUIRED · UNANSWERED' : ' · REPLY REQUIRED · ANSWERED' : ''}`, detailWidth).padEnd(detailWidth, ' ')}
                   </text>
-                  {detailBodyLines.map((line, index) => (
-                    <text key={index} fg={theme.text} wrapMode="none">{line}</text>
-                  ))}
+                  <scrollbox ref={eventDetailRef} flexGrow={1} minHeight={1} scrollbarOptions={scrollbars} onMouseScroll={event => event.stopPropagation()}>
+                    <text fg={theme.text} wrapMode="none">{detailBodyLines.join('\n')}</text>
+                  </scrollbox>
                 </>
               ) : <text fg={theme.dim} wrapMode="none">Select an event to inspect its full detail</text>}
             </box>
-            <box height={activityFooterH} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
-              <KeyHints hint={activityFooterText.replace(/  ·  /g, " · ")} theme={theme} />
-              <box flexGrow={1} />
-              <text fg={theme.dim} wrapMode="none">{`${Math.max(selectedEventIndex + 1, 0)}/${filteredEvents.length}`}</text>
-            </box>
-          </box>
-        </box>
+          </box> : null}
+        </box> : null}
       </box>
 
-      <box height={promptH} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border2} alignItems="center" flexDirection="row">
+      <box height={promptH} paddingX={1} backgroundColor={theme.surface2} alignItems="center" flexDirection="row">
         {messageTarget !== null ? (
           <>
             <text fg={theme.violet} wrapMode="none">{`> ${messageTarget}: `}</text>
@@ -985,15 +1034,14 @@ export function CoordinationControlCenter({
           </>
         ) : (
           <>
-            <text fg={theme.cyan} wrapMode="none">{'>'}</text>
-            <text fg={theme.muted} wrapMode="none">{' '}</text>
+            <text fg={theme.cyan} wrapMode="none">{'› '}</text>
             {pendingLabel ? <KeyHints hint={pendingLabel} theme={theme} width={innerW - 4} fg={theme.amber} /> : <KeyHints hint={promptHint} theme={theme} fg={theme.muted} width={innerW - 4} />}
             <text fg={theme.cyan} wrapMode="none">{' ▌'}</text>
           </>
         )}
       </box>
 
-      <box height={footerH} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border} alignItems="center" justifyContent="center" overflow="hidden">
+      <box height={footerH} paddingX={1} alignItems="center" justifyContent="center" overflow="hidden">
         <box flexDirection="row" height={1}>
           <text fg={theme.dim} wrapMode="none">{`[${paneNumber(section)} ${section.toUpperCase()}]  `}</text>
           <KeyHints hint={footerText.replace('  │  ', ' · ')} theme={theme} width={Math.max(10, innerW - 2 - section.length - 6)} />

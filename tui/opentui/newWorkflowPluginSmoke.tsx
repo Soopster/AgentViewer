@@ -12,6 +12,8 @@ import { DETACH_BUTTON_ID } from './shell/overlayDetach'
 import { DARK_THEME as theme } from '../theme'
 
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
+const width = Number(process.env.WORKFLOW_WIDTH ?? 180)
+const height = Number(process.env.WORKFLOW_HEIGHT ?? 44)
 const cwd = '/fixture/native-workflow'
 const store = createPluginStateStore()
 const submissions: StartProtocolRunParams[] = []
@@ -42,7 +44,7 @@ function Fixture() {
     provider: 'claude', providerInstanceId: account, model: `model-${account}`, effort: 'high', prompt: 'Captured prompt',
   })
   const host = shown ? <PluginSurfaceHost surfaceId="new-workflow" placement={placement} session={session} sessionKey={`claude@${account}:same-id`} cwd={cwd}
-    theme={theme} width={180} height={44} focused store={store} onClose={() => setShown(false)} onDetach={() => { detachRequests++ }} onKeyHandlerReady={value => { keys = value }}
+    theme={theme} width={width} height={height} focused store={store} onClose={() => setShown(false)} onDetach={() => { detachRequests++ }} onKeyHandlerReady={value => { keys = value }}
     provided={{ 'run-launch': launch, playbooks: {
       list: async () => { lists++; return { playbooks: [{ name: 'fixture-playbook', path: '/fixture/playbook.json', phaseCount: 1, taskCount: 1, expectsArgs: false }], invalid: [] } },
       read: async () => ({ name: 'fixture-playbook', phases: [{ title: 'Work', tasks: [{ key: 'work', title: 'Work', detail: 'Do work', role: 'teammate' }] }] }),
@@ -50,9 +52,9 @@ function Fixture() {
     }, coordination: { initialRunId: null, openAgentSession: () => {}, watchAgentSessions: () => {}, watchRun: () => {}, copyJoinCommand: () => {}, revealRun: value => { revealed.push(value.run.id) } },
     notices: { show: (_kind, text) => { notices.push(text) } } }} /> : <text>FORM CLOSED</text>
   // Changing the enclosing key forces a real unmount/remount during relocation.
-  return <box key={placement} width={180} height={44}>{host}</box>
+  return <box key={placement} width={width} height={height}>{host}</box>
 }
-const setup = await testRender(<Fixture />, { width: 180, height: 44, kittyKeyboard: true })
+const setup = await testRender(<Fixture />, { width, height, kittyKeyboard: true })
 const screen = () => setup.captureCharFrame()
 const settle = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) }) }
 const waitFor = async (label: string, test: () => boolean) => {
@@ -77,9 +79,27 @@ const checkWindowButton = async (title: string) => {
 }
 
 await waitFor('native workflow form', () => screen().includes('LAUNCH A WORKFLOW') && screen().includes('@work'))
+if (process.env.WORKFLOW_FRAME) console.log(screen())
+assert(screen().includes('LAUNCH WORKFLOW') && screen().includes('Ready to launch'), 'launch stays visible')
 await checkWindowButton('NEW WORKFLOW')
+if (width >= 150 && height >= 38) {
+  const lines = screen().split('\n')
+  const row = lines.findIndex(line => line.includes('+ Add acceptance checks'))
+  assert(row >= 0 && !screen().includes('Not configured'), 'empty summary offers one shortcut')
+  await act(async () => { await setup.mockMouse.click(lines[row].indexOf('+ Add acceptance checks') + 3, row) })
+  await settle()
+  await type('Verify output')
+  assert.equal(screen().split('Verify output').length, 3, 'editing a check from the summary updates both columns')
+  await press('f2')
+}
 await type(' NATIVE-DRAFT')
 await waitFor('native prompt typed', () => screen().includes('NATIVE-DRAFT'))
+await press('f4')
+assert(screen().includes('LAUNCH SUMMARY') && submissions.length === 0, 'review reveals summary without launching')
+await press('f3')
+assert(screen().includes('Playbook') && screen().includes('LAUNCH WORKFLOW'), 'setup is reachable with the launch action pinned')
+await press('f2')
+assert(screen().includes('NATIVE-DRAFT'), 'brief shortcut returns to the draft')
 await act(async () => { changeAccount('personal') })
 assert.ok(screen().includes('@work') && !screen().includes('@personal'), 'open form must retain its captured configured account')
 await act(async () => { changePlacement('window') })

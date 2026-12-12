@@ -75,6 +75,16 @@ for (let index = 2; index <= 12; index += 1) {
   db.exec(`INSERT INTO protocol_events (id, run_id, agent_id, type, summary, paths_json, timestamp, created_at)
     VALUES ('ev-${index}', 'run-smoke', '${eventAgent}', '${eventType}', '${summary}', '[]', '${eventTs}', '${eventTs}')`)
 }
+const overflow = process.env.COORD_OVERFLOW === '1'
+if (overflow) {
+  for (let index = 1; index <= 18; index++) {
+    const stamp = new Date(Date.now() - index * 1000).toISOString()
+    db.exec(`INSERT INTO protocol_runs (id, prompt, status, provider, base_cwd, max_agents, created_at, updated_at)
+      VALUES ('run-${index}', '${index <= 2 ? 'Interactive collaboration in this conversation' : 'Parallel run ' + index}', 'running', 'claude', '${process.cwd()}', 3, '${stamp}', '${stamp}')`)
+    db.exec(`INSERT INTO protocol_tasks (id, run_id, title, prompt, status, paths_json, blocked_by_json, created_at, updated_at)
+      VALUES ('extra-${index}', 'run-smoke', 'Parallel task ${index}', 'check coverage', 'in_progress', '[]', '[]', '${stamp}', '${stamp}')`)
+  }
+}
 db.close()
 
 const noop = () => {}
@@ -99,6 +109,35 @@ const { captureCharFrame, captureSpans, mockMouse } = await testRender(
   />,
   { width: smokeWidth, height: smokeHeight },
 )
+
+if (overflow) {
+  const waitForText = async (needle: string) => {
+    for (let i = 0; i < 50; i++) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)) })
+      if (captureCharFrame().includes(needle)) return
+    }
+    throw new Error(`Missing ${needle}\n${captureCharFrame()}`)
+  }
+  const step = async (name: string) => {
+    await act(async () => {
+      handleKey?.({ name, ctrl: false, shift: false, sequence: name })
+      await new Promise(resolve => setTimeout(resolve, 35))
+    })
+  }
+  await waitForText('20 workflows')
+  await waitForText('#run-1')
+  await waitForText('#run-2')
+  if (smokeHeight >= 40) await waitForText('Parallel run 5')
+  await step('2')
+  await waitForText('Queue dependen')
+  for (let i = 0; i < 21; i++) await step('down')
+  await waitForText('Retry failed task')
+  await step('1')
+  for (let i = 0; i < 19; i++) await step('down')
+  await waitForText('finished provider')
+  console.log('Coordinator overflow passed')
+  process.exit(0)
+}
 
 // The popover discovers the run list and polls the snapshot asynchronously —
 // poll the frame until everything renders (bounded), rather than racing a
@@ -157,7 +196,8 @@ if (missing.length > 0) {
     console.error(`DETAIL header was evicted by a wrapping body:\n${frame}`)
     process.exit(1)
   }
-  if (!frame.includes('Supervision checkpoint:') || !frame.includes('cc-transcript blocked, last')) {
+  const detail = frame.split('DETAIL · MSG').at(-1) ?? ''
+  if (!detail.includes('Supervision checkpoint:') || !detail.includes('cc-transcript') || !detail.includes('blocked, last')) {
     console.error(`DETAIL body did not wrap cleanly across its rows:\n${frame}`)
     process.exit(1)
   }
@@ -180,7 +220,7 @@ if (
   || new Set(inspectorRowIndexes).size !== inspectorRowIndexes.length
   || !frame.includes('Agent:    nova')
   || !frame.includes('State:    working')
-  || !frame.includes('MAIL  → lead')
+  || !(frame.includes('MAIL  → lead') || (frame.includes('latest exchanges') && frame.includes('→ lead')))
 ) {
   console.error(`Compact Agent Inspector rows overlapped or lost their fixed columns:\n${frame}`)
   process.exit(1)
@@ -538,6 +578,33 @@ if (!captureCharFrame().includes('j/k agent')) {
   console.error(`Clicking the agent inspector did not focus it:\n${captureCharFrame()}`)
   process.exit(1)
 }
+
+if (smokeWidth >= 200 && smokeHeight >= 50) {
+  const header = findCell('AGENTS TO CHECK')
+  if (!header || !captureCharFrame().includes('RUNS TO CHECK  1')) throw new Error('Fleet must count affected runs once')
+  await act(async () => {
+    await mockMouse.click(header.x + 1, header.y + 1)
+    await new Promise(resolve => setTimeout(resolve, 60))
+  })
+  if (!captureCharFrame().includes('[3 TEAM]') || !captureCharFrame().includes('Agent:    lead')) throw new Error('Agent alert did not select the lead')
+}
+
+// Zoom uses the same single-pane layout as smaller terminals.
+const pressPaneKey = async (name: string) => {
+  await act(async () => {
+    handleKey?.({ name, ctrl: false, shift: false, sequence: name })
+    await new Promise(resolve => setTimeout(resolve, 60))
+  })
+}
+await pressPaneKey('z')
+if (!captureCharFrame().includes('Session:') || captureCharFrame().includes('[2] WORK BOARD')) throw new Error('Inspector zoom did not expand')
+await pressPaneKey('2')
+const activeFilter = findCell('ACTIVE 1')
+if (!activeFilter) throw new Error('Zoomed board does not offer task filtering')
+await act(async () => { await mockMouse.click(activeFilter.x + 1, activeFilter.y); await new Promise(resolve => setTimeout(resolve, 60)) })
+if (captureCharFrame().includes('Retry failed task') || !captureCharFrame().includes('Build the widget')) throw new Error('Active filter did not isolate current work')
+await pressPaneKey('escape')
+if (!captureCharFrame().includes('[1] WORKFLOWS')) throw new Error('Esc did not restore multi-pane view')
 
 await act(async () => { handleKey?.({ name: 'o', ctrl: false, shift: true, sequence: 'O' }) })
 if (watchedRunId !== 'run-smoke') {

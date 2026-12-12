@@ -3,9 +3,9 @@
 // The web dashboard can expose several panels at once; the TUI presents the
 // same controls as numbered panes with stable geometry and contextual keys.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { RGBA } from '@opentui/core'
+import { RGBA, type ScrollBoxRenderable } from '@opentui/core'
 import type { TuiThemePalette } from '../../../tui/theme'
-import { CoordinationControlCenter } from './CoordinationControlCenter'
+import { ATTENTION_EVENTS, CoordinationControlCenter, taskStage, type EventFilter, type TaskFilter } from './CoordinationControlCenter'
 import { PluginSurfaceHost } from '../../../tui/opentui/shell/sdkCoordination'
 import { AGENT_PROTOCOL_VERSION } from '../../../lib/agentProtocol'
 import type { AgentProtocolEvent, ProtocolAgent, ProtocolRun, ProtocolRunSnapshot, ProtocolTask } from '../../../lib/agentProtocol'
@@ -46,8 +46,6 @@ type Props = {
 }
 
 type Section = 'overview' | 'team' | 'tasks' | 'events'
-type TaskFilter = 'all' | 'attention' | 'active' | 'done'
-type EventFilter = 'all' | 'attention' | 'messages' | 'tasks'
 
 type PendingAction =
   | { kind: 'stop' }
@@ -66,7 +64,6 @@ const TASK_FILTERS: TaskFilter[] = ['all', 'attention', 'active', 'done']
 const EVENT_FILTERS: EventFilter[] = ['all', 'attention', 'messages', 'tasks']
 const TERMINAL_TASK_STATUSES = new Set(['completed', 'failed', 'cancelled'])
 const ACTIVE_TASK_STATUSES = new Set(['claimed', 'planning', 'planned', 'in_progress'])
-const ATTENTION_EVENT_TYPES = new Set(['agent.blocked', 'task.failed', 'lock.denied', 'plan.rejected', 'review.requested'])
 const STUCK_AGENT_STATUSES = new Set(['blocked', 'failed', 'stopped'])
 const RERUNNABLE_TASK_STATUSES = new Set(['blocked', 'failed'])
 const MESSAGE_EVENT_TYPES = new Set(['message', 'finding', 'learning', 'handoff'])
@@ -94,7 +91,7 @@ function taskFilterMatches(task: ProtocolTask, filter: TaskFilter, awaitingPlan:
 }
 
 function eventFilterMatches(event: AgentProtocolEvent, filter: EventFilter): boolean {
-  if (filter === 'attention') return ATTENTION_EVENT_TYPES.has(event.type)
+  if (filter === 'attention') return ATTENTION_EVENTS.has(event.type)
   if (filter === 'messages') return MESSAGE_EVENT_TYPES.has(event.type)
   if (filter === 'tasks') return event.type.startsWith('task.') || event.type.startsWith('plan.')
   return true
@@ -121,6 +118,9 @@ export function CoordinationPopover({
   const [runId, setRunId] = useState<string | null>(initialRunId ?? null)
   const [snapshot, setSnapshot] = useState<ProtocolRunSnapshot | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [zoom, setZoom] = useState(false)
+  const taskDetail = useRef<ScrollBoxRenderable>(null)
+  const eventDetail = useRef<ScrollBoxRenderable>(null)
   const [section, setSection] = useState<Section>('overview')
   const [teamIndex, setTeamIndex] = useState(0)
   const [taskCursorId, setTaskCursorId] = useState<string | null>(null)
@@ -276,15 +276,18 @@ export function CoordinationPopover({
     }
     return states
   }, [events])
+  const taskCounts = useMemo(() => TASK_FILTERS.map(filter => ({
+    filter, count: tasks.filter(task => taskFilterMatches(task, filter, planStates.get(task.id) === 'awaiting')).length,
+  })), [tasks, planStates])
+  const eventCounts = useMemo(() => EVENT_FILTERS.map(filter => ({
+    filter, count: events.filter(event => eventFilterMatches(event, filter)).length,
+  })), [events])
   const filteredTasks = useMemo(
     () => tasks.filter((task) => taskFilterMatches(task, taskFilter, planStates.get(task.id) === 'awaiting')),
     [planStates, taskFilter, tasks],
   )
-  const navigableTasks = useMemo(() => [
-    ...filteredTasks.filter((task) => task.status === 'pending'),
-    ...filteredTasks.filter((task) => task.status !== 'pending' && !TERMINAL_TASK_STATUSES.has(task.status)),
-    ...filteredTasks.filter((task) => TERMINAL_TASK_STATUSES.has(task.status)),
-  ], [filteredTasks])
+  const navigableTasks = useMemo(() => ['queued', 'active', 'verify'].flatMap(stage =>
+    filteredTasks.filter(task => taskStage(task) === stage)), [filteredTasks])
   const navigableRuns = useMemo(() => [
     ...runs.filter((entry) => entry.status === 'blocked' || entry.status === 'failed'),
     ...runs.filter((entry) => ['planning', 'running', 'synthesizing'].includes(entry.status)),
@@ -321,26 +324,12 @@ export function CoordinationPopover({
       return current ? [current] : []
     })
     const allAgents = snapshots.flatMap((entry) => entry.agents)
-    const allTasks = snapshots.flatMap((entry) => entry.tasks)
-    const attention = snapshots.reduce((total, entry) => {
-      if (['completed', 'failed', 'stopped'].includes(entry.run.status)) return total
-      const planStates = new Map<string, 'awaiting' | 'reviewed'>()
-      for (const event of entry.events) {
-        if (!event.taskId) continue
-        if (event.type === 'task.planned') planStates.set(event.taskId, 'awaiting')
-        else if (event.type === 'plan.approved' || event.type === 'plan.rejected') planStates.set(event.taskId, 'reviewed')
-      }
-      return total
-        + entry.agents.filter((agent) => agent.status === 'blocked' || agent.status === 'failed').length
-        + entry.tasks.filter((task) => task.status === 'blocked' || task.status === 'failed').length
-        + [...planStates.values()].filter((state) => state === 'awaiting').length
-        + entry.messages.filter((message) => !message.deliveredAt).length
-    }, 0)
+    const open = snapshots.filter(entry => !['completed', 'failed', 'stopped'].includes(entry.run.status))
+    const allTasks = open.flatMap(entry => entry.tasks)
     return {
       agents: allAgents.length,
-      working: allAgents.filter((agent) => agent.status === 'working' || agent.turnActive).length,
+      working: open.flatMap(entry => entry.agents).filter(agent => agent.turnActive || (agent.status === 'working' && agent.liveness?.status === 'fresh')).length,
       queued: allTasks.filter((task) => task.status === 'pending').length,
-      attention,
       providers: new Map(PROVIDERS.map((provider) => [provider, allAgents.filter((agent) => agent.provider === provider).length])),
     }
   }, [fleetSnapshots, runs, snapshot])
@@ -571,6 +560,12 @@ export function CoordinationPopover({
       else if (key.name === 'n' || key.name === 'escape') setPending(null)
       return
     }
+    if (key.name === 'z' || (zoom && key.name === 'escape')) { setZoom(value => !value); return }
+    if (key.name === 'pagedown' || key.name === 'pageup') {
+      const detail = section === 'events' ? eventDetail.current : section === 'tasks' ? taskDetail.current : null
+      if (detail) detail.scrollBy((key.name === 'pagedown' ? 1 : -1) * Math.max(1, detail.height - 1))
+      return
+    }
     if (key.name === 'escape' || key.name === 'q') { onClose(); return }
     if (key.name === 'tab') {
       setSection((current) => cycleValue(SECTIONS, current, key.shift ? -1 : 1))
@@ -726,7 +721,7 @@ export function CoordinationPopover({
     if (key.name === 'n') { onClose(); onNewRun(); return }
     if (key.name === 'g' && section === 'events') { setEventIndex(-1); return }
     if (key.name === 'r') { void refreshAll(); return }
-  }, [agents.length, clampedEvent, clampedTask, clampedTeam, cleanupRun, eventAgent, filteredEvents.length, filteredTasks, firstRerunnableTask, gitAgent, inspectedAgent, interruptAgentTurn, messageTarget, navigableTasks.length, onClose, onCopyJoinCommand, onNewRun, onNotice, onOpenSession, onWatchRun, pending, planStates, refreshAll, reviewPlan, run, runId, runPendingAction, section, selectedAgent, selectedOwner, selectedTask, sendTeamMessage, snapshot, stuckAgentTask, switchRun, worktreeStats])
+  }, [zoom, agents.length, clampedEvent, clampedTask, clampedTeam, cleanupRun, eventAgent, filteredEvents.length, filteredTasks, firstRerunnableTask, gitAgent, inspectedAgent, interruptAgentTurn, messageTarget, navigableTasks, onClose, onCopyJoinCommand, onNewRun, onNotice, onOpenSession, onWatchRun, pending, planStates, refreshAll, reviewPlan, run, runId, runPendingAction, section, selectedAgent, selectedOwner, selectedTask, sendTeamMessage, snapshot, stuckAgentTask, switchRun, worktreeStats])
 
   useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
 
@@ -755,6 +750,9 @@ export function CoordinationPopover({
         height={height}
         docked={docked}
         onDetach={onDetach}
+        zoom={zoom}
+        taskDetailRef={taskDetail}
+        eventDetailRef={eventDetail}
         runs={navigableRuns}
         runId={runId}
         snapshot={snapshot}
@@ -795,6 +793,13 @@ export function CoordinationPopover({
           if (index >= 0) setTeamIndex(index)
         }}
         onSelectEvent={setEventIndex}
+        taskCounts={taskCounts}
+        eventCounts={eventCounts}
+        onTaskFilter={nextFilter => {
+          setSection('tasks')
+          setTaskFilter(nextFilter)
+          setTaskCursorId(null)
+        }}
         onEventFilter={(nextFilter) => {
           setEventFilter(nextFilter)
           setEventIndex(-1)
