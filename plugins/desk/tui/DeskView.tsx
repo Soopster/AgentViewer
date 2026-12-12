@@ -16,7 +16,7 @@
 // What renders here is cheap to re-render and isolated from the root: the clock
 // and the tape own their timers, so neither ticks the root or the panels; the
 // panels repaint on a 30s `now` and on their inputs.
-import { keyFromLabel } from '../../../tui/opentui/shell/sdk'
+import { keyFromLabel, useWindowVisible } from '../../../tui/opentui/shell/sdk'
 import { popoverRootProps } from '../../../tui/opentui/shell/sdk'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TextAttributes } from '@opentui/core'
@@ -133,10 +133,12 @@ function initialPanels(): PanelState[] {
 
 const DeskClock = memo(function DeskClock() {
   const [now, setNow] = useState(() => new Date())
+  const windowVisible = useWindowVisible()
   useEffect(() => {
+    if (!windowVisible) return
     const timer = setInterval(() => setNow(new Date()), 1000)
     return () => clearInterval(timer)
-  }, [])
+  }, [windowVisible])
   const time = now.toLocaleTimeString('en-GB', { hour12: false })
   const zone = now.toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop() ?? ''
   const date = now.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase().replace(/,/g, '')
@@ -152,11 +154,12 @@ type TapeEntry = ReturnType<typeof deskTapeEntries>[number]
 
 const DeskTape = memo(function DeskTape({ entries, width, running }: { entries: TapeEntry[]; width: number; running: boolean }) {
   const [offset, setOffset] = useState(0)
+  const windowVisible = useWindowVisible()
   useEffect(() => {
-    if (!running) return undefined
+    if (!windowVisible || !running) return undefined
     const timer = setInterval(() => setOffset((value) => value + 1), TAPE_STEP_MS)
     return () => clearInterval(timer)
-  }, [running])
+  }, [running, windowVisible])
   // The tape is one long run of segments, read as a ring from `offset`.
   const segments = useMemo(() => {
     const out: Array<{ text: string; fg: string; bold?: boolean }> = []
@@ -394,10 +397,12 @@ export function DeskView({
   const [message, setMessage] = useState<{ text: string; tone: DeskTone } | null>(null)
   const [now, setNow] = useState(() => Date.now())
 
+  const windowVisible = useWindowVisible()
   useEffect(() => {
+    if (!windowVisible) return
     const timer = setInterval(() => setNow(Date.now()), NOW_TICK_MS)
     return () => clearInterval(timer)
-  }, [])
+  }, [windowVisible])
 
   // Upticks: a session whose last print moved since the desk first saw it.
   const seenRef = useRef<Map<string, number> | null>(null)

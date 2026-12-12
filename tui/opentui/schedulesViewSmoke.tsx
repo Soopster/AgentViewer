@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // The Schedules view: rows with countdown and last outcome, run-now / pause / two-press delete,
 // and a service failure shown rather than swallowed.
+import { RetainedWindow } from './windowActivity'
 import React from 'react'
 import { testRender, act } from './testRender'
 import { DARK_THEME } from '../theme'
@@ -18,9 +19,10 @@ let rows: ScheduleListing[] = [
 ]
 const calls: string[] = []
 const notices: string[] = []
+const reads: AbortSignal[] = []
 const services = {
   schedules: {
-    list: async () => rows,
+    list: async (signal?: AbortSignal) => { if (signal) reads.push(signal); return rows },
     setEnabled: async (id: string, enabled: boolean) => { calls.push(`enabled:${id}:${enabled}`); rows = rows.map(r => r.id === id ? { ...r, enabled } : r) },
     runNow: async (id: string) => { calls.push(`run:${id}`) },
     remove: async (id: string) => { calls.push(`remove:${id}`); rows = rows.filter(r => r.id !== id) },
@@ -33,15 +35,26 @@ let closed = 0
 const closedCount = (): number => closed
 const View = module.views.schedules as any
 const size = { width: 110, height: 26 }
-const t = await testRender(
-  <View services={services} theme={DARK_THEME} width={size.width} height={size.height} placement="window" zIndex={1} registerKeys={(h: any) => { if (h) keys = h }} close={() => { closed++ }} />,
-  size,
-)
+let show!: (visible: boolean) => void
+function Panel() {
+  const [visible, setVisible] = React.useState(false)
+  show = setVisible
+  return <RetainedWindow visible={visible}><View services={services} theme={DARK_THEME} width={size.width} height={size.height} placement="window" zIndex={1} registerKeys={(h: any) => { if (h) keys = h }} close={() => { closed++ }} /></RetainedWindow>
+}
+const t = await testRender(<Panel />, size)
 const settle = () => act(async () => { await new Promise(r => setTimeout(r, 60)) })
 const press = async (name: string, sequence = name) => { await act(async () => { keys({ name, sequence, ctrl: false, shift: false }); await new Promise(r => setTimeout(r, 40)) }); await t.flush?.() }
 const frame = async () => { await settle(); await t.renderOnce(); return t.captureCharFrame() }
 
+await frame()
+assert(!reads.length, 'no reads on a hidden mount')
+await act(async () => show(true))
+await frame()
+await act(async () => show(false))
+assert(reads[0]?.aborted, 'hiding cancels the active refresh')
+await act(async () => show(true))
 let screen = await frame()
+assert(Number(reads.length) === 2 && !reads[1]?.aborted, 'one immediate refresh on return')
 assert(screen.includes('2 total'), 'the header counts schedules')
 assert(screen.includes('Morning digest') && screen.includes('in 20m'), 'a row shows its name and countdown')
 assert(screen.includes('every hour') && screen.includes('HTTP 500'), 'a failed run shows its error beside the trigger')

@@ -5,6 +5,7 @@ import type { TuiTranscriptCard } from '../../format'
 import type { TuiThemePalette } from '../../theme'
 import { WindowButton } from '../WindowButton'
 import { fitText } from '../textLayout'
+import { firstCardIndex, promptAt, promptIndex } from './transcriptIndex'
 import { stickyPromptText } from './transcriptRows'
 
 const CONTROL_WIDTHS = [17, 13, 8]
@@ -23,14 +24,9 @@ export function promptNavigationRows(width: number): number {
 
 /** Prompt identity, rather than its text, preserves repeated identical requests. */
 export function promptNavigationState(cards: readonly TuiTranscriptCard[], currentKey: string | null, following: boolean) {
-  const prompts: TuiTranscriptCard[] = []
-  const at = following ? cards.length - 1 : Math.max(0, cards.findIndex(card => card.key === currentKey))
-  let current = 0
-  cards.forEach((card, index) => {
-    if (card.role !== 'user') return
-    prompts.push(card)
-    if (index <= at) current = prompts.length - 1
-  })
+  const { prompts, offsets } = promptIndex(cards)
+  const current = following ? Math.max(0, prompts.length - 1)
+    : Math.max(0, promptAt(offsets, currentKey === null ? -1 : firstCardIndex(cards, currentKey)))
   return { prompts, current }
 }
 

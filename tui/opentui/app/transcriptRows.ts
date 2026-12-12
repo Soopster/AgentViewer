@@ -679,13 +679,23 @@ export function cardFoldsByDefault(card: TuiTranscriptCard, _transcriptView: Tui
   if (card.category !== 'technical' && card.category !== 'diff' && !card.thinkingTranscript) return false
   return !card.asyncQuestions?.length && !card.lines.some(line => line.tone === 'result_error')
 }
+// Most tab visits have no explicit folds. Share only the default set for
+// the latest policy on an immutable projection. Overrides stay pane-local.
+const defaultExpansions = new WeakMap<TuiTranscriptCard[], {
+  view: TuiTranscriptView; chatLike: boolean; compactToolFailures: boolean; keys: Set<string>
+}>()
 export function resolveExpandedCardKeys(
   cards: TuiTranscriptCard[], transcriptView: TuiTranscriptView, chatLike: boolean,
   expanded: ReadonlySet<string>, collapsed: ReadonlySet<string>, foldAll = false, compactToolFailures = false): Set<string> {
+  if (foldAll && !expanded.size) return new Set()
+  const defaults = !foldAll && !expanded.size && !collapsed.size
+  const cached = defaults ? defaultExpansions.get(cards) : undefined
+  if (cached && cached.view === transcriptView && cached.chatLike === chatLike && cached.compactToolFailures === compactToolFailures) return cached.keys
   const next = new Set<string>()
   for (const card of cards) {
     if (cardFoldsByDefault(card, transcriptView, chatLike, foldAll, compactToolFailures) ? expanded.has(card.key) : !collapsed.has(card.key)) next.add(card.key)
   }
+  if (defaults) defaultExpansions.set(cards, { view: transcriptView, chatLike, compactToolFailures, keys: next })
   return next
 }
 // SCROLLBACK parks its invisible cursor on what the viewport shows, so a jump

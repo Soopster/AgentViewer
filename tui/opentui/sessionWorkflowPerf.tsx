@@ -63,6 +63,8 @@ const metadata = await import('./metadataWorkerClient')
 mock.module('./metadataWorkerClient', () => ({ ...metadata,
   readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }),
 }))
+let streamStarted = 0
+let sendTiming: { dispatchMs: number; echoMs: number; deltaMs: number } | undefined
 let emit: (payload: unknown, event?: string) => void = () => { throw new Error('no live stream') }
 const stream = new ReadableStream<Uint8Array>({ start(controller) {
   emit = (payload, event) => controller.enqueue(new TextEncoder().encode(`${event ? `event: ${event}\n` : ''}data: ${JSON.stringify(payload)}\n\n`))
@@ -76,7 +78,7 @@ mock.module('../../lib/tui/service', () => ({ ...service,
   listTuiRunningSessions: async () => [], prewarmTuiSession: async () => {},
   readTuiSlashCommands: async () => [], readTuiComposerOptions: async () => ({ agents: [], models: [] }),
   readTuiSessionReaderState: async () => null, writeTuiSessionReaderState: async () => {},
-  streamTuiSessionTurn: async () => new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }),
+  streamTuiSessionTurn: async () => { streamStarted = now(); return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }) },
 }))
 try {
 const { default: App, readRootRenderCount } = await import('./App')
@@ -150,8 +152,28 @@ else if (scenario === 'composer' || scenario === 'live' || scenario === 'paused-
   await press('c')
   if (scenario !== 'composer') {
     await act(async () => { await setup.mockInput.typeText('fixture live turn') })
-    await press('return', 300)
+    const start = now()
+    await press('return', 0)
+    // Sample the first rendered frames, excluding the fixture's artificial waits.
+    const waitForFrame = async (text: string) => {
+      const deadline = now() + 3000
+      do {
+        // Async act already paints and drains a frame. A full flush here
+        // would include the renderer's idle wait in every timing.
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 2)) })
+        const { y, height } = scroll()
+        if (streamStarted && setup.captureCharFrame().split('\n').slice(y, y + height).some(line => line.includes(text))) return now()
+      } while (now() < deadline)
+      throw new Error('Missing live frame: ' + text)
+    }
+    if (scenario === 'todos-switch') await settle(300)
+    const echo = scenario === 'todos-switch' ? undefined : await waitForFrame('fixture live turn')
+    const deltaStart = now()
     emit({ type: 'codex_agent_message_delta', delta: 'Live delta seed. ' })
+    if (echo !== undefined) {
+      const delta = await waitForFrame('Live delta seed')
+      sendTiming = { dispatchMs: streamStarted - start, echoMs: echo - start, deltaMs: delta - deltaStart }
+    }
     await settle(100)
     if (scenario === 'live' || scenario === 'paused-live') assert.ok(setup.captureCharFrame().includes('Live delta seed'), 'reader follows the live seed')
     if (scenario === 'paused-live') { await press('escape'); await press('g') }
@@ -237,7 +259,7 @@ const summary = (values: number[]) => {
 const countRows = (node: typeof setup.renderer.root): number => (node.id.startsWith('sidebar:') ? 1 : 0)
   + node.getChildren().reduce((sum, child) => sum + countRows(child as typeof node), 0)
 const mountedRows = countRows(setup.renderer.root)
-console.log(`WORKFLOW ${JSON.stringify({ runtime: `Bun ${process.versions.bun}`, scenario, sessionCount, messageCount, steps, renders, reads: readCount, mountedRows,
+console.log(`WORKFLOW ${JSON.stringify({ runtime: `Bun ${process.versions.bun}`, scenario, sendTiming, sessionCount, messageCount, steps, renders, reads: readCount, mountedRows,
   reactRender: summary(reactRender), reactCommit: summary(reactCommit), rendererFrame: summary(rendererFrame),
   retainedHeap: { beforeBytes: before.heapSize, afterBytes: after.heapSize }, rss: { beforeBytes: before.rssBytes, afterBytes: after.rssBytes } })}`)
 process.exit(0)

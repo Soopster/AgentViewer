@@ -44,9 +44,13 @@ export function staticMentionProvider(id: string, spec: PluginMentionSpec): Ment
     id,
     search(query) {
       const needle = query.toLowerCase()
-      return spec.items
-        .filter(item => !needle || item.name.toLowerCase().includes(needle) || (item.detail?.toLowerCase().includes(needle) ?? false))
-        .map(item => ({ kind: 'plugin' as const, provider: id, name: item.name, ...(item.detail ? { detail: item.detail } : {}), insert: item.insert ?? item.name }))
+      const matches: PluginMentionResult[] = []
+      for (const item of spec.items) {
+        if (needle && !item.name.toLowerCase().includes(needle) && !item.detail?.toLowerCase().includes(needle)) continue
+        matches.push({ kind: 'plugin', provider: id, name: item.name, ...(item.detail ? { detail: item.detail } : {}), insert: item.insert ?? item.name })
+        if (matches.length === MENTION_RESULTS_PER_PROVIDER) break
+      }
+      return matches
     },
   }
 }

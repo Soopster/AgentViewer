@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { ScheduleListing } from '../../../lib/schedules/service'
 import { describeSchedule, formatCountdown, outcomeGlyph } from '../../../lib/schedules/describe'
-import { fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse, useKeyDispatch, wheelKeys } from '../../../tui/opentui/shell/sdk'
+import { useWindowVisible, fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse, useKeyDispatch, wheelKeys } from '../../../tui/opentui/shell/sdk'
 
 const REFRESH_MS = 5000
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
@@ -27,12 +27,14 @@ function SchedulesSurface({ services, theme, width, height, placement, zIndex, r
       })
   }, [service, services.notices])
 
+  const windowVisible = useWindowVisible()
   useEffect(() => {
+    if (!windowVisible) return
     const controller = new AbortController()
     reload(controller.signal)
     const timer = setInterval(() => reload(controller.signal), REFRESH_MS)
     return () => { controller.abort(); clearInterval(timer) }
-  }, [reload])
+  }, [reload, windowVisible])
 
   const list = rows ?? []
   const act = useCallback((work: Promise<void>, failure: string) => {

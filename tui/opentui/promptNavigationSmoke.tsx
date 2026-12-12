@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import assert from 'node:assert/strict'
+import { createLazyTranscriptIndexLookup, firstCardIndex, promptAt, promptIndex } from './app/transcriptIndex'
 import React from 'react'
 import type { TuiTranscriptCard } from '../format'
 import { DARK_THEME } from '../theme'
@@ -10,6 +11,11 @@ const cards = ['user', 'assistant', 'user', 'assistant'].map((role, index) => ({
   key: `card-${index}`, role, compactSummary: 'Identical request',
   lines: [{ text: 'Identical request', tone: 'default' }],
 })) as TuiTranscriptCard[]
+const repeated = [cards[1]!, ...cards, cards[1]!]
+assert.equal(firstCardIndex(repeated, 'card-1'), 0)
+assert.equal(createLazyTranscriptIndexLookup(repeated).get('card-1'), 5)
+assert.equal(promptAt(promptIndex(repeated).offsets, 0), -1)
+assert.equal(promptAt(promptIndex(repeated).offsets, 3), 1)
 assert.equal(promptNavigationState(cards, 'card-1', false).current, 0)
 assert.equal(promptNavigationState(cards, 'card-3', false).current, 1)
 assert.equal(promptNavigationState(cards, 'card-0', true).current, 1, 'Following always describes the latest turn')

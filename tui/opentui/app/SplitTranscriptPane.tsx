@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { transcriptSearchMatches } from './transcriptIndex'
+import { createLazyTranscriptIndexLookup, firstCardIndex, promptAt, promptIndex, transcriptSearchMatches } from './transcriptIndex'
 import { earlierMessagesText } from './chromeText'
 import { SessionPrStrip } from './SessionPrStrip'
 import { viewPlainTurnSummary, type ViewSpec } from '../../viewSpec'
@@ -159,8 +159,8 @@ export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderabl
     }
     // A fast tab switch may unmount this header before its first poll.
     // Build its lookup only if the header actually needs to resolve a row.
+    const positions = createLazyTranscriptIndexLookup(cards)
     let userKeys: Set<string> | undefined
-    const containingTurn = new Map<string, string>()
     // Each child.y is a native layout read, and at the tail this walk visits
     // every mounted card, eight times a second, for an answer that cannot
     // change while nothing moves. It was most of the main thread's CPU while a
@@ -170,21 +170,12 @@ export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderabl
     const interval = setInterval(() => {
       const sb = scrollRef.current
       if (!sb) return
-      if (!userKeys) {
-        userKeys = new Set()
-        let promptKey: string | null = null
-        for (const card of cards) {
-          if (card.role === 'user') {
-            promptKey = card.key
-            userKeys.add(`card:${card.key}`)
-          }
-          if (includeContainingTurn && promptKey) containingTurn.set(`card:${card.key}`, promptKey)
-        }
-      }
-      if (!userKeys.size) return
+      const prompts = promptIndex(cards)
+      if (!prompts.prompts.length) return
+      userKeys ??= new Set(prompts.prompts.map(prompt => prompt.key))
       const scrollTop = sb.scrollTop
       const children = sb.content.getChildren()
-      const geometry = `${scrollTop}:${sb.scrollHeight}:${sb.viewport.height}:${children.length}`
+      const geometry = `${scrollTop}:${sb.scrollHeight}:${sb.viewport.height}:${children.length}:${children[0]?.id ?? ''}`
       if (geometry === lastGeometry) return
       lastGeometry = geometry
       const viewportBottom = scrollTop + sb.viewport.height
@@ -198,9 +189,13 @@ export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderabl
         const row = readerRowCard(child as Renderable) ?? child
         const top = child.y - contentTop
         if (top >= viewportBottom) break
-        if (includeContainingTurn && next === null) next = containingTurn.get(row.id) ?? null
+        const key = row.id?.startsWith('card:') ? row.id.slice(5) : null
+        if (includeContainingTurn && next === null && key !== null) {
+          const index = positions.get(key)
+          if (index !== undefined) next = prompts.prompts[promptAt(prompts.offsets, index)]?.key ?? null
+        }
         if (top >= scrollTop) reachedTop = true
-        if (userKeys.has(row.id) && (!reachedTop || next !== null)) next = row.id.slice('card:'.length)
+        if (key !== null && userKeys.has(key) && (!reachedTop || next !== null)) next = key
       }
       setStickyKey((prev) => (prev === next ? prev : next))
     }, READER_SCROLL_POLL_MS)
@@ -428,11 +423,14 @@ export function SplitTranscriptPaneInner({
   const hasLiveMessages = liveMessages.length > 0
   const paneMessageIndex = useMemo(() => {
     if (!hasLiveMessages) return null
-    let at = 0
-    const recent = new Set((persistedPaneDetail?.rawMessages ?? []).filter(message => {
-      if (!isDurableSessionMessage(message)) return false
-      return at++ >= (liveBaselineCount ?? Number.POSITIVE_INFINITY) && message.type === 'user'
-    }).map(message => message.uuid))
+    const recent = new Set<string>()
+    if (liveBaselineCount != null) {
+      let at = 0
+      for (const message of persistedPaneDetail?.rawMessages ?? []) {
+        if (!isDurableSessionMessage(message)) continue
+        if (at++ >= liveBaselineCount && message.type === 'user') recent.add(message.uuid)
+      }
+    }
     return indexComposerMessages(persistedPaneDetail?.threadedMessages ?? [], recent)
   }, [persistedPaneDetail, liveBaselineCount, hasLiveMessages])
   // Live overlay: the pane polls persisted state every few seconds, but a
@@ -484,14 +482,15 @@ export function SplitTranscriptPaneInner({
   const lightRef = useRef({ light: lightView, start: lightStart })
   lightRef.current = { light: lightView, start: lightStart }
 
+  const persistedError = useMemo(() => cards.findLast(card => card.lines.some(line => line.tone === 'result_error')), [cards])
   const activityReport = useMemo(() => {
     const last = liveCards.at(-1) ?? cards.at(-1)
-    const errorCard = [...cards, ...liveCards].findLast((card) => card.lines.some((line) => line.tone === 'result_error'))
+    const errorCard = liveCards.findLast(card => card.lines.some(line => line.tone === 'result_error')) ?? persistedError
     return {
       version: JSON.stringify([cards.length, last?.key, last?.searchText, liveText]),
       errorVersion: status === 'error' ? `load:${error}` : errorCard ? `${errorCard.key}:${errorCard.searchText}` : null,
     }
-  }, [cards, liveCards, liveText, status, error])
+  }, [cards, persistedError, liveCards, liveText, status, error])
   useEffect(() => {
     if (status !== 'loading') onActivity(key, activityReport.version, activityReport.errorVersion)
   }, [onActivity, key, status, activityReport])
@@ -566,7 +565,7 @@ export function SplitTranscriptPaneInner({
       const list = cardsRef.current
       const current = cursorKeyRef.current
       if (!current) return list.length - 1
-      const found = list.findIndex((card) => card.key === current)
+      const found = firstCardIndex(list, current)
       return found >= 0 ? found : list.length - 1
     }
     // An explicit move is revealed, even onto the card scrolling parked it on.
@@ -575,7 +574,7 @@ export function SplitTranscriptPaneInner({
       // Lightweight: a card older than what is loaded pages in, with a little above it.
       const { light, start } = lightRef.current
       if (light && start > 0) {
-        const index = fullCardsRef.current.findIndex((card) => card.key === cardKey)
+        const index = firstCardIndex(fullCardsRef.current, cardKey)
         if (index >= 0 && index < start) setLoadedCount((count) => count + start - index + 4)
       }
       setCursorKey(cardKey)
@@ -590,7 +589,7 @@ export function SplitTranscriptPaneInner({
         if (!query) return 'none'
         // The whole transcript: a match outside the mounted window recenters it.
         const list = fullCardsRef.current
-        const cursorAt = cursorKeyRef.current ? list.findIndex((card) => card.key === cursorKeyRef.current) : -1
+        const cursorAt = cursorKeyRef.current ? firstCardIndex(list, cursorKeyRef.current) : -1
         const from = cursorAt >= 0 ? cursorAt : list.length - 1
         for (let index = from + direction; index >= 0 && index < list.length; index += direction) {
           if (cardMatches(list[index]!, query)) {
@@ -1019,7 +1018,7 @@ export function SplitTranscriptPaneInner({
     () => (!running && viewSpec.completedTurnHint ? streamCompletedTurnHint(allPaneCards, viewPlainTurnSummary(viewSpec), viewSpec.timeFormat) : null),
     [running, viewSpec.completedTurnHint, viewSpec.turnBoundaries, viewSpec.timeFormat, viewSpec.wording, allPaneCards],
   )
-  const stickyCard = stickyKey ? allPaneCards.find((card) => card.key === stickyKey) ?? null : null
+  const stickyCard = stickyKey ? allPaneCards[firstCardIndex(allPaneCards, stickyKey)] ?? null : null
 
   // Focus changes intentionally do not touch cursorKey, followTail, or the
   // scrollbox. Each pane owns its viewport, so cycling reader → pane → pane
@@ -1070,7 +1069,7 @@ export function SplitTranscriptPaneInner({
   })) : undefined, [visible, chromeHost])
   const windowOutputRef = useRef<ReaderWindowOutput>({ start: 0, cardDisplayData: [], scrollbackExpandedKeys: null })
   const scrollFixupRef = useRef<ReaderScrollFixup | null>(null)
-  const cursorIndex = useMemo(() => cursorKey ? allPaneCards.findIndex(card => card.key === cursorKey) : allPaneCards.length - 1, [allPaneCards, cursorKey])
+  const cursorIndex = useMemo(() => cursorKey ? firstCardIndex(allPaneCards, cursorKey) : allPaneCards.length - 1, [allPaneCards, cursorKey])
   useEffect(() => { onCursorChange?.(cursorKey) }, [onCursorChange, cursorKey])
   useEffect(() => { onFollowChange?.(followTail) }, [onFollowChange, followTail])
   const searchMatchIndexes = useMemo(
@@ -1141,7 +1140,7 @@ export function SplitTranscriptPaneInner({
     sessionKey: key, cards: allPaneCards, ready: status !== 'loading' && status !== 'error',
     reading: visible && followTail, seenAt: session.inbox?.seenAt ?? 0,
   })
-  const sinceIndex = useMemo(() => since ? allPaneCards.findIndex(card => card.key === since.cardKey) : -1, [allPaneCards, since])
+  const sinceIndex = useMemo(() => since ? firstCardIndex(allPaneCards, since.cardKey) : -1, [allPaneCards, since])
   const openOutline = useStableEvent(() => {
     const rows = turnOutlineRows(allPaneCards, promptNavigationPreview)
     if (!rows.length) return

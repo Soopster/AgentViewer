@@ -8,6 +8,7 @@ import type { ViewIconSet, ViewScrollbarStyle } from '../../viewSpec'
 import { tuiIcon } from '../icons'
 import type { RowHeightIndex } from '../rowHeightIndex'
 import { cardHasEdit, cardHasError } from './cardJumpPredicates'
+import { createLazyTranscriptIndexLookup, type TranscriptIndexLookup } from './transcriptIndex'
 import { readerRowKey } from './readerRows'
 
 export type ScrollMarkerKind = 'error' | 'edit' | 'prompt'
@@ -115,7 +116,7 @@ export function scrollMarkerRows(cards: readonly TuiTranscriptCard[], track: Tra
 
 /** Place the scrollbox's viewport on the transcript's scale, from the card row at its top: only that
  * card's local offset comes from layout, everything above it from the height index. */
-export function readTranscriptTrack(sb: ScrollBoxRenderable, heights: RowHeightIndex | undefined, keyIndex: ReadonlyMap<string, number>): TranscriptTrack | null {
+export function readTranscriptTrack(sb: ScrollBoxRenderable, heights: RowHeightIndex | undefined, keyIndex: TranscriptIndexLookup): TranscriptTrack | null {
   const viewport = sb.viewport.height
   const scrollTop = sb.scrollTop
   const scrollHeight = sb.scrollHeight
@@ -185,11 +186,7 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
 }) {
   const renderer = useRenderer()
   const [state, setState] = useState<TrackState | null>(null)
-  const keyIndex = useMemo(() => {
-    const indices = new Map<string, number>()
-    for (let i = 0; i < cards.length; i++) indices.set(cards[i]!.key, i)
-    return indices
-  }, [cards])
+  const keyIndex = useMemo(() => createLazyTranscriptIndexLookup(cards), [cards])
   const stateRef = useRef(state)
   useLayoutEffect(() => { stateRef.current = state }, [state])
   useEffect(() => {

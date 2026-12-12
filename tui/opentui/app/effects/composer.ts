@@ -243,10 +243,10 @@ export function runComposerMentionSearchEffect(ctx: ComposerMentionSearchEffectC
     setComposerMentionResults(keepEmpty)
     return
   }
+  const query = composerMention.query.toLowerCase()
   const agentMatches: TuiMentionResult[] = composerMentionProvider === 'opencode'
     ? composerMentionAgents
         .filter((agent) => {
-          const query = composerMention.query.toLowerCase()
           if (!query) return true
           return agent.value.toLowerCase().includes(query)
             || agent.label.toLowerCase().includes(query)
@@ -265,7 +265,6 @@ export function runComposerMentionSearchEffect(ctx: ComposerMentionSearchEffectC
   const pluginMatches = () => searchMentionProviders(composerMention.query)
   const terminalMatches = async (): Promise<TuiMentionResult[]> => {
     if (!mentionAddressesTerminals) return []
-    const query = composerMention.query.toLowerCase()
     const terminals = await listComposerTerminals()
     const entries = terminals.map((terminal) => ({ terminal, handle: terminalHandle(terminal.name) }))
     const matches = entries.filter(({ terminal, handle }) => !query || handle.includes(query) || terminal.id.toLowerCase().startsWith(query) || (terminal.agent ?? '').includes(query))
@@ -275,46 +274,34 @@ export function runComposerMentionSearchEffect(ctx: ComposerMentionSearchEffectC
       ...all,
     ].slice(0, 8)
   }
+  const files = async (): Promise<TuiMentionResult[]> => {
+    if (!cwd) return []
+    const all = await listProjectFiles(cwd, runGitCommand)
+    if (cancelled) return []
+    // Rank in the worker before applying the 12-file cap, including for a bare @.
+    const matches = await filterComposerMentionFilesAsync(
+      all, composerMention.query, 12, Object.fromEntries(readFrecencyScores()), frecencyPrefix(cwd),
+    )
+    return matches.map(entry => ({ kind: 'file', ...entry }))
+  }
+  const search = async () => {
+    // Independent sources can finish in any order. Publish once, in menu order,
+    // and recheck the query lifetime after all asynchronous work has settled.
+    const [terminals, plugin, fileMatches] = await Promise.all([
+      terminalMatches().catch(() => []), pluginMatches(), files().catch(() => []),
+    ])
+    if (cancelled) return
+    if (!cwd && !terminals.length && !plugin.length) return
+    setComposerMentionResults([...terminals, ...agentMatches, ...plugin, ...fileMatches])
+    setComposerMentionIndex(0)
+  }
   if (!cwd) {
     setComposerMentionResults(agentMatches)
     setComposerMentionIndex(0)
-    void pluginMatches().then((plugin) => { if (!cancelled && plugin.length > 0) setComposerMentionResults((current) => [...current, ...plugin]) })
-    if (mentionAddressesTerminals) void terminalMatches().then((terminals) => { if (!cancelled && terminals.length > 0) { setComposerMentionResults([...terminals, ...agentMatches]); setComposerMentionIndex(0) } })
+    void search()
     return () => { cancelled = true }
   }
-  const handle = setTimeout(() => {
-    void (async () => {
-      try {
-        const all = await listProjectFiles(cwd, runGitCommand)
-        if (cancelled) return
-        // The substring + fuzzy-subsequence scan over `all` (up to 5 000
-        // entries) is CPU-bound — run it off the render/input thread so a
-        // large repo doesn't stall the composer while the user is typing.
-        // Ranking happens in the worker, before the 12-result cap: a bare `@`
-        // matches every file, so slicing first would leave frecency nothing
-        // to order. Scores come from the in-process table, so this is a map
-        // read rather than a file read per keystroke.
-        const fileMatches = await filterComposerMentionFilesAsync(
-          all,
-          composerMention.query,
-          12,
-          Object.fromEntries(readFrecencyScores()),
-          frecencyPrefix(cwd),
-        )
-        if (cancelled) return
-        const matches: TuiMentionResult[] = [
-          ...await terminalMatches(),
-          ...agentMatches,
-          ...await pluginMatches(),
-          ...fileMatches.map((entry) => ({ kind: 'file' as const, ...entry })),
-        ]
-        setComposerMentionResults(matches)
-        setComposerMentionIndex(0)
-      } catch {
-        if (!cancelled) setComposerMentionResults(agentMatches)
-      }
-    })()
-  }, 60)
+  const handle = setTimeout(() => { void search() }, 60)
   return () => {
     cancelled = true
     clearTimeout(handle)

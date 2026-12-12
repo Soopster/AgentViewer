@@ -27,7 +27,7 @@ export type UseStatusLabelGroupContext = {
   visibleComposerSending: boolean
   composerExample: string
   composerConfig: ProviderComposerConfig
-  prepareComposerSubmission: (visibleText: string, attachments: SendAttachment[], parts: ComposerPromptPart[]) => { visibleText: string; messageText: string; attachments: SendAttachment[]; promptParts: ({ id: string; kind: 'text'; marker: string; text: string; } | { id: string; kind: 'attachment'; marker: string; attachment: SendAttachment; })[]; }
+  displayAttachments: (text: string, attachments: SendAttachment[], parts: ComposerPromptPart[]) => SendAttachment[]
   composerDraft: string
   composerMentionAttachments: SendAttachment[]
   composerPromptParts: ComposerPromptPart[]
@@ -37,7 +37,7 @@ export function useStatusLabelGroup(ctx: UseStatusLabelGroupContext) {
   const {
     loadingSessions, refreshingSessions, followTail, pendingNewCount, selectedSession, readerModel,
     rightPaneWidth, providerInstances, disabledPlugins, provider, composerTargetSession,
-    visibleComposerSending, composerExample, composerConfig, prepareComposerSubmission,
+    visibleComposerSending, composerExample, composerConfig, displayAttachments,
     composerDraft, composerMentionAttachments, composerPromptParts,
   } = ctx
 
@@ -73,8 +73,8 @@ export function useStatusLabelGroup(ctx: UseStatusLabelGroupContext) {
         : (composerTargetSession.firstPrompt || composerTargetSession.summary) ? '' : composerExample)
     : composerConfig.placeholderNoSession)
   const composerActiveAttachments = useMemo(
-    () => prepareComposerSubmission(composerDraft, composerMentionAttachments, composerPromptParts).attachments,
-    [composerDraft, composerMentionAttachments, composerPromptParts, prepareComposerSubmission],
+    () => displayAttachments(composerDraft, composerMentionAttachments, composerPromptParts),
+    [composerDraft, composerMentionAttachments, composerPromptParts, displayAttachments],
   )
   const composerAttachmentLabel = attachmentCountLabel(composerActiveAttachments)
 

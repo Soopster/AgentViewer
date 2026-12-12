@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps, KeyHints, rowMouse, useKeyDispatch } from '../../../tui/opentui/shell/sdk'
-import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
+import { useTuiIcons, useWindowVisible } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { open } from 'node:fs/promises'
 import type { ScrollBoxRenderable } from '@opentui/core'
@@ -226,7 +226,9 @@ export function TaskPanelPopover({
   const detailTask = detailId ? registry.get(detailId) : undefined
   const [shellOutput, setShellOutput] = useState<{ output: string; totalBytes: number; truncated: boolean } | null>(null)
   const [now, setNow] = useState(Date.now)
+  const windowVisible = useWindowVisible()
   useEffect(() => {
+    if (!windowVisible) return
     setShellOutput(null)
     if (!detailTask) return
     let cancelled = false
@@ -259,7 +261,7 @@ export function TaskPanelPopover({
     const shouldPoll = detailTask.status === 'in_progress' || detailTask.status === 'paused'
     const timer = shouldPoll ? setInterval(() => { void refresh() }, 1000) : undefined
     return () => { cancelled = true; if (timer) clearInterval(timer) }
-  }, [detailId, detailTask?.outputFile, detailTask?.id, detailTask?.taskType, detailTask?.status, onReadTaskOutput])
+  }, [windowVisible, detailId, detailTask?.outputFile, detailTask?.id, detailTask?.taskType, detailTask?.status, onReadTaskOutput])
 
   const [selectedTaskIdx, setSelectedTaskIdx] = useState(0)
   const keyDispatch = useKeyDispatch()

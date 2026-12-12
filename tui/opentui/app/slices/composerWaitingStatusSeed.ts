@@ -29,7 +29,7 @@ export function useComposerWaitingStatusSeedGroup(ctx: UseComposerWaitingStatusS
   const composerFirstLine = composerDraftFirstLine.startsWith('/') ? composerDraftFirstLine : ''
   const composerSlashOpen = composerFirstLine.startsWith('/') && !composerSlashDismissed
   const pluginSlashCommands = useComposerSlashCommands('tui', composerTargetSession?.provider ?? selectedSession?.provider ?? 'claude')
-  const composerSlashCommands: SlashCommandSuggestion[] = useMemo(() => {
+  const availableCommands: SlashCommandSuggestion[] = useMemo(() => {
     if (!composerSlashOpen) return []
     const baseline = [...getSlashCommandSuggestions(selectedSession?.provider ?? 'claude'), TUI_HANDOFF_COMMAND]
     const merged: SlashCommandSuggestion[] = [...pluginSlashCommands]
@@ -42,8 +42,13 @@ export function useComposerWaitingStatusSeedGroup(ctx: UseComposerWaitingStatusS
         seen.add(entry.command)
       }
     }
-    return groupSkillCommands(filterSlashCommands(merged, composerFirstLine.slice(1)), composerFirstLine.slice(1))
-  }, [composerSlashOpen, composerFirstLine, selectedSession?.provider, composerTargetSession?.provider, composerLiveSlashCommands, pluginSlashCommands])
+    return merged
+  }, [composerSlashOpen, selectedSession?.provider, composerLiveSlashCommands, pluginSlashCommands])
+  const composerSlashCommands = useMemo(() => {
+    if (!composerSlashOpen) return []
+    const query = composerFirstLine.slice(1)
+    return groupSkillCommands(filterSlashCommands(availableCommands, query), query)
+  }, [composerSlashOpen, availableCommands, composerFirstLine])
 
   const composerAffordancesCacheRef = useRef(new Map<string, {
     commands: SlashCommandSuggestion[]

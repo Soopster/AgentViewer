@@ -57,18 +57,21 @@ export function composerDraftLineCount(text: string, virtualLines: number | null
   return text.length > 0 && virtualLines !== null ? Math.max(logical, virtualLines) : logical
 }
 export function computeComposerDraftShape(text: string, dockWidth: number, windowWidth: number, virtualLines: number | null): ComposerDraftShape {
-  const lines = composerDraftLineCount(text, virtualLines)
-  let dock = 1
-  let window = 1
-  if (text.length > 0) {
-    dock = 0
-    window = 0
-    for (const line of text.split('\n')) {
-      dock += Math.max(1, Math.ceil(line.length / dockWidth))
-      window += Math.max(1, Math.ceil(line.length / windowWidth))
-    }
-  }
+  // Count both wrap widths and logical lines without allocating a string per line.
+  let dock = 0, window = 0, logical = 0
+  let start = 0
   const newline = text.indexOf('\n')
+  let end = newline
+  while (true) {
+    const length = (end < 0 ? text.length : end) - start
+    logical++
+    dock += Math.max(1, Math.ceil(length / dockWidth))
+    window += Math.max(1, Math.ceil(length / windowWidth))
+    if (end < 0) break
+    start = end + 1
+    end = text.indexOf('\n', start)
+  }
+  const lines = text.length > 0 && virtualLines !== null ? Math.max(logical, virtualLines) : logical
   const firstLine = newline < 0 ? text : text.slice(0, newline)
   return { lines, dock, window, slashLine: firstLine.startsWith('/') ? firstLine : '', shell: text.startsWith('!'), digits: text.length === 0 ? 0 : String(text.length).length, attachments: '' }
 }
@@ -78,16 +81,17 @@ export function sameComposerDraftShape(a: ComposerDraftShape | null, b: Composer
 export function detectMentionAtCursor(text: string, cursor: number): { start: number; query: string}  | null {
   if (cursor <= 0) return null
   let i = cursor - 1
-  while (i >= 0) {
+  // Only the @ and up to 60 following characters can form a mention.
+  const earliest = Math.max(0, cursor - 61)
+  while (i >= earliest) {
     const ch = text[i]
     if (ch === '@') break
     if (!ch || /\s/.test(ch)) return null
     i -= 1
   }
-  if (i < 0 || text[i] !== '@') return null
+  if (i < earliest || text[i] !== '@') return null
   if (i > 0 && !/\s/.test(text[i - 1] ?? '')) return null
   const query = text.slice(i + 1, cursor)
-  if (query.length > 60) return null
   return { start: i, query }
 }
 export function activeMentionAttachments(text: string, attachments: SendAttachment[]): SendAttachment[] {
@@ -152,7 +156,9 @@ export function compactComposerEntryText(text: string): string {
   return text.replace(/\s+/g, ' ').trim() || '(empty prompt)'
 }
 export function composerEntryLineCount(text: string): number {
-  return text.length === 0 ? 1 : text.split('\n').length
+  let count = 1
+  for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) count++
+  return count
 }
 // NOTE: OpenTUI's mergeKeyBindings hashes by `name:ctrl:shift:meta:super` —
 // `alt` is NOT part of the key. Listing `{ name: 'return', alt: true, ... }`

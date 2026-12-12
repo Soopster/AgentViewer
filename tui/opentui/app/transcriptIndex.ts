@@ -3,6 +3,60 @@ import type { TuiTranscriptCard } from '../../format'
 export type TranscriptIndexLookup = {
   get: (key: string) => number | undefined
 }
+// Immutable projections can be revisited in another pane or after a tab
+// switch. Keep the original lookup rules: cursor searches use the first
+// occurrence, while Map-based anchors use the last.
+type CardPositions = { last: Map<string, number>; duplicates?: Map<string, number> }
+const positions = new WeakMap<readonly TuiTranscriptCard[], CardPositions>()
+function cardPositions(cards: readonly TuiTranscriptCard[]): CardPositions {
+  const cached = positions.get(cards)
+  if (cached) return cached
+  const index: CardPositions = { last: new Map() }
+  for (let i = 0; i < cards.length; i++) {
+    const key = cards[i]!.key
+    const previous = index.last.get(key)
+    if (previous !== undefined) {
+      index.duplicates ??= new Map()
+      if (!index.duplicates.has(key)) index.duplicates.set(key, previous)
+    }
+    index.last.set(key, i)
+  }
+  positions.set(cards, index)
+  return index
+}
+
+export function firstCardIndex(cards: readonly TuiTranscriptCard[], key: string): number {
+  const index = cardPositions(cards)
+  return index.duplicates?.get(key) ?? index.last.get(key) ?? -1
+}
+
+const promptCache = new WeakMap<readonly TuiTranscriptCard[], { prompts: TuiTranscriptCard[]; offsets: number[] }>()
+export function promptIndex(cards: readonly TuiTranscriptCard[]) {
+  const cached = promptCache.get(cards)
+  if (cached) return cached
+  const prompts: TuiTranscriptCard[] = []
+  const offsets: number[] = []
+  for (let i = 0; i < cards.length; i++) {
+    if (cards[i]!.role !== 'user') continue
+    prompts.push(cards[i]!)
+    offsets.push(i)
+  }
+  const index = { prompts, offsets }
+  promptCache.set(cards, index)
+  return index
+}
+
+// Last prompt at or before the given card. No prompt yet yields -1.
+export function promptAt(offsets: readonly number[], at: number): number {
+  let lo = 0, hi = offsets.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (offsets[mid]! <= at) lo = mid + 1
+    else hi = mid
+  }
+  return lo - 1
+}
+
 // Build an index only if a detached reader actually asks for one. When the
 // visible list is a stable persisted prefix plus a tiny live suffix, reuse the
 // prefix lookup across streamed-token arrays and index only that suffix. The
@@ -15,8 +69,9 @@ export function createLazyTranscriptIndexLookup(
   let indexByKey: Map<string, number> | null = null
   return {
     get(key: string): number | undefined {
+      if (!stablePrefix) return cardPositions(cards).last.get(key)
       if (!indexByKey) {
-        const start = stablePrefix?.length ?? 0
+        const start = stablePrefix.length
         indexByKey = new Map<string, number>()
         for (let index = start; index < cards.length; index += 1) {
           indexByKey.set(cards[index].key, index)
@@ -24,7 +79,7 @@ export function createLazyTranscriptIndexLookup(
       }
       const suffixIndex = indexByKey.get(key)
       if (suffixIndex !== undefined) return suffixIndex
-      return stablePrefix?.lookup.get(key)
+      return stablePrefix.lookup.get(key)
     },
   }
 }

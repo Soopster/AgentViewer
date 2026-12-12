@@ -85,7 +85,7 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
 
   const resolvedExpandedKeys = useMemo(
     () => resolveExpandedCardKeys(visibleTranscriptCards, transcriptView, isChatLikeView, expandedCardKeys, collapsedCardKeys),
-    [collapsedCardKeys, expandedCardKeys, visibleTranscriptCards, transcriptView],
+    [collapsedCardKeys, expandedCardKeys, visibleTranscriptCards, transcriptView, isChatLikeView],
   )
 
   const normalizedSearchQuery = searchQuery.trim().toLowerCase()
@@ -129,21 +129,18 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
     () => new Set(sessions.map((session) => formatSessionProject(session))).size,
     [sessions],
   )
-  const foldedTechnicalCount = useMemo(
-    () => visibleTranscriptCards.filter((card) => card.autoFold && !resolvedExpandedKeys.has(card.key)).length,
-    [resolvedExpandedKeys, visibleTranscriptCards],
-  )
-  // Split the live-stream fast path out of the O(transcript) scan so the
-  // expensive `.some()` only recomputes when expanded keys or cards change —
-  // not on every RAF flush that mutates composerLiveText while a turn streams.
   const liveSyntaxActive = composerSendState === 'sending' && Boolean(composerLiveText)
-  const expandedSyntaxActive = useMemo(
-    () => visibleTranscriptCards.some((card) => {
-      if (!resolvedExpandedKeys.has(card.key)) return false
-      return Boolean(card.markdownContent || (card.codeBlocks && card.codeBlocks.length > 0))
-    }),
-    [resolvedExpandedKeys, visibleTranscriptCards],
-  )
+  const { foldedTechnicalCount, expandedSyntaxActive } = useMemo(() => {
+    let foldedTechnicalCount = 0
+    let expandedSyntaxActive = false
+    for (const card of visibleTranscriptCards) {
+      if (!card.autoFold && expandedSyntaxActive) continue
+      if (resolvedExpandedKeys.has(card.key)) {
+        if (card.markdownContent || card.codeBlocks?.length) expandedSyntaxActive = true
+      } else if (card.autoFold) foldedTechnicalCount++
+    }
+    return { foldedTechnicalCount, expandedSyntaxActive }
+  }, [resolvedExpandedKeys, visibleTranscriptCards])
   const shouldEnableSyntaxHighlighting = liveSyntaxActive || expandedSyntaxActive
   const syntaxStyle = useMemo(
     () => shouldEnableSyntaxHighlighting ? buildSyntaxStyle(theme, renderer.nativeScene) : null,

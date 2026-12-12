@@ -371,6 +371,22 @@ export type PrepareComposerSubmissionContext = {
   activeComposerPromptPartRanges: (text: string, parts: ComposerPromptPart[]) => ComposerPromptPartRange[]
 }
 
+function collectComposerAttachments(visibleText: string, attachments: SendAttachment[], promptPartRanges: ComposerPromptPartRange[]) {
+  const promptPartAttachments = promptPartRanges
+    .filter((part): part is ComposerPromptPartRange & { kind: 'attachment' } => part.kind === 'attachment')
+    .map((part) => ({ ...part.attachment, text: part.marker }))
+  const promptAttachmentIds = new Set(promptPartAttachments.map((attachment) => attachment.id).filter(Boolean))
+  const mentionAttachments = activeMentionAttachments(visibleText, attachments)
+    .filter((attachment) => !attachment.id || !promptAttachmentIds.has(attachment.id))
+  return [...mentionAttachments, ...promptPartAttachments]
+}
+
+// Status updates only need attachments. Leave pasted text compressed until send.
+export function composerAttachmentsForDisplay(ctx: PrepareComposerSubmissionContext, text: string, attachments: SendAttachment[], parts: ComposerPromptPart[]) {
+  if (!parts.some(part => part.kind === 'attachment')) return activeMentionAttachments(text, attachments)
+  return collectComposerAttachments(text, attachments, ctx.activeComposerPromptPartRanges(text, parts))
+}
+
 export function runPrepareComposerSubmission(ctx: PrepareComposerSubmissionContext, visibleText: string, attachments: SendAttachment[], parts: ComposerPromptPart[]) {
   const {
     activeComposerPromptPartRanges,
@@ -392,16 +408,10 @@ export function runPrepareComposerSubmission(ctx: PrepareComposerSubmissionConte
     if (part.kind !== 'text') continue
     messageText = `${messageText.slice(0, part.start)}${part.text}${messageText.slice(part.end)}`
   }
-  const promptPartAttachments = promptPartRanges
-    .filter((part): part is ComposerPromptPartRange & { kind: 'attachment' } => part.kind === 'attachment')
-    .map((part) => ({ ...part.attachment, text: part.marker }))
-  const promptAttachmentIds = new Set(promptPartAttachments.map((attachment) => attachment.id).filter(Boolean))
-  const mentionAttachments = activeMentionAttachments(visibleText, attachments)
-    .filter((attachment) => !attachment.id || !promptAttachmentIds.has(attachment.id))
   return {
     visibleText,
     messageText: messageText.trim(),
-    attachments: [...mentionAttachments, ...promptPartAttachments],
+    attachments: collectComposerAttachments(visibleText, attachments, promptPartRanges),
     promptParts: promptPartRanges.map(({ start: _start, end: _end, ...part }) => part),
   }
 }

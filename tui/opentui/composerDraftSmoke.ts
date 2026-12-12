@@ -1,3 +1,4 @@
+import type { ComposerPromptPart } from './app/types'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -120,3 +121,57 @@ assert.equal(historyStored.scope, 'session', 'the chosen scope reaches the file'
 assert.deepEqual(historyStored.entries.at(-1), { text: 'Commit and push', session: 'codex:b' }, 'entries reach the file with their session')
 
 console.log('Composer drafts remain isolated, and queue and stash commits flush atomically to separate files')
+
+const { computeComposerDraftShape, detectMentionAtCursor } = await import('./app/composerInput')
+for (const text of ['', 'one', '/model\nabc', '\n\n', 'abcde\n123456789\n', '!ls', 'ab'.repeat(4000)]) {
+  const lines = text.split('\n')
+  const wraps = (width: number) => lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / width)), 0)
+  const shape = computeComposerDraftShape(text, 4, 7, 3)
+  assert.equal(shape.dock, wraps(4))
+  assert.equal(shape.window, wraps(7))
+  assert.equal(shape.lines, text ? Math.max(lines.length, 3) : 1)
+  assert.equal(shape.slashLine, text.startsWith('/') ? lines[0]! : '')
+}
+const query = 'a'.repeat(60)
+assert.deepEqual(detectMentionAtCursor('x @' + query + 'z', 63), { start: 2, query })
+assert.equal(detectMentionAtCursor('x @' + query + 'z', 64), null)
+assert.equal(detectMentionAtCursor('x@' + query, 62), null)
+
+const { composerAttachmentsForDisplay, runPrepareComposerSubmission, runActiveComposerPromptPartRanges } = await import('./app/actions/composer')
+const image = { id: 'img', type: 'image' as const, text: '[image]' }
+const mentions = [image, { id: 'file', type: 'file' as const, path: 'notes' }]
+const paste = { id: 'paste', kind: 'text' as const, marker: '[paste]', text: 'payload'.repeat(10000) }
+const parts: ComposerPromptPart[] = [paste, { id: 'img', kind: 'attachment', marker: '[image]', attachment: image }]
+const ctx = {
+  activeComposerPromptPartRanges: (text: string, parts: ComposerPromptPart[]) =>
+    runActiveComposerPromptPartRanges({ composerTextareaRef: { current: null }, composerPastePartTypeIdRef: { current: null } }, text, parts),
+}
+for (const text of ['[paste] [image] @notes', '[paste] @notes', '[image]', '']) {
+  const sent = runPrepareComposerSubmission(ctx, text, mentions, parts)
+  assert.deepEqual(composerAttachmentsForDisplay(ctx, text, mentions, parts), sent.attachments)
+  assert.equal(sent.messageText, text.replace('[paste]', paste.text))
+}
+assert.deepEqual(composerAttachmentsForDisplay({ activeComposerPromptPartRanges: () => { throw new Error('unexpected paste expansion') } }, '[paste]', [], [paste]), [])
+console.log('Composer wrap widths, mention boundaries, pasted text and attachment counts passed')
+
+const { registerMentionProvider } = await import('../../lib/plugins/mentionProviders')
+const { runComposerMentionSearchEffect } = await import('./app/effects/composer')
+const started = Promise.withResolvers<void>()
+const release = Promise.withResolvers<void>()
+const unregister = registerMentionProvider({ id: 'draft-test', async search(query) {
+  started.resolve()
+  await release.promise
+  return [{ kind: 'plugin', name: query, provider: 'draft-test', insert: query }]
+} })
+let publications = 0
+const cancel = runComposerMentionSearchEffect({
+  composerMention: { query: 'old', start: 0 }, composerMentionAgents: [], composerMentionProvider: 'codex',
+  composerMentionCwd: process.cwd(), setComposerMentionResults: () => { publications++ }, setComposerMentionIndex: () => {},
+})
+await started.promise
+cancel?.()
+release.resolve()
+await new Promise(resolve => setTimeout(resolve, 100))
+unregister()
+assert.equal(publications, 0, 'a late plugin result cannot replace a newer mention menu')
+console.log('Composer mention cancellation passed')

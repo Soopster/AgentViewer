@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { ChiefOfStaffState } from '../../../lib/chiefOfStaff/service'
-import { fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse, useKeyDispatch, keyFromLabel } from '../../../tui/opentui/shell/sdk'
+import { useWindowVisible, fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse, useKeyDispatch, keyFromLabel } from '../../../tui/opentui/shell/sdk'
 import { subscribeChiefOfStaffRequest, takeChiefOfStaffRequest } from '../seed'
 import type { CosRule } from '../../../lib/chiefOfStaff/rules'
 import { formatRuleLine, panelSections, parseRuleLine } from '../model'
@@ -30,12 +30,14 @@ function ChiefOfStaffSurface({ services, theme, width, height, placement, zIndex
       .then(next => { if (!signal?.aborted) setState(next) })
       .catch((error: unknown) => { if (!signal?.aborted) services.notices?.show('error', error instanceof Error ? error.message : 'Could not read the Chief of Staff') })
   }, [service, cwd, services.notices])
+  const windowVisible = useWindowVisible()
   useEffect(() => {
+    if (!windowVisible) return
     const controller = new AbortController()
     reload(controller.signal)
     const timer = setInterval(() => reload(controller.signal), REFRESH_MS)
     return () => { controller.abort(); clearInterval(timer) }
-  }, [reload])
+  }, [reload, windowVisible])
 
   const send = useCallback(async (request: string) => {
     if (sending.current) return

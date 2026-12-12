@@ -2,7 +2,8 @@ import type { ThreadedMessage } from './threading'
 import { sessionIdentityKey, type SessionIdentity } from './sessionIdentity'
 
 export function messageOwner(message: ThreadedMessage): string | null {
-  return message.sessionId ? sessionIdentityKey({ ...message, sessionId: message.sessionId }) : null
+  const { provider, providerInstanceId, sessionId } = message
+  return sessionId ? sessionIdentityKey({ provider, providerInstanceId, sessionId }) : null
 }
 export function userMessageText(message: ThreadedMessage): string {
   return message.blocks.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n').trim()
@@ -40,13 +41,18 @@ export function acknowledgeComposerMessage(messages: ThreadedMessage[], owner: S
 }
 /** Persisted rows replace their live counterparts synchronously in the render snapshot. */
 export function indexComposerMessages(persisted: readonly ThreadedMessage[], recentUserIds: ReadonlySet<string> = new Set()) {
-  const ids = new Set(persisted.map(message => `${messageOwner(message)}\u0000${message.uuid}`))
+  const ids = new Set<string>()
+  const recentUsers: ThreadedMessage[] = []
+  const reasoning = new Map<string, ThreadedMessage>()
   for (const message of persisted) {
+    const owner = messageOwner(message)
+    const key = `${owner}\u0000${message.uuid}`
+    ids.add(key)
     const promptId = codexPromptId(message)
-    if (promptId) ids.add(`${messageOwner(message)}\u0000${promptId}`)
+    if (promptId) ids.add(`${owner}\u0000${promptId}`)
+    if (message.role === 'user' && recentUserIds.has(message.uuid)) recentUsers.push(message)
+    if (message.blocks.some(block => block.type === 'thinking' && block.reasoning)) reasoning.set(key, message)
   }
-  const recentUsers = persisted.filter(message => recentUserIds.has(message.uuid) && message.role === 'user')
-  const reasoning = new Map(persisted.filter(message => message.blocks.some(block => block.type === 'thinking' && block.reasoning)).map(message => [`${messageOwner(message)}\u0000${message.uuid}`, message]))
   return { ids, recentUsers, reasoning }
 }
 export function visibleComposerMessages(live: ThreadedMessage[], index: ReturnType<typeof indexComposerMessages>): ThreadedMessage[] {

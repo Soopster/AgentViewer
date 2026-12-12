@@ -395,7 +395,7 @@ import { CUSTOM_VIEW_NAME_MAX, VIEW_SPEC_BASES, builtinDraftId, isPluginViewId, 
 import { handleModalDialogKeys } from './app/keys/dialogKeys'
 import { handleWindowControlKeys } from './app/keys/windowControlKeys'
 import { openModelPicker as openModelPickerAction } from './app/actions/modelPicker'
-import { cancelComposerSend as cancelComposerSendAction, runPasteFilePathToComposer, runInsertMentionAtCursor, runPrepareComposerSubmission, runActiveComposerPromptPartRanges, runMoveComposerHistory, runRestoreComposerPromptPartExtmarks, runInsertComposerPasteMarker, runBuildComposerStatsSegments, runFetchComposerAffordances } from './app/actions/composer'
+import { cancelComposerSend as cancelComposerSendAction, runPasteFilePathToComposer, runInsertMentionAtCursor, composerAttachmentsForDisplay, runPrepareComposerSubmission, runActiveComposerPromptPartRanges, runMoveComposerHistory, runRestoreComposerPromptPartExtmarks, runInsertComposerPasteMarker, runBuildComposerStatsSegments, runFetchComposerAffordances } from './app/actions/composer'
 import { runSendComposerMessage } from './app/actions/sendComposerMessage'
 import { sendTerminalPrompt, listComposerTerminals, readTerminalAgentState, terminalAnswerBytes, sendTerminalAnswer, queueTerminalPrompt, cancelQueuedTerminalPrompts, queuedTerminalPromptCount, releaseQueuedTerminalPrompts, parseTerminalAddressing, terminalHandle } from './terminalPrompt'
 import { runExecuteCommandPalette, runRunTuiLocalCommand, runRunPluginCommand } from './app/actions/commandPalette'
@@ -2109,6 +2109,9 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     composerTextareaRef, composerPastePartTypeIdRef,
   }, text, parts))
 
+  const displayAttachments = useStableEvent((text: string, attachments: SendAttachment[], parts: ComposerPromptPart[]) =>
+    composerAttachmentsForDisplay({ activeComposerPromptPartRanges }, text, attachments, parts))
+
   const prepareComposerSubmission = useStableEvent((visibleText: string, attachments: SendAttachment[], parts: ComposerPromptPart[]) => runPrepareComposerSubmission({
     activeComposerPromptPartRanges,
   }, visibleText, attachments, parts))
@@ -2225,9 +2228,9 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     // draft changed (see ComposerDraftShape).
     const virtualLines = renderable ? renderable.editorView.getTotalVirtualLineCount() : null
     const attachments = composerPromptParts.length > 0 || composerMentionAttachments.length > 0
-      ? attachmentCountLabel(prepareComposerSubmission(text, composerMentionAttachments, composerPromptParts).attachments) ?? ''
+      ? attachmentCountLabel(displayAttachments(text, composerMentionAttachments, composerPromptParts)) ?? ''
       : ''
-    const nextShape = { ...computeComposerDraftShape(text, textareaInnerWidth, composerWindowInputWidth, null), lines: composerDraftLineCount(text, virtualLines), attachments }
+    const nextShape = { ...computeComposerDraftShape(text, textareaInnerWidth, composerWindowInputWidth, virtualLines), attachments }
     composerDraftRef.current = text
     composerDraftState.write(text, !sameComposerDraftShape(composerDraftShapeRef.current, nextShape))
     if (composerDraftStorageKeyRef.current) writeWorkspaceDraft(composerDraftStorageKeyRef.current, text)
@@ -2249,8 +2252,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       if (!nextMention) return current ? null : current
       return current && current.start === nextMention.start && current.query === nextMention.query ? current : nextMention
     })
-    const firstLine = text.split('\n')[0] ?? ''
-    if (!firstLine.startsWith('/')) {
+    if (!nextShape.slashLine) {
       setComposerSlashIndex(0)
       if (composerSlashDismissed) setComposerSlashDismissed(false)
     }
@@ -7279,7 +7281,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   } = useStatusLabelGroup({
     loadingSessions, refreshingSessions, followTail, pendingNewCount, selectedSession, readerModel,
     rightPaneWidth, providerInstances, disabledPlugins, provider, composerTargetSession,
-    visibleComposerSending, composerExample, composerConfig, prepareComposerSubmission,
+    visibleComposerSending, composerExample, composerConfig, displayAttachments,
     composerDraft, composerMentionAttachments, composerPromptParts,
   })
   if (composerDraftShapeRef.current) composerDraftShapeRef.current.attachments = composerAttachmentLabel ?? ''
