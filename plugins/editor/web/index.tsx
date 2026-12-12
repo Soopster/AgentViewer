@@ -7,7 +7,7 @@
 // line of a Windows file on save), and a save is refused when the file changed
 // on disk since it was read (the route's sha256 guard) rather than overwriting
 // someone else's edit.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
 import { subscribeEditorRequests, takeEditorRequest } from '@/lib/editorOpenRequests'
 import type { WebPluginView, WebPluginViewProps } from '@/components/shell/pluginTypes'
@@ -42,11 +42,40 @@ async function lsp<T>(action: string, payload: Record<string, unknown>): Promise
   if (!response.ok || body.error) throw new Error(body.error || `Language server ${action} failed (${response.status})`)
   return body as T
 }
-/** A string offset as an LSP position: LSP counts UTF-16 units, which is what a JS string index is. */
+// LF-normalized buffer offsets, in the same UTF-16 units as textarea and LSP.
+function indexLines(text: string) {
+  const starts = [0]
+  let longest = 0
+  for (let start = 0; ; ) {
+    const end = text.indexOf('\n', start)
+    longest = Math.max(longest, (end < 0 ? text.length : end) - start)
+    if (end < 0) break
+    start = end + 1
+    starts.push(start)
+  }
+  return { starts, longest }
+}
+
+function indexedPosition(starts: number[], offset: number): LspPosition {
+  let low = 0, high = starts.length
+  while (low + 1 < high) {
+    const mid = (low + high) >>> 1
+    if (starts[mid]! <= offset) low = mid
+    else high = mid
+  }
+  return { line: low, character: offset - starts[low]! }
+}
+
 export function positionAt(text: string, offset: number): LspPosition {
-  const before = text.slice(0, offset)
-  const line = before.split('\n').length - 1
-  return { line, character: offset - (before.lastIndexOf('\n') + 1) }
+  // A fresh edit can arrive before the next render has indexed its value.
+  let line = 0, start = 0
+  while (start < offset) {
+    const next = text.indexOf('\n', start)
+    if (next < 0 || next >= offset) break
+    start = next + 1
+    line++
+  }
+  return { line, character: offset - start }
 }
 export function offsetAt(text: string, position: LspPosition): number {
   let offset = 0
@@ -72,11 +101,24 @@ type LspTextEdit = { range: { start: LspPosition; end: LspPosition }; newText: s
 type BrowserWorkspaceEdit = { changes: { path: string; edits: LspTextEdit[] }[]; outside: string[] }
 /** A document's text with LSP edits applied: last first, since each shifts everything after it. */
 export function applyTextEdits(text: string, edits: readonly LspTextEdit[]): string {
-  const ranged = edits.map(edit => ({ start: offsetAt(text, edit.range.start), end: offsetAt(text, edit.range.end), newText: edit.newText }))
+  // Rename and formatting can return thousands of ranges in one document.
+  const starts = edits.length > 1 ? indexLines(text).starts : null
+  const offset = (position: LspPosition) => {
+    if (!starts) return offsetAt(text, position)
+    const start = starts[position.line]
+    if (start === undefined) return text.length
+    return Math.min(start + position.character, (starts[position.line + 1] ?? text.length + 1) - 1)
+  }
+  const ranged = edits.map(edit => ({ start: offset(edit.range.start), end: offset(edit.range.end), newText: edit.newText }))
     .sort((a, b) => b.start - a.start || b.end - a.end)
-  let out = text
-  for (const edit of ranged) out = out.slice(0, edit.start) + edit.newText + out.slice(edit.end)
-  return out
+  const parts: string[] = []
+  let end = text.length
+  for (const edit of ranged) {
+    parts.push(text.slice(edit.end, end), edit.newText)
+    end = edit.start
+  }
+  parts.push(text.slice(0, end))
+  return parts.reverse().join('')
 }
 
 /** Every match of `needle` in `text`, case-insensitive. */
@@ -88,14 +130,19 @@ export function findMatches(text: string, needle: string): number[] {
 }
 
 /** The buffer: a line gutter, highlighted text, and the textarea that edits it, scrolled together. */
-function CodeArea({ path, value, area, onChange, onKeyDown, onCaret, diagnostics = [], popup }: {
-  path: string; value: string; area: React.RefObject<HTMLTextAreaElement | null>
+function CodeArea({ path, value, lines, area, onChange, onKeyDown, onCaret, diagnostics = [], popup }: {
+  path: string; value: string; lines: ReturnType<typeof indexLines>; area: React.RefObject<HTMLTextAreaElement | null>
   onChange: (value: string) => void; onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void; onCaret: (target: HTMLTextAreaElement) => void
   diagnostics?: readonly LspDiagnostic[]
   /** Drawn at the caret: completions or hover text. */
   popup?: React.ReactNode
 }) {
-  const [scroll, setScroll] = useState({ top: 0, left: 0 })
+  // The textarea owns the full scroll extent, selection, undo and IME. Only
+  // mount the paint layers around the viewport, in 32-line batches.
+  const [viewport, setViewport] = useState({ block: 0, rows: 48 })
+  const first = Math.max(0, (viewport.block - 1) * 32)
+  const end = Math.min(lines.starts.length, first + viewport.rows + 96)
+  const container = useRef<HTMLDivElement>(null)
   const charWidth = useMemo(() => {
     if (typeof document === 'undefined') return 7.8
     const context = document.createElement('canvas').getContext('2d')
@@ -113,10 +160,7 @@ function CodeArea({ path, value, area, onChange, onKeyDown, onCaret, diagnostics
   // The reader's code theme: concrete colours, matching the transcript's code blocks.
   const { themeId } = useCodeTheme()
   const theme = useMemo(() => codeStyleToHighlightsTheme(getCodeThemeStyle(themeId)), [themeId])
-  const layer = useRef<HTMLPreElement>(null)
-  const gutter = useRef<HTMLDivElement>(null)
-  const lineCount = useMemo(() => value.split('\n').length, [value])
-  const highlightable = value.length <= MAX_HIGHLIGHT_CHARS && !value.split('\n').some(line => line.length > MAX_HIGHLIGHT_LINE)
+  const highlightable = value.length <= MAX_HIGHLIGHT_CHARS && lines.longest <= MAX_HIGHLIGHT_LINE
   useEffect(() => {
     if (!highlightable) { setHighlight(null); return undefined }
     let live = true
@@ -126,33 +170,45 @@ function CodeArea({ path, value, area, onChange, onKeyDown, onCaret, diagnostics
     }, 120)
     return () => { live = false; window.clearTimeout(timer) }
   }, [value, path, highlightable, theme])
-  const sync = () => {
+  const sync = useCallback(() => {
     const target = area.current
     if (!target) return
-    if (layer.current) { layer.current.scrollTop = target.scrollTop; layer.current.scrollLeft = target.scrollLeft }
-    if (gutter.current) gutter.current.scrollTop = target.scrollTop
-    setScroll({ top: target.scrollTop, left: target.scrollLeft })
-  }
-  const caret = area.current ? positionAt(value, area.current.selectionStart) : { line: 0, character: 0 }
-  // Tokens describe the text they were made from; until a fresh pass lands, the layer shows plain text.
+    const block = Math.floor(target.scrollTop / 640)
+    const rows = Math.ceil(target.clientHeight / 20)
+    container.current?.style.setProperty('--editor-y', `${-target.scrollTop}px`)
+    container.current?.style.setProperty('--editor-x', `${-target.scrollLeft}px`)
+    setViewport(prev => prev.block === block && prev.rows === rows ? prev : { block, rows })
+  }, [area])
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(sync)
+    if (area.current) observer.observe(area.current)
+    return () => observer.disconnect()
+  }, [area, sync])
+  useLayoutEffect(sync, [sync, value])
+  const caret = popup && area.current ? indexedPosition(lines.starts, area.current.selectionStart) : null
   const tokens = highlight?.source === value ? highlight.result.lines : null
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', background: 'var(--surface)' }}>
-      <div ref={gutter} aria-hidden style={{ ...CODE_TEXT, padding: '10px 8px 10px 12px', color: 'var(--text-3)', textAlign: 'right', overflow: 'hidden', userSelect: 'none', borderRight: '1px solid var(--border)', minWidth: 44 }}>
-        {Array.from({ length: lineCount }, (_, index) => {
-          const diagnostic = worst.get(index)
-          return <div key={index} data-editor-diagnostic-line={diagnostic ? diagnostic.severity : undefined} title={diagnostic?.message}
-            style={diagnostic ? { color: diagnostic.severity === 1 ? 'var(--red, #f85149)' : diagnostic.severity === 2 ? 'var(--amber, #d29922)' : 'var(--cyan, #39c5cf)', fontWeight: 700 } : undefined}>{diagnostic ? `● ${index + 1}` : index + 1}</div>
-        })}
+    <div ref={container} style={{ flex: 1, minHeight: 0, display: 'flex', background: 'var(--surface)' }}>
+      <div aria-hidden data-editor-gutter style={{ ...CODE_TEXT, padding: '10px 8px 10px 12px', color: 'var(--text-3)', textAlign: 'right', overflow: 'hidden', userSelect: 'none', borderRight: '1px solid var(--border)', minWidth: 44, flexShrink: 0 }}>
+        <div style={{ width: `${String(lines.starts.length).length + (worst.size ? 2 : 0)}ch`, transform: `translateY(calc(${first * 20}px + var(--editor-y, 0px)))` }}>
+          {Array.from({ length: Math.max(0, end - first) }, (_, row) => {
+            const index = first + row
+            const diagnostic = worst.get(index)
+            return <div key={index} data-editor-diagnostic-line={diagnostic ? diagnostic.severity : undefined} title={diagnostic?.message}
+              style={diagnostic ? { color: diagnostic.severity === 1 ? 'var(--red, #f85149)' : diagnostic.severity === 2 ? 'var(--amber, #d29922)' : 'var(--cyan, #39c5cf)', fontWeight: 700 } : undefined}>{diagnostic ? `● ${index + 1}` : index + 1}</div>
+          })}
+        </div>
       </div>
       <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
-        <pre ref={layer} aria-hidden data-editor-highlight={tokens ? 'on' : 'off'} style={{ ...CODE_TEXT, position: 'absolute', inset: 0, overflow: 'hidden', color: (tokens && highlight?.result.foreground) || 'var(--text)', pointerEvents: 'none' }}>
-          {tokens ? tokens.map((line, row) => <div key={row}>{line.length ? line.map((token, index) => <span key={index} style={{ color: token.color, fontStyle: token.fontStyle === 1 ? 'italic' : undefined }}>{token.content}</span>) : ' '}</div>) : value + '\n'}
+        <pre aria-hidden data-editor-highlight={tokens ? 'on' : 'off'} style={{ ...CODE_TEXT, position: 'absolute', inset: 0, overflow: 'hidden', color: (tokens && highlight?.result.foreground) || 'var(--text)', pointerEvents: 'none' }}>
+          <div style={{ transform: `translate(var(--editor-x, 0px), calc(${first * 20}px + var(--editor-y, 0px)))` }}>
+            {tokens?.slice(first, end).map((line, row) => <div key={first + row}>{line.length ? line.map((token, index) => <span key={index} style={{ color: token.color, fontStyle: token.fontStyle === 1 ? 'italic' : undefined }}>{token.content}</span>) : ' '}</div>)}
+          </div>
         </pre>
         <textarea ref={area} aria-label={`Editing ${path}`} data-editor-buffer={path} spellCheck={false} value={value} wrap="off"
           onChange={event => { onChange(event.target.value); onCaret(event.target) }} onKeyDown={onKeyDown} onKeyUp={event => onCaret(event.currentTarget)} onClick={event => onCaret(event.currentTarget)} onScroll={sync}
-          style={{ ...CODE_TEXT, position: 'absolute', inset: 0, width: '100%', height: '100%', resize: 'none', outline: 'none', background: 'transparent', color: 'transparent', caretColor: 'var(--text)', overflow: 'auto' }} />
-        {popup ? <div style={{ position: 'absolute', zIndex: 2, top: 10 + (caret.line + 1) * 20 - scroll.top, left: Math.max(4, 14 + caret.character * charWidth - scroll.left) }}>{popup}</div> : null}
+          style={{ ...CODE_TEXT, position: 'absolute', inset: 0, width: '100%', height: '100%', resize: 'none', outline: 'none', background: 'transparent', color: tokens ? 'transparent' : 'var(--text)', caretColor: 'var(--text)', overflow: 'auto' }} />
+        {caret ? <div style={{ position: 'absolute', zIndex: 2, top: `calc(${10 + (caret.line + 1) * 20}px + var(--editor-y, 0px))`, left: `max(4px, ${14 + caret.character * charWidth}px + var(--editor-x, 0px))` }}>{popup}</div> : null}
       </div>
     </div>
   )
@@ -218,12 +274,16 @@ function Editor({ services, placement, close, useState: useScopedState }: WebPlu
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePath, activeLoaded, cwd])
   const activeContent = active?.content
+  const lines = useMemo(() => indexLines(activeContent ?? ''), [activeContent])
+  const matches = useMemo(() => search && activeContent ? findMatches(activeContent, search) : [], [activeContent, search])
   useEffect(() => {
     if (!activePath || activeContent === undefined || lspOpen.current !== activePath) return undefined
     const timer = window.setTimeout(() => { void lsp('change', { cwd, path: activePath, text: activeContent }).catch(() => {}) }, 250)
     return () => window.clearTimeout(timer)
   }, [activePath, activeContent, cwd])
-  const caretPosition = () => (active && area.current ? positionAt(area.current.value, area.current.selectionStart) : null)
+  const bufferPosition = (target: HTMLTextAreaElement, offset: number) => target.value === activeContent
+    ? indexedPosition(lines.starts, offset) : positionAt(target.value, offset)
+  const caretPosition = () => (active && area.current ? bufferPosition(area.current, area.current.selectionStart) : null)
   const requestCompletion = async (trigger?: string) => {
     const position = caretPosition()
     if (!active || !position || lspOpen.current !== active.path) return
@@ -318,7 +378,7 @@ function Editor({ services, placement, close, useState: useScopedState }: WebPlu
     const target = area.current
     if (!active || !target) return
     await lsp('change', { cwd, path: active.path, text: target.value }).catch(() => {})
-    const start = positionAt(target.value, target.selectionStart), end = positionAt(target.value, target.selectionEnd)
+    const start = bufferPosition(target, target.selectionStart), end = bufferPosition(target, target.selectionEnd)
     const { actions } = await lsp<{ actions: { index: number; title: string; kind?: string }[] }>('code-actions', { cwd, path: active.path, position: start, end }).catch(() => ({ actions: [] as { index: number; title: string; kind?: string }[] }))
     setCompletion(null); setHover(null)
     if (actions.length) setCodeActions({ items: actions, selected: 0 }); else setStatus({ tone: 'info', text: 'No code actions here' })
@@ -493,9 +553,9 @@ function Editor({ services, placement, close, useState: useScopedState }: WebPlu
     window.requestAnimationFrame(() => { target.selectionStart = target.selectionEnd = start + 2 })
   }
   const trackCursor = (target: HTMLTextAreaElement) => {
-    const before = target.value.slice(0, target.selectionStart)
-    const line = before.split('\n').length
-    setCursor({ line, column: before.length - before.lastIndexOf('\n') })
+    const position = bufferPosition(target, target.selectionStart)
+    const line = position.line + 1, column = position.character + 1
+    setCursor(prev => prev.line === line && prev.column === column ? prev : { line, column })
   }
 
   const body = (
@@ -550,7 +610,6 @@ function Editor({ services, placement, close, useState: useScopedState }: WebPlu
         </div>
       ) : null}
       {active && search !== null ? (() => {
-        const matches = findMatches(active.content, search)
         const current = matches.length ? ((matchIndex % matches.length) + matches.length) % matches.length : -1
         const go = (step: number) => {
           if (!matches.length) return
@@ -561,7 +620,7 @@ function Editor({ services, placement, close, useState: useScopedState }: WebPlu
           // Select the match and scroll the textarea to it: a blur/focus pair makes the browser reveal the selection.
           target.focus()
           target.setSelectionRange(matches[next]!, matches[next]! + search.length)
-          const line = active.content.slice(0, matches[next]!).split('\n').length
+          const line = indexedPosition(lines.starts, matches[next]!).line + 1
           target.scrollTop = Math.max(0, (line - 5) * 20)
           trackCursor(target)
           findInput.current?.focus()
@@ -587,7 +646,7 @@ function Editor({ services, placement, close, useState: useScopedState }: WebPlu
         </div>
       ) : null}
       {active ? (
-        <CodeArea path={active.path} value={active.content} area={area} onChange={onEdit} onKeyDown={onKeyDown} onCaret={trackCursor} diagnostics={diagnostics}
+        <CodeArea lines={lines} path={active.path} value={active.content} area={area} onChange={onEdit} onKeyDown={onKeyDown} onCaret={trackCursor} diagnostics={diagnostics}
           popup={completion ? (
             <div role="listbox" data-editor-completions style={{ minWidth: 260, maxWidth: 520, maxHeight: 240, overflow: 'auto', background: 'var(--surface-2)', border: '1px solid var(--border-2)', borderRadius: 6, boxShadow: '0 8px 24px var(--shadow, rgba(0,0,0,0.3))', fontFamily: 'var(--font-mono, monospace)', fontSize: 12 }}>
               {completion.items.slice(0, 50).map((item, index) => (

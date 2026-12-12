@@ -1,7 +1,7 @@
 'use client'
 
 import { useDomDiffSeen } from '@/lib/comprehension/domSeen'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useReview } from '@/lib/review/useReview'
 import { webReviewTransport } from '@/lib/review/webTransport'
 import { reviewRangeKey, type ReviewTarget, type ReviewNote } from '@/lib/review/types'
@@ -117,7 +117,7 @@ async function fetchGitData(cwd: string, source: GitDiffSource): Promise<GitData
     const query = source.kind === 'turn'
       ? `&source=turn&sha=${encodeURIComponent(source.sha)}`
       : source.kind === 'branch' ? '&source=branch' : ''
-    const res = await fetch(`/api/git?action=data&cwd=${encodeURIComponent(cwd)}${query}`)
+    const res = await fetch(`/api/git?action=data&graph=0&cwd=${encodeURIComponent(cwd)}${query}`)
     const body = await res.json() as { data?: GitData }
     if (!res.ok || !body.data) throw new Error('Failed to load git data')
     return body.data
@@ -157,6 +157,7 @@ async function fetchGitContent({
   branchIndex,
   commitIndex,
   source,
+  signal,
 }: {
   cwd: string
   data: GitData
@@ -165,18 +166,29 @@ async function fetchGitContent({
   branchIndex: number
   commitIndex: number
   source: GitDiffSource
+  signal: AbortSignal
 }): Promise<string> {
   try {
+    // Preserve the content route's GitData contract with only the selected
+    // rows. With no selection, the file pane distinguishes empty from nonempty.
+    const entry = pane === 2 ? (selectedFilePath ? data.status.find(row => row.path === selectedFilePath) : data.status[0]) : undefined
+    const paneData: GitData = {
+      branch: data.branch, upstream: data.upstream, ahead: data.ahead, behind: data.behind,
+      status: entry ? [entry] : [], staged: '', unstaged: '', commitGraph: [],
+      branches: pane === 3 ? data.branches.slice(branchIndex, branchIndex + 1) : [],
+      commits: pane === 4 ? data.commits.slice(commitIndex, commitIndex + 1) : [],
+    }
     const res = await fetch('/api/git/content', {
+      signal,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         cwd,
-        data,
+        data: paneData,
         pane,
-        selectedFilePath,
-        branchIndex,
-        commitIndex,
+        selectedFilePath: pane === 2 ? selectedFilePath : null,
+        branchIndex: 0,
+        commitIndex: 0,
         sourceKind: source.kind,
         sourceSha: source.kind === 'turn' ? source.sha : undefined,
       }),
@@ -188,7 +200,7 @@ async function fetchGitContent({
   }
 }
 
-function GitFileTreePane({
+const GitFileTreePane = memo(function GitFileTreePane({
   data,
   selectedFilePath,
   onSelectFile,
@@ -265,7 +277,7 @@ function GitFileTreePane({
       />
     </div>
   )
-}
+})
 
 // ─── Style helpers ────────────────────────────────────────────────────────────
 
@@ -803,8 +815,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
   const [turns, setTurns] = useState<GitTurnRef[]>([])
   const [turnsScoped, setTurnsScoped] = useState(false)
 
-  const rightContentRequestRef = useRef(0)
-  const rightContentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastNavigation = useRef(-Infinity)
   const shellRef = useRef<HTMLDivElement>(null)
   const rightPanelRef = useRef<HTMLDivElement>(null)
   const viewOptionsRef = useRef<HTMLDivElement>(null)
@@ -922,32 +933,28 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
       return
     }
 
-    const requestId = ++rightContentRequestRef.current
-    if (rightContentTimerRef.current) clearTimeout(rightContentTimerRef.current)
-
+    // Let initial selection settle, then start immediately. Coalesce key
+    // repeats into a trailing read and discard stale responses on navigation.
+    const controller = new AbortController()
     setContentLoading(true)
     setSelectedLines(null)
-    rightContentTimerRef.current = setTimeout(() => {
-      void (async () => {
-        const content = await fetchGitContent({
-          cwd,
-          data,
-          pane,
-          selectedFilePath,
-          branchIndex,
-          commitIndex,
-          source: diffSource,
-        })
-
-        if (rightContentRequestRef.current !== requestId) return
-        setRightContent(content)
-        setContentLoading(false)
-        if (rightPanelRef.current) rightPanelRef.current.scrollTop = 0
-      })()
-    }, 180)
-
+    const now = performance.now()
+    const delay = now - lastNavigation.current < 100 ? 60 : 0
+    // Ignore the initial empty selection while the first file is settling.
+    if (pane !== 2 || selectedFilePath) lastNavigation.current = now
+    const timer = setTimeout(async () => {
+      const content = await fetchGitContent({
+        cwd, data, pane, selectedFilePath, branchIndex, commitIndex,
+        source: diffSource, signal: controller.signal,
+      })
+      if (controller.signal.aborted) return
+      setRightContent(content)
+      setContentLoading(false)
+      if (rightPanelRef.current) rightPanelRef.current.scrollTop = 0
+    }, delay)
     return () => {
-      if (rightContentTimerRef.current) clearTimeout(rightContentTimerRef.current)
+      clearTimeout(timer)
+      controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sourceKey is diffSource's identity
   }, [open, data, pane, cwd, selectedFilePath, branchIndex, commitIndex, sourceKey])
@@ -1048,13 +1055,14 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
     // eslint-disable-next-line react-hooks/exhaustive-deps -- clampLeftPaneWidth reads refs only
   }, [variant])
 
-  const diffLines = rightContent.split('\n')
+  const treeKey = useMemo(() => data?.status.map(entry => entry.path).join('\u0000'), [data])
+  const conflictCount = useMemo(() => data?.status.filter(entry => isConflictEntry(entry.x, entry.y)).length ?? 0, [data])
   const changedFileCount = data?.status.length ?? 0
   const operationNotice = data ? describeOperation({
     operation: data.operation ?? null,
-    conflicts: diffSource.kind === 'working' ? data.status.filter((entry) => isConflictEntry(entry.x, entry.y)).length : 0,
+    conflicts: diffSource.kind === 'working' ? conflictCount : 0,
   }) : null
-  const selectedEntry = data?.status.find((entry) => entry.path === selectedFilePath)
+  const selectedEntry = useMemo(() => data?.status.find(entry => entry.path === selectedFilePath), [data, selectedFilePath])
   const currentSelectionNote = useMemo(() => {
     if (!selectedFilePath || !selectedLines) return null
     return diffNotes.get(buildDiffNoteKey(selectedFilePath, selectedLines)) ?? null
@@ -1933,10 +1941,10 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
             ) : pane === 2 ? (
               data && data.status.length > 0 ? (
                 <GitFileTreePane
-                  key={data.status.map((entry) => entry.path).join('\u0000')}
+                  key={treeKey}
                   data={data}
                   selectedFilePath={selectedFilePath}
-                  onSelectFile={(path) => setSelectedFilePath(path)}
+                  onSelectFile={setSelectedFilePath}
                 />
               ) : loading ? (
                 <div style={{ padding: 14, color: 'var(--text-3)', fontSize: 13 }}>Loading…</div>
@@ -2274,7 +2282,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                   />
                 </>
               ) : (
-                diffLines.map((line, i) => (
+                rightContent.split('\n').map((line, i) => (
                   <div
                     key={i}
                     data-seen-added={line.startsWith('+') && !line.startsWith('+++') ? line.slice(1) : undefined}

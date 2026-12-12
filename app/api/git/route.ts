@@ -31,12 +31,14 @@ export async function GET(request: NextRequest) {
 
   try {
     if (action === 'data') {
-      const data = await fetchGitData(cwd, runGitCommand)
       // A non-working source replaces the file list only: branch, upstream and
       // the commit/branch panes describe the repository, not the change set.
       const source = parseGitDiffSource(searchParams.get('source'), searchParams.get('sha'), searchParams.get('base'), searchParams.get('head'))
-      if (source.kind === 'working') return NextResponse.json({ data })
-      return NextResponse.json({ data: { ...data, status: await fetchSourceStatus(cwd, runGitCommand, source) } })
+      const data = await fetchGitData(cwd, runGitCommand, {
+        includeGraph: searchParams.get('graph') !== '0',
+        loadStatus: source.kind === 'working' ? undefined : () => fetchSourceStatus(cwd, runGitCommand, source),
+      })
+      return NextResponse.json({ data })
     }
     if (action === 'turns') {
       return NextResponse.json(

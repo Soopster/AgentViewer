@@ -222,16 +222,19 @@ async function fetchReviewPatch(cwd: string, runGit: GitCommandRunner, entry: Gi
     || ''
 }
 
-export async function fetchGitData(cwd: string, runGit: GitCommandRunner): Promise<GitData> {
+export async function fetchGitData(cwd: string, runGit: GitCommandRunner, options: {
+  loadStatus?: () => Promise<GitStatusEntry[]>
+  includeGraph?: boolean
+} = {}): Promise<GitData> {
   // Full working-tree diffs are deferred to the per-pane loader so opening the
   // popover stays responsive on large repositories and slower platforms.
-  const [branch, upstreamRaw, statusRaw, branchesRaw, commitsRaw, graphRaw, operation] = await Promise.all([
+  const [branch, upstreamRaw, status, branchesRaw, commitsRaw, graphRaw, operation] = await Promise.all([
     runGit(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']),
     runGit(cwd, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']),
-    runGit(cwd, ['status', '--porcelain', '-u']),
+    options.loadStatus ? options.loadStatus() : runGit(cwd, ['status', '--porcelain', '-u']).then(parseGitStatus),
     runGit(cwd, ['branch', '-a', '--format=%(refname:short)']),
     runGit(cwd, ['log', '--format=%H%x09%h%x09%s%x09%P', '-30']),
-    runGit(cwd, ['log', '--graph', '--oneline', '--decorate', '-30']),
+    options.includeGraph === false ? '' : runGit(cwd, ['log', '--graph', '--oneline', '--decorate', '-30']),
     fetchGitOperation(cwd, runGit),
   ])
 
@@ -249,7 +252,7 @@ export async function fetchGitData(cwd: string, runGit: GitCommandRunner): Promi
     ahead,
     behind,
     operation,
-    status: parseGitStatus(statusRaw),
+    status,
     unstaged: '',
     staged: '',
     branches: branchesRaw ? branchesRaw.split('\n').filter(Boolean) : [],
@@ -257,7 +260,7 @@ export async function fetchGitData(cwd: string, runGit: GitCommandRunner): Promi
       const [sha, shortSha, subject] = line.split('\t')
       return `${shortSha || sha || ''} ${subject ?? ''}`.trim()
     }) : [],
-    commitGraph: commitsRaw ? commitsRaw.split('\n').filter(Boolean).flatMap((line): GitCommit[] => {
+    commitGraph: options.includeGraph !== false && commitsRaw ? commitsRaw.split('\n').filter(Boolean).flatMap((line): GitCommit[] => {
       const [sha, shortSha, subject, parents = ''] = line.split('\t')
       if (!sha || !shortSha) return []
       const graphLine = graphRaw.split('\n').find((candidate) => candidate.includes(shortSha)) ?? ''
