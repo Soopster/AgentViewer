@@ -306,6 +306,9 @@ export function isStreamGhostCard(card: TuiTranscriptCard): boolean {
   })
   return !hasRealLine(card.lines) && !hasRealLine(card.expandedLines)
 }
+// A live tail produces a new array, but completed tool runs usually keep
+// every member. Check the middle too, since a result can arrive out of order.
+const toolGroups = new WeakMap<TuiTranscriptCard, AgentToolGroupCard>()
 function groupToolCards(
   cards: TuiTranscriptCard[],
   shouldGroup: (card: TuiTranscriptCard) => boolean
@@ -322,6 +325,13 @@ function groupToolCards(
     }
 
     const first = pending[0]
+    const cached = toolGroups.get(first)
+    const members = cached?.agentToolCards
+    if (cached && members?.length === pending.length && members.every((card, index) => card === pending[index])) {
+      grouped.push(cached)
+      pending = []
+      return
+    }
     const last = pending[pending.length - 1]
     const lines = pending.map(agentsToolSummaryLine)
     const searchText = pending.map((card) => card.searchText).join('\n')
@@ -343,6 +353,7 @@ function groupToolCards(
       hasMermaidDiagrams: false,
       fileEdits: pending.some((card) => card.fileEdits) ? mergeFileEditStats(pending.map((card) => card.fileEdits)) : undefined,
     }
+    toolGroups.set(first, groupCard)
     grouped.push(groupCard)
     pending = []
   }
@@ -372,8 +383,20 @@ export type TranscriptViewLike = TuiTranscriptView | ViewSpec
 function specOf(view: TranscriptViewLike): ViewSpec {
   return typeof view === 'string' ? BUILTIN_VIEW_SPECS[view] : view
 }
+// A reader and its split panes can revisit the same immutable card array.
+// Keep just the last projection per source, so switching through many views
+// cannot pin a separate grouped transcript for each of them.
+const lastProjection = new WeakMap<TuiTranscriptCard[], { spec: ViewSpec; rows: TuiTranscriptCard[] }>()
 export function visibleCardsForTranscriptView(cards: TuiTranscriptCard[], view: TranscriptViewLike): TuiTranscriptCard[] {
   const spec = specOf(view)
+  const cached = lastProjection.get(cards)
+  if (cached?.spec === spec) return cached.rows
+  const rows = projectTranscriptCards(cards, spec)
+  lastProjection.set(cards, { spec, rows })
+  return rows
+}
+
+function projectTranscriptCards(cards: TuiTranscriptCard[], spec: ViewSpec): TuiTranscriptCard[] {
   const filtered = spec.cardFilter === 'prose' ? cards.filter(card => !card.autoFold)
     : spec.cardFilter === 'no-system' ? cards.filter(card => card.category !== 'system'
       || (['activity-log', 'compact-counts'].includes(spec.toolRows) && card.lines.some(line => line.tone === 'result_error')))
@@ -585,17 +608,26 @@ export function commandActivityPreview(cards: TuiTranscriptCard[], theme: TuiThe
   }
 }
 
-export function historicalTurnSummaries(cards: readonly TuiTranscriptCard[], clockOnly = false, timeFormat: ViewTimeFormat = 'auto'): ReadonlyMap<string, CardLandmark> {
+export function historicalTurnSummaries(
+  cards: readonly TuiTranscriptCard[], clockOnly = false, timeFormat: ViewTimeFormat = 'auto',
+  start = 0, end = cards.length,
+): ReadonlyMap<string, CardLandmark> {
   const summaries = new Map<string, CardLandmark>()
   let promptIndex = -1
-  cards.forEach((card, index) => {
-    if (card.role !== 'user') return
+  for (let index = start; index < end; index++) {
+    const card = cards[index]!
+    if (card.role !== 'user') continue
+    // The first mounted prompt may summarize a turn outside the window.
+    if (promptIndex < 0) {
+      promptIndex = start - 1
+      while (promptIndex >= 0 && cards[promptIndex]!.role !== 'user') promptIndex--
+    }
     if (promptIndex >= 0) {
       const summary = transcriptTurnLandmark(cards, promptIndex, index, clockOnly ? 'clock' : true, timeFormat)
       if (summary) summaries.set(card.key, summary)
     }
     promptIndex = index
-  })
+  }
   return summaries
 }
 

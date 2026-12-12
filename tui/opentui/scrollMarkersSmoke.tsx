@@ -86,6 +86,19 @@ assert.equal(column[0], '·', 'the first prompt marks the top')
 assert.equal(column[18], '▪', 'an error on an unmounted card (90) is marked at its place')
 assert.equal(frame.map((line) => line[12]).filter((ch) => ch === '▪' || ch === '·').length, 0, 'no marker is drawn on the track itself')
 
+// Move eight rows from above the error to below it. Total height and the
+// viewport are unchanged, but the error must move by one track row.
+const heights = heightsRef.current.rows
+const redistribute = async (shift: boolean) => {
+  heights.update(92, shift ? 10 : 2)
+  for (let i = 81; i < 89; i++) heights.update(i, shift ? 1 : 2)
+  assert.equal(heights.total, 200)
+  await settle()
+}
+await redistribute(true)
+assert.equal(setup.captureCharFrame().split('\n')[17]?.[markerColumn], '▪')
+await redistribute(false)
+
 for (const [style, glyphs] of [['thin', '││'], ['pill', '╻╹'], ['dotted', '••']] as const) {
   for (const widthMethod of ['unicode', 'wcwidth'] as const) {
     assert.equal(measureEditText(glyphs, { widthMethod }), 2, `${style} glyphs fit the one-column track`)

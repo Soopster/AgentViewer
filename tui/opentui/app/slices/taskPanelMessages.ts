@@ -112,12 +112,13 @@ export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext)
       .sort((a, b) => (a.timestampMs ?? 0) - (b.timestampMs ?? 0))
   }, [baseTaskContext, baseTranscriptCards, bridgeTranscriptEntries, density])
 
+  const hasLiveRows = liveTranscriptMessagesForSession.length > 0
   const latestBaseAndBridgeTimestamp = useMemo(
-    () => baseAndBridgeTranscriptCards.reduce(
+    () => !hasLiveRows ? 0 : baseAndBridgeTranscriptCards.reduce(
       (latest, card) => Math.max(latest, card.timestampMs ?? 0),
       0,
     ),
-    [baseAndBridgeTranscriptCards],
+    [hasLiveRows, baseAndBridgeTranscriptCards],
   )
 
   // ── Live overlay — O(N_live) per delta, base cards always cache-hit ────────

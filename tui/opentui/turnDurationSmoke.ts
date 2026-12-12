@@ -43,6 +43,9 @@ mock.module('../../lib/tui/reads', () => ({
   }),
   readTuiSessionMetadata: async () => ({}),
   readTuiSessions: async () => [],
+  readTuiSubagentSummaries: async () => [],
+  readTuiSubagentMessages: async () => [],
+  wantTuiEarlierHistory: () => {},
   readTuiSlashCommands: async () => [],
   readTuiComposerOptions: async () => ({}),
 }))
@@ -74,6 +77,7 @@ class LocalWorker {
     receiver = this.onmessage
     void workerScope.onmessage!({ data: structuredClone(data) } as MessageEvent)
   }
+  unref() {}
   terminate() {}
 }
 Object.assign(globalThis, { Worker: LocalWorker })

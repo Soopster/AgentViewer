@@ -385,6 +385,7 @@ import { handleAskAndShortcutKeys } from './app/keys/askKeys'
 import { handleOverlayAndMenuKeys } from './app/keys/overlayKeys'
 import { SIDEBAR_ACTIVITY_OPTIONS, filterSessionsByActivity, isDateBucketCollapsedByDefault, popularSessionTags } from '../../lib/sessionSidebarModel'
 import { parseSessionTagInput, parseStoredSessionTags, serializeSessionTags } from '../../lib/sessionTags'
+const EMPTY_COMPOSER_INDEX = indexComposerMessages([])
 const NO_WORKTREES: readonly string[] = []
 const NO_PROVIDERS: ProviderSelection[] = []
 const NO_SESSIONS: Session[] = []
@@ -1415,30 +1416,37 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     }
     return undefined
   }, [liveTranscriptMessages, selectedSessionTarget])
-  const persistedComposerMessages = useMemo(() => {
-    const key = selectedSessionTarget ? sessionKey(selectedSessionTarget) : ''
-    const baseline = liveTranscriptBaselineRef.current.get(key)
-    let durableIndex = 0
-    const recentUsers = new Set((sessionDetail?.rawMessages ?? []).filter(message => {
-      if (!isDurableSessionMessage(message)) return false
-      return durableIndex++ >= (baseline?.count ?? Number.POSITIVE_INFINITY) && message.type === 'user'
-    }).map(message => message.uuid))
-    return indexComposerMessages(sessionDetail?.threadedMessages ?? [], recentUsers)
-  }, [sessionDetail, selectedSessionIdentity, composerSendStartedAt])
-  const liveTranscriptMessagesForSession = useMemo(() => {
+  const sessionOverlay = useMemo(() => {
     if (!selectedSessionTarget) return []
     const key = sessionKey(selectedSessionTarget)
-    const live = [
-      ...liveTranscriptMessages.filter((message) => liveMessageSessionKey(message) === key),
-      ...localCommandOutputs.filter((message) => liveMessageSessionKey(message) === key),
+    return [
+      ...liveTranscriptMessages.filter(message => liveMessageSessionKey(message) === key),
+      ...localCommandOutputs.filter(message => liveMessageSessionKey(message) === key),
     ]
-    const filtered = visibleComposerMessages(live, persistedComposerMessages)
+  }, [liveTranscriptMessages, localCommandOutputs, selectedSessionIdentity])
+  // Only live rows need reconciliation. Keep the index stable across token deltas.
+  const needsComposerIndex = sessionOverlay.length > 0
+  const persistedComposerMessages = useMemo(() => {
+    if (!needsComposerIndex || !sessionDetail || !selectedSessionTarget) return EMPTY_COMPOSER_INDEX
+    const baseline = liveTranscriptBaselineRef.current.get(sessionKey(selectedSessionTarget))
+    const recentUsers = new Set<string>()
+    if (baseline) {
+      let durableIndex = 0
+      for (const message of sessionDetail.rawMessages) {
+        if (!isDurableSessionMessage(message)) continue
+        if (durableIndex++ >= baseline.count && message.type === 'user') recentUsers.add(message.uuid)
+      }
+    }
+    return indexComposerMessages(sessionDetail.threadedMessages, recentUsers)
+  }, [needsComposerIndex, sessionDetail, selectedSessionIdentity, composerSendStartedAt])
+  const liveTranscriptMessagesForSession = useMemo(() => {
+    const filtered = visibleComposerMessages(sessionOverlay, persistedComposerMessages)
     const prev = liveTranscriptMessagesCacheRef.current
     if (prev && prev.length === filtered.length && prev.every((m, i) => m === filtered[i])) {
       return prev
     }
     return filtered
-  }, [liveTranscriptMessages, localCommandOutputs, selectedSessionTarget, persistedComposerMessages])
+  }, [sessionOverlay, persistedComposerMessages])
   useLayoutEffect(() => {
     liveTranscriptMessagesCacheRef.current = liveTranscriptMessagesForSession
   }, [liveTranscriptMessagesForSession])

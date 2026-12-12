@@ -28,3 +28,25 @@ export function createLazyTranscriptIndexLookup(
     },
   }
 }
+
+// The root and split readers may search the same immutable projection. Keep
+// only the last query per projection. Extending it can only remove hits.
+const lastSearch = new WeakMap<readonly TuiTranscriptCard[], { query: string; matches: number[] }>()
+const noMatches: number[] = []
+export function transcriptSearchMatches(cards: readonly TuiTranscriptCard[], query: string): number[] {
+  if (!query) return noMatches
+  const previous = lastSearch.get(cards)
+  if (previous?.query === query) return previous.matches
+  const matches: number[] = []
+  if (previous && query.includes(previous.query)) {
+    for (const index of previous.matches) {
+      if (cards[index]!.searchHaystackLower.includes(query)) matches.push(index)
+    }
+  } else {
+    for (let index = 0; index < cards.length; index++) {
+      if (cards[index]!.searchHaystackLower.includes(query)) matches.push(index)
+    }
+  }
+  lastSearch.set(cards, { query, matches })
+  return matches
+}

@@ -82,20 +82,24 @@ let DELIMITER_STARTS = new WeakMap<LanguageSyntax, DelimiterSearch>()
 
 export function clearEditorSyntaxCache(): void { DELIMITER_STARTS = new WeakMap() }
 
+// A candidate can start multiple tokens (Python quotes, Lua comments).
+// Preserve the scanner's precedence while skipping unrelated token lists.
+const LINE = 1, BLOCK = 2, TRIPLE = 4, QUOTE = 8, MULTILINE = 16
+
 function delimiterStarts(syntax: LanguageSyntax): DelimiterSearch {
   const cached = DELIMITER_STARTS.get(syntax)
   if (cached) return cached
   const codes = new Set<number>()
   const table = new Uint8Array(128)
-  const mark = (token: string) => {
+  const mark = (token: string, flags: number) => {
     const code = token.charCodeAt(0)
     codes.add(code)
-    if (code < 128) table[code] = 1
+    if (code < 128) table[code] |= flags
   }
-  for (const token of syntax.lineComments) mark(token)
-  for (const [open] of syntax.blockComments) mark(open)
-  for (const token of syntax.tripleQuotes) mark(token)
-  for (const token of syntax.quotes) mark(token)
+  for (const token of syntax.lineComments) mark(token, LINE)
+  for (const [open] of syntax.blockComments) mark(open, BLOCK)
+  for (const token of syntax.tripleQuotes) mark(token, TRIPLE)
+  for (const token of syntax.quotes) mark(token, QUOTE | (syntax.multilineQuotes.includes(token) ? MULTILINE : 0))
   // Hex escapes preserve literal delimiters (including '-' and brackets).
   // Plain text has no candidates and is handled before this helper is called.
   const expression = new RegExp(`[${[...codes].map((code) => `\\u${code.toString(16).padStart(4, '0')}`).join('')}]`, 'g')
@@ -144,30 +148,30 @@ export function classifyEditorOffset(content: string, offset: number, path: stri
         code = content.charCodeAt(index)
       }
     }
-    const character = content[index]!
-    const lineComment = syntax.lineComments.find((token) => content.startsWith(token, index))
+    const flags = starts.table[code]!
+    const lineComment = (flags & LINE) && syntax.lineComments.find((token) => content.startsWith(token, index))
     if (lineComment) {
       const lineEnd = content.indexOf('\n', index)
       if (lineEnd < 0 || lineEnd >= target) return 'comment'
       index = lineEnd + 1
       continue
     }
-    const blockComment = syntax.blockComments.find(([open]) => content.startsWith(open, index))
+    const blockComment = (flags & BLOCK) && syntax.blockComments.find(([open]) => content.startsWith(open, index))
     if (blockComment) {
       const close = content.indexOf(blockComment[1], index + blockComment[0].length)
       if (close < 0 || close + blockComment[1].length > target) return 'comment'
       index = close + blockComment[1].length
       continue
     }
-    const tripleQuote = syntax.tripleQuotes.find((token) => content.startsWith(token, index))
+    const tripleQuote = (flags & TRIPLE) && syntax.tripleQuotes.find((token) => content.startsWith(token, index))
     if (tripleQuote) {
       const close = content.indexOf(tripleQuote, index + tripleQuote.length)
       if (close < 0 || close + tripleQuote.length > target) return 'string'
       index = close + tripleQuote.length
       continue
     }
-    if (syntax.quotes.includes(character)) {
-      const multiline = syntax.multilineQuotes.includes(character)
+    if (flags & QUOTE) {
+      const multiline = flags & MULTILINE
       let scan = index + 1
       while (scan < content.length) {
         const inner = content.charCodeAt(scan)

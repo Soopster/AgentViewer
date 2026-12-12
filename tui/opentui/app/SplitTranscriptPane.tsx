@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { transcriptSearchMatches } from './transcriptIndex'
 import { earlierMessagesText } from './chromeText'
 import { SessionPrStrip } from './SessionPrStrip'
 import { viewPlainTurnSummary, type ViewSpec } from '../../viewSpec'
@@ -69,7 +70,6 @@ export function isDoubleClick(last: { current: { x: number; y: number; at: numbe
 // Transcript refreshes are owned by TranscriptSessionLoader. Views acquire
 // one observer while visible; the broker orders foreground reads and shares
 // updates across transcript and pinned-tool views of the same variant.
-export const EMPTY_SEARCH_MATCHES: number[] = []
 export const SPLIT_PANE_EMPTY_LIVE: ThreadedMessage[] = []
 export const noopSelectCard = () => {}
 
@@ -157,13 +157,10 @@ export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderabl
       setStickyKey(null)
       return undefined
     }
-    const userKeys = new Set(cards.filter((card) => card.role === 'user').map((card) => `card:${card.key}`))
+    // A fast tab switch may unmount this header before its first poll.
+    // Build its lookup only if the header actually needs to resolve a row.
+    let userKeys: Set<string> | undefined
     const containingTurn = new Map<string, string>()
-    let promptKey: string | null = null
-    if (includeContainingTurn) for (const card of cards) {
-      if (card.role === 'user') promptKey = card.key
-      if (promptKey) containingTurn.set(`card:${card.key}`, promptKey)
-    }
     // Each child.y is a native layout read, and at the tail this walk visits
     // every mounted card, eight times a second, for an answer that cannot
     // change while nothing moves. It was most of the main thread's CPU while a
@@ -172,7 +169,19 @@ export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderabl
     let lastGeometry = ''
     const interval = setInterval(() => {
       const sb = scrollRef.current
-      if (!sb || userKeys.size === 0) return
+      if (!sb) return
+      if (!userKeys) {
+        userKeys = new Set()
+        let promptKey: string | null = null
+        for (const card of cards) {
+          if (card.role === 'user') {
+            promptKey = card.key
+            userKeys.add(`card:${card.key}`)
+          }
+          if (includeContainingTurn && promptKey) containingTurn.set(`card:${card.key}`, promptKey)
+        }
+      }
+      if (!userKeys.size) return
       const scrollTop = sb.scrollTop
       const children = sb.content.getChildren()
       const geometry = `${scrollTop}:${sb.scrollHeight}:${sb.viewport.height}:${children.length}`
@@ -414,21 +423,25 @@ export function SplitTranscriptPaneInner({
     return store
   })
 
+  // An idle pane has no provider echoes to reconcile. Building this index
+  // otherwise scans every persisted message and block on every tab open.
+  const hasLiveMessages = liveMessages.length > 0
   const paneMessageIndex = useMemo(() => {
+    if (!hasLiveMessages) return null
     let at = 0
     const recent = new Set((persistedPaneDetail?.rawMessages ?? []).filter(message => {
       if (!isDurableSessionMessage(message)) return false
       return at++ >= (liveBaselineCount ?? Number.POSITIVE_INFINITY) && message.type === 'user'
     }).map(message => message.uuid))
     return indexComposerMessages(persistedPaneDetail?.threadedMessages ?? [], recent)
-  }, [persistedPaneDetail, liveBaselineCount])
+  }, [persistedPaneDetail, liveBaselineCount, hasLiveMessages])
   // Live overlay: the pane polls persisted state every few seconds, but a
   // running turn streams through the app-wide live list — formatting that here
   // is what makes a pane a real-time window instead of a stale snapshot. Live
   // cards win over persisted ones with the same key, so the poll that finally
   // lands the message doesn't render it twice.
   const liveCards = useMemo(
-    () => visibleComposerMessages(liveMessages, paneMessageIndex).map((message) => {
+    () => !paneMessageIndex ? [] : visibleComposerMessages(liveMessages, paneMessageIndex).map((message) => {
       const formatted = formatTranscriptCard(message, density)
       return isLiveAssistantTextMessage(message)
         ? { ...formatted, markdownContent: undefined }
@@ -452,7 +465,7 @@ export function SplitTranscriptPaneInner({
   runningRef.current = running
   const foldedTurnsRef = useRef(foldedTurns)
   foldedTurnsRef.current = foldedTurns
-  useEffect(() => setFoldedTurns(new Set()), [session.sessionId, session.provider, session.providerInstanceId])
+  useEffect(() => setFoldedTurns(previous => previous.size ? new Set() : previous), [session.sessionId, session.provider, session.providerInstanceId])
   const fullPaneCards = useMemo(() => {
     const liveKeys = new Set(liveCards.map(card => card.key))
     const merged = liveCards.length ? [...cards.filter(card => !liveKeys.has(card.key)), ...liveCards] : cards
@@ -1060,12 +1073,10 @@ export function SplitTranscriptPaneInner({
   const cursorIndex = useMemo(() => cursorKey ? allPaneCards.findIndex(card => card.key === cursorKey) : allPaneCards.length - 1, [allPaneCards, cursorKey])
   useEffect(() => { onCursorChange?.(cursorKey) }, [onCursorChange, cursorKey])
   useEffect(() => { onFollowChange?.(followTail) }, [onFollowChange, followTail])
-  const searchMatchIndexes = useMemo(() => {
-    if (!searchQuery) return EMPTY_SEARCH_MATCHES
-    const matches: number[] = []
-    allPaneCards.forEach((card, index) => { if (card.searchHaystackLower.includes(searchQuery)) matches.push(index) })
-    return matches
-  }, [allPaneCards, searchQuery])
+  const searchMatchIndexes = useMemo(
+    () => transcriptSearchMatches(allPaneCards, searchQuery),
+    [allPaneCards, searchQuery],
+  )
   const activeMatch = activeSearchKey ? searchMatchIndexes.findIndex(index => allPaneCards[index]?.key === activeSearchKey) : -1
   // A scroll is the reading position: at the bottom it follows the tail again,
   // elsewhere it parks the invisible cursor on what is on screen.

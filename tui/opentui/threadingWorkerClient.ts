@@ -6,7 +6,7 @@ import type { TuiDensity } from '../theme'
 import type { ContextUsage, ProviderSelection, Session, SessionInfo, SessionMessage, SubagentSummary } from '../../lib/types'
 import { readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory } from '../../lib/tui/reads'
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
-import { threadedMessageFingerprint } from './messageFingerprint'
+import { sameThreadedMessage } from './messageFingerprint'
 import { tuiWorkerUrl } from './workerUrl'
 import { readPluginSettings, subscribePluginEnablement } from '../../lib/plugins/enablement'
 import { restoreDeliveredPrefix } from './transcriptDelivery'
@@ -212,10 +212,6 @@ function touchLastDelivered(key: string, value: LastDeliveredDetail): void {
     if (oldestKey === undefined) break
     lastDeliveredByKey.delete(oldestKey)
   }
-}
-
-function sameThreadedMessage(next: ThreadedMessage, prev: ThreadedMessage): boolean {
-  return next === prev || threadedMessageFingerprint(next) === threadedMessageFingerprint(prev)
 }
 
 function threadedPatchBounds(next: ThreadedMessage[], prev: ThreadedMessage[]): {

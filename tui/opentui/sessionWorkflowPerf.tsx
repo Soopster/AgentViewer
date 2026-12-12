@@ -131,7 +131,9 @@ const primarySession = () => {
 await settle(1000)
 assert.ok(reads.includes(sessions[0].sessionId), 'first distinct session opened')
 await press('tab') // pin first and focus reader
-await press('g')
+// Start live tests at the tail. Sending preserves a detached reader's
+// position, and paused-live explicitly leaves the tail after its seed.
+await press(scenario === 'live' || scenario === 'paused-live' ? 'G' : 'g')
 if (scenario === 'tabs' || scenario === 'split' || scenario === 'diff-switch') {
   await press('tab')
   await press('j', 550)
@@ -151,6 +153,7 @@ else if (scenario === 'composer' || scenario === 'live' || scenario === 'paused-
     await press('return', 300)
     emit({ type: 'codex_agent_message_delta', delta: 'Live delta seed. ' })
     await settle(100)
+    if (scenario === 'live' || scenario === 'paused-live') assert.ok(setup.captureCharFrame().includes('Live delta seed'), 'reader follows the live seed')
     if (scenario === 'paused-live') { await press('escape'); await press('g') }
   }
 }

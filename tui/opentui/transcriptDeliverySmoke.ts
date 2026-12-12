@@ -118,8 +118,18 @@ const transfer = {
   suffixCloneMedianMs: cloneMedian(suffixWire),
 }
 assert.ok(transfer.suffixBytes < transfer.fullBytes / 100)
+// Replacing the streaming tail must not resend the entire transcript.
+raw = raw.slice()
+raw[raw.length - 1] = { ...raw.at(-1)!, message: { role: 'user', content: 'updated tail' } }
+const editedTail = await read()
+assert.equal(latestWire.rawMessages?.length, 1)
+assert.equal(latestWire.threadedMessages?.length, 1)
+assert.equal(editedTail.threadedMessages[0], appended.threadedMessages[0])
+assert.deepEqual(editedTail.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 raw = raw.slice(0, -5)
 const truncated = await read()
+assert.equal(latestWire.rawMessages?.length, 0)
+assert.equal(latestWire.threadedMessages?.length, 0)
 assert.deepEqual(truncated.rawMessages, raw)
 assert.deepEqual(truncated.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 raw = raw.map((msg, i) => i === 12 ? { ...msg, message: { role: 'user' as const, content: 'mutated earlier message' } } : msg)

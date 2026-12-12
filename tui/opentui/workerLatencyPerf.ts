@@ -311,6 +311,9 @@ async function main(): Promise<void> {
   process.exit(Object.values(correctness).some((value) => !value) ? 1 : 0)
 }
 
+// The app unrefs its worker so it cannot delay terminal exit. Keep this
+// standalone probe alive until main reports results or exits on failure.
+setTimeout(() => { throw new Error('Threading worker benchmark timed out') }, 300_000)
 void main().catch((error) => {
   process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`)
   process.exit(1)

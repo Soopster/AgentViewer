@@ -1,0 +1,66 @@
+// Deterministic helper timings and parity checks, separate from inputPerf's
+// real-root frame measurements. Run with bun tui/opentui/readerWorkloadPerf.ts.
+import assert from 'node:assert/strict'
+import { buildThreadedMessages } from '../../lib/threading'
+import { formatTranscriptCards } from '../format'
+import { buildInputPerfMessages } from './inputPerfFixture'
+import { groupStreamToolCards, historicalTurnSummaries } from './app/transcriptRows'
+import { transcriptSearchMatches } from './app/transcriptIndex'
+import { scrollMarkerTargets } from './app/ScrollMarkers'
+import { RowHeightIndex } from './rowHeightIndex'
+
+const cards = formatTranscriptCards(buildThreadedMessages(buildInputPerfMessages('realistic', 10_000, 'reader-perf')))
+const tools = cards.filter(card => card.category === 'technical').slice(0, 3)
+assert.equal(tools.length, 3)
+const group = groupStreamToolCards(tools)[0]!
+assert.equal(groupStreamToolCards([...tools])[0], group)
+const changed = [...tools]
+changed[1] = { ...tools[1]!, searchText: 'late tool result' }
+const updated = groupStreamToolCards(changed)[0]!
+assert.notEqual(updated, group)
+assert.ok(updated.searchHaystackLower.includes('late tool result'))
+assert.equal(groupStreamToolCards(tools.slice(0, 2))[0]!.label, '2 tool calls')
+
+const queries = ['s', 'se', 'ses', 'sess', 'sessi', 'sessio', 'session', 'session!', 'session', 'edit', '', 'tool']
+for (const query of queries) {
+  const expected = query ? cards.flatMap((card, i) => card.searchHaystackLower.includes(query) ? [i] : []) : []
+  assert.deepEqual(transcriptSearchMatches(cards, query), expected)
+}
+assert.deepEqual(transcriptSearchMatches(changed, 'unique tail'), [])
+assert.deepEqual(transcriptSearchMatches([...changed, { ...tools[0]!, searchHaystackLower: 'unique tail' }], 'unique tail'), [3])
+
+for (const clock of [true, false]) {
+  const full = historicalTurnSummaries(cards, clock)
+  assert.ok(full.size)
+  for (let i = 0; i < cards.length; i += 23) {
+    const end = Math.min(cards.length, i + 23)
+    const expected = new Map(cards.slice(i, end).filter(card => full.has(card.key)).map(card => [card.key, full.get(card.key)]))
+    assert.deepEqual(historicalTurnSummaries(cards, clock, 'auto', i, end), expected)
+  }
+}
+const heights = new RowHeightIndex(cards.map(card => card.lines.length + 3))
+const track = { cards: heights, lead: 2, trail: 1, top: 0, viewport: 40 }
+for (const rows of [2, 40, 120]) {
+  const initial = scrollMarkerTargets(cards, track, rows)
+  assert.ok(initial.size)
+  const revision = heights.revision
+  heights.update(0, heights.height(0))
+  assert.equal(heights.revision, revision)
+  heights.update(0, heights.height(0) + 4000)
+  assert.equal(heights.revision, revision + 1)
+  assert.deepEqual(scrollMarkerTargets(cards, track, rows), scrollMarkerTargets([...cards], track, rows))
+}
+
+function measure(name: string, operation: () => unknown) {
+  const times: number[] = []
+  for (let i = 0; i < 35; i++) {
+    const start = performance.now()
+    operation()
+    if (i >= 5) times.push(performance.now() - start)
+  }
+  console.log(name, times.sort((a, b) => a - b)[15]!.toFixed(3), 'ms median')
+}
+measure('Group after append', () => groupStreamToolCards([...cards, cards[0]!]))
+measure('Window summaries', () => historicalTurnSummaries(cards, false, 'auto', cards.length - 24, cards.length))
+measure('Marker layout', () => scrollMarkerTargets(cards, track, 40))
+measure('Search typing', () => { for (const query of queries) transcriptSearchMatches(cards, query) })

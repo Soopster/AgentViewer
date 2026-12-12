@@ -16,7 +16,7 @@ const { mock } = await import(bunTestSpecifier) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 let session: Session = {
-  sessionId: 'codex-refresh', provider: 'codex', summary: 'Codex refresh smoke',
+  sessionId: 'codex-refresh', provider: 'codex', cwd: process.cwd(), summary: 'Codex refresh smoke',
   lastModified: 1_700_000_000_000, transcriptUpdatedAt: 1_700_000_000_000,
 }
 let text = 'Original snapshot'
@@ -54,7 +54,7 @@ mock.module('./metadataWorkerClient', () => ({
 }))
 const service = await import('../../lib/tui/service')
 mock.module('../../lib/tui/service', () => ({
-  ...service, readTuiSessions: async () => [session],
+  ...service, readTuiProvider: async () => 'codex', readTuiSessions: async () => [session],
   readTuiTranscriptView: async () => 'scrollback',
   readTuiShowToolCalls: async () => savedToolVisibility,
   writeTuiShowToolCalls: async (visible: boolean) => { savedToolVisibility = visible },

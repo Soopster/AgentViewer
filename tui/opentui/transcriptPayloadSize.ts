@@ -14,8 +14,21 @@ export function transcriptPayloadBytes(detail: TuiSessionDetail): number {
   const cards = detail.transcriptCards ?? threaded
   const sourceSize = raw && threaded && cards ? sources.get(raw)?.get(threaded)?.get(cards) : undefined
   if (sourceSize !== undefined) { sizes.set(detail, sourceSize); return sourceSize }
+  const bytes = graphBytes(detail)
+  sizes.set(detail, bytes)
+  if (raw && threaded && cards) {
+    let byThreaded = sources.get(raw)
+    if (!byThreaded) sources.set(raw, byThreaded = new WeakMap())
+    let byCards = byThreaded.get(threaded)
+    if (!byCards) byThreaded.set(threaded, byCards = new WeakMap())
+    byCards.set(cards, bytes)
+  }
+  return bytes
+}
+
+function graphBytes(root: object): number {
   const seen = new Set<object>()
-  const pending: unknown[] = [detail]
+  const pending: unknown[] = [root]
   let bytes = 0
   while (pending.length) {
     const value = pending.pop()
@@ -28,13 +41,32 @@ export function transcriptPayloadBytes(detail: TuiSessionDetail): number {
       if (property && 'value' in property) pending.push(property.value)
     }
   }
-  sizes.set(detail, bytes)
-  if (raw && threaded && cards) {
-    let byThreaded = sources.get(raw)
-    if (!byThreaded) sources.set(raw, byThreaded = new WeakMap())
-    let byCards = byThreaded.get(threaded)
-    if (!byCards) byThreaded.set(threaded, byCards = new WeakMap())
-    byCards.set(cards, bytes)
+  return bytes
+}
+
+// Immutable worker rows survive edits, appends and density changes. Account
+// for each row independently so replacing one does not walk the entire graph.
+// Objects shared across rows are conservatively charged to both.
+const rowSizes = new WeakMap<object, number>()
+function transcriptRowBytes(rows: readonly object[]): number {
+  let bytes = 32 + rows.length * 8
+  for (const row of rows) {
+    let size = rowSizes.get(row)
+    if (size === undefined) {
+      size = graphBytes(row)
+      rowSizes.set(row, size)
+    }
+    bytes += size
   }
   return bytes
+}
+
+export function workerTranscriptBytes(
+  info: TuiSessionDetail['info'],
+  raw: readonly object[],
+  threaded: readonly object[],
+  cards: readonly object[],
+): number {
+  return 64 + (info ? graphBytes(info) : 0)
+    + transcriptRowBytes(raw) + transcriptRowBytes(threaded) + transcriptRowBytes(cards)
 }

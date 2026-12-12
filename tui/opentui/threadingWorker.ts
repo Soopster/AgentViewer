@@ -6,7 +6,7 @@ import { installLocalPluginBlocks } from '../../lib/plugins/blockContributionsLo
 import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
 import { SessionCacheBudget } from './sessionCacheBudget'
-import { transcriptPayloadBytes } from './transcriptPayloadSize'
+import { workerTranscriptBytes } from './transcriptPayloadSize'
 import {
   buildThreadedMessages,
   buildThreadedMessagesIncremental,
@@ -43,7 +43,7 @@ import {
   readTuiSubagentSummaries,
   readTuiSubagentMessages,
 } from '../../lib/tui/reads'
-import { sameSessionMessageContent, threadedMessageFingerprint } from './messageFingerprint'
+import { sameFingerprintedValue, sameSessionMessageContent, threadedMessageFingerprint } from './messageFingerprint'
 import { startRawHeapSampler, reportWorkerHeap } from './workerHeapProbe'
 import { disallowCodexModelResume } from '../../lib/codexThreads'
 
@@ -301,7 +301,7 @@ function touchLastFormatted(owner: string, key: string, value: LastFormatted): v
   const previous = lastFormattedByKey.get(key)
   value.estimatedRetainedBytes = previous?.cards === value.cards && previous.threaded === value.threaded
     ? previous.estimatedRetainedBytes
-    : transcriptPayloadBytes({ info: null, rawMessages: [], threadedMessages: value.threaded, transcriptCards: value.cards, contextUsage: null })
+    : workerTranscriptBytes(null, [], value.threaded, value.cards)
   if (lastFormattedByKey.has(key)) lastFormattedByKey.delete(key)
   lastFormattedByKey.set(key, value)
   sessionBudget.touch(owner, Math.max(lastSentByKey.get(owner)?.estimatedRetainedBytes ?? 0, value.estimatedRetainedBytes ?? 0))
@@ -352,26 +352,15 @@ function touchThreadingCache(key: string, cache: IncrementalThreadingCache): voi
   }
 }
 
-function sameMessageSequence(messages: SessionMessage[], prevMessages: SessionMessage[]): boolean {
-  if (messages.length !== prevMessages.length) return false
-  for (let i = 0; i < messages.length; i++) {
-    if (!sameSessionMessageContent(messages[i], prevMessages[i])) return false
+// The worker owns the newly built array. Reuse only verified rows, never
+// mutate adapter-owned source arrays. A late result or retraction may change
+// threaded output well before the first changed raw row.
+function reuseThreadedPrefix(next: ThreadedMessage[], previous: ThreadedMessage[]) {
+  const limit = Math.min(next.length, previous.length)
+  for (let i = 0; i < limit; i++) {
+    if (!sameFingerprintedValue(next[i], previous[i])) break
+    next[i] = previous[i]
   }
-  return true
-}
-
-function reuseCachedPrefix(
-  messages: SessionMessage[],
-  prevMessages: SessionMessage[],
-): SessionMessage[] | null {
-  if (messages.length <= prevMessages.length) return null
-  for (let i = 0; i < prevMessages.length; i++) {
-    if (!sameSessionMessageContent(messages[i], prevMessages[i])) return null
-  }
-
-  const aligned = messages.slice()
-  for (let i = 0; i < prevMessages.length; i++) aligned[i] = prevMessages[i]
-  return aligned
 }
 
 // Returns the threaded transcript plus the message array actually cached —
@@ -387,23 +376,26 @@ function threadMessages(
   const previous = threadingCacheByKey.get(key)
   const cached = previous?.parserVersion === parserVersion ? previous : undefined
 
-  if (cached && sameMessageSequence(messages, cached.messages)) {
-    touchThreadingCache(key, cached)
-    return { threaded: cached.threaded, messages: cached.messages }
-  }
-
   let cacheMessages = messages
   let threaded: ThreadedMessage[] | null = null
-
   if (cached) {
-    const aligned = reuseCachedPrefix(messages, cached.messages)
-    if (aligned) {
-      threaded = buildThreadedMessagesIncremental(aligned, cached)
-      if (threaded) cacheMessages = aligned
+    const previous = cached.messages
+    const limit = Math.min(messages.length, previous.length)
+    let prefix = 0
+    while (prefix < limit && sameSessionMessageContent(messages[prefix], previous[prefix])) prefix++
+    if (prefix === previous.length && prefix === messages.length) {
+      touchThreadingCache(key, cached)
+      return { threaded: cached.threaded, messages: previous }
+    }
+    if (prefix > 0) {
+      cacheMessages = messages.slice()
+      for (let i = 0; i < prefix; i++) cacheMessages[i] = previous[i]
+      if (prefix === previous.length) threaded = buildThreadedMessagesIncremental(cacheMessages, cached)
     }
   }
 
-  const nextThreaded = threaded ?? buildThreadedMessages(messages)
+  const nextThreaded = threaded ?? buildThreadedMessages(cacheMessages)
+  if (!threaded && cached) reuseThreadedPrefix(nextThreaded, cached.threaded)
   touchThreadingCache(key, { messages: cacheMessages, threaded: nextThreaded, parserVersion })
   return { threaded: nextThreaded, messages: cacheMessages }
 }
@@ -632,7 +624,7 @@ self.onmessage = async (event) => {
       // Populates this worker's per-message card cache for the variant the
       // reader will ask for; the cards themselves stay here.
       const cards = await formatCards(cacheKey(data.session), threaded, data.density, data.showToolCalls, true, data.separateTurnDurations)
-      sessionBudget.touch(cacheKey(data.session), transcriptPayloadBytes({ info: _info, rawMessages: aligned, threadedMessages: threaded, transcriptCards: cards, contextUsage: null }))
+      sessionBudget.touch(cacheKey(data.session), workerTranscriptBytes(_info, aligned, threaded, cards))
       trimSessionBudget()
       self.postMessage({ id: data.id, ok: true, warmed: true })
       return
@@ -688,9 +680,12 @@ self.onmessage = async (event) => {
         const replaceEnd = Math.max(nextRange.end, replaceStart)
         const previousEnd = Math.max(previousRange.end, replaceStart)
 
+        // The turn around an edit needs fresh timing, but its surviving
+        // cards can be retimed cheaply or reused when labels travel apart.
+        // Only the actual deletion loses its content-keyed cache entries.
         pruneCardCacheRange(
           sessionCacheKey,
-          prev.threaded.slice(replaceStart, previousEnd),
+          prev.threaded.slice(threadedPrefix, threadedPrefix + threadedDeleteCount),
         )
         const replacementCards = await formatCards(
           sessionCacheKey,
@@ -773,7 +768,7 @@ self.onmessage = async (event) => {
       self.postMessage({
         id: data.id, ok: true, info, rawMessages, threadedMessages, transcriptCards, deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0, externalWriter,
         turnDurationLabels: separateTurnDurations ? turnDurationLabelsFor(threadedMessages, data.showToolCalls) : undefined,
-        estimatedRetainedBytes: transcriptPayloadBytes({ info, rawMessages, threadedMessages, transcriptCards, contextUsage: null }),
+        estimatedRetainedBytes: workerTranscriptBytes(info, rawMessages, threadedMessages, transcriptCards),
       })
       return
     }
@@ -832,7 +827,7 @@ self.onmessage = async (event) => {
     const deliveryToken = canReusePreviousDelivery && prev ? prev.deliveryToken : data.id
     const estimatedRetainedBytes = canReusePreviousDelivery && prev?.estimatedRetainedBytes !== undefined
       ? prev.estimatedRetainedBytes
-      : transcriptPayloadBytes({ info, rawMessages: alignedMessages, threadedMessages, transcriptCards, contextUsage: null })
+      : workerTranscriptBytes(info, alignedMessages, threadedMessages, transcriptCards)
     if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? -1) <= data.id) {
       lastSentByKey.set(sessionCacheKey, {
         requestId: data.id,

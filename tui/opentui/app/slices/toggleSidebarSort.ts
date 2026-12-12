@@ -3,7 +3,7 @@ import { sessionDisplayTitle } from '../../../../lib/sessionDisplayTitle'
 import { hideSettledSessions, openTranscriptSessions, sessionHasTag, sessionInProjectScope } from '../../../../lib/sessionSidebarModel'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
-import type { TranscriptIndexLookup } from '../transcriptIndex'
+import { transcriptSearchMatches, type TranscriptIndexLookup } from '../transcriptIndex'
 import type { TuiThemePalette } from '../../../theme'
 import type { CliRenderer } from '@opentui/core'
 import type { TeamAttention } from '../../teamAttentionStore'
@@ -91,19 +91,10 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
   const normalizedSearchQuery = searchQuery.trim().toLowerCase()
   // Deferred: search computation runs after user interactions, so typing stays instant.
   const deferredSearchQuery = useDeferredValue(normalizedSearchQuery)
-  const searchMatches = useMemo(() => {
-    if (!deferredSearchQuery) return []
-    // Avoid allocating one short array per card while scanning a large
-    // transcript. Search runs on every deferred query update, so a single
-    // result array matters for 10,000-message sessions.
-    const matches: number[] = []
-    for (let index = 0; index < visibleTranscriptCards.length; index += 1) {
-      if (visibleTranscriptCards[index].searchHaystackLower.includes(deferredSearchQuery)) {
-        matches.push(index)
-      }
-    }
-    return matches
-  }, [deferredSearchQuery, visibleTranscriptCards])
+  const searchMatches = useMemo(
+    () => transcriptSearchMatches(visibleTranscriptCards, deferredSearchQuery),
+    [deferredSearchQuery, visibleTranscriptCards],
+  )
 
   const readCursorIndex = () => {
     if (visibleTranscriptCards.length === 0) return -1

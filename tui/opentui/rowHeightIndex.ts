@@ -1,6 +1,8 @@
 /** Mutable Fenwick index for variable-height terminal rows. Layout updates and
  * offset lookups are logarithmic; scroll events never scan the document. */
 export class RowHeightIndex {
+  private version = 0
+  get revision() { return this.version }
   private heights: number[]
   private tree: number[]
   constructor(heights: readonly number[]) {
@@ -25,6 +27,8 @@ export class RowHeightIndex {
     if (!Number.isInteger(index) || index < 0 || index >= this.length) return 0
     const next = RowHeightIndex.valid(height)
     const delta = next - this.heights[index]!
+    if (!delta) return 0
+    this.version++
     this.heights[index] = next
     for (let i = index + 1; i < this.tree.length; i += i & -i) this.tree[i] += delta
     return delta

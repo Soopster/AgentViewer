@@ -37,7 +37,7 @@ export function sessionMessageFingerprint(message: SessionMessage | undefined): 
 /** Structural equality with the same notion of "same" as
  *  compactStableFingerprint: key order, array length, `-0`, and an explicit
  *  `undefined` all count. Strings compare natively, so nothing is hashed. */
-function sameFingerprintedValue(a: unknown, b: unknown, depth: number): boolean {
+export function sameFingerprintedValue(a: unknown, b: unknown, depth = 0): boolean {
   if (Object.is(a, b)) return true
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
   // Deeper than any transcript payload: answer "changed" rather than recurse
@@ -154,6 +154,19 @@ export function summarizeDurableSessionMessages(messages: SessionMessage[]): Ses
   if (!hasEphemeral) entry.full = summary
   sessionMessageSequenceCache.set(messages, entry)
   return summary
+}
+
+/** The format client only needs to compare adjacent deliveries. Unlike a
+ * cache key, equality does not require hashing every string in both arrays. */
+export function sameThreadedMessage(next: ThreadedMessage, prev: ThreadedMessage): boolean {
+  return next === prev || (
+    next.uuid === prev.uuid && next.role === prev.role
+    && (next.provider ?? '') === (prev.provider ?? '')
+    && (next.timestamp ?? '') === (prev.timestamp ?? '')
+    && (next.origin?.kind ?? '') === (prev.origin?.kind ?? '')
+    && sameFingerprintedValue(next.usage ?? null, prev.usage ?? null, 0)
+    && sameFingerprintedValue(next.blocks, prev.blocks, 0)
+  )
 }
 
 export function threadedMessageFingerprint(message: ThreadedMessage | undefined): string {

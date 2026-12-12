@@ -74,6 +74,22 @@ export function trackOffsetAt(track: TranscriptTrack, rows: number, row: number,
   return Math.max(0, Math.min(range, ((row - grab) / (rows - size)) * range))
 }
 
+// Geometry changes as rows are measured. Classification depends only on
+// the immutable projection, including tools inside collapsed groups.
+const markerCache = new WeakMap<readonly TuiTranscriptCard[], { index: number; kind: ScrollMarkerKind }[]>()
+function markerCandidates(cards: readonly TuiTranscriptCard[]) {
+  const cached = markerCache.get(cards)
+  if (cached) return cached
+  const candidates: { index: number; kind: ScrollMarkerKind }[] = []
+  for (let index = 0; index < cards.length; index++) {
+    const card = cards[index]!
+    const kind = cardHasError(card) ? 'error' : cardHasEdit(card) ? 'edit' : card.role === 'user' ? 'prompt' : null
+    if (kind) candidates.push({ index, kind })
+  }
+  markerCache.set(cards, candidates)
+  return candidates
+}
+
 /** One marker per track row, most urgent kind winning a shared row, each at its card's midpoint on
  * the transcript's scale — the scale the thumb uses, so a marker sits beside the thumb when its card
  * is on screen. Every card is placed, mounted or not. */
@@ -82,11 +98,9 @@ export function scrollMarkerTargets(cards: readonly TuiTranscriptCard[], track: 
   if (!track || rows < 2) return markers
   const total = trackTotal(track)
   if (total <= 0) return markers
-  const count = Math.min(cards.length, track.cards.length)
-  for (let index = 0; index < count; index++) {
+  for (const { index, kind } of markerCandidates(cards)) {
+    if (index >= track.cards.length) break
     const card = cards[index]!
-    const kind: ScrollMarkerKind | null = cardHasError(card) ? 'error' : cardHasEdit(card) ? 'edit' : card.role === 'user' ? 'prompt' : null
-    if (!kind) continue
     const middle = track.lead + track.cards.offset(index) + track.cards.height(index) / 2
     const row = Math.max(0, Math.min(Math.floor((middle / total) * rows), rows - 1))
     const existing = markers.get(row)
@@ -171,12 +185,18 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
 }) {
   const renderer = useRenderer()
   const [state, setState] = useState<TrackState | null>(null)
-  const keyIndex = useMemo(() => new Map(cards.map((card, index) => [card.key, index])), [cards])
+  const keyIndex = useMemo(() => {
+    const indices = new Map<string, number>()
+    for (let i = 0; i < cards.length; i++) indices.set(cards[i]!.key, i)
+    return indices
+  }, [cards])
   const stateRef = useRef(state)
   useLayoutEffect(() => { stateRef.current = state }, [state])
-  const markerSignatureRef = useRef('')
   useEffect(() => {
     let lastSignature = ''
+    let lastHeights: RowHeightIndex | undefined
+    let markerSignature = ''
+    let targets: TrackState['markers'] = new Map()
     const read = () => {
       const sb = scrollRef.current
       if (!sb || sb.isDestroyed) return
@@ -188,18 +208,25 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
       const heights = heightsRef.current?.rows
       const children = sb.content.getChildren()
       // Skip the layout reads when nothing that places the viewport moved.
-      const signature = `${sb.scrollTop}:${sb.scrollHeight}:${sb.viewport.height}:${children.length}:${children[0]?.id ?? ''}:${heights?.total ?? -1}:${heights?.length ?? -1}:${rows}`
+      const signature = `${sb.scrollTop}:${sb.scrollHeight}:${sb.viewport.height}:${children.length}:${children[0]?.id ?? ''}:${heights?.total ?? -1}:${heights?.revision}:${rows}`
+      if (heights !== lastHeights) {
+        lastHeights = heights
+        markerSignature = lastSignature = ''
+      }
       if (signature === lastSignature) return
       lastSignature = signature
       const track = readTranscriptTrack(sb, heights, keyIndex)
       if (!track) return
       const thumb = trackThumb(track, rows)
       const total = trackTotal(track)
-      const markerSignature = markers ? `${total}:${track.lead}:${heights?.length ?? 0}:${rows}` : ''
+      const geometry = `${total}:${track.lead}:${track.cards.length}:${heights?.revision}`
+      if (markers && markerSignature !== geometry) {
+        targets = scrollMarkerTargets(cards, track, rows)
+        markerSignature = geometry
+      }
       const previous = stateRef.current
-      const nextMarkers = !markers ? new Map() : previous && markerSignature === markerSignatureRef.current ? previous.markers : scrollMarkerTargets(cards, track, rows)
-      markerSignatureRef.current = markerSignature
-      if (previous && previous.thumb.top === thumb.top && previous.thumb.size === thumb.size && sameMarkers(previous.markers, nextMarkers)) {
+      const nextMarkers = targets
+      if (previous && previous.thumb.top === thumb.top && previous.thumb.size === thumb.size && (previous.markers === nextMarkers || sameMarkers(previous.markers, nextMarkers))) {
         previous.track = track
         return
       }

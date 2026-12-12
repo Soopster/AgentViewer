@@ -164,8 +164,11 @@ export function useReaderWindowSliding({
     if (cursorIndex < 0) return
     const { start, end } = gaugeRef.current
     if (end - start >= totalCards) return
-    const nearStart = start > 0 && cursorIndex < start + READER_WINDOW_MARGIN
-    const nearEnd = end < totalCards && cursorIndex >= end - READER_WINDOW_MARGIN
+    // In a short, row-limited window the fixed margins can overlap, so
+    // even a single key in the middle used to recenter the entire window.
+    const margin = Math.min(READER_WINDOW_MARGIN, Math.max(1, Math.floor((end - start) / 4)))
+    const nearStart = start > 0 && cursorIndex < start + margin
+    const nearEnd = end < totalCards && cursorIndex >= end - margin
     if (!nearStart && !nearEnd) return
     const nextStart = gaugeRef.current.cursorStart?.(cursorIndex)
       ?? clamp(cursorIndex - Math.floor(READER_CARD_WINDOW / 2), 0, Math.max(0, totalCards - READER_CARD_WINDOW))
@@ -184,10 +187,13 @@ export function useReaderWindowSliding({
   // straight back.
   const seenRef = useRef<{ top: number; direction: -1 | 0 | 1 }>({ top: -1, direction: 0 })
   const requestSlide = useStableEvent((direction: -1 | 1) => {
-    const start = gaugeRef.current.start
+    const { start, end } = gaugeRef.current
+    // A row-limited window can hold fewer than two normal slides. Keep
+    // enough overlap to avoid landing at the opposite edge after anchoring.
+    const step = Math.min(READER_WINDOW_SLIDE, Math.max(1, Math.floor((end - start) / 4)))
     const nextStart = direction < 0
-      ? Math.max(0, start - READER_WINDOW_SLIDE)
-      : Math.min(start + READER_WINDOW_SLIDE, gaugeRef.current.maxStart ?? Math.max(0, totalCards - READER_CARD_WINDOW))
+      ? Math.max(0, start - step)
+      : Math.min(start + step, gaugeRef.current.maxStart ?? Math.max(0, totalCards - READER_CARD_WINDOW))
     if (nextStart === start) return
     fixupRef.current = { kind: 'slide', at: performance.now() }
     // Out of the frame that noticed the scroll: a store update renders
@@ -363,7 +369,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   const cardExpanded = useMemo(() => visibleTranscriptCards.map(card => viewSpec.foldDefault === 'expand-all' || resolvedExpandedKeys.has(card.key)
     || isScrollbackView && scrollbackExpanded
     || isChatLikeView && (card.category === 'conversation' || card.category === 'insight')),
-  [visibleTranscriptCards, viewSpec, resolvedExpandedKeys, isScrollbackView, scrollbackExpanded, isChatLikeView])
+  [visibleTranscriptCards, viewSpec.foldDefault, resolvedExpandedKeys, isScrollbackView, scrollbackExpanded, isChatLikeView])
   const rowIndex = useMemo(() => new RowHeightIndex(visibleTranscriptCards.map((card, index) => {
     const expanded = cardExpanded[index]!
     const measured = measuredHeights.get(card.key)
@@ -404,11 +410,17 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // 60, so the first paint now waits on the cards it shows rather than on the
   // whole window; the rest arrives a step at a time, anchored like a slide.
   const sameSessionWindow = committedWindow && committedWindow.sessionKey === sessionKey ? committedWindow.window : null
+  // Seed a tail open from the estimated rows, not the full six-viewport
+  // overscan. Keep a floor for overestimated tall cards and the normal cap
+  // for short rows. Cursor restores still need their surrounding context.
+  const openCards = !sameSessionWindow && followTail
+    ? Math.min(READER_OPEN_WINDOW, Math.max(12, totalTranscriptCards - rowIndex.at(rowIndex.total - inputs.viewportRows * 2)))
+    : READER_OPEN_WINDOW
   const { start: transcriptRenderStart, end: transcriptRenderEnd } = stepReaderWindow(
     sameSessionWindow ?? { start: windowFocus, end: windowFocus },
     targetWindow,
     windowFocus,
-    sameSessionWindow ? READER_WINDOW_SLIDE : READER_OPEN_WINDOW,
+    sameSessionWindow ? READER_WINDOW_SLIDE : openCards,
   )
   const windowSettled = transcriptRenderStart === targetWindow.start && transcriptRenderEnd === targetWindow.end
   // Growing toward the target: one step per frame interval, and never while a
@@ -617,8 +629,8 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // re-render — on a commit that had only moved the window.
   const landmarksByCardRef = useRef(new WeakMap<TuiTranscriptCard, CardLandmark[]>())
   const turnSummaries = useMemo(
-    () => viewPlainTurnSummary(viewSpec) ? historicalTurnSummaries(visibleTranscriptCards, viewSpec.turnBoundaries === 'timed-line', viewSpec.timeFormat) : undefined,
-    [viewSpec, visibleTranscriptCards],
+    () => viewPlainTurnSummary(viewSpec) ? historicalTurnSummaries(visibleTranscriptCards, viewSpec.turnBoundaries === 'timed-line', viewSpec.timeFormat, transcriptRenderStart, transcriptRenderEnd) : undefined,
+    [viewSpec, visibleTranscriptCards, transcriptRenderStart, transcriptRenderEnd],
   )
   const allLandmarks = useMemo(() => {
     const byCard = landmarksByCardRef.current
