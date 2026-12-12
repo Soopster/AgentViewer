@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/react */
 // TUI entry for the Skill picker: loaded on first open, never at boot.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useTuiIcons, KeyHints, rowMouse, wheelKeys, useKeyDispatch } from '../../../tui/opentui/shell/sdk'
+import type { BoxRenderable, ScrollBoxRenderable } from '@opentui/core'
+import { useTuiIcons, KeyHints, rowMouse } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { SkillsSnapshot } from '../../../lib/plugins/skillsManager'
 import { composerSkillsFromSnapshot } from '../../../lib/skillPicker/list'
@@ -21,32 +22,43 @@ function pickerDimensions(width: number, height: number, placement: TuiPluginVie
   const docked = placement !== 'overlay'
   const totalW = docked ? width : Math.min(width - 6, 124)
   const totalH = docked ? height : Math.min(height - 4, 34)
-  const leftW = Math.floor((totalW - 4) * 0.46)
-  return { docked, totalW, totalH, leftW, rightW: totalW - 4 - leftW - 1, listRows: Math.max(totalH - 7, 3) }
+  const inner = totalW - (docked ? 0 : 2)
+  const narrow = inner < 76
+  const leftW = narrow ? inner : clamp(Math.floor(inner * 0.38), 31, 48)
+  return { docked, totalW, totalH, inner, narrow, leftW, rightW: narrow ? inner : inner - leftW }
 }
 
-function SkillPreview({ skill, lines, provider, theme, width, rows }: {
-  skill: ComposerSkill | undefined; lines: string[]; provider: string; theme: TuiThemePalette; width: number; rows: number
+function SkillPreview({ skill, lines, theme }: {
+  skill: ComposerSkill; lines: string[]; theme: TuiThemePalette
 }) {
-  if (!skill) return null
+  const files = skill.files.filter(file => file !== 'SKILL.md' && !file.endsWith('.DS_Store'))
   return (
-    <>
-      <text fg={theme.text}>{fitText(skill.name, width)}</text>
-      <text fg={theme.dim}>{fitText(`${skill.source} · loaded by ${skill.loadedBy.join(', ') || '—'}${skill.nativeForProvider ? '' : ` · not ${provider}`}`, width)}</text>
-      <text fg={theme.muted}>{fitText(skill.description, width)}</text>
-      <text fg={theme.dim}>{fitText(skill.files.length ? `${skill.files.length} file(s): ${skill.files.slice(0, 3).join(', ')}` : '', width)}</text>
-      {lines.slice(0, Math.max(rows - 4, 1)).map((line, i) => <text key={i} fg={theme.dim}>{fitText(line, width)}</text>)}
-    </>
+    <box paddingX={1} flexShrink={0}>
+      <text fg={theme.text} wrapMode="word">{skill.description}</text>
+      {skill.loadedBy.length ? <text fg={theme.dim} wrapMode="word">{`Loaded by ${skill.loadedBy.join(', ')}`}</text> : null}
+      {skill.path ? <text fg={theme.dim} wrapMode="word">{skill.path}</text> : null}
+      {skill.skillId ? <>
+        {files.length ? <text fg={theme.dim} wrapMode="word">{`Related files (${files.length}) · ${files.slice(0, 3).join(', ')}${files.length > 3 ? '…' : ''}`}</text> : null}
+        <text marginTop={1} fg={theme.cyan}>SKILL.md</text>
+        <text fg={theme.muted} wrapMode="word">{lines.join('\n').trim()}</text>
+      </> : null}
+    </box>
   )
 }
 
-function SkillPickerFooter({ mode, provider, theme, width }: { mode: Mode; provider: string; theme: TuiThemePalette; width: number }) {
-  const footer = mode.kind === 'choose' ? `${provider} does not load "${mode.skill.name}" · a attach SKILL.md · i install for ${provider} · esc back`
-    : mode.kind === 'install' ? `${mode.summary}${mode.blocked ? '' : ' · y install'} · esc back`
-    : 'type to search · ↑/↓ or ⌃N/⌃P move · enter add · esc clear/close'
+function SkillPickerFooter({ mode, provider, theme, width, preview, native }: {
+  mode: Mode; provider: string; theme: TuiThemePalette; width: number; preview: boolean; native?: boolean
+}) {
+  const action = native ? 'add' : 'options'
+  const hint = mode.kind === 'choose' ? 'a attach SKILL.md · i install · esc back'
+    : mode.kind === 'install' ? mode.blocked ? 'esc back' : 'y install · esc back'
+    : width < 58 ? `tab ${preview ? 'list' : 'preview'} · enter ${action} · esc back`
+    : `↑/↓ ${preview ? 'scroll' : 'move'} · tab ${preview ? 'list' : 'preview'} · enter ${action} · esc clear/close${width >= 92 ? ' · PgUp/PgDn page · Home/End' : ''}`
+  const message = mode.kind === 'choose' ? `${provider} does not load "${mode.skill.name}"` : mode.kind === 'install' ? mode.summary : ''
   return (
-    <box paddingX={1} backgroundColor={theme.surface2}>
-      <KeyHints hint={footer} theme={theme} fg={mode.kind === 'browse' ? theme.dim : theme.amber} width={width - 4} />
+    <box paddingX={1} flexShrink={0} backgroundColor={theme.surface2}>
+      {message ? <text fg={theme.amber} wrapMode="word" maxHeight={3}>{message}</text> : null}
+      <KeyHints hint={hint} theme={theme} fg={theme.muted} width={width - 2} />
     </box>
   )
 }
@@ -60,14 +72,19 @@ function SkillPickerSurface({ services, theme, width, height, placement, zIndex,
   const [snapshot, setSnapshot] = useState<SkillsSnapshot | null>(null)
   const [query, setQuery] = useState(() => takeSkillQuery() ?? '')
   const [index, setIndex] = useState(0)
-  const keyDispatch = useKeyDispatch()
+  const { docked, totalW, totalH, inner, narrow, leftW, rightW } = pickerDimensions(width, height, placement)
+  const [preview, setPreview] = useState(false)
+  const list = useRef<ScrollBoxRenderable>(null)
+  const activeRow = useRef<BoxRenderable>(null)
+  const reader = useRef<ScrollBoxRenderable>(null)
+  const scrollbarOptions = useMemo(() => ({ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface3 } }), [theme])
   const [mode, setMode] = useState<Mode>({ kind: 'browse' })
   const [previews, setPreviews] = useState<Record<string, string[]>>({})
-  const requested = useRef(new Set<string>())
+
   const draft = useMemo(() => composer?.readDraft?.() ?? '', [composer])
 
   // `/skill <words>` while the picker is already open searches for those words.
-  useEffect(() => subscribeSkillQuery(next => { setQuery(next); setIndex(0) }), [])
+  useEffect(() => subscribeSkillQuery(next => { setQuery(next); setIndex(0); setPreview(false); setMode({ kind: 'browse' }) }), [])
   const sessionId = services.session?.session?.sessionId
   const [liveCommands, setLiveCommands] = useState(() => composer?.liveCommands?.() ?? [])
   useEffect(() => { setLiveCommands(composer?.liveCommands?.() ?? []) }, [composer, snapshot])
@@ -89,16 +106,35 @@ function SkillPickerSurface({ services, theme, width, height, placement, zIndex,
   const selectedRow = rows[selectable[cursor] ?? -1]
   const selected = selectedRow?.kind === 'skill' ? selectedRow.skill : undefined
 
-  // Preview the highlighted skill's SKILL.md, once each.
+  const duplicates = useMemo(() => {
+    const seen = new Set<string>(), repeated = new Set<string>()
+    for (const skill of skills) {
+      if (seen.has(skill.name)) repeated.add(skill.name)
+      seen.add(skill.name)
+    }
+    return repeated
+  }, [skills])
+  const showList = !narrow || !preview
+  const showPreview = !narrow || preview
   useEffect(() => {
-    if (!selected?.skillId || requested.current.has(selected.key)) return
-    requested.current.add(selected.key)
+    if (cursor === 0) list.current?.scrollTo(0)
+    else if (activeRow.current) list.current?.scrollChildIntoView(activeRow.current)
+  }, [cursor, showList, rows, totalH])
+  useEffect(() => { reader.current?.scrollTo(0) }, [selected?.key])
+
+  // Cancelled reads must remain retryable when moving quickly through the list.
+  const cached = selected && previews[selected.key]
+  useEffect(() => {
+    if (!selected?.skillId || cached) return
     const controller = new AbortController()
+    const save = (lines: string[]) => {
+      if (!controller.signal.aborted) setPreviews(current => ({ ...current, [selected.key]: lines }))
+    }
     manager.file(cwd, selected.skillId, 'SKILL.md', controller.signal)
-      .then(file => setPreviews(current => ({ ...current, [selected.key]: file.binary ? ['(binary file)'] : skillPreviewLines(file.text) })))
-      .catch(() => setPreviews(current => ({ ...current, [selected.key]: ['(could not read SKILL.md)'] })))
+      .then(file => save(file.binary ? ['(binary file)'] : skillPreviewLines(file.text)))
+      .catch(() => save(['(could not read SKILL.md)']))
     return () => controller.abort()
-  }, [selected, manager, cwd])
+  }, [selected, cached, manager, cwd])
 
   const use = useCallback((skill: ComposerSkill, text: string, notice: string) => {
     recordFrecencyUse(frecencyKey(cwd, `skill:${skill.name}`))
@@ -160,23 +196,41 @@ function SkillPickerSurface({ services, theme, width, height, placement, zIndex,
         if (key.sequence === 'y') { void applyInstall(mode); return true }
         return true
       }
-      if (key.name === 'escape') { if (query) { setQuery(''); setIndex(0) } else close(); return true }
+      if (key.name === 'tab') { if (selected) setPreview(value => !value); return true }
+      if (key.name === 'escape') {
+        if (preview) setPreview(false)
+        else if (query) { setQuery(''); setIndex(0) }
+        else close()
+        return true
+      }
       if (key.ctrl && key.name === 'c') { close(); return true }
-      if (key.name === 'down' || (key.ctrl && (key.name === 'n' || key.name === 'j'))) { setIndex(i => Math.min(i + 1, Math.max(selectable.length - 1, 0))); return true }
-      if (key.name === 'up' || (key.ctrl && (key.name === 'p' || key.name === 'k'))) { setIndex(i => Math.max(i - 1, 0)); return true }
+      const page = Math.max(1, ((preview ? reader : list).current?.height ?? 1) - 1)
+      const delta = key.name === 'pagedown' ? page : key.name === 'pageup' ? -page
+        : key.name === 'down' || (key.ctrl && ['n', 'j'].includes(key.name)) ? 1
+        : key.name === 'up' || (key.ctrl && ['p', 'k'].includes(key.name)) ? -1 : 0
+      if (delta || key.name === 'home' || key.name === 'end') {
+        if (preview) {
+          if (delta) reader.current?.scrollBy(delta)
+          else reader.current?.scrollTo(key.name === 'home' ? 0 : reader.current.scrollHeight)
+        } else {
+          const last = Math.max(0, selectable.length - 1)
+          setIndex(delta ? clamp(cursor + delta, 0, last) : key.name === 'home' ? 0 : last)
+        }
+        return true
+      }
       if (key.name === 'return') { choose(); return true }
-      if (key.name === 'backspace') { setQuery(q => q.slice(0, -1)); setIndex(0); return true }
-      if (!key.ctrl && !key.meta && key.sequence && key.sequence.length === 1 && key.sequence >= ' ') { setQuery(q => q + key.sequence); setIndex(0); return true }
+      if (key.name === 'backspace') { setPreview(false); setQuery(q => q.slice(0, -1)); setIndex(0); return true }
+      if (!key.ctrl && !key.meta && key.sequence && key.sequence.length === 1 && key.sequence >= ' ') { setPreview(false); setQuery(q => q + key.sequence); setIndex(0); return true }
       return true
     })
     return () => registerKeys(null)
-  }, [registerKeys, mode, query, selectable.length, choose, close, provider, services.notices, use, previewInstall, applyInstall])
+  }, [registerKeys, mode, query, preview, cursor, selectable.length, choose, close, provider, services.notices, use, previewInstall, applyInstall])
 
-  const { docked, totalW, totalH, leftW, rightW, listRows } = pickerDimensions(width, height, placement)
-  const selectedAt = selectable[cursor] ?? 0
-  const top = clamp(selectedAt - Math.floor(listRows / 2), 0, Math.max(rows.length - listRows, 0))
-  const visible = rows.slice(top, top + listRows)
-  const preview = selectedSkillPreview(selected, previews)
+  const count = !snapshot ? 'loading…' : query ? `${rows.length} of ${skills.length}` : `${skills.length} found`
+  const toggle = () => { if (selected && mode.kind === 'browse') setPreview(value => !value) }
+  const title = narrow ? `Skills · ${provider} · ${count}` : `✦ SKILLS · ${provider} · ${count}`
+  const legend = narrow ? preview ? '‹ List' : 'Preview ›' : '● Ready   ○ Attach or install'
+  let position = -1
   return (
     <box
       {...(docked
@@ -185,33 +239,45 @@ function SkillPickerSurface({ services, theme, width, height, placement, zIndex,
       backgroundColor={theme.surface}
       flexDirection="column"
     >
-      <box paddingX={1} backgroundColor={theme.surface2}>
-        <text fg={theme.cyan}>{fitText(`✦ SKILLS · ${provider} · ${snapshot ? `${skills.length} found` : 'loading…'}`, totalW - 4)}</text>
+      <box height={1} flexShrink={0} flexDirection="row" paddingX={1} backgroundColor={theme.surface2} justifyContent="space-between">
+        <text fg={theme.cyan} wrapMode="none">{fitText(title, inner - legend.length - 3).trimEnd()}</text>
+        <text fg={narrow ? theme.cyan : theme.muted} wrapMode="none" onMouseDown={narrow ? toggle : undefined}>{legend}</text>
       </box>
-      <box paddingX={1}>
-        <text fg={theme.text}>{fitText(`› ${query}▏`, totalW - 4)}</text>
+      <box flexDirection="row" flexGrow={1} minHeight={1}>
+        {showList ? <box width={leftW} backgroundColor={theme.surface2}>
+          <box height={1} flexShrink={0} paddingX={1} backgroundColor={preview ? theme.surface : theme.surface3} onMouseDown={() => setPreview(false)}>
+            <text fg={query ? theme.text : theme.muted} wrapMode="none">{fitText(`› ${query ? query.slice(-Math.max(1, leftW - 6)) : 'Search skills'}${preview ? '' : '▏'}`, leftW - 2)}</text>
+          </box>
+          <scrollbox ref={list} flexGrow={1} minHeight={1} scrollbarOptions={scrollbarOptions}>
+            {snapshot && !rows.length ? <text fg={theme.muted}>{query ? ' No matching skills' : ' No skills installed'}</text> : null}
+            {rows.map(row => {
+              if (row.kind === 'header') return <text key={row.label} height={1} fg={theme.amber}>{` ${row.label}`}</text>
+              const at = ++position
+              const on = at === cursor
+              const skill = row.skill
+              const tag = icons.g(skill.nativeForProvider ? '●' : '○')
+              const label = duplicates.has(skill.name) ? `${skill.name} · ${skill.key}` : skill.name
+              return (
+                <box key={`${row.suggested ? 'suggested' : 'skill'}:${skill.key}`} ref={on ? activeRow : undefined}
+                  height={1} flexShrink={0} backgroundColor={on ? theme.surface3 : theme.surface2} flexDirection="row"
+                  {...(mode.kind === 'browse' ? rowMouse({ index: at, selected: on && !preview, select: i => { setIndex(i); setPreview(false) }, activate: choose }) : {})}>
+                  <text fg={skill.nativeForProvider ? theme.green : theme.dim} wrapMode="none">{`${on ? '›' : ' '}${tag} `}</text>
+                  <text fg={on ? theme.text : theme.muted} wrapMode="none">{fitText(label, leftW - 6)}</text>
+                </box>
+              )
+            })}
+          </scrollbox>
+        </box> : null}
+        {showPreview && selected ? <box width={rightW}>
+          <box height={1} flexShrink={0} paddingX={1} backgroundColor={preview ? theme.surface3 : theme.surface2} onMouseDown={() => setPreview(true)}>
+            <text fg={theme.cyan} wrapMode="none">{fitText(`${selected.name} · ${selected.source} · ${selected.nativeForProvider ? 'Ready' : 'Attach or install'}`, rightW - 2)}</text>
+          </box>
+          <scrollbox ref={reader} flexGrow={1} minHeight={1} scrollbarOptions={scrollbarOptions} onMouseDown={() => setPreview(true)}>
+            <SkillPreview skill={selected} lines={selectedSkillPreview(selected, previews)} theme={theme} />
+          </scrollbox>
+        </box> : null}
       </box>
-      <box flexDirection="row" paddingX={1} flexGrow={1}>
-        <box width={leftW} flexDirection="column" {...wheelKeys(keyDispatch)}>
-          {snapshot && rows.length === 0 ? <text fg={theme.dim}>{fitText(query ? 'No skill matches that.' : 'No skills installed.', leftW)}</text> : null}
-          {visible.map((row, i) => {
-            if (row.kind === 'header') return <text key={`h${row.label}${top + i}`} fg={theme.amber}>{fitText(row.label, leftW)}</text>
-            const on = row === selectedRow
-            const tag = icons.g(row.skill.nativeForProvider ? '●' : '○')
-            return (
-              <box key={row.skill.key} backgroundColor={on ? theme.surface3 : theme.surface} flexDirection="row" {...rowMouse({ index: selectable.indexOf(top + i), selected: on, select: setIndex, dispatch: keyDispatch })}>
-                <text fg={row.skill.nativeForProvider ? theme.green : theme.dim} wrapMode="none">{`${on ? '›' : ' '}${tag} `}</text>
-                <text fg={on ? theme.text : theme.muted} wrapMode="none">{fitText(row.skill.name, leftW - 4)}</text>
-              </box>
-            )
-          })}
-        </box>
-        <box width={1}><text fg={theme.dim}>│</text></box>
-        <box width={rightW} flexDirection="column">
-          <SkillPreview skill={selected} lines={preview} provider={provider} theme={theme} width={rightW} rows={listRows} />
-        </box>
-      </box>
-      <SkillPickerFooter mode={mode} provider={provider} theme={theme} width={totalW} />
+      <SkillPickerFooter mode={mode} provider={provider} theme={theme} width={inner} preview={preview} native={selected?.nativeForProvider} />
     </box>
   )
 }

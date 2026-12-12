@@ -117,6 +117,58 @@ screen = fourth.captureCharFrame()
 assert(screen.includes('› pdf') && !screen.includes('jira'), '/skill pdf updates a picker that is already open')
 fourth.renderer.destroy?.()
 
+// Overflow in both panes, including duplicate names from different folders.
+const inventory = Array.from({ length: 60 }, (_, i) => {
+  const id = String(i).padStart(2, '0')
+  return { ...skill(id, 'cl', `pack-${id}/reader`, 'Read documents and extract the requested information from the selected source without clipping the description.'), name: 'reader' }
+})
+const longServices = {
+  ...services,
+  composer: { ...services.composer, liveCommands: () => [] },
+  'skills-manager': {
+    ...services['skills-manager'],
+    scan: async () => ({ ...snapshot, skills: inventory }),
+    file: async () => ({ text: Array.from({ length: 80 }, (_, i) => `Instruction ${i}`).join('\n') }),
+  },
+}
+for (const width of [112, 48]) {
+  const layout = { width, height: 22 }
+  const picker = await testRender(
+    <View {...layout} services={longServices} theme={DARK_THEME} placement="overlay" zIndex={1}
+      registerKeys={(h: any) => { if (h) keys = h }} close={() => {}} />,
+    layout,
+  )
+  const draw = async (name?: string) => {
+    await act(async () => {
+      if (name) keys({ name, sequence: name })
+      await new Promise(r => setTimeout(r, 40))
+    })
+    await picker.renderOnce()
+    return picker.captureCharFrame()
+  }
+  screen = await draw()
+  assert(screen.includes('pack-00') && screen.includes('pack-01'), 'duplicate names show folder keys')
+  if (width === 112) {
+    assert(screen.includes('Attach or install') && screen.split('█').length >= 3, 'legend and both scrollbar thumbs are visible')
+    const wheel = async (x: number) => {
+      for (let i = 0; i < 4; i++) await act(async () => { await picker.mockMouse.scroll(x, 10, 'down') })
+      return draw()
+    }
+    screen = await wheel(65)
+    assert(screen.includes('PROJECT') && !screen.includes('Read documents'), 'wheel over preview scrolls only the reader')
+    screen = await wheel(10)
+    assert(!screen.includes('PROJECT') && !screen.includes('Read documents'), 'wheel over list preserves preview position')
+  }
+  assert((await draw('end')).includes('pack-59'), 'End reveals the final skill')
+  await draw('tab')
+  assert((await draw('end')).includes('Instruction 79'), 'preview reaches the last line')
+  await draw('tab')
+  await draw('home')
+  screen = await draw('tab')
+  assert(screen.includes('Instruction 0') && screen.includes('description.'), 'selection resets the wrapped reader')
+  await act(async () => { picker.renderer.destroy() })
+}
+
 // A skill added by the picker shows as a chip, and clicking × takes it and its text back out.
 const { composer: chipModule } = await import('../../plugins/skill-picker/tui/composer')
 const { skillChipsFor, addSkillChip: addChip } = await import('../../plugins/skill-picker/chips')
