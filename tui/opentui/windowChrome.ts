@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo } from 'react'
+import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import { useWorkspaceContext } from './workspaceContext'
 import type { ReactNode } from 'react'
 
@@ -18,6 +18,12 @@ export type WindowChromeStore = {
   get: () => WindowChrome | null
   set: (next: WindowChrome | null) => void
   subscribe: (listener: () => void) => () => void
+}
+
+const subscribeNothing = () => () => {}
+/** The reader only needs the layout budget. Content updates belong to the outlet. */
+export function useWindowChromeRows(store: WindowChromeStore | null) {
+  return useSyncExternalStore(store?.subscribe ?? subscribeNothing, () => store?.get()?.rows ?? 0)
 }
 
 function createWindowChromeStore(): WindowChromeStore {

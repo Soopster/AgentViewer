@@ -6,11 +6,27 @@ export const TOOL_OUTPUT_PREVIEW_LINES = 6
 export function toolOutputPreview(card: TuiTranscriptCard, bodyLines: TuiTranscriptCardLine[]) {
   if (card.category !== 'technical' || card.thinkingTranscript || card.asyncQuestions?.length
     || (card as TuiTranscriptCard & { agentToolCards?: unknown[] }).agentToolCards?.length) return null
-  const lines = bodyLines.flatMap(line => line.text.split('\n').map(text => ({ ...line, text })))
-  const limit = TOOL_OUTPUT_PREVIEW_LINES + (lines[0]?.tone === 'tool' ? 1 : 0)
-  if (lines.length <= limit) return null
-  const preview = lines.slice(0, limit)
-  const failure = lines.slice(limit).find(line => line.tone === 'result_error')
-  if (failure) preview[preview.length - 1] = failure
-  return { lines: preview, hidden: lines.length - preview.length }
+  const limit = TOOL_OUTPUT_PREVIEW_LINES + (bodyLines[0]?.tone === 'tool' ? 1 : 0)
+  // Count every physical line for the toggle, but materialize only visible
+  // fragments and the first hidden failure. A trailing newline counts too.
+  const lines: TuiTranscriptCardLine[] = []
+  let total = 0
+  let failure: TuiTranscriptCardLine | undefined
+  for (const line of bodyLines) {
+    let start = 0
+    while (true) {
+      const end = line.text.indexOf('\n', start)
+      if (total < limit || (!failure && line.tone === 'result_error')) {
+        const fragment = start === 0 && end < 0 ? line : { ...line, text: line.text.slice(start, end < 0 ? undefined : end) }
+        if (total < limit) lines.push(fragment)
+        else failure = fragment
+      }
+      total++
+      if (end < 0) break
+      start = end + 1
+    }
+  }
+  if (total <= limit) return null
+  if (failure) lines[limit - 1] = failure
+  return { lines, hidden: total - limit }
 }

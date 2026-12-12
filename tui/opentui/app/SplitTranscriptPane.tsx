@@ -30,7 +30,7 @@ import { type TuiDensity, type TuiThemePalette, type TuiTranscriptView } from '.
 import { readTuiSessionBookmarkIds, toggleTuiSessionBookmark, type TuiSessionDetail, type TuiDiffLayout, type TuiTranscriptWidth } from '../../../lib/tui/service'
 import { useWindowVisible } from '../windowActivity'
 import { type TranscriptBlockRestore } from '../VirtualTranscriptRows'
-import { useTranscriptWindowChrome } from '../windowChrome'
+import { useTranscriptWindowChrome, useWindowChromeRows, type WindowChromeStore } from '../windowChrome'
 import { usePinnedSessionDetail } from '../usePinnedSessionDetail'
 import { useTranscriptCards } from '../useTranscriptCards'
 import { type Session } from '../../../lib/types'
@@ -103,15 +103,16 @@ export function shouldPollSplitPaneDetail(
     || previous.lastModified < lastModified
 }
 
+const WindowChromeOutlet = React.memo(function WindowChromeOutlet({ store, width }: { store: WindowChromeStore; width: number }) {
+  const chrome = useSyncExternalStore(store.subscribe, store.get)
+  return chrome ? <box flexDirection="column" flexShrink={0}>{chrome.render(width)}</box> : null
+})
+
 // Imperative scroll surface a focused pane hands to the root key dispatcher.
 // The pane keeps its own tail-follow flag inside these methods, so scrolling up
 // detaches from the live tail and G re-attaches — the root never has to know.
 // Keys the reader binds to its transcript (cursor, scroll, folds, marks,
 // jumps, search, the selected card's diff); a focused window keeps them.
-
-export const subscribeNothing = (_listener: () => void) => () => {}
-export const getNothing = () => null
-
 export type SplitPaneHandle = {
   frame: () => BoxRenderable | null
   scrollByRows: (rows: number) => void
@@ -1046,8 +1047,10 @@ export function SplitTranscriptPaneInner({
   // height or the meaning of its stored scrollTop.
   // The reader's trailing chrome (CHAT's composer bar), in the window showing the selected transcript.
   // Lightweight windows draw no view header: the title already names the session.
-  const header = useSyncExternalStore(visible && chromeHost && !lightView ? selectedWindowHeader.subscribe : subscribeNothing, visible && chromeHost && !lightView ? selectedWindowHeader.get : getNothing)
-  const footer = useSyncExternalStore(visible && chromeHost ? selectedWindowFooter.subscribe : subscribeNothing, visible && chromeHost ? selectedWindowFooter.get : getNothing)
+  const header = visible && chromeHost && !lightView ? selectedWindowHeader : null
+  const footer = visible && chromeHost ? selectedWindowFooter : null
+  const headerRows = useWindowChromeRows(header)
+  const footerRows = useWindowChromeRows(footer)
   // The Session insights plugin owns the track markers and the task strip.
   const insightsOn = !useDisabledPlugins().has('session-insights')
   const markersOn = insightsOn && viewSpec.scrollbar === 'markers'
@@ -1057,7 +1060,7 @@ export function SplitTranscriptPaneInner({
   const navigationRows = viewSpec.promptNavigation && allPaneCards.length ? promptNavigationRows(Math.max(20, innerWidth - (frameless ? FULLSCREEN_EXIT_WIDTH : 0))) : 0
   const subagents = useMemo(() => latestTurnSubagents(allPaneCards, running), [allPaneCards, running])
   const subagentRows = subagents.length ? 1 : 0
-  const bodyRows = Math.max(calculateSplitPaneBodyRows(height + 2 - frameExtent, statusRowCount) - (header?.rows ?? 0) - (footer?.rows ?? 0) - stripRows - navigationRows - subagentRows, 1)
+  const bodyRows = Math.max(calculateSplitPaneBodyRows(height + 2 - frameExtent, statusRowCount) - headerRows - footerRows - stripRows - navigationRows - subagentRows, 1)
   const hiddenCount = lightStart
   const windowGaugeRef = useRef<ReaderWindowGauge>({ start: 0, end: 0, total: 0, settled: true })
   // The window holding the selected transcript reports its card window, which
@@ -1244,7 +1247,7 @@ export function SplitTranscriptPaneInner({
         <WindowButton id={selected ? 'reader-window-fullscreen' : `split-pane-promote:${paneIndex}`} label=" ⤢ " theme={theme} onPress={promoteThisPane} />
         <WindowButton id={selected ? 'reader-window-close' : `split-pane-close:${paneIndex}`} label=" × " theme={theme} tone="danger" onPress={closeThisPane} />
       </box>
-      {header ? <box flexDirection="column" flexShrink={0}>{header.render(width)}</box> : null}
+      {header ? <WindowChromeOutlet store={header} width={width} /> : null}
       {navigationRows ? <PromptNavigation cards={allPaneCards} currentKey={stickyKey ?? cursorKey} following={followTail} width={innerWidth} reserveRight={frameless ? FULLSCREEN_EXIT_WIDTH : 0} theme={theme} onOutline={openOutline}
         onJump={cardKey => { onActivate(paneIndex); navigationHandle.current?.jumpToKey(cardKey, false) }}
         onLatest={() => { onActivate(paneIndex); const last = allPaneCards.at(-1); if (last) navigationHandle.current?.jumpToKey(last.key, true) }} /> : null}
@@ -1311,7 +1314,7 @@ export function SplitTranscriptPaneInner({
             />}
         </box>
       ) : null}
-      {footer ? <box flexDirection="column" flexShrink={0}>{footer.render(width)}</box> : null}
+      {footer ? <WindowChromeOutlet store={footer} width={width} /> : null}
       {frameless ? null : <SessionPrStrip session={session} theme={theme} windowId={selected ? 'reader' : `split-pane-${paneIndex}`}
         width={focused ? width - 4 : width - 38} />}
       {/* Key hints sit in the bottom border, as the composer's status does. */}

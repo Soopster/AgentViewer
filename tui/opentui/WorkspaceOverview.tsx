@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { TuiThemePalette } from '../theme'
+import { useAppState } from './workspaceContext'
 import type { SpacesController } from './spacesStore'
 import { overviewRows, workspaceOverview, subscribeWorkspaceOverview, type OverviewNode } from './workspaceOverviewData'
 import { MODAL_CONTENT_Z_INDEX } from './layers'
@@ -9,13 +10,15 @@ import { KeyHints } from './mouseKeys'
 
 type Key = { name: string; sequence: string; ctrl: boolean; shift: boolean }
 const overviewSelectionKey = (node: OverviewNode) => `${node.workspaceId ?? ''}\u0000${node.target ?? ''}`
-export function WorkspaceOverview({ controller, theme, width, height, onClose, onPick, onMove, onShelf, onShelfMany, onRestoreMany, onBatchAction, recent, onKeyHandlerReady }: {
-  recent?: Array<{ workspaceId: string; target: string }>; controller: SpacesController; theme: TuiThemePalette; width: number; height: number
+export function WorkspaceOverview({ controller, theme, width, height, onClose, onPick, onMove, onShelf, onShelfMany, onRestoreMany, onBatchAction, recentOnly, onKeyHandlerReady }: {
+  recentOnly?: boolean; controller: SpacesController; theme: TuiThemePalette; width: number; height: number
   onMove?: (node: OverviewNode) => void; onShelf?: (node: OverviewNode) => void; onShelfMany?: (nodes: OverviewNode[]) => void
   onRestoreMany?: (nodes: OverviewNode[]) => void
   onBatchAction?: (action: 'tab' | 'float' | 'close' | 'move', nodes: OverviewNode[], destinationWorkspaceId?: string) => void
   onClose: () => void; onPick: (node: OverviewNode) => void; onKeyHandlerReady: (handler: (key: Key) => boolean) => void
 }) {
+  const [visits] = useAppState<Array<{ workspaceId: string; target: string }>>('recentWindowVisits', [])
+  const recent = recentOnly ? visits : undefined
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
   const attention = useSyncExternalStore(controller.subscribeAttention, controller.getAttentionVersion, controller.getAttentionVersion)
   const [revision, setRevision] = useState(0)

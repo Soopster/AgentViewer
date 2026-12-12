@@ -18,7 +18,7 @@ import { type TuiTranscriptCard, type TuiTranscriptCardLine } from '../../format
 import { type TuiThemePalette } from '../../theme'
 import { type TuiDiffLayout, type TuiTranscriptWidth } from '../../../lib/tui/service'
 import { VirtualTranscriptRows } from '../VirtualTranscriptRows'
-import { SelectableMarkdown } from '../SelectableMarkdown'
+import { NATIVE_MARKDOWN_LIMIT, SelectableMarkdown } from '../SelectableMarkdown'
 import { type SelectionColors } from '../selectionTree'
 import { fitText, joinMeta } from '../textLayout'
 import { type CardDisplayData, type DensityState } from './types'
@@ -1118,6 +1118,11 @@ export function TranscriptCardInner({
       selectionColors,
       keyPrefix: `${card.key}:stream`,
     })
+    // The band can lay out the marker and body itself. Short Markdown and
+    // plain text already own their width; virtual rows and fallback lines
+    // still need a column to constrain loading placeholders and child rows.
+    const markdownRow = Boolean(streamMarkdownBody && !compaction && !streamDiffHeaderSegments)
+    const needsMarkdownColumn = !shouldRenderSyntaxMarkdown || (card.markdownContent?.length ?? 0) > NATIVE_MARKDOWN_LIMIT
     // Turn boundaries and tool-only assistant messages carry no text body. They
     // would otherwise render a "(no output)" row of pure noise in Stream view —
     // drop the body entirely, even when focused. A card with no body and no
@@ -1184,7 +1189,7 @@ export function TranscriptCardInner({
         })}
         {streamHasBody && (
         <box
-          flexDirection="column"
+          flexDirection={markdownRow ? 'row' : 'column'}
           width={streamLandmarkWidth}
           // A prompt is a ruled band; everything else is unmarked prose indented
           // to the prompt's text column. The band's vertical padding is what
@@ -1208,7 +1213,7 @@ export function TranscriptCardInner({
             {viewStyle.turnRuleGlyph.repeat(Math.max(streamLandmarkWidth - compactionLeft - compactionLabel.length, 0))}
           </text>
         ) : streamDiffHeaderSegments ? (
-          <box flexDirection="column">
+          <>
             <box id={`collapsed-diff-header:${card.key}`} width={streamTextWidth}>
               <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
                 {renderInlineTextSegments(streamDiffHeaderSegments, streamTextWidth, theme.dim)}
@@ -1222,9 +1227,9 @@ export function TranscriptCardInner({
               selectionColors={selectionColors}
               diffMarkers={viewStyle.diffMarkers}
             /> : null}
-          </box>
+          </>
         ) : streamMarkdownBody ? (
-          <box flexDirection="row">
+          <>
             <text
               fg={streamMarkerColor}
               width={streamMarkerWidth}
@@ -1234,10 +1239,10 @@ export function TranscriptCardInner({
             >
               {`${streamMarker} `}
             </text>
-            <box flexDirection="column" width={streamTextWidth}>
-              {streamMarkdownBody}
-            </box>
-          </box>
+            {needsMarkdownColumn
+              ? <box flexDirection="column" width={streamTextWidth}>{streamMarkdownBody}</box>
+              : streamMarkdownBody}
+          </>
         ) : (
         <>
         {activityToolHeader ? (
@@ -1899,15 +1904,20 @@ function italicThinking(line: TuiTranscriptCardLine, style: ViewCardStyle): bool
 }
 
 export const TranscriptCard = React.memo(function TranscriptCardWithImages(props: TranscriptCardProps) {
-  const showAll = useFullToolOutput(props.card.key)
   const preview = useMemo(() => props.isExpanded ? toolOutputPreview(props.card, props.display.bodyLines) : null,
     [props.card, props.display.bodyLines, props.isExpanded])
+  if (!props.card.images?.length && !preview) return <TranscriptCardInner {...props} />
+  return <CardWithExtras props={props} preview={preview} />
+})
+
+// Ordinary messages never need the full-output store or a clipping pass.
+function CardWithExtras({ props, preview }: { props: TranscriptCardProps; preview: ReturnType<typeof toolOutputPreview> }) {
+  const showAll = useFullToolOutput(props.card.key)
   const clippedProps = useMemo(() => preview && !showAll ? {
     ...props,
     card: { ...props.card, markdownContent: undefined, codeBlocks: undefined },
     display: { ...props.display, bodyLines: preview.lines, markdownFallbackLines: null, codeBlockLineCounts: [] },
   } : props, [props, preview, showAll])
-  if (!props.card.images?.length && !preview) return <TranscriptCardInner {...props} />
   return <box id={`card:${props.card.key}`} flexDirection="column" flexShrink={0}>
     <TranscriptCardInner {...clippedProps} />
     {preview ? <box id={`tool-output-toggle:${props.card.key}`} height={1} paddingLeft={2}
@@ -1916,7 +1926,7 @@ export const TranscriptCard = React.memo(function TranscriptCardWithImages(props
     </box> : null}
     {props.card.images?.length ? <TranscriptImages sources={props.card.images} width={Math.max(1, props.rightPaneWidth - 8)} muted={props.theme.muted} /> : null}
   </box>
-})
+}
 
 export type TranscriptCardSelectionVariants = {
   cardKey: string

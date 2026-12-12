@@ -104,7 +104,7 @@ import type { WindowLayoutAction } from './WindowLayoutPicker'
 import type { ContextMenuItem } from './ContextMenu'
 import { startSpacesBackground } from './spacesBackground'
 import { SpacesController, canonicalSpacePath } from './spacesStore'
-import { WorkspaceContext, WorkspaceViewContext, useWorkspaceContext, useWorkspaceState, useQuietWorkspaceState, useAppState, useWorkspaceRef, workspaceStorageKey } from './workspaceContext'
+import { WorkspaceContext, WorkspaceViewContext, useWorkspaceContext, useWorkspaceState, useQuietWorkspaceState, useWorkspaceRef, workspaceStorageKey } from './workspaceContext'
 import { WorkspaceTabs, WorkspaceLauncher, SpacesManager, NEW_SPACE_ID } from './SpacesNavigation'
 import { SidebarFilters } from './app/SidebarFilters'
 import { SidebarStatus } from './app/SidebarChrome'
@@ -6852,17 +6852,20 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   }, id)
   })
 
-  const [recentWindowVisits, setRecentWindowVisits] = useAppState<Array<{ workspaceId: string; target: string }>>('recentWindowVisits', [])
+  // Focus history is read by a command and by the open switcher. Recording
+  // a visit should not schedule a second render of the entire workspace.
   const [recentWindowsOnly, setRecentWindowsOnly] = useState(false)
-  const [windowFocusTrail, setWindowFocusTrail] = useWorkspaceState<string[]>('windowFocusTrail', [], false)
+  const windowFocusTrail = useWorkspaceRef<string[]>('windowFocusTrail', [])
   const currentVisitKey = splitFocusIndex === null ? (shownPopoverTab ? surfaceWindowKey(shownPopoverTab) : null) : splitFocusIndex === FLOATING_PANE_INDEX ? floatingKey : windowItems[splitFocusIndex] ? windowItemKey(windowItems[splitFocusIndex]!) : null
   useEffect(() => {
     if (!currentVisitKey) return
-    setWindowFocusTrail(previous => previous[0] === currentVisitKey ? previous : [currentVisitKey, ...previous.filter(key => key !== currentVisitKey)].slice(0, 32))
-    setRecentWindowVisits(previous => previous[0]?.workspaceId === workspaceId && previous[0]?.target === currentVisitKey ? previous : [{ workspaceId, target: currentVisitKey }, ...previous.filter(visit => visit.workspaceId !== workspaceId || visit.target !== currentVisitKey)].slice(0, 50))
-  }, [currentVisitKey, workspaceId])
+    const trail = windowFocusTrail.current
+    if (trail[0] !== currentVisitKey) windowFocusTrail.current = [currentVisitKey, ...trail.filter(key => key !== currentVisitKey)].slice(0, 32)
+    workspaceContext.controller.preferences.set<Array<{ workspaceId: string; target: string }>>('recentWindowVisits',
+      (previous = []) => previous[0]?.workspaceId === workspaceId && previous[0]?.target === currentVisitKey ? previous : [{ workspaceId, target: currentVisitKey }, ...previous.filter(visit => visit.workspaceId !== workspaceId || visit.target !== currentVisitKey)].slice(0, 50))
+  }, [currentVisitKey, workspaceId, windowFocusTrail, workspaceContext.controller])
   const focusPreviousWindow = useStableEvent(() => {
-    const previous = windowFocusTrail.find(key => key !== currentVisitKey && controlWindowIndex(key) !== undefined)
+    const previous = windowFocusTrail.current.find(key => key !== currentVisitKey && controlWindowIndex(key) !== undefined)
     if (previous) focusControlWindow(previous)
     else showNotice('info', 'No previous visible pane')
   })
@@ -8313,7 +8316,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
         <box position="absolute" top={0} left={0} width={width} height={height} zIndex={MODAL_CONTENT_Z_INDEX - 1} backgroundColor={RGBA.fromValues(0, 0, 0, 0.35)} />
       ) : null}
       {windowSwitcherOpen ? (
-        <WorkspaceOverview recent={recentWindowsOnly ? recentWindowVisits : undefined} controller={workspaceContext.controller} theme={theme} width={width} height={height}
+        <WorkspaceOverview recentOnly={recentWindowsOnly} controller={workspaceContext.controller} theme={theme} width={width} height={height}
           onMove={node => { if (node.workspaceId && node.target) openMoveWorkspaceMenu(node.workspaceId, node.target, node.id.includes(':tab:')) }}
           onShelf={shelfOverviewWindow}
           onShelfMany={shelfOverviewWindows}

@@ -7,6 +7,7 @@ import { buildInputPerfMessages } from './inputPerfFixture'
 import { groupStreamToolCards, historicalTurnSummaries } from './app/transcriptRows'
 import { transcriptSearchMatches } from './app/transcriptIndex'
 import { scrollMarkerTargets } from './app/ScrollMarkers'
+import { toolOutputPreview } from './app/toolOutputPreview'
 import { RowHeightIndex } from './rowHeightIndex'
 
 const cards = formatTranscriptCards(buildThreadedMessages(buildInputPerfMessages('realistic', 10_000, 'reader-perf')))
@@ -90,3 +91,10 @@ measure('100 multiline draft measurements', () => {
 measure('100 long-token mention checks', () => {
   for (let i = 0; i < 100; i++) detectMentionAtCursor(token, token.length - i)
 })
+
+const outputCard = tools[0]!
+const packed = [{ text: 'result\n'.repeat(50_000), tone: 'default' as const }]
+const separate = Array.from({ length: 50_000 }, () => ({ text: 'result', tone: 'default' as const }))
+assert.equal(toolOutputPreview(outputCard, packed)?.hidden, 49_995)
+measure('50k tool lines in one block', () => toolOutputPreview(outputCard, packed))
+measure('50k separate tool lines', () => toolOutputPreview(outputCard, separate))

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { sessionIdentityKey, type SessionIdentity } from '../sessionIdentity'
 import type { ComposerTurnContext } from './composer'
 import { modAppStore } from './modApp'
@@ -8,6 +8,10 @@ export function useComposerTurnContext(session: SessionIdentity | null, running:
   const key = session ? sessionIdentityKey(session) : null
   const readStart = () => startedAt ?? modAppStore.getSnapshot().sessions.find(entry => entry.key === key)?.startedAt
   const start = useSyncExternalStore(modAppStore.subscribe, readStart, readStart)
-  if (!key || start == null || !Number.isFinite(start)) return undefined
-  return { id: JSON.stringify([key, start]), startedAt: start, running, needsAttention }
+  // Streaming text changes many times within one turn. Keep the accessory
+  // input stable until the owner, start time or visible status changes.
+  return useMemo(() => {
+    if (!key || start == null || !Number.isFinite(start)) return undefined
+    return { id: JSON.stringify([key, start]), startedAt: start, running, needsAttention }
+  }, [key, start, running, needsAttention])
 }

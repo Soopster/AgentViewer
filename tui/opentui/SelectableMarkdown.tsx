@@ -51,10 +51,11 @@ export function NativeSelectableMarkdown({
 
 // Large documents are tokenized off-thread and virtualized within a card.
 // Short prose keeps the existing one-text/native Markdown path.
+export const NATIVE_MARKDOWN_LIMIT = 16_384
 export function SelectableMarkdown(props: SelectableMarkdownProps) {
   const visible = useWindowVisible()
   const [parsed, setParsed] = useState<{ source: string; blocks: MarkdownBlock[] } | null>(null)
-  const large = props.content.length > 16_384
+  const large = props.content.length > NATIVE_MARKDOWN_LIMIT
   const viewport = React.useContext(TranscriptViewportContext)
   useEffect(() => {
     if (!large || !visible || !viewport || parsed?.source === props.content) return

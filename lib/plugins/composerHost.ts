@@ -41,7 +41,7 @@ export function createComposerAccessoryController(specs: ReturnType<typeof listC
   const inputs = new Map<string, import('./commands').PluginCommandInput>()
   let snapshot = { rows: 0, modal: false, summary: null as string | null, version: 0 }
   let live = true
-  const notify = () => {
+  const notify = (requestChanged = false) => {
     let rows = 0, modal = false, summary: string | null = null
     for (const spec of specs) {
       if (!isPluginEnabled(spec.pluginId)) continue
@@ -49,6 +49,9 @@ export function createComposerAccessoryController(specs: ReturnType<typeof listC
       if (!entry) continue
       rows += entry.rows; modal ||= Boolean(entry.modal); if (entry.summary) summary = entry.summary
     }
+    // Key handlers read entries directly. Empty mounts and key-only changes
+    // must not invalidate the shell, but open requests always reach the view.
+    if (!requestChanged && rows === snapshot.rows && modal === snapshot.modal && summary === snapshot.summary) return
     snapshot = { rows, modal, summary, version: snapshot.version + 1 }
     for (const listener of listeners) listener()
   }
@@ -62,7 +65,7 @@ export function createComposerAccessoryController(specs: ReturnType<typeof listC
       const spec = specs.find(spec => spec.id === id)
       if (!live || !spec || !isPluginEnabled(spec.pluginId)) return false
       if (input) inputs.set(id, Object.freeze({ slash: Object.freeze({ ...input.slash }) })); else inputs.delete(id)
-      requests.set(id, (requests.get(id) ?? 0) + 1); notify(); return true
+      requests.set(id, (requests.get(id) ?? 0) + 1); notify(true); return true
     },
     report(id: string, token: symbol, presentation: ComposerAccessoryPresentation) {
       const spec = specs.find(spec => spec.id === id)
@@ -80,7 +83,15 @@ export function createComposerAccessoryController(specs: ReturnType<typeof listC
       else if (previous.token === token) previous.keys = handler ?? undefined
     },
     remove(id: string, token: symbol) { if (entries.get(id)?.token === token) { entries.delete(id); notify() } },
-    prune() { for (const spec of specs) if (!isPluginEnabled(spec.pluginId)) { entries.delete(spec.id); requests.delete(spec.id); inputs.delete(spec.id) }; notify() },
+    prune() {
+      const before = requests.size
+      for (const spec of specs) if (!isPluginEnabled(spec.pluginId)) {
+        entries.delete(spec.id)
+        requests.delete(spec.id)
+        inputs.delete(spec.id)
+      }
+      notify(requests.size !== before)
+    },
     handleKey(key: ComposerAccessoryKey, allowBackground = true): ComposerAccessoryKeyResult {
       if (!live) return false
       for (const spec of [...specs].reverse()) {
@@ -94,7 +105,14 @@ export function createComposerAccessoryController(specs: ReturnType<typeof listC
       }
       return false
     },
-    dispose() { if (!live) return; live = false; entries.clear(); requests.clear(); inputs.clear(); notify(); listeners.clear() },
+    dispose() {
+      if (!live) return
+      live = false
+      const hadRequests = requests.size > 0
+      entries.clear(); requests.clear(); inputs.clear()
+      notify(hadRequests)
+      listeners.clear()
+    },
   }
 }
 export type ComposerAccessoryController = ReturnType<typeof createComposerAccessoryController>

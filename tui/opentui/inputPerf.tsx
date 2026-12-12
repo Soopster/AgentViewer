@@ -239,6 +239,8 @@ const fixtureSessionCount = Number.parseInt(process.env.INPUT_FIXTURE_SESSIONS ?
 
 type TimeSummary = { count: number; over: number; p50: number; p95: number; worst: number }
 type ScenarioResult = {
+  // Normalize total React work by actual inputs delivered in this timed window.
+  pressesSent: number
   frames: TimeSummary
   // Worst tree pass (Yoga layout + draw) and worst remainder (native diff).
   treeWorst: number
@@ -869,6 +871,7 @@ try {
   }
 } catch { /* gauges are a nicety; the frame numbers are the result */ }
 const result: ScenarioResult = {
+  pressesSent,
   frames: summarizeFrameTimes(frameTimes),
   treeWorst,
   nativeWorst,

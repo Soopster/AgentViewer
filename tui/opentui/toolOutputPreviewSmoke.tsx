@@ -17,6 +17,24 @@ assert.equal(toolOutputPreview({ ...card, thinkingTranscript: true }, lines), nu
 assert.equal(toolOutputPreview({ ...card, category: 'conversation' }, lines), null)
 assert.equal(toolOutputPreview({ ...card, category: 'diff' }, lines), null)
 assert.equal(toolOutputPreview(card, [...lines, { text: 'FAILED', tone: 'result_error' }])?.lines.at(-1)?.text, 'FAILED')
+// Count physical lines, preserving trailing empty lines and a failure that
+// straddles the cutoff. Compare to the original split-and-slice behavior.
+for (const heading of [[], [lines[0]!]]) {
+  for (let count = 0; count <= 9; count++) {
+    for (const ending of ['', '\n', '\r\n']) {
+      const input = [...heading, { text: Array(count).fill('界').join('\n') + ending, tone: 'default' as const },
+        { text: 'first\nsecond\nthird', tone: 'result_error' as const }, { text: 'last', tone: 'result_error' as const }]
+      const all = input.flatMap(line => line.text.split('\n').map(text => ({ ...line, text })))
+      const limit = 6 + heading.length
+      const expected = all.slice(0, limit)
+      const failure = all.slice(limit).find(line => line.tone === 'result_error')
+      if (failure) expected[limit - 1] = failure
+      assert.deepEqual(toolOutputPreview(card, input), all.length <= limit ? null : { lines: expected, hidden: all.length - limit })
+    }
+  }
+}
+const huge = toolOutputPreview(card, [{ text: 'log\n'.repeat(100_000), tone: 'default' }])
+assert.equal(huge?.hidden, 99_995)
 const status = [{ text: 'main', fg: 'white' }, { text: ' stash:2', fg: 'white', atomic: true, action: 'git' as const }]
 assert.equal(inlineSegmentIndexAt(status, 8, 6), null, 'omitted counter is not clickable')
 assert.equal(inlineSegmentIndexAt(status, 12, 6), 1)
