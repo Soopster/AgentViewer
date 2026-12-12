@@ -4,7 +4,7 @@
 // Host code, not a plugin. The choice is saved through /api/plugins into the
 // same file the TUI reads, so turning Git off here turns it off there too.
 import { useModDiagnostics } from '../../lib/plugins/useModDiagnostics'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Puzzle, Search, X } from 'lucide-react'
 import { groupPluginEntries } from '@/lib/plugins/managerCategories'
 import { filterPluginManagerEntries, matchesPluginSearch, PLUGIN_ENABLEMENT_FILTERS, pluginManagerOpenCommand, type PluginEnablementFilter, type PluginManagerContext } from '@/lib/plugins/managerSearch'
@@ -23,16 +23,16 @@ const RENDERER_LABELS = { tui: 'TUI', web: 'Web' } as const
 export default function PluginManager({ open, onClose, context }: { open: boolean; onClose: () => void; context: PluginManagerContext }) {
   const diagnostics = useModDiagnostics()
   const disabled = useDisabledPlugins()
-  useSyncExternalStore(subscribeLocalPlugins, localPluginsVersion, localPluginsVersion)
+  const revision = useSyncExternalStore(subscribeLocalPlugins, localPluginsVersion, localPluginsVersion)
   const localReport = webLocalPluginReport()
   const [saving, setSaving] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<PluginEnablementFilter>('all')
   const search = useRef<HTMLInputElement>(null)
-  const entries = [...allPluginManifests(), ...PROVIDER_PLUGINS]
-  const groups = groupPluginEntries(filterPluginManagerEntries(entries, query, filter, disabled))
-  const matches = groups.flatMap(group => group.entries)
+  const entries = useMemo(() => [...allPluginManifests(), ...PROVIDER_PLUGINS], [revision])
+  const matches = useMemo(() => filterPluginManagerEntries(entries, query, filter, disabled), [entries, query, filter, disabled])
+  const groups = useMemo(() => groupPluginEntries(matches), [matches])
   const refused = localReport?.refused.filter(entry => filter === 'all' && matchesPluginSearch(query, [entry.id, entry.dir, 'local mod not loaded', ...entry.problems]))
     .sort((a, b) => (a.id ?? a.dir).localeCompare(b.id ?? b.dir)) ?? []
 

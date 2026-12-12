@@ -1,7 +1,7 @@
 import { startPoll } from '../web/poll'
 import { useEffect, useRef } from 'react'
 import { modAppCommands, modAppStore, type ModAppSnapshot } from './modApp'
-import { listLocalPluginManifests, subscribeLocalPlugins } from './catalog'
+import { listLocalPluginManifests, localPluginsVersion, subscribeLocalPlugins } from './catalog'
 import { isPluginEnabled, subscribePluginEnablement } from './enablement'
 import { readLocalModDiagnostics, readModDiagnostics, subscribeModDiagnostics } from './modDiagnostics'
 
@@ -21,7 +21,7 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
     let stopped = false
     let pending = false
     let dirty = false
-    let sent = { signature: '', at: 0 }
+    let sent: { app: ModAppSnapshot; signature: string; at: number } | undefined
     const publish = async () => {
       if (stopped) return
       if (pending) { dirty = true; return }
@@ -31,10 +31,11 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
       try {
         const body = { app: modAppStore.getSnapshot(), mods: listLocalPluginManifests().map(mod => ({ id: mod.id, title: mod.title, enabled: isPluginEnabled(mod.id) })), diagnostics: readLocalModDiagnostics() }
         // A render that changed nothing sends nothing; the heartbeat keeps the file fresh.
-        const signature = JSON.stringify(body)
-        if (signature !== sent.signature || Date.now() - sent.at >= 9_000) {
+        // The store preserves snapshot identity until its public data changes.
+        const signature = JSON.stringify([localPluginsVersion(), body.mods, body.diagnostics])
+        if (body.app !== sent?.app || signature !== sent.signature || Date.now() - sent.at >= 9_000) {
           await publisher?.({ revision: ++revision.current, ...body })
-          sent = { signature, at: Date.now() }
+          sent = { app: body.app, signature, at: Date.now() }
         }
       } catch { /* inspection failures never interrupt the app */ }
       finally { pending = false; if (dirty) { dirty = false; queueMicrotask(() => { void publish() }) } }

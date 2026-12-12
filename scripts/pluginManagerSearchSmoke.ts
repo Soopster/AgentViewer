@@ -26,7 +26,7 @@ assert.equal(entries.length, PLUGIN_MANIFESTS.length + PROVIDER_PLUGINS.length +
 const noTarget = { hasSession: false, hasRepository: false, provider: undefined }
 const manifest = (id: string) => PLUGIN_MANIFESTS.find(entry => entry.id === id)!
 assert.equal(pluginManagerOpenCommand(manifest('omni-bar'), 'web', noTarget)?.id, 'omni-bar-settings')
-assert.equal(pluginManagerOpenCommand(manifest('analytics'), 'tui', noTarget), undefined)
+assert.equal(pluginManagerOpenCommand(manifest('analytics'), 'tui', noTarget)?.id, 'analytics-reports', 'all-session analytics is available without a selected session')
 assert.equal(pluginManagerOpenCommand(manifest('analytics'), 'tui', { ...noTarget, hasSession: true })?.id, 'analytics')
 assert.equal(pluginManagerOpenCommand(manifest('git'), 'web', noTarget), undefined)
 assert.equal(pluginManagerOpenCommand(manifest('git'), 'web', { ...noTarget, hasRepository: true })?.id, 'git')

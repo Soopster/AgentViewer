@@ -85,12 +85,12 @@ function IslandSurface({ services, close }: WebPluginViewProps) {
     // the palette) the panel hangs from the top centre of the window.
     const pill = document.querySelector('.activity-island-pill')?.getBoundingClientRect()
     // A resized window leaves the notch's position meaningless; the stylesheet's centring takes over.
-    const recentre = () => { node?.style.removeProperty('left'); node?.removeAttribute('data-from-notch') }
+    const recentre = () => { node?.removeAttribute('data-from-notch') }
     window.addEventListener('resize', recentre)
     if (node && pill) {
       const width = node.offsetWidth
       const left = Math.max(8, Math.min(pill.left + pill.width / 2 - width / 2, window.innerWidth - width - 8))
-      node.style.left = `${left}px`
+      node.style.setProperty('--island-left', `${left}px`)
       node.style.setProperty('--island-from-left', `${Math.max(0, pill.left - left)}px`)
       node.style.setProperty('--island-from-right', `${Math.max(0, left + width - pill.right)}px`)
       node.style.setProperty('--island-from-height', `${pill.height}px`)

@@ -50,7 +50,9 @@ try {
   await page.getByText('Meter v2 count 0', { exact: true }).waitFor()
   await page.getByLabel('Catalog state').filter({ hasText: 'New action:panel:panel,window:old-removed' }).waitFor()
   await page.getByRole('button', { name: 'Release old action', exact: true }).click()
-  await page.waitForTimeout(100)
+  // Inspection coalesces changes for 250 ms. Wait for the actual handshake
+  // instead of racing it with a shorter fixed sleep.
+  for (let i = 0; i < 100 && !revisionsSeen.includes('r2'); i++) await page.waitForTimeout(20)
   assert.equal(await page.getByLabel('Navigation effects').textContent(), '', 'old action effects must be suppressed after catalog reload')
   assert(revisionsSeen.includes('r1') && revisionsSeen.includes('r2'), 'inspection handshake must carry the current manifest revision')
   assert(componentLoads.includes(1) && componentLoads.includes(2), 'component module must reload across catalog change')

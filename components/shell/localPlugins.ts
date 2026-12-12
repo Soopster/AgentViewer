@@ -3,7 +3,7 @@
 // The Web's half of local plugins: register the manifests the daemon found,
 // and run their commands there (their code is the daemon's, never the page's).
 import { setRemoteModDiagnostics } from '@/lib/plugins/modDiagnostics'
-import { modAppStore } from '@/lib/plugins/modApp'
+import { modAppStore, MOD_HTTP_SESSION_LIMIT, MOD_HTTP_TITLE_LIMIT } from '@/lib/plugins/modApp'
 import { setModInspectionPublisher } from '@/lib/plugins/useModAppHost'
 import { registerLocalPluginManifests } from '@/lib/plugins/catalog'
 import { decodeLocalCommandEffects, decodeLocalWidgetContent, parseLocalPluginManifest, setLocalCommandRunner, setLocalWidgetReader, type LocalPluginManifest, type LocalWidgetContent } from '@/lib/plugins/localManifest'
@@ -17,7 +17,12 @@ import { installPluginBlocks } from '@/lib/plugins/blockContributionsHost'
 export type WebLocalPluginReport = { dir: string; refused: { id: string | null; dir: string; problems: string[] }[] }
 let modRevision: string | null = null
 setModInspectionPublisher(async value => {
-  const response = await fetch('/api/plugins/inspection', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...value, modRevision }), keepalive: false })
+  // Mirror the inspection decoder's limits before encoding the request. The
+  // local store still exposes every session to in-process plugins.
+  const sessions = value.app.sessions.slice(0, MOD_HTTP_SESSION_LIMIT).map(row =>
+    row.title.length > MOD_HTTP_TITLE_LIMIT ? { ...row, title: row.title.slice(0, MOD_HTTP_TITLE_LIMIT) } : row)
+  const app = { ...value.app, sessions }
+  const response = await fetch('/api/plugins/inspection', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...value, app, modRevision }), keepalive: false })
   if (!response.ok) throw new Error(`Inspection answered ${response.status}`)
   const result = await response.json()
   if (result.local) applyWebLocalPlugins(result)

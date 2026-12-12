@@ -105,6 +105,15 @@ function openProjectFile(cwd: string, file: string) {
 
 export function useWebShellOverview(actions: WebShellActions): PluginShellOverview {
   const app = useSyncExternalStore(modAppStore.subscribe, modAppStore.getSnapshot, modAppStore.getSnapshot)
+  const activity = useMemo(() => {
+    let runningCount = 0
+    const waiting = []
+    for (const session of app.sessions) {
+      if (session.activity === 'running') runningCount++
+      if (session.activity === 'needs-input') waiting.push({ key: session.key, title: session.title })
+    }
+    return { runningCount, attentionCount: waiting.length, waiting }
+  }, [app.sessions])
   const run = useCallback((action: ShellOverviewAction) => {
     const host = modAppStore.host()
     const current = modAppStore.getSnapshot()
@@ -158,9 +167,7 @@ export function useWebShellOverview(actions: WebShellActions): PluginShellOvervi
         activity: selected?.activity ?? 'idle',
         running: selected?.activity === 'running',
         startedAt: selected?.activity === 'running' ? selected.startedAt ?? null : null,
-        runningCount: app.sessions.filter(session => session.activity === 'running').length,
-        attentionCount: app.sessions.filter(session => session.activity === 'needs-input').length,
-        waiting: app.sessions.filter(session => session.activity === 'needs-input').map(session => ({ key: session.key, title: session.title })),
+        ...activity,
         usage: owned ? { contextPercent: owned.contextPercent, costUsd: owned.costUsd } : undefined,
         spaces: actions.spaces,
       },
@@ -198,5 +205,5 @@ export function useWebShellOverview(actions: WebShellActions): PluginShellOvervi
         ],
       },
     }
-  }, [app, run, openSession, openWaiting, pullRequest, usage, barItems, actions.spaces, actions.insertText])
+  }, [app, activity, run, openSession, openWaiting, pullRequest, usage, barItems, actions.spaces, actions.insertText])
 }

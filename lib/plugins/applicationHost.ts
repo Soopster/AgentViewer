@@ -101,7 +101,7 @@ export function createPluginApplicationHost(renderer: PluginRenderer, manifests:
 
 // Session lists this host already copied and froze: copying them again per plugin is pure garbage.
 const frozenSessions = new WeakSet<object>()
-function freezeSessions(sessions: PluginActivitySnapshot['sessions']): PluginActivitySnapshot['sessions'] {
+export function freezeActivitySessions(sessions: PluginActivitySnapshot['sessions']): PluginActivitySnapshot['sessions'] {
   if (frozenSessions.has(sessions)) return sessions
   const copy = Object.freeze(sessions.map(session => Object.freeze({ ...session, ...(session.target ? { target: Object.freeze({ ...session.target }) } : {}) })))
   frozenSessions.add(copy)
@@ -109,7 +109,7 @@ function freezeSessions(sessions: PluginActivitySnapshot['sessions']): PluginAct
 }
 
 function copySnapshot(snapshot: PluginActivitySnapshot): PluginActivitySnapshot {
-  return Object.freeze({ ...snapshot, activity: new Map(snapshot.activity), sessions: freezeSessions(snapshot.sessions),
+  return Object.freeze({ ...snapshot, activity: new Map(snapshot.activity), sessions: freezeActivitySessions(snapshot.sessions),
     ...(snapshot.cwd !== undefined ? { cwd: snapshot.cwd } : {}), ...(snapshot.teams ? { teams: new Map(snapshot.teams) } : {}), ...(snapshot.started ? { started: new Map(snapshot.started) } : {}),
     ...(snapshot.pending ? { pending: new Map([...snapshot.pending].map(([key, asks]) => [key, Object.freeze([...asks])])) } : {}) })
 }

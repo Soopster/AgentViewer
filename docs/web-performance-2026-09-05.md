@@ -328,3 +328,28 @@ back to the top took longer as batches mounted. The first palette open took
 about 860 ms both before and after the ranking change. The palette comparison
 used the windowed sidebar in both runs. Live provider latency and catalogs
 with thousands of distinct project headings remain unmeasured.
+
+## Plugin host and dialog loading (2026-12-13)
+
+Use `WEB_PERF_PLUGINS=1 WEB_PERF_ROWS=5000` with the production browser harness.
+It uses synthetic sessions, intercepts inspection requests and exercises the
+command palette and the manager's 102 entries. The in-page timer starts on
+click and ends one animation frame after the dialog input appears. The earlier
+860 ms sidebar figure includes Playwright polling and uses a different timer.
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| First palette open | 361 ms | 65 ms |
+| First plugin manager open | 327 ms | 31 ms |
+| Initial inspection request body | 824,224 bytes | 332,224 bytes |
+
+The baseline is one run. The final figures are medians of three fresh Chrome
+runs. Both runs sent two inspection requests through the session selection.
+The Web host applies the server's existing 2,000-session and 300-character
+title limits before transmission. In-process plugins retain the full catalog.
+
+Run `node --import tsx scripts/webPluginPerf.ts` for the separate in-process
+benchmark. With 5,000 sessions, median publication time for a change of selection
+fell from 4.84 ms to 0.16 ms. This measures store work, excluding rendering and
+network traffic. The same test checks updates to caller-owned rows, turn start
+times, runtime ordering, and provider-instance isolation.

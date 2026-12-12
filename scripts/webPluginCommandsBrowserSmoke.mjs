@@ -14,15 +14,19 @@ try {
   await build({ entryPoints: ['scripts/webPluginCommandsBrowserFixture.tsx'], bundle: true, format: 'esm', platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent', loader: { '.wasm': 'file' },
     define: { 'process.env': JSON.stringify({ NODE_ENV: 'development' }), 'process.browser': 'true' },
     plugins: [{ name: 'deferred-command-module', setup(build) {
-      build.onLoad({ filter: /components\/shell\/pluginCommands\.ts$/ }, () => ({ resolveDir: process.cwd(), loader: 'ts', contents: `
+      build.onLoad({ filter: /components\/shell\/pluginCommands\.ts$/ }, async args => ({
+        resolveDir: path.dirname(args.path), loader: 'ts', contents: `
+        ${await readFile(args.path, 'utf8')}
+        // Preserve every registered loader. Only delay the command under test.
+        const loadComposerTools = webPluginCommands['composer-tools']
         globalThis.__actionLoads = 0
-        export const webPluginCommands = { bridges: async () => (await import('./plugins/bridges/commands')).commands, goals: async () => (await import('./plugins/goals/commands')).commands, 'composer-tools': async () => {
+        webPluginCommands['composer-tools'] = async () => {
           globalThis.__actionLoads++
           if (globalThis.__actionLoads === 1) await new Promise(resolve => { globalThis.__releaseAction = resolve })
-          const module = (await import('./plugins/composer-tools/commands')).commands
+          const module = await loadComposerTools()
           globalThis.__actionReady = true
           return module
-        } }`,
+        }`,
       }))
     } }],
   })

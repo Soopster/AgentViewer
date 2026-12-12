@@ -54,9 +54,10 @@ import { WebStartupProvider } from '@/components/shell/WebStartupProvider'
 import { usePluginSettingsSync } from '@/components/shell/usePluginSettingsSync'
 
 import { PaletteActionsPublisher, type PaletteActionsInput } from '@/components/command-palette/paletteActions'
-const CommandPalette = dynamic(() => import('@/components/CommandPalette'), { ssr: false })
+import { onDemandDialog } from '@/components/shell/onDemandDialog'
+const CommandPalette = onDemandDialog(() => import('@/components/CommandPalette'))
 const PluginSurfaceHost = dynamic(() => import('@/components/shell/PluginSurfaceHost'), { ssr: false })
-const PluginManager = dynamic(() => import('@/components/shell/PluginManager'), { ssr: false })
+const PluginManager = onDemandDialog(() => import('@/components/shell/PluginManager'))
 const PluginWidgetHost = dynamic(() => import('@/components/shell/PluginWidgetHost').then(module => module.PluginWidgetHost), { ssr: false })
 const RightPanel = dynamic(() => import('@/components/RightPanel'), { ssr: false })
 

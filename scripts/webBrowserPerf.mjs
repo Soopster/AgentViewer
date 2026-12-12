@@ -34,13 +34,20 @@ const browser = await chromium.launch({ headless: true, executablePath: process.
 async function run() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' })
   const apiRequests = new Set()
+  const inspections = []
   await context.route('**/*', async route => {
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
     apiRequests.add(url.pathname)
     let data = null
-    if (url.pathname === '/api/provider') data = { provider: 'codex', providerInstanceId: 'codex', instances: [] }
+    if (url.pathname === '/api/plugins/inspection') {
+      const request = route.request()
+      const app = request.postDataJSON().app
+      inspections.push({ bytes: request.postDataBuffer().length, count: app.sessions.length, selected: app.selectedKey })
+      data = { diagnostics: [] }
+    }
+    else if (url.pathname === '/api/provider') data = { provider: 'codex', providerInstanceId: 'codex', instances: [] }
     else if (url.pathname === '/api/sessions') data = { sessions }
     else if (url.pathname.endsWith('/messages')) {
       const limit = Number(url.searchParams.get('limit') ?? messageCount)
@@ -82,6 +89,57 @@ async function run() {
   console.log(JSON.stringify({ workload: 'browser-sidebar-ready', contentKind, sessions: size, readyMs,
     domNodes: await page.locator('*').count(), mountedSessionRows: await page.locator('[data-session-key]').count(),
     longTasks: await page.evaluate(() => window.__webPerfLongTasks), errors, apiRequests: [...apiRequests] }))
+  if (process.env.WEB_PERF_PLUGINS === '1') {
+    // Time in the page, independent of Playwright locator retry delays.
+    await page.waitForTimeout(600)
+    const openMs = await page.evaluate(async () => {
+      const button = document.querySelector('[aria-label="Open command palette"]')
+      const start = performance.now()
+      button.click()
+      while (!document.querySelector('[role="dialog"][aria-label="Command palette"] input')) {
+        if (performance.now() - start > 5000) throw new Error('Palette did not open')
+        await new Promise(requestAnimationFrame)
+      }
+      await new Promise(requestAnimationFrame)
+      return performance.now() - start
+    })
+    const dialog = page.getByRole('dialog', { name: 'Command palette' })
+    await dialog.locator('input').fill('Plugins')
+    const managerMs = await dialog.getByText('Plugins', { exact: true }).first().evaluate(async button => {
+      const start = performance.now()
+      button.click()
+      while (!document.querySelector('[data-plugin-manager] input')) {
+        if (performance.now() - start > 5000) throw new Error('Plugin manager did not open')
+        await new Promise(requestAnimationFrame)
+      }
+      await new Promise(requestAnimationFrame)
+      return performance.now() - start
+    })
+    const manager = page.getByRole('dialog', { name: 'Plugins', exact: true })
+    const input = manager.getByRole('searchbox', { name: 'Search plugins' })
+    await input.waitFor({ timeout: 5000 })
+    const rows = manager.locator('[data-plugin-row]')
+    const plugins = await rows.count()
+    assert.ok(plugins > 1)
+    const filterMs = []
+    for (const value of ['toggle activity island', '', 'never-a-plugin', '']) {
+      const t = performance.now()
+      await input.fill(value)
+      await settle()
+      assert.equal(await rows.count(), value === '' ? plugins : value === 'never-a-plugin' ? 0 : 1)
+      filterMs.push(performance.now() - t)
+    }
+    await page.keyboard.press('Escape')
+    await manager.waitFor({ state: 'detached' })
+    await page.locator('[data-session-key="codex:perf-0"]').click()
+    await page.locator(`[data-message-id="message-${messageCount - 1}"]`).waitFor()
+    await page.waitForTimeout(650)
+    assert.ok(inspections.some(item => item.selected === 'codex:perf-0' && item.count === Math.min(size, 2000)))
+    assert.ok(inspections.every(item => item.count <= 2000))
+    console.log(JSON.stringify({ workload: 'browser-plugins', sessions: size, plugins, openMs, managerMs, filterMs, inspections }))
+    assert.deepEqual(errors, [])
+    return
+  }
   const search = page.getByPlaceholder('Search sessions…')
   const searchStarted = performance.now()
   await search.fill('Performance session 0')

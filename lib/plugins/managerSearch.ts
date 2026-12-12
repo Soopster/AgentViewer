@@ -41,14 +41,32 @@ export function matchesPluginSearch(query: string, fields: readonly (string | un
   return tokens.every(token => text.includes(token))
 }
 
-/** Search metadata only; never activate a plugin to find it. */
-export function filterPluginManagerEntries<T extends PluginManifest | ProviderPlugin>(entries: readonly T[], query: string, filter: PluginEnablementFilter = 'all', disabled: ReadonlySet<string> = NO_DISABLED): T[] {
-  return entries.filter(entry => (filter === 'all' || disabled.has(entry.id) === (filter === 'disabled')) && matchesPluginSearch(query, [
+// Catalog revisions replace manifest objects. Weak keys let removed mods
+// disappear without rebuilding the bundled search index.
+const searchText = new WeakMap<PluginManifest | ProviderPlugin, string>()
+const byTitle = new Intl.Collator(undefined, { sensitivity: 'base' })
+function pluginText(entry: PluginManifest | ProviderPlugin) {
+  const cached = searchText.get(entry)
+  if (cached !== undefined) return cached
+  const text = [
     entry.id, entry.title, entry.description, pluginCategory(entry),
     ...('renderers' in entry ? [
       ...entry.renderers,
       isLocalManifest(entry) ? 'local mod' : 'bundled',
       ...entry.commands.flatMap(command => [command.id, command.label, ...(command.keywords ?? [])]),
     ] : ['provider', entry.providerId]),
-  ])).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id))
+  ].filter(Boolean).join(' ').toLowerCase()
+  searchText.set(entry, text)
+  return text
+}
+
+/** Search metadata only; never activate a plugin to find it. */
+export function filterPluginManagerEntries<T extends PluginManifest | ProviderPlugin>(entries: readonly T[], query: string, filter: PluginEnablementFilter = 'all', disabled: ReadonlySet<string> = NO_DISABLED): T[] {
+  const tokens = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  return entries.filter(entry => {
+    if (filter !== 'all' && disabled.has(entry.id) !== (filter === 'disabled')) return false
+    if (!tokens.length) return true
+    const text = pluginText(entry)
+    return tokens.every(token => text.includes(token))
+  }).sort((a, b) => byTitle.compare(a.title, b.title) || a.id.localeCompare(b.id))
 }

@@ -5,11 +5,12 @@ import { useModAppHost } from '../../lib/plugins/useModAppHost'
 import { useModSurfaces } from '../../lib/plugins/modSurfaces'
 import { getCurrentTheme, subscribeTheme } from '../../lib/themes'
 import { dispatchPluginCommand, dispatchPluginCommandWhenShown } from '../../lib/plugins/commandBus'
-import type { PluginSessionActivity, PluginActivitySnapshot } from '../../lib/plugins/application'
+import type { PluginSessionActivity } from '../../lib/plugins/application'
 import type { Session } from '../../lib/types'
 import { sessionIdentityKey } from '../../lib/sessionIdentity'
+import { createActivityCatalog } from './activityCatalog'
 import { useApplicationPlugins } from '../../lib/plugins/useApplicationPlugins'
-import { pluginRuntimeActivity, pluginRuntimeRefs, pluginWaiting } from '../../lib/plugins/runtimeActivity'
+import { pluginRuntimeActivity, pluginWaiting } from '../../lib/plugins/runtimeActivity'
 import { getPluginCommand, isPluginSurfaceId, type PluginSurfaceId } from '../../lib/plugins/catalog'
 import { subscribePluginCommands } from '../../lib/plugins/commandBus'
 import { isPluginEnabled } from '../../lib/plugins/enablement'
@@ -73,10 +74,19 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
     webNotifications.service.show('error', text)
   }, [])
   const [overlay, setOverlay] = useState<{ surface: PluginSurfaceId; cwd: string | null; session: Session | null; path?: string } | null>(null)
-  const teamAttentionRef = useRef(teamAttention)
-  teamAttentionRef.current = teamAttention
-  const context = useRef<{ sessions: readonly Session[]; selectedSession: Session | null; cwd: string | null }>({ sessions, selectedSession, cwd })
-  context.current = { sessions, selectedSession, cwd }
+  const catalog = useMemo(() => createActivityCatalog(sessions), [sessions])
+  const teams = useMemo(() => {
+    const result = new Map<string, { waiting: number; finished: number }>()
+    if (teamAttention && Object.keys(teamAttention).length) {
+      for (const { key, target } of catalog.rows) {
+        const mark = teamAttention[`${target.provider}:${target.sessionId}`]
+        if (mark) result.set(key, mark)
+      }
+    }
+    return result
+  }, [catalog, teamAttention])
+  const context = useRef({ catalog, teams, selectedSession, cwd })
+  context.current = { catalog, teams, selectedSession, cwd }
   const services = useMemo<PluginApplicationServices>(() => ({ activity: webActivityFeed, repository: { readGit, readProof: (cwd, signal) => webProof.read(cwd, signal) }, permissions: {
     respond: async (target, permissionId, response) => {
       const res = await fetch(`/api/sessions/${encodeURIComponent(target.sessionId)}/actions`, {
@@ -138,17 +148,12 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
   const acceptActivity = useCallback((activity: ReadonlyMap<string, PluginSessionActivity>, pending?: ReadonlyMap<string, readonly PendingPermission[]>, started?: ReadonlyMap<string, number>, runtime?: unknown) => {
     setModActivity(previous => JSON.stringify([...previous]) === JSON.stringify([...activity]) ? previous : activity)
     const current = context.current
-    publish({ activity, now: Date.now(),
-      sessions: [...new Map<string, PluginActivitySnapshot['sessions'][number]>([
-        // A running session outside this listing is still openable.
-        ...[...pluginRuntimeRefs(runtime)].map(([key, target]) => [key, { key, title: '', target }] as const),
-        ...current.sessions.map(session => [sessionIdentityKey(session), { key: sessionIdentityKey(session), title: session.customTitle || session.summary || session.firstPrompt || session.sessionId, cwd: session.cwd ?? null, target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } }] as const),
-      ]).values()],
+    publish({ activity, now: Date.now(), sessions: current.catalog.activityRows(runtime),
       waiting: pluginWaiting((runtime as { waiting?: unknown } | undefined)?.waiting),
       selectedKey: current.selectedSession ? sessionIdentityKey(current.selectedSession) : null,
       focused: document.visibilityState !== 'hidden' && document.hasFocus(),
       cwd: current.cwd, ...(pending ? { pending } : {}), ...(started ? { started } : {}),
-      teams: new Map(current.sessions.flatMap(session => { const mark = teamAttentionRef.current?.[`${session.provider ?? 'claude'}:${session.sessionId}`]; return mark ? [[sessionIdentityKey(session), mark] as const] : [] })),
+      teams: current.teams,
     })
   }, [publish])
   useEffect(() => subscribeSessionsRunning(body => {
@@ -194,10 +199,14 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
       setOverlay({ surface: 'files', cwd, session: selectedSession, path })
     },
   }), [openSession, cwd, selectedSession])
+  const modSessions = useMemo(() => catalog.rows.map(row => {
+    const startedAt = runningSince.get(row.key)
+    return { ...row, activity: modActivity.get(row.key) ?? 'idle' as const, ...(startedAt !== undefined ? { startedAt } : {}) }
+  }), [catalog, modActivity, runningSince])
   const modAppSnapshot = useMemo<Omit<import('../../lib/plugins/modApp').ModAppSnapshot, 'version' | 'instanceId' | 'commands'>>(() => ({ renderer: 'web', cwd, theme, focused: appFocused, focusedSurface: modSurfaces.focused, surfaces: modSurfaces.surfaces,
     selectedKey: selectedSession ? sessionIdentityKey(selectedSession) : null,
-    sessions: sessions.map(session => ({ key: sessionIdentityKey(session), title: session.customTitle || session.summary || session.firstPrompt || session.sessionId, cwd: session.cwd ?? null, activity: modActivity.get(sessionIdentityKey(session)) ?? 'idle', ...(runningSince.has(sessionIdentityKey(session)) ? { startedAt: runningSince.get(sessionIdentityKey(session)) } : {}), target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } })),
-  } as const), [cwd, theme, appFocused, modSurfaces, selectedSession, sessions, modActivity, runningSince])
+    sessions: modSessions,
+  } as const), [cwd, theme, appFocused, modSurfaces, selectedSession, modSessions])
   useModAppHost(modAppSnapshot, modActions)
   // Closes the surface that asked, never another: a view may run a command that opens
   // a different overlay and then close itself (What's new in Agent Viewer's Try it).

@@ -29,15 +29,33 @@ export type ModApp = {
   openFile: (path: string, line?: number) => Promise<void>
 }
 export const EMPTY_MOD_APP: ModAppSnapshot = Object.freeze({ version: 1, instanceId: '', renderer: 'web', cwd: null, theme: null, focused: null, focusedSurface: null, surfaces: [], selectedKey: null, sessions: [], commands: [] })
+// Selection, focus and surface changes don't require cloning the whole catalog.
+// Compare by value even for repeat publications of a mutable caller-owned list.
+function sameSessions(a: ModAppSnapshot['sessions'], b: ModAppSnapshot['sessions']) {
+  return a === b || (a.length === b.length && a.every((row, i) => {
+    const other = b[i]
+    return row.key === other.key && row.title === other.title && row.cwd === other.cwd &&
+      row.activity === other.activity && row.startedAt === other.startedAt &&
+      row.target.provider === other.target.provider && row.target.providerInstanceId === other.target.providerInstanceId &&
+      row.target.sessionId === other.target.sessionId
+  }))
+}
+
 let snapshot = EMPTY_MOD_APP
+let metadata = JSON.stringify({ ...snapshot, sessions: undefined })
 const listeners = new Set<() => void>()
 let host: { runCommand: (id: string) => boolean | void; openSession?: (target: PluginSessionRef) => void | Promise<void>; openFile?: (path: string, line?: number) => void | Promise<void> } | null = null
 export const modAppStore = {
   getSnapshot: () => snapshot,
   subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
   publish(next: ModAppSnapshot) {
-    if (JSON.stringify(next) === JSON.stringify(snapshot)) return
-    snapshot = freezeSnapshot(next)
+    const signature = JSON.stringify({ ...next, sessions: undefined })
+    const reuse = sameSessions(next.sessions, snapshot.sessions)
+    if (reuse && signature === metadata) return
+    snapshot = reuse
+      ? Object.freeze({ ...freezeSnapshot({ ...next, sessions: [] }), sessions: snapshot.sessions })
+      : freezeSnapshot(next)
+    metadata = signature
     for (const listener of listeners) listener()
   },
   bind(next: NonNullable<typeof host>) { host = next; return () => { if (host === next) host = null } },
@@ -98,6 +116,9 @@ export function modAppFor(manifest: Pick<LocalPluginManifest, 'id' | 'appService
   }
 }
 
+export const MOD_HTTP_SESSION_LIMIT = 2000
+export const MOD_HTTP_TITLE_LIMIT = 300
+
 /** HTTP inputs are reduced to public context, never spread into inspection files. */
 export function decodeModAppSnapshot(raw: unknown): ModAppSnapshot | undefined {
   if (!raw || typeof raw !== 'object') return undefined
@@ -105,12 +126,12 @@ export function decodeModAppSnapshot(raw: unknown): ModAppSnapshot | undefined {
   if (v.version !== 1 || (v.renderer !== 'web' && v.renderer !== 'tui') || typeof v.instanceId !== 'string' || !/^(web|tui)-[a-zA-Z0-9-]{1,100}$/.test(v.instanceId)) return undefined
   const text = (value: unknown, max = 4096) => typeof value === 'string' ? value.slice(0, max) : null
   const sessions: ModAppSnapshot['sessions'][number][] = []
-  for (const item of Array.isArray(v.sessions) ? v.sessions.slice(0, 2000) : []) {
+  for (const item of Array.isArray(v.sessions) ? v.sessions.slice(0, MOD_HTTP_SESSION_LIMIT) : []) {
     if (!item || typeof item !== 'object') continue
     const row = item as Record<string, unknown>
     const effect = decodeModAppEffect({ type: 'session', target: row.target })
     if (effect?.type !== 'session' || !text(row.key)) continue
-    sessions.push({ key: text(row.key)!, title: text(row.title, 300) ?? '', cwd: text(row.cwd), target: effect.target, activity: row.activity === 'running' || row.activity === 'needs-input' || row.activity === 'waiting' ? row.activity : 'idle' })
+    sessions.push({ key: text(row.key)!, title: text(row.title, MOD_HTTP_TITLE_LIMIT) ?? '', cwd: text(row.cwd), target: effect.target, activity: row.activity === 'running' || row.activity === 'needs-input' || row.activity === 'waiting' ? row.activity : 'idle' })
   }
   return freezeSnapshot({ version: 1, instanceId: v.instanceId, renderer: v.renderer, cwd: text(v.cwd), theme: text(v.theme, 100), focused: typeof v.focused === 'boolean' ? v.focused : null, focusedSurface: text(v.focusedSurface, 128), selectedKey: text(v.selectedKey), sessions,
     surfaces: (Array.isArray(v.surfaces) ? v.surfaces.slice(0, 200) : []).flatMap((row: { id?: unknown; placement?: unknown } | null) => row && typeof row.id === 'string' && typeof row.placement === 'string' ? [{ id: row.id.slice(0, 128), placement: row.placement.slice(0, 32) }] : []),
