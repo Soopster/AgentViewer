@@ -69,7 +69,9 @@ export const SessionRow = memo(function SessionRow({
       style={{
         // Compact rows are one line, the TUI's outside comfortable density.
         padding: rows.explorer ? '4px 12px 4px 8px' : rows.compact ? '4px 12px 4px 24px' : '6px 12px 6px 24px',
-        contentVisibility: 'auto',
+        // Windowed lists already bound the mounted rows. Measure their real
+        // height on mount so they don't resize again near the viewport.
+        contentVisibility: rows.windowRows ? undefined : 'auto',
         // Keep the measured height after the row scrolls out of view.
         containIntrinsicSize: rows.compact ? 'auto 26px' : 'auto 58px',
       }}

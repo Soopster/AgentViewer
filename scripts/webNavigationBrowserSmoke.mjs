@@ -65,7 +65,7 @@ try {
   const alpha = page.locator('[data-session-key="claude:alpha"]')
   const beta = page.locator('[data-session-key="claude:beta"]')
   await alpha.waitFor()
-  const search = page.getByPlaceholder('Search title, tags, path, prompt…')
+  const search = page.getByLabel('Search sessions', { exact: true })
   await search.fill('Beta')
   await alpha.waitFor({ state: 'detached' })
   await beta.waitFor()

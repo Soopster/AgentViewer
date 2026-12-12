@@ -16,15 +16,6 @@ import {
 
 const ACTIVITY_KEY = 'agentViewer:sidebarActivity'
 
-function useDebouncedValue<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const id = window.setTimeout(() => setDebounced(value), delayMs)
-    return () => window.clearTimeout(id)
-  }, [value, delayMs])
-  return debounced
-}
-
 export function useSessionListModel(sessions: Session[], selectedKey?: string | null, keyOf?: (session: Session) => string, openSessions: readonly Session[] = [], { explorer = false, searchEnabled = true } = {}) {
   const startup = useWebStartup()
   const [searchText, setSearchText] = useState('')
@@ -83,8 +74,8 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
     })
   }, [])
   const inboxVersion = useSessionInboxVersion()
-  const debouncedSearchText = useDebouncedValue(searchText, 120)
-  const deferredSearchText = useDeferredValue(debouncedSearchText)
+  // Filtering is local. Let React defer the work without a fixed typing delay.
+  const deferredSearchText = useDeferredValue(searchText)
   const normalizedSearch = searchEnabled ? deferredSearchText.trim().toLowerCase() : ''
   const indexSessions = useMemo(() => createSessionListIndexer(), [])
   // The rail's resting filters, as the TUI applies them: a search shows
@@ -113,16 +104,17 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
     : liftSidebarActivity(filteredSessions, (entry) => entry.session, (session) => liveStates.get(liveStateKey(session)), isSessionPinned),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [filteredSessions, liveStates, normalizedSearch, inboxVersion])
-  const { childrenByParentId } = useMemo(() => groupByProject(filteredSessions), [filteredSessions])
+  const grouped = useMemo(() => groupByProject(filteredSessions), [filteredSessions])
+  const { childrenByParentId } = grouped
   const groups = useMemo(() => {
-    const projectGroups = groupByProject(rest).groups
+    const projectGroups = lifted.length ? groupByProject(rest).groups : grouped.groups
     const coordinator = projectGroups.filter((group) => isCoordinatorRunProject(group.projectName))
     if (coordinator.length === 0) return projectGroups
     return [
       ...projectGroups.filter((group) => !isCoordinatorRunProject(group.projectName)),
       { projectDir: 'coordinator-runs', projectName: COORDINATOR_RUNS_LABEL, sessions: coordinator.flatMap((group) => group.sessions) },
     ]
-  }, [rest])
+  }, [grouped, lifted.length, rest])
   const liftedGroups = useMemo(() => lifted.map((group) => ({ key: group.key, label: group.label, sessions: group.items.map((entry) => entry.session) })), [lifted])
   const showProviderPerRow = useMemo(
     () => new Set(filteredSessions.map((entry) => entry.session.provider ?? 'claude')).size > 1,

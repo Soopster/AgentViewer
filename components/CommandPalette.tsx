@@ -5,17 +5,15 @@ import { useIndexedMessageSearch } from './command-palette/useIndexedMessageSear
 import { usePaletteActions } from './command-palette/paletteActions'
 
 import { type CommandPaletteProps, type PaletteItem, type IndexedMessageItem } from './command-palette/types'
-import { MESSAGE_SEARCH_RESULT_LIMIT, sessionTabKey, getSessionTitle, getSessionKeywords, getSessionSortMs, sessionFromPersistedRecord, bestScore, highlightTermsForQuery, highlightedSnippetParts } from './command-palette/searchModel'
+import { MESSAGE_SEARCH_RESULT_LIMIT, sessionTabKey, indexPaletteSessions, rankPaletteSessions, sessionFromPersistedRecord, bestScore, highlightTermsForQuery, highlightedSnippetParts } from './command-palette/searchModel'
 import { providerStyle, providerIconLabel, messageTypeLabel, formatMessageMatchTime } from './command-palette/presentation'
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { FolderOpen, Search } from 'lucide-react'
 
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
-import { normalizeProjectPath, pathBasename, sameProjectPath } from '@/lib/projectPaths'
+import { pathBasename, sameProjectPath } from '@/lib/projectPaths'
 import { applyTheme, getCurrentTheme, subscribeTheme, THEME_GROUPS, THEME_META } from '@/lib/themes'
-
-import type { Session } from '@/lib/types'
 
 function ActiveDot() {
   return (
@@ -105,86 +103,41 @@ export default function CommandPalette({
 
   const actions = usePaletteActions(props, { indexRebuild, rebuildSearchIndex })
 
-  const projectItems = useMemo(() => {
-    const groups = new Map<string, {
-      projectDir: string
-      projectName: string
-      sessions: Session[]
-      keywords: string[]
-      score: number
-      active: boolean
-    }>()
-
-    for (const session of sessions) {
-      const normalizedDir = normalizeProjectPath(session.cwd) || '—'
-      const projectName = pathBasename(normalizedDir) || '—'
-      const current = groups.get(normalizedDir)
-      const keywords = getSessionKeywords(session)
-      if (current) {
-        current.sessions.push(session)
-        current.keywords.push(...keywords)
-        current.score = Math.max(current.score, getSessionSortMs(session))
-        continue
-      }
-      groups.set(normalizedDir, {
-        projectDir: normalizedDir,
-        projectName,
-        sessions: [session],
-        keywords,
-        score: getSessionSortMs(session),
-        active: sameProjectPath(selectedProject?.dir, normalizedDir),
-      })
-    }
-
-    return [...groups.values()]
-      .map((group) => {
-        const score = normalizedQuery
-          ? bestScore([group.projectName, group.projectDir, ...group.keywords], normalizedQuery)
-          : group.score
-        return {
-          id: `project:${group.projectDir}`,
-          label: group.projectName,
-          description: group.projectDir === '—' ? 'Unknown project path' : group.projectDir,
-          icon: <FolderOpen size={16} />,
-          shortcut: `${group.sessions.length}`,
-          active: group.active,
-          group: 'projects' as const,
-          keywords: [group.projectName, group.projectDir, ...group.keywords],
-          score,
-          run: () => onSelectProject(group.projectDir, group.projectName, group.sessions),
-        }
-      })
-      .filter((item) => normalizedQuery ? item.score >= 0 : true)
-      .sort((a, b) => b.score - a.score || a.label.localeCompare(b.label))
-      .slice(0, 8)
-  }, [onSelectProject, normalizedQuery, selectedProject?.dir, sessions])
+  const catalog = useMemo(() => indexPaletteSessions(sessions), [sessions])
+  const ranked = useMemo(() => rankPaletteSessions(catalog, normalizedQuery), [catalog, normalizedQuery])
+  const projectItems = useMemo(() => ranked.projects.map(({ dir, label, sessions, score }) => ({
+    id: `project:${dir}`,
+    label,
+    description: dir === '—' ? 'Unknown project path' : dir,
+    icon: <FolderOpen size={16} />,
+    shortcut: String(sessions.length),
+    active: sameProjectPath(selectedProject?.dir, dir),
+    group: 'projects' as const,
+    keywords: [label, dir],
+    score,
+    run: () => onSelectProject(dir, label, sessions),
+  })), [onSelectProject, ranked, selectedProject?.dir])
 
   const sessionItems = useMemo(() => {
-    return sessions
-      .map((session) => {
-        const title = getSessionTitle(session)
-        const project = session.cwd ? pathBasename(session.cwd) || session.cwd : 'No project'
-        const keywords = getSessionKeywords(session)
-        const score = normalizedQuery
-          ? bestScore(keywords, normalizedQuery)
-          : getSessionSortMs(session)
-        return {
-          id: `session:${sessionTabKey(session)}`,
-          label: title,
-          description: session.cwd ? `${project} · ${session.provider ?? LEGACY_SESSION_PROVIDER}` : (session.provider ?? LEGACY_SESSION_PROVIDER),
-          icon: <Search size={16} />,
-          shortcut: session.sessionId.slice(-6),
-          active: sessionTabKey(session) === sessionTabKey(selectedSession ?? { sessionId: '', provider: 'claude' }),
-          group: 'sessions' as const,
-          keywords,
-          score,
-          run: () => onSelectSession(session),
-        }
-      })
-      .filter((item) => normalizedQuery ? item.score >= 0 : true)
-      .sort((a, b) => b.score - a.score || a.label.localeCompare(b.label))
-      .slice(0, 12)
-  }, [onSelectSession, normalizedQuery, selectedSession, sessions])
+    const selectedKey = selectedSession && sessionTabKey(selectedSession)
+    return ranked.sessions.map(({ entry: { session, label, keywords }, score }) => {
+      const key = sessionTabKey(session)
+      const provider = session.provider ?? LEGACY_SESSION_PROVIDER
+      return {
+        id: `session:${key}`,
+        label,
+        provider,
+        description: session.cwd ? `${pathBasename(session.cwd) || session.cwd} · ${provider}` : provider,
+        icon: <Search size={16} />,
+        shortcut: session.sessionId.slice(-6),
+        active: key === selectedKey,
+        group: 'sessions' as const,
+        keywords,
+        score,
+        run: () => onSelectSession(session),
+      }
+    })
+  }, [onSelectSession, ranked, selectedSession])
 
   const indexedMessageItems = useMemo((): IndexedMessageItem[] => {
     if (normalizedQuery.length < 2) return []
@@ -457,7 +410,7 @@ export default function CommandPalette({
               <CommandSeparator />
               <CommandGroup heading="Sessions">
                 {sessionItems.map((item) => {
-                  const provider = sessions.find((session) => sessionTabKey(session) === item.id.slice('session:'.length))?.provider ?? LEGACY_SESSION_PROVIDER
+                  const { provider } = item
                   const style = providerStyle(provider)
                   return (
                     <CommandItem

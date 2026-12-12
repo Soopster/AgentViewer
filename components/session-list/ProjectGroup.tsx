@@ -13,6 +13,7 @@ import type { Session } from '@/lib/types'
 
 import { sessionTabKey } from './presentation'
 
+import { SessionBatches } from './SessionBatches'
 import { SessionRowGroup } from './SessionRowGroup'
 
 const EMPTY_SESSIONS: Session[] = []
@@ -67,8 +68,38 @@ export const ProjectGroup = memo(function ProjectGroup({
     if (!scrollToSessionKey) return
     if (sessions.some((session) => sessionTabKey(session) === scrollToSessionKey)) {
       setCollapsed(false)
+      const bucket = dated?.find(group => group.items.some(session => sessionTabKey(session) === scrollToSessionKey))
+      if (bucket) {
+        const key = `${projectKey}:date:${bucket.label}`
+        const foldedByDefault = isDateBucketCollapsedByDefault(bucket.label)
+        setCollapsedDates(current => {
+          if (current.has(key) === foldedByDefault) return current
+          const next = new Set(current)
+          if (foldedByDefault) next.add(key)
+          else next.delete(key)
+          return next
+        })
+      }
     }
-  }, [scrollToSessionKey, sessions])
+  }, [dated, projectKey, scrollToSessionKey, sessions])
+
+  const renderSessions = (items: Session[]) => (
+    <SessionBatches items={items} sessionKey={sessionTabKey} revealKey={scrollToSessionKey}>
+      {(session) => (
+        <SessionRowGroup
+          key={sessionTabKey(session)}
+          session={session}
+          selected={sessionTabKey(session) === selectedId}
+          selectedId={selectedId}
+          hydrated={hydrated}
+          knownChildren={childrenByParentId?.get(sessionIdentityKey(session)) ?? EMPTY_SESSIONS}
+          onSelect={onSelect}
+          onRename={onRename}
+          onTag={onTag}
+        />
+      )}
+    </SessionBatches>
+  )
 
   return (
     <div>
@@ -150,35 +181,11 @@ export const ProjectGroup = memo(function ProjectGroup({
               <span>{bucket.label}</span>
               <span style={{ marginLeft: 'auto' }}>{bucket.items.length}</span>
             </div>
-            {folded ? null : bucket.items.map((session) => (
-              <SessionRowGroup
-                key={sessionTabKey(session)}
-                session={session}
-                selected={sessionTabKey(session) === selectedId}
-                selectedId={selectedId}
-                hydrated={hydrated}
-                knownChildren={childrenByParentId?.get(sessionIdentityKey(session)) ?? EMPTY_SESSIONS}
-                onSelect={onSelect}
-                onRename={onRename}
-                onTag={onTag}
-              />
-            ))}
+            {folded ? null : renderSessions(bucket.items)}
           </div>
         )
       })}
-      {!collapsed && !dated && sessions.map((session) => (
-        <SessionRowGroup
-          key={sessionTabKey(session)}
-          session={session}
-          selected={sessionTabKey(session) === selectedId}
-          selectedId={selectedId}
-          hydrated={hydrated}
-          knownChildren={childrenByParentId?.get(sessionIdentityKey(session)) ?? EMPTY_SESSIONS}
-          onSelect={onSelect}
-          onRename={onRename}
-          onTag={onTag}
-        />
-      ))}
+      {!collapsed && !dated && renderSessions(sessions)}
     </div>
   )
 })

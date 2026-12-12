@@ -17,6 +17,7 @@ import { SessionRowGroup } from './session-list/SessionRowGroup'
 import { useSidebarSubagents } from './session-list/useSidebarSubagents'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 
+import { SESSION_WINDOW_THRESHOLD, SessionBatches } from './session-list/SessionBatches'
 import { ProjectGroup } from './session-list/ProjectGroup'
 
 import { memo, useState, useRef, useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
@@ -214,7 +215,9 @@ function SessionListInner({
     setCompactRowsState(value)
     try { window.localStorage.setItem('agentViewer:sidebarCompact', value ? '1' : '0') } catch { /* ignore */ }
   }
+  const windowRows = filteredSessions.length > SESSION_WINDOW_THRESHOLD
   const sidebarRows = useMemo(() => ({
+    windowRows,
     compact: compactRows || explorer,
     explorer,
     subagentSummaries,
@@ -222,7 +225,7 @@ function SessionListInner({
     openMenu: (session: Session, point: { x: number; y: number }) => setSessionMenu({ session, ...point }),
     renameKey,
     clearRename: () => setRenameKey(null),
-  }), [compactRows, explorer, openSessions, renameKey, subagentSummaries])
+  }), [compactRows, explorer, openSessions, renameKey, subagentSummaries, windowRows])
 
   useEffect(() => {
     if (previousProviderRef.current === provider) return
@@ -251,13 +254,30 @@ function SessionListInner({
     let attempts = 0
     const scrollToRow = () => {
       const root = rootRef.current
-      const row = root
-        ? Array.from(root.querySelectorAll<HTMLElement>('[data-session-key]'))
-            .find((candidate) => candidate.dataset.sessionKey === scrollToSessionRequest.sessionKey)
-        : null
+      const row = root?.querySelector<HTMLElement>(`[data-session-key="${CSS.escape(scrollToSessionRequest.sessionKey)}"]`)
 
       if (row) {
-        row.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
+        // Animating through thousands of unmeasured rows moves the target
+        // during the animation. Jump directly and align after nearby rows mount.
+        const content = row.closest('[data-slot="sidebar-content"]')
+        const distant = content &&
+          Math.abs(row.getBoundingClientRect().top - content.getBoundingClientRect().top) > content.clientHeight * 2
+        row.scrollIntoView({ block: 'center', inline: 'nearest', behavior: distant ? 'instant' : 'smooth' })
+        if (distant) {
+          // IntersectionObserver delivers after layout, then React mounts the
+          // neighboring batches. Correct only if those measurements hide the row.
+          let frames = 0
+          const checkTarget = () => {
+            if (!row.isConnected) return
+            const viewport = content.getBoundingClientRect()
+            const target = row.getBoundingClientRect()
+            if (target.top < viewport.top || target.bottom > viewport.bottom + 1) {
+              row.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+            }
+            if (++frames < 5) frameId = requestAnimationFrame(checkTarget)
+          }
+          frameId = requestAnimationFrame(checkTarget)
+        }
         return
       }
 
@@ -533,7 +553,7 @@ function SessionListInner({
                         {filteredSessions.length}
                       </div>
                     </div>
-                    <div
+                    <div data-session-popover
                       style={{
                         maxHeight: 'min(72vh, 720px)',
                         overflowY: 'auto',
@@ -558,7 +578,9 @@ function SessionListInner({
                           onTag={onTag}
                         />
                       ))}
-                      {sortMode === 'time' && timeEntries.map((entry) => {
+                      {sortMode === 'time' && <SessionBatches items={timeEntries}
+                        sessionKey={entry => entry.type === 'session' ? sessionTabKey(entry.session) : null}
+                        revealKey={scrollToSessionRequest?.sessionKey}>{(entry) => {
                         if (entry.type === 'header') {
                           const isProjectSelected = sameProjectPath(selectedProject, entry.projectDir)
                           return (
@@ -617,7 +639,7 @@ function SessionListInner({
                             onTag={onTag}
                           />
                         )
-                      })}
+                      }}</SessionBatches>}
                     </div>
                   </>
                 )}
@@ -1156,7 +1178,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 <h2 className="border-b border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-2)]">
                   {section === 'active' ? 'Needs you · running' : 'Open sessions'}
                 </h2>
-                {sectionRows.length ? sectionRows.map(renderSessionRow) : (
+                {sectionRows.length ? <SessionBatches items={sectionRows} sessionKey={sessionTabKey} revealKey={scrollToSessionRequest?.sessionKey}>{renderSessionRow}</SessionBatches> : (
                   <p className="px-3 py-4 text-xs text-[var(--text-3)]">{section === 'active' ? 'No sessions need input or are running.' : 'No open sessions.'}</p>
                 )}
               </section>
@@ -1164,7 +1186,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
           {explorer && !sectionsEnabled && openRows.length > 0 && (
             <section aria-label="Open sessions" className="border-b border-[var(--border)]">
               <h2 className="px-3 py-1.5 text-xs font-medium text-[var(--text-2)]">Open sessions</h2>
-              {openRows.map(renderSessionRow)}
+              <SessionBatches items={openRows} sessionKey={sessionTabKey} revealKey={scrollToSessionRequest?.sessionKey}>{renderSessionRow}</SessionBatches>
             </section>
           )}
           {error && (
@@ -1218,7 +1240,9 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 dateGroups={!explorer}
               />
             ))}
-            {!loading && !error && sortMode === 'time' && timeEntries.map((entry) => {
+            {!loading && !error && sortMode === 'time' && <SessionBatches items={timeEntries}
+              sessionKey={entry => entry.type === 'session' ? sessionTabKey(entry.session) : null}
+              revealKey={scrollToSessionRequest?.sessionKey}>{(entry) => {
               if (entry.type === 'header') {
                 const isProjectSelected = sameProjectPath(selectedProject, entry.projectDir)
                 return (
@@ -1277,7 +1301,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                   onTag={onTag}
                 />
               )
-            })}
+            }}</SessionBatches>}
           {!loading && !error && filteredSessions.length === 0 && (
             <div
               style={{

@@ -1,4 +1,5 @@
 import type { PersistedSessionRecord } from '@/lib/sessionPersistence'
+import { normalizeProjectPath, pathBasename } from '@/lib/projectPaths'
 import type { Session } from '@/lib/types'
 
 import { type HighlightPart } from './types'
@@ -52,26 +53,69 @@ export function sessionFromPersistedRecord(record: PersistedSessionRecord): Sess
   }
 }
 
-function scoreMatch(text: string, query: string): number {
-  if (!query) return 0
-  const normalizedText = text.toLowerCase()
+function scoreMatch(normalizedText: string, query: string, pieces: string[]): number {
   if (normalizedText === query) return 300
   if (normalizedText.startsWith(query)) return 220 - normalizedText.length / 100
   const index = normalizedText.indexOf(query)
   if (index >= 0) return 160 - index
-  const pieces = query.split(/\s+/).filter(Boolean)
   if (pieces.length > 1 && pieces.every((piece) => normalizedText.includes(piece))) return 120
   return -1
 }
 
 export function bestScore(fields: string[], query: string): number {
   if (!query) return 0
+  return scoreFields(fields, query, query.split(/\s+/).filter(Boolean))
+}
+
+function scoreFields(fields: string[], query: string, pieces: string[]): number {
   let best = -1
   for (const field of fields) {
-    const score = scoreMatch(field, query)
+    const score = scoreMatch(field.toLowerCase(), query, pieces)
+    if (score === 300) return score
     if (score > best) best = score
   }
   return best
+}
+
+// Build once per catalog. Project matching uses the best score of any
+// member, so it never needs a second copy of every prompt and tag.
+export function indexPaletteSessions(sessions: Session[]) {
+  const groups = new Map<string, { dir: string; label: string; sessions: Session[] }>()
+  const entries = sessions.map(session => {
+    const dir = normalizeProjectPath(session.cwd) || '—'
+    let group = groups.get(dir)
+    if (!group) {
+      group = { dir, label: pathBasename(dir) || '—', sessions: [] }
+      groups.set(dir, group)
+    }
+    group.sessions.push(session)
+    const keywords = getSessionKeywords(session)
+    return { session, group, label: keywords[0], keywords, time: getSessionSortMs(session) }
+  })
+  return { groups, entries }
+}
+
+export function rankPaletteSessions(index: ReturnType<typeof indexPaletteSessions>, query: string) {
+  const pieces = query.split(/\s+/).filter(Boolean)
+  const projects = new Map<string, { label: string; dir: string; sessions: Session[]; score: number }>()
+  for (const group of index.groups.values()) {
+    const score = query ? scoreFields([group.label, group.dir], query, pieces) : -Infinity
+    projects.set(group.dir, { ...group, score })
+  }
+  const matches = []
+  for (const entry of index.entries) {
+    const score = query ? scoreFields(entry.keywords, query, pieces) : entry.time
+    if (query && score < 0) continue
+    const project = projects.get(entry.group.dir)!
+    project.score = Math.max(project.score, score)
+    matches.push({ entry, score, label: entry.label })
+  }
+  const compare = (a: { score: number; label: string }, b: { score: number; label: string }) =>
+    b.score - a.score || a.label.localeCompare(b.label)
+  return {
+    projects: [...projects.values()].filter(group => !query || group.score >= 0).sort(compare).slice(0, 8),
+    sessions: matches.sort(compare).slice(0, 12),
+  }
 }
 
 export function highlightTermsForQuery(query: string): string[] {

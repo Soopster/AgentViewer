@@ -112,7 +112,7 @@ export const SessionRowGroup = memo(function SessionRowGroup({
   ) : null
 
   return (
-    <div>
+    <div data-expanded-session={expanded || undefined}>
       <div style={{ position: 'relative' }}>
         {!explorer && disclosure}
         <SessionRow

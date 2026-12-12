@@ -31,7 +31,7 @@ if (contentKind === 'mixed') {
   }
 }
 const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE })
-try {
+async function run() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' })
   const apiRequests = new Set()
   await context.route('**/*', async route => {
@@ -91,8 +91,89 @@ try {
   assert.equal(await page.locator('[data-session-key="codex:perf-0"]').count(), 1)
   // The sidebar filter is independent of transcript search; clear it before
   // opening so the selected session's transcript controls can mount.
+  const clearStarted = performance.now()
   await search.fill('')
   await page.waitForFunction(() => document.querySelectorAll('[data-session-key]').length >= 2)
+  if (process.env.WEB_PERF_SIDEBAR === '1') {
+    assert.ok(size >= 6, 'sidebar workload requires at least six sessions')
+    const rail = page.locator('[data-slot="sidebar-content"]').first()
+    const row = i => page.locator(`[data-session-key="codex:perf-${i}"]`)
+    const reportRail = async (workload, started) => {
+      await settle()
+      console.log(JSON.stringify({ workload, sessions: size, durationMs: performance.now() - started,
+        mounted: await rail.locator('[data-session-key]').count(), nodes: await rail.locator('*').count() }))
+    }
+    await reportRail('sidebar-clear', clearStarted)
+    const checkWindow = async () => {
+      const { count, visible } = await rail.evaluate(el => {
+        const bounds = el.getBoundingClientRect()
+        const rows = [...el.querySelectorAll('[data-session-key]')]
+        return { count: rows.length, visible: rows.some(row => {
+          const rect = row.getBoundingClientRect()
+          return rect.bottom > bounds.top && rect.top < bounds.bottom
+        }) }
+      })
+      assert.ok(visible, 'sidebar should show sessions at the current scroll position')
+      if (size >= 500) assert.ok(count < 200, `sidebar mounted ${count} rows`)
+    }
+    for (const mode of ['project', 'time']) {
+      if (mode === 'time') {
+        const started = performance.now()
+        await page.getByLabel('Sort sessions', { exact: true }).selectOption('time')
+        await reportRail('sidebar-time-sort', started)
+      }
+      for (const index of [size - 1, 0]) {
+        const started = performance.now()
+        await rail.evaluate((el, bottom) => { el.scrollTop = bottom ? el.scrollHeight : 0 }, index !== 0)
+        await row(index).waitFor({ timeout: 5000 })
+        await reportRail(`sidebar-${mode}-jump-${index}`, started)
+        await checkWindow()
+      }
+      for (const index of [0, 1, 0]) {
+        const started = performance.now()
+        await row(index).click()
+        const prefix = index === 0 ? '' : `perf-${index}:`
+        await page.locator(`[data-message-id="${prefix}message-${messageCount - 1}"]`).waitFor()
+        await reportRail(`sidebar-${mode}-open-${index}`, started)
+      }
+    }
+    await page.getByRole('checkbox', { name: 'Compact', exact: true }).check()
+    await settle()
+    for (const fraction of [0.25, 0.5, 0.75, 0]) {
+      await rail.evaluate((el, fraction) => { el.scrollTop = fraction * (el.scrollHeight - el.clientHeight) }, fraction)
+      await settle()
+      await settle()
+      await checkWindow()
+    }
+    const paletteStarted = performance.now()
+    await page.getByLabel('Open command palette', { exact: true }).click()
+    const query = page.getByPlaceholder('Search messages, sessions, projects, commands, or providers...')
+    await query.waitFor()
+    await reportRail('palette-open', paletteStarted)
+    const dialog = page.getByRole('dialog', { name: 'Command palette' })
+    const samplesMs = []
+    for (const offset of [1, 2, 3, 4, 5, 1]) {
+      const label = `Performance session ${size - offset}`
+      const started = performance.now()
+      await query.fill(label)
+      await dialog.getByText(label, { exact: true }).waitFor({ timeout: 5000 })
+      samplesMs.push(performance.now() - started)
+    }
+    console.log(JSON.stringify({ workload: 'palette-search', sessions: size, samplesMs }))
+    await dialog.getByText(`Performance session ${size - 1}`, { exact: true }).click()
+    await page.waitForTimeout(250)
+    await page.waitForFunction(key => {
+      const row = document.querySelector(`[data-session-key="${key}"].av-selected`)
+      const bounds = row?.closest('[data-slot="sidebar-content"]')?.getBoundingClientRect()
+      return bounds && row.getBoundingClientRect().top < bounds.bottom && row.getBoundingClientRect().bottom > bounds.top
+    }, `codex:perf-${size - 1}`, { timeout: 6000 })
+    await search.fill(`Performance session ${size - 1}`)
+    await page.waitForFunction(() => document.querySelectorAll('[data-session-key]').length === 1)
+    await row(size - 1).waitFor()
+    assert.equal(await rail.locator('[data-session-key]').count(), 1)
+    assert.deepEqual(errors, [])
+    return
+  }
   await page.evaluate(() => { window.__webPerfLongTasks = [] })
   const profiler = process.env.WEB_PERF_PROFILE ? await context.newCDPSession(page) : null
   if (profiler) {
@@ -250,6 +331,10 @@ try {
     await cdp.detach()
   }
   assert.deepEqual(errors, [])
+}
+
+try {
+  await run()
 } finally {
   await browser.close()
 }

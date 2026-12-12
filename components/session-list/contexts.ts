@@ -17,6 +17,7 @@ export const TeamAttentionContext = createContext<Record<string, SessionTeamAtte
 
 /** The rail's row behaviour, provided once: compact one-row entries, and the right-click session menu. */
 export type SidebarRowsValue = {
+  windowRows?: boolean
   compact: boolean
   explorer: boolean
   subagentSummaries?: ReadonlyMap<string, SubagentSummary[]>

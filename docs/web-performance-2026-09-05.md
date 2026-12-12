@@ -13,7 +13,7 @@ Use empty, small (100), medium (1,000), and large (10,000) datasets where releva
 | Workload | Current evidence / remaining work |
 | --- | --- |
 | Initial load and hydration, initial JavaScript | Production build passes; initial JavaScript reduced by 89,689 bytes (26,340 gzip); browser hydration baseline pending |
-| Session list, projects, tags, search, session switching | Indexing and time-order helpers measured at 100/1,000/10,000 sessions; mounted sidebar/browser baseline pending |
+| Session list, projects, tags, search, session switching | Indexing and time-order helpers measured at 100/1,000/10,000 sessions. Production Chrome sidebar measured at 1,000 and 5,000 sessions. |
 | Conversation, Full, Stream, Agents transcript views | Stream preview helper measured; other derivations and actual rendering pending |
 | Scroll, jump, follow-tail, resize, density, tool expansion | Headless 2,000-event search/view/scroll matrix passes; wheel-to-follow race fixed; resize/expansion coverage pending |
 | Live tokens, tool updates, persisted handoff, idle polling | Stream preview helper live-update benchmark passes; full pipeline pending |
@@ -21,7 +21,7 @@ Use empty, small (100), medium (1,000), and large (10,000) datasets where releva
 | Transcript search, bookmarks, filters, project feed | Preview filter/reorder correctness checked; browser workloads pending |
 | Large markdown, code, diffs, images, nested subagents | 10,000-line tool-output browser workload passes; bounded height counting implemented; broader renderer/expansion coverage pending |
 | Git, file/editor, terminal/browser side panels, split views | Browser baseline pending |
-| Analytics, command palette, coordinator and fleet surfaces | Browser baseline pending |
+| Analytics, command palette, coordinator and fleet surfaces | Command palette selection and search checked at 1,000 and 5,000 sessions. Other browser baselines pending. |
 | API/session polling and search across all providers | Provider-specific harnesses exist; web end-to-end and concurrent request measurements pending |
 | Memory after long streams, scrolling, switching sessions | 12 alternating-session GC snapshots recorded; extended streaming/panel memory and DOM drift investigation pending |
 
@@ -306,3 +306,25 @@ before/after measurement.
 
 Production build, web and OpenTUI type checks, virtualizer checks and diff
 hygiene passed after the change.
+
+## Large session lists and palette search (2026-12-12)
+
+Run the production browser harness with `WEB_PERF_SIDEBAR=1 WEB_PERF_ROWS=5000`
+and the Chrome executable and local server described above. This mode uses a
+single synthetic project and 100 messages per session. It checks filtering,
+project and time order, session switches, compact mode, jumps through the list,
+and selecting the final session through the command palette.
+
+| Chrome workload, 5,000 sessions | Before | After |
+| --- | ---: | ---: |
+| Mounted session rows at startup | 5,000 | 40 |
+| Sidebar content descendants after clearing search | 70,008 | 818 |
+| Filter to one session | 154 ms | 15 ms |
+| Clear search | 454 ms | 74 ms |
+| Median of three project-mode opens | 451 ms | 186 ms |
+
+These are single-run observations including Playwright overhead. Some jumps
+back to the top took longer as batches mounted. The first palette open took
+about 860 ms both before and after the ranking change. The palette comparison
+used the windowed sidebar in both runs. Live provider latency and catalogs
+with thousands of distinct project headings remain unmeasured.
