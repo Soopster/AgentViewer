@@ -5,7 +5,7 @@ import { TimelineMessageRow } from './TimelineMessageRow'
 import type { TimelineRow } from './types'
 
 export const VirtualTimelineRow = memo(function VirtualTimelineRow({
-  row, top, highlighted, forking, resumeTarget, bookmarked, streamMode, placeholder, placeholderHeight, onMeasure, onForkFromMessage, onRewindFiles, onToggleResume, onToggleBookmark, onReusePrompt, onQuoteMessage, onReplyMessage, onEditFromMessage,
+  row, top, highlighted, forking, resumeTarget, bookmarked, streamMode, onMeasure, onForkFromMessage, onRewindFiles, onToggleResume, onToggleBookmark, onReusePrompt, onQuoteMessage, onReplyMessage, onEditFromMessage,
 }: {
   row: TimelineRow
   top: number
@@ -14,12 +14,6 @@ export const VirtualTimelineRow = memo(function VirtualTimelineRow({
   resumeTarget: boolean
   bookmarked: boolean
   streamMode: boolean
-  // Fast-scroll placeholder: render a cheap skeleton at the layout height
-  // instead of the full message card, and skip measurement so the skeleton
-  // can't poison the measured-height cache. placeholderHeight is 0 (stable)
-  // when placeholder is false.
-  placeholder: boolean
-  placeholderHeight: number
   onMeasure: (key: string, height: number) => void
   onForkFromMessage: (messageId: string) => void
   onRewindFiles?: (messageId: string) => void
@@ -33,16 +27,16 @@ export const VirtualTimelineRow = memo(function VirtualTimelineRow({
   const rowRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (placeholder) return
     const node = rowRef.current
     if (!node) return
 
-    onMeasure(row.key, node.getBoundingClientRect().height)
+    // The shared observer supplies the initial size before paint as well
+    // as resizes. Avoid forcing synchronous layout for each mounted card.
 
     return observeTimelineRowResize(node, (entry) => {
       onMeasure(row.key, readResizeObserverHeight(entry, node))
     })
-  }, [onMeasure, placeholder, row.key])
+  }, [onMeasure, row.key])
 
   return (
     <div
@@ -58,35 +52,21 @@ export const VirtualTimelineRow = memo(function VirtualTimelineRow({
         right: 0,
       }}
     >
-      {placeholder ? (
-        // Explicit height matches the layout's height for this row exactly, so
-        // swapping placeholder ↔ full card never shifts surrounding rows.
-        <div style={{ height: placeholderHeight, padding: '6px 0', boxSizing: 'border-box' }}>
-          <div
-            style={{
-              height: '100%',
-              borderRadius: 8,
-              border: '1px solid rgba(128,128,128,0.10)',
-              background: 'rgba(128,128,128,0.05)',
-            }} />
-        </div>
-      ) : (
-        <TimelineMessageRow
-          row={row}
-          highlighted={highlighted}
-          forking={forking}
-          resumeTarget={resumeTarget}
-          bookmarked={bookmarked}
-          streamMode={streamMode}
-          onForkFromMessage={onForkFromMessage}
-          onRewindFiles={onRewindFiles}
-          onToggleResume={onToggleResume}
-          onToggleBookmark={onToggleBookmark}
-          onReusePrompt={onReusePrompt}
-          onQuoteMessage={onQuoteMessage}
-          onReplyMessage={onReplyMessage}
-          onEditFromMessage={onEditFromMessage} />
-      )}
+      <TimelineMessageRow
+        row={row}
+        highlighted={highlighted}
+        forking={forking}
+        resumeTarget={resumeTarget}
+        bookmarked={bookmarked}
+        streamMode={streamMode}
+        onForkFromMessage={onForkFromMessage}
+        onRewindFiles={onRewindFiles}
+        onToggleResume={onToggleResume}
+        onToggleBookmark={onToggleBookmark}
+        onReusePrompt={onReusePrompt}
+        onQuoteMessage={onQuoteMessage}
+        onReplyMessage={onReplyMessage}
+        onEditFromMessage={onEditFromMessage} />
     </div>
   )
 })

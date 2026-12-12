@@ -117,14 +117,12 @@ import {
   buildTimelineRowLayout,
   computeTimelineScrollCompensation,
   findTimelineScrollAnchor,
-  getVirtualTimelineWindow,
-  resolveTimelineRenderedHeight,
   type TimelineMeasurementChange,
   type TimelineRowLayout,
   type TimelineScrollAnchor,
 } from '@/lib/timelineVirtualizer'
 import type { ComposerDraft, QueuedWebSend, PendingMessageBaseline, TimelineRow, TimelineEstimateBucket, TimelineEstimateCalibration, ActiveTranscriptFilter, Props, CopilotContextTier, FailedSend, RewindPreview, RollbackPreview, SteeredSendEntry, LiveToolActivity, MentionResult, TimelineEstimateSample } from './message-view/types'
-import { writeLocalStorageValue, readLocalStorageValue, TIMELINE_SCROLL_COMMIT_PX, readPersistedSentHistory, COMPOSER_DRAFT_SAVE_DEBOUNCE_MS, SCROLL_IDLE_MS, WHEEL_SCROLL_COMPENSATION_MS, PROGRAMMATIC_SCROLL_SUPPRESSION_MS, FAST_SCROLL_ENTER_PX_PER_S, FAST_SCROLL_EXIT_PX_PER_S, TIMELINE_TARGET_TOP_GUTTER_PX, AWAITING_PERSISTED_TURN_TIMEOUT_MS, SENT_HISTORY_MAX, writePersistedSentHistory, STREAM_STALL_SENTINEL, CLAUDE_STREAM_STALL_MS, TIMELINE_OVERSCAN_PX, TRANSCRIPT_FILTERS, TRANSCRIPT_FILTER_LABELS } from './message-view/constants'
+import { writeLocalStorageValue, readLocalStorageValue, readPersistedSentHistory, COMPOSER_DRAFT_SAVE_DEBOUNCE_MS, SCROLL_IDLE_MS, WHEEL_SCROLL_COMPENSATION_MS, PROGRAMMATIC_SCROLL_SUPPRESSION_MS, TIMELINE_TARGET_TOP_GUTTER_PX, AWAITING_PERSISTED_TURN_TIMEOUT_MS, SENT_HISTORY_MAX, writePersistedSentHistory, STREAM_STALL_SENTINEL, CLAUDE_STREAM_STALL_MS, TRANSCRIPT_FILTERS, TRANSCRIPT_FILTER_LABELS } from './message-view/constants'
 import { assistantDisplayName, extractSseFrames, extractLiveToolStart, upsertThreadedMessage, updateLiveToolThreadInput, extractCompletedToolKey, completeLiveToolThread, extractLiveToolStopIndex, extractStreamingAssistantText, shouldReplaceLiveAssistantText, extractStreamingReasoningText, extractTextContent } from './message-view/liveStream'
 import { withProviderQuery, isDurableSessionMessage, sessionMessageFingerprint, messagesChangedSinceBaseline, buildPendingMessageBaseline, retargetPendingMessageBaseline, threadedMessageKey, threadedMessageEqual } from './message-view/threadedCompare'
 import { estimateTimelineRowHeight, timelineEstimateBucket, calibratedTimelineRowHeight } from './message-view/heightEstimate'
@@ -332,10 +330,6 @@ function MessageViewInner({
     if (!preferencesHydrated) return
     writeLocalStorageValue('agentViewer:stickyHeaders', stickyHeaders ? 'true' : 'false')
   }, [preferencesHydrated, stickyHeaders])
-  // Row index of the last user prompt scrolled above the viewport's top edge.
-  // Set from the live scroll event (not the ≤600px-stale committed scrollTop)
-  // and only when it changes, so scrolling does not re-render per frame.
-  const [stickyHeaderIndex, setStickyHeaderIndex] = useState<number | null>(null)
   const [diffStyle, setDiffStyle] = useState<PierreDiffStyle>('stacked')
   useEffect(() => {
     if (!preferencesHydrated) return
@@ -392,9 +386,9 @@ function MessageViewInner({
     liveAssistantText, setLiveAssistantText, liveReasoningText, setLiveReasoningText,
     liveThinkingTokens, setLiveThinkingTokens, liveToolActivities, setLiveToolActivities,
     liveThreadedMessages, setLiveThreadedMessages, pendingPermissions, setPendingPermissions,
-    awaitingPersistedTurn, setAwaitingPersistedTurn, autoFollow, setAutoFollow, timelineScrollTop,
-    commitTimelineScrollTop, commitTimelineScrollTopIfDrifted, fastScrolling,
-    scrollVelocitySampleRef, setFastScrollingMode, timelineViewportHeight,
+    awaitingPersistedTurn, setAwaitingPersistedTurn, autoFollow, setAutoFollow, scrollPosition,
+    commitTimelineScrollTop, commitTimelineScrollTopIfDrifted,
+    timelineViewportHeight,
     setTimelineViewportHeight, timelineHeightOverride, setTimelineHeightOverride,
     rowMeasurementVersion, setRowMeasurementVersion, persistedMeasurementVersion,
     setPersistedMeasurementVersion, highlightedMessageId, setHighlightedMessageId, sentHistory,
@@ -471,7 +465,6 @@ function MessageViewInner({
   const measurementFrameRef = useRef<number | null>(null)
   const scheduleTimelineMeasurementFlushRef = useRef<() => void>(() => {})
   const pendingTimelineScrollCompensationRef = useRef(0)
-  const pendingMountedAnchorCaptureRef = useRef(false)
   const {
     scrollRafRef, programmaticScrollUntilRef, wheelScrollCompensationUntilRef,
     timelineHeightOverrideRef, activeTimelineScrollAnchorRef, pendingTimelineAnchorRestoreRef,
@@ -731,7 +724,7 @@ function MessageViewInner({
     timelineEstimateCalibrationRef, timelineEstimateSamplesRef,
     timelineEstimateCalibrationFrozenRef, threadedCacheRef, prevThreadingRef,
     pendingRowMeasurementsRef, pendingTimelineScrollCompensationRef,
-    pendingMountedAnchorCaptureRef, measurementFrameRef, timelineHeightOverrideRef,
+    measurementFrameRef, timelineHeightOverrideRef,
     wheelScrollCompensationUntilRef, activeTimelineScrollAnchorRef,
     pendingTimelineAnchorRestoreRef, setTimelineHeightOverride, setRowMeasurementVersion,
     setPersistedMeasurementVersion, pendingMessageBaselineRef, liveToolIndexesRef,
@@ -803,7 +796,7 @@ function MessageViewInner({
   useEffect(() => runDraftFlushEffect({
     composerSessions, measurementFrameRef, scrollRafRef, liveAssistantFlushFrameRef,
     liveSubagentFlushFrameRef, userScrollingTimerRef, pendingTimelineScrollCompensationRef,
-    pendingMountedAnchorCaptureRef, timelineHeightOverrideRef, wheelScrollCompensationUntilRef,
+    timelineHeightOverrideRef, wheelScrollCompensationUntilRef,
     activeTimelineScrollAnchorRef, pendingTimelineAnchorRestoreRef,
   }), [])
 
@@ -845,7 +838,6 @@ function MessageViewInner({
     if (timelineHeightOverrideRef.current == null) {
       const stableHeight = rowLayoutRef.current.totalHeight
       timelineHeightOverrideRef.current = stableHeight
-      activeTimelineScrollAnchorRef.current = captureTimelineScrollAnchor()
       setTimelineHeightOverride(stableHeight)
     }
 
@@ -856,25 +848,16 @@ function MessageViewInner({
     userScrollingTimerRef.current = window.setTimeout(() => {
       userScrollingRef.current = false
       userScrollingTimerRef.current = null
-      // Capture fresh (not ??=): scroll commits are quantized, so an anchor
-      // captured on the last commit can lag the real viewport by up to
-      // TIMELINE_SCROLL_COMMIT_PX — restoring it would yank the scroll
-      // position back. The viewport-top row is always mounted (overscan far
-      // exceeds the commit threshold), so this capture is exact.
+      // Capture the exact resting anchor before releasing the height override.
       activeTimelineScrollAnchorRef.current = captureTimelineScrollAnchor()
       timelineHeightOverrideRef.current = null
       pendingTimelineAnchorRestoreRef.current = true
       setTimelineHeightOverride(null)
-      // The scroll handler quantizes its commits; settle the exact resting
-      // position now that the gesture is over, and hydrate any placeholder
-      // rows left over from a fast fling.
-      scrollVelocitySampleRef.current = null
-      setFastScrollingMode(false)
       const node = timelineRef.current
       if (node) commitTimelineScrollTop(node.scrollTop)
       scheduleTimelineMeasurementFlushRef.current()
     }, SCROLL_IDLE_MS)
-  }, [captureTimelineScrollAnchor, commitTimelineScrollTop, setFastScrollingMode])
+  }, [captureTimelineScrollAnchor, commitTimelineScrollTop])
 
   useEffect(() => {
     const node = timelineRef.current
@@ -923,8 +906,8 @@ function MessageViewInner({
   } = useMarkProgrammaticTimelineScrollGroup({
     programmaticScrollUntilRef, timelineRef, activeTimelineScrollAnchorRef, rowLayoutRef,
     suppressFollowEvalUntilRef, commitTimelineScrollTop, autoFollow, setAutoFollow,
-    markTimelineUserScrolling, pendingMountedAnchorCaptureRef, scrollRafRef,
-    scheduleTimelineMeasurementFlushRef, scrollVelocitySampleRef, setFastScrollingMode,
+    markTimelineUserScrolling, scrollRafRef,
+    scheduleTimelineMeasurementFlushRef,
     commitTimelineScrollTopIfDrifted, autoFollowRef,
   })
 
@@ -1687,7 +1670,13 @@ function MessageViewInner({
   }, [scheduleTimelineMeasurementFlush])
 
   const handleTimelineRowMeasure = useCallback((key: string, height: number) => {
-    pendingRowMeasurementsRef.current.set(key, Math.max(1, Math.ceil(height)))
+    const next = Math.max(1, Math.ceil(height))
+    const pending = pendingRowMeasurementsRef.current
+    if (timelineEstimateCalibrationFrozenRef.current && rowHeightsRef.current.get(key) === next) {
+      pending.delete(key)
+      return
+    }
+    pending.set(key, next)
     scheduleTimelineMeasurementFlush()
   }, [scheduleTimelineMeasurementFlush])
 
@@ -1851,83 +1840,6 @@ function MessageViewInner({
     return () => window.clearTimeout(timeout)
   }, [highlightedMessageId])
 
-  // Scroll commits flow through the drift-gated commitTimelineScrollTop (see
-  // TIMELINE_SCROLL_COMMIT_PX). Feed the virtual WINDOW from a deferred copy so
-  // a commit never forces a synchronous window recompute that blocks the paint
-  // of the scrolled frame — the browser paints the overscanned window first and
-  // React reconciles rows entering/leaving at transition priority. The urgent
-  // committed value still drives anchor capture/restores. Safe under load
-  // because the 2400px overscan far exceeds the ≤600px stale-window lag.
-  const deferredTimelineScrollTop = useDeferredValue(timelineScrollTop)
-
-  useEffect(() => {
-    const node = timelineRef.current
-    if (!stickyHeaders || !node) {
-      setStickyHeaderIndex(null)
-      return undefined
-    }
-    let frame = 0
-    const update = () => {
-      frame = 0
-      const layout = rowLayoutRef.current
-      const rows = timelineRowsRef.current
-      // Row tops are layout-space; the container pads the list above them.
-      const edge = node.scrollTop - TIMELINE_TARGET_TOP_GUTTER_PX
-      let next: number | null = null
-      for (let index = 0; index < rows.length; index += 1) {
-        if (layout.tops[index] >= edge) break
-        if (rows[index].message.role === 'user') next = index
-      }
-      setStickyHeaderIndex((prev) => (prev === next ? prev : next))
-    }
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update)
-    }
-    update()
-    node.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      node.removeEventListener('scroll', onScroll)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [stickyHeaders, renderedTimelineRows, rowLayout])
-
-  const virtualTimeline = useMemo(() => {
-    return getVirtualTimelineWindow({
-      layout: rowLayout,
-      rowCount: renderedTimelineRows.length,
-      scrollTop: deferredTimelineScrollTop,
-      viewportHeight: timelineViewportHeight || 800,
-      overscanPx: TIMELINE_OVERSCAN_PX,
-    })
-  }, [renderedTimelineRows, rowLayout, deferredTimelineScrollTop, timelineViewportHeight])
-
-  useLayoutEffect(() => {
-    if (!pendingMountedAnchorCaptureRef.current) return
-    pendingMountedAnchorCaptureRef.current = false
-    activeTimelineScrollAnchorRef.current = captureTimelineScrollAnchor()
-  }, [captureTimelineScrollAnchor, timelineScrollTop, virtualTimeline.endIndex, virtualTimeline.startIndex])
-
-  const timelineRenderedHeight = useMemo(() => {
-    const lastVisibleIndex = virtualTimeline.endIndex - 1
-    // Viewport padding already supplies the bottom gutter. Adding it to the
-    // spacer only during a gesture makes the tail grow/shrink on scroll idle.
-    const visibleBottom = lastVisibleIndex >= virtualTimeline.startIndex
-      ? rowLayout.tops[lastVisibleIndex] + rowLayout.heights[lastVisibleIndex]
-      : 0
-    return resolveTimelineRenderedHeight({
-      measuredTotalHeight: virtualTimeline.totalHeight,
-      activeScrollHeight: timelineHeightOverride,
-      visibleBottom,
-    })
-  }, [rowLayout, timelineHeightOverride, virtualTimeline.endIndex, virtualTimeline.startIndex, virtualTimeline.totalHeight])
-
-  // Memoized element array for the mounted window. JSX elements are plain
-  // data — reusing the SAME array reference lets React bail out of the whole
-  // timeline subtree (up to a few hundred VirtualTimelineRow memo compares)
-  // when an unrelated part of this large component re-renders, most notably
-  // every composer keystroke. Every handler below is a stable useCallback;
-  // none depends on composer state.
-  const fullRenderedRowKeysRef = useLazyRef(() => new Set<string>())
   // Held in a ref so the callback every memoized row receives never changes.
   const rewindFilesRef = useRef<(messageId: string) => void>(() => {})
   rewindFilesRef.current = (messageId) => {
@@ -1942,22 +1854,12 @@ function MessageViewInner({
   const handleRewindFiles = useCallback((messageId: string) => rewindFilesRef.current(messageId), [])
   const onRewindFiles = sessionCapabilities?.fileRewind && !isProject ? handleRewindFiles : undefined
 
-  const timelineRowElements = useMemo(() => {
+  const renderTimelineRows = useCallback((startIndex: number, endIndex: number) => {
     const streamMode = viewMode === 'stream' || viewMode === 'agents'
-    // During fast scrolls, rows that were already rendered full keep their
-    // cards (their subtrees are reused by key), but rows ENTERING the window
-    // mount as cheap placeholders so the window always paints within a frame.
-    // The set is rebuilt each pass from the rows rendered full, so it tracks
-    // "currently mounted with content", not "ever seen".
-    const prevFullKeys = fullRenderedRowKeysRef.current
-    const nextFullKeys = new Set<string>()
     const elements = []
-    for (let index = virtualTimeline.startIndex; index < virtualTimeline.endIndex; index += 1) {
+    for (let index = startIndex; index < endIndex; index += 1) {
       const row = renderedTimelineRows[index]
       const top = rowLayout.tops[index]
-      const height = rowLayout.heights[index]
-      const placeholder = fastScrolling && !prevFullKeys.has(row.key)
-      if (!placeholder) nextFullKeys.add(row.key)
       elements.push(
         <VirtualTimelineRow
           key={row.key}
@@ -1968,8 +1870,6 @@ function MessageViewInner({
           resumeTarget={resumeFromMessageId === row.message.uuid}
           bookmarked={bookmarkIds.has(row.message.uuid) || row.groupedMessageIds?.some((id) => bookmarkIds.has(id)) === true}
           streamMode={streamMode}
-          placeholder={placeholder}
-          placeholderHeight={placeholder ? height : 0}
           onMeasure={handleTimelineRowMeasure}
           onForkFromMessage={handleForkFromMessage}
           onRewindFiles={onRewindFiles}
@@ -1982,11 +1882,9 @@ function MessageViewInner({
         />
       )
     }
-    fullRenderedRowKeysRef.current = nextFullKeys
     return elements
   }, [
     bookmarkIds,
-    fastScrolling,
     forkingMessageId,
     handleEditFromMessage,
     handleForkFromMessage,
@@ -2001,11 +1899,9 @@ function MessageViewInner({
     renderedTimelineRows,
     rowLayout,
     viewMode,
-    virtualTimeline.endIndex,
-    virtualTimeline.startIndex,
   ])
 
-  useLayoutEffect(() => {
+  const alignTimelineTarget = useCallback(() => {
     if (!timelineTargetMessageId || highlightedMessageId !== timelineTargetMessageId || loading) return
     scrollMountedTimelineRowIntoView(timelineTargetMessageId)
   }, [
@@ -2013,10 +1909,7 @@ function MessageViewInner({
     loading,
     rowMeasurementVersion,
     scrollMountedTimelineRowIntoView,
-    timelineScrollTop,
     timelineTargetMessageId,
-    virtualTimeline.endIndex,
-    virtualTimeline.startIndex,
   ])
 
   useEffect(() => {
@@ -2289,14 +2182,16 @@ function MessageViewInner({
         timelineContentRef={timelineContentRef}
         handleJumpToMessage={handleJumpToMessage}
         stickyHeaders={stickyHeaders}
-        stickyHeaderIndex={stickyHeaderIndex}
-        timelineRowsRef={timelineRowsRef}
+        rowLayout={rowLayout}
+        scrollPosition={scrollPosition}
+        timelineViewportHeight={timelineViewportHeight}
+        alignTimelineTarget={alignTimelineTarget}
         handleTimelineScroll={handleTimelineScroll}
         composerConfig={composerConfig}
         colorTreatment={colorTreatment}
         handleReusePrompt={handleReusePrompt}
         hasTranscriptTimeline={hasTranscriptTimeline}
-        timelineRenderedHeight={timelineRenderedHeight}
+        timelineHeightOverride={timelineHeightOverride}
         timelineWidth={timelineWidth}
         density={density}
         onOpenSession={onOpenSession}
@@ -2305,7 +2200,7 @@ function MessageViewInner({
         handleDiffCommentToComposer={handleDiffCommentToComposer}
         liveSubagentText={liveSubagentText}
         taskActiveForms={taskActiveForms}
-        timelineRowElements={timelineRowElements}
+        renderTimelineRows={renderTimelineRows}
         runningTurnLabel={session && !isProject && !interrupting && !awaitingPersistedTurn && pendingPermissions.length === 0
           && (sendState === 'sending' || reattachedRunning) ? composerRuntime.label : null}
         autoFollow={autoFollow}

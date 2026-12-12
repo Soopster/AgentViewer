@@ -3,10 +3,17 @@ import assert from 'node:assert/strict'
 import {
   buildTimelineRowLayout,
   computeTimelineScrollCompensation,
+  findStickyPromptIndex,
   findTimelineScrollAnchor,
   getVirtualTimelineWindow,
   resolveTimelineRenderedHeight,
 } from '../lib/timelineVirtualizer.ts'
+
+const tops = Float64Array.of(0, 100, 300, 450)
+assert.equal(findStickyPromptIndex([], tops, 999), null)
+assert.equal(findStickyPromptIndex([0, 2], tops, 0), null)
+assert.equal(findStickyPromptIndex([0, 2], tops, 300), 0)
+assert.equal(findStickyPromptIndex([0, 2], tops, 301), 2)
 
 const rows = Array.from({ length: 20 }, (_, index) => ({
   key: `row-${index}`,

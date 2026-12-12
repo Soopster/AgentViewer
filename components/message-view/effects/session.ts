@@ -216,7 +216,6 @@ export type SessionResetEffectContext = {
   prevThreadingRef: RefObject<IncrementalThreadingCache | null>
   pendingRowMeasurementsRef: { current: Map<string, number>; }
   pendingTimelineScrollCompensationRef: RefObject<number>
-  pendingMountedAnchorCaptureRef: RefObject<boolean>
   measurementFrameRef: RefObject<number | null>
   timelineHeightOverrideRef: RefObject<number | null>
   wheelScrollCompensationUntilRef: RefObject<number>
@@ -244,7 +243,7 @@ export function runSessionResetEffect(ctx: SessionResetEffectContext) {
     timelineEstimateCalibrationRef, timelineEstimateSamplesRef,
     timelineEstimateCalibrationFrozenRef, threadedCacheRef, prevThreadingRef,
     pendingRowMeasurementsRef, pendingTimelineScrollCompensationRef,
-    pendingMountedAnchorCaptureRef, measurementFrameRef, timelineHeightOverrideRef,
+    measurementFrameRef, timelineHeightOverrideRef,
     wheelScrollCompensationUntilRef, activeTimelineScrollAnchorRef,
     pendingTimelineAnchorRestoreRef, setTimelineHeightOverride, setRowMeasurementVersion,
     setPersistedMeasurementVersion, pendingMessageBaselineRef, liveToolIndexesRef,
@@ -296,7 +295,6 @@ export function runSessionResetEffect(ctx: SessionResetEffectContext) {
   prevThreadingRef.current = null
   pendingRowMeasurementsRef.current.clear()
   pendingTimelineScrollCompensationRef.current = 0
-  pendingMountedAnchorCaptureRef.current = false
   if (measurementFrameRef.current != null) {
     window.cancelAnimationFrame(measurementFrameRef.current)
     measurementFrameRef.current = null

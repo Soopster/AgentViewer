@@ -62,6 +62,9 @@ try {
       for (const entry of list.getEntries()) window.__webPerfLongTasks.push({ start: entry.startTime, duration: entry.duration })
     }).observe({ type: 'longtask', buffered: true })
   })
+  if (process.env.WEB_PERF_STICKY === '1') {
+    await page.addInitScript(() => localStorage.setItem('agentViewer:stickyHeaders', 'true'))
+  }
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
@@ -141,28 +144,46 @@ try {
     await page.getByRole('button', { name: new RegExp('^' + mode, 'i') }).last().click()
     await page.locator('[data-timeline-key]').first().waitFor()
     await report(`browser-mode-${mode.toLowerCase()}`, started)
-    const scroller = await page.locator('[data-timeline-key]').first().evaluate(row => {
-      let node = row.parentElement
-      while (node && !(['auto', 'scroll'].includes(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight)) node = node.parentElement
-      if (!node) throw new Error('Transcript scroll container not found')
+    const viewport = page.locator('.av-timeline-scroll')
+    await page.waitForFunction(() => {
+      const node = document.querySelector('.av-timeline-scroll')
+      return node && node.scrollHeight > node.clientHeight
+    })
+    const scroller = await viewport.evaluate(node => {
       node.dataset.perfScroll = 'true'
       node.scrollTop = node.scrollHeight
       const rect = node.getBoundingClientRect()
       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, top: node.scrollTop }
     })
     await page.mouse.move(scroller.x, scroller.y)
+    await page.waitForTimeout(300)
     await page.evaluate(() => {
       window.__webPerfFrames = []
       window.__webPerfSampling = true
+      const node = document.querySelector('[data-perf-scroll]')
+      window.__emptyFrames = 0
+      window.__samples = 0
+      let lastTop = node.scrollTop
       let previous
       const sample = time => {
         if (previous !== undefined) window.__webPerfFrames.push(time - previous)
         previous = time
+        // A skeleton-only viewport can hit 60fps without displaying any messages.
+        if (node.scrollTop !== lastTop) {
+          lastTop = node.scrollTop
+          window.__samples++
+          const viewport = node.getBoundingClientRect()
+          const readable = Array.from(node.querySelectorAll('[data-timeline-key]')).some(row => {
+            const rect = row.getBoundingClientRect()
+            return rect.bottom > viewport.top && rect.top < viewport.bottom && row.textContent.includes('Fixture')
+          })
+          if (!readable) window.__emptyFrames++
+        }
         if (window.__webPerfSampling) requestAnimationFrame(sample)
       }
       requestAnimationFrame(sample)
     })
-    for (let scroll = 0; scroll < 12; scroll++) {
+    for (let scroll = 0; scroll < Number(process.env.WEB_PERF_SCROLL_STEPS ?? 24); scroll++) {
       await page.mouse.wheel(0, -700)
       await settle()
     }
@@ -178,7 +199,7 @@ try {
       const node = document.querySelector('[data-perf-scroll]')
       const top = node.scrollTop
       delete node.dataset.perfScroll
-      return { top, distanceFromBottom: node.scrollHeight - node.clientHeight - top,
+      return { top, movingFrames: window.__samples, emptyFrames: window.__emptyFrames, distanceFromBottom: node.scrollHeight - node.clientHeight - top,
         framesMs: window.__webPerfFrames, longTasks: window.__webPerfLongTasks }
     })
     // Measured row heights can increase absolute scrollTop while preserving
@@ -187,6 +208,26 @@ try {
     assert.ok(scrollMetrics.distanceFromBottom > 100, `${mode}: wheel input must leave the transcript tail (${JSON.stringify(scrollMetrics)})`)
     console.log(JSON.stringify({ workload: `browser-scroll-${mode.toLowerCase()}`, contentKind, messages: messageCount, ...scrollMetrics,
       mountedTranscriptRows: await page.locator('[data-timeline-key]').count() }))
+    assert.ok(scrollMetrics.movingFrames > 0 && scrollMetrics.emptyFrames < scrollMetrics.movingFrames / 2,
+      `${mode}: most moving frames should display messages`)
+    if (process.env.WEB_PERF_JUMPS === '1') {
+      for (const fraction of [0, 0.5, 1]) {
+        await viewport.evaluate((node, fraction) => { node.scrollTop = fraction * (node.scrollHeight - node.clientHeight) }, fraction)
+        await page.waitForTimeout(300)
+        const visible = await viewport.evaluate(node => {
+          const bounds = node.getBoundingClientRect()
+          return Array.from(node.querySelectorAll('[data-timeline-key]')).filter(row => {
+            const rect = row.getBoundingClientRect()
+            return rect.bottom > bounds.top && rect.top < bounds.bottom && row.textContent.includes('Fixture')
+          }).map(row => row.dataset.messageId)
+        })
+        assert.ok(visible.length, `${mode}: no messages visible after jump to ${fraction}`)
+        if (fraction === 1) assert.ok(visible.includes(`message-${messageCount - 1}`), `${mode}: jump missed the tail`)
+        if (process.env.WEB_PERF_STICKY === '1') {
+          assert.equal(await page.locator('[title="Jump to this prompt"]').count(), fraction === 0 ? 0 : 1)
+        }
+      }
+    }
     await page.evaluate(() => { window.__webPerfLongTasks = [] })
   }
   if (process.env.WEB_PERF_MEMORY === '1') {

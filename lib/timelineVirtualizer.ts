@@ -193,3 +193,15 @@ export function resolveTimelineRenderedHeight({
   if (activeScrollHeight == null) return measuredTotalHeight
   return Math.max(activeScrollHeight, visibleBottom)
 }
+
+// A prompt becomes sticky only once its top has crossed the viewport edge.
+export function findStickyPromptIndex(indices: readonly number[], tops: Float64Array, edge: number) {
+  let low = 0
+  let high = indices.length
+  while (low < high) {
+    const mid = (low + high) >>> 1
+    if (tops[indices[mid]] < edge) low = mid + 1
+    else high = mid
+  }
+  return low === 0 ? null : indices[low - 1]
+}

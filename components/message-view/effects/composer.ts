@@ -211,7 +211,6 @@ export type DraftFlushEffectContext = {
   liveSubagentFlushFrameRef: MutableRefObject<number | null>
   userScrollingTimerRef: RefObject<number | null>
   pendingTimelineScrollCompensationRef: RefObject<number>
-  pendingMountedAnchorCaptureRef: RefObject<boolean>
   timelineHeightOverrideRef: RefObject<number | null>
   wheelScrollCompensationUntilRef: RefObject<number>
   activeTimelineScrollAnchorRef: RefObject<TimelineScrollAnchor | null>
@@ -222,7 +221,7 @@ export function runDraftFlushEffect(ctx: DraftFlushEffectContext) {
   const {
     composerSessions, measurementFrameRef, scrollRafRef, liveAssistantFlushFrameRef,
     liveSubagentFlushFrameRef, userScrollingTimerRef, pendingTimelineScrollCompensationRef,
-    pendingMountedAnchorCaptureRef, timelineHeightOverrideRef, wheelScrollCompensationUntilRef,
+    timelineHeightOverrideRef, wheelScrollCompensationUntilRef,
     activeTimelineScrollAnchorRef, pendingTimelineAnchorRestoreRef,
   } = ctx
 return () => {
@@ -251,7 +250,6 @@ return () => {
     window.clearTimeout(userScrollingTimerRef.current)
   }
   pendingTimelineScrollCompensationRef.current = 0
-  pendingMountedAnchorCaptureRef.current = false
   timelineHeightOverrideRef.current = null
   wheelScrollCompensationUntilRef.current = 0
   activeTimelineScrollAnchorRef.current = null

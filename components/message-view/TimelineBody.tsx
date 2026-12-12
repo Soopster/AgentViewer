@@ -1,6 +1,7 @@
 import { GithubRepoProvider } from '../github/repoContext'
 import type { Session } from '../../lib/types'
-import { useLayoutEffect, useRef } from 'react'
+import { findStickyPromptIndex, getVirtualTimelineWindow, resolveTimelineRenderedHeight, type TimelineRowLayout } from '@/lib/timelineVirtualizer'
+import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { SessionMessage } from '../../lib/types'
@@ -20,7 +21,7 @@ import type { MessageVisualizerRow } from '../MessageSessionVisualizer'
 import StreamHistoryRail, { type StreamHistoryItem } from '../StreamHistoryRail'
 import { type ColorTreatment } from '@/lib/colorTreatment'
 import { type TimelineRow, type ActiveTranscriptFilter } from './types'
-import { TIMELINE_TARGET_TOP_GUTTER_PX, TRANSCRIPT_FILTERS, TRANSCRIPT_FILTER_LABELS } from './constants'
+import { TIMELINE_OVERSCAN_PX, TIMELINE_TARGET_TOP_GUTTER_PX, TRANSCRIPT_FILTERS, TRANSCRIPT_FILTER_LABELS } from './constants'
 import { LiveSpinner } from './composerUi'
 import { DiffReviewMode } from './lazyPanels'
 import { useWebViewStyle } from './webViewStyle'
@@ -66,14 +67,16 @@ type TimelineBodyProps = {
   timelineContentRef: RefObject<HTMLDivElement | null>
   handleJumpToMessage: (messageId: string) => void
   stickyHeaders: boolean
-  stickyHeaderIndex: number | null
-  timelineRowsRef: RefObject<TimelineRow[]>
+  rowLayout: TimelineRowLayout
+  scrollPosition: { subscribe: (notify: () => void) => () => void; getSnapshot: () => number }
+  timelineViewportHeight: number
+  alignTimelineTarget: () => void
   handleTimelineScroll: () => void
   composerConfig: ProviderComposerConfig
   colorTreatment: ColorTreatment
   handleReusePrompt: (text: string) => void
   hasTranscriptTimeline: boolean
-  timelineRenderedHeight: number
+  timelineHeightOverride: number | null
   timelineWidth: 'full' | 'centered'
   density: MessageDensity
   onOpenSession: ((session: Session) => void) | undefined
@@ -82,7 +85,7 @@ type TimelineBodyProps = {
   handleDiffCommentToComposer: (prompt: string) => void
   liveSubagentText: Record<string, string>
   taskActiveForms: Map<string, string>
-  timelineRowElements: JSX.Element[]
+  renderTimelineRows: (start: number, end: number) => JSX.Element[]
   runningTurnLabel: string | null
   autoFollow: boolean
   setAutoFollow: Dispatch<SetStateAction<boolean>>
@@ -98,12 +101,28 @@ export function TimelineBody(props: TimelineBodyProps) {
     setTranscriptSearch, filtersOpen, setFiltersOpen, transcriptFilters, setTranscriptFilters, bookmarksOnly, bookmarkIds,
     setBookmarksOnly, renderedTimelineRows, hasTranscriptFocus, timelineRows, viewMode,
     streamHistoryItems, timelineRef, timelineContentRef, handleJumpToMessage, stickyHeaders,
-    stickyHeaderIndex, timelineRowsRef, handleTimelineScroll, composerConfig,
-    colorTreatment, handleReusePrompt, hasTranscriptTimeline, timelineRenderedHeight,
+    rowLayout, scrollPosition, timelineViewportHeight, alignTimelineTarget, handleTimelineScroll, composerConfig,
+    colorTreatment, handleReusePrompt, hasTranscriptTimeline, timelineHeightOverride,
     timelineWidth, density, onOpenSession, turnDurations, handleQuestionAnswerToComposer,
-    handleDiffCommentToComposer, liveSubagentText, taskActiveForms, timelineRowElements,
+    handleDiffCommentToComposer, liveSubagentText, taskActiveForms, renderTimelineRows,
     runningTurnLabel, autoFollow, setAutoFollow, scrollTimelineToBottom, readerAccessories,
   } = props
+  const scrollTop = useSyncExternalStore(scrollPosition.subscribe, scrollPosition.getSnapshot, scrollPosition.getSnapshot)
+  const { startIndex, endIndex, totalHeight } = getVirtualTimelineWindow({
+    layout: rowLayout,
+    rowCount: renderedTimelineRows.length,
+    scrollTop,
+    viewportHeight: timelineViewportHeight || 800,
+    overscanPx: TIMELINE_OVERSCAN_PX,
+  })
+  // Padding already supplies the bottom gutter. Keep the spacer stable during gestures.
+  const timelineRenderedHeight = resolveTimelineRenderedHeight({
+    measuredTotalHeight: totalHeight,
+    activeScrollHeight: timelineHeightOverride,
+    visibleBottom: endIndex > startIndex ? rowLayout.tops[endIndex - 1] + rowLayout.heights[endIndex - 1] : 0,
+  })
+  const timelineRowElements = useMemo(() => renderTimelineRows(startIndex, endIndex), [renderTimelineRows, startIndex, endIndex])
+  useLayoutEffect(alignTimelineTarget, [alignTimelineTarget, scrollTop, startIndex, endIndex])
   const fromBottomRef = useRef<number | null>(null)
   useLayoutEffect(() => {
     const timeline = timelineRef.current
@@ -318,27 +337,10 @@ export function TimelineBody(props: TimelineBodyProps) {
                   onSelect={handleJumpToMessage}
                 />
               ) : null}
-              {stickyHeaders && stickyHeaderIndex != null && timelineRowsRef.current[stickyHeaderIndex] ? (() => {
-                const stickyMessage = timelineRowsRef.current[stickyHeaderIndex].message
-                const stickyText = messageToCopyText(stickyMessage).trim().split('\n').find((line) => line.trim()) ?? ''
-                return (
-                  <button
-                    type="button"
-                    className="av-hover-control"
-                    onClick={() => handleJumpToMessage(stickyMessage.uuid)}
-                    title="Jump to this prompt"
-                    style={{
-                      position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5,
-                      display: 'block', width: '100%', padding: '6px 32px', border: 0,
-                      borderBottom: '1px solid var(--border)', background: 'var(--surface-2)',
-                      color: 'var(--text)', fontSize: 12, textAlign: 'left', cursor: 'pointer',
-                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                    }}
-                  >
-                    <span style={{ color: 'var(--cyan)', marginRight: 8 }}>▸</span>{stickyText}
-                  </button>
-                )
-              })() : null}
+              {stickyHeaders && (
+                <StickyPrompt timelineRef={timelineRef} renderedTimelineRows={renderedTimelineRows}
+                  rowLayout={rowLayout} handleJumpToMessage={handleJumpToMessage} />
+              )}
               <div
                 ref={timelineRef}
                 onScroll={handleTimelineScroll}
@@ -564,5 +566,45 @@ export function TimelineBody(props: TimelineBodyProps) {
       {readerAccessories}
       </div>
 )
+  )
+}
+
+function StickyPrompt({ timelineRef, renderedTimelineRows, rowLayout, handleJumpToMessage }: Pick<
+  TimelineBodyProps, 'timelineRef' | 'renderedTimelineRows' | 'rowLayout' | 'handleJumpToMessage'
+>) {
+  const prompts = useMemo(() => {
+    const indices: number[] = []
+    renderedTimelineRows.forEach((row, i) => {
+      if (row.message.role === 'user') indices.push(i)
+    })
+    return indices
+  }, [renderedTimelineRows])
+  const subscribe = useCallback((notify: () => void) => {
+    const node = timelineRef.current
+    node?.addEventListener('scroll', notify, { passive: true })
+    return () => node?.removeEventListener('scroll', notify)
+  }, [timelineRef])
+  const index = useSyncExternalStore(subscribe, () => findStickyPromptIndex(
+    prompts, rowLayout.tops, (timelineRef.current?.scrollTop ?? 0) - TIMELINE_TARGET_TOP_GUTTER_PX,
+  ), () => null)
+  if (index === null) return null
+  const stickyMessage = renderedTimelineRows[index].message
+  const stickyText = messageToCopyText(stickyMessage).trim().split('\n', 1)[0]
+  return (
+    <button
+      type="button"
+      className="av-hover-control"
+      onClick={() => handleJumpToMessage(stickyMessage.uuid)}
+      title="Jump to this prompt"
+      style={{
+        position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5,
+        display: 'block', width: '100%', padding: '6px 32px', border: 0,
+        borderBottom: '1px solid var(--border)', background: 'var(--surface-2)',
+        color: 'var(--text)', fontSize: 12, textAlign: 'left', cursor: 'pointer',
+        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+      }}
+    >
+      <span style={{ color: 'var(--cyan)', marginRight: 8 }}>▸</span>{stickyText}
+    </button>
   )
 }

@@ -3,7 +3,7 @@ import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import { useCallback } from 'react'
 import { type TimelineRowLayout, type TimelineScrollAnchor } from '@/lib/timelineVirtualizer'
-import { PROGRAMMATIC_SCROLL_SUPPRESSION_MS, TIMELINE_BOTTOM_GUTTER_PX, FAST_SCROLL_ENTER_PX_PER_S, FAST_SCROLL_EXIT_PX_PER_S, TIMELINE_TARGET_TOP_GUTTER_PX } from '../constants'
+import { PROGRAMMATIC_SCROLL_SUPPRESSION_MS, TIMELINE_BOTTOM_GUTTER_PX, TIMELINE_TARGET_TOP_GUTTER_PX } from '../constants'
 
 export type UseMarkProgrammaticTimelineScrollGroupContext = {
   programmaticScrollUntilRef: RefObject<number>
@@ -15,11 +15,8 @@ export type UseMarkProgrammaticTimelineScrollGroupContext = {
   autoFollow: boolean
   setAutoFollow: Dispatch<SetStateAction<boolean>>
   markTimelineUserScrolling: () => void
-  pendingMountedAnchorCaptureRef: RefObject<boolean>
   scrollRafRef: RefObject<number | null>
   scheduleTimelineMeasurementFlushRef: RefObject<() => void>
-  scrollVelocitySampleRef: RefObject<{ top: number; time: number; } | null>
-  setFastScrollingMode: (value: boolean) => void
   commitTimelineScrollTopIfDrifted: (value: number) => void
   autoFollowRef: RefObject<boolean>
 }
@@ -28,8 +25,8 @@ export function useMarkProgrammaticTimelineScrollGroup(ctx: UseMarkProgrammaticT
   const {
     programmaticScrollUntilRef, timelineRef, activeTimelineScrollAnchorRef, rowLayoutRef,
     suppressFollowEvalUntilRef, commitTimelineScrollTop, autoFollow, setAutoFollow,
-    markTimelineUserScrolling, pendingMountedAnchorCaptureRef, scrollRafRef,
-    scheduleTimelineMeasurementFlushRef, scrollVelocitySampleRef, setFastScrollingMode,
+    markTimelineUserScrolling, scrollRafRef,
+    scheduleTimelineMeasurementFlushRef,
     commitTimelineScrollTopIfDrifted, autoFollowRef,
   } = ctx
 
@@ -79,7 +76,6 @@ export function useMarkProgrammaticTimelineScrollGroup(ctx: UseMarkProgrammaticT
     const isProgrammaticScroll = performance.now() < programmaticScrollUntilRef.current
     if (!isProgrammaticScroll) {
       markTimelineUserScrolling()
-      pendingMountedAnchorCaptureRef.current = true
     }
     if (scrollRafRef.current != null) return
     scrollRafRef.current = window.requestAnimationFrame(() => {
@@ -88,19 +84,6 @@ export function useMarkProgrammaticTimelineScrollGroup(ctx: UseMarkProgrammaticT
       if (!node) return
       scheduleTimelineMeasurementFlushRef.current()
       const now = performance.now()
-      if (now < programmaticScrollUntilRef.current) {
-        // A programmatic jump teleports scrollTop; reset the sample so the
-        // jump doesn't read as fling velocity on the next real scroll.
-        scrollVelocitySampleRef.current = { top: node.scrollTop, time: now }
-      } else {
-        const sample = scrollVelocitySampleRef.current
-        scrollVelocitySampleRef.current = { top: node.scrollTop, time: now }
-        if (sample && now > sample.time) {
-          const velocity = (Math.abs(node.scrollTop - sample.top) / (now - sample.time)) * 1000
-          if (velocity >= FAST_SCROLL_ENTER_PX_PER_S) setFastScrollingMode(true)
-          else if (velocity <= FAST_SCROLL_EXIT_PX_PER_S) setFastScrollingMode(false)
-        }
-      }
       // Quantized: re-render only once the window has meaningfully moved.
       // The exact resting position is committed by the scroll-idle timer in
       // markTimelineUserScrolling.
@@ -109,7 +92,7 @@ export function useMarkProgrammaticTimelineScrollGroup(ctx: UseMarkProgrammaticT
       const distanceFromBottom = node.scrollHeight - node.scrollTop - node.clientHeight
       setAutoFollow(distanceFromBottom <= TIMELINE_BOTTOM_GUTTER_PX + 16)
     })
-  }, [commitTimelineScrollTopIfDrifted, markTimelineUserScrolling, setFastScrollingMode])
+  }, [commitTimelineScrollTopIfDrifted, markTimelineUserScrolling])
 
   const scrollMountedTimelineRowIntoView = useCallback((messageId: string): boolean => {
     const node = timelineRef.current

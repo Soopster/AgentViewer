@@ -1,5 +1,5 @@
 import type { ComposerSessions } from '../../../lib/composerSessions'
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef } from 'react'
 import { type ThreadedMessage } from '@/lib/threading'
 import { type PendingPermission } from '@/lib/permissions'
 import { useComposerSessionState } from '@/lib/composerSessions'
@@ -29,37 +29,29 @@ export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext)
   const [pendingPermissions, setPendingPermissions] = useState<PendingPermission[]>([])
   const [awaitingPersistedTurn, setAwaitingPersistedTurn] = useComposerSessionState(composerSessions, composerOwnerKey, 'awaitingPersistedTurn', false)
   const [autoFollow, setAutoFollow] = useState(false)
-  // Approximate: may trail the live node.scrollTop by up to
-  // TIMELINE_SCROLL_COMMIT_PX during user scrolls (see
-  // commitTimelineScrollTopIfDrifted). Consumers needing the exact position
-  // must read timelineRef.current.scrollTop.
-  const [timelineScrollTop, setTimelineScrollTop] = useState(0)
-  // Last scrollTop actually committed to state. All commits flow through
-  // commitTimelineScrollTop so quantized paths (RAF scroll handler, streaming
-  // pin) can measure their drift against it. See TIMELINE_SCROLL_COMMIT_PX.
-  const committedScrollTopRef = useRef(0)
-  const commitTimelineScrollTop = useCallback((value: number) => {
-    committedScrollTopRef.current = value
-    setTimelineScrollTop(value)
-  }, [])
-  // Quantized commit for high-frequency paths (RAF scroll handler, streaming
-  // pin): only re-render when the position has drifted far enough to matter
-  // for the virtual window, which overscans well beyond the threshold.
-  const commitTimelineScrollTopIfDrifted = useCallback((value: number) => {
-    if (Math.abs(value - committedScrollTopRef.current) >= TIMELINE_SCROLL_COMMIT_PX) {
-      commitTimelineScrollTop(value)
+  // Only the timeline subscribes. Keep scroll commits out of MessageView
+  // so moving the window doesn't also reconcile the composer and toolbars.
+  const [scrollPosition] = useState(() => {
+    let top = 0
+    const listeners = new Set<() => void>()
+    const commit = (value: number) => {
+      if (top === value) return
+      top = value
+      for (const notify of listeners) notify()
     }
-  }, [commitTimelineScrollTop])
-  // Fast-scroll mode: while the gesture outruns FAST_SCROLL_ENTER_PX_PER_S,
-  // rows entering the window render as placeholders. See the constant's doc.
-  const [fastScrolling, setFastScrolling] = useState(false)
-  const fastScrollingRef = useRef(false)
-  const scrollVelocitySampleRef = useRef<{ top: number; time: number } | null>(null)
-  const setFastScrollingMode = useCallback((value: boolean) => {
-    if (fastScrollingRef.current === value) return
-    fastScrollingRef.current = value
-    setFastScrolling(value)
-  }, [])
+    return {
+      getSnapshot: () => top,
+      subscribe(notify: () => void) {
+        listeners.add(notify)
+        return () => { listeners.delete(notify) }
+      },
+      commit,
+      commitIfDrifted(value: number) {
+        if (Math.abs(value - top) >= TIMELINE_SCROLL_COMMIT_PX) commit(value)
+      },
+    }
+  })
+  const { commit: commitTimelineScrollTop, commitIfDrifted: commitTimelineScrollTopIfDrifted } = scrollPosition
   const [timelineViewportHeight, setTimelineViewportHeight] = useState(0)
   const [timelineHeightOverride, setTimelineHeightOverride] = useState<number | null>(null)
   const [rowMeasurementVersion, setRowMeasurementVersion] = useState(0)
@@ -75,9 +67,9 @@ export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext)
     liveAssistantText, setLiveAssistantText, liveReasoningText, setLiveReasoningText,
     liveThinkingTokens, setLiveThinkingTokens, liveToolActivities, setLiveToolActivities,
     liveThreadedMessages, setLiveThreadedMessages, pendingPermissions, setPendingPermissions,
-    awaitingPersistedTurn, setAwaitingPersistedTurn, autoFollow, setAutoFollow, timelineScrollTop,
-    commitTimelineScrollTop, commitTimelineScrollTopIfDrifted, fastScrolling,
-    scrollVelocitySampleRef, setFastScrollingMode, timelineViewportHeight,
+    awaitingPersistedTurn, setAwaitingPersistedTurn, autoFollow, setAutoFollow, scrollPosition,
+    commitTimelineScrollTop, commitTimelineScrollTopIfDrifted,
+    timelineViewportHeight,
     setTimelineViewportHeight, timelineHeightOverride, setTimelineHeightOverride,
     rowMeasurementVersion, setRowMeasurementVersion, persistedMeasurementVersion,
     setPersistedMeasurementVersion, highlightedMessageId, setHighlightedMessageId, sentHistory,

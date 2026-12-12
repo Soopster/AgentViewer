@@ -61,17 +61,9 @@ export const TIMELINE_OVERSCAN_PX = 2400
 // drift from the last committed value exceeds this. The virtual window is
 // computed from committed state but overscans TIMELINE_OVERSCAN_PX on both
 // sides, so a sub-threshold stale window still covers the viewport — this
-// turns a fling from one full MessageView render per frame into one per
+// turns a fling from one window update per frame into one per
 // ~600px scrolled. Exact positions are re-committed at scroll idle.
 export const TIMELINE_SCROLL_COMMIT_PX = 600
-// Above this scroll velocity, rows ENTERING the virtual window mount as
-// lightweight placeholders instead of full message cards — full cards
-// (markdown, syntax highlighting, diffs) can't mount fast enough to keep up
-// with a fling or scrollbar drag, which left blank space until the gesture
-// ended. Rows already mounted keep their content. Hysteresis: enter fast,
-// exit slow; the scroll-idle timer always hydrates as a backstop.
-export const FAST_SCROLL_ENTER_PX_PER_S = 3000
-export const FAST_SCROLL_EXIT_PX_PER_S = 1200
 // Milliseconds of inactivity after the last scroll event before we consider
 // the user "done scrolling" and start applying scrollTop anchor adjustments
 // again for direct scrollbar/touch scrubbing.
