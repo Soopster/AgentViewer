@@ -8,6 +8,9 @@ export const MESSAGE_STREAM_LIMIT = 200 + MESSAGE_POLL_BACKFILL
 const POLL_FALLBACK_MS = 2000
 const POLL_FALLBACK_MAX_MS = 15_000
 const INITIAL_TAIL_FALLBACK_MS = 8000
+// The server sends a heartbeat every 20s. A suspended or half-open
+// connection may never dispatch an error, so recover after two missed beats.
+const STREAM_SILENCE_MS = 45_000
 const RETRY_INITIAL_MS = 2000
 const RETRY_MAX_MS = 30000
 
@@ -64,6 +67,7 @@ function openSessionMessageStream({
   let fallback: AbortController | null = null
   let fallbackTimer: number | undefined
   let initialTailTimer: number | undefined
+  let silenceTimer: number | undefined
   let retryTimeout: number | null = null
   let retryDelay = RETRY_INITIAL_MS
 
@@ -103,12 +107,36 @@ function openSessionMessageStream({
     source = current
     const active = () => !disposed && source === current
     if (offset === null) initialTailTimer = window.setTimeout(startFallback, INITIAL_TAIL_FALLBACK_MS)
+    const reconnect = () => {
+      if (!active()) return
+      window.clearTimeout(initialTailTimer)
+      window.clearTimeout(silenceTimer)
+      current.close()
+      source = null
+      startFallback()
+      if (retryTimeout !== null) return
+      retryTimeout = window.setTimeout(() => {
+        retryTimeout = null
+        connect()
+      }, retryDelay)
+      retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS)
+    }
+    current.onerror = reconnect
+    const received = () => {
+      if (!active()) return
+      window.clearTimeout(silenceTimer)
+      silenceTimer = window.setTimeout(reconnect, STREAM_SILENCE_MS)
+    }
+    received()
+    current.addEventListener('heartbeat', received)
     current.onopen = () => {
+      received()
       if (!active()) return
       retryDelay = RETRY_INITIAL_MS
       if (offset !== null) stopFallback()
     }
     current.addEventListener('messages', event => {
+      received()
       if (!active()) return
       try {
         onMessages(JSON.parse((event as MessageEvent<string>).data) as MessageStreamPayload, session)
@@ -137,19 +165,6 @@ function openSessionMessageStream({
         })
       } catch { /* ignore malformed stream payloads */ }
     })
-    current.onerror = () => {
-      if (!active()) return
-      window.clearTimeout(initialTailTimer)
-      current.close()
-      source = null
-      startFallback()
-      if (retryTimeout !== null) return
-      retryTimeout = window.setTimeout(() => {
-        retryTimeout = null
-        connect()
-      }, retryDelay)
-      retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS)
-    }
   }
   connect()
   return () => {
@@ -158,6 +173,7 @@ function openSessionMessageStream({
     source = null
     stopFallback()
     window.clearTimeout(initialTailTimer)
+    window.clearTimeout(silenceTimer)
     if (retryTimeout !== null) window.clearTimeout(retryTimeout)
   }
 }

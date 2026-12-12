@@ -426,8 +426,11 @@ ordering; it is the thing that closes the reconnect gap. `MessageView.tsx` uses 
 
 **The web wire is slimmer than the transcript, and a revisit is shown from memory.** The messages
 routes drop thinking signatures (`lib/web/wireMessages.ts`; nothing in a browser reads them), and the
-event stream is gzipped by hand with a flush per frame (`lib/web/gzipStream.ts`; Next skips
-`no-transform` responses). With `media=ref` (the browser's reads) an image is sent as a URL,
+event stream sends only the changed suffix after verifying its overlap. Keep SSE frames as
+plain UTF-8 with `no-transform`. Next can strip `Content-Encoding` while leaving compressed bytes
+on the wire, so EventSource connects but never delivers messages. For Codex, writes from other
+clients can arrive without notifications. Check the SDK-provided file metadata for changes and
+read the transcript through the SDK. With `media=ref` (the browser's reads) an image is sent as a URL,
 `messages/[uuid]/image`, keyed on a fingerprint of its bytes; anything that needs the bytes, such as
 HTML export, puts them back (`lib/web/inlineImageRefs.ts`). Only png, jpeg, gif and webp are ever
 served that way. `useSessionTranscript` keeps the last few transcripts left behind and shows

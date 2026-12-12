@@ -77,7 +77,11 @@ try {
   }
   latest().onopen?.()
   assert.equal(pollSignal?.aborted, true, 'healthy SSE cancels an obsolete fallback read')
-  latest().onerror?.()
+  const beforeHeartbeat = [...timeouts.keys()][0]
+  latest().emit('heartbeat', {})
+  assert.equal(timeouts.has(beforeHeartbeat), false, 'heartbeat renews the watchdog')
+  assert.equal(retry(), 45000, 'a silent connection falls back without an error event')
+  assert.equal(latest().closed, true)
   assert.equal([...timeouts.values()][0]!.delay, 2000, 'a healthy connection resets backoff')
   stop()
   assert.equal(pollSignal?.aborted, true)

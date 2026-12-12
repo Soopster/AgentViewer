@@ -1,8 +1,9 @@
+import { codexTranscriptRefresh } from '@/lib/web/codexTranscriptRefresh'
+import { readCodexThread } from '@/lib/codexThreads'
 import { createTranscriptDelta } from '@/lib/web/transcriptDelta'
 import { SESSION_INITIAL_TAIL_LIMIT } from '@/lib/sessionMessageWindow'
 import { NextRequest } from 'next/server'
 import { refetchDelay } from '@/lib/web/refetchDelay'
-import { gzipEventStream } from '@/lib/web/gzipStream'
 import { slimForWire, wireMedia } from '@/lib/web/wireMessages'
 import { isAgentProvider } from '@/lib/provider'
 import { withProviderRequest } from '@/lib/providerRequest'
@@ -100,6 +101,7 @@ type WindowPumpOptions = {
   signal: AbortSignal
   refetchDebounceMs: number
   fallbackPollMs: number
+  shouldRefresh?: () => Promise<boolean>
 }
 
 type WindowPump = {
@@ -200,7 +202,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     const payload = messageWindowPayload(sessionId, provider, window, media)
     const skip = delta(window.offset, payload.messages)
     const externalWriter = window.externalWriter === true
-    if (window.messages.length > 0 && (skip < payload.messages.length || externalWriter !== lastExternalWriter)) {
+    if (skip < payload.messages.length || externalWriter !== lastExternalWriter) {
       // Writer-only events still carry the overlap for existing readers.
       enqueue('messages', skip && skip < payload.messages.length
         ? { ...payload, offset: window.offset + skip, messages: payload.messages.slice(skip) }
@@ -247,9 +249,12 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
 
   const scheduleFallback = () => {
     if (fallbackTimer) clearTimeout(fallbackTimer)
-    fallbackTimer = setTimeout(() => {
+    if (signal.aborted) return
+    fallbackTimer = setTimeout(async () => {
       if (signal.aborted) return
-      void refetch()
+      const refresh = !options.shouldRefresh || lastExternalWriter || await options.shouldRefresh()
+      if (signal.aborted) return
+      if (refresh) void refetch()
       scheduleFallback()
     }, fallbackPollMs)
   }
@@ -376,10 +381,11 @@ async function getEventsResponse(
     },
   })
 
-  const gzip = request.headers.get('accept-encoding')?.includes('gzip') ?? false
-  return new Response(gzip ? gzipEventStream(stream) : stream, {
+  // EventSource needs plain UTF-8 frames. Next can strip a route's
+  // Content-Encoding header while forwarding the compressed bytes, leaving
+  // a healthy-looking 200 connection that never dispatches an event.
+  return new Response(stream, {
     headers: {
-      ...(gzip ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {}),
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       'Connection': 'keep-alive',
@@ -627,7 +633,7 @@ function errorMessage(error: unknown): string {
 
 // Codex shares the harness/refetch pattern with opencode. Mirrors
 // pumpOpenCode but consumes codex JSON-RPC notifications.
-const CODEX_FALLBACK_POLL_MS = 30_000
+const CODEX_FALLBACK_POLL_MS = 1_500
 const CODEX_REFETCH_DEBOUNCE_MS = 80
 
 async function pumpCodex({ sessionId, provider, limit, backfill, offset, media, enqueue, close, signal }: OpenCodePumpInput): Promise<void> {
@@ -635,6 +641,7 @@ async function pumpCodex({ sessionId, provider, limit, backfill, offset, media, 
     sessionId, provider, limit, backfill, offset, media, enqueue, close, signal,
     refetchDebounceMs: CODEX_REFETCH_DEBOUNCE_MS,
     fallbackPollMs: CODEX_FALLBACK_POLL_MS,
+    shouldRefresh: codexTranscriptRefresh(async () => (await readCodexThread(sessionId, false)).path),
   })
 
   const subscription = subscribeToCodexEvents({ threadId: sessionId })
