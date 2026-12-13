@@ -66,10 +66,12 @@ export async function streamViewSessionTurn(params: SendMessageParams): Promise<
     const checkpointCwd = typeof params.body.cwd === 'string' && params.body.cwd.trim()
         ? params.body.cwd.trim()
         : null;
+    const turnRequestId = typeof params.body.turnRequestId === 'string' && params.body.turnRequestId.trim() || crypto.randomUUID();
+    params = { ...params, body: { ...params.body, turnRequestId } };
     const checkpoint = checkpointCwd
         ? timeSendPhase('checkpoint', createTurnCheckpoint(checkpointCwd, {
             sessionId: params.sessionId,
-            provider,
+            provider, providerInstanceId, turnRequestId,
             message: userMessage,
         })).catch(() => null)
         : undefined;

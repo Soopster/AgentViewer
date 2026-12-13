@@ -788,3 +788,24 @@ export async function readPromptExchanges(afterRowId: number, limit = 2000): Pro
 function createIndexReader(db: SqliteDatabase): IndexReader {
   return (sql, params) => runReadRows(DB_FILE, sql, params, () => db.prepare(sql).all(...params))
 }
+
+// Resolve only indexed prompts. A repeated label without a unique match is ambiguous.
+export async function readCheckpointExchange(key:string,requestId:string|undefined,label:string,at:number) {
+  if(persistenceDisabled()) return null
+  const db=await getDatabase()
+  const read=createIndexReader(db)
+  const rows=await read(`SELECT rowid AS n, uuid, turn_id, substr(text,1,8000) AS prompt
+    FROM messages WHERE session_key=? AND is_prompt=1
+    AND (uuid=? OR turn_id=? OR timestamp_ms BETWEEN ? AND ?)`,[key,requestId??'',requestId??'',at-60000,at+60000])
+  const exact=rows.filter(r=>requestId && (r.uuid===requestId || r.turn_id===requestId))
+  const candidates=exact.length ? exact : rows.filter(r=>String(r.prompt).trim().split('\n')[0].trim().slice(0,120)===label)
+  if(candidates.length!==1) return null
+  const prompt=candidates[0]
+  const args=[key,Number(prompt.n),key,Number(prompt.n)]
+  const interval='session_key=? AND rowid>? AND rowid<COALESCE((SELECT min(rowid) FROM messages WHERE session_key=? AND is_prompt=1 AND rowid>?),9223372036854775807)'
+  const [answers,files]=await Promise.all([
+    read(`SELECT substr(text,1,8000) AS response FROM messages WHERE ${interval} AND type='assistant' AND trim(text)<>'' ORDER BY rowid DESC LIMIT 1`,args),
+    read(`SELECT DISTINCT file_path FROM file_edits WHERE message_key IN (SELECT key FROM messages WHERE ${interval}) LIMIT 50`,args),
+  ])
+  return {uuid:String(prompt.uuid),prompt:String(prompt.prompt),response:String(answers[0]?.response??''),files:files.map(f=>String(f.file_path)),inferred:!exact.length}
+}

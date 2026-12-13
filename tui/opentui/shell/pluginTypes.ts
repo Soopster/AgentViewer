@@ -84,6 +84,7 @@ export type TuiPluginServices = {
   advisor?: import('../../../lib/plugins/advisor').AdvisorService
   'focus-mode'?: import('../../../lib/plugins/focusMode').FocusService
   'open-in-ide'?: import('../../../lib/plugins/openInIde').PluginIdeService
+  'time-machine'?: import('../../../lib/plugins/timeMachine').TimeMachineService
   checkpoints?: import('../../../lib/plugins/checkpoints').PluginCheckpointsService
   'session-insights'?: import('../../../lib/plugins/sessionInsights').PluginSessionInsightsService
   'session-tabs'?: import('../../../lib/plugins/sessionTabs').PluginSessionTabs

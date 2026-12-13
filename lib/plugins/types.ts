@@ -447,6 +447,7 @@ export type PluginServiceId =
   /** Open a file's history across agent turns. */
   | 'file-history'
   /** Turn checkpoints: list, diff, restore, and the working diff's hunks, commit and PR. */
+  | 'time-machine'
   | 'checkpoints'
   /** A session's recorded edits, and faceted search over the session index. */
   | 'session-insights'

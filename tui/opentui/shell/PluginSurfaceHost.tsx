@@ -12,6 +12,7 @@ import { tuiCorrections } from './correctionsService'
 import { tuiSkillsManager } from './skillsManagerService'
 import { tuiAdaptiveUi } from './adaptiveUiService'
 import { tuiPlanReview } from './planReviewService'
+import { tuiTimeMachine } from './timeMachineService'
 import { tuiProof } from './proofService'
 import { tuiSecondOpinion } from './secondOpinionService'
 import { tuiAdvisor } from './advisorService'
@@ -180,6 +181,7 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
     const offered = Object.entries(provided ?? {}).filter(([id, value]) => value && wants(id as PluginServiceId))
     return resolvePluginServices<TuiPluginServices>(surface, {
       notifications,
+      'time-machine': tuiTimeMachine,
       'instructions-manager': tuiInstructionsManager, 'project-memory': tuiProjectMemory, 'code-graph': tuiCodeGraph, corrections: tuiCorrections, 'skills-manager': tuiSkillsManager, 'adaptive-ui': tuiAdaptiveUi, 'plan-review': tuiPlanReview, proof: tuiProof, 'second-opinion': tuiSecondOpinion, advisor: tuiAdvisor, 'focus-mode': tuiFocus, 'open-in-ide': tuiIde,
       ...Object.fromEntries(offered),
       ...(wantsTranscript ? { 'session-transcript': { detail: transcript, status: transcriptStatus } } : {}),

@@ -13,7 +13,10 @@ import { execFile } from 'child_process'
 import { promises as fs } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
-import { findRepoRoot } from './worktreeTasks'
+// Checkpoint paths belong to the actual checkout, including linked worktrees.
+async function findRepoRoot(cwd: string) {
+  return git(cwd, ['rev-parse', '--show-toplevel']).then(root => fs.realpath(root)).catch(() => null)
+}
 
 export const CHECKPOINT_REF_PREFIX = 'refs/agent-viewer-checkpoints/'
 
@@ -38,6 +41,11 @@ export type TurnCheckpoint = {
   label: string
   sessionId?: string
   provider?: string
+  providerInstanceId?: string
+  turnRequestId?: string
+  branch?: string
+  parent?: string
+  checkoutVerified?: boolean
   /**
    * The worktree the snapshot was taken in. Checkpoint refs live in the shared
    * ref namespace, so every worktree of a repository lists every other's; a
@@ -110,15 +118,16 @@ export function sanitizeLabel(message: string): string {
  */
 export async function createTurnCheckpoint(
   cwd: string,
-  meta: { sessionId?: string; provider?: string; message?: string },
+  meta: Pick<TurnCheckpoint, 'sessionId' | 'provider' | 'providerInstanceId' | 'turnRequestId'> & { message?: string },
 ): Promise<TurnCheckpoint | null> {
   const work = (async (): Promise<TurnCheckpoint | null> => {
     // None of these four depend on each other, and every one sits on the
     // send's critical path (providers await the checkpoint before submitting).
-    const [repoRoot, indexDir, head] = await Promise.all([
+    const [repoRoot, indexDir, head, branch] = await Promise.all([
       findRepoRoot(cwd),
       fs.mkdtemp(path.join(tmpdir(), 'agent-viewer-ckpt-')),
       git(cwd, ['rev-parse', '--verify', 'HEAD']).catch(() => null),
+      git(cwd, ['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => undefined),
     ])
     const indexFile = path.join(indexDir, 'index')
     try {
@@ -127,7 +136,8 @@ export async function createTurnCheckpoint(
       await git(cwd, ['add', '-A', ...SNAPSHOT_PATHSPEC], { env })
       const tree = await git(cwd, ['write-tree'], { env })
       const label = sanitizeLabel(meta.message ?? '')
-      const body = JSON.stringify({ sessionId: meta.sessionId, provider: meta.provider, worktree: repoRoot })
+      const details = { sessionId: meta.sessionId, provider: meta.provider, providerInstanceId: meta.providerInstanceId, turnRequestId: meta.turnRequestId, branch, worktree: repoRoot, checkoutVerified: true }
+      const body = JSON.stringify(details)
       const commitArgs = ['commit-tree', tree, '-m', `${label}\n\n${body}`]
       if (head) commitArgs.push('-p', head)
       const sha = await git(cwd, commitArgs)
@@ -135,7 +145,7 @@ export async function createTurnCheckpoint(
       const ref = `${CHECKPOINT_REF_PREFIX}${createdAt}-${sha.slice(0, 8)}`
       await git(cwd, ['update-ref', ref, sha])
       void pruneCheckpoints(cwd).catch(() => {})
-      return { ref, sha, createdAt, label, sessionId: meta.sessionId, provider: meta.provider, worktree: repoRoot }
+      return { ref, sha, createdAt, label, parent: head ?? undefined, ...details }
     } finally {
       await fs.rm(path.dirname(indexFile), { recursive: true, force: true }).catch(() => {})
     }
@@ -167,7 +177,7 @@ export async function retagCheckpointSession(
   if (!sessionId || sessionId === checkpoint.sessionId) return checkpoint
   const tree = await git(cwd, ['rev-parse', `${checkpoint.sha}^{tree}`])
   const parent = await git(cwd, ['rev-parse', '--verify', `${checkpoint.sha}^`]).catch(() => null)
-  const body = JSON.stringify({ sessionId, provider: checkpoint.provider, worktree: checkpoint.worktree })
+  const body = JSON.stringify({ sessionId, provider: checkpoint.provider, providerInstanceId: checkpoint.providerInstanceId, turnRequestId: checkpoint.turnRequestId, branch: checkpoint.branch, checkoutVerified: checkpoint.checkoutVerified, worktree: checkpoint.worktree })
   const args = ['commit-tree', tree, '-m', `${checkpoint.label}\n\n${body}`]
   if (parent) args.push('-p', parent)
   const sha = await git(cwd, args)
@@ -180,28 +190,33 @@ export async function listTurnCheckpoints(cwd: string): Promise<TurnCheckpoint[]
   const out = await git(cwd, [
     'for-each-ref',
     '--sort=-refname',
-    '--format=%(refname)%00%(objectname)%00%(contents:subject)%00%(contents:body)',
+    '--format=%(refname)%00%(objectname)%00%(parent)%00%(contents:subject)%00%(contents:body)',
     CHECKPOINT_REF_PREFIX,
   ]).catch(() => '')
   if (!out) return []
-  // One record per line: ref/sha/subject/body separated by NUL (%00), so
+  // One record per line: ref/sha/parents/subject/body separated by NUL (%00), so
   // subjects with spaces stay intact; body is single-line JSON metadata.
   return out.split('\n').flatMap((line): TurnCheckpoint[] => {
-    const [ref, sha, subject, rawBody] = line.split('\u0000')
+    const [ref, sha, parents, subject, rawBody] = line.split('\u0000')
     if (!ref || !sha) return []
     const createdAt = Number(ref.slice(CHECKPOINT_REF_PREFIX.length).split('-')[0]) || 0
     let sessionId: string | undefined
     let provider: string | undefined
     let worktree: string | undefined
+    const details: Partial<TurnCheckpoint> = { parent: parents?.split(' ')[0] || undefined }
     try {
-      const parsed = JSON.parse((rawBody ?? '').trim() || '{}') as { sessionId?: string; provider?: string; worktree?: string }
+      const parsed = JSON.parse((rawBody ?? '').trim() || '{}') as Partial<TurnCheckpoint>
+      for (const key of ['providerInstanceId', 'turnRequestId', 'branch'] as const) {
+        if (typeof parsed[key] === 'string') details[key] = parsed[key]
+      }
+      if (parsed.checkoutVerified === true) details.checkoutVerified = true
       sessionId = parsed.sessionId
       provider = parsed.provider
       worktree = typeof parsed.worktree === 'string' ? parsed.worktree : undefined
     } catch {
       // pre-metadata checkpoints — label still renders
     }
-    return [{ ref, sha, createdAt, label: subject ?? '', sessionId, provider, worktree }]
+    return [{ ref, sha, createdAt, label: subject ?? '', sessionId, provider, worktree, ...details }]
   })
 }
 

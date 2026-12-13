@@ -31,6 +31,14 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'time-machine', added: '2026-12-13', title: 'Replay repository history with Time Machine',
+    area: 'Review', plugin: 'time-machine', command: 'time-machine',
+    summary: 'Scrub through Git commits and agent checkpoints, inspect the prompt and changes, or explore an earlier state in an isolated worktree.',
+    tui: ['Open Time Machine. Drag Scrub, click a provider marker, or pick a moment from a ◆ group. Zoom with the wheel. Drag the A and B tracks or press A and B, then C to compare. Tab moves between panes. Use [ and ] for files, D for split or unified diffs, V for file versions, Q to draft a question or W to branch.'],
+    web: ['Open Time Machine. Drag the timeline or select a moment. Pin A and B and choose Compare. Changes shows the diff and both file versions. Branch from here creates a separate checkout after confirmation.'],
+    notes: ['The latest 60 checkpoints are shared across worktrees. Capture is best effort. A checkpoint precedes its prompt, so changes through the next retained snapshot may include unrelated edits.', 'For older checkpoints with uncertain checkout identity, Changes shows edits already present before the prompt relative to its base commit. Nearby checks provide context only. Git history follows first parents.'],
+  },
+  {
     id: 'chat-import', added: '2026-12-11', title: 'Import and search Claude.ai, ChatGPT and other agents’ conversations',
     area: 'Review', plugin: 'chat-import', command: 'chat-import',
     summary: 'Bring conversations from a Claude.ai or ChatGPT export, or another agent’s history folder (such as ~/.gemini), into Agent Viewer to search and read them.',
