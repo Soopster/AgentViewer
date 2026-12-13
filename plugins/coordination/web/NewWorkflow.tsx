@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, BookOpen, CheckCircle2, Minus, Play, Plus, RefreshCw, Sparkles, Terminal } from 'lucide-react'
+import { ArrowLeft, BookOpen, Minus, Play, Plus, RefreshCw, Sparkles, Terminal } from 'lucide-react'
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
@@ -102,7 +102,8 @@ function useWorkflowController({ baseCwd, ownerKey, defaults, playbooksService, 
   const teammateProviders = teammateProviderOverride ?? [targetProvider]
   const selectedPlaybook = playbooks.find((entry) => entry.name === playbookName) ?? null
   const playbookArgsReady = !selectedPlaybook?.expectsArgs || playbookArgs.trim().length > 0
-  const launchReady = Boolean(promptDraft.trim() || selectedPlaybook) && playbookArgsReady
+  const validBudget = [maxTokens, maxDurationMinutes].every(value => !value || (Number.isSafeInteger(Number(value)) && Number(value) > 0))
+  const launchReady = Boolean(promptDraft.trim() || selectedPlaybook) && playbookArgsReady && validBudget
   const playbookArgsHint = selectedPlaybook?.argsHint?.trim()
   const playbookArgsPlaceholder = playbookArgsHint && playbookArgsHint.toLowerCase() !== 'none'
     ? playbookArgsHint
@@ -147,7 +148,7 @@ function useWorkflowController({ baseCwd, ownerKey, defaults, playbooksService, 
 
   const startRun = () => {
     const prompt = promptDraft.trim()
-    if ((!prompt && !selectedPlaybook) || !playbookArgsReady) return
+    if (!launchReady || busy) return
     let parsedPlaybookArgs: unknown
     if (playbookArgs.trim()) {
       try { parsedPlaybookArgs = JSON.parse(playbookArgs) } catch { parsedPlaybookArgs = playbookArgs.trim() }
@@ -223,17 +224,17 @@ function WorkflowBrief({ controller }: { controller: WorkflowController }) {
             onChange={(event) => setPromptDraft(event.target.value)}
             placeholder="Example: Audit the session handoff flow. Fix correctness issues, add regression coverage, and finish only when web and TUI type-checks pass."
             className="av-coord-textarea"
-            rows={8}
+            rows={5}
           />
         </div>
         <WorkflowTextField id={`${id}-coord-run-acceptance`} label="Acceptance checks" value={acceptanceCriteria} onChange={setAcceptanceCriteria}
-          placeholder={'Web and OpenTUI type-checks pass\nThe new behavior is visible in both dashboards'} rows={4} />
+          placeholder={'Web and OpenTUI type-checks pass\nThe new behavior is visible in both dashboards'} rows={2} />
         <WorkflowTextField id={`${id}-coord-run-non-goals`} label="Non-goals" value={nonGoals} onChange={setNonGoals}
-          placeholder="Areas the team must leave unchanged" rows={3} />
+          placeholder="Areas the team must leave unchanged" rows={2} />
         <WorkflowTextField id={`${id}-coord-run-manual-qa`} label="Manual QA" value={manualQa} onChange={setManualQa}
-          placeholder="Open Agent Operations and verify the completed state" rows={3} />
+          placeholder="Open Agent Operations and verify the completed state" rows={2} />
         <WorkflowTextField id={`${id}-coord-run-escalation`} label="Escalation triggers" value={escalationTriggers} onChange={setEscalationTriggers}
-          placeholder="Security, data loss, or public API compatibility risk" rows={3} />
+          placeholder="Security, data loss, or public API compatibility risk" rows={2} />
       </CardContent>
       <CardFooter className="av-coord-start-card-meta">
         <span>Include constraints, paths in scope, and a concrete definition of done.</span>
@@ -248,7 +249,7 @@ function WorkflowRuntime({ controller }: { controller: WorkflowController }) {
   return (
     <Card className="av-coord-start-card">
       <CardHeader>
-        <div className="av-coord-start-card-heading"><span>02</span><div><CardTitle>Runtime and controls</CardTitle><CardDescription>Choose who runs the work and how completion is verified.</CardDescription></div></div>
+        <div className="av-coord-start-card-heading"><span>02</span><div><CardTitle>Team and execution</CardTitle><CardDescription>Choose who runs the work and how completion is verified.</CardDescription></div></div>
       </CardHeader>
       <CardContent className="av-coord-runtime-grid">
         <div className="av-coord-field av-coord-wide">
@@ -348,7 +349,7 @@ function WorkflowRuntime({ controller }: { controller: WorkflowController }) {
             type="multiple"
             value={teammateProviders}
             onValueChange={(next) => setTeammateProviderOverride(next.length > 0 ? next as AgentProvider[] : [targetProvider])}
-            className="av-coord-provider-pool"
+            id={`${id}-coord-pool`} tabIndex={-1} className="av-coord-provider-pool"
             aria-label="Providers available for teammate agents"
           >
             {PROVIDER_ORDER.map((providerName) => {
@@ -411,62 +412,56 @@ function WorkflowRuntime({ controller }: { controller: WorkflowController }) {
   )
 }
 
-type WorkflowSummaryEntry = { label: string; value: string; title?: string; className?: string }
+type WorkflowSummaryEntry = { label: string; value: string; field?: string; title?: string; className?: string }
 function workflowSummaryEntries(controller: WorkflowController): WorkflowSummaryEntry[] {
   const { baseCwd, captured, targetProvider, teammateProviders, selectedPlaybook, maxAgents, autonomy, useWorktrees,
     requirePlanApproval, requireReview, maxTokens, maxDurationMinutes, gateCommand } = controller
   const rows: WorkflowSummaryEntry[] = [
     { label: 'Workspace', value: baseCwd.split('/').at(-1) || 'agentViewer', title: baseCwd },
-    { label: 'Playbook', value: selectedPlaybook?.name ?? 'Lead-planned board' },
-    { label: 'Lead provider', value: getAssistantDisplayName(targetProvider), className: `av-provider-${targetProvider}` },
+    { label: 'Playbook', field: 'run-playbook', value: selectedPlaybook?.name ?? 'Lead-planned board' },
+    { label: 'Lead provider', field: 'run-provider', value: getAssistantDisplayName(targetProvider), className: `av-provider-${targetProvider}` },
   ]
-  if (captured.providerInstanceId && captured.provider === targetProvider) rows.push({ label: 'Lead account', value: captured.providerInstanceId })
+  if (captured.providerInstanceId && captured.provider === targetProvider) rows.push({ label: 'Lead account', field: 'run-provider', value: captured.providerInstanceId })
   return [...rows,
-    { label: 'Teammate providers', value: teammateProviders.map(getAssistantDisplayName).join(' · ') },
-    { label: 'Agent limit', value: `${maxAgents} total` },
-    { label: 'Autonomy', value: autonomy },
-    { label: 'Checkout mode', value: useWorktrees ? 'Isolated checkouts' : 'Shared checkout' },
-    { label: 'Plan review', value: requirePlanApproval ? 'Required' : 'Automatic' },
-    { label: 'Judgment review', value: requireReview ? 'Required' : 'Optional' },
-    { label: 'Budget', value: maxTokens || maxDurationMinutes ? `${maxTokens || '∞'} tokens · ${maxDurationMinutes || '∞'} min` : 'Unbounded' },
-    { label: 'Completion gate', value: gateCommand.trim() || 'Not configured', title: gateCommand },
+    { label: 'Teammate providers', field: 'pool', value: teammateProviders.map(getAssistantDisplayName).join(' · ') },
+    { label: 'Agent limit', field: 'run-agents', value: `${maxAgents} total` },
+    { label: 'Autonomy', field: 'run-autonomy', value: autonomy },
+    { label: 'Checkout mode', field: 'use-worktrees', value: useWorktrees ? 'Isolated checkouts' : 'Shared checkout' },
+    { label: 'Plan review', field: 'plan-approval', value: requirePlanApproval ? 'Required' : 'Automatic' },
+    { label: 'Judgment review', field: 'judgment-review', value: requireReview ? 'Required' : 'Optional' },
+    { label: 'Budget', field: 'run-token-budget', value: maxTokens || maxDurationMinutes ? `${maxTokens || '∞'} tokens · ${maxDurationMinutes || '∞'} min` : 'Unbounded' },
+    { label: 'Completion gate', field: 'run-gate', value: gateCommand.trim() || 'Not configured', title: gateCommand },
   ]
 }
 
 function WorkflowSummary({ controller }: { controller: WorkflowController }) {
-  const { promptDraft, selectedPlaybook, useWorktrees, launchReady, playbookArgsReady, busy } = controller
+  const { promptDraft, selectedPlaybook, id, acceptanceCriteria, nonGoals, manualQa, escalationTriggers } = controller
   const entries = workflowSummaryEntries(controller)
   return (
     <Card className="av-coord-start-card av-coord-launch-card">
       <CardHeader>
-        <div className="av-coord-start-card-heading"><span>03</span><div><CardTitle>Launch summary</CardTitle><CardDescription>These settings are applied to the new coordinated run.</CardDescription></div></div>
+        <div className="av-coord-start-card-heading"><span>03</span><div><CardTitle>Launch summary</CardTitle><CardDescription>Select a setting to edit it.</CardDescription></div></div>
       </CardHeader>
       <CardContent className="av-coord-launch-summary">
-        {entries.map(entry => <div key={entry.label}><span>{entry.label}</span><strong title={entry.title} className={entry.className}>{entry.value}</strong></div>)}
+        {entries.map(entry => entry.field ? (
+          <button type="button" key={entry.label} onClick={() => document.getElementById(`${id}-coord-${entry.field}`)?.focus()}>
+            <span>{entry.label}</span><strong title={entry.title || entry.value} className={entry.className}>{entry.value}</strong>
+          </button>
+        ) : <div key={entry.label}><span>{entry.label}</span><strong title={entry.title}>{entry.value}</strong></div>)}
+        <div><span>Checks · boundaries</span><strong>{nonEmptyLines(acceptanceCriteria).length} checks · {nonEmptyLines(nonGoals).length} exclusions</strong></div>
+        <div><span>Manual QA · escalation</span><strong>{nonEmptyLines(manualQa).length} steps · {nonEmptyLines(escalationTriggers).length} triggers</strong></div>
         <div className="av-coord-launch-preview">
           <span>Brief preview</span>
           <p>{promptDraft.trim() ? firstLine(promptDraft) : selectedPlaybook ? `Run ${selectedPlaybook.name}` : 'Your workflow outcome will appear here.'}</p>
         </div>
-        <div className="av-coord-launch-checks">
-          <span><CheckCircle2 aria-hidden="true" /> Lead session created</span>
-          <span><CheckCircle2 aria-hidden="true" /> Teammates assigned by provider pool</span>
-          <span><CheckCircle2 aria-hidden="true" /> {useWorktrees ? 'Separate teammate checkouts' : 'Shared checkout selected'}</span>
-          <span><CheckCircle2 aria-hidden="true" /> {selectedPlaybook ? 'Playbook board seeded without a planning turn' : 'Lead planning and live activity enabled'}</span>
-        </div>
       </CardContent>
-      <CardFooter className="av-coord-launch-actions">
-        <Button type="submit" size="lg" disabled={!launchReady || busy} className="av-coord-btn av-coord-primary">
-          {busy ? <RefreshCw data-icon="inline-start" aria-hidden="true" /> : <Play data-icon="inline-start" aria-hidden="true" />} {busy ? 'Launching workflow…' : 'Launch workflow'}
-        </Button>
-        <small>{launchReady ? <><kbd>⌘</kbd><kbd>Enter</kbd> to launch</> : selectedPlaybook?.expectsArgs && !playbookArgsReady ? 'Add playbook arguments to continue' : 'Add a workflow brief or select a playbook'}</small>
-      </CardFooter>
     </Card>
   )
 }
 
 export default function NewWorkflow(props: Props) {
   const controller = useWorkflowController(props)
-  const { baseCwd, ownerKey, playbooksService, useScopedState, onBack, busy, error, loadError, notice, showNotice, playbookManagerOpen, setPlaybookManagerOpen, launchReady, handlePlaybooksChanged, startRun } = controller
+  const { baseCwd, ownerKey, playbooksService, useScopedState, onBack, busy, error, loadError, notice, showNotice, playbookManagerOpen, setPlaybookManagerOpen, launchReady, selectedPlaybook, playbookArgsReady, handlePlaybooksChanged, startRun } = controller
 
   return <>
     {(error || loadError) && <p role="alert">{error ?? loadError}</p>}
@@ -490,15 +485,14 @@ export default function NewWorkflow(props: Props) {
                   onKeyDown={(event) => {
                     if (!(event.metaKey || event.ctrlKey) || event.key !== 'Enter' || !launchReady || busy) return
                     event.preventDefault()
-                    void startRun()
+                    event.currentTarget.requestSubmit()
                   }}
                 >
                   <header className="av-coord-start-hero">
                     <div className="av-coord-start-mark"><Sparkles aria-hidden="true" /></div>
                     <div>
-                      <span>Agent operations</span>
                       <h3>Launch a workflow</h3>
-                      <p>Define the outcome, choose the runtime, and set the checks the team must satisfy.</p>
+                      <p>Start with an outcome or a playbook. Review the team and safeguards before launching.</p>
                     </div>
                     {onBack ? (
                       <Button type="button" variant="ghost" size="sm" onClick={onBack} className="av-coord-start-back">
@@ -515,6 +509,12 @@ export default function NewWorkflow(props: Props) {
                     </div>
 
                     <WorkflowSummary controller={controller} />
+                  </div>
+                  <div className="av-coord-launch-actions">
+                    <Button type="submit" size="lg" disabled={!launchReady || busy} className="av-coord-btn av-coord-primary">
+                      {busy ? <RefreshCw data-icon="inline-start" aria-hidden="true" /> : <Play data-icon="inline-start" aria-hidden="true" />} {busy ? 'Launching workflow…' : 'Launch workflow'}
+                    </Button>
+                    <small>{launchReady ? <>Ready · <kbd>⌘ / Ctrl</kbd><kbd>Enter</kbd> to launch</> : selectedPlaybook?.expectsArgs && !playbookArgsReady ? 'Add playbook arguments to continue' : !controller.promptDraft.trim() && !selectedPlaybook ? 'Add a workflow brief or select a playbook' : 'Use positive whole numbers for budgets'}</small>
                   </div>
                 </form>
                 )}

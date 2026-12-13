@@ -35,7 +35,6 @@ import {
   Sparkles,
   Trash2,
   UsersRound,
-  Workflow,
   X,
 } from 'lucide-react'
 
@@ -125,13 +124,10 @@ function FilterButton({
   )
 }
 
-function MetricGauge({ value, label }: { value: number; label: string }) {
-  const filledSlots = Math.min(Math.max(value, 0), 8)
-  return (
-    <span className="av-coord-mini-viz" role="img" aria-label={label}>
-      {Array.from({ length: 8 }, (_, index) => <i key={index} className={index < filledSlots ? 'av-filled' : undefined} />)}
-    </span>
-  )
+function staleAgent(agent: ProtocolAgent) {
+  if (agent.turnActive || ['done', 'failed', 'stopped'].includes(agent.status)) return false
+  if (agent.liveness) return agent.liveness.status !== 'fresh'
+  return Boolean(agent.lastSeenAt && Date.now() - Date.parse(agent.lastSeenAt) > 90_000)
 }
 
 function firstLine(value: string, fallback = 'Untitled'): string {
@@ -200,6 +196,7 @@ export default function AgentTeamCoordinator({
   instanceId,
   initialRunId,
 }: Props) {
+  const [runLimit, setRunLimit] = useState(20)
   const [runs, setRuns] = useState<ProtocolRun[]>([])
   const [runId, setRunId] = useState<string | null>(initialRunId ?? null)
   const [snapshot, setSnapshot] = useState<ProtocolRunSnapshot | null>(null)
@@ -213,6 +210,7 @@ export default function AgentTeamCoordinator({
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
   const [messageTarget, setMessageTarget] = useState<string | null>(null)
   const [messageDraft, setMessageDraft] = useState('')
+  const [inspectRun, setInspectRun] = useState(false)
   const [startOpen, setStartOpen] = useState(false)
   const [runQuery, setRunQuery] = useState('')
   const [providerFilter, setProviderFilter] = useState<string | null>(null)
@@ -282,16 +280,20 @@ export default function AgentTeamCoordinator({
     () => tasks.filter((task) => planStates.get(task.id) === 'awaiting'),
     [planStates, tasks],
   )
-  const filteredTasks = useMemo(() => tasks.filter((task) => {
+  const matchingTasks = useMemo(() => tasks.filter((task) => {
     const query = runQuery.trim().toLowerCase()
     const owner = task.ownerAgentId ? agentsById.get(task.ownerAgentId) : null
     if (providerFilter && String(owner?.provider ?? run?.provider) !== providerFilter) return false
     if (query && ![task.id, task.title, task.prompt, ...task.paths].some((value) => value.toLowerCase().includes(query))) return false
-    if (taskFilter === 'attention') return ATTENTION_TASK_STATUSES.has(task.status) || planStates.get(task.id) === 'awaiting'
-    if (taskFilter === 'active') return ACTIVE_TASK_STATUSES.has(task.status)
-    if (taskFilter === 'done') return TERMINAL_TASK_STATUSES.has(task.status)
     return true
-  }), [agentsById, planStates, providerFilter, run?.provider, runQuery, taskFilter, tasks])
+  }), [agentsById, providerFilter, run?.provider, runQuery, tasks])
+  const taskViews = {
+    all: matchingTasks,
+    attention: matchingTasks.filter(task => ATTENTION_TASK_STATUSES.has(task.status) || planStates.get(task.id) === 'awaiting' || openDecisions.some(item => item.task === task)),
+    active: matchingTasks.filter(task => ACTIVE_TASK_STATUSES.has(task.status)),
+    done: matchingTasks.filter(task => task.status === 'completed' || task.status === 'cancelled'),
+  }
+  const filteredTasks = taskViews[taskFilter]
   const displayedTask = filteredTasks.find((task) => task.id === selectedTaskId) ?? filteredTasks[0] ?? null
   const filteredEvents = useMemo(() => events.flatMap((event, index) => {
     const include = eventFilter === 'all'
@@ -304,9 +306,10 @@ export default function AgentTeamCoordinator({
     ? filteredEvents.at(-1)?.event ?? null
     : filteredEvents.find((entry) => entry.index === selectedEventIndex)?.event ?? filteredEvents.at(-1)?.event ?? null
   const attentionTaskCount = tasks.filter((task) => task.status === 'blocked' || task.status === 'failed').length
-  const attentionCount = terminalRun ? 0 : attentionTaskCount + pendingPlanTasks.length + actionableMail
+  const stale = terminalRun ? [] : agents.filter(staleAgent)
+  const attentionCount = terminalRun ? 0 : stale.length + attentionTaskCount + pendingPlanTasks.length + actionableMail
     + (phaseGate ? 1 : 0) + (reviewPending ? 1 : 0) + openDecisions.length + recurringLearnings.length
-  const workingAgents = agents.filter((agent) => agent.status === 'working' || agent.turnActive).length
+  const workingAgents = agents.filter((agent) => (agent.status === 'working' && !staleAgent(agent)) || agent.turnActive).length
   const queuedTasks = tasks.filter((task) => task.status === 'pending').length
   const providerCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -388,6 +391,7 @@ export default function AgentTeamCoordinator({
     return { points, label: `${timestamps.length} timestamped events across ${elapsedMinutes} minutes` }
   }, [events, run?.createdAt])
   const selectTask = useCallback((task: ProtocolTask) => {
+    setInspectRun(false)
     setSelectedTaskId(task.id)
     if (!task.ownerAgentId) return
     const owner = agentsById.get(task.ownerAgentId)
@@ -401,11 +405,11 @@ export default function AgentTeamCoordinator({
   }, [])
 
   const loadRuns = useCallback(async () => {
-    const data = await jsonFetch<RunsResponse>('/api/agent-protocol/runs?limit=10')
+    const data = await jsonFetch<RunsResponse>(`/api/agent-protocol/runs?limit=${runLimit}`)
     const nextRuns = data.runs ?? []
     setRuns(nextRuns)
     setRunId((current) => current ?? nextRuns[0]?.id ?? null)
-  }, [])
+  }, [runLimit])
 
   const loadSnapshot = useCallback(async (id: string) => {
     const next = await jsonFetch<ProtocolRunSnapshot>(`/api/agent-protocol/runs/${encodeURIComponent(id)}`)
@@ -470,7 +474,7 @@ export default function AgentTeamCoordinator({
     if (!followingEvents) return
     const list = eventsListRef.current
     if (list) list.scrollTop = list.scrollHeight
-  }, [followingEvents, filteredEvents.length])
+  }, [followingEvents, filteredEvents.length, eventFilter, startOpen, runId, inspectorCollapsed])
 
   const appendEvent = useCallback(async (event: AgentProtocolEvent) => {
     const next = await jsonFetch<ProtocolRunSnapshot>(`/api/agent-protocol/runs/${encodeURIComponent(event.runId)}/events`, {
@@ -786,6 +790,7 @@ export default function AgentTeamCoordinator({
                   {workspaceOptions.map((option) => (
                     <button key={option.cwd} type="button" role="menuitem" className="av-hover-control" onClick={() => {
                       setRunId(option.runId)
+                      setStartOpen(false)
                       setSelectedEventIndex(-1)
                       setWorkspaceMenuOpen(false)
                     }}>
@@ -823,7 +828,7 @@ export default function AgentTeamCoordinator({
             <label className="av-coord-global-search">
               <Search aria-hidden="true" />
               <Input ref={globalSearchRef} type="search" value={runQuery} onChange={(event) => setRunQuery(event.target.value)} placeholder="Search workflows and tasks…" aria-label="Search workflows and tasks" />
-              <kbd>⌘K</kbd>
+              <kbd>/</kbd>
             </label>
             {run ? (
               <Button type="button" variant="outline" size="sm" className="av-coord-btn" onClick={() => void copyJoinCommand()}>
@@ -882,22 +887,24 @@ export default function AgentTeamCoordinator({
                       key={entry.id}
                       type="button"
                       className={cn('av-coord-run-row', entry.id === runId ? 'av-selected' : '', 'av-hover-control')}
-                      onClick={() => { setRunId(entry.id); setSelectedEventIndex(-1) }}
+                      onClick={() => { setInspectRun(false); setRunId(entry.id); setSelectedEventIndex(-1); setStartOpen(false); setTaskFilter('all') }}
                     >
-                      <strong>{firstLine(entry.prompt)}</strong>
+                      <strong title={entry.prompt}>{firstLine(entry.prompt)}</strong>
                       <span className={cn('av-coord-run-state', `av-tone-${statusTone(entry.status)}`)}>{entry.status}</span>
-                      <small><b>{getAssistantDisplayName(entry.provider)}</b><span>{formatAge(entry.createdAt)} ago</span></small>
+                      <small><b>{getAssistantDisplayName(entry.provider)}</b><span title={entry.id}>#{entry.id.replace(/^chat-/, '').slice(0, 7)}</span>
+                        <span title={entry.updatedAt}>Updated {formatAge(entry.updatedAt)} ago</span></small>
                     </button>
                   ))}
                 </section>
               ) : null)}
             </div>
             <div className="av-coord-rail-footer">
-              <button type="button" className="av-hover-control" onClick={() => { setRunQuery(''); setProviderFilter(null); setTaskFilter('all') }}>View all workflows <span aria-hidden="true">→</span></button>
+              <button type="button" className="av-hover-control" onClick={() => { setRunQuery(''); setProviderFilter(null); setTaskFilter('all') }}>Clear filters</button>
+              {runs.length === runLimit && runLimit < 100 && <button type="button" onClick={() => setRunLimit(limit => limit + 20)}>Load more ↓</button>}
             </div>
           </aside>
 
-          <div className="av-coord-main">
+          <div className="av-coord-main" data-collapsed={inspectorCollapsed} data-alerts={attentionCount > 0}>
             {startOpen || !run ? (
               <NewWorkflow baseCwd={baseCwd} playbooksService={playbooksService} launchService={runLaunchService}
                 ownerKey={`${instanceId ?? 'embedded'}:${selectedSession?.provider ?? provider}:${selectedSession?.providerInstanceId ?? ''}:${selectedSession?.sessionId ?? ''}:${baseCwd}`}
@@ -908,11 +915,14 @@ export default function AgentTeamCoordinator({
                 <section className="av-coord-toolbar">
                   <div className="av-coord-run-heading">
                     <div>
-                      <strong>{firstLine(run.prompt)}</strong>
-                      <span><b>{run.status}</b> · {run.useWorktrees === false ? 'shared checkout' : 'isolated checkouts'} · {run.baseCwd.split('/').at(-1) || run.id} · {formatAge(run.createdAt)}</span>
+                      <strong title={run.prompt}>{firstLine(run.prompt)}</strong>
+                      <span><b>{run.status}</b> · {run.useWorktrees === false ? 'shared checkout' : 'isolated checkouts'} · {run.autonomy} autonomy · updated {formatAge(run.updatedAt)} ago</span>
                     </div>
                   </div>
                   <div className="av-coord-toolbar-actions">
+                    <Button type="button" size="sm" variant="outline" className="av-coord-btn" aria-pressed={inspectRun} onClick={() => setInspectRun(open => !open)}>
+                      {inspectRun ? 'Task details' : run.summary ? 'Run report' : 'Run details'}
+                    </Button>
                     <Button type="button" variant="outline" size="sm" className="av-coord-btn" onClick={() => void refreshDashboard()} disabled={busyAction === 'refresh'}>
                       <RefreshCw data-icon="inline-start" aria-hidden="true" /> {busyAction === 'refresh' ? 'Refreshing…' : 'Refresh'}
                     </Button>
@@ -946,48 +956,26 @@ export default function AgentTeamCoordinator({
                   </div>
                 </section>
 
-                {snapshot ? <CoordinatorAskAgent key={snapshot.run.id} snapshot={snapshot} onOpenSession={openAgentSession} onMessage={setMessageTarget} /> : null}
-
                 <section className="av-coord-overview" aria-label="Run overview">
-                  <div className="av-coord-metrics">
-                    <div className="av-coord-metric">
-                      <Workflow aria-hidden="true" />
-                      <div><strong>{runs.length}</strong><span>workflows</span></div>
-                      <MetricGauge value={runs.length} label={`${runs.length} workflows loaded`} />
-                    </div>
-                    <div className="av-coord-metric">
-                      <Bot aria-hidden="true" />
-                      <div><strong>{agents.length}</strong><span>agents</span></div>
-                      <MetricGauge value={agents.length} label={`${agents.length} agents in this workflow`} />
-                    </div>
-                    <div className="av-coord-metric av-coord-metric-working">
-                      <Activity aria-hidden="true" />
-                      <div><strong>{workingAgents}</strong><span>working</span></div>
-                      <MetricGauge value={workingAgents} label={`${workingAgents} of ${agents.length} agents working`} />
-                    </div>
-                    <div className="av-coord-metric av-coord-metric-queued">
-                      <Clock3 aria-hidden="true" />
-                      <div><strong>{queuedTasks}</strong><span>queued</span></div>
-                      <MetricGauge value={queuedTasks} label={`${queuedTasks} tasks pending`} />
-                    </div>
-                    <div className={cn('av-coord-metric', attentionCount > 0 ? 'av-needs-attention' : '')}>
-                      <Inbox aria-hidden="true" />
-                      <div><strong>{attentionCount}</strong><span>attention</span></div>
-                      <MetricGauge value={attentionCount} label={`${attentionCount} attention items shown`} />
-                    </div>
+                  <div className="av-run-stats">
+                    <span><Bot />{agents.length}/{run.maxAgents} agents</span>
+                    <span><Activity />{workingAgents} working</span>
+                    <span><Clock3 />{queuedTasks} queued</span>
+                    <span><Inbox />{actionableMail} undelivered</span>
+                    <span className={attentionCount ? 'av-tone-warn' : ''}><AlertTriangle />{attentionCount} attention</span>
                   </div>
                 </section>
 
                 <section className="av-coord-grid">
                   <div className={cn('av-coord-panel av-coord-team-panel', inspectorCollapsed ? 'av-collapsed' : '')}>
                     <div className="av-coord-panel-head">
-                      <span>Agent Inspector</span>
+                      <span>Agent Inspector · {agents.length}</span>
                       <button type="button" className="av-hover-control" onClick={() => setInspectorCollapsed((collapsed) => !collapsed)} aria-label={inspectorCollapsed ? 'Expand agent inspector' : 'Collapse agent inspector'} aria-expanded={!inspectorCollapsed}>
                         <ChevronDown size={13} className={inspectorCollapsed ? undefined : 'av-coord-chevron-expanded'} />
                       </button>
                     </div>
                     {selectedAgent && !inspectorCollapsed ? (
-                      <div className="av-coord-detail av-coord-agent-detail">
+                      <div key={selectedAgent.id} className="av-coord-detail av-coord-agent-detail">
                         <div className="av-coord-inspector-title">
                           <span className="av-coord-agent-avatar">{selectedAgent.name.slice(0, 2).toUpperCase()}</span>
                           <NativeSelect
@@ -1000,14 +988,6 @@ export default function AgentTeamCoordinator({
                           </NativeSelect>
                           <span className={cn('av-coord-status', `av-tone-${selectedAgent.turnActive ? 'good' : statusTone(selectedAgent.status)}`)}>{selectedAgent.turnActive ? 'working' : selectedAgent.status}</span>
                         </div>
-                        <div><span>Provider</span><strong>{getAssistantDisplayName(selectedAgent.provider)}</strong></div>
-                        <div><span>Role</span><strong>{selectedAgent.role}</strong></div>
-                        <div><span>Task</span><strong>{tasks.find((task) => task.id === selectedAgent.taskId)?.title ?? selectedAgent.taskId ?? 'No task claimed'}</strong></div>
-                        <div><span>Current</span><strong title={selectedAgentLatestEvent?.summary}>{selectedAgentLatestEvent?.type.replaceAll('.', ' ') ?? 'Waiting for activity'}</strong></div>
-                        <div><span>CWD</span><strong title={selectedAgent.worktreePath}>{selectedAgent.worktreePath || run.baseCwd}</strong></div>
-                        <div><span>Branch</span><strong>{selectedAgent.worktreeBranch || 'shared checkout'}</strong></div>
-                        <div><span>Changes</span><strong>{selectedAgentWorktree ? `${selectedAgentWorktree.dirtyFiles} files · ${selectedAgentWorktree.aheadCommits} commits ahead` : 'Shared checkout'}</strong></div>
-                        <div><span>Parent workflow</span><strong>{firstLine(run.prompt)}</strong></div>
                         <div className="av-coord-action-row">
                         <Button type="button" size="sm" variant="outline" className="av-coord-btn" onClick={() => openAgentSession(selectedAgent)}>
                           <Radio data-icon="inline-start" aria-hidden="true" /> Open Session
@@ -1018,7 +998,7 @@ export default function AgentTeamCoordinator({
                         <Button type="button" size="sm" variant="outline" className="av-coord-btn" onClick={() => { setMessageTarget(selectedAgent.name); setMessageDraft('') }}>
                           <MessageSquare data-icon="inline-start" aria-hidden="true" /> Message
                         </Button>
-                        <Button type="button" size="sm" variant="outline" className="av-coord-btn av-danger" onClick={() => void interruptAgent(selectedAgent)} disabled={busyAction === `interrupt:${selectedAgent.id}`}>
+                        <Button type="button" size="sm" variant="outline" className="av-coord-btn av-danger" onClick={() => void interruptAgent(selectedAgent)} disabled={terminalRun || busyAction === `interrupt:${selectedAgent.id}`}>
                           <CircleStop data-icon="inline-start" aria-hidden="true" /> Stop
                         </Button>
                         {run.useWorktrees !== false ? (
@@ -1039,15 +1019,28 @@ export default function AgentTeamCoordinator({
                           </Button>
                         ) : null}
                         </div>
+                        <div><span>Provider</span><strong>{getAssistantDisplayName(selectedAgent.provider)} · {selectedAgent.providerInstanceId || 'default'}</strong></div>
+                        <div><span>Last contact</span><strong>{selectedAgent.turnActive ? 'Live' : selectedAgent.lastSeenAt ? formatAge(selectedAgent.lastSeenAt) + ' ago' : 'Unknown'}</strong></div>
+                        <div><span>Session</span><strong title={selectedAgent.sessionId}>{selectedAgent.sessionId}</strong></div>
+                        <div><span>Role</span><strong>{selectedAgent.role}</strong></div>
+                        <div><span>Task</span><strong>{tasks.find((task) => task.id === selectedAgent.taskId)?.title ?? selectedAgent.taskId ?? 'No task claimed'}</strong></div>
+                        <div><span>Current</span><strong title={selectedAgentLatestEvent?.summary}>{selectedAgentLatestEvent?.type.replaceAll('.', ' ') ?? 'Waiting for activity'}</strong></div>
+                        <div><span>CWD</span><strong title={selectedAgent.worktreePath}>{selectedAgent.worktreePath || run.baseCwd}</strong></div>
+                        <div><span>Branch</span><strong>{selectedAgent.worktreeBranch || 'shared checkout'}</strong></div>
+                        <div><span>Changes</span><strong>{selectedAgentWorktree ? `${selectedAgentWorktree.dirtyFiles} files · ${selectedAgentWorktree.aheadCommits} commits ahead` : 'Shared checkout'}</strong></div>
+                        <div><span>Parent workflow</span><strong title={run.prompt}>{firstLine(run.prompt)}</strong></div>
                       </div>
                     ) : null}
                   </div>
 
-                  <div className="av-coord-panel av-coord-right-attention" aria-label="Needs attention">
+                  {attentionCount > 0 && <div className="av-coord-panel av-coord-right-attention" aria-label="Needs attention">
                     <div className="av-coord-panel-head">
                       <span><AlertTriangle aria-hidden="true" /> Attention <b>{attentionCount}</b></span>
                     </div>
                     <div className="av-coord-right-attention-list">
+                      {stale.map(agent => <button type="button" key={agent.id} onClick={() => { setSelectedAgentId(agent.id); setInspectorCollapsed(false) }}>
+                        <Clock3 /><span><strong>{agent.name} · stale</strong><small>{agent.lastSeenAt ? 'Last contact ' + formatAge(agent.lastSeenAt) + ' ago' : 'No recent heartbeat'}</small></span><b>Inspect</b>
+                      </button>)}
                       {phaseGate ? (
                         <div className="av-coord-attention-gate">
                           <AlertTriangle aria-hidden="true" />
@@ -1097,16 +1090,15 @@ export default function AgentTeamCoordinator({
                           <Mail aria-hidden="true" /><span><strong>{actionableMail} undelivered message{actionableMail === 1 ? '' : 's'}</strong><small>Open the activity inbox</small></span><b>Open</b>
                         </button>
                       ) : null}
-                      {attentionCount === 0 ? <span className="av-coord-no-attention"><CheckCircle2 aria-hidden="true" /> No attention needed</span> : null}
                     </div>
-                  </div>
+                  </div>}
 
                   <div className="av-coord-panel av-coord-task-panel">
                     <div className="av-coord-panel-head">
                       <span>Work Board</span>
                       <div className="av-coord-board-filters">
-                        {taskFilter !== 'all' ? <button type="button" className="av-hover-control" onClick={() => setTaskFilter('all')}>{taskFilter} ×</button> : null}
-                        <span>{completedTasks}/{tasks.length}</span>
+                        {(['all', 'attention', 'active', 'done'] as const).map(filter =>
+                          <FilterButton key={filter} active={taskFilter === filter} onClick={() => { setInspectRun(false); setTaskFilter(filter) }}>{filter} {taskViews[filter].length}</FilterButton>)}
                       </div>
                     </div>
                     <div className="av-coord-filterbar" aria-label="Filter tasks">
@@ -1172,16 +1164,41 @@ export default function AgentTeamCoordinator({
                         </Button>
                       </div>
                     ) : null}
-                    {displayedTask?.receipt ? (
-                      <div className="av-coord-receipt" aria-label={`Completion receipt for ${displayedTask.title}`}>
-                        <span><b>{displayedTask.seat}</b> · {displayedTask.receipt.provenance}</span>
-                        <span>Model <b>{displayedTask.receipt.actualProvider}/{displayedTask.receipt.actualModel ?? 'default'}</b></span>
-                        <span>Verify <b>{displayedTask.receipt.verification.filter((entry) => entry.passed).length}/{displayedTask.receipt.verification.length}</b></span>
-                        <span>Tokens <b>{displayedTask.receipt.usage?.totalTokens?.toLocaleString() ?? '—'}</b></span>
-                        <span>Files <b>{displayedTask.receipt.filesChanged.length}</b></span>
-                        <span>Decisions <b>{displayedTask.receipt.needsDecision.filter((entry) => entry.status === 'open').length} open</b></span>
-                      </div>
-                    ) : null}
+                    {inspectRun && <section key={`report:${run.id}`} className="av-task-insight" aria-label="Workflow details" tabIndex={0}>
+                      <h4>{run.summary ? 'Run report' : 'Run details'} <small>{run.id}</small></h4>
+                      {run.resumeCapsule && <p>Next · {run.resumeCapsule.nextAction}</p>}
+                      {run.summary && <p>{run.summary}</p>}
+                      <p>{run.prompt}</p>
+                      <p>{run.autonomy} autonomy · review {run.review.status} · {run.baseCwd}</p>
+                      {run.acceptanceContract.userVisibleAcceptance.map((check, index) => <p key={index}>Check · {check}</p>)}
+                      {run.phaseReports.map(report => <p key={report.phase}>{report.phase} · {report.status} · {report.completedTaskIds.length} done · {report.usage.totalTokens?.toLocaleString() ?? 0} tokens</p>)}
+                    </section>}
+                    {!inspectRun && displayedTask && <section className="av-task-insight" key={`task:${displayedTask.id}`} aria-label="Selected task" tabIndex={0}>
+                      <h4>{displayedTask.title} <small>{displayedTask.id} · {displayedTask.status} · {agentsById.get(displayedTask.ownerAgentId ?? '')?.name ?? 'Unassigned'}</small></h4>
+                      <p>{displayedTask.resultSummary || displayedTask.prompt}</p>
+                      {displayedTask.resultDetail && <p>{displayedTask.resultDetail}</p>}
+                      {displayedTask.resultSummary && <details><summary>Original instructions</summary><p>{displayedTask.prompt}</p></details>}
+                      {displayedTask.blockedBy.length > 0 && <p>Depends on · {displayedTask.blockedBy.map(id => tasks.find(t => t.id === id)?.title ?? id).join(', ')}</p>}
+                      {displayedTask.paths.length > 0 && <p>Scope · {displayedTask.paths.join(', ')}</p>}
+                      {displayedTask.receipt?.verification.length
+                        ? displayedTask.receipt.verification.map((check, index) => <p key={index}>{check.passed ? 'Passed' : 'Failed'} · <code>{check.command}</code> {check.summary}</p>)
+                        : displayedTask.verifyCommands?.map(command => <p key={command}>Verify · <code>{command}</code></p>)}
+                      {displayedTask.receipt?.filesChanged.length ? <p>Changed · {displayedTask.receipt.filesChanged.join(', ')}</p> : null}
+                      {displayedTask.receipt ? (
+                        <div className="av-coord-receipt" aria-label={`Completion receipt for ${displayedTask.title}`}>
+                          <span><b>{displayedTask.seat}</b> · {displayedTask.receipt.provenance}</span>
+                          <span>Model <b>{displayedTask.receipt.actualProvider}/{displayedTask.receipt.actualModel ?? 'default'}</b></span>
+                          <span>Verify <b>{displayedTask.receipt.verification.filter((entry) => entry.passed).length}/{displayedTask.receipt.verification.length}</b></span>
+                          <span>Tokens <b>{displayedTask.receipt.usage?.totalTokens?.toLocaleString() ?? '—'}</b></span>
+                          <span>Files <b>{displayedTask.receipt.filesChanged.length}</b></span>
+                          <span>Decisions <b>{displayedTask.receipt.needsDecision.filter((entry) => entry.status === 'open').length} open</b></span>
+                        </div>
+                      ) : null}
+                    </section>}
+                    {snapshot && !terminalRun && <details key={run.id} className="av-delegate">
+                      <summary>Ask another agent</summary>
+                      <CoordinatorAskAgent snapshot={snapshot} onOpenSession={openAgentSession} onMessage={setMessageTarget} />
+                    </details>}
                     <div className="av-coord-throughput" aria-label="Workflow throughput">
                       <div className="av-coord-throughput-chart">
                         <span>Event throughput</span>
@@ -1198,7 +1215,7 @@ export default function AgentTeamCoordinator({
 
                   <div className="av-coord-panel av-coord-events-panel">
                     <div className="av-coord-panel-head">
-                      <span>Activity{followingEvents ? ' · live' : ' · paused'}</span>
+                      <span title="Event times in UTC">Activity · UTC{followingEvents ? ' · live' : ' · paused'}</span>
                       <button type="button" className="av-hover-control" onClick={() => setSelectedEventIndex(-1)} aria-label="Follow latest event" title={followingEvents ? 'Following latest event' : 'Resume following latest event'}>
                         <Radio size={13} className={followingEvents ? 'av-coord-follow-on' : undefined} />
                       </button>
@@ -1206,7 +1223,7 @@ export default function AgentTeamCoordinator({
                     <div className="av-coord-filterbar" aria-label="Filter activity">
                       <ListFilter aria-hidden="true" />
                       {(['all', 'attention', 'messages', 'tasks'] as const).map((filter) => (
-                        <FilterButton key={filter} active={eventFilter === filter} onClick={() => setEventFilter(filter)}>{filter}</FilterButton>
+                        <FilterButton key={filter} active={eventFilter === filter} onClick={() => { setEventFilter(filter); setSelectedEventIndex(-1) }}>{filter}</FilterButton>
                       ))}
                       <span className="av-coord-filter-count">{filteredEvents.length} events</span>
                     </div>
@@ -1223,6 +1240,7 @@ export default function AgentTeamCoordinator({
                               onClick={() => setSelectedEventIndex(index)}
                             >
                               <span className={cn('av-coord-dot', `av-tone-${eventTone(event)}`)} />
+                              <time dateTime={event.timestamp} title={event.timestamp}>{event.timestamp?.slice(11, 19)}</time>
                               <strong>{who}</strong>
                               <span>{event.type}{event.to ? ` -> ${event.to}` : ''}</span>
                               {event.summary ? <small>{event.summary}</small> : null}
@@ -1230,30 +1248,16 @@ export default function AgentTeamCoordinator({
                           )
                         })}
                       </div>
-                      <aside className="av-coord-event-inspector" aria-label="Selected activity details">
+                      <aside key={`${selectedEventIndex}:${selectedEvent?.timestamp}`} className="av-coord-event-inspector" aria-label="Selected activity details">
                         {selectedEvent ? (
                           <div className="av-coord-detail">
-                            <div><span>Event</span><strong>{selectedEvent.type}</strong></div>
+                            <div><span>Event</span><strong>{selectedEvent.type} · {agentsById.get(selectedEvent.agentId)?.name ?? selectedEvent.agentId}</strong></div>
                             {selectedEvent.taskId ? <div><span>Task</span><strong>{selectedEvent.taskId}</strong></div> : null}
                             {selectedEvent.paths && selectedEvent.paths.length > 0 ? <div><span>Paths</span><strong>{selectedEvent.paths.join(', ')}</strong></div> : null}
                             {selectedEvent.detail ? <p>{selectedEvent.detail}</p> : selectedEvent.summary ? <p>{selectedEvent.summary}</p> : null}
                           </div>
                         ) : null}
-                        {run.summary ? (
-                          <div className="av-coord-summary">
-                            <span>Run Synthesis</span>
-                            <p>{run.summary}</p>
-                          </div>
-                        ) : null}
-                        {!selectedEvent ? (
-                          <div className="av-coord-control-summary">
-                            <span>Control plane</span>
-                            <p><b>{run.autonomy}</b> autonomy · review {run.review.status} · {run.acceptanceContract.userVisibleAcceptance.length} acceptance checks</p>
-                            {run.phaseReports.map((report) => <small key={report.phase}>{report.phase}: {report.status} · {report.completedTaskIds.length} done · {report.usage.totalTokens?.toLocaleString() ?? 0} tok</small>)}
-                            {run.resumeCapsule ? <small>Next: {run.resumeCapsule.nextAction}</small> : null}
-                          </div>
-                        ) : null}
-                        {!selectedEvent && !run.summary && run.phaseReports.length === 0 ? <div className="av-coord-empty-state">Select an event to inspect it.</div> : null}
+                        {!selectedEvent ? <div className="av-coord-empty-state">Select an event to inspect it.</div> : null}
                       </aside>
                     </div>
                   </div>
@@ -1264,7 +1268,7 @@ export default function AgentTeamCoordinator({
         </div>
 
         <footer className="av-coord-global-footer" aria-label="Keyboard shortcuts">
-          <span><kbd>⌘K</kbd> commands</span>
+          <span><kbd>/</kbd> commands</span>
           <span><kbd>/</kbd> search</span>
           <span><kbd>N</kbd> new workflow</span>
           <span><kbd>J/K</kbd> navigate</span>
