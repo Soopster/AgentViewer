@@ -5,11 +5,16 @@ export class RowHeightIndex {
   get revision() { return this.version }
   private heights: number[]
   private tree: number[]
-  constructor(heights: readonly number[]) {
-    this.heights = heights.map(height => RowHeightIndex.valid(height))
-    this.tree = Array(heights.length + 1).fill(0)
-    for (let index = 0; index < this.heights.length; index++) {
-      this.tree[index + 1] += this.heights[index]!
+  constructor(heights: readonly number[])
+  constructor(length: number, heightAt: (index: number) => number)
+  constructor(source: readonly number[] | number, heightAt?: (index: number) => number) {
+    const length = typeof source === 'number' ? source : source.length
+    this.heights = new Array<number>(length)
+    this.tree = Array(length + 1).fill(0)
+    for (let index = 0; index < length; index++) {
+      const height = RowHeightIndex.valid(typeof source === 'number' ? heightAt!(index) : source[index]!)
+      this.heights[index] = height
+      this.tree[index + 1] += height
       const parent = index + 1 + ((index + 1) & -(index + 1))
       if (parent < this.tree.length) this.tree[parent] += this.tree[index + 1]!
     }

@@ -33,8 +33,6 @@ import type {
 import { readJsonResponse, readOptionalJsonResponse } from '@/lib/httpResponse'
 import { buildThreadedMessages, buildThreadedMessagesIncremental, computeTurnDurationsMs, stripToolCallBlocks, type IncrementalThreadingCache, type ThreadedMessage } from '@/lib/threading'
 import { measureSync, recordClientPerf } from '@/lib/clientPerf'
-import { createStreamHistoryMetadataBuilder } from '@/lib/streamHistoryMetadata'
-import { messageToCopyText } from '@/lib/threadedMessageText'
 import { downloadHtml } from '@/lib/downloadHtml'
 import { pathBasename } from '@/lib/projectPaths'
 import { getPrimarySessionTag } from '@/lib/sessionTags'
@@ -87,7 +85,6 @@ import ProviderIcon from './ProviderIcon'
 import BranchSwitcher from './BranchSwitcher'
 import { buildTaskRegistry, buildTaskRegistryFromCodexPlan, buildTaskRegistryFromTodos } from '@/lib/taskRegistry'
 import type { MessageVisualizerRow } from './MessageSessionVisualizer'
-import StreamHistoryRail, { type StreamHistoryItem } from './StreamHistoryRail'
 import { getContinueInCliCommand } from '@/lib/cliContinue'
 import { commandResultExpectsTranscript, isNativeComposerCommandText } from '@/lib/composerCommands'
 import { deliverComposerSteer } from '@/lib/composerSteering'
@@ -114,6 +111,7 @@ import {
 import TabBar from './TabBar'
 import {
   appendTimelineRowLayout,
+  indexTimelineRows,
   buildTimelineRowLayout,
   computeTimelineScrollCompensation,
   findTimelineScrollAnchor,
@@ -1331,19 +1329,19 @@ function MessageViewInner({
       session?.sessionId,
       showLiveTimelineOverlay,
     ])
-  const rewindCandidates = useMemo(() =>
-    (sessionCapabilities?.fileRewind ? messages : [])
-      .filter((msg) =>
-        msg.type === 'user'
-        && extractTextContent(msg.message.content).trim() !== ''
-        && !extractTextContent(msg.message.content).trimStart().startsWith('<task-notification>')
-      )
-      .map((msg) => ({
-        uuid: msg.uuid,
-        content: extractTextContent(msg.message.content),
-        timestamp: msg.timestamp,
-      }))
- , [messages, sessionCapabilities?.fileRewind])
+  const rewindCandidates = useMemo(() => {
+    const candidates = []
+    if (sessionCapabilities?.fileRewind) {
+      for (const msg of messages) {
+        if (msg.type !== 'user') continue
+        const content = extractTextContent(msg.message.content)
+        const trimmed = content.trimStart()
+        if (!trimmed || trimmed.startsWith('<task-notification>')) continue
+        candidates.push({ uuid: msg.uuid, content, timestamp: msg.timestamp })
+      }
+    }
+    return candidates
+  }, [messages, sessionCapabilities?.fileRewind])
   const rollbackCandidates = useMemo(() => {
     if (!sessionCapabilities?.rollback) return []
     const turns = new Map<string, { turnId: string; preview: string }>()
@@ -1549,20 +1547,6 @@ function MessageViewInner({
     }
   }, [commitTimelineScrollTop, hasLiveTimeline, loading, markProgrammaticTimelineScroll, messages.length, scrollTimelineToBottom, session?.sessionId, targetMessageId])
 
-  useEffect(() => {
-    const activeKeys = new Set(renderedTimelineRows.map((row) => row.key))
-    let changed = false
-    let persistedChanged = false
-    for (const key of rowHeightsRef.current.keys()) {
-      if (activeKeys.has(key)) continue
-      rowHeightsRef.current.delete(key)
-      changed = true
-      if (!key.startsWith('live:')) persistedChanged = true
-    }
-    if (changed) setRowMeasurementVersion((version) => version + 1)
-    if (persistedChanged) setPersistedMeasurementVersion((version) => version + 1)
-  }, [renderedTimelineRows])
-
   const flushTimelineRowMeasurements = useCallback(() => {
     measurementFrameRef.current = window.requestAnimationFrame(() => {
       measurementFrameRef.current = null
@@ -1685,14 +1669,18 @@ function MessageViewInner({
     scrollTimelineToBottom()
   }, [autoFollow, hasTranscriptTimeline, loading, renderedTimelineRows.length, rowMeasurementVersion, scrollTimelineToBottom])
 
-  const estimateTimelineRowHeightForLayout = useCallback((row: TimelineRow) => {
-    const rawEstimate = estimateTimelineRowHeight(row, density, viewMode)
-    return calibratedTimelineRowHeight(
-      row,
-      rawEstimate,
-      viewMode,
-      timelineEstimateCalibrationRef.current,
-    )
+  // ResizeObserver changes the calibration as measurements arrive. The raw
+  // estimate for an immutable row only depends on density and view.
+  const estimateTimelineRowHeightForLayout = useMemo(() => {
+    const estimates = new WeakMap<TimelineRow, number>()
+    return (row: TimelineRow) => {
+      let raw = estimates.get(row)
+      if (raw === undefined) {
+        raw = estimateTimelineRowHeight(row, density, viewMode)
+        estimates.set(row, raw)
+      }
+      return calibratedTimelineRowHeight(row, raw, viewMode, timelineEstimateCalibrationRef.current)
+    }
   }, [density, viewMode])
 
   // Layout for the persisted prefix only. Keyed on persistedMeasurementVersion
@@ -1700,52 +1688,46 @@ function MessageViewInner({
   // row's measured height every few frames — does NOT re-run the O(n) height
   // accumulation over the entire transcript. Rebuilds only on a real poll
   // delta (persistedTimelineRows identity) or a persisted-row resize.
+  // A live reasoning or tool update can replace a persisted row in place.
+  // Only a pure append can reuse the persisted layout.
+  const appendOnly = renderedTimelineRows === timelineRows && timelineRows.length === persistedTimelineRows.length + liveTimelineRows.length
+  const indexedRows = appendOnly ? persistedTimelineRows : renderedTimelineRows
+  const layoutIndex = useMemo(() => indexTimelineRows(indexedRows), [indexedRows])
   const baseLayout = useMemo(() => {
+    if (!appendOnly) return null
     return measureSync('timeline.baseLayout', () =>
-      buildTimelineRowLayout(persistedTimelineRows, rowHeightsRef.current, estimateTimelineRowHeightForLayout))
-  }, [estimateTimelineRowHeightForLayout, persistedMeasurementVersion, persistedTimelineRows])
+      buildTimelineRowLayout(persistedTimelineRows, rowHeightsRef.current, estimateTimelineRowHeightForLayout, layoutIndex))
+  }, [appendOnly, layoutIndex, estimateTimelineRowHeightForLayout, persistedMeasurementVersion, persistedTimelineRows])
 
   // Separate the expensive O(n) height accumulation from the scroll-reactive
   // visibility window. rowLayout only recomputes when rows or measurements
   // change; virtualTimeline re-runs on every scroll but only does a scan of
   // the visible window — no new objects for off-screen rows.
   const rowLayout = useMemo(() => {
-    // transcriptTimelineRows returns the SAME reference as timelineRows exactly
-    // when no filter/search applies (and timelineRows === [...persisted,
-    // ...live]). Gate on that referential equality rather than hasTranscriptFocus
-    // — the latter reads the IMMEDIATE search box while transcriptTimelineRows
-    // is filtered from the DEFERRED value, so they desync during the
-    // useDeferredValue lag (e.g. clearing the box) and would pair filtered rows
-    // with a full-list layout. When they differ, a filter is genuinely active
-    // and the base prefix can't be reused — rebuild the full layout.
-    if (renderedTimelineRows !== timelineRows) {
+    if (!baseLayout) {
       return measureSync('timeline.fullLayout', () =>
-        buildTimelineRowLayout(renderedTimelineRows, rowHeightsRef.current, estimateTimelineRowHeightForLayout))
+        buildTimelineRowLayout(renderedTimelineRows, rowHeightsRef.current, estimateTimelineRowHeightForLayout, layoutIndex))
     }
     // Otherwise reuse baseLayout for the persisted prefix and append only the
     // live suffix.
     return measureSync('timeline.appendLayout', () =>
       appendTimelineRowLayout(baseLayout, liveTimelineRows, rowHeightsRef.current, estimateTimelineRowHeightForLayout))
-  }, [baseLayout, estimateTimelineRowHeightForLayout, liveTimelineRows, renderedTimelineRows, rowMeasurementVersion, timelineRows])
+  }, [baseLayout, layoutIndex, estimateTimelineRowHeightForLayout, liveTimelineRows, renderedTimelineRows, rowMeasurementVersion])
   rowLayoutRef.current = rowLayout
 
-  const buildStreamHistoryMetadata = useLazyRef(() => createStreamHistoryMetadataBuilder(messageToCopyText))
-  const streamHistoryMetadata = useMemo(() => {
-    if (viewMode !== 'stream') return []
-    return measureSync('timeline.streamHistoryMetadata', () => buildStreamHistoryMetadata.current(renderedTimelineRows))
-  }, [buildStreamHistoryMetadata, renderedTimelineRows, viewMode])
-
-  // Rows carry only their layout-space geometry. The rail maps them onto the
-  // scroll container's document itself, which totalHeight is not: the container
-  // pads the list and renders blocks around it.
-  const streamHistoryItems = useMemo<StreamHistoryItem[]>(() => {
-    if (streamHistoryMetadata.length === 0) return []
-    return streamHistoryMetadata.map((item, index) => ({
-      ...item,
-      top: rowLayout.tops[index],
-      height: rowLayout.heights[index],
-    }))
-  }, [rowLayout, streamHistoryMetadata])
+  useEffect(() => {
+    const activeKeys = rowLayoutRef.current.indexByKey
+    let changed = false
+    let persistedChanged = false
+    for (const key of rowHeightsRef.current.keys()) {
+      if (activeKeys.get(key) !== undefined) continue
+      rowHeightsRef.current.delete(key)
+      changed = true
+      if (!key.startsWith('live:')) persistedChanged = true
+    }
+    if (changed) setRowMeasurementVersion((version) => version + 1)
+    if (persistedChanged) setPersistedMeasurementVersion((version) => version + 1)
+  }, [renderedTimelineRows, rowLayoutRef])
 
   useLayoutEffect(() => {
     const scrollDelta = pendingTimelineScrollCompensationRef.current
@@ -2177,7 +2159,6 @@ function MessageViewInner({
         hasTranscriptFocus={hasTranscriptFocus}
         timelineRows={timelineRows}
         viewMode={viewMode}
-        streamHistoryItems={streamHistoryItems}
         timelineRef={timelineRef}
         timelineContentRef={timelineContentRef}
         handleJumpToMessage={handleJumpToMessage}

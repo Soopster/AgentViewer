@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import { VirtualSidebarRows, SIDEBAR_WINDOW_THRESHOLD } from './app/VirtualSidebarRows'
+import type { RevealRow } from './VirtualTranscriptRows'
 import { createCachedLookup } from './app/cachedLookup'
 import { markStartupReady } from './shell/startupReady'
 import { pluginWaiting } from '../../lib/plugins/runtimeActivity'
@@ -1762,10 +1764,11 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   const selectedSidebarEntryIndex = useMemo(() => {
     if (sidebarSubagentCursor) { const child = sidebarEntries.findIndex(entry => entry.key === sidebarSubagentCursor); if (child >= 0) return child }
     const selected = selectedIndex >= 0 ? sessions[selectedIndex] : null
-    const idx = selected
+    const selectedKey = selected && sessionKey(selected)
+    const idx = selectedKey
       ? sidebarEntries.findIndex((entry) => {
           const entrySession = sidebarEntrySession(entry)
-          return entrySession ? sessionKey(entrySession) === sessionKey(selected) : false
+          return entrySession ? sessionKey(entrySession) === selectedKey : false
         })
       : -1
     return idx >= 0 ? idx : 0
@@ -3857,8 +3860,8 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     return byKey
   }, [pendingPermissions, backgroundPrompts])
   const { publish: publishApplicationActivity, observesActivity } = useApplicationPlugins('tui', tuiApplicationPlugins, applicationServices)
-  useEffect(() => {
-    if (!runningRegistryReady || !observesActivity) return
+  const activitySessions = useMemo(() => {
+    if (!runningRegistryReady || !observesActivity) return null
     // A turn in another workspace may be in neither this listing nor these tabs: it is named from that
     // workspace's open sessions, and failing that by the registry's own reference, so it can still be opened.
     const listed = new Map([...otherWorkspaceOpenSessions, ...openTabSessions, ...sessions].map(session => [sessionKey(session), { key: sessionKey(session), title: formatSessionTitle(session), cwd: session.cwd ?? null as string | null, target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } }]))
@@ -3866,9 +3869,13 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       const key = sessionKey(ref)
       if (!listed.has(key)) listed.set(key, { key, title: '', cwd: null, target: { provider: ref.provider ?? 'claude', providerInstanceId: ref.providerInstanceId, sessionId: ref.sessionId } })
     }
+    return [...listed.values()]
+  }, [runningRegistryReady, observesActivity, sessions, openTabSessions, otherWorkspaceOpenSessions, runningSessions, waitingSessions, viewerAttentionNotes])
+  useEffect(() => {
+    if (!activitySessions) return
     const publish = () => publishApplicationActivity({
       now: Date.now(), activity: sidebarSessionActivity,
-      sessions: [...listed.values()],
+      sessions: activitySessions,
       selectedKey: selectedSessionKey, focused: terminalFocusedRef.current,
       cwd: gitRepoCwd || workspaceCwd || null, pending: pendingAsksByKey, teams: teamAttention,
       waiting: pluginWaiting(waitingSessions),
@@ -3881,7 +3888,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     // Running times and long-turn rows move with the clock, not with any state here.
     const timer = sidebarSessionActivity.size ? setInterval(publish, 30_000) : undefined
     return () => { renderer.off('focus', focused); clearInterval(timer) }
-  }, [runningRegistryReady, observesActivity, sidebarSessionActivity, sessions, openTabSessions, selectedSessionKey, publishApplicationActivity, pendingAsksByKey, teamAttention, gitRepoCwd, workspaceCwd, otherWorkspaceOpenSessions, runningSessions, waitingSessions, viewerAttentionNotes])
+  }, [activitySessions, sidebarSessionActivity, selectedSessionKey, publishApplicationActivity, pendingAsksByKey, teamAttention, gitRepoCwd, workspaceCwd])
 
   useEffect(() => runRendererListenersEffect({
     terminalFocusedRef, renderer, showNotice, notifyTeamEvent,
@@ -4041,7 +4048,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     setSubagentTranscriptSelection, setPluginOverlay, recentlyWrittenKeys, teamAttention, beadMarks, density,
     renameSessionKey, childrenByParentId, splitPaneActions, sessionDragHandlers, renameDraft,
     setRenameDraft, commitRename, toggleSidebarSubagents, collapsedSubagentSet,
-  }, entry, selected), [explorerBadges, explorerFolders, openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, railGlyphs, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, openRailSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, beadMarks, sessionDragHandlers, splitPaneActions])
+  }, entry, selected), [sidebarEntries, explorerBadges, explorerFolders, openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, railGlyphs, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, openRailSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, beadMarks, sessionDragHandlers, splitPaneActions])
 
 
   // Per-row element cache. Moving the selection highlight only changes TWO rows
@@ -4051,13 +4058,19 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   // fast scrubbing through a large list backed the render queue up and got
   // progressively slower. Reuse the cached element for any row whose inputs are
   // unchanged so only the two flipped rows actually rebuild.
-  const sidebarRowCacheRef = useRef<ReturnType<typeof createSidebarRowElements<SidebarEntry, React.ReactNode>> | null>(null)
-  if (!sidebarRowCacheRef.current) sidebarRowCacheRef.current = createSidebarRowElements(sidebarEntrySessionKey)
+  const windowSidebar = sidebarEntries.length > SIDEBAR_WINDOW_THRESHOLD
+  const sidebarRowCache = useMemo(() => windowSidebar ? null
+    : createSidebarRowElements<SidebarEntry, React.ReactNode>(sidebarEntrySessionKey), [windowSidebar])
+  const revealSidebarRow = useRef<RevealRow | null>(null)
   const sidebarRowElements = useMemo(() => {
-    const selectedSession = selectedIndex >= 0 ? sessions[selectedIndex] : null
-    return sidebarRowCacheRef.current!(sidebarEntries, sidebarSubagentCursor ?? (selectedSession ? sessionKey(selectedSession) : null), buildSidebarRow)
-  }, [sidebarEntries, selectedIndex, sessions, sidebarSubagentCursor, buildSidebarRow])
-
+    const selected = selectedIndex >= 0 ? sessions[selectedIndex] : null
+    const key = sidebarSubagentCursor ?? (selected ? sessionKey(selected) : null)
+    if (!sidebarRowCache) {
+      return <VirtualSidebarRows entries={sidebarEntries} selectedKey={key} build={buildSidebarRow}
+        density={density} explorer={railExplorer} scroll={sidebarScrollRef} reveal={revealSidebarRow} />
+    }
+    return sidebarRowCache(sidebarEntries, key, buildSidebarRow)
+  }, [sidebarRowCache, sidebarEntries, selectedIndex, sessions, sidebarSubagentCursor, buildSidebarRow, density, railExplorer, sidebarScrollRef])
 
   // Stable scrollbar config objects so the two long-lived <scrollbox>
   // renderables don't see a fresh prop reference on every render.
@@ -4603,6 +4616,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     const prev = sidebarEntries[selectedSidebarEntryIndex - 1]
     const scrollKey = prev?.type === 'project' ? prev.key : entry.key
     const timer = setTimeout(() => {
+      if (revealSidebarRow.current) return revealSidebarRow.current(selectedSidebarEntryIndex, prev?.type === 'project')
       sidebarScrollRef.current?.scrollChildIntoView(`sidebar:${scrollKey}`)
     }, 0)
     return () => clearTimeout(timer)

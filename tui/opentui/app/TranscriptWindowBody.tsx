@@ -366,18 +366,21 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     for (const card of visibleTranscriptCards) if (open.includes(card.category) && !collapsedCardKeys.has(card.key)) keys.add(card.key)
     return keys
   }, [baseExpandedKeys, viewSpec.foldDefault, visibleTranscriptCards, collapsedCardKeys])
-  const cardExpanded = useMemo(() => visibleTranscriptCards.map(card => viewSpec.foldDefault === 'expand-all' || resolvedExpandedKeys.has(card.key)
+  // Compute heights directly into the index. Streaming used to allocate two
+  // full-length temporary arrays for expansion flags and estimated heights.
+  const cardExpanded = React.useCallback((card: TuiTranscriptCard) => viewSpec.foldDefault === 'expand-all' || resolvedExpandedKeys.has(card.key)
     || isScrollbackView && scrollbackExpanded
-    || isChatLikeView && (card.category === 'conversation' || card.category === 'insight')),
-  [visibleTranscriptCards, viewSpec.foldDefault, resolvedExpandedKeys, isScrollbackView, scrollbackExpanded, isChatLikeView])
-  const rowIndex = useMemo(() => new RowHeightIndex(visibleTranscriptCards.map((card, index) => {
-    const expanded = cardExpanded[index]!
+    || isChatLikeView && (card.category === 'conversation' || card.category === 'insight'),
+  [viewSpec.foldDefault, resolvedExpandedKeys, isScrollbackView, scrollbackExpanded, isChatLikeView])
+  const rowIndex = useMemo(() => new RowHeightIndex(visibleTranscriptCards.length, index => {
+    const card = visibleTranscriptCards[index]!
+    const expanded = cardExpanded(card)
     const measured = measuredHeights.get(card.key)
     if (measured && measured.expanded === expanded) return measured.height
     const lines = expanded ? card.expandedLines : card.lines
     const prose = expanded && card.markdownContent ? Math.ceil(card.markdownContent.length / Math.max(rightPaneWidth - 8, 20)) : 0
     return 3 + densityState.cardGap + Math.max(lines.length, prose)
-  })), [visibleTranscriptCards, cardExpanded, rightPaneWidth, densityState.cardGap, measuredHeights])
+  }), [visibleTranscriptCards, cardExpanded, rightPaneWidth, densityState.cardGap, measuredHeights])
   const targetWindow = deriveRowReaderWindow(rowIndex, READER_CARD_WINDOW, rowBudget, followTail, readerWindowStart)
   useEffect(() => {
     if (!windowVisible) return
@@ -391,7 +394,11 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
       if (cache.size > MEASURED_HEIGHTS_MAX) cache.clear()
       for (let relative = 0; relative < rows.length; relative++) {
         const card = visibleTranscriptCards[start + relative]
-        if (card && readerRowKey(rows[relative]!) === card.key) cache.set(card.key, { expanded: cardExpanded[start + relative]!, height: rowIndex.height(start + relative) })
+        if (!card || readerRowKey(rows[relative]!) !== card.key) continue
+        const expanded = cardExpanded(card)
+        const height = rowIndex.height(start + relative)
+        const previous = cache.get(card.key)
+        if (previous?.expanded !== expanded || previous.height !== height) cache.set(card.key, { expanded, height })
       }
     }
     renderer.root.on(LayoutEvents.LAYOUT_CHANGED, measure)

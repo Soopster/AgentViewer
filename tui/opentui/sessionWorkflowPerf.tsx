@@ -3,6 +3,8 @@
 // separate samples; none includes physical terminal I/O or provider service
 // latency. Run each scenario in a fresh process, e.g.
 // WORKFLOW_SCENARIO=tabs WORKFLOW_SESSIONS=2000 bun tui/opentui/sessionWorkflowPerf.tsx
+// For shipped React builds run bun --preload ./tui/opentui/reactProduction.ts
+// tui/opentui/sessionWorkflowPerf.tsx. React Profiler timings are dev-only.
 import React, { type ProfilerOnRenderCallback } from 'react'
 import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
@@ -89,8 +91,31 @@ const onRender: ProfilerOnRenderCallback = (_id, _phase, actualDuration, _base, 
   reactRender.push(actualDuration)
   reactCommit.push(Math.max(0, now() - commitTime))
 }
-const { testRender, act } = await import('./testRender')
+const production = typeof React.act !== 'function'
+// Production React omits act. Mount directly on the same native test renderer
+// and let settle() drive frames, as the regular TUI would.
+async function mountProduction(node: React.ReactNode, options: Parameters<typeof import('@opentui/core/testing').createTestRenderer>[0]) {
+  const { createTestRenderer } = await import('@opentui/core/testing')
+  const { createRoot } = await import('@opentui/react')
+  const setup = await createTestRenderer(options)
+  createRoot(setup.renderer).render(node)
+  return setup
+}
+const { testRender, act } = production
+  ? { testRender: mountProduction, act: (callback: () => void | Promise<void>) => callback() }
+  : await import('./testRender')
 const setup = await testRender(<React.Profiler id="root" onRender={onRender}><App /></React.Profiler>, { width: 140, height: 44, kittyKeyboard: true })
+// Native output can still own the frame buffer after a production commit.
+async function captureFrame() {
+  const deadline = now() + 1000
+  for (;;) {
+    try { return setup.captureCharFrame() }
+    catch (error) {
+      if (now() >= deadline || !(error instanceof Error) || !error.message.includes('OutputBusy')) throw error
+      await new Promise(resolve => setTimeout(resolve, 2))
+    }
+  }
+}
 setup.renderer.on('frame', () => {
   if (!measuring) return
   // FRAME fires before collectStatSample; read after the callback returns.
@@ -121,7 +146,7 @@ const primarySession = () => {
   const identities = new Set<string>()
   while (nodes.length) {
     const node = nodes.pop()!
-    if (node.id.startsWith('card:')) {
+    if (node.id?.startsWith('card:')) {
       const session = sessions.slice(0, 3).find((session) => node.id.includes(session.sessionId))
       if (session) identities.add(session.sessionId)
     }
@@ -143,7 +168,7 @@ if (scenario === 'tabs' || scenario === 'split' || scenario === 'diff-switch') {
   assert.ok(reads.includes(sessions[1].sessionId), 'second distinct session opened')
   if (scenario === 'split') {
     await press('b', 100, true); await press('%', 200)
-    const splitFrame = setup.captureCharFrame()
+    const splitFrame = (await captureFrame())
     assert.ok(splitFrame.includes('Session workflow-session-0 message') && splitFrame.includes('Session workflow-session-1 message'),
       'split and primary panes show their distinct transcript contents')
   }
@@ -162,7 +187,7 @@ else if (scenario === 'composer' || scenario === 'live' || scenario === 'paused-
         // would include the renderer's idle wait in every timing.
         await act(async () => { await new Promise(resolve => setTimeout(resolve, 2)) })
         const { y, height } = scroll()
-        if (streamStarted && setup.captureCharFrame().split('\n').slice(y, y + height).some(line => line.includes(text))) return now()
+        if (streamStarted && (await captureFrame()).split('\n').slice(y, y + height).some(line => line.includes(text))) return now()
       } while (now() < deadline)
       throw new Error('Missing live frame: ' + text)
     }
@@ -175,7 +200,7 @@ else if (scenario === 'composer' || scenario === 'live' || scenario === 'paused-
       sendTiming = { dispatchMs: streamStarted - start, echoMs: echo - start, deltaMs: delta - deltaStart }
     }
     await settle(100)
-    if (scenario === 'live' || scenario === 'paused-live') assert.ok(setup.captureCharFrame().includes('Live delta seed'), 'reader follows the live seed')
+    if (scenario === 'live' || scenario === 'paused-live') assert.ok((await captureFrame()).includes('Live delta seed'), 'reader follows the live seed')
     if (scenario === 'paused-live') { await press('escape'); await press('g') }
   }
 }
@@ -185,10 +210,10 @@ if (scenario === 'todos-switch') {
   await settle(100)
   await press('escape')
   await press('T', 180, false, true)
-  assert.ok(setup.captureCharFrame().includes('Unique live fixture todo'), 'streamed live todo is visible')
+  assert.ok((await captureFrame()).includes('Unique live fixture todo'), 'streamed live todo is visible')
   await press('tab'); await press('j', 550); await press('tab')
   assert.equal(primarySession(), sessions[1].sessionId)
-  assert.ok(!setup.captureCharFrame().includes('Unique live fixture todo'), 'nonempty live todos clear on session switch')
+  assert.ok(!(await captureFrame()).includes('Unique live fixture todo'), 'nonempty live todos clear on session switch')
   console.log('Session live todos switch smoke passed (streamed todo disappears on actual session switch)')
   process.exit(0)
 }
@@ -197,16 +222,16 @@ if (scenario === 'diff-switch') {
   await press('G', 150, false, true)
   for (let index = 0; index < 4; index++) await press('ARROW_DOWN', 100, false, true)
   await press('a')
-  const selected = setup.captureCharFrame().split('\n').find((line) => line.includes('Draft note'))
+  const selected = (await captureFrame()).split('\n').find((line) => line.includes('Draft note'))
   assert.ok(selected?.includes('→'), `actual multi-line diff range selected: ${selected}`)
   await press('escape')
-  assert.ok(!setup.captureCharFrame().includes('Draft note'), 'draft dismissed before switching')
+  assert.ok(!(await captureFrame()).includes('Draft note'), 'draft dismissed before switching')
   await press('tab'); await press('k', 550); await press('tab')
-  assert.equal(primarySession(), sessions[0].sessionId, setup.captureCharFrame())
+  assert.equal(primarySession(), sessions[0].sessionId, (await captureFrame()))
   await press('tab'); await press('j', 550); await press('tab')
-  assert.equal(primarySession(), sessions[1].sessionId, setup.captureCharFrame())
+  assert.equal(primarySession(), sessions[1].sessionId, (await captureFrame()))
   await press('a')
-  const restored = setup.captureCharFrame().split('\n').find((line) => line.includes('Draft note'))
+  const restored = (await captureFrame()).split('\n').find((line) => line.includes('Draft note'))
   assert.ok(restored && !restored.includes('→'), `return to session clears the nonempty selection: ${restored}`)
   console.log('Session diff selection switch smoke passed (actual multi-line range cleared across cached tab switches)')
   process.exit(0)
@@ -221,6 +246,7 @@ const before = await heap()
 const renderCountBefore = readRootRenderCount()
 const readCountBefore = reads.length
 const scrollBefore = scroll()?.scrollTop
+const cpuStart = process.cpuUsage()
 measuring = true
 if (scenario === 'idle') await settle(2200)
 else for (let index = 0; index < steps; index++) {
@@ -242,6 +268,7 @@ else for (let index = 0; index < steps; index++) {
 }
 await settle(200)
 measuring = false
+const cpu = process.cpuUsage(cpuStart)
 const renders = readRootRenderCount() - renderCountBefore
 const readCount = reads.length - readCountBefore
 const after = await heap()
@@ -250,17 +277,18 @@ if (scenario === 'paused-live') {
   assert.equal(scroll().scrollTop, scrollBefore, 'paused reader anchor did not follow live deltas')
   await press('G') // inspection outside the timing window proves processing
 }
-if (scenario === 'live' || scenario === 'paused-live') assert.ok(setup.captureCharFrame().includes('Live delta'), 'live output reached reader')
+if (scenario === 'live' || scenario === 'paused-live') assert.ok((await captureFrame()).includes('Live delta'), 'live output reached reader')
 const summary = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b)
   const at = (fraction: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))] ?? 0
   return { samples: sorted.length, medianMs: at(.5), p95Ms: at(.95), maxMs: at(1), over8_33: sorted.filter((value) => value > 8.33).length }
 }
-const countRows = (node: typeof setup.renderer.root): number => (node.id.startsWith('sidebar:') ? 1 : 0)
+const countRows = (node: typeof setup.renderer.root): number => (node.id?.startsWith('sidebar:') ? 1 : 0)
   + node.getChildren().reduce((sum, child) => sum + countRows(child as typeof node), 0)
 const mountedRows = countRows(setup.renderer.root)
-console.log(`WORKFLOW ${JSON.stringify({ runtime: `Bun ${process.versions.bun}`, scenario, sendTiming, sessionCount, messageCount, steps, renders, reads: readCount, mountedRows,
-  reactRender: summary(reactRender), reactCommit: summary(reactCommit), rendererFrame: summary(rendererFrame),
+console.log(`WORKFLOW ${JSON.stringify({ runtime: `Bun ${process.versions.bun}`, production, scenario, sendTiming, sessionCount, messageCount, steps, renders, reads: readCount, mountedRows,
+  cpuMs: (cpu.user + cpu.system) / 1000,
+  reactRender: production ? null : summary(reactRender), reactCommit: production ? null : summary(reactCommit), rendererFrame: summary(rendererFrame),
   retainedHeap: { beforeBytes: before.heapSize, afterBytes: after.heapSize }, rss: { beforeBytes: before.rssBytes, afterBytes: after.rssBytes } })}`)
 process.exit(0)
 } catch (error) { console.error(error); process.exit(1) }

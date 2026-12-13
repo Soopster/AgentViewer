@@ -94,7 +94,7 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
   }, [activity, hideScratch, keyOf, liveStates, normalizedSearch, openSessions, selectedKey, sessions, showSettled, inboxVersion])
   const indexedSessions = useMemo(() => indexSessions(restingFilter.sessions), [indexSessions, restingFilter.sessions])
   const filteredSessions = useMemo(
-    () => indexedSessions.filter((session) => matchesIndexedSessionSearch(session, normalizedSearch, activeTag)),
+    () => !normalizedSearch && !activeTag ? indexedSessions : indexedSessions.filter((session) => matchesIndexedSessionSearch(session, normalizedSearch, activeTag)),
     [indexedSessions, normalizedSearch, activeTag],
   )
   // As the TUI's rail: needs-you, running and pinned sessions lead (a search
@@ -117,7 +117,7 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
   }, [grouped, lifted.length, rest])
   const liftedGroups = useMemo(() => lifted.map((group) => ({ key: group.key, label: group.label, sessions: group.items.map((entry) => entry.session) })), [lifted])
   const showProviderPerRow = useMemo(
-    () => new Set(filteredSessions.map((entry) => entry.session.provider ?? 'claude')).size > 1,
+    () => filteredSessions.some(entry => (entry.session.provider ?? 'claude') !== (filteredSessions[0]?.session.provider ?? 'claude')),
     [filteredSessions],
   )
   const effectiveSort = explorer ? 'project' : sortMode

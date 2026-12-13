@@ -4,7 +4,7 @@ import { buildThreadedMessages } from '../../lib/threading'
 import type { SessionMessage } from '../../lib/types'
 import { formatTranscriptCards } from '../format'
 
-// Full serialized-card oracle captured before preview allocation changes.
+// Full serialized-card oracle from 20b43de2 before the formatter allocation pass.
 // Includes hidden-line counts, whitespace/ANSI normalization, code extraction,
 // tool previews and expanded output for every density.
 const texts = [
@@ -28,5 +28,5 @@ const threaded = buildThreadedMessages(raw)
 const result = ['dense', 'balanced', 'comfortable'].map((density) =>
   formatTranscriptCards(threaded, density as 'dense' | 'balanced' | 'comfortable'))
 const digest = createHash('sha256').update(JSON.stringify(result)).digest('hex')
-assert.equal(digest, '92ad26a5775c0413f2752f54497e1c0c5a4ebb6f58b195b9ffe3e62a92813927')
+assert.equal(digest, 'd9bea2a92b3ad5ce851d2bb3e6aad1d6d8d59280e0f22dec2650a1f8cb65218c')
 console.log('Transcript preview compaction: full card parity passed across all densities')

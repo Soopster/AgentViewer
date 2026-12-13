@@ -27,19 +27,38 @@ export type UseTaskPanelMessagesGroupContext = {
   isChatLikeView: boolean
 }
 
+// Streaming replaces message objects on every token, but the set of IDs
+// shadowing persisted rows normally changes only at a message boundary.
+export function createTaskMessageMerge(persisted: ThreadedMessage[]) {
+  let ids: string[] = []
+  let remaining = persisted
+  return (live: ThreadedMessage[]) => {
+    if (!live.length) {
+      ids = []
+      remaining = persisted
+      return persisted
+    }
+    if (!persisted.length) return live
+    if (ids.length !== live.length || live.some((message, i) => message.uuid !== ids[i])) {
+      ids = live.map(message => message.uuid)
+      const seen = new Set(ids)
+      const filtered = persisted.filter(message => !seen.has(message.uuid))
+      remaining = filtered.length === persisted.length ? persisted : filtered
+    }
+    return live.concat(remaining)
+  }
+}
+
 export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext) {
   const {
     sessionDetail, liveTranscriptMessagesForSession, transcriptSession, density, showToolCalls,
     bridgeTranscriptEntries, selectedSessionTarget, liveTranscriptBaselineRef, viewSpec,
   } = ctx
 
-  const taskPanelMessages = useMemo(() => {
-    const persisted = sessionDetail?.threadedMessages ?? []
-    const live = liveTranscriptMessagesForSession
-    if (live.length === 0) return persisted
-    const seen = new Set(live.map((m) => m.uuid))
-    return [...live, ...persisted.filter((m) => !seen.has(m.uuid))]
-  }, [sessionDetail?.threadedMessages, liveTranscriptMessagesForSession])
+  const mergeMessages = useMemo(() => createTaskMessageMerge(sessionDetail?.threadedMessages ?? []),
+    [sessionDetail?.threadedMessages])
+  const taskPanelMessages = useMemo(() => mergeMessages(liveTranscriptMessagesForSession),
+    [mergeMessages, liveTranscriptMessagesForSession])
   const liveAssistantTextCardVisible = useMemo(
     () => liveTranscriptMessagesForSession.some(isLiveAssistantTextMessage),
     [liveTranscriptMessagesForSession],

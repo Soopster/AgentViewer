@@ -32,22 +32,27 @@ export type VirtualTimelineWindow = {
   totalHeight: number
 }
 
+export function indexTimelineRows(rows: readonly TimelineLayoutRow[]): TimelineRowIndex {
+  const index = new Map<string, number>()
+  for (let i = 0; i < rows.length; i++) index.set(rows[i]!.key, i)
+  return index
+}
+
 export function buildTimelineRowLayout<Row extends TimelineLayoutRow>(
   timelineRows: readonly Row[],
   measuredHeights: ReadonlyMap<string, number>,
   estimateHeight: (row: Row) => number,
+  indexByKey: TimelineRowIndex = indexTimelineRows(timelineRows),
 ): TimelineRowLayout {
   const n = timelineRows.length
   const tops = new Float64Array(n)
   const heights = new Float64Array(n)
-  const indexByKey = new Map<string, number>()
   let totalHeight = 0
 
   for (let i = 0; i < n; i++) {
     const row = timelineRows[i]
     tops[i] = totalHeight
     heights[i] = measuredHeights.get(row.key) ?? estimateHeight(row)
-    indexByKey.set(row.key, i)
     totalHeight += heights[i]
   }
 

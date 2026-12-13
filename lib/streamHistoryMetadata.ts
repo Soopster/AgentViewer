@@ -35,9 +35,9 @@ function previewText(text: string): string {
  * Keep only a small preview per message, allowing old sessions to be collected.
  * Row labels and indices are derived each time because filtering changes them.
  */
-export function createStreamHistoryMetadataBuilder(toText: (message: ThreadedMessage) => string) {
+export function createHistoryPreview(toText: (message: ThreadedMessage) => string) {
   const previews = new WeakMap<ThreadedMessage, { title: string; detail: string; tool?: string }>()
-  return (rows: readonly StreamHistoryRow[]): StreamHistoryMetadata[] => rows.map((row, index) => {
+  return (row: StreamHistoryRow, index: number): StreamHistoryMetadata => {
     let preview = previews.get(row.message)
     if (!preview) {
       const normalized = previewText(toText(row.message))
@@ -58,5 +58,28 @@ export function createStreamHistoryMetadataBuilder(toText: (message: ThreadedMes
       detail: preview.detail,
       meta: preview.tool ?? `Turn ${index + 1} · ${row.message.role}`,
     }
-  })
+  }
+}
+
+export function createStreamHistoryMetadataBuilder(toText: (message: ThreadedMessage) => string) {
+  const preview = createHistoryPreview(toText)
+  return (rows: readonly StreamHistoryRow[]) => rows.map(preview)
+}
+
+// Reserve two extra positions for the reading line and keyboard focus. Space
+// ticks across the full history, preferring prompts within each interval.
+export function historyTickIndices(rows: readonly StreamHistoryRow[]): number[] {
+  const limit = 118
+  if (rows.length <= limit) return rows.map((_, index) => index)
+  const indices = [0]
+  const stride = (rows.length - 2) / (limit - 2)
+  for (let bucket = 0; bucket < limit - 2; bucket++) {
+    const start = 1 + Math.floor(bucket * stride)
+    const end = 1 + Math.floor((bucket + 1) * stride)
+    let index = start
+    while (index < end && rows[index]!.message.role !== 'user') index++
+    indices.push(index < end ? index : start)
+  }
+  indices.push(rows.length - 1)
+  return indices
 }

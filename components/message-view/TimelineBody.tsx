@@ -18,7 +18,7 @@ import { MessageDensityProvider, ViewModeProvider, DiffStyleProvider, DiffOption
 import { type PierreDiffStyle } from '../PierreDiffView'
 import { QuestionAnswerComposerContext, DiffCommentComposerContext, LiveSubagentTextContext, TaskActiveFormsContext, type DiffOptions } from '../messageItemShared'
 import type { MessageVisualizerRow } from '../MessageSessionVisualizer'
-import StreamHistoryRail, { type StreamHistoryItem } from '../StreamHistoryRail'
+import StreamHistoryRail from '../StreamHistoryRail'
 import { type ColorTreatment } from '@/lib/colorTreatment'
 import { type TimelineRow, type ActiveTranscriptFilter } from './types'
 import { TIMELINE_OVERSCAN_PX, TIMELINE_TARGET_TOP_GUTTER_PX, TRANSCRIPT_FILTERS, TRANSCRIPT_FILTER_LABELS } from './constants'
@@ -62,7 +62,6 @@ type TimelineBodyProps = {
   hasTranscriptFocus: boolean
   timelineRows: TimelineRow[]
   viewMode: WebViewMode
-  streamHistoryItems: StreamHistoryItem[]
   timelineRef: RefObject<HTMLDivElement | null>
   timelineContentRef: RefObject<HTMLDivElement | null>
   handleJumpToMessage: (messageId: string) => void
@@ -100,7 +99,7 @@ export function TimelineBody(props: TimelineBodyProps) {
     messages, loading, transcriptError, onRetryTranscript, earlierHistory, handleVisualizerSelectMessage, hasLiveTimeline, transcriptSearch,
     setTranscriptSearch, filtersOpen, setFiltersOpen, transcriptFilters, setTranscriptFilters, bookmarksOnly, bookmarkIds,
     setBookmarksOnly, renderedTimelineRows, hasTranscriptFocus, timelineRows, viewMode,
-    streamHistoryItems, timelineRef, timelineContentRef, handleJumpToMessage, stickyHeaders,
+    timelineRef, timelineContentRef, handleJumpToMessage, stickyHeaders,
     rowLayout, scrollPosition, timelineViewportHeight, alignTimelineTarget, handleTimelineScroll, composerConfig,
     colorTreatment, handleReusePrompt, hasTranscriptTimeline, timelineHeightOverride,
     timelineWidth, density, onOpenSession, turnDurations, handleQuestionAnswerToComposer,
@@ -328,9 +327,10 @@ export function TimelineBody(props: TimelineBodyProps) {
               </div>
             )}
             <div style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-              {!maximized && viewMode === 'stream' && streamHistoryItems.length > 1 ? (
+              {!maximized && viewMode === 'stream' && renderedTimelineRows.length > 1 ? (
                 <StreamHistoryRail
-                  items={streamHistoryItems}
+                  rows={renderedTimelineRows}
+                  layout={rowLayout}
                   scrollRef={timelineRef}
                   contentRef={timelineContentRef}
                   anchorOffset={TIMELINE_TARGET_TOP_GUTTER_PX}

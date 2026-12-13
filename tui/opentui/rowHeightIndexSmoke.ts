@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { RowHeightIndex } from './rowHeightIndex'
 const values = Array.from({ length: 1000 }, (_, index) => index % 13 + 1)
 const index = new RowHeightIndex(values)
+const derived = new RowHeightIndex(values.length, i => values[i]!)
+assert.equal(derived.total, index.total)
+for (let i = 0; i < values.length; i++) assert.equal(derived.offset(i), index.offset(i))
 for (let step = 0; step < 300; step++) {
  const at = step * 197 % values.length
  const next = step % 41 + 1

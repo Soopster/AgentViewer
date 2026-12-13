@@ -1,21 +1,13 @@
 'use client'
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { FileCode2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { createHistoryPreview, historyTickIndices, type StreamHistoryMetadata, type StreamHistoryRow } from '@/lib/streamHistoryMetadata'
+import { messageToCopyText } from '@/lib/threadedMessageText'
+import type { TimelineRowLayout } from '@/lib/timelineVirtualizer'
 
-export type StreamHistoryItem = {
-  key: string
-  messageId: string
-  index: number
-  top: number
-  height: number
-  role: 'user' | 'assistant' | 'system'
-  title: string
-  detail: string
-  meta: string
-}
-
+type StreamHistoryItem = StreamHistoryMetadata & { top: number; height: number }
 type HoveredItem = { item: StreamHistoryItem; top: number }
 
 /** The timeline list is not the scroll container's content box: the container
@@ -30,7 +22,6 @@ type RailMetrics = { offset: number; scrollHeight: number }
 
 const EMPTY_METRICS: RailMetrics = { offset: 0, scrollHeight: 1 }
 
-const MAX_VISIBLE_TICKS = 120
 const CLICK_SELECTION_HOLD_MS = 450
 
 function measureMetrics(node: HTMLElement, content: HTMLElement | null): RailMetrics {
@@ -44,19 +35,13 @@ function sameMetrics(a: RailMetrics, b: RailMetrics): boolean {
   return Math.abs(a.offset - b.offset) < 1 && Math.abs(a.scrollHeight - b.scrollHeight) < 1
 }
 
-function sampledItems(items: StreamHistoryItem[], activeIndex: number): StreamHistoryItem[] {
-  if (items.length <= MAX_VISIBLE_TICKS) return items
-  const stride = Math.ceil(items.length / MAX_VISIBLE_TICKS)
-  return items.filter((item) => item.role === 'user' || item.index === activeIndex || item.index % stride === 0 || item.index === items.length - 1)
-}
-
 function tickPosition(item: StreamHistoryItem, metrics: RailMetrics): number {
   const center = metrics.offset + item.top + item.height / 2
   return Math.max(0, Math.min(center / metrics.scrollHeight, 1))
 }
 
-function focusedItemIndex(items: StreamHistoryItem[], scrollTop: number, viewportHeight: number, scrollHeight: number, anchorOffset: number, offset: number): number {
-  if (items.length === 0) return -1
+function focusedItemIndex(layout: TimelineRowLayout, scrollTop: number, viewportHeight: number, scrollHeight: number, anchorOffset: number, offset: number): number {
+  if (layout.tops.length === 0) return -1
 
   // Transcript jumps place the selected row at this same inset, so away from
   // the ends the reading line is fixed there: a click cannot immediately
@@ -75,26 +60,27 @@ function focusedItemIndex(items: StreamHistoryItem[], scrollTop: number, viewpor
   const remaining = Math.max(0, Math.min(maxScrollTop - scrollTop, span))
   const focusY = scrollTop + anchor + (span - remaining) - offset
   let low = 0
-  let high = items.length
+  let high = layout.tops.length
   while (low < high) {
     const mid = (low + high) >>> 1
-    if (items[mid].top <= focusY) low = mid + 1
+    if (layout.tops[mid] <= focusY) low = mid + 1
     else high = mid
   }
   let index = Math.max(0, low - 1)
-  while (index < items.length - 1 && items[index].top + items[index].height <= focusY) index += 1
+  while (index < layout.tops.length - 1 && layout.tops[index] + layout.heights[index] <= focusY) index += 1
   return index
 }
 
-const StreamHistoryRail = memo(function StreamHistoryRail({ items, scrollRef, contentRef, anchorOffset, onSelect }: {
-  items: StreamHistoryItem[]
+const StreamHistoryRail = memo(function StreamHistoryRail({ rows, layout, scrollRef, contentRef, anchorOffset, onSelect }: {
+  rows: StreamHistoryRow[]
+  layout: TimelineRowLayout
   scrollRef: RefObject<HTMLDivElement | null>
   contentRef: RefObject<HTMLDivElement | null>
   anchorOffset: number
   onSelect: (messageId: string) => void
 }) {
   const rootRef = useRef<HTMLElement>(null)
-  const itemsRef = useRef(items)
+  const layoutRef = useRef(layout)
   const anchorOffsetRef = useRef(anchorOffset)
   const metricsRef = useRef<RailMetrics>(EMPTY_METRICS)
   const selectionHoldRef = useRef<number | null>(null)
@@ -102,12 +88,30 @@ const StreamHistoryRail = memo(function StreamHistoryRail({ items, scrollRef, co
   const [hovered, setHovered] = useState<HoveredItem | null>(null)
   const [metrics, setMetrics] = useState<RailMetrics>(EMPTY_METRICS)
   const [activeIndex, setActiveIndex] = useState(0)
-  const visibleItems = useMemo(() => sampledItems(items, activeIndex), [activeIndex, items])
+  const [focusIndex, setFocusIndex] = useState<number | null>(null)
+  const pendingFocus = useRef<number | null>(null)
+  const preview = useMemo(() => createHistoryPreview(messageToCopyText), [])
+  const ticks = useMemo(() => historyTickIndices(rows), [rows])
+  const visibleItems = useMemo(() => {
+    const indices = new Set(ticks)
+    if (rows[activeIndex]) indices.add(activeIndex)
+    if (focusIndex != null && rows[focusIndex]) indices.add(focusIndex)
+    return [...indices].sort((a, b) => a - b).map(index => ({
+      ...preview(rows[index]!, index), top: layout.tops[index], height: layout.heights[index],
+    }))
+  }, [ticks, rows, activeIndex, focusIndex, preview, layout])
+
+  useLayoutEffect(() => {
+    const index = pendingFocus.current
+    if (index == null) return
+    pendingFocus.current = null
+    rootRef.current?.querySelector<HTMLButtonElement>(`[data-history-index="${index}"]`)?.focus({ preventScroll: true })
+  }, [focusIndex])
 
   useEffect(() => {
-    itemsRef.current = items
+    layoutRef.current = layout
     anchorOffsetRef.current = anchorOffset
-  }, [anchorOffset, items])
+  }, [anchorOffset, layout])
 
   // Re-measures the document mapping, then resolves the reading position
   // against it. The mapping is refreshed even while a click selection is held,
@@ -122,10 +126,9 @@ const StreamHistoryRail = memo(function StreamHistoryRail({ items, scrollRef, co
       setMetrics(next)
     }
     if (respectHold && selectionHoldRef.current != null) return
-    const currentItems = itemsRef.current
-    const focused = focusedItemIndex(currentItems, node.scrollTop, node.clientHeight, node.scrollHeight, anchorOffsetRef.current, metricsRef.current.offset)
-    const nextItemIndex = currentItems[focused]?.index ?? -1
-    setActiveIndex((current) => current === nextItemIndex ? current : nextItemIndex)
+    const currentLayout = layoutRef.current
+    const focused = focusedItemIndex(currentLayout, node.scrollTop, node.clientHeight, node.scrollHeight, anchorOffsetRef.current, metricsRef.current.offset)
+    setActiveIndex(focused)
   }, [contentRef, scrollRef])
 
   useEffect(() => {
@@ -168,7 +171,7 @@ const StreamHistoryRail = memo(function StreamHistoryRail({ items, scrollRef, co
   }, [contentRef, scrollRef, sync])
 
   // Row heights settle after measurement, which moves every tick below them.
-  useEffect(() => { sync(true) }, [anchorOffset, items, sync])
+  useEffect(() => { sync(true) }, [anchorOffset, layout, sync])
 
   const selectItem = (item: StreamHistoryItem) => {
     selectionHoldRef.current = item.index
@@ -181,25 +184,25 @@ const StreamHistoryRail = memo(function StreamHistoryRail({ items, scrollRef, co
       selectionTimerRef.current = null
       const node = scrollRef.current
       if (!node) return
-      const currentItems = itemsRef.current
+      const currentLayout = layoutRef.current
       const nextMetrics = measureMetrics(node, contentRef.current)
       if (!sameMetrics(metricsRef.current, nextMetrics)) {
         metricsRef.current = nextMetrics
         setMetrics(nextMetrics)
       }
-      const next = focusedItemIndex(currentItems, node.scrollTop, node.clientHeight, node.scrollHeight, anchorOffsetRef.current, nextMetrics.offset)
-      const selectedItem = currentItems.find((candidate) => candidate.index === item.index) ?? item
+      const next = focusedItemIndex(currentLayout, node.scrollTop, node.clientHeight, node.scrollHeight, anchorOffsetRef.current, nextMetrics.offset)
+      const selectedIndex = currentLayout.indexByKey.get(item.key)
       const atBottom = node.scrollTop + node.clientHeight >= node.scrollHeight - 2
-      const selectedTop = nextMetrics.offset + selectedItem.top
-      const selectedStillVisible = selectedTop + selectedItem.height > node.scrollTop
+      const selectedTop = nextMetrics.offset + (selectedIndex == null ? item.top : currentLayout.tops[selectedIndex])
+      const selectedStillVisible = selectedTop + (selectedIndex == null ? item.height : currentLayout.heights[selectedIndex]) > node.scrollTop
         && selectedTop < node.scrollTop + node.clientHeight
       // Near the end of a transcript the browser cannot place every selected
       // row at the reading anchor because scrollTop is clamped. Preserve the
       // exact clicked row while it remains visible instead of always snapping
       // the marker to the final message.
-      const nextItemIndex = atBottom && selectedStillVisible
-        ? selectedItem.index
-        : currentItems[next]?.index ?? -1
+      const nextItemIndex = atBottom && selectedStillVisible && selectedIndex != null
+        ? selectedIndex
+        : next
       setActiveIndex((current) => current === nextItemIndex ? current : nextItemIndex)
     }, CLICK_SELECTION_HOLD_MS)
   }
@@ -227,8 +230,24 @@ const StreamHistoryRail = memo(function StreamHistoryRail({ items, scrollRef, co
             onClick={() => selectItem(item)}
             onPointerEnter={(event) => showPreview(item, event.currentTarget)}
             onPointerLeave={() => setHovered(null)}
-            onFocus={(event) => showPreview(item, event.currentTarget)}
-            onBlur={() => setHovered(null)}
+            data-history-index={item.index}
+            aria-keyshortcuts="ArrowUp ArrowDown Home End"
+            title="↑/↓ Browse messages · Enter to jump"
+            onKeyDown={event => {
+              const index = event.key === 'ArrowUp' ? item.index - 1 : event.key === 'ArrowDown' ? item.index + 1
+                : event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 : null
+              if (index == null) return
+              event.preventDefault()
+              event.stopPropagation()
+              if (!rows[index] || index === item.index) return
+              pendingFocus.current = index
+              setFocusIndex(index)
+            }}
+            onFocus={(event) => { setFocusIndex(item.index); showPreview(item, event.currentTarget) }}
+            onBlur={event => {
+              if (!rootRef.current?.contains(event.relatedTarget)) setFocusIndex(null)
+              setHovered(null)
+            }}
           />
         )
       })}

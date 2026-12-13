@@ -518,13 +518,21 @@ function toolResultProvenanceLines(block: ThreadedBlock): TuiTranscriptCardLine[
     : []
 }
 
-function formatBlock(block: ThreadedBlock, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry): TuiTranscriptCardLine[] {
+// Most blocks have no extra rows. Keep the formatter's own array in that case.
+function withBlockExtras(block: ThreadedBlock, content: TuiTranscriptCardLine[]): TuiTranscriptCardLine[] {
+  if (block.type !== 'tool_thread' && block.type !== 'claude_system') return content
   const links = block.type === 'tool_thread'
     ? mcpResourceLinks(block.result?.resourceLinks, Array.isArray(block.result?.content) ? block.result.content : [])
-    : block.type === 'claude_system' ? mcpResourceLinks(block.payload.resource_links) : []
-  const content = [...formatBlockContent(block, activeForms, taskRegistry), ...mcpAppLines(block), ...toolResultProvenanceLines(block)]
+    : mcpResourceLinks(block.payload.resource_links)
+  if (block.type === 'tool_thread' && (block.toolUse.mcp?.app || block.result?.tool_result_meta?.rewritten_by_plugin === true)) {
+    content = [...content, ...mcpAppLines(block), ...toolResultProvenanceLines(block)]
+  }
   if (!links.length) return content
   return [...content, ...links.map(link => line(`artifact: ${sanitizeLine(link.title || link.name)} — ${link.uri}`, 'muted'))]
+}
+
+function formatBlock(block: ThreadedBlock, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry): TuiTranscriptCardLine[] {
+  return withBlockExtras(block, formatBlockContent(block, activeForms, taskRegistry))
 }
 
 function subagentLine(block: TextBlock): TuiTranscriptCardLine {
@@ -941,7 +949,7 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
   // Older Codex snapshots encoded attachments as text. Strip those payloads
   // before formatting/searching and carry previews separately from prose.
   const images: string[] = []
-  const cleanText = (text: string): string => text.replace(/(?:\[image\]\s*)?data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)/g, (_match, mime: string, data: string) => {
+  const cleanText = (text: string): string => !text.includes('data:image/') ? text : text.replace(/(?:\[image\]\s*)?data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)/g, (_match, mime: string, data: string) => {
     images.push(`data:${mime};base64,${data.replace(/\s/g, '')}`)
     return '[image attachment]'
   })
@@ -949,21 +957,36 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
     const image = inlineImageBlock(block)
     if (image?.source) images.push(`data:${image.source.media_type};base64,${image.source.data.replace(/\s/g, '')}`)
   }
-  const cleanResult = (result: ToolResultBlock): ToolResultBlock => ({
-    ...result,
-    content: typeof result.content === 'string' ? cleanText(result.content) : result.content.map((block): ContentBlock => {
+  // Only copy the path to an embedded data URI. Ordinary text and large
+  // tool results can be read directly from the immutable threaded message.
+  const cleanResult = (result: ToolResultBlock): ToolResultBlock => {
+    if (typeof result.content === 'string') {
+      const content = cleanText(result.content)
+      return content === result.content ? result : { ...result, content }
+    }
+    let content: ContentBlock[] | undefined
+    for (const [index, block] of result.content.entries()) {
       collectImage(block)
-      if (block.type === 'text' && typeof block.text === 'string') return { ...block, text: cleanText(block.text) }
-      if (block.type === 'tool_result') return cleanResult(block as ToolResultBlock)
-      return block
-    }),
-  })
-  message = { ...message, blocks: message.blocks.map(block => {
+      const next = block.type === 'tool_result' ? cleanResult(block as ToolResultBlock)
+        : block.type === 'text' && typeof block.text === 'string' && block.text.includes('data:image/')
+        ? { ...block, text: cleanText(block.text) } : block
+      if (next !== block) (content ??= result.content.slice())[index] = next
+    }
+    return content ? { ...result, content } : result
+  }
+  let cleaned: ThreadedBlock[] | undefined
+  for (let i = 0; i < message.blocks.length; i++) {
+    const block = message.blocks[i]!
     collectImage(block)
-    if (block.type === 'tool_thread' && block.result) return { ...block, result: cleanResult(block.result) }
-    if (block.type === 'text') return { ...block, text: cleanText(block.text) }
-    return block
-  }) }
+    if (block.type === 'tool_thread' && block.result) {
+      const result = cleanResult(block.result)
+      if (result !== block.result) (cleaned ??= message.blocks.slice())[i] = { ...block, result }
+    } else if (block.type === 'text') {
+      const text = cleanText(block.text)
+      if (text !== block.text) (cleaned ??= message.blocks.slice())[i] = { ...block, text }
+    }
+  }
+  if (cleaned) message = { ...message, blocks: cleaned }
   const baseLabel = message.role === 'assistant'
     ? getAssistantLabel(message.provider)
     : message.role.toUpperCase()
@@ -990,8 +1013,7 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
   const parsedTimestamp = message.timestamp ? new Date(message.timestamp) : null
   const blockAnalysis = analyzeCardBlocks(message)
   const asyncQuestions = message.blocks.some(block => block.type === 'tool_thread' && block.toolUse.input.asyncUserInput === true)
-  const subagents = message.blocks.flatMap(block => block.type === 'text' && block.subagentActivity ? [block.subagentActivity] : [])
-  const subagentsOnly = subagents.length > 0 && subagents.length === message.blocks.length
+  const subagentsOnly = message.blocks.length > 0 && message.blocks.every(block => block.type === 'text' && block.subagentActivity)
   // Drawn as plain rows: as a tool card each record would get a header of its own and be folded.
   const category = asyncQuestions || subagentsOnly ? 'conversation' : blockAnalysis.category
   const reasoningOnly = message.blocks.length > 0 && message.blocks.every(block => block.type === 'thinking' && block.reasoning)
@@ -1021,7 +1043,7 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
     compactSummary,
     usageSummary: formatUsageSummary(message),
     durationLabel: turnDurationLabel(durationMs),
-    timestamp: message.timestamp ? formatTimestamp(message.timestamp) : undefined,
+    timestamp: parsedTimestamp ? formatTimestamp(parsedTimestamp) : undefined,
     timestampMs: parsedTimestamp && !Number.isNaN(parsedTimestamp.getTime()) ? parsedTimestamp.getTime() : undefined,
     dayKey: parsedTimestamp && !Number.isNaN(parsedTimestamp.getTime()) ? parsedTimestamp.toISOString().slice(0, 10) : undefined,
     dayLabel: formatDayLabel(parsedTimestamp),
@@ -1040,7 +1062,7 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
     pending: !asyncQuestions && blockAnalysis.pending || undefined,
     fileEdits: cardFileEdits(message),
     toolTimings: cardToolTimings(message),
-    ...(subagentsOnly ? { subagents } : {}),
+    ...(subagentsOnly ? { subagents: message.blocks.flatMap(block => block.type === 'text' && block.subagentActivity ? [block.subagentActivity] : []) } : {}),
   }
 }
 
@@ -1145,12 +1167,7 @@ export function formatProviderLabel(provider?: Session['provider']): string {
 }
 
 function formatBlockExpanded(block: ThreadedBlock, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry): TuiTranscriptCardLine[] {
-  const links = block.type === 'tool_thread'
-    ? mcpResourceLinks(block.result?.resourceLinks, Array.isArray(block.result?.content) ? block.result.content : [])
-    : block.type === 'claude_system' ? mcpResourceLinks(block.payload.resource_links) : []
-  const content = [...formatBlockExpandedContent(block, activeForms, taskRegistry), ...mcpAppLines(block), ...toolResultProvenanceLines(block)]
-  if (!links.length) return content
-  return [...content, ...links.map(link => line(`artifact: ${sanitizeLine(link.title || link.name)} — ${link.uri}`, 'muted'))]
+  return withBlockExtras(block, formatBlockExpandedContent(block, activeForms, taskRegistry))
 }
 
 function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry): TuiTranscriptCardLine[] {

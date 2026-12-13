@@ -85,7 +85,7 @@ type WorkspaceBodyProps = {
   sessions: Session[]
   sidebarEntries: SidebarEntry[]
   sidebarScrollRef: React.RefObject<ScrollBoxRenderable | null>
-  sidebarRowElements: React.ReactNode[]
+  sidebarRowElements: React.ReactNode
   /** The rail's palette (`railFill`); the app theme when absent. */
   railTheme?: TuiThemePalette
   railIconSet?: ViewIconSet

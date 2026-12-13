@@ -28,9 +28,9 @@ export function sanitizeLine(value: string): string {
     .replace(/[\u0000-\u0008\u000B-\u001A\u001C-\u001F\u007F]/g, '')
 }
 
-export function formatTimestamp(value?: string): string {
+export function formatTimestamp(value?: string | Date): string {
   if (!value) return ''
-  const parsed = new Date(value)
+  const parsed = typeof value === 'string' ? new Date(value) : value
   if (Number.isNaN(parsed.getTime())) return ''
   return TIMESTAMP_FORMATTER.format(parsed)
 }

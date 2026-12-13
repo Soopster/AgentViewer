@@ -54,6 +54,10 @@ import { useSessionListModel } from './session-list/useSessionListModel'
 
 const EMPTY_SESSIONS: Session[] = []
 
+function timeEntryKey(entry: { type: 'header' } | { type: 'session'; session: Session }) {
+  return entry.type === 'session' ? sessionTabKey(entry.session) : null
+}
+
 function SessionListInner({
   sessions,
   loading,
@@ -579,7 +583,7 @@ function SessionListInner({
                         />
                       ))}
                       {sortMode === 'time' && <SessionBatches items={timeEntries}
-                        sessionKey={entry => entry.type === 'session' ? sessionTabKey(entry.session) : null}
+                        sessionKey={timeEntryKey}
                         revealKey={scrollToSessionRequest?.sessionKey}>{(entry) => {
                         if (entry.type === 'header') {
                           const isProjectSelected = sameProjectPath(selectedProject, entry.projectDir)
@@ -1241,7 +1245,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
               />
             ))}
             {!loading && !error && sortMode === 'time' && <SessionBatches items={timeEntries}
-              sessionKey={entry => entry.type === 'session' ? sessionTabKey(entry.session) : null}
+              sessionKey={timeEntryKey}
               revealKey={scrollToSessionRequest?.sessionKey}>{(entry) => {
               if (entry.type === 'header') {
                 const isProjectSelected = sameProjectPath(selectedProject, entry.projectDir)

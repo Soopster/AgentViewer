@@ -91,12 +91,16 @@ export function groupByProject(sessions: IndexedSession[]): { groups: ProjectGro
   // Only nest a child under its parent if the parent is actually present in
   // this list — otherwise (parent filtered out by search/tags, or deleted)
   // fall through to the flat "↪ child of …" badge so the row isn't hidden.
-  const presentIds = new Set(sessions.map(({ session }) => sessionIdentityKey(session)))
+  let presentIds: Set<string> | undefined
 
   for (const indexed of sessions) {
     const { session, normalizedProjectDir, projectName } = indexed
     const parentKey = session.parentSessionId && sessionIdentityKey({ ...session, sessionId: session.parentSessionId })
-    if (parentKey && presentIds.has(parentKey)) {
+    if (parentKey && !presentIds) {
+      presentIds = new Set()
+      for (const entry of sessions) presentIds.add(sessionIdentityKey(entry.session))
+    }
+    if (parentKey && presentIds?.has(parentKey)) {
       const siblings = childrenByParentId.get(parentKey)
       if (siblings) siblings.push(session)
       else childrenByParentId.set(parentKey, [session])

@@ -1,6 +1,6 @@
 'use client'
 
-import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SidebarRowsContext } from './contexts'
 
 export const SESSION_WINDOW_THRESHOLD = 80
@@ -75,22 +75,29 @@ export function SessionBatches<T>({ items, sessionKey, revealKey, children }: {
   children: (item: T) => ReactNode
 }) {
   const { compact, windowRows, renameKey } = useContext(SidebarRowsContext)
-  if (!windowRows && items.length <= SESSION_WINDOW_THRESHOLD) return items.map(children)
-  const batches = []
-  for (let start = 0; start < items.length; start += BATCH_SIZE) {
-    const rows = items.slice(start, start + BATCH_SIZE)
-    let estimate = 0
-    let reveal = false
-    for (const row of rows) {
-      const key = sessionKey(row)
-      estimate += key === null ? 32 : compact ? 27 : 71
-      if (key !== null && (key === revealKey || key === renameKey)) reveal = true
+  const windowed = windowRows || items.length > SESSION_WINDOW_THRESHOLD
+  // Selection and hover change the row renderer. Keep the batch geometry
+  // independent, and only allocate slices for mounted batches.
+  const batches = useMemo(() => {
+    if (!windowed) return null
+    const result = []
+    for (let start = 0; start < items.length; start += BATCH_SIZE) {
+      const end = Math.min(items.length, start + BATCH_SIZE)
+      let estimate = 0
+      let reveal = false
+      for (let index = start; index < end; index++) {
+        const key = sessionKey(items[index]!)
+        estimate += key === null ? 32 : compact ? 27 : 71
+        if (key !== null && (key === revealKey || key === renameKey)) reveal = true
+      }
+      result.push({ start, end, estimate, reveal })
     }
-    batches.push(
-      <Batch key={start} estimate={estimate} reveal={reveal}>
-        {() => rows.map(children)}
-      </Batch>,
-    )
-  }
-  return batches
+    return result
+  }, [windowed, items, sessionKey, compact, revealKey, renameKey])
+  if (!batches) return items.map(children)
+  return batches.map(({ start, end, estimate, reveal }) => (
+    <Batch key={start} estimate={estimate} reveal={reveal}>
+      {() => items.slice(start, end).map(children)}
+    </Batch>
+  ))
 }

@@ -6,6 +6,7 @@ import { RowHeightIndex } from './rowHeightIndex'
 import { useWindowVisible } from './windowActivity'
 import { useStableEvent } from './useStableEvent'
 
+export type RevealRow = (position: number, includePrevious: boolean) => void
 export type TranscriptBlockRestore = { id: string; offset: number }
 export const TranscriptBlockRestoreContext = createContext<RefObject<TranscriptBlockRestore | null> | null>(null)
 export const TranscriptViewportContext = createContext<RefObject<ScrollBoxRenderable | null> | null>(null)
@@ -14,7 +15,7 @@ export const TranscriptViewportContext = createContext<RefObject<ScrollBoxRender
  * extent, while only visible blocks/rows and overscan own native renderables.
  * Measurement keys include document geometry (e.g. width and diff layout).
  */
-export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geometryKey, renderRow, jumpKey, documentKey = '', threshold = 160, overscanRows }: {
+export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geometryKey, renderRow, revealRef, jumpKey, documentKey = '', threshold = 160, overscanRows }: {
   rows: readonly Row[]
   rowKey: (row: Row, index: number) => string
   estimateHeight: (row: Row, index: number) => number
@@ -23,6 +24,7 @@ export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geome
   documentKey?: string
   threshold?: number
   overscanRows?: number
+  revealRef?: RefObject<RevealRow | null>
   jumpKey?: string
 }) {
   const viewport = useContext(TranscriptViewportContext)
@@ -101,6 +103,18 @@ export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geome
     sync()
     return () => { bar?.off('change', sync); renderer.root.off(LayoutEvents.LAYOUT_CHANGED, measure) }
   }, [viewport, renderer, virtual, visible, model, sync])
+  // A keyboard jump can target a row that has no native child yet.
+  React.useImperativeHandle(revealRef, () => (position, includePrevious) => {
+    const sb = viewport?.current
+    const block = root.current
+    if (!sb || !block || position < 0 || position >= rows.length) return
+    const origin = block.y - sb.content.y
+    const bottom = origin + model.index.offset(position + 1)
+    const top = origin + model.index.offset(includePrevious ? Math.max(0, position - 1) : position)
+    if (top < sb.scrollTop) sb.scrollTo(top)
+    else if (bottom > sb.scrollTop + sb.viewport.height) sb.scrollTo(bottom - sb.viewport.height)
+    sync()
+  }, [model, viewport, rows.length, sync])
   const lastJump = useRef(jumpKey)
   useEffect(() => {
     if (!virtual || !visible || !jumpKey || jumpKey === lastJump.current) return

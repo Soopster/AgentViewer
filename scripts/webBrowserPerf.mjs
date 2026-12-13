@@ -276,6 +276,14 @@ async function run() {
   await transcriptSearch.fill('')
   await page.waitForFunction(() => document.querySelectorAll('[data-timeline-key]').length > 1)
   await report('browser-transcript-search-clear', started)
+  const metrics = await context.newCDPSession(page)
+  await metrics.send('Performance.enable')
+  async function cpuMs() {
+    const { metrics: samples } = await metrics.send('Performance.getMetrics')
+    const task = samples.find(sample => sample.name === 'TaskDuration')
+    assert.ok(task, 'Chromium reports main-thread task duration')
+    return task.value * 1000
+  }
   for (const mode of ['STREAM', 'AGENTS', 'CONT', 'FULL']) {
     started = performance.now()
     await page.getByRole('button', { name: 'More actions', exact: true }).click()
@@ -322,6 +330,7 @@ async function run() {
       }
       requestAnimationFrame(sample)
     })
+    const cpuStart = await cpuMs()
     for (let scroll = 0; scroll < Number(process.env.WEB_PERF_SCROLL_STEPS ?? 24); scroll++) {
       await page.mouse.wheel(0, -700)
       await settle()
@@ -333,6 +342,7 @@ async function run() {
         return rect.bottom > viewport.top && rect.top < viewport.bottom && row.textContent.includes('Fixture')
       })
     }, undefined, { timeout: 10_000 })
+    const taskMs = await cpuMs() - cpuStart
     const scrollMetrics = await page.evaluate(() => {
       window.__webPerfSampling = false
       const node = document.querySelector('[data-perf-scroll]')
@@ -345,10 +355,34 @@ async function run() {
     // the reading anchor; upward input must leave the tail, not decrease an
     // absolute coordinate whose estimates are still settling.
     assert.ok(scrollMetrics.distanceFromBottom > 100, `${mode}: wheel input must leave the transcript tail (${JSON.stringify(scrollMetrics)})`)
-    console.log(JSON.stringify({ workload: `browser-scroll-${mode.toLowerCase()}`, contentKind, messages: messageCount, ...scrollMetrics,
+    console.log(JSON.stringify({ workload: `browser-scroll-${mode.toLowerCase()}`, contentKind, messages: messageCount, taskMs, ...scrollMetrics,
+      historyTicks: await page.locator('.av-stream-history-tick').count(),
       mountedTranscriptRows: await page.locator('[data-timeline-key]').count() }))
     assert.ok(scrollMetrics.movingFrames > 0 && scrollMetrics.emptyFrames < scrollMetrics.movingFrames / 2,
       `${mode}: most moving frames should display messages`)
+    if (mode === 'STREAM' && process.env.WEB_PERF_MEMORY === '1') {
+      await metrics.send('HeapProfiler.collectGarbage')
+      const { usedSize } = await metrics.send('Runtime.getHeapUsage')
+      const dom = await metrics.send('Memory.getDOMCounters')
+      console.log(JSON.stringify({ workload: 'browser-stream-memory', usedSize, ...dom }))
+    }
+    if (mode === 'STREAM' && process.env.WEB_PERF_HISTORY === '1') {
+      const ticks = page.locator('.av-stream-history-tick')
+      assert.ok(await ticks.count() <= 120)
+      await ticks.first().focus()
+      await page.keyboard.press('ArrowDown')
+      await page.locator('[data-history-index="1"]:focus').waitFor()
+      await page.keyboard.press('End')
+      await ticks.last().evaluate(node => { if (node !== document.activeElement) throw new Error('End missed tail') })
+      await page.keyboard.press('Home')
+      await page.locator('[data-history-index="0"]:focus').waitFor()
+      await page.keyboard.press('Enter')
+      await page.locator('[data-message-id="message-0"]').waitFor()
+      await page.keyboard.press('End')
+      await page.keyboard.press('Enter')
+      await page.locator(`[data-message-id="message-${messageCount - 1}"]`).waitFor()
+      await page.keyboard.press('Tab')
+    }
     if (process.env.WEB_PERF_JUMPS === '1') {
       for (const fraction of [0, 0.5, 1]) {
         await viewport.evaluate((node, fraction) => { node.scrollTop = fraction * (node.scrollHeight - node.clientHeight) }, fraction)
@@ -369,6 +403,7 @@ async function run() {
     }
     await page.evaluate(() => { window.__webPerfLongTasks = [] })
   }
+  await metrics.detach()
   if (process.env.WEB_PERF_MEMORY === '1') {
     assert.ok(size >= 2, 'memory workload requires two sessions')
     const cdp = await context.newCDPSession(page)

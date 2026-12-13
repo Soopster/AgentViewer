@@ -8,6 +8,7 @@ import { groupStreamToolCards, historicalTurnSummaries } from './app/transcriptR
 import { transcriptSearchMatches } from './app/transcriptIndex'
 import { scrollMarkerTargets } from './app/ScrollMarkers'
 import { toolOutputPreview } from './app/toolOutputPreview'
+import { createTaskMessageMerge } from './app/slices/taskPanelMessages'
 import { RowHeightIndex } from './rowHeightIndex'
 
 const cards = formatTranscriptCards(buildThreadedMessages(buildInputPerfMessages('realistic', 10_000, 'reader-perf')))
@@ -82,6 +83,14 @@ measure('100 cursor positions', () => {
   for (let i = 0; i < 100; i++) promptNavigationState(cards, cards[i * 67 % cards.length]!.key, false)
 })
 measure('Default expansion revisit', () => resolveExpandedCardKeys(cards, 'conversation', true, empty, empty))
+const merge = createTaskMessageMerge(messages)
+const live = { ...messages[0]!, uuid: 'unique-live' }
+for (const overlay of [[live], [messages[0]!], [{ ...messages[0]!, blocks: [] }], [live, live], []]) {
+  const ids = new Set(overlay.map(message => message.uuid))
+  assert.deepEqual(merge(overlay), [...overlay, ...messages.filter(message => !ids.has(message.uuid))])
+}
+assert.equal(merge([]), messages)
+measure('Task overlay token update', () => merge([{ ...live }]))
 measure('Send reconciliation index', () => indexComposerMessages(messages))
 const draft = ('x'.repeat(120) + '\n').repeat(400)
 const token = 'x'.repeat(48_000)

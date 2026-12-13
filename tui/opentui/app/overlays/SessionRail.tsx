@@ -65,7 +65,7 @@ export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainCont
   sessions: Session[]
   sidebarEntries: SidebarEntry[]
   sidebarScrollRef: React.RefObject<ScrollBoxRenderable | null>
-  sidebarRowElements: React.ReactNode[]
+  sidebarRowElements: React.ReactNode
 }) {
   const savedSessionScroll = useRef(0)
   const bindSidebarScroll = useCallback((node: ScrollBoxRenderable | null) => {
