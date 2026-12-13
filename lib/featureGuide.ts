@@ -31,6 +31,21 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'earlier-history', added: '2026-12-12', title: 'Read Claude history from before a compaction',
+    area: 'Review', command: 'earlier-history',
+    summary: 'Claude sessions normally show only what follows their newest compaction. Load earlier history brings back the conversation before it.',
+    tui: ['Open the command palette and run “Load earlier history (before compactions)” on a Claude session. It reports how many messages it added, or that the conversation was never compacted.'],
+    web: ['Press “Load earlier history” at the top of a compacted Claude transcript.'],
+    notes: ['Claude only; other providers keep their full transcript. Earlier messages are read once per compaction and kept apart from the live window.'],
+  },
+  {
+    id: 'archive-cli-extras', added: '2026-12-12', title: 'Custom pricing, automated-session patterns and agent setup',
+    area: 'Automation',
+    summary: 'Shell commands to price models yourself, mark sessions as automated, record failures from outside agents, search past sessions and install the past-conversation search skill.',
+    tui: ['`agent-viewer pricing set|alias|remove|list` sets per-million-token prices, or borrows another model’s price for a gateway name. Reports apply them when read.', '`agent-viewer automated add|remove|list` defines first-prompt patterns that mark a session automated. `agent-viewer friction append` records a failure from outside a session.', '`agent-viewer agent setup` installs the search skill, MCP server and Claude session-start hook (`--check`, `--force`, `--print`). Search accepts words, meaning or both, project and date filters, and `--context` for the messages around each hit.'],
+    web: ['Run these commands from a shell on the Agent Viewer host; the reports show the result.'],
+  },
+  {
     id: 'time-machine', added: '2026-12-13', title: 'Replay repository history with Time Machine',
     area: 'Review', plugin: 'time-machine', command: 'time-machine',
     summary: 'Scrub through Git commits and agent checkpoints, inspect the prompt and changes, or explore an earlier state in an isolated worktree.',
