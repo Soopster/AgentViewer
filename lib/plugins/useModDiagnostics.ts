@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { modDiagnosticsVersion, readModDiagnostics, subscribeModDiagnostics } from './modDiagnostics'
 export function useModDiagnostics() {
-  useSyncExternalStore(subscribeModDiagnostics, modDiagnosticsVersion, modDiagnosticsVersion)
-  return readModDiagnostics()
+  const version = useSyncExternalStore(subscribeModDiagnostics, modDiagnosticsVersion, modDiagnosticsVersion)
+  return useMemo(() => readModDiagnostics(), [version])
 }

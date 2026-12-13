@@ -2,6 +2,7 @@
 
 // The review guide beside a pull request's diff: one stop at a time, in reading
 // order, with the lines worth reading and a way to ask the agent about them.
+import { startPoll } from '@/lib/web/poll'
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -43,11 +44,15 @@ export function PrGuideTab({ cwd, pr, onAskAgent, onOpenFile }: Props) {
   // Someone else (or this tab before it was closed) is writing it: look again until it lands.
   useEffect(() => {
     if (!writing) return
-    const timer = setInterval(() => {
-      void request<{ guide: PrGuide | null; writing: boolean }>(`/api/github/guide?cwd=${encodeURIComponent(cwd)}&number=${pr.number}`)
-        .then(body => { if (!body.writing) { setState({ number: pr.number, guide: body.guide, loaded: true }); setWriting(false) } }).catch(() => {})
-    }, 5000)
-    return () => clearInterval(timer)
+    const controller = new AbortController()
+    const stop = startPoll(async () => {
+      const body = await request<{ guide: PrGuide | null; writing: boolean }>(`/api/github/guide?cwd=${encodeURIComponent(cwd)}&number=${pr.number}`, { signal: controller.signal })
+      if (!controller.signal.aborted && !body.writing) {
+        setState({ number: pr.number, guide: body.guide, loaded: true })
+        setWriting(false)
+      }
+    }, 5000, { immediate: false })
+    return () => { controller.abort(); stop() }
   }, [writing, cwd, pr.number])
 
   const write = () => {

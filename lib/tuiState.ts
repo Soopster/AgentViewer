@@ -99,7 +99,18 @@ function normalizeSessionReaderState(value: unknown): TuiSessionReaderState | nu
   }
 }
 
-async function readTuiState(): Promise<TuiState> {
+// The sidebar and view routes request several preferences synchronously
+// during startup. Share their read only within this turn, never across writes.
+let batch: Promise<TuiState> | undefined
+function readTuiState(): Promise<TuiState> {
+  if (batch) return batch
+  const current = loadTuiState()
+  batch = current
+  queueMicrotask(() => { if (batch === current) batch = undefined })
+  return current
+}
+
+async function loadTuiState(): Promise<TuiState> {
   try {
     const contents = await readFile(TUI_STATE_FILE, 'utf8')
     return JSON.parse(contents) as TuiState
@@ -137,6 +148,7 @@ function mergeTuiStateSync(update: Partial<TuiState> | ((current: TuiState) => P
     const changes = typeof update === 'function' ? update(current) : update
     writeFileSync(temporary, JSON.stringify({ ...current, ...changes }, null, 2), 'utf8')
     renameSync(temporary, TUI_STATE_FILE)
+    batch = undefined
   } catch (error) {
     try { unlinkSync(temporary) } catch { /* nothing was written */ }
     throw error

@@ -16,15 +16,29 @@ import { installPluginBlocks } from '@/lib/plugins/blockContributionsHost'
 
 export type WebLocalPluginReport = { dir: string; refused: { id: string | null; dir: string; problems: string[] }[] }
 let modRevision: string | null = null
-setModInspectionPublisher(async value => {
-  // Mirror the inspection decoder's limits before encoding the request. The
-  // local store still exposes every session to in-process plugins.
-  const sessions = value.app.sessions.slice(0, MOD_HTTP_SESSION_LIMIT).map(row =>
+// The store preserves the frozen array through focus and selection changes.
+const receipts = new WeakMap<object, string>()
+function httpApp(app: ReturnType<typeof modAppStore.getSnapshot>) {
+  const sessions = app.sessions.slice(0, MOD_HTTP_SESSION_LIMIT).map(row =>
     row.title.length > MOD_HTTP_TITLE_LIMIT ? { ...row, title: row.title.slice(0, MOD_HTTP_TITLE_LIMIT) } : row)
-  const app = { ...value.app, sessions }
-  const response = await fetch('/api/plugins/inspection', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...value, app, modRevision }), keepalive: false })
+  return { ...app, sessions }
+}
+setModInspectionPublisher(async ({ revision, diagnostics, app }) => {
+  const sessionsToken = receipts.get(app.sessions)
+  const send = (token?: string) => fetch('/api/plugins/inspection', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ revision, diagnostics, modRevision, ...(token
+      ? { fields: { ...app, sessions: undefined }, sessionsToken: token }
+      : { app: httpApp(app) }) }),
+  })
+  let response = await send(sessionsToken)
+  if (sessionsToken && (response.status === 409 || response.status === 400)) {
+    receipts.delete(app.sessions)
+    response = await send()
+  }
   if (!response.ok) throw new Error(`Inspection answered ${response.status}`)
   const result = await response.json()
+  if (typeof result.sessionsToken === 'string') receipts.set(app.sessions, result.sessionsToken)
   if (result.local) applyWebLocalPlugins(result)
   if (Array.isArray(result.diagnostics)) setRemoteModDiagnostics(result.diagnostics)
 })
@@ -33,15 +47,15 @@ export function webLocalPluginReport(): WebLocalPluginReport | null { return rep
 
 setLocalCommandRunner(async (request, signal) => {
   const response = await fetch('/api/plugins/local', {
-    method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(request),
+    method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(request.app ? { ...request, app: httpApp(request.app) } : request),
   })
   const body = await response.json().catch(() => ({}))
   if (!response.ok || body?.error) throw new Error(body?.error || `Plugin command failed (${response.status})`)
   return decodeLocalCommandEffects(body)
 })
 
-setLocalWidgetReader(async (signal) => {
-  const response = await fetch('/api/plugins/local', { signal, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ operation: 'widgets', app: modAppStore.getSnapshot() }) })
+setLocalWidgetReader(async (signal, readsApp = true) => {
+  const response = await fetch('/api/plugins/local', { signal, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ operation: 'widgets', app: readsApp ? httpApp(modAppStore.getSnapshot()) : undefined }) })
   const body = await response.json().catch(() => ({}))
   if (!response.ok || !Array.isArray(body?.widgets)) return []
   return (body.widgets as Array<Record<string, unknown>>).flatMap((entry): LocalWidgetContent[] => {
@@ -55,7 +69,7 @@ setModViewService({
   list: () => listLocalPluginManifests().filter(manifest => isPluginEnabled(manifest.id))
     .flatMap(manifest => (manifest.localViews ?? []).map(view => ({ pluginId: manifest.id, viewId: view.id, title: view.title, ...(view.component ? { component: true } : {}) }))),
   render: async (view, signal) => {
-    const response = await fetch('/api/plugins/local/views', { signal, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ operation: 'render', plugin: view.pluginId, view: view.viewId, app: modAppStore.getSnapshot() }) })
+    const response = await fetch('/api/plugins/local/views', { signal, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ operation: 'render', plugin: view.pluginId, view: view.viewId, app: httpApp(modAppStore.getSnapshot()) }) })
     const body = await response.json().catch(() => ({}))
     if (!response.ok || body?.error) throw new Error(body?.error || `View failed (${response.status})`)
     return decodeModView(body.view, view.title)
@@ -63,7 +77,7 @@ setModViewService({
   act: async (view, action, item, signal) => {
     const response = await fetch('/api/plugins/local/views', {
       method: 'POST', signal, headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ app: modAppStore.getSnapshot(), plugin: view.pluginId, view: view.viewId, action, ...(item !== undefined ? { item } : {}) }),
+      body: JSON.stringify({ app: httpApp(modAppStore.getSnapshot()), plugin: view.pluginId, view: view.viewId, action, ...(item !== undefined ? { item } : {}) }),
     })
     const body = await response.json().catch(() => ({}))
     if (!response.ok || body?.error) throw new Error(body?.error || `Action failed (${response.status})`)

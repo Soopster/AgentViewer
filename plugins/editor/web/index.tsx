@@ -7,6 +7,7 @@
 // line of a Windows file on save), and a save is refused when the file changed
 // on disk since it was read (the route's sha256 guard) rather than overwriting
 // someone else's edit.
+import { startPoll } from '@/lib/web/poll'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
 import { subscribeEditorRequests, takeEditorRequest } from '@/lib/editorOpenRequests'
@@ -264,12 +265,18 @@ function Editor({ services, placement, close, useState: useScopedState }: WebPlu
     lsp<{ status: LspStatus }>('open', { cwd, path, text: buffers[path]?.content ?? '' })
       .then(result => { if (live) { lspOpen.current = path; setLspStatus(result.status) } })
       .catch(cause => { if (live) setLspStatus({ state: 'error', name: 'language server', message: message(cause) }) })
-    const timer = window.setInterval(() => {
+    let lastState: string | undefined
+    const stop = startPoll(async () => {
       if (lspOpen.current !== path) return
-      lsp<{ status: LspStatus; diagnostics: LspDiagnostic[] }>('state', { cwd, path })
-        .then(state => { if (live) { setLspStatus(state.status); setDiagnostics(state.diagnostics) } }).catch(() => {})
-    }, 1500)
-    return () => { live = false; window.clearInterval(timer) }
+      const state = await lsp<{ status: LspStatus; diagnostics: LspDiagnostic[] }>('state', { cwd, path })
+      if (!live) return
+      const signature = JSON.stringify(state)
+      if (signature === lastState) return
+      lastState = signature
+      setLspStatus(state.status)
+      setDiagnostics(state.diagnostics)
+    }, 1500, { immediate: false })
+    return () => { live = false; stop() }
   // Opening a server is a buffer lifecycle event, not a keystroke one.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePath, activeLoaded, cwd])

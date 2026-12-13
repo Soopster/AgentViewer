@@ -4,7 +4,7 @@
 // Host code, not a plugin. The choice is saved through /api/plugins into the
 // same file the TUI reads, so turning Git off here turns it off there too.
 import { useModDiagnostics } from '../../lib/plugins/useModDiagnostics'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Puzzle, Search, X } from 'lucide-react'
 import { groupPluginEntries } from '@/lib/plugins/managerCategories'
 import { filterPluginManagerEntries, matchesPluginSearch, PLUGIN_ENABLEMENT_FILTERS, pluginManagerOpenCommand, type PluginEnablementFilter, type PluginManagerContext } from '@/lib/plugins/managerSearch'
@@ -22,6 +22,15 @@ const RENDERER_LABELS = { tui: 'TUI', web: 'Web' } as const
 
 export default function PluginManager({ open, onClose, context }: { open: boolean; onClose: () => void; context: PluginManagerContext }) {
   const diagnostics = useModDiagnostics()
+  const byPlugin = useMemo(() => {
+    const groups = new Map<string, typeof diagnostics[number][]>()
+    for (const entry of diagnostics) {
+      const group = groups.get(entry.pluginId)
+      if (group) group.push(entry)
+      else groups.set(entry.pluginId, [entry])
+    }
+    return groups
+  }, [diagnostics])
   const disabled = useDisabledPlugins()
   const revision = useSyncExternalStore(subscribeLocalPlugins, localPluginsVersion, localPluginsVersion)
   const localReport = webLocalPluginReport()
@@ -105,47 +114,12 @@ export default function PluginManager({ open, onClose, context }: { open: boolea
           {groups.map(group => <li key={`category:${group.category}`} role="presentation" style={{ listStyle: 'none' }}>
             <div role="heading" aria-level={3} data-plugin-category={group.category} style={{ padding: '8px 8px 2px', fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-3, var(--text-2))' }}>{group.category} · {group.entries.length}</div>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {group.entries.map((manifest: PluginManifest | ProviderPlugin) => {
-            const enabled = !disabled.has(manifest.id)
-            const command = enabled ? pluginManagerOpenCommand(manifest, 'web', context) : undefined
-            const switchId = `plugin-switch-${manifest.id}`
-            return (
-              <li key={manifest.id} data-plugin-row={manifest.id} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 8px', borderRadius: 8 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <label htmlFor={switchId} style={{ fontWeight: 600, color: enabled ? 'var(--text)' : 'var(--text-2)', cursor: 'pointer' }}>{manifest.title}</label>
-                  <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>{manifest.description}</div>
-                  {diagnostics.filter(entry => entry.pluginId === manifest.id).slice(-3).map(entry => <div key={`${entry.contribution}:${entry.message}`} role="status" style={{ fontSize: 12, color: 'var(--red, #e5484d)' }}>{entry.contribution}: {entry.message}</div>)}
-                  <div style={{ fontSize: 11, color: 'var(--text-3, var(--text-2))', marginTop: 4 }}>
-                    {'renderers' in manifest && isLocalManifest(manifest)
-                      ? `Local mod · ${[manifest.behavior ? manifest.behavior.hooks.join(' + ') : null, ...manifest.commands.map(command => command.label)].filter(Boolean).join(', ')}`
-                      : 'renderers' in manifest
-                      ? `${manifest.renderers.map(renderer => RENDERER_LABELS[renderer]).join(' · ')}${manifest.commands.length ? ` · ${manifest.commands.map(command => command.label).join(', ')}` : ''}`
-                      : 'Provider'}
-                  </div>
-                </div>
-                {command ? <button type="button" aria-label={`Open ${manifest.title}`} title={command.label}
-                  disabled={saving === manifest.id}
-                  onClick={() => {
-                    if (dispatchPluginCommand(command.id)) onClose()
-                    else setError(`Could not open ${manifest.title} from this workspace.`)
-                  }}
-                  style={{ flexShrink: 0, padding: '2px 6px', fontSize: 12, color: 'var(--text-2)', background: 'transparent', border: '1px solid var(--border)', borderRadius: 5, cursor: 'pointer' }}>
-                  Open
-                </button> : null}
-                <button
-                  id={switchId}
-                  type="button"
-                  role="switch"
-                  aria-checked={enabled}
-                  disabled={saving === manifest.id}
-                  onClick={() => { void toggle(manifest, !enabled) }}
-                  style={{ flexShrink: 0, width: 40, height: 22, borderRadius: 11, border: '1px solid var(--border-2)', background: enabled ? 'var(--violet)' : 'var(--surface-3)', position: 'relative', cursor: 'pointer', opacity: saving === manifest.id ? 0.6 : 1 }}
-                >
-                  <span style={{ position: 'absolute', top: 2, left: enabled ? 20 : 2, width: 16, height: 16, borderRadius: 8, background: 'var(--surface)', transition: 'left 120ms' }} />
-                </button>
-              </li>
-            )
-          })}
+              {group.entries.map(manifest => (
+                <PluginRow key={manifest.id} manifest={manifest} enabled={!disabled.has(manifest.id)}
+                  command={!disabled.has(manifest.id) ? pluginManagerOpenCommand(manifest, 'web', context) : undefined}
+                  diagnostics={byPlugin.get(manifest.id)} saving={saving === manifest.id}
+                  toggle={toggle} onClose={onClose} setError={setError} />
+              ))}
             </ul>
           </li>)}
           {refused.map(entry => (
@@ -161,3 +135,52 @@ export default function PluginManager({ open, onClose, context }: { open: boolea
     </div>
   )
 }
+
+const PluginRow = memo(function PluginRow({ manifest, enabled, command, diagnostics, saving, toggle, onClose, setError }: {
+  manifest: PluginManifest | ProviderPlugin
+  enabled: boolean
+  command: ReturnType<typeof pluginManagerOpenCommand>
+  diagnostics?: ReturnType<typeof useModDiagnostics>
+  saving: boolean
+  toggle: (manifest: { id: string }, enabled: boolean) => Promise<void>
+  onClose: () => void
+  setError: (error: string) => void
+}) {
+  const switchId = `plugin-switch-${manifest.id}`
+  return (
+    <li data-plugin-row={manifest.id} style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 104px', display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 8px', borderRadius: 8 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <label htmlFor={switchId} style={{ fontWeight: 600, color: enabled ? 'var(--text)' : 'var(--text-2)', cursor: 'pointer' }}>{manifest.title}</label>
+        <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>{manifest.description}</div>
+        {diagnostics?.slice(-3).map(entry => <div key={`${entry.contribution}:${entry.message}`} role="status" style={{ fontSize: 12, color: 'var(--red, #e5484d)' }}>{entry.contribution}: {entry.message}</div>)}
+        <div style={{ fontSize: 11, color: 'var(--text-3, var(--text-2))', marginTop: 4 }}>
+          {'renderers' in manifest && isLocalManifest(manifest)
+            ? `Local mod · ${[manifest.behavior ? manifest.behavior.hooks.join(' + ') : null, ...manifest.commands.map(command => command.label)].filter(Boolean).join(', ')}`
+            : 'renderers' in manifest
+            ? `${manifest.renderers.map(renderer => RENDERER_LABELS[renderer]).join(' · ')}${manifest.commands.length ? ` · ${manifest.commands.map(command => command.label).join(', ')}` : ''}`
+            : 'Provider'}
+        </div>
+      </div>
+      {command ? <button type="button" aria-label={`Open ${manifest.title}`} title={command.label}
+        disabled={saving}
+        onClick={() => {
+          if (dispatchPluginCommand(command.id)) onClose()
+          else setError(`Could not open ${manifest.title} from this workspace.`)
+        }}
+        style={{ flexShrink: 0, padding: '2px 6px', fontSize: 12, color: 'var(--text-2)', background: 'transparent', border: '1px solid var(--border)', borderRadius: 5, cursor: 'pointer' }}>
+        Open
+      </button> : null}
+      <button
+        id={switchId}
+        type="button"
+        role="switch"
+        aria-checked={enabled}
+        disabled={saving}
+        onClick={() => { void toggle(manifest, !enabled) }}
+        style={{ flexShrink: 0, width: 40, height: 22, borderRadius: 11, border: '1px solid var(--border-2)', background: enabled ? 'var(--violet)' : 'var(--surface-3)', position: 'relative', cursor: 'pointer', opacity: saving ? 0.6 : 1 }}
+      >
+        <span style={{ position: 'absolute', top: 2, left: enabled ? 20 : 2, width: 16, height: 16, borderRadius: 8, background: 'var(--surface)', transition: 'left 120ms' }} />
+      </button>
+    </li>
+  )
+})

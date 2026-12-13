@@ -1,4 +1,5 @@
 // Omni bar item: this session's claimed issue, or how much work is ready.
+import { startPoll } from '../../lib/web/poll'
 import { PLUGIN_API_VERSION } from '../../lib/plugins/types'
 import type { PluginBarItemModule } from '../../lib/plugins/barItems'
 import { indexBeads, readyBeads } from '../../lib/beads/model'
@@ -20,9 +21,8 @@ export const barItems: PluginBarItemModule = {
         const mine = sessionKey ? snapshot.board.issues.find(bead => index.state.get(bead.id) === 'active' && bead.sessions.some(item => sessionKey.includes(item.sessionId))) : undefined
         emit(mine ? { tone: 'good', text: `${mine.id} ${mine.title}`, detail: mine.title } : { text: `${readyBeads(snapshot.board.issues, index).length} ready` })
       }).catch(() => { /* the last reading stays */ })
-      void load()
-      const timer = setInterval(() => { void load() }, POLL_MS)
-      return () => { controller.abort(); clearInterval(timer) }
+      const stop = startPoll(load, POLL_MS)
+      return () => { controller.abort(); stop() }
     },
   },
 }

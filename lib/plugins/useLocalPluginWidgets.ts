@@ -1,6 +1,7 @@
 // One poller serves every local-widget slot. Slot consumers cannot multiply
 // reads or let a slow response restore content from a removed/disabled mod.
-import { useSyncExternalStore } from 'react'
+import { startPoll } from '../web/poll'
+import { useMemo, useSyncExternalStore } from 'react'
 import { modAppStore } from './modApp'
 import { listLocalPluginManifests, subscribeLocalPlugins } from './catalog'
 import { isPluginEnabled, subscribePluginEnablement } from './enablement'
@@ -45,14 +46,13 @@ function restart() {
     if (inFlight || controller.signal.aborted) return
     inFlight = true
     try {
-      const next = await reader(controller.signal)
+      const next = await reader(controller.signal, readsApp)
       if (!controller.signal.aborted) publish(selectLocalPluginWidgets(next))
     } catch { /* preserve the previous content through a transient failure */ }
     finally { inFlight = false }
   }
-  const timer = setInterval(() => { void poll() }, interval)
-  stopPoll = () => { controller.abort(); clearInterval(timer) }
-  void poll()
+  const cancel = startPoll(poll, interval)
+  stopPoll = () => { controller.abort(); cancel() }
 }
 
 function subscribe(listener: () => void) {
@@ -81,5 +81,5 @@ export function watchLocalPluginWidget(pluginId: string, id: string, listener: (
 
 export function useLocalPluginWidgets(enabled = true, slot?: LocalWidgetSlot): LocalWidgetContent[] {
   const entries = useSyncExternalStore(enabled ? subscribe : noSubscribe, snapshot, emptySnapshot)
-  return enabled ? selectLocalPluginWidgets(entries, slot) : EMPTY
+  return useMemo(() => enabled ? selectLocalPluginWidgets(entries, slot) : EMPTY, [enabled, entries, slot])
 }

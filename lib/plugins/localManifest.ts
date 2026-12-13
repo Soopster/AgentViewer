@@ -74,7 +74,7 @@ export function decodeLocalWidgetContent(pluginId: string, id: string, fallbackT
 }
 
 /** Reads every enabled mod widget's content where the mods run (in process, or the daemon). */
-export type LocalWidgetReader = (signal: AbortSignal) => Promise<LocalWidgetContent[]>
+export type LocalWidgetReader = (signal: AbortSignal, readsApp?: boolean) => Promise<LocalWidgetContent[]>
 let widgetReader: LocalWidgetReader | null = null
 const widgetReaderListeners = new Set<() => void>()
 export function setLocalWidgetReader(next: LocalWidgetReader): void {

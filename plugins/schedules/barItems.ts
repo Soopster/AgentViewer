@@ -1,4 +1,5 @@
 // Omni bar item: the next schedule to fire, in red when an enabled one last failed.
+import { startPoll } from '../../lib/web/poll'
 import { PLUGIN_API_VERSION } from '../../lib/plugins/types'
 import type { PluginBarItemModule } from '../../lib/plugins/barItems'
 import { nextRunLine, nextScheduledRun } from '../../lib/schedules/describe'
@@ -27,9 +28,8 @@ export const barItems: PluginBarItemModule = {
         if (failed.length) emit({ tone: 'bad', text: `${failed[0]!.name} failed${failed.length > 1 ? ` (+${failed.length - 1})` : ''}` })
         else emit(next ? { text: nextRunLine(next) } : null)
       }).catch(() => { /* the last reading stays */ })
-      void load()
-      const timer = setInterval(() => { void load() }, POLL_MS)
-      return () => { controller.abort(); clearInterval(timer) }
+      const stop = startPoll(load, POLL_MS)
+      return () => { controller.abort(); stop() }
     },
   },
 }

@@ -35,6 +35,8 @@ async function run() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' })
   const apiRequests = new Set()
   const inspections = []
+  let catalog
+  let evicted = false
   await context.route('**/*', async route => {
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
@@ -43,9 +45,15 @@ async function run() {
     let data = null
     if (url.pathname === '/api/plugins/inspection') {
       const request = route.request()
-      const app = request.postDataJSON().app
-      inspections.push({ bytes: request.postDataBuffer().length, count: app.sessions.length, selected: app.selectedKey })
-      data = { diagnostics: [] }
+      const { app, fields, sessionsToken } = request.postDataJSON()
+      if (app) catalog = app.sessions
+      else assert.equal(sessionsToken, 'fixture-token')
+      inspections.push({ bytes: request.postDataBuffer().length, count: catalog.length, selected: (app ?? fields).selectedKey, compact: !app })
+      if (!app && !evicted && process.env.WEB_PERF_EVICT === '1') {
+        evicted = true
+        return route.fulfill({ status: 409, json: { retry: true } })
+      }
+      data = { diagnostics: [], sessionsToken: 'fixture-token' }
     }
     else if (url.pathname === '/api/provider') data = { provider: 'codex', providerInstanceId: 'codex', instances: [] }
     else if (url.pathname === '/api/sessions') data = { sessions }
@@ -136,6 +144,15 @@ async function run() {
     await page.waitForTimeout(650)
     assert.ok(inspections.some(item => item.selected === 'codex:perf-0' && item.count === Math.min(size, 2000)))
     assert.ok(inspections.every(item => item.count <= 2000))
+    if (process.env.WEB_PERF_EVICT === '1') {
+      const missed = inspections.findIndex(item => item.compact)
+      assert.ok(evicted && missed >= 0 && inspections[missed + 1]?.compact === false)
+    }
+    if (process.env.WEB_PERF_HEARTBEAT === '1') {
+      const before = inspections.length
+      await page.waitForTimeout(12_000)
+      assert.ok(inspections.slice(before).some(item => item.compact && item.selected === 'codex:perf-0'))
+    }
     console.log(JSON.stringify({ workload: 'browser-plugins', sessions: size, plugins, openMs, managerMs, filterMs, inspections }))
     assert.deepEqual(errors, [])
     return

@@ -1,4 +1,5 @@
 'use client'
+import { startPoll } from '@/lib/web/poll'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { WebPluginView, WebPluginViewProps, WebPluginWidget, WebPluginWidgetProps } from '@/components/shell/pluginTypes'
@@ -14,9 +15,7 @@ function useNow(running: boolean) {
   useEffect(() => {
     if (!running) return
     // Resample at once: the clock captured at mount is stale by however long nothing ran.
-    setNow(Date.now())
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
+    return startPoll(() => setNow(Date.now()), 1000)
   }, [running])
   return now
 }

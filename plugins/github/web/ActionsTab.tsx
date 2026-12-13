@@ -1,5 +1,6 @@
 'use client'
 
+import { startPoll } from '@/lib/web/poll'
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { GithubRepoOverview, GithubRun, GithubRunDetail, GithubWorkflow } from '@/lib/github/types'
@@ -21,8 +22,7 @@ export function ActionsTab({ cwd, onAskAgent }: { cwd: string; onAskAgent: (text
   const active = runs.data?.runs.some((entry) => entry.status !== 'completed') ?? false
   useEffect(() => {
     if (!active) return
-    const timer = setInterval(() => { runs.reload(); if (selected) detail.reload() }, 12_000)
-    return () => clearInterval(timer)
+    return startPoll(() => { runs.reload(); if (selected) detail.reload() }, 12_000, { immediate: false })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, selected])
   useEffect(() => { setLog(null); action.clear() }, [selected]) // eslint-disable-line react-hooks/exhaustive-deps

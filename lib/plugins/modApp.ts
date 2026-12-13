@@ -62,10 +62,15 @@ export const modAppStore = {
   /** The bound host, for shell services that act through it (the Web's shell overview). */
   host: () => host,
 }
+// Only trust snapshots we froze recursively, never a caller's shallow freeze.
+const frozenSnapshots = new WeakSet<ModAppSnapshot>()
 export function freezeSnapshot(value: ModAppSnapshot): ModAppSnapshot {
-  const copy = structuredClone(value)
+  return frozenSnapshots.has(value) ? value : freezeOwnedSnapshot(structuredClone(value))
+}
+function freezeOwnedSnapshot(copy: ModAppSnapshot): ModAppSnapshot {
   const freeze = (entry: unknown): void => { if (entry && typeof entry === 'object') { Object.values(entry).forEach(freeze); Object.freeze(entry) } }
   freeze(copy)
+  frozenSnapshots.add(copy)
   return copy
 }
 export function modAppCommands(renderer: 'web' | 'tui', cwd: string | null, selectedKey: string | null): ModAppCommand[] {
@@ -133,7 +138,7 @@ export function decodeModAppSnapshot(raw: unknown): ModAppSnapshot | undefined {
     if (effect?.type !== 'session' || !text(row.key)) continue
     sessions.push({ key: text(row.key)!, title: text(row.title, MOD_HTTP_TITLE_LIMIT) ?? '', cwd: text(row.cwd), target: effect.target, activity: row.activity === 'running' || row.activity === 'needs-input' || row.activity === 'waiting' ? row.activity : 'idle' })
   }
-  return freezeSnapshot({ version: 1, instanceId: v.instanceId, renderer: v.renderer, cwd: text(v.cwd), theme: text(v.theme, 100), focused: typeof v.focused === 'boolean' ? v.focused : null, focusedSurface: text(v.focusedSurface, 128), selectedKey: text(v.selectedKey), sessions,
+  return freezeOwnedSnapshot({ version: 1, instanceId: v.instanceId, renderer: v.renderer, cwd: text(v.cwd), theme: text(v.theme, 100), focused: typeof v.focused === 'boolean' ? v.focused : null, focusedSurface: text(v.focusedSurface, 128), selectedKey: text(v.selectedKey), sessions,
     surfaces: (Array.isArray(v.surfaces) ? v.surfaces.slice(0, 200) : []).flatMap((row: { id?: unknown; placement?: unknown } | null) => row && typeof row.id === 'string' && typeof row.placement === 'string' ? [{ id: row.id.slice(0, 128), placement: row.placement.slice(0, 32) }] : []),
     commands: (Array.isArray(v.commands) ? v.commands.slice(0, 500) : []).flatMap((row: ModAppCommand | null) => row && typeof row.id === 'string' && typeof row.label === 'string' ? [{ id: row.id.slice(0, 128), label: row.label.slice(0, 200), available: row.available === true, ...(typeof row.reason === 'string' ? { reason: row.reason.slice(0, 300) } : {}) }] : []),
   })

@@ -4,6 +4,7 @@
 // project and branch, the selected session and what it is doing, shortcuts,
 // who is running and who needs you — from the same model, over the Web's
 // `shell-overview` service. And its actions list, as an overlay.
+import { startPoll } from '@/lib/web/poll'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '@/lib/plugins/types'
 import type { WebPluginView, WebPluginViewProps, WebPluginWidget, WebPluginWidgetProps } from '@/components/shell/pluginTypes'
@@ -63,8 +64,7 @@ function OmniBar({ services }: WebPluginWidgetProps) {
   const startedAt = overview?.snapshot.startedAt ?? null
   useEffect(() => {
     if (!running || startedAt === null) return undefined
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
+    return startPoll(() => setNow(Date.now()), 1000)
   }, [running, startedAt])
   const history = useSessionTrail(overview, layout)
   const live = useOmniLive(overview, layout, columns >= READING_MIN_COLUMNS)

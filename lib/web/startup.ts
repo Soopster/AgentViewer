@@ -12,11 +12,15 @@ export function createWebStartupReader() {
   return {
     async read(path: WebStartupPath, maxAgeMs?: number): Promise<SharedJson> {
       if (invalidated.has(path)) return sharedJson(path, maxAgeMs)
-      if (!batch) {
+      if (!batch && !expiresAt) {
         batch = sharedJson('/api/web/startup').then(
           response => response.ok ? response.body as WebStartupSnapshot | null : null,
           () => null,
-        ).finally(() => { expiresAt = Date.now() + 10_000 })
+        ).finally(() => {
+          expiresAt = Date.now() + 10_000
+          const expiry = setTimeout(() => { batch = undefined }, 10_000)
+          if (typeof expiry === 'object') expiry.unref?.()
+        })
       }
       // The selected reader and its view preferences may mount after Spaces restores.
       if (!expiresAt || Date.now() < expiresAt) {

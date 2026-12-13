@@ -21,8 +21,8 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
     let stopped = false
     let pending = false
     let dirty = false
-    let sent: { app: ModAppSnapshot; signature: string; at: number } | undefined
-    const publish = async () => {
+    let sent: { app: ModAppSnapshot; signature: string } | undefined
+    const publish = async (heartbeat = false) => {
       if (stopped) return
       if (pending) { dirty = true; return }
       pending = true
@@ -33,9 +33,9 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
         // A render that changed nothing sends nothing; the heartbeat keeps the file fresh.
         // The store preserves snapshot identity until its public data changes.
         const signature = JSON.stringify([localPluginsVersion(), body.mods, body.diagnostics])
-        if (body.app !== sent?.app || signature !== sent.signature || Date.now() - sent.at >= 9_000) {
+        if (heartbeat || body.app !== sent?.app || signature !== sent.signature) {
           await publisher?.({ revision: ++revision.current, ...body })
-          sent = { app: body.app, signature, at: Date.now() }
+          sent = { app: body.app, signature }
         }
       } catch { /* inspection failures never interrupt the app */ }
       finally { pending = false; if (dirty) { dirty = false; queueMicrotask(() => { void publish() }) } }
@@ -45,8 +45,9 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
       if (debounce !== undefined || stopped) return
       debounce = setTimeout(() => { debounce = undefined; void publish() }, 250)
     }
-    // Inside the inspection file's 15s staleness window.
-    const stopHeartbeat = startPoll(publish, 10_000, { hiddenMs: 12_000, immediate: false })
+    // A selection just before a tick must not suppress that tick. Waiting for
+    // the next one could leave the file stale for up to nine seconds.
+    const stopHeartbeat = startPoll(() => publish(true), 10_000, { hiddenMs: 12_000, immediate: false })
     const offMods = subscribeLocalPlugins(() => soon.current())
     const offEnabled = subscribePluginEnablement(() => soon.current())
     const offErrors = subscribeModDiagnostics(() => soon.current())

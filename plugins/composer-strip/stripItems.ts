@@ -1,4 +1,5 @@
 // The strip readings' sources: sessions from the shell's app snapshot, schedules from the schedules service.
+import { startPoll } from '../../lib/web/poll'
 import { PLUGIN_API_VERSION } from '../../lib/plugins/types'
 import type { PluginBarItemModule } from '../../lib/plugins/barItems'
 import { modAppStore } from '../../lib/plugins/modApp'
@@ -23,10 +24,9 @@ export const stripItems: PluginBarItemModule = {
       const load = () => service.list(controller.signal).then(schedules => {
         if (!controller.signal.aborted) emit(nextRunReading(schedules))
       }).catch(() => { /* the last reading stays */ })
-      void load()
       // The countdown is read from the next time the list loads: a minute-level cadence is all a strip should cost.
-      const timer = setInterval(() => { void load() }, POLL_MS)
-      return () => { controller.abort(); clearInterval(timer) }
+      const stop = startPoll(load, POLL_MS)
+      return () => { controller.abort(); stop() }
     },
   },
 }

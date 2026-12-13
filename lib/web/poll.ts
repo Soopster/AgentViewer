@@ -62,9 +62,6 @@ export function sharedJson(url: string, maxAgeMs = 0): Promise<SharedJson> {
   const now = Date.now()
   const held = shared.get(url)
   if (held && (held.finishedAt === undefined || now - held.finishedAt < maxAgeMs)) return held.read
-  for (const [key, entry] of shared) {
-    if (entry.finishedAt !== undefined && now - entry.finishedAt > 60_000) shared.delete(key)
-  }
   const entry = {
     finishedAt: undefined as number | undefined,
     read: fetch(url, { cache: 'no-store' }).then(async response =>
@@ -73,8 +70,12 @@ export function sharedJson(url: string, maxAgeMs = 0): Promise<SharedJson> {
   shared.set(url, entry)
   const discard = () => { if (shared.get(url) === entry) shared.delete(url) }
   void entry.read.then(result => {
-    if (result.ok && result.body !== null) entry.finishedAt = Date.now()
-    else discard()
+    // In-flight-only readers can release even large responses immediately.
+    if (!result.ok || result.body === null || maxAgeMs <= 0) return discard()
+    if (shared.get(url) !== entry) return
+    entry.finishedAt = Date.now()
+    const expiry = setTimeout(discard, maxAgeMs)
+    if (typeof expiry === 'object') expiry.unref?.()
   }, discard)
   return entry.read
 }
