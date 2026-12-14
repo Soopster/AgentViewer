@@ -348,7 +348,7 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
       meta.durationMs != null ? formatDurationMs(meta.durationMs) : '',
     ].filter(Boolean)
     return [
-      line(`tool Bash: $ ${compactOneLine(command, 120)}`, 'tool'),
+      line(`tool Bash: $ ${compactOneLine(command, 400)}`, 'tool'),
       line(`${failed ? '✗' : normalizedThread.result ? '✓' : '…'} ${status}${details.length ? ` · ${details.join(' · ')}` : ''}`, failed ? 'result_error' : (meta.durationMs ?? 0) >= SLOW_TOOL_MS ? 'system' : normalizedThread.result ? 'result_ok' : 'dim'),
     ]
   }
@@ -448,7 +448,7 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
     const count = resultLineCount(normalizedThread)
     const isError = normalizedThread.result?.is_error === true
     return [
-      line(`tool ${toolName}: ${compactOneLine(target, 120)}`, 'tool'),
+      line(`tool ${toolName}: ${compactOneLine(target, 400)}`, 'tool'),
       line(normalizedThread.result
         ? `${isError ? '✗ ERROR' : '✓ OK'}${count > 1 ? ` · ${count} lines` : ''}`
         : '… pending',
@@ -1275,7 +1275,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
       if (toolName === 'Bash') {
         const command = toolStringParam(input, ['command', 'cmd', 'script']) ?? 'command'
         const isError = normalizedBlock.result?.is_error === true
-        const lines: TuiTranscriptCardLine[] = [line(`tool Bash: $ ${compactOneLine(command, 160)}`, 'tool')]
+        const lines: TuiTranscriptCardLine[] = [line(`tool Bash: $ ${compactOneLine(command, 400)}`, 'tool')]
         if (!normalizedBlock.result) return [...lines, line('… running', 'dim')]
         const content = resultRawTextOf(normalizedBlock)
         const meta = parseBashResultMeta(content ?? '')

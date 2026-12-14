@@ -364,7 +364,9 @@ export function TranscriptCardInner({
   // as an Agents operation, its outer container should follow the same centered
   // width as every multi-tool group; the nested diff still fills that container.
   const centeredCard = shouldCenterTranscriptCard(card, transcriptWidth, agentsMode)
-  const boundedCard = centeredCard || (transcriptWidth === 'readable' && (card.category === 'conversation' && !card.codeBlocks?.length))
+  // A stream view whose text width is "full" spends the whole pane on its rows, as its prose does.
+  const fullWidthStream = Boolean(streamMode) && viewStyle.textWidth === 'full'
+  const boundedCard = !fullWidthStream && (centeredCard || (transcriptWidth === 'readable' && (card.category === 'conversation' && !card.codeBlocks?.length)))
   const readableCardWidth = boundedCard
     ? transcriptMeasure(availableCardWidth, transcriptWidth)
     : availableCardWidth
