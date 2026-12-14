@@ -32,6 +32,28 @@ assert.deepEqual([...scrollMarkerRows(small, uneven, 20)], [[0, 'prompt'], [8, '
 assert.deepEqual([...scrollMarkerRows(small, uneven, 2)], [[0, 'error'], [1, 'error']], 'the most urgent kind wins a shared row')
 assert.equal(scrollMarkerTargets(small, uneven, 2).get(0)?.key, 'b', 'a collision clicks through to the displayed card')
 assert.equal(scrollMarkerRows(small, null, 10).size, 0)
+// Compare dense projection against a full scan, including priority ties,
+// changing heights, partial tracks and space above/below the card list.
+const dense = Array.from({ length: 5000 }, (_, i) => ({
+  ...small[i % small.length]!, key: String(i),
+}))
+const denseHeights = new RowHeightIndex(4821, i => i % 79 === 0 ? 500 : i % 9 + 1)
+for (const rows of [2, 13, 40, 90, 200]) {
+  denseHeights.update(rows, 1000)
+  const track = { cards: denseHeights, lead: 23, trail: 19, top: 0, viewport: rows }
+  const expected = new Map<number, { kind: string; key: string }>()
+  for (let i = 0; i < denseHeights.length; i++) {
+    const item = dense[i]!
+    const kind = item.lines[0]?.tone === 'result_error' ? 'error' : item.fileEdits?.length ? 'edit' : item.role === 'user' ? 'prompt' : null
+    if (!kind) continue
+    const row = Math.floor((23 + denseHeights.offset(i) + denseHeights.height(i) / 2) / (denseHeights.total + 42) * rows)
+    const previous = expected.get(row)?.kind
+    if (!previous || (previous !== 'error' && (kind === 'error' || (kind === 'edit' && previous === 'prompt')))) {
+      expected.set(row, { kind, key: item.key })
+    }
+  }
+  assert.deepEqual([...scrollMarkerTargets(dense, track, rows)], [...expected])
+}
 // Thumb: sized by viewport / whole transcript, placed by position over the scrollable range.
 assert.deepEqual(trackThumb(trackOf(Array(100).fill(2), 0, 20), 20), { top: 0, size: 2 })
 assert.deepEqual(trackThumb(trackOf(Array(100).fill(2), 180, 20), 20), { top: 18, size: 2 })

@@ -5,9 +5,15 @@ export class RowHeightIndex {
   get revision() { return this.version }
   private heights: number[]
   private tree: number[]
-  constructor(heights: readonly number[])
+  constructor(heights: readonly number[] | RowHeightIndex)
   constructor(length: number, heightAt: (index: number) => number)
-  constructor(source: readonly number[] | number, heightAt?: (index: number) => number) {
+  constructor(source: readonly number[] | number | RowHeightIndex, heightAt?: (index: number) => number) {
+    if (source instanceof RowHeightIndex) {
+      // Copy the precomputed tree. Layout measurements belong to one pane.
+      this.heights = source.heights.slice()
+      this.tree = source.tree.slice()
+      return
+    }
     const length = typeof source === 'number' ? source : source.length
     this.heights = new Array<number>(length)
     this.tree = Array(length + 1).fill(0)

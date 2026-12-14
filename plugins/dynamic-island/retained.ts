@@ -21,7 +21,7 @@ const listeners = new Set<() => void>()
 const tasks = new Map<string, readonly ActivityInput[]>()
 
 /** The listed sessions, plus the last listing of any running one this snapshot has no name for. */
-export function recallSessions(snapshot: PluginActivitySnapshot): KnownSession[] {
+function recallSessions(snapshot: PluginActivitySnapshot) {
   const result = new Map<string, KnownSession>()
   for (const session of snapshot.sessions) {
     const previous = known.get(session.key)
@@ -36,7 +36,31 @@ export function recallSessions(snapshot: PluginActivitySnapshot): KnownSession[]
     if (known.size <= KNOWN_LIMIT) break
     if (!snapshot.activity.has(key)) known.delete(key)
   }
-  return [...result.values()]
+  return result
+}
+
+// Keep a single index per observer. Selection, focus and elapsed-time ticks
+// need the same lookups, but an active key outside the listing may change
+// which retained sessions should be included.
+export function createSessionIndex() {
+  function build(snapshot: PluginActivitySnapshot) {
+    const sessions = recallSessions(snapshot)
+    const titles = new Map<string, string>()
+    const targets = new Map<string, NonNullable<KnownSession['target']>>()
+    for (const session of sessions.values()) {
+      if (session.title) titles.set(session.key, session.title)
+      if (session.target) targets.set(session.key, session.target)
+    }
+    return { source: snapshot.sessions, activeKeys: new Set(snapshot.activity.keys()), sessions, titles, targets }
+  }
+  let previous: ReturnType<typeof build> | undefined
+  return (snapshot: PluginActivitySnapshot) => {
+    if (previous && previous.source === snapshot.sessions && Object.isFrozen(snapshot.sessions)
+      && previous.activeKeys.size === snapshot.activity.size
+      && Array.from(previous.activeKeys).every(key => snapshot.activity.has(key))) return previous
+    previous = build(snapshot)
+    return previous
+  }
 }
 
 export function noteActiveSessions(keys: Iterable<string>, waitingTasks: ReadonlyMap<string, ReadonlySet<string>> = new Map()): void {

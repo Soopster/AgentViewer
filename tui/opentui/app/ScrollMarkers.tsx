@@ -12,7 +12,6 @@ import { createLazyTranscriptIndexLookup, type TranscriptIndexLookup } from './t
 import { readerRowKey } from './readerRows'
 
 export type ScrollMarkerKind = 'error' | 'edit' | 'prompt'
-const PRIORITY: Record<ScrollMarkerKind, number> = { prompt: 0, edit: 1, error: 2 }
 const MARKER_ICONS = { prompt: 'prompt', edit: 'success', error: 'error' } as const
 
 export function scrollMarkerGlyph(kind: ScrollMarkerKind, iconSet: ViewIconSet): string {
@@ -77,37 +76,53 @@ export function trackOffsetAt(track: TranscriptTrack, rows: number, row: number,
 
 // Geometry changes as rows are measured. Classification depends only on
 // the immutable projection, including tools inside collapsed groups.
-const markerCache = new WeakMap<readonly TuiTranscriptCard[], { index: number; kind: ScrollMarkerKind }[]>()
+type Candidates = Record<ScrollMarkerKind, number[]>
+const markerCache = new WeakMap<readonly TuiTranscriptCard[], Candidates>()
 function markerCandidates(cards: readonly TuiTranscriptCard[]) {
   const cached = markerCache.get(cards)
   if (cached) return cached
-  const candidates: { index: number; kind: ScrollMarkerKind }[] = []
+  const candidates: Candidates = { prompt: [], edit: [], error: [] }
   for (let index = 0; index < cards.length; index++) {
     const card = cards[index]!
     const kind = cardHasError(card) ? 'error' : cardHasEdit(card) ? 'edit' : card.role === 'user' ? 'prompt' : null
-    if (kind) candidates.push({ index, kind })
+    if (kind) candidates[kind].push(index)
   }
   markerCache.set(cards, candidates)
   return candidates
 }
 
-/** One marker per track row, most urgent kind winning a shared row, each at its card's midpoint on
- * the transcript's scale — the scale the thumb uses, so a marker sits beside the thumb when its card
- * is on screen. Every card is placed, mounted or not. */
+/** Highest priority wins a shared row. Within a kind the first card wins. */
 export function scrollMarkerTargets(cards: readonly TuiTranscriptCard[], track: TranscriptTrack | null, rows: number): Map<number, { kind: ScrollMarkerKind; key: string }> {
   const markers = new Map<number, { kind: ScrollMarkerKind; key: string }>()
   if (!track || rows < 2) return markers
   const total = trackTotal(track)
   if (total <= 0) return markers
-  for (const { index, kind } of markerCandidates(cards)) {
-    if (index >= track.cards.length) break
-    const card = cards[index]!
+  const candidates = markerCandidates(cards)
+  const rowOf = (index: number) => {
+    if (index >= track.cards.length) return rows
     const middle = track.lead + track.cards.offset(index) + track.cards.height(index) / 2
-    const row = Math.max(0, Math.min(Math.floor((middle / total) * rows), rows - 1))
-    const existing = markers.get(row)
-    if (!existing || PRIORITY[kind] > PRIORITY[existing.kind]) markers.set(row, { kind, key: card.key })
+    return Math.max(0, Math.min(Math.floor((middle / total) * rows), rows - 1))
   }
-  return markers
+  for (const kind of ['error', 'edit', 'prompt'] as const) {
+    const indices = candidates[kind]
+    for (let i = 0; i < indices.length && markers.size < rows;) {
+      const index = indices[i++]!
+      const row = rowOf(index)
+      if (row === rows) break
+      if (!markers.has(row)) markers.set(row, { kind, key: cards[index]!.key })
+      // Card midpoints are monotone. In a long history thousands can
+      // share a cell. Jump to the first later cell with a binary search.
+      if (indices.length <= rows * 16) continue
+      let end = indices.length
+      while (i < end) {
+        const mid = (i + end) >>> 1
+        if (rowOf(indices[mid]!) <= row) i = mid + 1
+        else end = mid
+      }
+    }
+  }
+  // Preserve the original top-to-bottom iteration order.
+  return new Map([...markers].sort(([a], [b]) => a - b))
 }
 
 export function scrollMarkerRows(cards: readonly TuiTranscriptCard[], track: TranscriptTrack | null, rows: number): Map<number, ScrollMarkerKind> {

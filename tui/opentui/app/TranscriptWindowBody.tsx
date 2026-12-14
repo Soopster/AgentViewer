@@ -27,6 +27,13 @@ import { findReaderCard, readerLayoutOffset, readerRowKey } from './readerRows'
 import { cardDiffView, agentToolCardsFor, countCodeBlockLines, usesAgentCardPresentation, renderedBodyLines, computeAllLandmarks, historicalTurnSummaries } from './transcriptRows'
 import { type TranscriptCardSelectionVariants, type TranscriptCardVariantCacheEntry, cachedTranscriptCardSelectionVariants, selectTranscriptCardVariants } from './TranscriptCard'
 
+// A cached tab remounts with the same immutable cards and expansion set.
+// Keep at most one unmeasured layout per projection. Each pane refines
+// its own copy so measurements never leak between windows.
+const initialHeights = new WeakMap<readonly TuiTranscriptCard[], {
+  expanded: ReadonlySet<string>; layout: string; index: RowHeightIndex
+}>()
+
 // The mounted slice of the transcript: the window derivation and the whole
 // per-card pipeline (stableCardData → allLandmarks → cardDisplayData → card
 // elements). It lives outside the root so that moving the window — a slide, a
@@ -372,15 +379,26 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     || isScrollbackView && scrollbackExpanded
     || isChatLikeView && (card.category === 'conversation' || card.category === 'insight'),
   [viewSpec.foldDefault, resolvedExpandedKeys, isScrollbackView, scrollbackExpanded, isChatLikeView])
-  const rowIndex = useMemo(() => new RowHeightIndex(visibleTranscriptCards.length, index => {
-    const card = visibleTranscriptCards[index]!
-    const expanded = cardExpanded(card)
-    const measured = measuredHeights.get(card.key)
-    if (measured && measured.expanded === expanded) return measured.height
-    const lines = expanded ? card.expandedLines : card.lines
-    const prose = expanded && card.markdownContent ? Math.ceil(card.markdownContent.length / Math.max(rightPaneWidth - 8, 20)) : 0
-    return 3 + densityState.cardGap + Math.max(lines.length, prose)
-  }), [visibleTranscriptCards, cardExpanded, rightPaneWidth, densityState.cardGap, measuredHeights])
+  const rowIndex = useMemo(() => {
+    const reusable = measuredHeights.size === 0 && visibleTranscriptCards.length >= 512
+    const layout = `${measureContext}:${viewSpec.foldDefault}:${isChatLikeView}:${isScrollbackView && scrollbackExpanded}`
+    const cached = reusable ? initialHeights.get(visibleTranscriptCards) : undefined
+    if (cached && cached.layout === layout && cached.expanded === resolvedExpandedKeys) {
+      return new RowHeightIndex(cached.index)
+    }
+    const rows = new RowHeightIndex(visibleTranscriptCards.length, index => {
+      const card = visibleTranscriptCards[index]!
+      const expanded = cardExpanded(card)
+      const measured = measuredHeights.get(card.key)
+      if (measured && measured.expanded === expanded) return measured.height
+      const lines = expanded ? card.expandedLines : card.lines
+      const prose = expanded && card.markdownContent ? Math.ceil(card.markdownContent.length / Math.max(rightPaneWidth - 8, 20)) : 0
+      return 3 + densityState.cardGap + Math.max(lines.length, prose)
+    })
+    if (reusable) initialHeights.set(visibleTranscriptCards, { expanded: resolvedExpandedKeys, layout, index: new RowHeightIndex(rows) })
+    return rows
+  }, [visibleTranscriptCards, cardExpanded, rightPaneWidth, densityState.cardGap, measuredHeights,
+    measureContext, viewSpec.foldDefault, isChatLikeView, isScrollbackView, scrollbackExpanded, resolvedExpandedKeys])
   const targetWindow = deriveRowReaderWindow(rowIndex, READER_CARD_WINDOW, rowBudget, followTail, readerWindowStart)
   useEffect(() => {
     if (!windowVisible) return

@@ -35,6 +35,7 @@ import { PluginSurfaceHost } from './shell/PluginSurfaceHost'
 import { tuiFocus } from './shell/focusService'
 import { tuiIde } from './shell/ideService'
 import type { TuiPluginCapture, TuiProvidedPluginServices } from './shell/pluginTypes'
+import { freezeActivitySessions } from '../../lib/plugins/applicationHost'
 import { useApplicationPlugins } from '../../lib/plugins/useApplicationPlugins'
 import { usePluginCommands } from '../../lib/plugins/usePluginCommands'
 import { tuiPluginCommands } from './shell/pluginCommands'
@@ -3869,7 +3870,9 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       const key = sessionKey(ref)
       if (!listed.has(key)) listed.set(key, { key, title: '', cwd: null, target: { provider: ref.provider ?? 'claude', providerInstanceId: ref.providerInstanceId, sessionId: ref.sessionId } })
     }
-    return [...listed.values()]
+    // Focus and selection publish independently of session metadata.
+    // Freeze once so observers can reuse the same immutable catalogue.
+    return freezeActivitySessions([...listed.values()])
   }, [runningRegistryReady, observesActivity, sessions, openTabSessions, otherWorkspaceOpenSessions, runningSessions, waitingSessions, viewerAttentionNotes])
   useEffect(() => {
     if (!activitySessions) return

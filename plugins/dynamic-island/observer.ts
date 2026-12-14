@@ -2,7 +2,7 @@ import { PLUGIN_API_VERSION } from '../../lib/plugins/types'
 import type { PluginApplicationModule, PluginSessionActivity } from '../../lib/plugins/application'
 import type { GitSummary } from '../../lib/gitProvider'
 import type { ProofSnapshot } from '../../lib/plugins/proof'
-import { noteActiveSessions, recallSessions } from './retained'
+import { noteActiveSessions, createSessionIndex } from './retained'
 import { endedTurns, noteEndedTurn, sessionContext, waitingDetail } from './sessionRows'
 import { isPluginEnabled } from '../../lib/plugins/enablement'
 import { REPO_SOURCE, repoActivities } from './insights/repo'
@@ -22,6 +22,7 @@ let lastStarted = new Map<string, number>()
 export const application: PluginApplicationModule = {
   apiVersion: PLUGIN_API_VERSION, pluginId: 'dynamic-island',
   activate({ services, defer, signal }) {
+    const indexSessions = createSessionIndex()
     const feed = services.activity!
     const permissions = services.permissions!
     const repository = services.repository!
@@ -40,13 +41,10 @@ export const application: PluginApplicationModule = {
     }
     return {
       onSessionActivity(snapshot) {
-        const listed = recallSessions(snapshot)
+        const { sessions, titles, targets } = indexSessions(snapshot)
         noteActiveSessions(snapshot.activity.keys(), new Map([...(snapshot.waiting ?? [])].flatMap(([key, waiting]) =>
           snapshot.activity.get(key) === 'waiting' && waiting.tasks.length ? [[key, new Set(waiting.tasks.map(task => task.id))] as const] : [])))
-        const sessions = new Map(listed.map(session => [session.key, session]))
         const pending = snapshot.pending ?? new Map()
-        const titles = new Map(listed.flatMap(session => session.title ? [[session.key, session.title] as const] : []))
-        const targets = new Map(listed.flatMap(session => session.target ? [[session.key, session.target] as const] : []))
         // Replacing the source also resolves asks that were answered elsewhere.
         feed.replaceSource(APPROVALS_SOURCE, approvalActivities(pending, titles, targets, permissions, snapshot.now))
         if (snapshot.teams) feed.replaceSource(TEAM_SOURCE, teamActivities(snapshot.teams, titles, targets, snapshot.now))

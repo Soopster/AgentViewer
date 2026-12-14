@@ -3,6 +3,11 @@ import { RowHeightIndex } from './rowHeightIndex'
 const values = Array.from({ length: 1000 }, (_, index) => index % 13 + 1)
 const index = new RowHeightIndex(values)
 const derived = new RowHeightIndex(values.length, i => values[i]!)
+const pane = new RowHeightIndex(derived)
+pane.update(0, 999)
+assert.equal(derived.height(0), 1)
+assert.equal(pane.offset(1), 999)
+assert.equal(derived.revision, 0)
 assert.equal(derived.total, index.total)
 for (let i = 0; i < values.length; i++) assert.equal(derived.offset(i), index.offset(i))
 for (let step = 0; step < 300; step++) {

@@ -10,6 +10,7 @@ import { useActivityActions } from '../useActivityActions'
 import { shortenScratchPaths, summarizeActivities } from '../summary'
 import { tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
 import { getLoadingProviders, getServerLoadingProviders, providerLoadingLabel, subscribeLoadingProviders } from '../../../lib/providerLoading'
+import { sendTaskSnapshot } from './taskTransfer'
 import { useRef } from 'react'
 import { tuiNotifications } from '../../../lib/plugins/notifications'
 import { useActivitySource } from '../../../lib/plugins/useActivityFeed'
@@ -29,7 +30,7 @@ const statusColors: Record<ActivityStatus, string> = {
 const tileGlyphs: Record<ActivityStatus, string> = { 'needs-input': '?', error: '!', running: '▶', waiting: '…', success: '✓', info: 'i' }
 const BAR_FRAMES = ['▂▅▃▆', '▅▂▆▃', '▃▆▂▅', '▆▃▅▂'] as const
 const BAR_FRAME_MS = 400
-/** Each send clones every observed transcript, so a streaming turn is summarised once a second, not per delta. */
+/** Coalesce streaming changes into one summary per second. */
 const TASK_SUMMARY_MS = 1000
 const expandedListeners = new Set<() => void>()
 let expandedCount = 0
@@ -63,18 +64,28 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
     try { worker = new Worker(tuiWorkerUrl('plugins/dynamic-island/tui/taskWorker'), { type: 'module' }) }
     catch (error) { console.error('Activity task worker unavailable:', error); return }
     let busy = false
-    let sent = latest.current
+    let stopped = false
+    let sent: typeof transcripts = []
+    let pending = latest.current
     let answered: readonly ActivityInput[] = []
     let dirty = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const send = () => {
       if (busy) { dirty = true; return }
-      busy = true; dirty = false; sent = latest.current; worker.postMessage(sent)
+      busy = true
+      dirty = false
+      pending = latest.current
+      void sendTaskSnapshot(pending, sent, message => worker.postMessage(message), () => stopped).catch(error => {
+        busy = false
+        console.error('Activity task transfer failed:', error)
+        if (dirty) request.current?.()
+      })
     }
     request.current = () => { if (!timer) timer = setTimeout(() => { timer = undefined; send() }, TASK_SUMMARY_MS) }
     worker.onmessage = (event: MessageEvent<{ items?: ActivityInput[]; error?: string }>) => {
       busy = false
       if (event.data.items) {
+        sent = pending
         answered = event.data.items
         feed.replaceSource('background-tasks', retainTaskActivities(sent, answered))
       }
@@ -85,9 +96,13 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
     send()
     // A session that stops running gives up the rows kept for it.
     const unsubscribe = subscribeActiveSessions(() => feed.replaceSource('background-tasks', retainTaskActivities(sent, answered)))
-    return () => { unsubscribe(); request.current = null; clearTimeout(timer); worker.onmessage = null; worker.onerror = null; worker.terminate() }
+    return () => { stopped = true; unsubscribe(); request.current = null; clearTimeout(timer); worker.onmessage = null; worker.onerror = null; worker.terminate() }
   }, [])
-  useEffect(() => { latest.current = transcripts; request.current?.() }, [transcripts])
+  useEffect(() => {
+    if (latest.current === transcripts) return
+    latest.current = transcripts
+    request.current?.()
+  }, [transcripts])
   const providers = useSyncExternalStore(subscribeLoadingProviders, getLoadingProviders, getServerLoadingProviders)
   useActivitySource(feed, 'provider-startup', providers.map(provider => ({ id: `provider:${provider}`, source: 'provider-startup', title: providerLoadingLabel(provider), status: 'running' })))
   const summary = summarizeActivities(items)

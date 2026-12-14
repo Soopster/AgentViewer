@@ -8,6 +8,7 @@ import type { PluginActivitySnapshot } from '../lib/plugins/application'
 import { manifest } from '../plugins/dynamic-island/manifest'
 import { application } from '../plugins/dynamic-island/observer'
 import { DEFAULT_PLUGIN_SETTINGS, applyPluginSettings, withPluginEnabled } from '../lib/plugins/enablement'
+import { createSessionIndex } from '../plugins/dynamic-island/retained'
 import { taskActivities } from '../plugins/dynamic-island/taskActivities'
 import { summarizeActivities } from '../plugins/dynamic-island/summary'
 import { activityActions } from '../plugins/dynamic-island/actions'
@@ -93,6 +94,14 @@ const event = (entries: [string, 'running' | 'needs-input'][], time = now): Plug
   { key: 'codex@work:same', title: 'Work', target },
   { key: 'codex@personal:same', title: 'Personal', target: { ...target, providerInstanceId: 'personal' } },
 ], selectedKey: null, focused: true })
+const indexSessions = createSessionIndex()
+const frozen = { ...event([]), sessions: Object.freeze(event([]).sessions) }
+const initialIndex = indexSessions(frozen)
+assert.equal(indexSessions({ ...frozen, focused: false }), initialIndex)
+const hidden = { ...event([['codex@work:same', 'running']]), sessions: Object.freeze([]) }
+assert.equal(indexSessions(hidden).titles.get('codex@work:same'), 'Work')
+assert.equal(indexSessions({ ...hidden, activity: new Map() }).sessions.size, 0)
+assert.equal(indexSessions({ ...frozen, sessions: [{ ...frozen.sessions[0]!, title: 'Updated' }] }).titles.get('codex@work:same'), 'Updated')
 const replies: [string, string, string][] = []
 const gitReads: string[] = []
 let git: { branch: string; modified: number; untracked: number; stashes: number } | null = { branch: 'main', modified: 2, untracked: 1, stashes: 0 }

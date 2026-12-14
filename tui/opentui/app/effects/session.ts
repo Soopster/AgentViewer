@@ -5,7 +5,7 @@ import React from 'react'
 import { type TabSelectOption, type TabSelectRenderable } from '@opentui/core'
 import { TAB_SPINNER_FRAMES, TAB_SPINNER_INTERVAL_MS } from '../chrome'
 import { type Dispatch, type SetStateAction } from 'react'
-import { type TranscriptIndexLookup } from '../transcriptIndex'
+import { createLazyTranscriptIndexLookup, type TranscriptIndexLookup } from '../transcriptIndex'
 import { type OpenCodeTodo } from '../../../../lib/taskRegistry'
 import { type TuiTranscriptCard } from '../../../format'
 import { type TuiSessionReaderState } from '../../../../lib/tuiState'
@@ -199,31 +199,20 @@ export function runExpansionResetEffect(ctx: ExpansionResetEffectContext) {
   const {
     transcriptCards, setExpandedCardKeys, setCollapsedCardKeys,
   } = ctx
-  // Skip building the `allowed` Set when both sets are empty — the common
-  // case on a freshly loaded session — otherwise every poll rebuilds an
-  // O(n) Set from the transcript for nothing. We also build the allowed
-  // Set at most once and share it between both state updates.
-  const allowed = new Set(transcriptCards.map((card) => card.key))
-  setExpandedCardKeys((current) => {
-    if (current.size === 0) return current
-    let changed = false
-    const next = new Set<string>()
+  // The common case has no overrides. Defer looking up keys until an
+  // updater actually needs them, sharing the reader's immutable index.
+  const allowed = createLazyTranscriptIndexLookup(transcriptCards)
+  const prune = (current: Set<string>) => {
+    let next: Set<string> | undefined
     for (const key of current) {
-      if (allowed.has(key)) next.add(key)
-      else changed = true
+      if (allowed.get(key) !== undefined) continue
+      next ??= new Set(current)
+      next.delete(key)
     }
-    return changed ? next : current
-  })
-  setCollapsedCardKeys((current) => {
-    if (current.size === 0) return current
-    let changed = false
-    const next = new Set<string>()
-    for (const key of current) {
-      if (allowed.has(key)) next.add(key)
-      else changed = true
-    }
-    return changed ? next : current
-  })
+    return next ?? current
+  }
+  setExpandedCardKeys(prune)
+  setCollapsedCardKeys(prune)
 }
 
 export type TranscriptCursorEffectContext = {
