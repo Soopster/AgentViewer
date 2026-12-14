@@ -252,6 +252,7 @@ const fixtureSessionCount = Number.parseInt(process.env.INPUT_FIXTURE_SESSIONS ?
 
 type TimeSummary = { count: number; over: number; p50: number; p95: number; worst: number }
 type ScenarioResult = {
+  output: { cells: number; cellsPerPress: number }
   // Normalize total React work by actual inputs delivered in this timed window.
   pressesSent: number
   frames: TimeSummary
@@ -624,11 +625,20 @@ const recordProfileFrame: ProfilerOnRenderCallback = (
   profiled.worst = Math.max(profiled.worst, durationMs)
 }
 
+// ── Terminal output ──────────────────────────────────────────────────────────
+// Cells each frame changes, summed while the scenario runs: what the native diff
+// sends to the terminal. On Windows ConPTY parses and re-renders every byte, a
+// cost the frame clock cannot see. (The test renderer writes nothing to a stdout
+// stream, so the renderer's own count is the measure.)
+const terminalOutput = { cells: 0, counting: false }
+
 const setup = await testRender(
   <React.Profiler id="OpenTuiApp" onRender={recordProfileFrame}>
     <OpenTuiApp />
   </React.Profiler>,
-  { width: 140, height: 44, kittyKeyboard: true },
+  // The test renderer verifies every frame against a full repaint by default, which the app
+  // never does: it inflated the native frame times measured here. INPUT_VERIFY=1 restores it.
+  { width: 140, height: 44, kittyKeyboard: true, nativeSceneVerify: process.env.INPUT_VERIFY === '1' },
 )
 
 // ── Whole-frame clock ────────────────────────────────────────────────────────
@@ -659,6 +669,7 @@ rendererInternals.loop = async () => {
   treeMsThisFrame = rendererInternals.frameId === frameBefore ? 0 : rendererInternals.lastSceneTimeMs
   if (!profileWindowOpen || rendererInternals.frameId === frameBefore) return
   frameTimes.push(durationMs)
+  if (terminalOutput.counting) terminalOutput.cells += setup.renderer.getStats().cellsUpdated
   treeWorst = Math.max(treeWorst, treeMsThisFrame)
   nativeWorst = Math.max(nativeWorst, durationMs - treeMsThisFrame)
   if (process.env.INPUT_DEBUG_PROFILE === '1' && durationMs > TUI_FRAME_BUDGET_MS) {
@@ -839,6 +850,7 @@ if (process.env.INPUT_FOCUS_TRACE === '1') {
 }
 profileWindowOpen = true
 countRendersNow = true
+terminalOutput.counting = true
 let pressesSent = 0
 while (monotonicNow() < until) {
   const presses = scenario.thenPress && monotonicNow() - startedAt > seconds * 500 ? scenario.thenPress : scenario.press
@@ -868,6 +880,7 @@ while (monotonicNow() < until) {
   }
 }
 profileWindowOpen = false
+terminalOutput.counting = false
 countRendersNow = false
 if (process.env.INPUT_COUNT_RENDERS === '1') {
   console.log(`RENDERS ${countedCommits} commits for ${pressesSent} presses (${(countedCommits / Math.max(pressesSent, 1)).toFixed(2)}/press)`)
@@ -897,6 +910,7 @@ try {
 } catch { /* gauges are a nicety; the frame numbers are the result */ }
 const result: ScenarioResult = {
   pressesSent,
+  output: { cells: terminalOutput.cells, cellsPerPress: Math.round(terminalOutput.cells / Math.max(pressesSent, 1)) },
   frames: summarizeFrameTimes(frameTimes),
   treeWorst,
   nativeWorst,
