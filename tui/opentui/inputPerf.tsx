@@ -72,6 +72,7 @@ type Press =
   | { raw: string }
   // A second workspace in this space, made through the controller (setup only).
   | { addWorkspace: true }
+  | { idle: true }
 
 type Scenario = {
   name: string
@@ -192,6 +193,8 @@ const SCENARIOS: Scenario[] = [
   // Opening a second tab: Tab into the reader promotes the preview to a tab, so
   // focusing two different sessions leaves two tabs to switch between.
   // ⇧← / ⇧→ between two workspaces, each with a session open: a switch remounts the workspace root.
+  // Nothing pressed: what an untouched app paints and runs (every frame is terminal output).
+  { name: 'idle', press: [{ idle: true }], intervalMs: 1000, seconds: 20 },
   {
     name: 'workspace-switch',
     setup: [TAB, TAB, { addWorkspace: true }, { key: 'j' }, { key: 'j' }, TAB, TAB],
@@ -701,6 +704,7 @@ const mountedWindow = () => {
 }
 
 const send = async (p: Press) => {
+  if ('idle' in p) return
   if ('addWorkspace' in p) {
     const controller = spaces.controller!
     controller.addWorkspace(controller.activeSpace()!.id)

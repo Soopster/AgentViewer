@@ -3834,7 +3834,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   // focused so a terminal without focus reporting is not spammed.
   const terminalFocusedRef = useRef<boolean | null>(null)
   const applicationNotice = useStableEvent((text: string) => showNotice('info', text, 6000))
-  const applicationServices = useMemo<PluginApplicationServices>(() => ({ activity: tuiActivityFeed, repository: { readGit: cwd => readGitSummaryCached(cwd), readProof: async (cwd, signal) => (await import('./shell/proofService')).tuiProof.read(cwd, signal) }, permissions: {
+  const applicationServices = useMemo<PluginApplicationServices>(() => ({ activity: tuiActivityFeed, repository: { readGit: cwd => readGitSummaryCached(cwd, { maxAgeMs: 4_000 }), readProof: async (cwd, signal) => (await import('./shell/proofService')).tuiProof.read(cwd, signal) }, permissions: {
     respond: async (target, permissionId, response) => {
       await runTuiSessionAction({ sessionId: target.sessionId, provider: target.provider, providerInstanceId: target.providerInstanceId } as Session,
         { action: 'respondPermission', permissionId, response, provider: target.provider })

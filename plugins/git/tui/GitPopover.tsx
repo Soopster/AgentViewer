@@ -19,7 +19,7 @@ import { describeOperation, isConflictEntry, renameOriginLabel } from '../../../
 import { fetchGitData, fetchGitPaneContent, type GitData, type GitDiffSource, type GitStatusEntry, type GitTurnRef } from '../../../lib/gitProvider'
 import { fetchSourceDiff, fetchSourceStatus, listGitTurnsForMenu } from '../../../lib/gitDiffSources'
 import { DIFF_SOURCE_HEAD_ITEMS, diffSourceKey, diffSourceLabel, isSameSelection, resolveDiffSource, turnMenuItems, type DiffSourceMenuItem, type DiffSourceSelection } from '../../../lib/gitDiffSourceMenu'
-import { runGitCommand } from '../../../lib/gitNodeProvider'
+import { readGitWatchFingerprint, runGitCommand } from '../../../lib/gitNodeProvider'
 import { buildDiffCommentComposerPrompt } from '../../../lib/diffCommentComposer'
 import {
   buildPierreDiffView,
@@ -436,6 +436,8 @@ const LEFT_PANE_RIGHT_MIN_WIDTH = 44
 const LEFT_PANE_EXPANDED_RATIO = 0.5
 const LEFT_PANE_RESIZE_STEP = 4
 const EMPTY_TREE_SHA = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
+/** While watching, polls that find the same status fingerprint skip the full read, except every this-many. */
+const WATCH_FULL_READ_EVERY = 5
 
 export type GitPopoverProps = {
   /** Whether this surface owns native input focus in the shared window host. */
@@ -681,10 +683,22 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   useEffect(() => {
     if (!visible || !watching) return
     let cancelled = false
+    // A full read is ten or more git launches; most polls find nothing new, which one
+    // status and a stat of the changed files can tell. Every fifth poll reads anyway,
+    // for what the fingerprint does not cover (other branches, a moved base).
+    let fingerprint: string | null = null
+    let skipped = 0
     const poll = async () => {
       if (watchInFlightRef.current) return
       watchInFlightRef.current = true
       try {
+        const nextFingerprint = await readGitWatchFingerprint(repoCwd).catch(() => null)
+        if (nextFingerprint !== null && nextFingerprint === fingerprint && skipped < WATCH_FULL_READ_EVERY - 1) {
+          skipped += 1
+          return
+        }
+        fingerprint = nextFingerprint
+        skipped = 0
         const next = await loadGitData(diffSource)
         const patch = await fetchGitReviewStream(repoCwd, runGitCommand, diffSource, next.status)
         const signature = JSON.stringify([next.branch, next.upstream, next.ahead, next.behind, next.status, next.branches, next.commits, patch])

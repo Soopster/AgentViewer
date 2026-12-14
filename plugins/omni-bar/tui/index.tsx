@@ -35,7 +35,7 @@ export function OmniBar({ services, theme, width, height }: TuiPluginWidgetProps
     if (!cwd || !readGit) return
     let live = true
     let timer: ReturnType<typeof setTimeout> | undefined
-    // Three git processes a read: back off while the answer does not change, as the composer does.
+    // A git process a read (shared with the composer through the cache): back off while the answer does not change, as the composer does.
     let delay = 5_000, last: string | null = null
     const refresh = async () => {
       try {

@@ -54,7 +54,7 @@ function applySgr(style: Style, params: string): Style {
   // into channels and joining them back together on the input thread.
   if (params === '49') return style.bg === '' ? style : { ...style, bg: '' }
   if (params === '39') return style.fg === '' ? style : { ...style, fg: '' }
-  if (/^[34]8;(?:2;\d+;\d+;\d+|5;\d+)$/.test(params)) {
+  if (isStandaloneColour(params)) {
     return params[0] === '3'
       ? { fg: params, bg: style.bg, attrs: style.attrs }
       : { fg: style.fg, bg: params, attrs: style.attrs }
@@ -81,12 +81,37 @@ function applySgr(style: Style, params: string): Style {
   return { fg, bg, attrs }
 }
 
+/** `38;2;r;g;b`, `48;2;r;g;b`, `38;5;n` or `48;5;n`, checked without a regex: this runs per run of every frame. */
+function isStandaloneColour(params: string): boolean {
+  const length = params.length
+  if (length < 6 || params.charCodeAt(1) !== 56 /* 8 */ || params.charCodeAt(2) !== 59 /* ; */) return false
+  const lead = params.charCodeAt(0)
+  if (lead !== 51 /* 3 */ && lead !== 52 /* 4 */) return false
+  const mode = params.charCodeAt(3)
+  if ((mode !== 50 /* 2 */ && mode !== 53 /* 5 */) || params.charCodeAt(4) !== 59) return false
+  const wanted = mode === 50 ? 3 : 1
+  let groups = 0, digits = 0
+  for (let i = 5; i < length; i++) {
+    const code = params.charCodeAt(i)
+    if (code >= 48 && code <= 57) { digits++; continue }
+    if (code !== 59 || digits === 0) return false
+    groups++; digits = 0
+  }
+  return digits > 0 && groups + 1 === wanted
+}
+
 const same = (a: Style, b: Style) => a.fg === b.fg && a.bg === b.bg && a.attrs === b.attrs
 
 /** The shortest SGR that takes the terminal from `from` to `to`. */
 function transition(from: Style, to: Style): string {
   if (same(from, to)) return ''
   if (to.fg === '' && to.bg === '' && to.attrs === '') return '\x1b[0m'
+  if (from.attrs === to.attrs) {
+    // The common case — only colours moved — without building arrays.
+    const fg = to.fg === from.fg ? '' : to.fg || '39'
+    const bg = to.bg === from.bg ? '' : to.bg || '49'
+    return fg && bg ? `\x1b[${fg};${bg}m` : `\x1b[${fg || bg}m`
+  }
   const codes: string[] = []
   // Attributes cannot be individually cleared here, so any attribute change restarts from reset.
   const fromAttrs = from.attrs === '' ? [] : from.attrs.split(';')
@@ -136,9 +161,11 @@ export function createAnsiCompactor(): AnsiCompactor {
         const text = input.slice(i, end)
         sync()
         out += text
-        const width = plainWidth(text)
-        if (width < 0 || row === 0) unknown()
-        else col += width
+        if (row !== 0) {
+          const width = plainWidth(text)
+          if (width < 0) unknown()
+          else col += width
+        }
         i = end
         continue
       }
@@ -159,19 +186,40 @@ export function createAnsiCompactor(): AnsiCompactor {
         }
         continue
       }
+      // One scan finds the final byte, whether the parameters are plain digits and semicolons,
+      // and (for a cursor move) the two numbers — no regex or slice per sequence.
       let end = i + 2
-      while (end < input.length && !(input.charCodeAt(end) >= 0x40 && input.charCodeAt(end) <= 0x7e)) end++
+      let numeric = true, semicolons = 0, first = 0, second = 0
+      while (end < input.length) {
+        const code = input.charCodeAt(end)
+        if (code >= 0x40 && code <= 0x7e) break
+        if (code >= 48 && code <= 57) {
+          if (semicolons === 0) first = first * 10 + code - 48
+          else if (semicolons === 1) second = second * 10 + code - 48
+        } else if (code === 59) semicolons++
+        else numeric = false
+        end++
+      }
       if (end >= input.length) { held = input.slice(i); break }
-      const body = input.slice(i + 2, end)
-      const final = input[end]
-      const raw = input.slice(i, end + 1)
+      const finalCode = input.charCodeAt(end)
+      const start = i
       i = end + 1
+      if (finalCode === 0x48 /* H */ && numeric && semicolons === 1 && end - start > 3 && input.charCodeAt(start + 2) !== 59 && input.charCodeAt(end - 1) !== 59) {
+        if (first === row && second === col) continue
+        out += input.slice(start, end + 1)
+        row = first
+        col = second
+        continue
+      }
+      const body = input.slice(start + 2, end)
+      const final = input[end]
+      const raw = input.slice(start, end + 1)
       if (final === 'm' && pending === UNKNOWN && !/^0?(;|$)/.test(body)) {
         // The terminal's style is not known, so a delta from it cannot be computed: say it as it was said.
         out += raw
         continue
       }
-      if (final === 'm' && /^[\d;]*$/.test(body)) {
+      if (final === 'm' && numeric) {
         const next = applySgr(pending, body)
         if (next === UNKNOWN) {
           sync()
@@ -185,16 +233,6 @@ export function createAnsiCompactor(): AnsiCompactor {
         sync()
         out += raw
         terminal = pending = UNKNOWN
-        continue
-      }
-      if (final === 'H' && /^\d+;\d+$/.test(body)) {
-        const separator = body.indexOf(';')
-        const r = Number(body.slice(0, separator))
-        const c = Number(body.slice(separator + 1))
-        if (r === row && c === col) continue
-        out += raw
-        row = r
-        col = c
         continue
       }
       // Anything else (erase, modes, scroll, private sequences, ...) may read the style and moves the cursor unpredictably.

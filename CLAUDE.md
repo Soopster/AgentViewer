@@ -2496,8 +2496,12 @@ saving growing with the document is the point.
 
 #### The composer's git indicator is spawn-bound, not CPU-bound (load-bearing)
 
-`fetchGitSummary` runs three `git` commands (`rev-parse`, `status --porcelain -u`, `rev-list
---walk-reflogs`) behind the composer's branch/dirty indicator. **Measure it in process spawns, not
+`fetchGitSummary` runs one `git --no-optional-locks status --porcelain=v2 --branch --show-stash -u`
+behind the composer's branch/dirty indicator (three commands on git older than 2.35, which prints no
+`# stash` line). One launch matters on Windows, where each costs ~10x what it does on macOS, and
+`--no-optional-locks` keeps the poll from holding `index.lock` against an agent's own git. The Git
+view's watch mode likewise asks `readGitWatchFingerprint` (one status plus a stat of each changed
+file) before its ten-launch full read, which it then does only on a change or every fifth poll. **Measure it in process spawns, not
 milliseconds.** On this repo one poll costs ~26ms wall but only **~4ms of main-thread CPU and under
 1ms of event-loop lag** — the work is in the child processes, on other cores. A CPU profile makes
 this look far worse than it is: `lib/gitNodeProvider.ts`'s node was credited 929.7ms, 562.8ms of
@@ -2518,7 +2522,7 @@ one), because spawn count has no other observable.
 
 The poll itself backs off while the answer does not change (5s doubling to 30s,
 `COMPOSER_GIT_SUMMARY_IDLE_POLL_MS`), and snaps back to 5s on any change. At a fixed 5s an idle TUI
-spawned three `git` processes every five seconds indefinitely — a fifth of its idle main-thread
+spawned three `git` processes (one now) every five seconds indefinitely — a fifth of its idle main-thread
 samples — and 90s idle measured 4.56s of CPU with its children against 4.04s with the backoff.
 
 #### Git popover: workspace status, conflicts and scroll margin

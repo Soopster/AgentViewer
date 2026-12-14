@@ -1,16 +1,16 @@
 // Shared, short-lived cache in front of the composer's git summary.
 //
-// `fetchGitSummary` spawns three `git` processes (`rev-parse`, `status
-// --porcelain -u`, `rev-list --walk-reflogs`). That costs the render thread
+// `fetchGitSummary` spawns one `git status --porcelain=v2` (three processes on
+// git older than 2.35). That costs the render thread
 // almost nothing — measured on this repo, ~4ms of main-thread CPU and under a
 // millisecond of event-loop lag per poll, because the work happens in the child
-// processes. What it does do is spawn three processes every five seconds, per
+// processes. What it does do is spawn processes every five seconds, per
 // distinct working directory, forever.
 //
 // The waste is at the edges rather than in the steady state. The composer's
 // effect keys on `composerWorkingDirectory` and fires immediately when it
 // changes, so switching between two sessions in the same repository — the
-// common case, and the whole point of tabs — re-spawned all three every switch
+// common case, and the whole point of tabs — re-spawned the read every switch
 // while the answer it already had was milliseconds old. Keying by cwd rather
 // than by session is what collapses that: a switch inside one repo now reuses
 // the standing answer, and a burst of switches coalesces into one read.

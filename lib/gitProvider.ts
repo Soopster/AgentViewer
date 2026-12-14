@@ -129,7 +129,27 @@ function parseGitStatus(statusRaw: string): GitStatusEntry[] {
     : []
 }
 
+/** Git 2.35 added `# stash <n>` to porcelain v2, so one `status` answers branch, changes and stashes. */
+let statusStashSupport: Promise<boolean> | null = null
+function supportsStatusStash(cwd: string, runGit: GitCommandRunner): Promise<boolean> {
+  statusStashSupport ??= runGit(cwd, ['version']).then((out) => {
+    const [major = 0, minor = 0] = (/(\d+)\.(\d+)/.exec(out) ?? []).slice(1).map(Number)
+    return major > 2 || (major === 2 && minor >= 35)
+  }, () => false)
+  return statusStashSupport
+}
+
+/**
+ * The composer's branch/dirty/stash indicator. One process where git allows it:
+ * every launch is ~10x dearer on Windows than on macOS, and this is polled.
+ * `--no-optional-locks` keeps the poll from rewriting the index (and holding
+ * `index.lock` against an agent's own git) — the same rule as the sibling reads.
+ */
 export async function fetchGitSummary(cwd: string, runGit: GitCommandRunner): Promise<GitSummary | null> {
+  if (await supportsStatusStash(cwd, runGit)) {
+    const raw = await runGit(cwd, ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '--show-stash', '-u'])
+    return parseGitSummaryV2(raw)
+  }
   const [branch, statusRaw, stashCountRaw] = await Promise.all([
     runGit(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']),
     runGit(cwd, ['status', '--porcelain', '-u']),
@@ -150,6 +170,21 @@ export async function fetchGitSummary(cwd: string, runGit: GitCommandRunner): Pr
     untracked,
     stashes: Number.parseInt(stashCountRaw, 10) || 0,
   }
+}
+
+/** `git status --porcelain=v2 --branch --show-stash` → summary; null outside a repository. */
+export function parseGitSummaryV2(raw: string): GitSummary | null {
+  let branch = '', modified = 0, untracked = 0, stashes = 0
+  for (const line of raw.split('\n')) {
+    if (line.startsWith('# branch.head ')) {
+      const head = line.slice('# branch.head '.length)
+      // `rev-parse --abbrev-ref HEAD` says HEAD when detached; keep that spelling.
+      branch = head === '(detached)' ? 'HEAD' : head
+    } else if (line.startsWith('# stash ')) stashes = Number.parseInt(line.slice(8), 10) || 0
+    else if (line.startsWith('? ')) untracked += 1
+    else if (line.startsWith('1 ') || line.startsWith('2 ') || line.startsWith('u ')) modified += 1
+  }
+  return branch ? { branch, modified, untracked, stashes } : null
 }
 
 export async function fetchGitBranches(cwd: string, runGit: GitCommandRunner): Promise<GitBranchRef[]> {

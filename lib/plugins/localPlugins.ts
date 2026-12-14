@@ -95,7 +95,7 @@ export function localPluginDiscovery(): LocalPluginDiscovery {
   const request = readModReloadRequestRecent()
   const dir = localPluginsDir()
   // Editing a mod reloads it: watch the directories this discovery reads (once per process).
-  ensureModWatcher(() => [dir, ...readModReloadRequest().developmentDirs])
+  ensureModWatcher(() => [dir, ...readModReloadRequestRecent().developmentDirs])
   const previous = globalThis.__agentViewerLocalPlugins
   if (previous?.revision === request.revision && previous.dir === dir) return previous
   const discovered = discoverDirectories(dir, [...installedDirectories(dir), ...request.developmentDirs], request.revision)
