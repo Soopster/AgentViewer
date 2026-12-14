@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { TuiTranscriptCard } from '../../format'
-import { readLastSeen, writeLastSeen, type LastSeen } from '../../../lib/tuiLastSeen'
+import { readLastSeen, writeLastSeen, saveLastSeenAtExit, type LastSeen } from '../../../lib/tuiLastSeen'
 
 /** How long after opening the first read may still bring in what arrived while away. */
 const SETTLE_MS = 2_000
@@ -19,13 +19,17 @@ export function sinceYouLeft(cards: readonly TuiTranscriptCard[], mark: LastSeen
     start = at < 0 ? -1 : at + 1
   }
   if (start < 0 || start >= cards.length) return null
-  const fresh = cards.slice(start)
-  const turns = fresh.filter(card => card.role === 'user').length
-  const failures = fresh.filter(card => card.lines.some(line => line.tone === 'result_error')).length
+  let turns = 0
+  let failures = 0
+  for (let i = start; i < cards.length; i++) {
+    const card = cards[i]!
+    if (card.role === 'user') turns++
+    if (card.lines.some(line => line.tone === 'result_error')) failures++
+  }
   return {
     cardKey: cards[start]!.key,
     label: ['NEW SINCE YOU LEFT',
-      turns ? `${turns} turn${turns === 1 ? '' : 's'}` : `${fresh.length} message${fresh.length === 1 ? '' : 's'}`,
+      turns ? `${turns} turn${turns === 1 ? '' : 's'}` : `${cards.length - start} message${cards.length - start === 1 ? '' : 's'}`,
       failures ? `${failures} failed` : null].filter(Boolean).join(' · '),
   }
 }
@@ -40,31 +44,39 @@ export function useSinceYouLeft({ sessionKey, cards, ready, reading, seenAt }: {
   /** The window is on screen and following the tail. */
   reading: boolean; seenAt: number
 }): SinceYouLeft {
-  const visit = useRef<{ key: string; mark: LastSeen | null; seenAt: number; openedAt: number } | null>(null)
-  if (visit.current?.key !== sessionKey) visit.current = { key: sessionKey, mark: readLastSeen(sessionKey), seenAt, openedAt: Date.now() }
-  const [found, setFound] = useState<{ key: string; value: SinceYouLeft } | null>(null)
+  const visit = useMemo(() => ({
+    key: sessionKey, seenAt, openedAt: Date.now(), mark: null as Promise<LastSeen | null> | null,
+    latest: null as LastSeen | null,
+  }), [sessionKey])
+  const [found, setFound] = useState<{ visit: typeof visit; value: SinceYouLeft } | null>(null)
   useEffect(() => {
-    const current = visit.current!
-    if (!ready || !cards.length || found?.key === sessionKey || Date.now() - current.openedAt > SETTLE_MS) return
-    const value = sinceYouLeft(cards, current.mark, current.seenAt)
-    if (value) setFound({ key: sessionKey, value })
-  }, [sessionKey, cards, ready, found])
-
-  const latest = useRef<{ key: string; entry: LastSeen } | null>(null)
-  const lastKey = cards.findLast(card => !card.key.startsWith('live-') && !card.key.startsWith('activity-summary:'))?.key
-  if (reading && ready && lastKey && (latest.current?.key !== sessionKey || latest.current.entry.cardKey !== lastKey)) {
-    latest.current = { key: sessionKey, entry: { cardKey: lastKey, at: Date.now() } }
-  }
-  useEffect(() => {
+    visit.mark = readLastSeen(visit.key)
     const save = () => {
-      const read = latest.current
-      if (read?.key === sessionKey && readLastSeen(sessionKey)?.cardKey !== read.entry.cardKey) writeLastSeen(sessionKey, read.entry)
+      if (visit.latest) saveLastSeenAtExit(visit.key, visit.latest)
     }
     process.once('exit', save)
     return () => {
       process.off('exit', save)
-      save()
+      if (visit.latest) void writeLastSeen(visit.key, visit.latest)
     }
-  }, [sessionKey])
-  return found?.key === sessionKey ? found.value : null
+  }, [visit])
+
+  const lastKey = cards.findLast(card => !card.key.startsWith('live-') && !card.key.startsWith('activity-summary:'))?.key
+  useEffect(() => {
+    if (reading && ready && lastKey && visit.latest?.cardKey !== lastKey) {
+      visit.latest = { cardKey: lastKey, at: Date.now() }
+    }
+  }, [visit, reading, ready, lastKey])
+
+  useEffect(() => {
+    if (!ready || !cards.length || found?.visit === visit || Date.now() - visit.openedAt > SETTLE_MS) return
+    let cancelled = false
+    void visit.mark?.then(mark => {
+      if (cancelled) return
+      const value = sinceYouLeft(cards, mark, visit.seenAt)
+      if (value) setFound({ visit, value })
+    })
+    return () => { cancelled = true }
+  }, [visit, cards, ready, found])
+  return found?.visit === visit ? found.value : null
 }

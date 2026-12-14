@@ -29,9 +29,17 @@ const rawMessages: SessionMessage[] = [
 const threadedMessages = buildThreadedMessages(rawMessages)
 const transcriptCards = formatTranscriptCards(threadedMessages)
 // As if the first turn had been read and the second arrived while away.
-const { writeLastSeen, readLastSeen } = await import('../../lib/tuiLastSeen')
+const { writeLastSeen, readLastSeen, flushLastSeen } = await import('../../lib/tuiLastSeen')
 const { sessionKey } = await import('./app/sessionList')
-writeLastSeen(sessionKey(session), { cardKey: 'r1', at: Date.now() })
+void writeLastSeen('early', { cardKey: 'one', at: 1 })
+void writeLastSeen('other', { cardKey: 'other', at: 1 })
+void writeLastSeen('early', { cardKey: 'newest', at: 3 })
+void writeLastSeen('early', { cardKey: 'older', at: 2 })
+assert.equal((await readLastSeen('early'))?.cardKey, 'newest', 'immediate return uses queued mark')
+await flushLastSeen()
+assert.equal((await readLastSeen('early'))?.cardKey, 'newest')
+assert.equal((await readLastSeen('other'))?.cardKey, 'other', 'interleaved pane writes survive')
+await writeLastSeen(sessionKey(session), { cardKey: 'r1', at: Date.now() })
 const detail = { info: session, rawMessages, threadedMessages, transcriptCards,
   transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null }
 const specifier = 'bun:test'
@@ -107,6 +115,7 @@ assert(!node('turn-outline'), 'Esc left the outline open')
 assert(!frame().includes('Quit'), 'Esc reached the app behind the outline')
 
 await act(async () => { setup.renderer.destroy() })
-assert.equal(readLastSeen(sessionKey(session))?.cardKey, 'r2', 'leaving did not record how far was read')
+await flushLastSeen()
+assert.equal((await readLastSeen(sessionKey(session)))?.cardKey, 'r2', 'leaving did not record how far was read')
 console.log('turnOverviewAppSmoke: OK')
 process.exit(0)

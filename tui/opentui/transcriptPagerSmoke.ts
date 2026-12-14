@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { transcriptText } from './transcriptTextWorkerClient'
 import { formatTranscriptExpandedText } from '../format'
-import { openTranscriptInPager, transcriptPagerCommand } from './transcriptPager'
+import { editTextInEditor, openTranscriptInPager, transcriptPagerCommand } from './transcriptPager'
 import type { ThreadedMessage } from '../../lib/threading'
 
 // The pager is the escape hatch from the alternate screen: the conversation is
@@ -36,6 +37,8 @@ const messages = [
 ] as unknown as ThreadedMessage[]
 
 const text = formatTranscriptExpandedText(messages)
+const many = Array.from({ length: 600 }, (_, i) => ({ ...messages[i % 2]!, uuid: String(i) }))
+assert.equal(await transcriptText(many), formatTranscriptExpandedText(many), 'worker preserves the complete transcript across batch boundaries')
 assert.match(text, /── USER · 2026-09-18T02:00:00.000Z/)
 assert.match(text, /run the tests/)
 assert.match(text, /Running them now\./)
@@ -81,6 +84,15 @@ assert.deepEqual(events, ['suspend', 'resume'])
 assert.equal(readFileSync(sawTerminal, 'utf8').trim(), 'yes', 'the editor started before the terminal was handed back')
 assert.equal(readFileSync(captured, 'utf8'), text, 'the editor must receive the transcript verbatim')
 assert.equal(existsSync(readFileSync(pathLog, 'utf8')), false, 'the temporary transcript must be removed')
+
+// A waiting external program must leave timers and provider work runnable.
+writeFileSync(editor, `#!/bin/sh\nsleep 0.12\nprintf 'edited\\n' > "$1"\n`)
+let progressed = false
+const interactive = {
+  suspend: async () => { setTimeout(() => { progressed = true }, 30) },
+  resume: async () => { assert.ok(progressed, 'event loop stalled while editor ran') },
+}
+assert.deepEqual(await editTextInEditor(interactive, 'original', { env: { VISUAL: `"${editor}"` } }), { ok: true, text: 'edited' })
 
 // A failing editor still resumes the renderer, and says why.
 events.length = 0

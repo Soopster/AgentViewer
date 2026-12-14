@@ -26,13 +26,14 @@ import { type MutableRefObject } from 'react'
 import { type TranscriptSessionLoader } from '../../transcriptSessionLoader'
 import { type CliRenderer, type TextareaRenderable } from '@opentui/core'
 import { upsertThreadedMessage } from '../../liveTranscriptState'
-import { formatTranscriptExpandedText } from '../../../format'
+import { transcriptText } from '../../transcriptTextWorkerClient'
 import { type ThreadedMessage } from '../../../../lib/threading'
 import { type TuiSessionDetail } from '../../../../lib/tui/service'
 import { type AgentProvider, type ContextUsage, type SendAttachment, type SendState } from '../../../../lib/types'
 import { rewindCandidates, type RewindCandidate } from '../../rewindTargets'
 import { type SlashCommandSuggestion } from '../../../../lib/slashCommands'
-import { existsSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
+import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { type ComposerPromptPart } from '../types'
@@ -454,12 +455,10 @@ export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Se
     }
     const file = match[2]!.trim() || `conversation-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`
     const destination = resolve(target.cwd ?? process.cwd(), file)
-    try {
-      writeFileSync(destination, formatTranscriptExpandedText(persisted), 'utf8')
-      showNotice('info', `Exported the conversation to ${destination}`, 8000)
-    } catch (err) {
-      showNotice('error', err instanceof Error ? err.message : 'Export failed')
-    }
+    void transcriptText(persisted)
+      .then(text => writeFile(destination, text, 'utf8'))
+      .then(() => showNotice('info', `Exported the conversation to ${destination}`, 8000))
+      .catch(err => showNotice('error', err instanceof Error ? err.message : 'Export failed'))
     return true
   }
   if (command === 'model') {

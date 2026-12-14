@@ -1,3 +1,4 @@
+import { readPack } from '../skillPackWorkerClient'
 import type { PluginCompoundService } from '../../../lib/plugins/compound'
 import { isRemoteAttached, remoteJson } from '../../../lib/tui/remote'
 
@@ -8,12 +9,12 @@ export const tuiCompound: PluginCompoundService = {
   async read(cwd, session, signal) {
     signal?.throwIfAborted()
     if (isRemoteAttached()) return remoteJson(`/api/compound?${query({ cwd, session })}`)
-    return (await service()).readCompound(cwd, session)
+    return readPack('readCompound', [cwd, session], signal)
   },
   async artifact(cwd, path, signal) {
     signal?.throwIfAborted()
     if (isRemoteAttached()) return remoteJson(`/api/compound?${query({ cwd, path })}`)
-    return (await service()).readCompoundArtifact(cwd, path)
+    return readPack('readCompoundArtifact', [cwd, path], signal)
   },
   async act(cwd, action) {
     if (isRemoteAttached()) return remoteJson('/api/compound', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cwd, action }) })
@@ -21,6 +22,6 @@ export const tuiCompound: PluginCompoundService = {
   },
   async teamPlan(cwd, plan) {
     if (isRemoteAttached()) return remoteJson(`/api/compound?${query({ cwd, team: plan })}`)
-    return (await service()).compoundTeamPlan(cwd, plan)
+    return readPack('compoundTeamPlan', [cwd, plan])
   },
 }

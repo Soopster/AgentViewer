@@ -5,6 +5,8 @@ import { createRoot } from '@opentui/react'
 import { openTuiStartupScreen } from './shell/startupPlugins'
 import { startupReady } from './shell/startupReady'
 import { TUI_RENDER_POLICY } from './renderPolicy'
+import { preloadLegacyDrafts } from '../../lib/tuiComposerState'
+import { flushLastSeen } from '../../lib/tuiLastSeen'
 import { createCompactingStdout } from './compactStdout'
 import { startRawHeapSampler, reportWorkerHeap } from './workerHeapProbe'
 import { installProcessWarningRouting } from '../../lib/processWarnings'
@@ -49,7 +51,7 @@ const exitAfterClose = () => {
   // The destroy event fires before native terminal teardown has finished.
   // Keep the process alive until mouse reporting and raw input are restored.
   void renderer.closed.then(
-    () => process.exit(0),
+    async () => { await flushLastSeen(); process.exit(0) },
     (error) => {
       console.error('Failed to restore the terminal:', error)
       process.exit(1)
@@ -105,7 +107,7 @@ function CoverWithStartup() {
 }
 try {
   if (!renderer.isDestroyed) {
-    const { default: OpenTuiApp } = await import('./App')
+    const [{ default: OpenTuiApp }] = await Promise.all([import('./App'), preloadLegacyDrafts()])
     if (!renderer.isDestroyed) {
       createRoot(renderer).render(<><OpenTuiApp startupCommand={process.env.AGENT_VIEWER_START_COMMAND} /><CoverWithStartup /></>)
       startup?.closeWhen(startupReady)

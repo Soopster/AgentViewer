@@ -1,17 +1,26 @@
 /** @jsxImportSource @opentui/react */
-import { useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { PLUGIN_API_VERSION, type PluginWidgetModule } from '../../../lib/plugins/types'
 import { latestPlan, planApproved, type PlanTarget } from '../../../lib/plugins/planReview'
 import { usePlanReviews } from '../../../lib/plugins/usePlanReview'
 import { modAppStore } from '../../../lib/plugins/modApp'
 import { tuiActivityFeed } from '../../../lib/plugins/activityFeed'
 import { useActivitySource } from '../../../lib/plugins/useActivityFeed'
-import { useMemo } from 'react'
 import { fitText, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
 function Pending({ services, theme, width, runCommand }: TuiPluginWidgetProps) {
   const app = useSyncExternalStore(modAppStore.subscribe, modAppStore.getSnapshot, modAppStore.getSnapshot), selected = app.sessions.find(item => item.key === app.selectedKey)
   const target = selected && selected.cwd === services?.repository?.cwd ? selected.target as PlanTarget : undefined
-  const { snapshot } = usePlanReviews(services?.['plan-review'], services?.repository?.cwd ?? null, target)
+  // The background badge can start a provider and read a transcript.
+  // Leave explicit review opens immediate, but skip fly-by selections.
+  const cwd = services?.repository?.cwd ?? null
+  const identity = JSON.stringify([cwd, target?.provider, target?.providerInstanceId, target?.sessionId])
+  const [settled, setSettled] = useState<string | null>(null)
+  useEffect(() => {
+    setSettled(null)
+    const timer = setTimeout(() => setSettled(identity), 200)
+    return () => clearTimeout(timer)
+  }, [identity])
+  const { snapshot } = usePlanReviews(services?.['plan-review'], settled === identity ? cwd : null, target)
   const count = snapshot?.reviews.filter(review => !planApproved(review) && !review.deliveries.some(item => item.revision === latestPlan(review).hash && item.action === 'feedback' && item.status === 'sent')).length ?? 0
   // With the island up, the count is one of its rows (with a Review action) rather than a second floating label.
   const rows = useMemo(() => count ? [{ id: 'plan-review:pending', source: 'plan-review', kind: 'plan' as const, status: 'waiting' as const,

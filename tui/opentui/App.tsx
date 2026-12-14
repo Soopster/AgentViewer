@@ -166,9 +166,9 @@ import {
   formatSessionTitle,
   buildTaskActiveForms,
   formatTranscriptCard,
-  formatTranscriptExpandedText,
   type TuiTranscriptCard,
 } from '../format'
+import { transcriptText } from './transcriptTextWorkerClient'
 import { editTextInEditor, openTranscriptInPager } from './transcriptPager'
 import { computeTurnDurationsMs, stripToolCallBlocks, type ThreadedMessage } from '../../lib/threading'
 import { buildTaskRegistry } from '../../lib/taskRegistry'
@@ -279,8 +279,8 @@ import {
   sessionMessageSequenceFingerprint,
   summarizeDurableSessionMessages,
 } from './messageFingerprint'
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { mkdirSync } from 'node:fs'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { adjustSplitReaderShare, calculateSplitPaneLayout, evenSplitReaderShare, groupItemsBySplitPaneKey, isComposerTargetReady, removeSplitPaneKey, resolveComposerTargetSession, resolveCoordinationTranscriptTarget, resolveSelectedSession, resolveSelectedSessionIndex, runComposerSessionPreparation, SPLIT_SHARE_EVEN, SPLIT_SHARE_MAX, SPLIT_SHARE_MIN, SPLIT_SHARE_STEP, type SplitPaneOrientation, planTeammateWatch } from './splitPaneState'
@@ -3540,7 +3540,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     }
     const seen = new Set(persisted.map((m) => m.uuid))
     const messages = [...persisted, ...liveTranscriptMessagesForSession.filter((m) => !seen.has(m.uuid))]
-    void openTranscriptInPager(renderer, formatTranscriptExpandedText(messages)).then((result) => {
+    void transcriptText(messages).then(text => openTranscriptInPager(renderer, text)).then((result) => {
       if (!result.ok) showNotice('error', `Could not open ${result.command}: ${result.error}`, 5000)
     }, (err) => {
       showNotice('error', `Could not hand the terminal to the pager: ${err instanceof Error ? err.message : String(err)}`, 5000)
@@ -5068,14 +5068,14 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     try {
       const detail = await loader.read(session, density, showToolCalls, undefined)
       if (!detail.threadedMessages.length) { showNotice('info', 'Nothing to export yet'); return }
-      const text = formatTranscriptExpandedText(detail.threadedMessages)
+      const text = await transcriptText(detail.threadedMessages)
       if (action === 'copy') { await writeClipboard(text, renderer); showNotice('info', 'Copied session transcript') }
       else if (action === 'pager') {
         const result = await openTranscriptInPager(renderer, text)
         if (!result.ok) showNotice('error', `Could not open ${result.command}: ${result.error}`)
       } else {
         const destination = resolve(session.cwd ?? process.cwd(), `conversation-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`)
-        writeFileSync(destination, text, 'utf8')
+        await writeFile(destination, text, 'utf8')
         showNotice('info', `Exported conversation to ${destination}`, 8000)
       }
     } catch (error) { showNotice('error', error instanceof Error ? error.message : 'Session transcript action failed') }

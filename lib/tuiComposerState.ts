@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'composer-drafts')
@@ -14,6 +15,19 @@ type DraftStore = Record<string, { text: string; parts?: unknown[] }>
 
 function ensureDir(): void {
   if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true })
+}
+
+// OpenTUI now saves drafts in Spaces. Read the pre-Spaces migration
+// fallback once alongside app startup, instead of opening drafts.json up
+// to four times on the first visit to each session.
+let legacyDrafts: DraftStore | undefined
+export async function preloadLegacyDrafts(): Promise<void> {
+  try {
+    const data = JSON.parse(await readFile(FILE, 'utf8')) as DraftStore
+    legacyDrafts = data && typeof data === 'object' ? data : {}
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') legacyDrafts = {}
+  }
 }
 
 function readStoreSync(): DraftStore {
@@ -47,6 +61,7 @@ function flushWrites(): void {
   }
   ensureDir()
   writeFileSync(FILE, JSON.stringify(store), 'utf-8')
+  if (legacyDrafts) legacyDrafts = store
 }
 
 const pendingDrafts = new Map<string, { text: string; parts?: unknown[] }>()
@@ -71,14 +86,14 @@ export function scheduleWriteComposerDraftParts(storageKey: string, parts: unkno
 export function readComposerDraft(storageKey: string): string {
   const pending = pendingDrafts.get(storageKey)
   if (pending) return pending.text
-  const store = readStoreSync()
+  const store = legacyDrafts ?? readStoreSync()
   return store[storageKey]?.text ?? ''
 }
 
 export function readComposerDraftParts(storageKey: string): unknown[] {
   const pending = pendingDrafts.get(storageKey)
   if (pending) return pending.parts ?? []
-  const store = readStoreSync()
+  const store = legacyDrafts ?? readStoreSync()
   const parts = store[storageKey]?.parts
   return Array.isArray(parts) ? parts : []
 }

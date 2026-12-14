@@ -9,6 +9,7 @@ const {
   COMPOSER_STASH_MAX,
   flushComposerQueueWrites,
   flushComposerStashWrites,
+  preloadLegacyDrafts,
   readComposerDraft,
   readComposerDraftParts,
   readComposerStash,
@@ -43,6 +44,10 @@ assert.deepEqual(readComposerDraftParts('claude:paste'), [pastedPart], 'a text w
 await new Promise((resolve) => setTimeout(resolve, 400))
 const draftFile = JSON.parse(readFileSync(path.join(process.cwd(), '.agent-viewer-data', 'composer-drafts', 'drafts.json'), 'utf8'))
 assert.deepEqual(draftFile['claude:paste'], { text: 'see [Pasted ~3 lines] and more', parts: [pastedPart] }, 'parts reach the file')
+
+await preloadLegacyDrafts()
+assert.equal(readComposerDraft('claude:paste'), draftFile['claude:paste'].text)
+assert.deepEqual(readComposerDraftParts('claude:paste'), [pastedPart])
 
 const queued = [{
   id: 'codex:thread-1:1',

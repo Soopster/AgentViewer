@@ -103,6 +103,8 @@ function main() {
       'build',
       'tui/opentui/main.tsx',
       'tui/opentui/threadingWorker.ts',
+      'tui/opentui/transcriptTextWorker.ts',
+      'tui/opentui/skillPackWorker.ts',
       'tui/opentui/markdownBlocksWorker.ts',
       'plugins/analytics/tui/analyticsWorker.ts',
       'plugins/dynamic-island/tui/taskWorker.ts',

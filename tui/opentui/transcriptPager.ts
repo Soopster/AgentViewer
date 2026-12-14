@@ -1,5 +1,5 @@
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -16,13 +16,29 @@ export type TranscriptPagerRenderer = {
   resume(): Promise<void>
 }
 
-async function withTerminalHandedBack<T>(renderer: TranscriptPagerRenderer, run: () => T): Promise<T> {
-  await renderer.suspend()
+// While the child owns the terminal, the event loop must still service
+// provider streams, persistence and other sessions.
+const busy = new WeakSet<TranscriptPagerRenderer>()
+async function runExternal(renderer: TranscriptPagerRenderer, command: string, file: string, platform: NodeJS.Platform) {
+  if (busy.has(renderer)) return 'another program is using the terminal'
+  busy.add(renderer)
   try {
-    return run()
+    await renderer.suspend()
+    try {
+      return await new Promise<string | null>((resolve) => {
+        const child = platform === 'win32'
+          ? spawn(`${command} "${file}"`, { stdio: 'inherit', shell: true })
+          : spawn('/bin/sh', ['-c', `${command} "$1"`, 'sh', file], { stdio: 'inherit' })
+        child.once('error', error => resolve(error.message))
+        child.once('close', (status, signal) => {
+          resolve(signal ? `terminated by ${signal}` : status === 0 ? null : `exited with status ${status}`)
+        })
+      })
+    } finally {
+      await renderer.resume()
+    }
   } finally {
-    // A failed editor must not leave a frozen app.
-    await renderer.resume()
+    busy.delete(renderer)
   }
 }
 
@@ -46,22 +62,15 @@ export async function openTranscriptInPager(
 ): Promise<{ ok: true; command: string } | { ok: false; command: string; error: string }> {
   const platform = options.platform ?? process.platform
   const command = transcriptPagerCommand(options.env, platform)
-  const dir = mkdtempSync(path.join(tmpdir(), 'agent-viewer-transcript-'))
+  const dir = await mkdtemp(path.join(tmpdir(), 'agent-viewer-transcript-'))
   const file = path.join(dir, 'transcript.txt')
-  writeFileSync(file, text, { mode: 0o600 })
   try {
-    return await withTerminalHandedBack(renderer, () => {
-      const result = platform === 'win32'
-        ? spawnSync(`${command} "${file}"`, { stdio: 'inherit', shell: true })
-        : spawnSync('/bin/sh', ['-c', `${command} "$1"`, 'sh', file], { stdio: 'inherit' })
-      if (result.error) return { ok: false as const, command, error: result.error.message }
-      if (result.status !== 0 && result.status !== null) {
-        return { ok: false as const, command, error: `exited with status ${result.status}` }
-      }
-      return { ok: true as const, command }
-    })
+    await writeFile(file, text, { mode: 0o600 })
+    const error = await runExternal(renderer, command, file, platform)
+    if (error) return { ok: false, command, error }
+    return { ok: true, command }
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    await rm(dir, { recursive: true, force: true })
   }
 }
 
@@ -78,22 +87,15 @@ export async function editTextInEditor(
   const env = options.env ?? process.env
   const platform = options.platform ?? process.platform
   const command = env.VISUAL?.trim() || env.EDITOR?.trim() || (platform === 'win32' ? 'notepad' : 'vi')
-  const dir = mkdtempSync(path.join(tmpdir(), 'agent-viewer-prompt-'))
+  const dir = await mkdtemp(path.join(tmpdir(), 'agent-viewer-prompt-'))
   const file = path.join(dir, 'prompt.md')
-  writeFileSync(file, text, { mode: 0o600 })
   try {
-    return await withTerminalHandedBack(renderer, () => {
-      const result = platform === 'win32'
-        ? spawnSync(`${command} "${file}"`, { stdio: 'inherit', shell: true })
-        : spawnSync('/bin/sh', ['-c', `${command} "$1"`, 'sh', file], { stdio: 'inherit' })
-      if (result.error) return { ok: false as const, command, error: result.error.message }
-      if (result.status !== 0 && result.status !== null) {
-        return { ok: false as const, command, error: `exited with status ${result.status}` }
-      }
-      // Editors add a trailing newline on save; a prompt does not want it.
-      return { ok: true as const, text: readFileSync(file, 'utf8').replace(/\r?\n$/, '') }
-    })
+    await writeFile(file, text, { mode: 0o600 })
+    const error = await runExternal(renderer, command, file, platform)
+    if (error) return { ok: false, command, error }
+    // Editors commonly add one trailing newline.
+    return { ok: true, text: (await readFile(file, 'utf8')).replace(/\r?\n$/, '') }
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    await rm(dir, { recursive: true, force: true })
   }
 }

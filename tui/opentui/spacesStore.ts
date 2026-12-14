@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync } from 'node:fs'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
   addSpaceTo, addWorkspaceTo, canonicalSpacePath, closeIn, createWorkspace, defaultSpacesState, mergeSpacesState, moveIn,
@@ -10,6 +10,13 @@ import { withFileLock } from '../../lib/fileLock'
 import { closeWorkspaceResources } from './workspaceResources'
 
 export { canonicalSpacePath }
+
+async function diskStamp(file: string): Promise<string | null> {
+  try {
+    const info = await stat(file)
+    return `${info.mtimeMs}:${info.size}:${info.ino}`
+  } catch { return null }
+}
 export type { Space, SpaceId, SpacesState, Workspace, WorkspaceId } from '../../lib/spaces/state'
 
 export class WorkspaceRuntime {
@@ -95,6 +102,7 @@ export class SpacesController {
   // The timed save writes off the render thread; a synchronous flush (exit, leaving a
   // workspace) bumps the generation so an older write in flight never lands over it.
   private generation = 0
+  private checking = false
   private writing = false
   private writeAgain = false
   private recoveredFromBackup = false
@@ -223,17 +231,25 @@ export class SpacesController {
    * Picks up a change another process (the Web) made to the file. Cheap when nothing changed:
    * one stat. Skipped while a save is pending, since the save merges first anyway.
    */
-  checkDisk(): void {
-    if (!this.healthy || this.timer || this.writing) return
-    const stamp = spacesFileStamp(this.file)
-    if (stamp === null || stamp === this.lastStamp) return
-    this.lastStamp = stamp
-    let text: string
-    try { text = readFileSync(this.file, 'utf8') } catch { return }
-    if (text === this.lastDisk) return
-    this.reconcile(text)
-    // What we hold that the file does not goes back to disk.
-    if (this.serialize() !== text) this.scheduleSave()
+  async checkDisk(): Promise<void> {
+    if (!this.healthy || this.timer || this.writing || this.checking) return
+    this.checking = true
+    const generation = this.generation
+    // A local edit or save may have started during either filesystem call.
+    // Let that save merge the external file under the lock instead.
+    const stale = () => this.timer || this.writing || generation !== this.generation
+    try {
+      const stamp = await diskStamp(this.file)
+      if (stamp === null || stamp === this.lastStamp || stale()) return
+      const text = await readFile(this.file, 'utf8').catch(() => null)
+      if (text === null || stale()) return
+      this.lastStamp = stamp
+      if (text === this.lastDisk) return
+      this.reconcile(text)
+      if (this.serialize() !== text) this.scheduleSave()
+    } finally {
+      this.checking = false
+    }
   }
   /**
    * The timed save. A save is four file operations (a backup of the previous
@@ -245,17 +261,24 @@ export class SpacesController {
   private async flushAsync(): Promise<void> {
     if (!this.healthy) return
     if (this.writing) { this.writeAgain = true; return }
-    if (this.serialize() === this.lastWritten && spacesFileStamp(this.file) === this.lastStamp) return
     const generation = ++this.generation
     this.writing = true
     try {
+      if (this.serialize() === this.lastWritten && await diskStamp(this.file) === this.lastStamp) return
+      if (generation !== this.generation) return
       await mkdir(path.dirname(this.file), { recursive: true })
       await withFileLock(this.file, async () => {
         const disk = await readFile(this.file, 'utf8').catch(() => null)
         if (generation !== this.generation) return
         if (disk !== null && disk !== this.lastDisk) this.reconcile(disk)
         const data = this.serialize()
-        if (data === disk) { this.lastDisk = this.lastWritten = data; this.lastStamp = spacesFileStamp(this.file); return }
+        const remember = async () => {
+          const stamp = await diskStamp(this.file)
+          if (generation !== this.generation) return
+          this.lastDisk = this.lastWritten = data
+          this.lastStamp = stamp
+        }
+        if (data === disk) return remember()
         if (disk !== null && parseSpacesState(disk)) {
           await writeFile(`${this.file}.bak.async.tmp`, disk)
           if (generation !== this.generation) return
@@ -265,8 +288,7 @@ export class SpacesController {
         // A synchronous flush since this began wrote something newer: landing now would replace it.
         if (generation !== this.generation) return
         await rename(`${this.file}.async.tmp`, this.file)
-        this.lastDisk = this.lastWritten = data
-        this.lastStamp = spacesFileStamp(this.file)
+        await remember()
       })
       if (this.persistenceError) { this.persistenceError = null; this.setAttention('__storage', '') }
     } finally {

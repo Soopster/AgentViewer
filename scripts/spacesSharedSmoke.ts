@@ -25,7 +25,7 @@ const tui = new SpacesController(root)
 const home = tui.activeSpace()!
 const first = tui.activeWorkspace()!
 assert.equal((await get()).spaces.length, 1)
-tui.checkDisk()
+await tui.checkDisk()
 tui.flush()
 assert.equal(disk().spaces.length, 1, 'two first launches on one folder make one space')
 assert.equal(disk().spaces[0]!.id, home.id)
@@ -34,7 +34,7 @@ assert.equal(disk().spaces[0]!.id, home.id)
 const added = await post({ action: 'add-space', cwd: other })
 assert.equal(added.status, 200)
 const otherSpaceId = added.body.result.spaceId as string
-tui.checkDisk()
+await tui.checkDisk()
 assert.deepEqual(tui.getSnapshot().spaces.map(space => space.id), [home.id, otherSpaceId])
 assert.equal(tui.activeWorkspace()?.id, first.id, 'a Web change never moves the TUI')
 
@@ -58,8 +58,11 @@ assert.deepEqual(web.pinned, ['claude:s1'])
 assert.equal(web.scope, 'project')
 
 // The timed (async) save merges too.
-runtime.set('draft:claude:a', 'second draft')
 assert.equal((await post({ action: 'set-web', workspaceId: first.id, web: { tabs: [] } })).status, 200)
+const checking = tui.checkDisk()
+runtime.set('draft:claude:a', 'second draft')
+await checking
+assert.equal(runtime.get('draft:claude:a', '', true), 'second draft', 'an in-flight poll cannot undo a local edit')
 await wait(800)
 assert.equal(disk().spaces[0]!.workspaces[0]!.values['draft:claude:a'], 'second draft')
 assert.deepEqual(disk().spaces[0]!.workspaces[0]!.values['web:tabs'], [], 'the timed save keeps the Web change')
@@ -70,13 +73,13 @@ tui.flush()
 tui.activate(home.id, first.id)
 tui.flush()
 assert.equal((await post({ action: 'move', id: second.id, delta: -1 })).status, 200)
-tui.checkDisk()
+await tui.checkDisk()
 assert.deepEqual(tui.getSnapshot().spaces[0]!.workspaces.map(workspace => workspace.id), [second.id, first.id], 'a Web reorder reaches the TUI')
 assert.equal(runtime.get('draft:claude:a', '', true), 'second draft')
 
 // Closing the TUI's active workspace on the Web moves the TUI to its neighbour.
 assert.equal((await post({ action: 'close', id: first.id })).status, 200)
-tui.checkDisk()
+await tui.checkDisk()
 assert.equal(tui.activeWorkspace()?.id, second.id)
 assert.equal(runtime.disposed, true)
 tui.flush()
