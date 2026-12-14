@@ -758,6 +758,8 @@ function formatDayLabel(parsed: Date | null): string | undefined {
   return label
 }
 
+const TOOL_ROW_MAX_CHARS = 400
+
 function compactPreviewLines(
   lines: TuiTranscriptCardLine[],
   limit: number,
@@ -767,7 +769,8 @@ function compactPreviewLines(
   const visible: TuiTranscriptCardLine[] = []
   let count = 0
   for (const entry of lines) {
-    const text = truncateLine(entry.text.trim())
+    // A tool row's command is already bounded where it is formatted; the renderer clips it to the pane.
+    const text = truncateLine(entry.text.trim(), entry.tone === 'tool' ? TOOL_ROW_MAX_CHARS : undefined)
     if (!text) continue
     count++
     if (visible.length < limit) {
