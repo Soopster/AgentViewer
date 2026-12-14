@@ -1,4 +1,4 @@
-import { fetchGitOperation, fetchGitWorkspaceStatus, formatGitWorkspaceStatus, isConflictEntry, type GitOperation } from './gitWorkspaceStatus'
+import { fetchGitOperation, fetchGitWorkspaceStatus, formatGitWorkspaceStatus, isConflictEntry, unquoteGitPath, type GitOperation } from './gitWorkspaceStatus'
 
 export type GitStatusEntry = {
   x: string
@@ -118,10 +118,13 @@ function parseGitStatus(statusRaw: string): GitStatusEntry[] {
     ? statusRaw.split('\n').filter(Boolean).map((line) => {
         const x = line[0] ?? ' '
         const y = line[1] ?? ' '
-        const path = line.slice(3)
-        // `path` keeps porcelain's `old -> new` spelling, which callers already split.
-        const arrow = x === 'R' || y === 'R' || x === 'C' || y === 'C' ? path.indexOf(' -> ') : -1
-        return arrow < 0 ? { x, y, path } : { x, y, path, previousPath: path.slice(0, arrow) }
+        const raw = line.slice(3)
+        // `path` keeps porcelain's `old -> new` spelling, which callers already split; each side is
+        // unquoted, or a path with a space never matches the same file in a diff.
+        const arrow = x === 'R' || y === 'R' || x === 'C' || y === 'C' ? raw.indexOf(' -> ') : -1
+        if (arrow < 0) return { x, y, path: unquoteGitPath(raw) }
+        const previousPath = unquoteGitPath(raw.slice(0, arrow))
+        return { x, y, path: `${previousPath} -> ${unquoteGitPath(raw.slice(arrow + 4))}`, previousPath }
       })
     : []
 }

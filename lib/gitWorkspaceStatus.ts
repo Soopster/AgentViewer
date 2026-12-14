@@ -153,6 +153,26 @@ export function parseBranchHeader(line: string): GitBranchFacts {
   return facts
 }
 
+const GIT_ESCAPES: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92 }
+/** A path as porcelain v1 prints it, which quotes C-style any path holding a space, a quote, a
+ *  backslash, a control character or (with core.quotePath) a non-ASCII byte. Diff headers do not
+ *  quote spaces, so an unquoted status path is what lets the two be compared. */
+export function unquoteGitPath(path: string): string {
+  if (path.length < 2 || !path.startsWith('"') || !path.endsWith('"')) return path
+  const bytes: number[] = []
+  const encoder = new TextEncoder()
+  for (let index = 1; index < path.length - 1; index += 1) {
+    const char = path[index]!
+    if (char !== '\\') { bytes.push(...encoder.encode(char)); continue }
+    const next = path[index + 1] ?? ''
+    const octal = /^[0-3][0-7]{2}$/.exec(path.slice(index + 1, index + 4))
+    if (octal) { bytes.push(parseInt(octal[0], 8)); index += 3 }
+    else if (next in GIT_ESCAPES) { bytes.push(GIT_ESCAPES[next]!); index += 1 }
+    else bytes.push(92)
+  }
+  return new TextDecoder().decode(new Uint8Array(bytes))
+}
+
 /** Porcelain v1 entries; a rename keeps its origin beside the path it became. */
 export function parseStatusEntries(lines: string[]): GitStatusEntry[] {
   return lines.filter(line => line.length > 3 && !line.startsWith('## ')).map((line) => {
@@ -160,7 +180,7 @@ export function parseStatusEntries(lines: string[]): GitStatusEntry[] {
     const y = line[1] ?? ' '
     const raw = line.slice(3)
     const arrow = x === 'R' || y === 'R' || x === 'C' || y === 'C' ? raw.indexOf(' -> ') : -1
-    return arrow < 0 ? { x, y, path: raw } : { x, y, path: raw.slice(arrow + 4), previousPath: raw.slice(0, arrow) }
+    return arrow < 0 ? { x, y, path: unquoteGitPath(raw) } : { x, y, path: unquoteGitPath(raw.slice(arrow + 4)), previousPath: unquoteGitPath(raw.slice(0, arrow)) }
   })
 }
 

@@ -1543,10 +1543,17 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     pierreAppearance, pane === 2 && fileDiffMode === 'viewer')
   const progressAt = useMemo(() => buildDiffProgress(fileDiffMode === 'viewer' ? activeDiffRows : plainDiffRows, rightDiffView?.files?.map(diffDisplayPath)), [fileDiffMode, activeDiffRows, plainDiffRows, rightDiffView?.files])
   const diffProgress = useMemo(() => progressAt(diffRowAt(geometry, window.top)), [geometry, progressAt, window.top])
+  // The file list follows the diff cursor while it is on screen, and the top of the viewport otherwise
+  // (the wheel scrolls without moving it). Following only the top left the list a file behind as the
+  // cursor walked into the next file, which is only scrolled into view near the bottom.
+  const cursorGeometryRow = focusSide === 'right' && fileDiffMode === 'viewer' ? geometry.rows[diffCursorRow] : undefined
+  const followRow = cursorGeometryRow && cursorGeometryRow.top + cursorGeometryRow.height > window.top
+    && cursorGeometryRow.top < window.top + diffViewportHeight ? diffCursorRow : diffRowAt(geometry, window.top)
+  const followFilePath = useMemo(() => progressAt(followRow)?.filePath, [progressAt, followRow])
   const syncedViewportFile = useRef<string | null>(null)
   useEffect(() => {
     if (!visible || pane !== 2 || loadedContentKey !== contentKey) { syncedViewportFile.current = null; return }
-    const path = diffProgress?.filePath
+    const path = followFilePath
     if (!path || !data) return
     const identity = JSON.stringify([loadedContentKey, fileDiffMode, normalizedFilter, path])
     if (syncedViewportFile.current === identity) return
@@ -1560,7 +1567,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     if (expanded.size !== expandedDirs.size) setExpandedDirs(expanded)
     // Scroll-follow is passive: only explicit tree navigation changes the diff's jump target.
     setTreeCursor(index)
-  }, [visible, pane, fileDiffMode, loadedContentKey, contentKey, diffProgress?.filePath, normalizedFilter, data, expandedDirs, visibleNodes, filteredTree])
+  }, [visible, pane, fileDiffMode, loadedContentKey, contentKey, followFilePath, normalizedFilter, data, expandedDirs, visibleNodes, filteredTree])
   function clampLeftPaneWidth(nextWidth: number): number {
     return Math.max(minLeftW, Math.min(nextWidth, maxLeftW))
   }

@@ -15,6 +15,7 @@
 
 import { changesSinceCheckpoint, diffSinceCheckpoint, listTurnCheckpoints } from './checkpoints'
 import type { GitCommandRunner, GitDiffSource, GitStatusEntry, GitTurnRef } from './gitProvider'
+import { unquoteGitPath } from './gitWorkspaceStatus'
 
 /** Turns available as diff sources, newest first.
  *
@@ -94,7 +95,8 @@ function parseNameStatus(raw: string): GitStatusEntry[] {
     if (!status || !filePath) return []
     const code = status[0]
     if (code !== 'A' && code !== 'M' && code !== 'D') return []
-    return [{ x: ' ', y: code, path: filePath }]
+    // Without -z git quotes a non-ASCII or control-character path; the diff names it unquoted.
+    return [{ x: ' ', y: code, path: unquoteGitPath(filePath) }]
   })
 }
 
@@ -139,7 +141,7 @@ export async function fetchSourceStatus(
   const seen = new Set<string>()
   const entries = parseNameStatus(tracked)
   for (const entry of entries) seen.add(entry.path)
-  for (const path of untrackedRaw ? untrackedRaw.split('\n').filter(Boolean) : []) {
+  for (const path of untrackedRaw ? untrackedRaw.split('\n').filter(Boolean).map(unquoteGitPath) : []) {
     if (!seen.has(path)) entries.push({ x: '?', y: '?', path })
   }
   return sortEntries(entries)

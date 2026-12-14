@@ -13,6 +13,7 @@ import { execFile } from 'child_process'
 import { promises as fs } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
+import { unquoteGitPath } from './gitWorkspaceStatus'
 // Checkpoint paths belong to the actual checkout, including linked worktrees.
 async function findRepoRoot(cwd: string) {
   return git(cwd, ['rev-parse', '--show-toplevel']).then(root => fs.realpath(root)).catch(() => null)
@@ -262,7 +263,7 @@ export async function changesSinceCheckpoint(cwd: string, sha: string): Promise<
     if (!filePath || !status) return []
     const normalized = status[0]
     if (normalized !== 'A' && normalized !== 'M' && normalized !== 'D') return []
-    return [{ status: normalized, path: filePath }]
+    return [{ status: normalized, path: unquoteGitPath(filePath) }]
   })
 }
 
@@ -313,7 +314,8 @@ export async function listWorkingDiffHunks(cwd: string): Promise<{ hunks: Workin
     // Rejecting an untracked file deletes it: the app's own databases must never be offered.
     git(cwd, ['ls-files', '--others', '--exclude-standard', ...SNAPSHOT_PATHSPEC]).catch(() => ''),
   ])
-  const untracked = untrackedOut ? untrackedOut.split('\n').filter(Boolean) : []
+  // Without -z git quotes a non-ASCII path; these names are opened and deleted, so they must be real.
+  const untracked = untrackedOut ? untrackedOut.split('\n').filter(Boolean).map(unquoteGitPath) : []
   return { hunks: parseDiffHunks(diffText), untracked }
 }
 
