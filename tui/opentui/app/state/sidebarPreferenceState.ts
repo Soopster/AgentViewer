@@ -49,8 +49,10 @@ export function useSidebarPreferenceState() {
   const [sessions, setSessions] = useWorkspaceState<Session[]>('sessions', [], false)
   const sessionsRef = useRef<Session[]>([])
   const [runningSessions, setRunningSessions] = useState<RunningSessionRef[]>([])
-  const [waitingSessions, setWaitingSessions] = useState<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['waiting']>([])
-  const [viewerAttentionNotes, setViewerAttentionNotes] = useState<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['attention']>([])
+  // The live-turn registry's last answer is kept by the workspace (not persisted), so a remount
+  // shows it at once and the next poll changes nothing unless the registry did.
+  const [waitingSessions, setWaitingSessions] = useWorkspaceState<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['waiting']>('runtimeWaiting', [], false)
+  const [viewerAttentionNotes, setViewerAttentionNotes] = useWorkspaceState<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['attention']>('runtimeAttention', [], false)
   const [selectedSessionKey, setSelectedSessionKeyState] = useWorkspaceState<string | null>('selectedSessionKey', null)
 
   return {

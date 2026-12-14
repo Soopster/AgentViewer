@@ -660,6 +660,14 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   it did so for whichever conversation was selected. Together: TUI footprint −35-40MB, boot CPU
   −0.3-0.7s. `browseSendPathSmoke.tsx` traces module resolution through launch and browsing; each
   of the two was verified to fail it on its own.
+- **A workspace switch remounts the whole root, so a remount must not re-learn what the workspace
+  already knew.** State a mount re-derives (measured sizes, `bootstrapped`, the restored reader
+  state, the live-turn registry's last answer, reported models, provider instances) is
+  `useWorkspaceState(key, initial, false)`, and setters fed by a re-read keep the old value when it
+  is equal — a fresh empty array is a root re-render. The surface-geometry epoch bumps only while a
+  surface window exists. Measured with `INPUT_SCENARIO=workspace-switch` (`INPUT_COUNT_PROPS=<Component>`
+  names the props that changed): commits per switch 16 → 10, frames over budget 18-22 → 11-12 for
+  18 switches. What remains is the mount itself (~35ms render on the fixture).
 - **`tui.json` is on the save path of every session visit**, so reader states are kept small:
   default states are not stored and the rest are capped (`MAX_TUI_SESSION_READER_STATES`), merged
   inside the synchronous read-modify-write (`tuiStateSmoke.ts`).

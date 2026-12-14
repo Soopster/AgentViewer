@@ -637,11 +637,12 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     setWindowSurfaces, windowSurfaceMeta, setWindowSurfaceMeta, popoverTabs, setPopoverTabs,
     popoverTabFrameRef, activePopoverTab, setActivePopoverTab, shownPopoverTab,
   } = useProviderGroup()
-  const [topBarHeight, setTopBarHeight] = useState(1)
+  // Measured sizes are kept by the workspace, so a switch back lays out once at the size it had.
+  const [topBarHeight, setTopBarHeight] = useWorkspaceState('topBarHeight', 1, false)
   const topBarLimit = Math.max(1, terminalHeight - 9)
   const topBarRows = !fullscreenMode && topBarWidgets.length > 0 && terminalHeight > 1 ? Math.min(topBarHeight, topBarLimit) : 0
   const workspaceSwitcherVisible = workspacesEnabled && viewSpec.workspaceSwitcher && !fullscreenMode
-  const [topCenterRows, setTopCenterRows] = useState(0)
+  const [topCenterRows, setTopCenterRows] = useWorkspaceState('topCenterRows', 0, false)
   // Local widget cards can reserve rows. The compact top-center widgets float above them.
   const reserveTopCenter = terminalHeight > 10 && (topBarRows > 0 || workspaceSwitcherVisible)
   const headerRows = topBarRows + (reserveTopCenter ? Math.min(topCenterRows, terminalHeight - topBarRows - 8) : 0)
@@ -728,7 +729,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   useEffect(() => {
     if (allProjects || !includeWorktrees || !workspaceCwd) return
     let cancelled = false
-    void readTuiWorktreePaths(workspaceCwd).then(paths => { if (!cancelled) setWorktreePaths(paths) }).catch(() => {})
+    void readTuiWorktreePaths(workspaceCwd).then(paths => { if (!cancelled) setWorktreePaths(current => sameJson(current, paths) ? current : paths) }).catch(() => {})
     return () => { cancelled = true }
   }, [allProjects, includeWorktrees, workspaceCwd])
   // Pins are the session inbox's (`inbox.pinnedAt`), the same pins the web's ★
@@ -2972,9 +2973,10 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     let cancelled = false
     void readTuiCustomViews().then(({ views, activeId, builtins }) => {
       if (cancelled) return
-      setCustomViews(views)
+      // Read again on every workspace mount; an unchanged answer keeps its identity, so it re-renders nothing.
+      setCustomViews(current => JSON.stringify(current) === JSON.stringify(views) ? current : views)
       setCustomViewId(activeId)
-      setBuiltinViewEdits(builtins)
+      setBuiltinViewEdits(current => JSON.stringify(current) === JSON.stringify(builtins) ? current : builtins)
     }).catch(() => {})
     return () => { cancelled = true }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -7428,6 +7430,10 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   // React keeps a child mounted while its key stays under the same parent, and
   // a mounted surface keeps its view — the file shown, the diff's cursor, the PR.
   const [, setSurfaceGeometryEpoch] = useState(0)
+  // Only surface windows are placed from the laid-out frames; with none, a new geometry has nothing
+  // to move, and re-rendering the root for it cost two renders on every workspace switch.
+  const surfaceGeometryUsedRef = useRef(false)
+  surfaceGeometryUsedRef.current = windowSurfaces.length > 0 || liveWindowStacks.length > 0 || Boolean(floatingKey)
   useLayoutEffect(() => {
     let signature = ''
     const measure = () => {
@@ -7436,7 +7442,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       const next = JSON.stringify([area, slots])
       if (next === signature) return
       signature = next
-      setSurfaceGeometryEpoch(epoch => epoch + 1)
+      if (surfaceGeometryUsedRef.current) setSurfaceGeometryEpoch(epoch => epoch + 1)
     }
     renderer.root.on(LayoutEvents.LAYOUT_CHANGED, measure)
     return () => { renderer.root.off(LayoutEvents.LAYOUT_CHANGED, measure) }

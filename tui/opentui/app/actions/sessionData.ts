@@ -158,7 +158,11 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
     }
     if (cached) {
       navDetailSetAtRef.current = { key: cacheKeyForGuards, at: performance.now() }
-      setSessionDetail(cached)
+      // A detail built from this same transcript (a remount of the workspace showing it, with a
+      // model patched in since) is kept: replacing it re-rendered the root and undid the patch.
+      setSessionDetail((prev) => prev && prev !== cached && prev.rawMessages === cached.rawMessages
+        && prev.threadedMessages === cached.threadedMessages && prev.transcriptCards === cached.transcriptCards
+        && prev.info?.sessionId === cached.info?.sessionId ? prev : cached)
       setLoadingDetail(false)
       // A window that read this session first leaves its usage here too.
       if (cached.contextUsage && cacheKeyForGuards === selectedSessionKeyRef.current) {

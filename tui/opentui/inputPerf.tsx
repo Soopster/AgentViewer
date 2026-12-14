@@ -378,6 +378,7 @@ let countRendersNow = false
 let countedCommits = 0
 if (process.env.INPUT_COUNT_RENDERS === '1') {
   const hookNames = new Set((process.env.INPUT_COUNT_HOOKS ?? '').split(',').filter(Boolean))
+  const propNames = new Set((process.env.INPUT_COUNT_PROPS ?? '').split(',').filter(Boolean))
   let lastCommitAt = -1
   let traceCommits = Number(process.env.INPUT_COUNT_TRACE ?? 0)
   let traceLine: string[] = []
@@ -417,6 +418,13 @@ if (process.env.INPUT_COUNT_RENDERS === '1') {
           const name = nameOf(node.type) ?? '(anonymous)'
           renderCounts.set(name, (renderCounts.get(name) ?? 0) + 1)
           if (alt && hookNames.has(name)) countHooks(name, node)
+          // INPUT_COUNT_PROPS=Name: which props of that component changed when it re-rendered.
+          if (alt && propNames.has(name) && alt.memoizedProps !== node.memoizedProps) {
+            const before = alt.memoizedProps as Record<string, unknown>, after = node.memoizedProps as Record<string, unknown>
+            const changed = Object.keys({ ...before, ...after }).filter(key => before?.[key] !== after?.[key])
+            const key = `${name} props ${changed.join(',') || '(same values, new object)'}`
+            hookCounts.set(key, (hookCounts.get(key) ?? 0) + 1)
+          }
         }
       }
       if (visited) walk(node.child)

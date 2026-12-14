@@ -19,7 +19,8 @@ export function useModelState() {
   // latter for discovery would silently force a model on the next send. Keep
   // null as a settled "provider default" result so the footer cannot claim it
   // is loading forever after a completed lookup with no concrete model.
-  const [tuiReportedModelByKey, setTuiReportedModelByKey] = useState<Record<string, string | null>>({})
+  // Kept by the workspace (not persisted), so a remount does not re-learn each session's model.
+  const [tuiReportedModelByKey, setTuiReportedModelByKey] = useWorkspaceState<Record<string, string | null>>('reportedModelByKey', {}, false)
   const [modelPickerOpen, setModelPickerOpen] = useState(false)
   const [modelPickerTarget, setModelPickerTarget] = useState<Session | null>(null)
   const [modelPickerFocus, setModelPickerFocus] = useState<ModelPickerFocus>('model')
@@ -49,7 +50,9 @@ export function useModelState() {
   const sidebarScrollRef = useRef<ScrollBoxRenderable>(null)
   // The window area's real height: the estimate from the content budget runs
   // a couple of rows short of what flex gives it.
-  const [measuredWindowAreaHeight, setMeasuredWindowAreaHeight] = useState(0)
+  // Kept by the workspace, so a switch back starts from the last measurement instead of
+  // laying out once with the estimate and again with the real height.
+  const [measuredWindowAreaHeight, setMeasuredWindowAreaHeight] = useWorkspaceState('measuredWindowAreaHeight', 0, false)
   // The cursor key SCROLLBACK last placed by scrolling. The reveal and recenter
   // effects skip a cursor that matches it: scrolling it back into view would
   // undo the scroll that moved it.

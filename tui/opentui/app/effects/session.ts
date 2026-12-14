@@ -233,6 +233,13 @@ export type TranscriptCursorEffectContext = {
   workspaceId: string
 }
 
+type RestoredReaderState = { sessionKey: string | null; loaded: boolean; state: TuiSessionReaderState | null }
+/** The same restore again (a workspace remount) keeps the stored object, so it re-renders nothing. */
+function keepRestored(next: RestoredReaderState) {
+  return (current: RestoredReaderState) => current.sessionKey === next.sessionKey && current.loaded === next.loaded
+    && (current.state === next.state || JSON.stringify(current.state) === JSON.stringify(next.state)) ? current : next
+}
+
 export function runTranscriptCursorEffect(ctx: TranscriptCursorEffectContext) {
   const {
     committedSessionKey, tabReaderPositionsRef, setTranscriptCursorKey, setExpandedCardKeys,
@@ -254,11 +261,11 @@ export function runTranscriptCursorEffect(ctx: TranscriptCursorEffectContext) {
   setScrollbackExpanded(saved?.scrollbackExpanded ?? false)
   setSearchQuery(saved?.searchQuery ?? '')
   setSearchMatchIndex(saved?.searchMatchIndex ?? 0)
-  setRestoredReaderState({
+  setRestoredReaderState(keepRestored({
     sessionKey: committedSessionKey,
     loaded: saved !== undefined || committedSessionKey == null,
     state: saved?.state ?? null,
-  })
+  }))
 
   if (saved) {
     return () => { cancelled = true }
@@ -274,11 +281,11 @@ export function runTranscriptCursorEffect(ctx: TranscriptCursorEffectContext) {
     try {
       const state = await readTuiSessionReaderState(workspaceStorageKey(workspaceId, committedSessionKey))
       if (cancelled) return
-      setRestoredReaderState({
+      setRestoredReaderState(keepRestored({
         sessionKey: committedSessionKey,
         loaded: true,
         state,
-      })
+      }))
       if (state) {
         setExpandedCardKeys((current) => sameKeys(current, state.expandedKeys) ? current : new Set(state.expandedKeys))
         setCollapsedCardKeys((current) => sameKeys(current, state.collapsedKeys) ? current : new Set(state.collapsedKeys))

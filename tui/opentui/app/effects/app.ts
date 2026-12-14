@@ -188,7 +188,7 @@ export function runThemeFollowEffect(ctx: ThemeFollowEffectContext) {
       const bootInstance = workspaceContext.runtime.restoredKeys.has('providerInstanceId') ? providerInstanceId : configuredInstanceId
       providerInstanceIdRef.current = bootInstance
       setProviderInstanceId(bootInstance)
-      setProviderInstances(instanceState.choices)
+      setProviderInstances(current => JSON.stringify(current) === JSON.stringify(instanceState.choices) ? current : instanceState.choices)
       setProvider(bootProvider)
       setRailVisible(configuredRailVisible)
       setFocusMode(configuredFocusMode)

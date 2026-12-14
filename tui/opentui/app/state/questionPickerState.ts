@@ -47,7 +47,7 @@ export function useQuestionPickerState(ctx: UseQuestionPickerStateContext) {
     workspaceContext.runtime.values.get('legacyInitialWorkspace') === true ? readComposerQueue(isQueuedComposerSend) : [])
   const queuedComposerSendsRef = useRef<QueuedComposerSend[]>(queuedComposerSends)
   const [composerQueueDurable, setComposerQueueDurable] = useState(true)
-  const [runningRegistryReady, setRunningRegistryReady] = useState(false)
+  const [runningRegistryReady, setRunningRegistryReady] = useWorkspaceState('runningRegistryReady', false, false)
 
   return {
     questionFocusIndex, setQuestionFocusIndex, questionOptionIndex, setQuestionOptionIndex,

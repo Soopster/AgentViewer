@@ -19,16 +19,19 @@ export function useBookmarkScrollState() {
   const [pendingNewCount, setPendingNewCount] = useState(0)
   const [unreadBoundaryKey, setUnreadBoundaryKey] = useEngineeringWorkspaceState<string | null>('unreadBoundaryKey', null)
   const [resumeMarkerKey, setResumeMarkerKey] = useEngineeringWorkspaceState<string | null>('resumeMarkerKey', null)
-  const [bootstrapped, setBootstrapped] = useState(false)
-  const [restoredReaderState, setRestoredReaderState] = useState<{
+  // Kept by the workspace: a revisited workspace already has its session list and settings, so its
+  // first commit can load the transcript instead of waiting for the bootstrap read to finish again.
+  const [bootstrapped, setBootstrapped] = useWorkspaceState('bootstrapped', false, false)
+  // Kept by the workspace (not persisted), so a remount starts with what it last restored.
+  const [restoredReaderState, setRestoredReaderState] = useWorkspaceState<{
     sessionKey: string | null
     loaded: boolean
     state: TuiSessionReaderState | null
-  }>({
+  }>('restoredReaderState', {
     sessionKey: null,
     loaded: false,
     state: null,
-  })
+  }, false)
   const [contextUsage, setContextUsage] = useState<ContextUsage | null>(null)
   const [contextUsageStatus, setContextUsageStatus] = useState<'idle' | 'loading' | 'unavailable' | 'ready'>('idle')
   const [renameSessionKey, setRenameSessionKey] = useState<string | null>(null)

@@ -14,7 +14,8 @@ export function useProviderThemeState() {
   // lists what is selected now rather than what was selected when it was queued.
   const [providerInstanceId, setProviderInstanceId] = useWorkspaceState<string | null>('providerInstanceId', null)
   const providerInstanceIdRef = useRef<string | null>(null)
-  const [providerInstances, setProviderInstances] = useState<TuiProviderInstanceChoice[]>([])
+  // Kept by the workspace (not persisted): the bootstrap read on every remount then changes nothing.
+  const [providerInstances, setProviderInstances] = useWorkspaceState<TuiProviderInstanceChoice[]>('providerInstanceChoices', [], false)
   const [themeMode, setThemeMode] = useAppState<TuiThemeMode>('themeMode', 'light')
   const [themeFollowsTerminal, setThemeFollowsTerminal] = useAppState('themeFollowsTerminal', false)
   const [showBorders, setShowBorders] = useAppState('showBorders', true)
