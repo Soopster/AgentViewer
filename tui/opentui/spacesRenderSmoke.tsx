@@ -49,8 +49,13 @@ const detailFor = (session: Session) => ({
   rawMessages: [], threadedMessages: [], transcriptCards: cardsFor(session),
   transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null,
 })
+let holdList: Promise<void> | undefined
+let heldReads = 0
 const detailClient = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })), readTuiSessionDetailAsync: async (session: Session) => detailFor(session) }))
+mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => {
+  if (holdList) { heldReads++; await holdList }
+  return SESSIONS.map((session) => ({ ...session }))
+}, readTuiSessionDetailAsync: async (session: Session) => detailFor(session) }))
 const threadingClient = await import('./threadingWorkerClient')
 mock.module('./threadingWorkerClient', () => ({ ...threadingClient, getTranscriptCardsSync: (session: Session) => cardsFor(session), formatTranscriptCardsAsync: async (session: Session) => cardsFor(session) }))
 const metadataClient = await import('./metadataWorkerClient')
@@ -97,6 +102,9 @@ await settle(1700)
 check(controller, 'controller not installed')
 const ctl = controller!
 const first = ctl.activeWorkspace()!
+let syncSaves = 0
+const flush = ctl.flush.bind(ctl)
+ctl.flush = () => { syncSaves++; flush() }
 const space = ctl.activeSpace()!
 await act(async () => { setup.mockInput.pressEnter() })
 await waitFor('initial transcript', () => setup.captureCharFrame().includes(marker('win-alpha')))
@@ -117,8 +125,14 @@ await click('workspace-launcher:open-session')
 await waitFor('same session in second workspace', () => setup.captureCharFrame().includes(marker('win-alpha')))
 await act(async () => { setup.mockInput.pressKey('o', { ctrl: true }) }); await settle(100)
 await act(async () => { await setup.mockInput.pasteBracketedText('SECOND SPACE DRAFT') }); await settle(150)
+const beforeSwitch = syncSaves
+let releaseList!: () => void
+holdList = new Promise(resolve => { releaseList = resolve })
 await click(`workspace-tab:${first.id}`)
 await waitFor('first layout restored', () => !!setup.renderer.root.findDescendantById('split-pane:0'))
+await waitFor('background list refresh', () => heldReads > 0)
+await waitFor('cached transcript during blocked refresh', () => setup.captureCharFrame().includes(marker('win-alpha')))
+check(syncSaves === beforeSwitch, 'switching workspaces synchronously saved the Spaces file')
 check(ctl.runtime(first).values.get('composerDraft') === 'FIRST SPACE DRAFT', 'first draft was lost or shared')
 check(ctl.runtime(second).values.get('composerDraft') === 'SECOND SPACE DRAFT', 'second draft was overwritten')
 // A late completion is isolated to the originating runtime.
@@ -126,6 +140,8 @@ await act(async () => { ctl.runtime(second).set('searchQuery', 'inactive-only') 
 check(ctl.runtime(first).values.get('searchQuery') !== 'inactive-only', 'inactive state leaked')
 await chord('S')
 await waitFor('spaces switcher', () => !!setup.renderer.root.findDescendantById('spaces-manager'))
+holdList = undefined
+releaseList()
 await act(async () => { setup.mockInput.pressEscape() }); await settle(100)
 // Confirm closure before discarding a draft; cancellation is harmless.
 await click(`workspace-close:${first.id}`)

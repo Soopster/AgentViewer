@@ -44,6 +44,8 @@ try {
   await key('p'); await waitFor('copy preview', () => setup.captureCharFrame().includes('replace · copy'))
   await key('space'); await key('a'); await waitFor('copied', async () => (await readFile(path.join(cwd, 'CLAUDE.md'), 'utf8')).includes('Additional guidance'))
   assert.equal(await readFile(path.join(cwd, 'AGENTS.md'), 'utf8'), await readFile(path.join(cwd, 'CLAUDE.md'), 'utf8'))
+  // The write precedes the refresh. Navigation stays disabled until it finishes.
+  await waitFor('copy history', () => setup.captureCharFrame().includes('[history]'))
   await act(async () => update?.({ focused: false, width: 130, height: 38 }))
   assert.equal((handler as TuiPluginKeyHandler | null)?.({ name: 'e', sequence: 'e', ctrl: false, shift: false }), false)
   await act(async () => { setup.resize(60, 23); update?.({ focused: true, width: 60, height: 23 }) })

@@ -583,8 +583,10 @@ export async function runRefreshSessions(ctx: RefreshSessionsContext, nextProvid
   } catch (err) {
     if (requestId !== sessionRequestRef.current) return
     setError(err instanceof Error ? err.message : 'Failed to load sessions')
-    setSessions(keepEmpty)
-    setSelectedSessionKey(null)
+    if (foreground) {
+      setSessions(keepEmpty)
+      setSelectedSessionKey(null)
+    }
   } finally {
     if (refreshingIndicatorTimer) clearTimeout(refreshingIndicatorTimer)
     if (requestId === sessionRequestRef.current) {

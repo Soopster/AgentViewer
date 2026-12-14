@@ -45,7 +45,7 @@ const { outputFiles: [script] } = await build({
     }
     createRoot(document.getElementById('root')).render(<Fixture />)
   ` },
-  bundle: true, write: false, format: 'esm', platform: 'browser', jsx: 'automatic',
+  bundle: true, write: false, outfile: 'fixture.js', format: 'esm', platform: 'browser', jsx: 'automatic',
   define: { 'process.env': JSON.stringify({ NODE_ENV: 'production' }), 'process.browser': 'true' }, loader: { '.wasm': 'dataurl', '.css': 'empty' },
 })
 const style = readFileSync('app/globals.css', 'utf8').replace(/^@import[^;]+;/gm, '')

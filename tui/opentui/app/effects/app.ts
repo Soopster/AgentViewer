@@ -88,6 +88,7 @@ export type ThemeFollowEffectContext = {
   setSplitOrientation: React.Dispatch<React.SetStateAction<SplitPaneOrientation>>
   setSplitReaderShare: React.Dispatch<React.SetStateAction<number>>
   setFocusedPane: React.Dispatch<React.SetStateAction<PaneFocus>>
+  sessionRequestRef: React.RefObject<number>
   refreshSessions: (nextProvider: ProviderSelection, preserveSelection?: boolean, foreground?: boolean) => Promise<void>
   setError: React.Dispatch<React.SetStateAction<string | null>>
   setLoadingSessions: React.Dispatch<React.SetStateAction<boolean>>
@@ -106,6 +107,8 @@ export function runThemeFollowEffect(ctx: ThemeFollowEffectContext) {
     setLoadingSessions, setBootstrapped,
   } = ctx
   let cancelled = false
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined
+  const initialRequest = ctx.sessionRequestRef.current
 
   void (async () => {
     try {
@@ -209,7 +212,16 @@ export function runThemeFollowEffect(ctx: ThemeFollowEffectContext) {
         setSplitReaderShare(configuredSplitReaderShare)
       }
       if (!configuredRailVisible || configuredFocusMode) setFocusedPane('messages')
-      await refreshSessions(bootProvider, true, true)
+      if (workspaceContext.runtime.hasSessionList) {
+        // Reopen immediately. A rapid pass through this workspace should
+        // neither start a provider read nor supersede a user-initiated one.
+        setLoadingSessions(false)
+        refreshTimer = setTimeout(() => {
+          if (ctx.sessionRequestRef.current === initialRequest) void refreshSessions(bootProvider, true, false)
+        }, 200)
+      } else {
+        await refreshSessions(bootProvider, true, true)
+      }
     } catch (err) {
       if (cancelled) return
       setError(err instanceof Error ? err.message : 'Failed to initialize OpenTUI')
@@ -221,6 +233,9 @@ export function runThemeFollowEffect(ctx: ThemeFollowEffectContext) {
 
   return () => {
     cancelled = true
+    clearTimeout(refreshTimer)
+    // A remount gets a new request ref but shares the workspace's session state.
+    ctx.sessionRequestRef.current++
   }
 }
 

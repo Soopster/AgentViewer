@@ -824,7 +824,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     channelBridgeOpen, routeComposerToBridge, setRouteComposerToBridge,
     routeComposerToBridgeRef, routeComposerToIde, setRouteComposerToIde, routeComposerToIdeRef,
   } = useLoadingSessionsGroup({
-    workspaceCwd,
+    workspaceCwd, hasSessionList: workspaceContext.runtime.hasSessionList,
   })
   useLayoutEffect(() => {
     routeComposerToBridgeRef.current = routeComposerToBridge
@@ -4271,6 +4271,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   })
 
   useEffect(() => runThemeFollowEffect({
+    sessionRequestRef,
     showNotice, themeSlotsRef, themeFollowsTerminalRef, setThemeFollowsTerminal, renderer,
     setThemeMode, workspaceContext, provider, providerInstanceId, providerInstanceIdRef,
     setProviderInstanceId, setProviderInstances, setProvider, setRailVisible, setFocusMode,

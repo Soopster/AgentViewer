@@ -183,7 +183,8 @@ export function runComposerDraftPersistEffect(ctx: ComposerDraftPersistEffectCon
     setComposerDraft(text)
   }
   const leave = () => {
-    capture()
+    // SpacesController already captured every flusher. Its publish schedules
+    // one async save containing both the draft and the new active workspace.
     // A shell gives the keys back on leaving; a view's own text input keeps its claim.
     if (typeof surfacePluginKeyCaptureRef.current === 'string') surfacePluginKeyCaptureRef.current = false
     windowSurfaceCaptureRef.current.clear()
@@ -191,7 +192,6 @@ export function runComposerDraftPersistEffect(ctx: ComposerDraftPersistEffectCon
       composerSessions.peekRef<AbortController | null>(key, 'composerAbortRef')?.current?.abort()
       composerSessions.set(key, 'composerSendState', 'idle', 'idle')
     }
-    try { workspaceContext.controller.flush() } catch { /* next update retries */ }
   }
   workspaceContext.runtime.flushers.add(capture)
   workspaceContext.runtime.beforeLeave = leave

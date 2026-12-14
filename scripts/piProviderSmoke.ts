@@ -250,9 +250,9 @@ try {
     signal: aborted.signal,
     body: { message: 'must not be submitted' },
   })
-  const abortedFrames = await abortedResponse.text()
-  assert.match(abortedFrames, /^:ok\n\n/)
-  assert.doesNotMatch(abortedFrames, /event: error/, 'an expected early abort should close quietly')
+  // The shared before-turn hook rejects pre-aborted requests before Pi opens an SSE stream.
+  assert.equal(abortedResponse.status, 499)
+  assert.match((await abortedResponse.json()).error, /abort/i)
   assert.equal(piSessionOperationCount(), 0, 'an early abort must release the turn reservation')
   assert.equal((await getPiSessionMessages(sourceId)).length, 3, 'an early abort must not append a user message')
 

@@ -60,9 +60,7 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
   const latest = useRef(transcripts)
   const request = useRef<(() => void) | null>(null)
   useEffect(() => {
-    let worker: Worker
-    try { worker = new Worker(tuiWorkerUrl('plugins/dynamic-island/tui/taskWorker'), { type: 'module' }) }
-    catch (error) { console.error('Activity task worker unavailable:', error); return }
+    let worker: Worker | undefined
     let busy = false
     let stopped = false
     let sent: typeof transcripts = []
@@ -72,17 +70,30 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
     let timer: ReturnType<typeof setTimeout> | undefined
     const send = () => {
       if (busy) { dirty = true; return }
+      if (!worker) {
+        // Switching workspaces remounts the widget. Skip worker startup for
+        // empty workspaces and visits shorter than the initial debounce.
+        if (!latest.current.length) {
+          feed.replaceSource('background-tasks', retainTaskActivities([], []))
+          return
+        }
+        try { worker = new Worker(tuiWorkerUrl('plugins/dynamic-island/tui/taskWorker'), { type: 'module' }) }
+        catch (error) { console.error('Activity task worker unavailable:', error); return }
+        worker.onmessage = receive
+        worker.onerror = event => { busy = false; console.error('Activity task worker failed:', event) }
+      }
+      const activeWorker = worker
       busy = true
       dirty = false
       pending = latest.current
-      void sendTaskSnapshot(pending, sent, message => worker.postMessage(message), () => stopped).catch(error => {
+      void sendTaskSnapshot(pending, sent, message => activeWorker.postMessage(message), () => stopped).catch(error => {
         busy = false
         console.error('Activity task transfer failed:', error)
         if (dirty) request.current?.()
       })
     }
     request.current = () => { if (!timer) timer = setTimeout(() => { timer = undefined; send() }, TASK_SUMMARY_MS) }
-    worker.onmessage = (event: MessageEvent<{ items?: ActivityInput[]; error?: string }>) => {
+    const receive = (event: MessageEvent<{ items?: ActivityInput[]; error?: string }>) => {
       busy = false
       if (event.data.items) {
         sent = pending
@@ -92,11 +103,16 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
       if (event.data.error) console.error('Activity task summary failed:', event.data.error)
       if (dirty) request.current?.()
     }
-    worker.onerror = event => { busy = false; console.error('Activity task worker failed:', event) }
-    send()
+    timer = setTimeout(() => { timer = undefined; send() }, 200)
     // A session that stops running gives up the rows kept for it.
     const unsubscribe = subscribeActiveSessions(() => feed.replaceSource('background-tasks', retainTaskActivities(sent, answered)))
-    return () => { stopped = true; unsubscribe(); request.current = null; clearTimeout(timer); worker.onmessage = null; worker.onerror = null; worker.terminate() }
+    return () => {
+      stopped = true
+      unsubscribe()
+      request.current = null
+      clearTimeout(timer)
+      if (worker) { worker.onmessage = null; worker.onerror = null; worker.terminate() }
+    }
   }, [])
   useEffect(() => {
     if (latest.current === transcripts) return

@@ -1,6 +1,6 @@
 // The timed save runs off the render thread, but must land, must keep the
 // previous generation as a backup, and must never overwrite a newer
-// synchronous flush (exit, leaving a workspace) with older data.
+// synchronous flush (exit, durable queue mutation) with older data.
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

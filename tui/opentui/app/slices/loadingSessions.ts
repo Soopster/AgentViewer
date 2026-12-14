@@ -8,6 +8,7 @@ const NO_TOASTS: ReturnType<typeof useToasts> = []
 
 export type UseLoadingSessionsGroupContext = {
   workspaceCwd: string
+  hasSessionList: boolean
 }
 
 export function useLoadingSessionsGroup(ctx: UseLoadingSessionsGroupContext) {
@@ -15,7 +16,7 @@ export function useLoadingSessionsGroup(ctx: UseLoadingSessionsGroupContext) {
     workspaceCwd,
   } = ctx
 
-  const [loadingSessions, setLoadingSessions] = useState(true)
+  const [loadingSessions, setLoadingSessions] = useState(!ctx.hasSessionList)
   const [refreshingSessions, setRefreshingSessions] = useState(false)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [error, setError] = useState<string | null>(null)

@@ -33,6 +33,11 @@ export class WorkspaceRuntime {
     this.restoredKeys = new Set(Object.keys(workspace.values))
     for (const [key, value] of Object.entries(workspace.values)) this.values.set(key, value)
   }
+  // Session lists live only in memory. A disk restore still needs a cold load.
+  get hasSessionList(): boolean {
+    const sessions = this.values.get('sessions')
+    return this.restoredKeys.has('sessions') && Array.isArray(sessions) && sessions.length > 0
+  }
   get<T>(key: string, initial: T | (() => T), persist: boolean): T {
     if (persist) this.persistent.add(key)
     if (!this.values.has(key)) this.values.set(key, typeof initial === 'function' ? (initial as () => T)() : initial)
@@ -99,8 +104,8 @@ export class SpacesController {
   /** The file's text as this process last read or wrote it: the merge base. */
   private lastDisk: string | null = null
   private lastStamp: string | null = null
-  // The timed save writes off the render thread; a synchronous flush (exit, leaving a
-  // workspace) bumps the generation so an older write in flight never lands over it.
+  // The timed save writes off the render thread; a synchronous flush (exit or
+  // durable queue mutation) bumps the generation so an older write in flight never lands over it.
   private generation = 0
   private checking = false
   private writing = false

@@ -10,6 +10,10 @@ import { useWebViews } from '../components/message-view/useWebViews'
 import { publishWebViewStyle, webViewStyleOf } from '../components/message-view/webViewStyle'
 import { useWebShellOverview } from '../components/shell/shellOverviewService'
 import { widgets } from '../plugins/omni-bar/web'
+import { omniLayoutStore } from '../plugins/omni-bar/web/storage'
+
+// Space switching is opt-in on the Web's merged header.
+omniLayoutStore.set(omniLayoutStore.get().map(item => item.id === 'spaces' ? { ...item, enabled: true } : item))
 
 // The Web's Spaces surfaces over the real /api/spaces route, with the navigation reducer
 // standing in for the page: each workspace keeps its own tabs.
