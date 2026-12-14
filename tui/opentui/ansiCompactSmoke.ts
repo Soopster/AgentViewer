@@ -1,6 +1,7 @@
 // The compactor must paint exactly the cells the original stream paints. A wrong elision fails
 // silently (a colour, an attribute or a cursor position off by one), so this replays randomized
 // frames, split at arbitrary byte boundaries, through a reference emulator and compares every cell.
+import assert from 'node:assert/strict'
 import { createAnsiCompactor } from './ansiCompact'
 
 const ROWS = 8
@@ -79,4 +80,20 @@ for (let trial = 0; trial < 400; trial++) {
   bytesOut += compacted.length
 }
 if (bytesOut >= bytesIn) throw new Error(`no saving: ${bytesIn} -> ${bytesOut}`)
+
+// Native scroll frames use separate colour commands. Exercise both the
+// standalone fast path and combined SGR fallback across every split point.
+const runs = [
+  '\x1b[1;1H\x1b[38;2;255;0;4m\x1b[48;5;42mabc\x1b[0m',
+  '\x1b[1;4H\x1b[38;2;255;0;4m\x1b[48;5;42mdef\x1b[0m',
+  '\x1b[2;1H\x1b[1m\x1b[38;5;12m\x1b[48;2;0;45;9mx\x1b[39my\x1b[49mz',
+  '\x1b[3;2H\x1b[38;2;1;2;3;48;5;40;4mend\x1b[0m\x1b[?2026l',
+].join('')
+const expected = emulate(runs)
+for (let split = 0; split <= runs.length; split++) {
+  const compact = createAnsiCompactor()
+  const result = compact.write(runs.slice(0, split)) + compact.write(runs.slice(split))
+  assert.ok(result.includes('abcdef'))
+  assert.deepEqual(emulate(result), expected)
+}
 console.log(`ansiCompactSmoke ok: 400 randomized streams identical, ${bytesIn} -> ${bytesOut} chars`)

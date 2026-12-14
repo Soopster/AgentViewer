@@ -72,7 +72,10 @@ const stream = new ReadableStream<Uint8Array>({ start(controller) {
   emit = (payload, event) => controller.enqueue(new TextEncoder().encode(`${event ? `event: ${event}\n` : ''}data: ${JSON.stringify(payload)}\n\n`))
 }})
 const service = await import('../../lib/tui/service')
+const savePanes = service.writeTuiSplitPanes
+let paneWrites = 0
 mock.module('../../lib/tui/service', () => ({ ...service,
+  writeTuiSplitPanes: async (count: number) => { paneWrites++; await savePanes(count) },
   readTuiProvider: async () => 'codex', readTuiTranscriptView: async () => 'conversation',
   readTuiSessions: async () => sessions, readTuiSessionDetail: async (session: Session) => detailFor(session),
   readTuiSessionMetadata: async () => ({ models: [], currentModel: null, contextUsage: null }),
@@ -246,6 +249,7 @@ const before = await heap()
 const renderCountBefore = readRootRenderCount()
 const readCountBefore = reads.length
 const scrollBefore = scroll()?.scrollTop
+paneWrites = 0
 const cpuStart = process.cpuUsage()
 measuring = true
 if (scenario === 'idle') await settle(2200)
@@ -272,6 +276,7 @@ const cpu = process.cpuUsage(cpuStart)
 const renders = readRootRenderCount() - renderCountBefore
 const readCount = reads.length - readCountBefore
 const after = await heap()
+if (scenario === 'tabs') assert.equal(paneWrites, 0, 'replacing a session in a pane must not rewrite the layout preference')
 if (scenario === 'idle') assert.equal(renders, 0, 'idle root stays stable')
 if (scenario === 'paused-live') {
   assert.equal(scroll().scrollTop, scrollBefore, 'paused reader anchor did not follow live deltas')

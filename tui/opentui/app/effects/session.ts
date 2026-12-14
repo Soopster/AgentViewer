@@ -447,14 +447,15 @@ export function runSessionDetailLoadEffect(ctx: SessionDetailLoadEffectContext) 
     && recordedMtime >= targetLastModified
     && !awaitingPersistedTurnRef.current
     && !liveTranscriptBaselineRef.current.has(targetKey)
-  const timer = setTimeout(() => {
+  const open = () => {
     noteTuiNavLatency('select-to-open', performance.now() - navStartedAt)
-    // Display is owned by refreshSelectedSessionDetail's cache-first branch,
-    // which is single-flight-gated: if a load is already running (still
-    // scrubbing) it defers without rendering this session, so intermediates
-    // never open. The previously-shown transcript stays put until we settle.
     void refreshSelectedSessionDetail(target, true)
-  }, opensFromCache ? DETAIL_OPEN_CACHED_DELAY_MS : openDelayMs())
+  }
+  // Join the selection effect's state updates on a cache hit. Even a
+  // zero-delay timer can push the new transcript into a later frame.
+  const delay = opensFromCache ? DETAIL_OPEN_CACHED_DELAY_MS : openDelayMs()
+  if (delay === 0 && opensFromCache) return open()
+  const timer = setTimeout(open, delay)
   return () => clearTimeout(timer)
 }
 

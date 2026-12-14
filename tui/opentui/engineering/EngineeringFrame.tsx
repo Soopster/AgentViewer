@@ -166,10 +166,10 @@ export function EngineeringFrame(props: Props) {
       return changed ? next : previous
     })
   }, [active, processes, setChecks])
-  const observedSessions = useMemo(() => (props.sessions ?? (props.session ? [props.session] : [])).filter(session => engineeringSessionInRepo(session, root)).map(session => ({
+  const observedSessions = useMemo(() => !active ? [] : (props.sessions ?? (props.session ? [props.session] : [])).filter(session => engineeringSessionInRepo(session, root)).map(session => ({
     key: sessionKey(session), title: engineeringSessionTitle(session), provider: session.provider,
     version: `${session.transcriptUpdatedAt ?? session.lastModified ?? ''}:${engineeringSessionTitle(session)}`,
-  })), [props.sessions, props.session, root])
+  })), [active, props.sessions, props.session, root])
   const observedAttention = useMemo(() => {
     const keys = new Set(observedSessions.map(session => session.key))
     return props.attention.filter(item => keys.has(item.sessionKey))
@@ -185,7 +185,7 @@ export function EngineeringFrame(props: Props) {
   const pendingSourceSeen = useRef(false)
   const currentWorkSession: WorkSession | null = props.session ? { key: sessionKey(props.session), title: engineeringSessionTitle(props.session), provider: props.session.provider } : null
   const selectedMessageKey = props.getSelectedMessageKey?.() ?? props.selectedMessageKey
-  const selectedMessage = props.cards.find(card => card.key === selectedMessageKey) ?? null
+  const selectedMessage = active && selectedMessageKey ? props.cards.find(card => card.key === selectedMessageKey) ?? null : null
   const selectedMessageFiles = useMemo(() => selectedMessageKey ? [...sourceIndex].flatMap(([path, items]) => items.some(item => [item.request?.key, item.edit.key, item.response?.key].includes(selectedMessageKey)) ? [path] : []) : [], [sourceIndex, selectedMessageKey])
   const handoff = useMemo(() => active ? `${taskBriefMarkdown(brief)}\n\n${engineeringHandoff({
     title: props.session ? engineeringSessionTitle(props.session) : 'Engineering handoff',

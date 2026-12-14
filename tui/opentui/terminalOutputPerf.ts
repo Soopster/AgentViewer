@@ -4,6 +4,7 @@
 // measure the terminal emulator's final pixel presentation.
 import { Writable } from 'node:stream'
 import { createCliRenderer, TextRenderable } from '@opentui/core'
+import { createCompactingStdout } from './compactStdout'
 import { resolveRenderPolicy } from './renderPolicy'
 import { summarizeFrameTimes } from './performanceBudget'
 
@@ -19,14 +20,17 @@ if (realTerminal && !process.stdout.isTTY) throw new Error('Real terminal mode n
 const seconds = positive(process.env.OUTPUT_SECONDS, 3)
 const bytesPerSecond = positive(process.env.OUTPUT_BYTES_PER_SECOND, Infinity)
 const scenario = process.env.OUTPUT_SCENARIO ?? 'stream'
-if (!['stream', 'scroll', 'resize'].includes(scenario)) throw new Error('OUTPUT_SCENARIO must be stream, scroll, or resize')
+const resizing = scenario === 'resize' || scenario === 'resize-direct'
+if (!resizing && scenario !== 'stream' && scenario !== 'scroll') throw new Error('OUTPUT_SCENARIO must be stream, scroll, resize or resize-direct')
 const fullRepaint = process.env.AGENT_VIEWER_FULL_REPAINT === '1'
 let bytes = 0
 let writes = 0
+let escapes = 0
 const sink = new Writable({
   write(chunk: Buffer, _encoding, callback) {
     bytes += chunk.length
     writes++
+    for (let i = chunk.indexOf(0x1b); i !== -1; i = chunk.indexOf(0x1b, i + 1)) escapes++
     if (realTerminal) process.stdout.write(chunk, callback)
     else if (Number.isFinite(bytesPerSecond)) setTimeout(callback, Math.ceil(chunk.length * 1000 / bytesPerSecond))
     else callback()
@@ -34,8 +38,9 @@ const sink = new Writable({
 })
 const width = realTerminal ? process.stdout.columns : 140
 const height = realTerminal ? process.stdout.rows : 44
+const output = sink as NodeJS.WriteStream
 const renderer = await createCliRenderer({
-  stdout: sink as NodeJS.WriteStream,
+  stdout: policy.compactOutput ? createCompactingStdout(output) : output,
   width, height, remote: true, screenMode: 'alternate-screen',
   exitOnCtrlC: true, exitSignals: [], useMouse: false, consoleMode: 'disabled',
   maxFps: policy.maxFps, gatherStats: true, maxStatSamples: 10_000,
@@ -62,6 +67,7 @@ await new Promise(resolve => setTimeout(resolve, 250))
 renderer.resetStats()
 bytes = 0
 writes = 0
+escapes = 0
 const started = performance.now()
 let updates = 0
 let streamTimer: ReturnType<typeof setTimeout> | undefined
@@ -75,10 +81,15 @@ const producer = setInterval(() => {
     }, policy.liveTextFlushMs)
   } else {
     offset = (offset + 3) % (lines.length - height)
-    if (scenario === 'resize') renderer.resize(width - (updates % 2) * 10, height - (updates % 2) * 4)
+    if (resizing) {
+      const cols = Math.max(1, width - (updates % 2) * 10)
+      const rows = Math.max(1, height - (updates % 2) * 4)
+      if (scenario === 'resize-direct') renderer.resize(cols, rows)
+      else renderer.requestResize(cols, rows)
+    }
     draw()
   }
-}, scenario === 'resize' ? 16 : 2)
+}, resizing ? 16 : 2)
 await new Promise(resolve => setTimeout(resolve, seconds * 1000))
 clearInterval(producer)
 if (streamTimer !== undefined) clearTimeout(streamTimer)
@@ -87,7 +98,7 @@ draw()
 await new Promise(resolve => setTimeout(resolve, 250))
 const elapsedMs = performance.now() - started
 const stats = renderer.getStats()
-const delivered = { bytes, writes }
+const delivered = { bytes, writes, escapes, finalWidth: renderer.terminalWidth, finalHeight: renderer.terminalHeight }
 renderer.destroy()
 await renderer.closed
 console.log(JSON.stringify({

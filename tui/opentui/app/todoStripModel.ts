@@ -19,9 +19,21 @@ function todosOf(card: TuiTranscriptCard): StripTodo[] | null {
   return todos
 }
 
+// Cached tabs remount the pane with the same immutable projection. Cache
+// negative results too, since those require scanning the entire transcript.
+const taskStrips = new WeakMap<readonly TuiTranscriptCard[], TaskStripState | null>()
+
 /** The open session's current todo list, read from its newest TodoWrite call (each call restates the whole list).
  * Null when there is none, or nothing is left to do — a finished plan earns no row. */
 export function latestTaskStrip(cards: readonly TuiTranscriptCard[]): TaskStripState | null {
+  const cached = taskStrips.get(cards)
+  if (cached !== undefined) return cached
+  const strip = findTaskStrip(cards)
+  taskStrips.set(cards, strip)
+  return strip
+}
+
+function findTaskStrip(cards: readonly TuiTranscriptCard[]): TaskStripState | null {
   for (let index = cards.length - 1; index >= 0; index -= 1) {
     const card = cards[index]!
     const inner = (card as AgentToolGroupCard).agentToolCards ?? [card]

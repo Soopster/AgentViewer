@@ -334,6 +334,15 @@ export type SplitTranscriptPaneProps = {
   shouldYieldToForeground: () => boolean
 }
 
+const lastErrorByCards = new WeakMap<readonly TuiTranscriptCard[], TuiTranscriptCard | null>()
+function lastPersistedError(cards: readonly TuiTranscriptCard[]) {
+  const cached = lastErrorByCards.get(cards)
+  if (cached !== undefined) return cached
+  const error = cards.findLast(card => card.lines.some(line => line.tone === 'result_error')) ?? null
+  lastErrorByCards.set(cards, error)
+  return error
+}
+
 export function SplitTranscriptPaneInner({
   session,
   theme,
@@ -483,7 +492,7 @@ export function SplitTranscriptPaneInner({
   const lightRef = useRef({ light: lightView, start: lightStart })
   lightRef.current = { light: lightView, start: lightStart }
 
-  const persistedError = useMemo(() => cards.findLast(card => card.lines.some(line => line.tone === 'result_error')), [cards])
+  const persistedError = lastPersistedError(cards)
   const activityReport = useMemo(() => {
     const last = liveCards.at(-1) ?? cards.at(-1)
     const errorCard = liveCards.findLast(card => card.lines.some(line => line.tone === 'result_error')) ?? persistedError

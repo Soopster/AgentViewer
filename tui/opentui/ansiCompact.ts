@@ -49,6 +49,16 @@ function updateAttrs(attrs: string, code: number, text: string): string {
 
 function applySgr(style: Style, params: string): Style {
   if (params === '' || params === '0') return RESET
+  // OpenTUI emits foreground and background in separate sequences for
+  // every run. Keep standalone colours intact instead of splitting them
+  // into channels and joining them back together on the input thread.
+  if (params === '49') return style.bg === '' ? style : { ...style, bg: '' }
+  if (params === '39') return style.fg === '' ? style : { ...style, fg: '' }
+  if (/^[34]8;(?:2;\d+;\d+;\d+|5;\d+)$/.test(params)) {
+    return params[0] === '3'
+      ? { fg: params, bg: style.bg, attrs: style.attrs }
+      : { fg: style.fg, bg: params, attrs: style.attrs }
+  }
   const parts = params.split(';')
   let { fg, bg, attrs } = style
   for (let i = 0; i < parts.length; i++) {
@@ -178,7 +188,9 @@ export function createAnsiCompactor(): AnsiCompactor {
         continue
       }
       if (final === 'H' && /^\d+;\d+$/.test(body)) {
-        const [r, c] = body.split(';').map(Number)
+        const separator = body.indexOf(';')
+        const r = Number(body.slice(0, separator))
+        const c = Number(body.slice(separator + 1))
         if (r === row && c === col) continue
         out += raw
         row = r

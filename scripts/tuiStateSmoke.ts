@@ -40,6 +40,11 @@ try {
   // grow with every session ever opened.
   const paused = (key: string) => ({ followTail: false, cursorKey: key, topKey: null, expandedKeys: [], collapsedKeys: [] })
   const tail = { followTail: true, cursorKey: null, topKey: null, expandedKeys: [], collapsedKeys: [] }
+  const settings = path.join(dir, 'tui.json')
+  const untouched = readFileSync(settings, 'utf8') + '\n'
+  writeFileSync(settings, untouched)
+  await tui.setConfiguredTuiSessionReaderState('codex:unseen', tail)
+  assert.equal(readFileSync(settings, 'utf8'), untouched, 'visiting a new session at the tail does not rewrite preferences')
   await Promise.all([
     tui.setConfiguredTuiSessionReaderState('codex:a', paused('card-a')),
     tui.setConfiguredTuiSessionReaderState('codex:b', paused('card-b')),

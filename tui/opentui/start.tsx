@@ -78,11 +78,17 @@ if (process.env.AGENT_VIEWER_FULL_REPAINT === '1') {
 // The renderer follows resizes itself only when its stdout is process.stdout, which a
 // compacting wrapper is not (Windows emits 'resize' on the stream, POSIX SIGWINCH).
 if (TUI_RENDER_POLICY.compactOutput) {
+  // Use the same debounced path as native stdout. It also remembers a
+  // shrink and return to the original size that still needs a repaint.
   const followResize = () => {
-    if (process.stdout.columns > 0 && process.stdout.rows > 0) renderer.resize(process.stdout.columns, process.stdout.rows)
+    if (process.stdout.columns > 0 && process.stdout.rows > 0) renderer.requestResize(process.stdout.columns, process.stdout.rows)
   }
   process.stdout.on('resize', followResize)
   if (process.platform !== 'win32') process.on('SIGWINCH', followResize)
+  renderer.once('destroy', () => {
+    process.stdout.off('resize', followResize)
+    if (process.platform !== 'win32') process.off('SIGWINCH', followResize)
+  })
 }
 
 // The terminals this TUI holds can be driven from a shell: `agent-viewer terminal …`.

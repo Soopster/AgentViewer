@@ -5560,12 +5560,25 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   })
   const modOpenFile = useStableEvent((path: string, line?: number) => openEditorAt(path, line ?? null))
   const modAppActions = useMemo(() => ({ runCommand: runCommandForPlugin, openSession: openSessionAtMessage, openFile: modOpenFile, readFocus: () => terminalFocusedRef.current }), [runCommandForPlugin, openSessionAtMessage, modOpenFile])
+  // Selection changes independently of the session catalogue.
+  const modSessions = useMemo<import('../../lib/plugins/modApp').ModAppSnapshot['sessions']>(() => {
+    const byKey = new Map(sessions.map(session => [sessionKey(session), session]))
+    for (const session of openTabSessions) byKey.set(sessionKey(session), session)
+    return Array.from(byKey, ([key, session]) => {
+      const activity = sidebarSessionActivity.get(key)
+      return {
+        key, title: formatSessionTitle(session), cwd: session.cwd || null,
+        activity: activity === 'needs-input' || activity === 'running' || activity === 'waiting' ? activity : 'idle',
+        target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId },
+      }
+    })
+  }, [sessions, openTabSessions, sidebarSessionActivity])
   const modAppSnapshot = useMemo<Omit<import('../../lib/plugins/modApp').ModAppSnapshot, 'version' | 'instanceId' | 'commands'>>(() => ({ renderer: 'tui', cwd: gitRepoCwd || null, theme: themeMode, focused: terminalFocusedRef.current,
     focusedSurface: pluginOverlay ?? (surfacePanelOpen && surfacePanelFocused ? activeSurface(surfacePanel)?.kind : null) ?? focusedWindowSurface ?? null,
     surfaces: [...new Set([...windowSurfaces, ...popoverTabs, ...(pluginOverlay ? [pluginOverlay] : []), ...(surfacePanelOpen ? surfacePanel.surfaces.map(surface => surface.kind) : [])])].map(id => ({ id, placement: id === pluginOverlay ? 'overlay' : surfacePanelOpen && surfacePanel.surfaces.some(surface => surface.kind === id) ? 'panel' : popoverTabs.includes(id) ? 'tab' : 'window' })),
     selectedKey: selectedSessionKey,
-    sessions: [...new Map([...sessions, ...openTabSessions].map(session => [sessionKey(session), session])).values()].map(session => ({ key: sessionKey(session), title: formatSessionTitle(session), cwd: session.cwd || null, activity: sidebarSessionActivity.get(sessionKey(session)) === 'needs-input' ? 'needs-input' : sidebarSessionActivity.get(sessionKey(session)) === 'running' ? 'running' : sidebarSessionActivity.get(sessionKey(session)) === 'waiting' ? 'waiting' : 'idle', target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } })),
-  } as const), [gitRepoCwd, themeMode, pluginOverlay, surfacePanelOpen, surfacePanel, surfacePanelFocused, focusedWindowSurface, windowSurfaces, popoverTabs, selectedSessionKey, sessions, openTabSessions, sidebarSessionActivity])
+    sessions: modSessions,
+  } as const), [gitRepoCwd, themeMode, pluginOverlay, surfacePanelOpen, surfacePanel, surfacePanelFocused, focusedWindowSurface, windowSurfaces, popoverTabs, selectedSessionKey, modSessions])
   useModAppHost(modAppSnapshot, modAppActions)
   const toggleVelocityScroll = useStableEvent(() => {
     setVelocityScrollEnabled((v) => {
@@ -6097,7 +6110,9 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     setWindowSurfaces(keys.filter(isSurfaceWindowKey).map(surfaceIdOfKey))
     setSplitPinnedKeys(sessionKeys)
     setSplitPaneCount(sessionKeys.length)
-    if (!engineeringLayout.active) void writeTuiSplitPanes(sessionKeys.length).catch(() => {})
+    // Swapping tabs replaces a pin without changing the split preference.
+    // Saving it synchronously reads, writes and renames tui.json.
+    if (!engineeringLayout.active && sessionKeys.length !== splitPaneCount) void writeTuiSplitPanes(sessionKeys.length).catch(() => {})
     if (tree) setWindowSplitTree(tree)
     else if (!windowSplitTree && splitArrangement === 'split' && keys.length > SPLIT_PANE_MAX) setWindowArrangement('main-stack', splitReaderLast)
   })

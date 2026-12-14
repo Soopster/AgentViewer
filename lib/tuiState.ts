@@ -129,7 +129,7 @@ async function loadTuiState(): Promise<TuiState> {
  * nothing can interleave inside it — written by temp-and-rename, and a file that
  * cannot be parsed is backed up before it is replaced (herdr #4125).
  */
-function mergeTuiStateSync(update: Partial<TuiState> | ((current: TuiState) => Partial<TuiState>)): void {
+function mergeTuiStateSync(update: Partial<TuiState> | ((current: TuiState) => Partial<TuiState> | null)): void {
   let current: TuiState = {}
   let unreadable = false
   try {
@@ -137,6 +137,8 @@ function mergeTuiStateSync(update: Partial<TuiState> | ((current: TuiState) => P
   } catch (error) {
     unreadable = (error as NodeJS.ErrnoException).code !== 'ENOENT'
   }
+  const changes = typeof update === 'function' ? update(current) : update
+  if (changes === null) return
   mkdirSync(path.dirname(TUI_STATE_FILE), { recursive: true })
   if (unreadable) {
     // A backup that fails leaves the original in place rather than replacing
@@ -145,7 +147,6 @@ function mergeTuiStateSync(update: Partial<TuiState> | ((current: TuiState) => P
   }
   const temporary = `${TUI_STATE_FILE}.${randomUUID()}.tmp`
   try {
-    const changes = typeof update === 'function' ? update(current) : update
     writeFileSync(temporary, JSON.stringify({ ...current, ...changes }, null, 2), 'utf8')
     renameSync(temporary, TUI_STATE_FILE)
     batch = undefined
@@ -587,6 +588,9 @@ export async function setConfiguredTuiSessionReaderState(
     const current = parsed.sessionReaderState && typeof parsed.sessionReaderState === 'object'
       ? parsed.sessionReaderState as Record<string, unknown>
       : {}
+    // An ordinary visit at the tail has nothing to save or clear. Avoid
+    // rewriting the whole preferences file after each navigation pause.
+    if (isDefaultSessionReaderState(sessionReaderState) && !Object.hasOwn(current, sessionKey)) return null
     const next: Record<string, TuiSessionReaderState> = {}
     for (const [key, value] of Object.entries(current)) {
       if (key === sessionKey) continue

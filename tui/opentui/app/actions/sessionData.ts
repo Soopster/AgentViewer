@@ -129,20 +129,6 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
   // rather than flashing a spinner while disk IO / JSON parsing runs. A
   // background refresh still fires below so the UI catches up.
   if (foreground) {
-    // Coalesce FIRST, before touching the display: if a foreground load is
-    // already running, the user is still scrubbing — just remember the latest
-    // target and bail without rendering this fly-by session. The in-flight
-    // load's finally runs the latest pending target when the worker frees, so
-    // neither the worker queue nor the transcript view churns mid-scrub.
-    if (foregroundLoadInFlightRef.current) {
-      pendingForegroundLoadRef.current = session
-      return
-    }
-    foregroundLoadInFlightRef.current = true
-
-    // Worker idle → this is a settled open. Show the last-known detail
-    // immediately (cache hit) rather than flashing a spinner while the
-    // background refresh below runs.
     const shared = loader.peek(session, densityRef.current, showToolCallsRef.current)
     if (shared) {
       sessionDetailOwnerKeys.set(shared.detail, cacheKeyForGuards)
@@ -151,6 +137,25 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
       else sessionDetailMtimeRef.current.delete(cacheKeyForGuards)
     }
     const cached = sessionDetailCacheRef.current.get(cacheKeyForGuards)
+    const recordedMtime = sessionDetailMtimeRef.current.get(cacheKeyForGuards)
+    const fresh = cached && typeof sessionLastModified === 'number'
+      && recordedMtime != null && recordedMtime >= sessionLastModified
+      && loader.hasCurrentParsers(cached)
+      && !awaitingPersistedTurnRef.current
+      && !liveTranscriptBaselineRef.current.has(cacheKeyForGuards)
+      && !sessionIsRunning
+    // Only reads need the worker queue. A fresh tab can take ownership of
+    // the display while the old read finishes filling its own cache.
+    if (foregroundLoadInFlightRef.current && !fresh) {
+      pendingForegroundLoadRef.current = session
+      return
+    }
+    if (fresh) {
+      ++detailRequestRef.current
+      pendingForegroundLoadRef.current = null
+    } else {
+      foregroundLoadInFlightRef.current = true
+    }
     if (cached) {
       navDetailSetAtRef.current = { key: cacheKeyForGuards, at: performance.now() }
       setSessionDetail(cached)
@@ -165,35 +170,15 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
           refreshSessionMetadata(session, false, cached, cached, false)
         }, 0)
       }
-      // Session file unchanged since the cached detail was read → the worker
-      // re-read would return identical content. Skip it entirely so settling
-      // on a recently-visited session costs nothing (the same guard the
-      // background poll uses; the next sessions-list refresh catches a stale
-      // lastModified). Never skip while a live turn is in flight.
-      const recordedMtime = sessionDetailMtimeRef.current.get(cacheKeyForGuards)
-      if (
-        typeof sessionLastModified === 'number'
-        && recordedMtime != null
-        && recordedMtime >= sessionLastModified
-        && loader.hasCurrentParsers(cached)
-        && !awaitingPersistedTurnRef.current
-        && !liveTranscriptBaselineRef.current.has(cacheKeyForGuards)
-        && !sessionIsRunning
-      ) {
+      if (fresh) {
         setError((current) => current?.startsWith('Failed to load session detail') ? null : current)
-        foregroundLoadInFlightRef.current = false
-        const next = pendingForegroundLoadRef.current
-        if (next) {
-          pendingForegroundLoadRef.current = null
-          void refreshSelectedSessionDetail(next, true)
-        }
         return
       }
     } else {
       setLoadingDetail(true)
     }
   }
-  // Take the request id only once this call is actually going to read.
+  // Deferred opens must leave the current request id alone.
   // Taking it before the coalesce branch above meant every DEFERRED call
   // (each scrub settle while a load was running) bumped the counter and
   // invalidated the in-flight read — whose completed result was then thrown
@@ -705,7 +690,8 @@ export function runPersistReaderState(ctx: PersistReaderStateContext) {
   // — not on every j/k keystroke. This was a visible hitch on large
   // sessions when rapidly navigating the cursor on Windows.
   readerStateWriteTimeoutRef.current = setTimeout(() => {
-    const validKeys = new Set(transcriptCards.map((card) => card.key))
+    const needsKeys = (!followTail && transcriptCursorKey !== null) || expandedCardKeys.size > 0 || collapsedCardKeys.size > 0
+    const validKeys = new Set(needsKeys ? transcriptCards.map((card) => card.key) : [])
     const persistState: TuiSessionReaderState = {
       followTail,
       cursorKey: followTail ? null : (transcriptCursorKey && validKeys.has(transcriptCursorKey) ? transcriptCursorKey : null),

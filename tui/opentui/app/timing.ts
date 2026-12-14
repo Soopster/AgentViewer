@@ -35,7 +35,7 @@ export const ATTENTION_DONE_LIMIT = 20
 // Two delays, because the two cases cost wildly different amounts. A session
 // whose detail is already cached and mtime-fresh opens with no read and no
 // reformat at all — waiting on it buys nothing and is pure added latency, so
-// it opens on the next tick. Everything else pays a worker round-trip, which
+// it opens in the selection effect. Everything else pays a worker round-trip, which
 // is what the debounce protects; the neighbour warm and the single-flight
 // coalescing in refreshSelectedSessionDetail keep that cheap enough that it
 // needs far less than the 200ms this used to sit at.
