@@ -31,7 +31,7 @@ export type PluginPermissionsService = {
 /** Read-only project state for the selected conversation; either read may answer null when unavailable. */
 export type PluginRepositoryService = {
   readonly readGit: (cwd: string) => Promise<import('../gitProvider').GitSummary | null>
-  readonly readProof: (cwd: string, signal: AbortSignal) => Promise<import('./proof').ProofSnapshot | null>
+  readonly readProof: (cwd: string, signal?: AbortSignal) => Promise<import('./proof').ProofSnapshot | null>
 }
 
 export type PluginApplicationServices = {

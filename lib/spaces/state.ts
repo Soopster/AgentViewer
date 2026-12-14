@@ -24,6 +24,22 @@ export type SpacesState = { workspacesEnabled?: boolean; version: 1; spaces: Spa
 export const WEB_SPACE_VALUE_PREFIX = 'web:'
 
 export function canonicalSpacePath(cwd: string): string { try { return realpathSync(cwd) } catch { return path.resolve(cwd) } }
+const canonicalPaths = new Map<string, string>()
+/**
+ * `canonicalSpacePath` remembered for the process, for code that resolves many paths per render (the rail
+ * scopes every listed session). A realpath is a filesystem call per path (a handle open on Windows), and a
+ * per-render cache started empty again on every workspace switch. A directory moved while the TUI runs keeps
+ * its old answer until restart, which only affects which rail scope a session is listed under.
+ */
+export function canonicalSpacePathCached(cwd: string): string {
+  let resolved = canonicalPaths.get(cwd)
+  if (resolved === undefined) {
+    resolved = canonicalSpacePath(cwd)
+    if (canonicalPaths.size >= 4096) canonicalPaths.delete(canonicalPaths.keys().next().value!)
+    canonicalPaths.set(cwd, resolved)
+  }
+  return resolved
+}
 export function spacesFile(root: string): string { return path.join(root, '.agent-viewer-data', 'spaces.json') }
 export const createWorkspace = (name = '1'): Workspace => ({ id: randomUUID(), name, values: { workspaceLaunched: false, workspaceHasSession: false } })
 export const encodeSpaceValue = (_key: string, value: unknown): unknown => value instanceof Set ? { $spaceType: 'set', values: [...value] } : value instanceof Map ? { $spaceType: 'map', values: [...value] } : value

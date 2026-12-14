@@ -70,6 +70,8 @@ type Press =
   | { wheel: 'up' | 'down' }
   // Bytes straight to stdin, for keys the mock has no name for (PgUp/PgDn).
   | { raw: string }
+  // A second workspace in this space, made through the controller (setup only).
+  | { addWorkspace: true }
 
 type Scenario = {
   name: string
@@ -189,6 +191,14 @@ const SCENARIOS: Scenario[] = [
   { name: 'editor-nav', setup: [{ key: 'e', ctrl: true }], press: [{ key: 'j' }, { key: 'k' }], expect: 'EDITOR' },
   // Opening a second tab: Tab into the reader promotes the preview to a tab, so
   // focusing two different sessions leaves two tabs to switch between.
+  // ⇧← / ⇧→ between two workspaces, each with a session open: a switch remounts the workspace root.
+  {
+    name: 'workspace-switch',
+    setup: [TAB, TAB, { addWorkspace: true }, { key: 'j' }, { key: 'j' }, TAB, TAB],
+    press: [{ key: 'ARROW_LEFT', shift: true }, { key: 'ARROW_RIGHT', shift: true }],
+    intervalMs: 600,
+    seconds: 12,
+  },
   {
     name: 'tab-switch',
     setup: [TAB, TAB, { key: 'j' }, { key: 'j' }, TAB, TAB],
@@ -683,7 +693,10 @@ const mountedWindow = () => {
 }
 
 const send = async (p: Press) => {
-  if ('wheel' in p) {
+  if ('addWorkspace' in p) {
+    const controller = spaces.controller!
+    controller.addWorkspace(controller.activeSpace()!.id)
+  } else if ('wheel' in p) {
     const sb = transcript()
     if (!sb) return
     await setup.mockMouse.scroll(sb.x + Math.floor(sb.width / 2), sb.y + Math.floor(sb.height / 2), p.wheel)

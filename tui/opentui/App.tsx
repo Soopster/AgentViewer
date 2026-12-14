@@ -185,7 +185,7 @@ import {
 } from '../../lib/composerAttachments'
 import { getProviderAccent, getThemePalette, setTerminalPaletteTheme, terminalPaletteTheme, type TerminalReportedColors, setActiveTheme, type TuiDensity, type TuiThemeMode, type TuiTranscriptView } from '../theme'
 import { patchTuiSession, readTuiDensity, readTuiDiffLayout, readTuiFocusMode, readTuiStickyHeaders, readTuiLightweightWindows, readTuiProvider, readTuiProviderInstances, readTuiRailVisible, readTuiSessionDiagnostics, readTuiSessionReaderState, readTuiSessionMetadata, readTuiSidebarSort, readTuiHideScratchSessions, readTuiShowSettledSessions, writeTuiShowSettledSessions, updateTuiSessionInbox, readTuiSidebarWidth, readTuiShowToolCalls, readTuiTabsEnabled, readTuiTabOrientation, readTuiSplitPanes, readTuiSplitOrientation, readTuiSplitReaderShare, readTuiDaemonWarning, readTuiTheme, readTuiThemeFollow, readTuiBorders, readTuiTranscriptView, readTuiWorktreePaths, readTuiCustomViews, writeTuiCustomViews, readTuiTranscriptWidth, readTuiVelocityScroll, readTuiSurfacePanelPlacement, readTuiWindowArrangement, readTuiSessionBookmarkIds, readTuiAllBookmarks, toggleTuiSessionBookmark, runTuiSessionAction, streamTuiSessionTurn, sendTuiCrossSessionMessage, interruptTuiSessionTurn, searchTuiSessionIndex, listTuiRunningSessions, listTuiAddressableSessions, readTuiRuntimeActivity, dismissTuiViewerAttention, createTuiSession, forkTuiSession, rewindTuiSession, listTuiCheckpoints, restoreTuiCheckpoint, readTuiComposerOptions, listTuiProtocolRuns, readTuiProtocolRun, startTuiProtocolRun, stopTuiProtocolRun, cleanupTuiProtocolRunWorktrees, createTuiWorktreeTask, findTuiWorktreeTask, mergeTuiWorktreeTask, removeTuiWorktreeTask, type WorktreeTask, prewarmTuiSession, writeTuiDensity, writeTuiDiffLayout, writeTuiFocusMode, writeTuiStickyHeaders, writeTuiLightweightWindows, writeTuiProvider, writeTuiRailVisible, writeTuiSessionReaderState, writeTuiShowToolCalls, writeTuiSidebarSort, writeTuiHideScratchSessions, writeTuiSidebarWidth, writeTuiTabsEnabled, writeTuiTabOrientation, writeTuiSplitPanes, writeTuiSplitOrientation, writeTuiSplitReaderShare, writeTuiTheme, writeTuiThemeFollow, writeTuiBorders, writeTuiThemeSync, writeTuiTranscriptView, writeTuiTranscriptWidth, writeTuiVelocityScroll, writeTuiSurfacePanelPlacement, writeTuiWindowArrangement, type TuiSessionDetail, type TuiProviderInstanceChoice, type TuiDiffLayout, type TuiSidebarSort, type TuiTranscriptWidth } from '../../lib/tui/service'
-import { peekTuiClaudePlanLimits, readTuiClaudePlanLimits, readTuiLineHistory, readTuiDailySummary, readTuiWhatsNew } from '../../lib/tui/service'
+import { peekTuiClaudePlanLimits, peekTuiWorktreePaths, readTuiClaudePlanLimits, readTuiLineHistory, readTuiDailySummary, readTuiWhatsNew } from '../../lib/tui/service'
 import type { DailySummaryRange } from '../../lib/dailySummary'
 import { buildSelectionAskPrompt, type SelectionAskInput } from '../../lib/selectionAsk'
 import { type ClaudePlanLimits } from '../../lib/claudePlanLimits'
@@ -723,7 +723,8 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   // The rail's tag chips: the most used tags across the provider's sessions.
   const sidebarTags = useMemo(() => popularSessionTags(sessions), [sessions])
   // The project's worktrees, read only while the rail is scoped to the project and includes them.
-  const [worktreePaths, setWorktreePaths] = useState<readonly string[]>(NO_WORKTREES)
+  // Seeded from the last read, so a workspace switch draws the rail's scope at once instead of after a spawn.
+  const [worktreePaths, setWorktreePaths] = useState<readonly string[]>(() => (workspaceCwd && peekTuiWorktreePaths(workspaceCwd)) || NO_WORKTREES)
   useEffect(() => {
     if (allProjects || !includeWorktrees || !workspaceCwd) return
     let cancelled = false
@@ -5647,7 +5648,8 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       case 'new-session': openNewSessionModal(); break
     }
   })
-  const readOverviewGit = useStableEvent((cwd: string) => readGitSummaryCached(cwd))
+  // Up to 4s old: the Omni bar remounts with every workspace and reads at once (three `git`s).
+  const readOverviewGit = useStableEvent((cwd: string) => readGitSummaryCached(cwd, { maxAgeMs: 4_000 }))
   const overviewEntry = (session: Session, seenIn?: string): ShellOverviewSession => ({
     key: sessionKey(session), title: formatSessionTitle(session), provider: session.provider,
     project: session.cwd?.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) ?? '',

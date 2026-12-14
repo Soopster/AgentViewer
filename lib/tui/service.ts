@@ -1639,7 +1639,31 @@ export async function setTuiSessionRecapsEnabled(enabled: boolean): Promise<bool
  * The project's other worktrees (`git worktree list`), for the rail's "include
  * worktrees" scope. Empty when `cwd` is not in a repository or git is missing.
  */
-export async function readTuiWorktreePaths(cwd: string): Promise<string[]> {
+const worktreePathCache = new Map<string, { at: number; paths: string[]; read?: Promise<string[]> }>()
+const WORKTREE_PATHS_TTL_MS = 60_000
+
+/**
+ * The last answer for `cwd`, if any. Every workspace mounts the rail afresh, and a spawn per mount
+ * is ~1ms here but tens of milliseconds on Windows, where creating a process blocks the caller.
+ */
+export function peekTuiWorktreePaths(cwd: string): string[] | null {
+  return worktreePathCache.get(cwd)?.paths ?? null
+}
+
+export function readTuiWorktreePaths(cwd: string): Promise<string[]> {
+  const entry = worktreePathCache.get(cwd)
+  if (entry?.read) return entry.read
+  if (entry && Date.now() - entry.at < WORKTREE_PATHS_TTL_MS) return Promise.resolve(entry.paths)
+  const read = readWorktreePathsUncached(cwd)
+  worktreePathCache.set(cwd, { at: entry?.at ?? 0, paths: entry?.paths ?? [], read })
+  void read.then(
+    paths => { worktreePathCache.set(cwd, { at: Date.now(), paths }) },
+    () => { worktreePathCache.delete(cwd) },
+  )
+  return read
+}
+
+async function readWorktreePathsUncached(cwd: string): Promise<string[]> {
   const { execFile } = await import('node:child_process')
   const { parseWorktreeList } = await import('../gitWorkspaceStatus')
   const raw = await new Promise<string>((resolve) => {

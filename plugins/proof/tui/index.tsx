@@ -139,7 +139,8 @@ function Evidence({ state, checks, cursor, setCursor, theme, textWidth }: { stat
 }
 
 function Status({ services, theme, width }: TuiPluginWidgetProps) {
-  const { snapshot, error } = useProof(services?.proof, services?.repository?.cwd ?? null)
+  // Ambient, as on the Web: a status line polls slowly and does not force a read on every mount.
+  const { snapshot, error } = useProof(services?.proof, services?.repository?.cwd ?? null, true)
   if (!snapshot || (!snapshot.config.checks.length && !snapshot.runs.length)) return null
   const status = error ? 'freshness unavailable' : proofSummary(snapshot)
   return <box height={1} width={width} backgroundColor={theme.surface}><text fg={status === 'passed' ? theme.green : status === 'failed' ? theme.red : theme.amber} wrapMode="none">{fitText(`Proof · ${status}`, width)}</text></box>

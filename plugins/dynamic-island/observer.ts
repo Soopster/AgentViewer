@@ -18,26 +18,33 @@ const ENDED_NOTICE_MS = 6000
 // Also outside the activation: a turn may end while the workspace is being switched.
 let previous = new Map<string, PluginSessionActivity>()
 let lastStarted = new Map<string, number>()
+// Project state is read slowly and only while the app is in front; the answer is cached and re-derived on every snapshot.
+// Outside the activation too: each workspace activates the island afresh, and a cache per activation re-read Git and
+// Proof (a `bun` child) on every switch, killing the previous read mid-start. That is two process launches per switch,
+// which on Windows block the render thread. A read is keyed by its cwd, so finishing after a switch is harmless.
+const REPO_REFRESH_MS = 30_000
+// One per directory: two workspaces in different repositories would otherwise evict each other on every switch.
+const repoReads = new Map<string, { git: GitSummary | null; proof: ProofSnapshot | null; at: number }>()
+const repoReading = new Set<string>()
 
 export const application: PluginApplicationModule = {
   apiVersion: PLUGIN_API_VERSION, pluginId: 'dynamic-island',
-  activate({ services, defer, signal }) {
+  activate({ services, defer }) {
     const indexSessions = createSessionIndex()
     const feed = services.activity!
     const permissions = services.permissions!
     const repository = services.repository!
-    // Project state is read slowly and only while the app is in front; the answer is cached and re-derived on every snapshot.
-    const REPO_REFRESH_MS = 30_000
-    let repoRead: { cwd: string; git: GitSummary | null; proof: ProofSnapshot | null; at: number } | null = null
-    let repoReading = false
     // Turning the island off forgets its history, so turning it on replays nothing.
-    defer(() => { if (!isPluginEnabled('dynamic-island')) { previous = new Map(); lastStarted = new Map(); endedTurns.clear(); firstSeen.clear() } })
+    defer(() => { if (!isPluginEnabled('dynamic-island')) { previous = new Map(); lastStarted = new Map(); endedTurns.clear(); firstSeen.clear(); repoReads.clear() } })
     defer(() => { feed.removeSource('sessions'); feed.removeSource(APPROVALS_SOURCE); feed.removeSource(TEAM_SOURCE); feed.removeSource(HEALTH_SOURCE); feed.removeSource(REPO_SOURCE) })
     const refreshRepo = (cwd: string, at: number) => {
-      repoReading = true
-      void Promise.all([repository.readGit(cwd).catch(() => null), repository.readProof(cwd, signal).catch(() => null)])
-        .then(([git, proof]) => { if (!signal.aborted) repoRead = { cwd, git, proof, at } })
-        .finally(() => { repoReading = false })
+      repoReading.add(cwd)
+      void Promise.all([repository.readGit(cwd).catch(() => null), repository.readProof(cwd).catch(() => null)])
+        .then(([git, proof]) => {
+          repoReads.delete(cwd); repoReads.set(cwd, { git, proof, at })
+          if (repoReads.size > 8) repoReads.delete(repoReads.keys().next().value!)
+        })
+        .finally(() => { repoReading.delete(cwd) })
     }
     return {
       onSessionActivity(snapshot) {
@@ -49,10 +56,11 @@ export const application: PluginApplicationModule = {
         feed.replaceSource(APPROVALS_SOURCE, approvalActivities(pending, titles, targets, permissions, snapshot.now))
         if (snapshot.teams) feed.replaceSource(TEAM_SOURCE, teamActivities(snapshot.teams, titles, targets, snapshot.now))
         const cwd = snapshot.cwd ?? null
-        if (!cwd) { repoRead = null; feed.removeSource(REPO_SOURCE) }
+        if (!cwd) feed.removeSource(REPO_SOURCE)
         else {
-          if (!repoReading && snapshot.focused !== false && (repoRead?.cwd !== cwd || snapshot.now - repoRead.at >= REPO_REFRESH_MS)) refreshRepo(cwd, snapshot.now)
-          if (repoRead?.cwd === cwd) {
+          const repoRead = repoReads.get(cwd)
+          if (!repoReading.has(cwd) && snapshot.focused !== false && (!repoRead || snapshot.now - repoRead.at >= REPO_REFRESH_MS)) refreshRepo(cwd, snapshot.now)
+          if (repoRead) {
             const selected = snapshot.selectedKey
             feed.replaceSource(REPO_SOURCE, repoActivities({ cwd, git: repoRead.git, proof: repoRead.proof, now: snapshot.now,
               turnRunning: selected !== null && snapshot.activity.get(selected) === 'running', target: selected ? targets.get(selected) : undefined }))

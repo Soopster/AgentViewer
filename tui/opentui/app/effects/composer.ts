@@ -429,8 +429,10 @@ export function runComposerGitSummaryEffect(ctx: ComposerGitSummaryEffectContext
   // snaps it back, so the indicator is current exactly when it is moving.
   let delay = gitPollMs()
   let lastSignature: string | null = null
+  // The first read takes an answer up to one poll old: a workspace switch remounts this effect, and
+  // re-reading on every mount spawned three `git`s per switch (slow to create on Windows).
   const refresh = async (force: boolean) => {
-    const summary = await readGitSummaryCached(composerWorkingDirectory, { force })
+    const summary = await readGitSummaryCached(composerWorkingDirectory, force ? { force } : { maxAgeMs: gitPollMs() })
     if (cancelled) return
     setComposerGitSummary(summary)
     const signature = JSON.stringify(summary)

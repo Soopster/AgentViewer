@@ -13,7 +13,7 @@
 // inspection heartbeats observe reload markers without scanning project folders.
 // Refused declarations are reported without loading executable code.
 import compactMemoryTranscript from '../../plugins/compact-memory-transcript/plugin.json'
-import { readModReloadRequest } from './modReload'
+import { readModReloadRequest, readModReloadRequestRecent } from './modReload'
 import { ensureModWatcher } from './modWatch'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import os from 'node:os'
@@ -92,7 +92,7 @@ declare global {
 
 /** The process's discovery, read once. */
 export function localPluginDiscovery(): LocalPluginDiscovery {
-  const request = readModReloadRequest()
+  const request = readModReloadRequestRecent()
   const dir = localPluginsDir()
   // Editing a mod reloads it: watch the directories this discovery reads (once per process).
   ensureModWatcher(() => [dir, ...readModReloadRequest().developmentDirs])

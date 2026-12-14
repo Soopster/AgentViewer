@@ -40,9 +40,12 @@ function resolveEntry(entry: IdeEntry, env: Env, platform: NodeJS.Platform): str
 }
 
 let detectCache: { at: number; key: string; value: readonly { id: IdeId; label: string; executable: string }[] } | null = null
-const DETECT_TTL_MS = 60_000
+// Long: on Windows detection is an existence check per PATH directory, PATHEXT extension and candidate
+// (hundreds of synchronous calls), and workspace activation asks again. An editor installed meanwhile
+// appears within ten minutes or on restart.
+const DETECT_TTL_MS = 10 * 60_000
 
-/** The editors installed here. A stat per candidate, no spawn; cached for a minute. */
+/** The editors installed here. A stat per candidate, no spawn; cached for ten minutes. */
 export function detectIdes(env: Env = process.env, platform: NodeJS.Platform = process.platform, now = Date.now()) {
   const key = `${platform}\0${env.PATH ?? ''}\0${env.HOME ?? ''}`
   if (detectCache && detectCache.key === key && now - detectCache.at < DETECT_TTL_MS) return detectCache.value

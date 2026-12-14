@@ -10,7 +10,7 @@ import type { TeamAttention } from '../../teamAttentionStore'
 import { createSidebarSessionSearch } from '../../sidebarSessionSearch'
 import { hideScratchSessions } from '../../scratchSessions'
 import React, { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react'
-import { canonicalSpacePath } from '../../spacesStore'
+import { canonicalSpacePathCached } from '../../../../lib/spaces/state'
 import { useWorkspaceState } from '../../workspaceContext'
 import { formatSessionProject, type TuiTranscriptCard } from '../../../format'
 import { type TuiTranscriptView } from '../../../theme'
@@ -152,15 +152,9 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
   )
   const normalizedSessionQuery = sessionSearchQuery.trim().toLowerCase()
   const projectScope = useMemo(() => {
-    const paths = new Map<string, string>()
-    const project = canonicalSpacePath(workspaceCwd)
-    const worktrees = worktreePaths.map(canonicalSpacePath)
-    return (session: Session) => {
-      if (!session.cwd) return false
-      let cwd = paths.get(session.cwd)
-      if (!cwd) { cwd = canonicalSpacePath(session.cwd); paths.set(session.cwd, cwd) }
-      return sessionInProjectScope(cwd, project, worktrees)
-    }
+    const project = canonicalSpacePathCached(workspaceCwd)
+    const worktrees = worktreePaths.map(canonicalSpacePathCached)
+    return (session: Session) => !!session.cwd && sessionInProjectScope(canonicalSpacePathCached(session.cwd), project, worktrees)
   }, [workspaceCwd, worktreePaths])
   const otherSpaceOpenKeys = useMemo(() => new Set(otherSpaceOpenSessions.map(sessionKey)), [otherSpaceOpenSessions])
   // Another Space's pinned, running, open and needs-input sessions stay reachable from here.

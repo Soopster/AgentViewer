@@ -6,6 +6,10 @@ import { stabilizeSessionIdentities } from './model'
 
 type CatalogRequest = { key: string; abort: AbortController; promise: Promise<boolean | void> }
 
+// The last answer per query. Switching workspace (or scope) back to a query shows its list at once and
+// refreshes it behind, instead of a loading state over the previous project's sessions.
+const CATALOG_CACHE_MAX = 8
+
 /** Owns one catalog resource. Query binding lives in useSessionCatalogQuery so
  * navigation can derive a query from the catalog without a dependency cycle. */
 export function useSessionCatalog() {
@@ -16,6 +20,7 @@ export function useSessionCatalog() {
   const queryRef = useRef<SessionCatalogQuery | null>(null)
   const mountedRef = useRef(false)
   const lastReadRef = useRef('')
+  const cacheRef = useRef(new Map<string, Session[]>())
 
   const cancel = useCallback(() => {
     requestRef.current?.abort.abort()
@@ -39,6 +44,11 @@ export function useSessionCatalog() {
     requestRef.current?.abort.abort()
     const request: CatalogRequest = { key, abort: new AbortController(), promise: Promise.resolve() }
     requestRef.current = request
+    const cached = background ? undefined : cacheRef.current.get(key)
+    if (cached) {
+      setSessions(previous => stabilizeSessionIdentities(previous, cached))
+      background = true
+    }
     setLoading(!background)
     if (!background) setError(null)
     request.promise = (async () => {
@@ -47,6 +57,9 @@ export function useSessionCatalog() {
         if (request.abort.signal.aborted || requestRef.current !== request) return
         setSessions(previous => stabilizeSessionIdentities(previous, incoming))
         setError(null)
+        const cache = cacheRef.current
+        cache.delete(key); cache.set(key, incoming)
+        if (cache.size > CATALOG_CACHE_MAX) cache.delete(cache.keys().next().value!)
         // `false` lets the poll back off: each read is real work for the server.
         const read = key + JSON.stringify(incoming)
         const changed = read !== lastReadRef.current
@@ -74,8 +87,9 @@ export function useSessionCatalog() {
   const update = useCallback((transform: (previous: Session[]) => Session[], target?: SessionIdentity) => {
     if (!mountedRef.current) return
     if (target && queryRef.current && !catalogIncludesSessionInstance(queryRef.current, target)) return
-    // A response fetched before an optimistic mutation must not undo it.
+    // A response fetched before an optimistic mutation must not undo it, nor a cached one.
     cancel()
+    cacheRef.current.clear()
     setSessions(transform)
   }, [cancel])
 

@@ -37,6 +37,10 @@ export function loadEffectiveCardRules(modDirs: readonly { readonly id: string; 
   return { dir: own.dir, rules, invalid, origins }
 }
 
+let revision = 0
+/** Bumped by every write here, so a reader caching the rules sees this process's own changes at once. */
+export function cardRulesRevision(): number { return revision }
+
 export function recipesDir(): string {
   return process.env.AGENT_VIEWER_UI_RECIPES_DIR || join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'agent-viewer', 'ui-recipes')
 }
@@ -92,6 +96,7 @@ export function writeCardRule(rule: unknown, dir = recipesDir(), meta: WriteMeta
   const temp = `${path}.${process.pid}.tmp`
   writeFileSync(temp, `${JSON.stringify(stored, null, 2)}\n`, { mode: 0o600 })
   renameSync(temp, path)
+  revision++
   cache.delete(dir)
   appendCardHistory(dir, { id: stored.id, actor: meta.actor, action: previous ? meta.action : meta.action === 'create' ? 'create' : meta.action, revision: stored.revision, summary: meta.summary ?? `${meta.action} ${stored.id}`, blockTypes: blockTypesOf(stored) })
   return stored
@@ -120,6 +125,7 @@ export function deleteCardRule(id: string, dir = recipesDir(), actor: CardHistor
   if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(id)) throw new Error('not a rule id')
   const rule = loadCardRules(dir).rules.find(entry => entry.id === id)
   rmSync(join(dir, `${id}.json`), { force: true })
+  revision++
   cache.delete(dir)
   if (rule) appendCardHistory(dir, { id, actor, action: 'delete', revision: currentRevision(rule), summary: `deleted ${id}`, blockTypes: blockTypesOf(rule) })
 }

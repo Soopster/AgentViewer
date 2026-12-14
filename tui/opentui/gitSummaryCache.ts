@@ -54,12 +54,13 @@ function evictOldest() {
  * Read `cwd`'s git summary, reusing an answer newer than `TTL_MS` and joining a
  * read already in flight. `force` skips the cached value but still joins an
  * in-flight read — a poll tick wants fresh data, not a duplicate spawn.
+ * `maxAgeMs` widens the reuse window for a reader that is about to poll anyway.
  */
-export function readGitSummaryCached(cwd: string, options?: { force?: boolean }): Promise<GitSummary | null> {
+export function readGitSummaryCached(cwd: string, options?: { force?: boolean; maxAgeMs?: number }): Promise<GitSummary | null> {
   const now = Date.now()
   const existing = entries.get(cwd)
   if (existing?.inFlight) return existing.inFlight
-  if (existing && !options?.force && now - existing.at < TTL_MS) return Promise.resolve(existing.summary)
+  if (existing && !options?.force && now - existing.at < Math.max(TTL_MS, options?.maxAgeMs ?? 0)) return Promise.resolve(existing.summary)
 
   const entry: Entry = { at: now, summary: existing?.summary ?? null, inFlight: null }
   const read = fetchGitSummary(cwd, runGitCommand)

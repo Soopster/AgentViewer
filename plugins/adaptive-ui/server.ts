@@ -5,7 +5,7 @@ import type { PluginBehaviorModule } from '../../lib/plugins/behavior'
 import { hasNativeToolCard } from '../../lib/plugins/nativeTools'
 import { cardRuleMatches, cardRuleSpecificity, mcpServerOf, renderCardRule } from '../../lib/plugins/cardTemplates'
 import { clearPluginToolCardCache } from '../../lib/plugins/toolCards'
-import { recipesDir } from '../../lib/adaptiveUi/store'
+import { cardRulesRevision, recipesDir } from '../../lib/adaptiveUi/store'
 import { effectiveRules, noteInteraction, noteToolCompleted, recordShape } from '../../lib/adaptiveUi/runtime'
 import { redactForSample, redactResultJson, redactResultText } from '../../lib/adaptiveUi/shapes'
 
@@ -14,12 +14,24 @@ import { redactForSample, redactResultJson, redactResultText } from '../../lib/a
 let watcher: FSWatcher | null = null
 let watchedDir = ''
 let debounce: ReturnType<typeof setTimeout> | null = null
+// The rules for one burst of cards. Loading them is a directory scan per rules folder plus the mod
+// discovery marker, and a transcript asks once or twice per card: hundreds of synchronous filesystem
+// calls per open, each far slower on Windows. The watcher drops this early; the age bounds the rest.
+const RULES_MEMO_MS = 1000
+let rulesMemo: { at: number; revision: number; value: ReturnType<typeof effectiveRules> } | null = null
+function currentRules(): ReturnType<typeof effectiveRules> {
+  const now = Date.now()
+  const revision = cardRulesRevision()
+  if (!rulesMemo || rulesMemo.revision !== revision || now - rulesMemo.at >= RULES_MEMO_MS) rulesMemo = { at: now, revision, value: effectiveRules() }
+  return rulesMemo.value
+}
+
 function ensureWatching(): void {
   const dir = recipesDir()
   if (watcher && watchedDir === dir) return
   watcher?.close(); watcher = null; watchedDir = dir
   try {
-    watcher = watch(dir, () => { if (debounce) clearTimeout(debounce); debounce = setTimeout(() => { debounce = null; clearPluginToolCardCache() }, 200); debounce.unref?.() })
+    watcher = watch(dir, () => { rulesMemo = null; if (debounce) clearTimeout(debounce); debounce = setTimeout(() => { debounce = null; clearPluginToolCardCache() }, 200); debounce.unref?.() })
     watcher.unref?.()
     watcher.on('error', () => { watcher?.close(); watcher = null })
   } catch { /* the directory does not exist yet: it is watched again on the next call, once a rule has been written */ }
@@ -28,6 +40,7 @@ function ensureWatching(): void {
 /** A reload disposes the behavior host: stop watching and drop pending work so a fresh host starts clean. */
 function closeRecipeWatcher(): void {
   counted.clear()
+  rulesMemo = null
   if (debounce) { clearTimeout(debounce); debounce = null }
   watcher?.close(); watcher = null; watchedDir = ''
 }
@@ -55,7 +68,7 @@ export const behavior: PluginBehaviorModule = {
     const context = { tool: { name: tool.name, input: tool.input }, ...(result ? { result: { text: result.text, isError: result.isError, ...(result.json !== undefined ? { json: result.json } : {}) } } : {}) }
     const native = hasNativeToolCard(tool.name)
     let best: ReturnType<typeof effectiveRules>['rules'][number] | null = null
-    for (const rule of effectiveRules().rules) {
+    for (const rule of currentRules().rules) {
       if (rule.status !== 'active' || (native && !rule.overridesNative) || !cardRuleMatches(rule, context)) continue
       if (!best || cardRuleSpecificity(rule) > cardRuleSpecificity(best)) best = rule
     }
@@ -65,7 +78,7 @@ export const behavior: PluginBehaviorModule = {
     }
     // No active rule. A draft that matches is offered as a labelled preview beside the built-in card, so a person can judge it on a real call.
     let draft: ReturnType<typeof effectiveRules>['rules'][number] | null = null
-    for (const rule of effectiveRules().rules) {
+    for (const rule of currentRules().rules) {
       if (rule.status !== 'draft' || rule.match.kind === 'system' || (native && !rule.overridesNative) || !cardRuleMatches(rule, context)) continue
       if (!draft || cardRuleSpecificity(rule) > cardRuleSpecificity(draft)) draft = rule
     }
@@ -86,7 +99,7 @@ export const behavior: PluginBehaviorModule = {
     const failed = block.payload.level === 'error' || typeof block.payload.error === 'string'
     const context = { kind: 'system' as const, tool: { name: block.subtype, input: block.payload }, result: { text: '', isError: failed } }
     let best: ReturnType<typeof effectiveRules>['rules'][number] | null = null
-    for (const rule of effectiveRules().rules) {
+    for (const rule of currentRules().rules) {
       if (rule.status !== 'active' || rule.match.kind !== 'system' || !cardRuleMatches(rule, context)) continue
       if (!best || cardRuleSpecificity(rule) > cardRuleSpecificity(best)) best = rule
     }

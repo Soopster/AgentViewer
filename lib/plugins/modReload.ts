@@ -16,7 +16,19 @@ export function readModReloadRequest(): ModReloadRequest {
     return { revision: value.revision, developmentDirs: value.developmentDirs }
   } catch { return { revision: 'initial', developmentDirs: [] } }
 }
+let recent: { at: number; file: string; value: ModReloadRequest } | null = null
+/**
+ * The marker as read within the last second. Discovery runs on hot paths (once per tool card through
+ * plugin behaviours), and a file read each time is a synchronous call on the render thread. Another
+ * process's reload is seen at most a second late; this process's own is seen at once.
+ */
+export function readModReloadRequestRecent(now = Date.now()): ModReloadRequest {
+  const file = modReloadPath()
+  if (!recent || recent.file !== file || now - recent.at >= 1000) recent = { at: now, file, value: readModReloadRequest() }
+  return recent.value
+}
 export function requestModReload(developmentDirs?: readonly string[]): ModReloadRequest {
+  recent = null
   const dirs = developmentDirs ?? readModReloadRequest().developmentDirs
   if (dirs.length > 20) throw new Error('At most 20 development directories may be loaded')
   const value = { revision: randomUUID(), developmentDirs: [...new Set(dirs.map(dir => path.resolve(dir)))] }
