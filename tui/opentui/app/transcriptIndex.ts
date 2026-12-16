@@ -88,18 +88,43 @@ export function createLazyTranscriptIndexLookup(
 // only the last query per projection. Extending it can only remove hits.
 const lastSearch = new WeakMap<readonly TuiTranscriptCard[], { query: string; matches: number[] }>()
 const noMatches: number[] = []
+
+// Rebuilding the whole lowercase transcript on rapid reopen creates enough
+// allocation churn to raise Bun RSS. Share it across panes and live tails,
+// then drop it after a quiet period even if the session stays open.
+let haystacks: WeakMap<TuiTranscriptCard, string> | undefined
+let searchExpiry: ReturnType<typeof setTimeout> | undefined
+
+export function releaseTranscriptSearchCache() {
+  clearTimeout(searchExpiry)
+  searchExpiry = undefined
+  haystacks = undefined
+}
+
+export function searchHaystack(card: TuiTranscriptCard): string {
+  const hit = haystacks?.get(card)
+  if (hit !== undefined) return hit
+  const value = card.searchHaystackLower
+  haystacks?.set(card, value)
+  return value
+}
+
 export function transcriptSearchMatches(cards: readonly TuiTranscriptCard[], query: string): number[] {
   if (!query) return noMatches
   const previous = lastSearch.get(cards)
   if (previous?.query === query) return previous.matches
+  haystacks ??= new WeakMap()
+  clearTimeout(searchExpiry)
+  searchExpiry = setTimeout(releaseTranscriptSearchCache, 15_000)
+  searchExpiry.unref?.()
   const matches: number[] = []
   if (previous && query.includes(previous.query)) {
     for (const index of previous.matches) {
-      if (cards[index]!.searchHaystackLower.includes(query)) matches.push(index)
+      if (searchHaystack(cards[index]!).includes(query)) matches.push(index)
     }
   } else {
     for (let index = 0; index < cards.length; index++) {
-      if (cards[index]!.searchHaystackLower.includes(query)) matches.push(index)
+      if (searchHaystack(cards[index]!).includes(query)) matches.push(index)
     }
   }
   lastSearch.set(cards, { query, matches })

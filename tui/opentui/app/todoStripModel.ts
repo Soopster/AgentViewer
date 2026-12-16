@@ -1,4 +1,5 @@
 import type { TuiTranscriptCard } from '../../format'
+import { canonicalToolName } from '../../format/tools'
 import type { AgentToolGroupCard } from './types'
 
 export type StripTodo = { status: 'completed' | 'in_progress' | 'pending' | 'other'; text: string }
@@ -8,6 +9,9 @@ const GLYPH_STATUS: Record<string, StripTodo['status']> = { '✓': 'completed', 
 export const TODO_STRIP_GLYPH: Record<StripTodo['status'], string> = { completed: '✓', in_progress: '◐', pending: '○', other: '·' }
 
 function todosOf(card: TuiTranscriptCard): StripTodo[] | null {
+  // Accessing expandedLines materializes deferred tool output. Only inspect
+  // possible TodoWrite calls, keeping the line fallback for older cards.
+  if (card.toolNames?.length && !card.toolNames.some(name => canonicalToolName(name) === 'TodoWrite')) return null
   const lines = card.expandedLines.length > 0 ? card.expandedLines : card.lines
   if (!lines[0]?.text.startsWith('tool TodoWrite')) return null
   const todos: StripTodo[] = []
@@ -36,9 +40,9 @@ export function latestTaskStrip(cards: readonly TuiTranscriptCard[]): TaskStripS
 function findTaskStrip(cards: readonly TuiTranscriptCard[]): TaskStripState | null {
   for (let index = cards.length - 1; index >= 0; index -= 1) {
     const card = cards[index]!
-    const inner = (card as AgentToolGroupCard).agentToolCards ?? [card]
-    for (let at = inner.length - 1; at >= 0; at -= 1) {
-      const todos = todosOf(inner[at]!)
+    const inner = (card as AgentToolGroupCard).agentToolCards
+    for (let at = (inner?.length ?? 1) - 1; at >= 0; at -= 1) {
+      const todos = todosOf(inner ? inner[at]! : card)
       if (!todos) continue
       const done = todos.filter((todo) => todo.status === 'completed').length
       if (todos.length === 0 || done === todos.length) return null

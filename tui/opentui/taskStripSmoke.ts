@@ -16,6 +16,9 @@ const group = { key: 'g', role: 'assistant', category: 'technical', lines: [{ te
 
 const state = latestTaskStrip([old, group])
 assert.deepEqual([state?.done, state?.total, state?.active], [2, 4, 'Fix surface resize'], 'newest call wins, found inside a group')
+for (const name of ['TodoWrite', 'todo_write', 'todo']) {
+  assert.deepEqual(latestTaskStrip([{ ...current, toolNames: [name] }]), state)
+}
 assert.equal(latestTaskStrip([]), null)
 assert.equal(latestTaskStrip([todoCard('x', [['✓', 'a'], ['✓', 'b']])]), null, 'a finished plan takes no row')
 assert.equal(taskStripRows(state, false), 1)

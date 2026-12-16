@@ -4,7 +4,7 @@ import { summarizeShellCommand } from './shellSummary'
 import type { TuiTranscriptWidth } from '../../../lib/tuiState'
 import { mergeFileEditStats } from '../../../lib/turnEditStats'
 import type { ProviderSelection } from '../../../lib/types'
-import type { TuiTranscriptCard, TuiTranscriptCardLine, TuiTranscriptCodeBlock } from '../../format'
+import { deferredToolSummary, transcriptSearchText, type TuiTranscriptCard, type TuiTranscriptCardLine, type TuiTranscriptCodeBlock } from '../../format'
 import { canonicalToolName, normalizedToolKey } from '../../format/tools'
 import { BASH_OK_LINE } from '../../format/types'
 import type { TuiTranscriptView, TuiThemePalette } from '../../theme'
@@ -222,6 +222,7 @@ function agentsToolCollapsedLines(card: TuiTranscriptCard): TuiTranscriptCardLin
 }
 export function agentsToolSummaryLine(card: TuiTranscriptCard): TuiTranscriptCardLine {
   const toolLine = card.lines.find((line) => line.tone === 'tool')
+    ?? deferredToolSummary(card)?.header
     ?? card.expandedLines.find((line) => line.tone === 'tool')
     ?? card.expandedLines[0]
     ?? card.lines[0]
@@ -305,6 +306,23 @@ export function isStreamGhostCard(card: TuiTranscriptCard): boolean {
   })
   return !hasRealLine(card.lines) && !card.codeBlocks?.length && !hasRealLine(card.expandedLines)
 }
+// The first card supplies metadata only. Spreading it would invoke its
+// expansion and search getters even though the group replaces those fields.
+function groupMetadata(card: TuiTranscriptCard) {
+  const metadata: Partial<TuiTranscriptCard> = {}
+  for (const key of Object.keys(card) as (keyof TuiTranscriptCard)[]) {
+    if (key === 'expandedLines' || key === 'codeBlocks' || key === 'searchText' || key === 'searchHaystackLower') continue
+    Reflect.set(metadata, key, card[key])
+  }
+  return metadata
+}
+
+function groupSearch(card: AgentToolGroupCard, lower: boolean) {
+  const members = card.agentToolCards!
+  const text = members.map(transcriptSearchText).join('\n')
+  return lower ? `${members.map(member => member.label).join('\n')}\n${text}`.toLowerCase() : text
+}
+
 // A live tail produces a new array, but completed tool runs usually keep
 // every member. Check the middle too, since a result can arrive out of order.
 const toolGroups = new WeakMap<TuiTranscriptCard, AgentToolGroupCard>()
@@ -333,9 +351,9 @@ function groupToolCards(
     }
     const last = pending[pending.length - 1]
     const lines = pending.map(agentsToolSummaryLine)
-    const searchText = pending.map((card) => card.searchText).join('\n')
     const groupCard: AgentToolGroupCard = {
-      ...first,
+      ...groupMetadata(first),
+      role: first.role,
       key: `agents-tools:${first.key}:${last.key}:${pending.length}`,
       agentToolCards: pending,
       label: `${pending.length} tool ${pending.length === 1 ? 'call' : 'calls'}`,
@@ -344,8 +362,8 @@ function groupToolCards(
       compactSummary: lines.map((line) => line.text).join(' · '),
       lines,
       expandedLines: lines,
-      searchText,
-      searchHaystackLower: `${pending.map((card) => card.label).join('\n')}\n${searchText}`.toLowerCase(),
+      get searchText() { return groupSearch(this, false) },
+      get searchHaystackLower() { return groupSearch(this, true) },
       codeBlocks: undefined,
       editDiff: undefined,
       markdownContent: undefined,
@@ -431,8 +449,10 @@ function projectTranscriptCards(cards: TuiTranscriptCard[], spec: ViewSpec): Tui
 function hasActivityLogHeader(card: TuiTranscriptCard): boolean {
   if (card.category !== 'technical' || card.thinkingTranscript
     || card.images?.length || card.asyncQuestions?.length || card.subagentDepth
-    || card.expandedLines[0]?.tone !== 'tool' || streamToolSummaryName(card) === 'ask user') return false
-  return !card.expandedLines.some((line, index) => index > 0 && (line.tone === 'tool' || line.tone === 'thinking'))
+    || streamToolSummaryName(card) === 'ask user') return false
+  const summary = deferredToolSummary(card)
+  if (summary) return summary.singleHeader
+  return card.expandedLines[0]?.tone === 'tool' && !card.expandedLines.some((line, index) => index > 0 && (line.tone === 'tool' || line.tone === 'thinking'))
 }
 function canSummarizeActivity(card: TuiTranscriptCard): boolean {
   return !card.pending && hasActivityLogHeader(card) && streamToolCardMarker(card) === '●'

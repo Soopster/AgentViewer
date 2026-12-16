@@ -5,7 +5,7 @@ import { buildThreadedMessages } from '../../lib/threading'
 import { formatTranscriptCards } from '../format'
 import { buildInputPerfMessages } from './inputPerfFixture'
 import { groupStreamToolCards, historicalTurnSummaries } from './app/transcriptRows'
-import { transcriptSearchMatches } from './app/transcriptIndex'
+import { releaseTranscriptSearchCache, transcriptSearchMatches } from './app/transcriptIndex'
 import { scrollMarkerTargets } from './app/ScrollMarkers'
 import { toolOutputPreview } from './app/toolOutputPreview'
 import { createTaskMessageMerge } from './app/slices/taskPanelMessages'
@@ -65,6 +65,10 @@ function measure(name: string, operation: () => unknown) {
 measure('Group after append', () => groupStreamToolCards([...cards, cards[0]!]))
 measure('Window summaries', () => historicalTurnSummaries(cards, false, 'auto', cards.length - 24, cards.length))
 measure('Marker layout', () => scrollMarkerTargets(cards, track, 40))
+measure('Search open after expiry', () => {
+  releaseTranscriptSearchCache()
+  transcriptSearchMatches([...cards], 's')
+})
 measure('Search typing', () => { for (const query of queries) transcriptSearchMatches(cards, query) })
 
 const { promptNavigationState } = await import('./app/PromptNavigation')

@@ -923,13 +923,17 @@ function canDeferTool(blocks: ThreadedBlock[]): boolean {
 
 const deferredTools = new WeakMap<TuiTranscriptCard, ThreadedBlock[]>()
 
+// The built-in formatter was selected when the card was created. A plugin
+// registered later must not change either the search result or the output.
+function expandedToolBlock(block: ThreadedBlock) {
+  return withBlockExtras(block, formatBlockExpandedContent(block, undefined, undefined, true))
+}
+
 function expandTool(card: TuiTranscriptCard) {
   const blocks = deferredTools.get(card)!
-  // Use the built-in formatter selected at creation, even if a plugin has
-  // since registered an override.
-  const { processedLines, codeBlocks } = extractCodeBlocksFromBlocks(blocks, block =>
-    withBlockExtras(block, formatBlockExpandedContent(block, undefined, undefined, true)))
+  const { processedLines, codeBlocks } = extractCodeBlocksFromBlocks(blocks, expandedToolBlock)
   deferredTools.delete(card)
+  toolSummaries.delete(card)
   Object.defineProperty(card, 'expandedLines', { value: processedLines, writable: true, enumerable: true, configurable: true })
   if (Object.getOwnPropertyDescriptor(card, 'codeBlocks')?.get) {
     Object.defineProperty(card, 'codeBlocks', { value: codeBlocks.length ? codeBlocks : undefined, writable: true, enumerable: true, configurable: true })
@@ -962,27 +966,67 @@ function installToolExpansion(card: WireCard, blocks: ThreadedBlock[]) {
 // first read. Every reader sees exactly what an eager card holds.
 const deferredSearchCards = new WeakSet<TuiTranscriptCard>()
 
-function settleCardSearchText(card: TuiTranscriptCard, searchText?: string, searchHaystackLower?: string): void {
-  deferredSearchCards.delete(card)
-  const text = searchText ?? cardSearchText(card.expandedLines)
-  Object.defineProperty(card, 'searchText', { value: text, writable: true, enumerable: true, configurable: true })
-  Object.defineProperty(card, 'searchHaystackLower', {
-    value: searchHaystackLower ?? cardSearchHaystack(card.label, text),
-    writable: true,
-    enumerable: true,
-    configurable: true,
-  })
+// Deferred tools have no text fences or MCP blocks. Their optional Read
+// code block is separate from the lines, so scans can skip parsing the file.
+function deferredToolLines(blocks: ThreadedBlock[]) {
+  const lines: TuiTranscriptCardLine[] = []
+  for (const block of blocks) {
+    const normalized = block.type === 'tool_thread' ? normalizeToolThreadForTui(block) : block
+    for (const line of expandedToolBlock(normalized)) if (line.text.trim()) lines.push(line)
+  }
+  return lines
+}
+
+export function transcriptSearchText(card: TuiTranscriptCard): string {
+  if (!deferredSearchCards.has(card)) return card.searchText
+  const blocks = deferredTools.get(card)
+  return cardSearchText(blocks ? deferredToolLines(blocks) : card.expandedLines)
+}
+
+type ToolSummary = {
+  header: TuiTranscriptCardLine | undefined
+  singleHeader: boolean
+  error: boolean
+  warning: boolean
+}
+const toolSummaries = new WeakMap<TuiTranscriptCard, ToolSummary>()
+
+// Grouping and status markers scan the whole transcript on live updates.
+// Keep only the header and flags, never the command output or source file.
+export function deferredToolSummary(card: TuiTranscriptCard): ToolSummary | undefined {
+  const blocks = deferredTools.get(card)
+  if (!blocks) return undefined
+  const cached = toolSummaries.get(card)
+  if (cached) return cached
+  const lines = deferredToolLines(blocks)
+  const summary = {
+    header: lines.find(line => line.tone === 'tool') ?? lines[0],
+    singleHeader: lines[0]?.tone === 'tool' && !lines.some((line, i) => i > 0 && (line.tone === 'tool' || line.tone === 'thinking')),
+    error: lines.some(line => line.tone === 'result_error'),
+    warning: lines.some(line => line.tone === 'system'),
+  }
+  toolSummaries.set(card, summary)
+  return summary
+}
+
+function cacheSearchValue(card: TuiTranscriptCard, key: 'searchText' | 'searchHaystackLower', value: string) {
+  if (key === 'searchText') deferredSearchCards.delete(card)
+  Object.defineProperty(card, key, { value, writable: true, enumerable: true, configurable: true })
+  return value
 }
 
 const DEFERRED_SEARCH_TEXT: PropertyDescriptor = {
-  get(this: TuiTranscriptCard) { settleCardSearchText(this); return this.searchText },
-  set(this: TuiTranscriptCard, value: string) { settleCardSearchText(this, value) },
+  get(this: TuiTranscriptCard) { return cacheSearchValue(this, 'searchText', transcriptSearchText(this)) },
+  set(this: TuiTranscriptCard, value: string) { cacheSearchValue(this, 'searchText', value) },
   enumerable: true,
   configurable: true,
 }
 const DEFERRED_SEARCH_HAYSTACK: PropertyDescriptor = {
-  get(this: TuiTranscriptCard) { settleCardSearchText(this); return this.searchHaystackLower },
-  set(this: TuiTranscriptCard, value: string) { settleCardSearchText(this, undefined, value) },
+  get(this: TuiTranscriptCard) {
+    // The reader owns the short-lived lowercase cache.
+    return cardSearchHaystack(this.label, transcriptSearchText(this))
+  },
+  set(this: TuiTranscriptCard, value: string) { cacheSearchValue(this, 'searchHaystackLower', value) },
   enumerable: true,
   configurable: true,
 }
@@ -1004,7 +1048,9 @@ export function deferTranscriptCardSearchText(card: TuiTranscriptCard, blocks?: 
  *  its search strings: a spread would read them, which derives both for every
  *  card of a density switch. The copy defers too, and keeps the key order. */
 export function withTranscriptCardPreview(card: TuiTranscriptCard, lines: TuiTranscriptCardLine[], compactSummary: string): TuiTranscriptCard {
-  if (!deferredSearchCards.has(card)) return { ...card, lines, compactSummary }
+  if (!deferredSearchCards.has(card) && !deferredTools.has(card) && !Object.getOwnPropertyDescriptor(card, 'searchHaystackLower')?.get) {
+    return { ...card, lines, compactSummary }
+  }
   const copy = {} as Record<string, unknown>
   const blocks = deferredTools.get(card)
   const source = card as unknown as Record<string, unknown>

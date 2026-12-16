@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { createLazyTranscriptIndexLookup, firstCardIndex, promptAt, promptIndex, transcriptSearchMatches } from './transcriptIndex'
+import { compactStableFingerprint } from '../../../lib/compactFingerprint'
+import { searchHaystack, createLazyTranscriptIndexLookup, firstCardIndex, promptAt, promptIndex, transcriptSearchMatches } from './transcriptIndex'
 import { earlierMessagesText } from './chromeText'
 import { SessionPrStrip } from './SessionPrStrip'
 import { viewPlainTurnSummary, type ViewSpec } from '../../viewSpec'
@@ -497,8 +498,8 @@ export function SplitTranscriptPaneInner({
     const last = liveCards.at(-1) ?? cards.at(-1)
     const errorCard = liveCards.findLast(card => card.lines.some(line => line.tone === 'result_error')) ?? persistedError
     return {
-      version: JSON.stringify([cards.length, last?.key, last?.searchText, liveText]),
-      errorVersion: status === 'error' ? `load:${error}` : errorCard ? `${errorCard.key}:${errorCard.searchText}` : null,
+      version: compactStableFingerprint([cards.length, last?.key, last?.searchText, liveText]),
+      errorVersion: status === 'error' ? `load:${compactStableFingerprint(error)}` : errorCard ? compactStableFingerprint([errorCard.key, errorCard.searchText]) : null,
     }
   }, [cards, persistedError, liveCards, liveText, status, error])
   useEffect(() => {
@@ -559,8 +560,8 @@ export function SplitTranscriptPaneInner({
 
   // A search hit can sit inside a grouped tool row; the row is what the cursor lands on.
   const cardMatches = (card: TuiTranscriptCard, query: string): boolean =>
-    card.searchHaystackLower.includes(query)
-    || ((card as AgentToolGroupCard).agentToolCards ?? []).some((tool) => tool.searchHaystackLower.includes(query))
+    searchHaystack(card).includes(query)
+    || ((card as AgentToolGroupCard).agentToolCards ?? []).some((tool) => searchHaystack(tool).includes(query))
   // The handle is registered once per pane index; every method reads through a
   // ref so it never goes stale as cards stream in.
   useEffect(() => {

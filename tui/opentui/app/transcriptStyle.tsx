@@ -6,7 +6,7 @@ import { type NativeResourceOwner, SyntaxStyle, RGBA, type MouseEvent } from '@o
 import React from 'react'
 import { mergeFileEditStats } from '../../../lib/turnEditStats'
 import type { ProviderSelection } from '../../../lib/types'
-import type { TuiTranscriptCard, TuiTranscriptCardLine } from '../../format'
+import { deferredToolSummary, type TuiTranscriptCard, type TuiTranscriptCardLine } from '../../format'
 import { type TuiDensity, type TuiThemePalette, THEME, getProviderAccent } from '../../theme'
 import { formatElapsedClock } from './format'
 import type { CardLandmark, AgentToolGroupCard } from './types'
@@ -345,7 +345,17 @@ export function streamToolGroupMarker(cards: TuiTranscriptCard[]): string {
   let hasPending = false
   for (const card of cards) {
     if (card.pending) hasPending = true
-    for (const line of [...card.lines, ...card.expandedLines]) {
+    for (const line of card.lines) {
+      if (line.tone === 'result_error') return '×'
+      if (line.tone === 'system') hasWarning = true
+    }
+    const summary = deferredToolSummary(card)
+    if (summary) {
+      if (summary.error) return '×'
+      if (summary.warning) hasWarning = true
+      continue
+    }
+    for (const line of card.expandedLines) {
       if (line.tone === 'result_error') return '×'
       if (line.tone === 'system') hasWarning = true
     }
