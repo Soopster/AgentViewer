@@ -248,8 +248,12 @@ function parseBashResultMeta(raw: string): { outputLineCount: number; exitCode: 
   let outputLineCount = 0
   let exitCode: number | null = null
   let durationMs: number | null = null
-  for (const rawLine of raw.split('\n')) {
-    const trimmed = rawLine.trim()
+  let start = 0
+  while (start < raw.length) {
+    const newline = raw.indexOf('\n', start)
+    const end = newline === -1 ? raw.length : newline
+    const trimmed = raw.slice(start, end).trim()
+    start = end + 1
     if (!trimmed) continue
     const exitMatch = trimmed.match(/^exit_code:\s*(-?\d+)$/i)
     if (exitMatch?.[1]) {
@@ -281,7 +285,15 @@ function parseBashResultMeta(raw: string): { outputLineCount: number; exitCode: 
 function resultLineCount(thread: ToolThread): number {
   const raw = resultTextOf(thread)
   if (!raw) return 0
-  return raw.split('\n').filter((entry) => entry.trim().length > 0).length
+  let count = 0
+  let start = 0
+  while (start < raw.length) {
+    const newline = raw.indexOf('\n', start)
+    const end = newline === -1 ? raw.length : newline
+    if (raw.slice(start, end).trim()) count++
+    start = end + 1
+  }
+  return count
 }
 
 function githubToolLines(thread: ToolThread, expanded: boolean): TuiTranscriptCardLine[] | null {
@@ -899,11 +911,14 @@ type WireCard = TuiTranscriptCard & { deferredTool?: true }
 
 function canDeferTool(blocks: ThreadedBlock[]): boolean {
   const tool = blocks.at(-1)
-  if (tool?.type !== 'tool_thread' || (tool.toolUse.name !== 'Bash' && tool.toolUse.name !== 'Read')) return false
+  if (tool?.type !== 'tool_thread') return false
+  const name = canonicalToolName(tool.toolUse.name)
+  if (name !== 'Bash' && name !== 'Read' && name !== 'Grep' && name !== 'Glob') return false
   if (blocks.length !== 1 && !(blocks.length === 2 && blocks[0]?.type === 'thinking' && thinkingTranscriptText(blocks[0]).length <= 4096)) return false
-  const content = tool.result?.content
-  if (typeof content !== 'string' || content.length < 1024 || content.length > 65536 || content.includes('\x1b')) return false
-  return !tool.toolUse.pluginCard && !tool.toolUse.mcp && !tool.toolUse.input.asyncUserInput && !hasExpandedToolFormatter(tool.toolUse.name)
+  const raw = tool.result?.content
+  const content = Array.isArray(raw) && raw.length === 1 && raw[0]?.type === 'text' ? raw[0].text : raw
+  if (typeof content !== 'string' || content.length < 512 || content.length > 65536 || content.includes('\x1b')) return false
+  return !tool.toolUse.pluginCard && !mcpToolIdForThread(tool) && !tool.toolUse.input.asyncUserInput && !hasExpandedToolFormatter(name)
 }
 
 const deferredTools = new WeakMap<TuiTranscriptCard, ThreadedBlock[]>()
@@ -937,7 +952,7 @@ function installToolExpansion(card: WireCard, blocks: ThreadedBlock[]) {
   deferredTools.set(card, blocks)
   Object.defineProperty(card, 'expandedLines', DEFERRED_LINES)
   const tool = blocks.at(-1)
-  if (tool?.type === 'tool_thread' && tool.toolUse.name === 'Read') Object.defineProperty(card, 'codeBlocks', DEFERRED_CODE)
+  if (tool?.type === 'tool_thread' && canonicalToolName(tool.toolUse.name) === 'Read') Object.defineProperty(card, 'codeBlocks', DEFERRED_CODE)
 }
 
 // A card's two search strings are its expanded lines over again — 46% of a

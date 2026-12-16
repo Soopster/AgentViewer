@@ -516,7 +516,13 @@ if (useRealSessions) {
 } else {
   const fixedTimestamp = Date.UTC(2026, 0, 1)
   const provider = fixtureKind === 'trivial' ? 'codex' as const : 'claude' as const
-  const rawMessages = buildInputPerfMessages(fixtureKind, fixtureMessageCount, 'input-perf-session-0')
+  // INPUT_FIXTURE_DISTINCT=1: every read builds that session's own transcript,
+  // and the harness keeps none of them, so what stays in memory afterwards is
+  // what the app retained. Shared objects would make every cache look free.
+  const distinct = workspaceMemory || process.env.INPUT_FIXTURE_DISTINCT === '1'
+  // Do not build a second, permanently rooted transcript just to index
+  // cards. Distinct fixtures can index their first real delivery instead.
+  const rawMessages = distinct ? [] : buildInputPerfMessages(fixtureKind, fixtureMessageCount, 'input-perf-session-0')
   const { buildThreadedMessages } = await import('../../lib/threading')
   const { formatTranscriptCards } = await import('../format')
   const threadedMessages = buildThreadedMessages(rawMessages)
@@ -529,7 +535,8 @@ if (useRealSessions) {
     }
     return cards
   }
-  cardsFor('balanced').forEach((card, index) => cardIndexByKey.set(card.key, index))
+  const indexCards = (cards: TuiTranscriptCard[]) => cards.forEach((card, index) => cardIndexByKey.set(card.key, index))
+  if (!distinct) indexCards(cardsFor('balanced'))
   const sessions: Session[] = Array.from({ length: fixtureSessionCount }, (_, index) => ({
     sessionId: `input-perf-session-${index}`,
     provider,
@@ -546,10 +553,6 @@ if (useRealSessions) {
   // the reader keeps its transcript unmounted while the displayed detail
   // belongs to a session other than the selected one (isScrubbing). A detail
   // that always claimed to be session 0 left every reader scenario timing "…".
-  // INPUT_FIXTURE_DISTINCT=1: every read builds that session's own transcript,
-  // and the harness keeps none of them, so what stays in memory afterwards is
-  // what the app retained. Shared objects would make every cache look free.
-  const distinct = workspaceMemory || process.env.INPUT_FIXTURE_DISTINCT === '1'
   const distinctCards = new WeakMap<object, Map<TuiDensity, TuiTranscriptCard[]>>()
   const cardsOf = (threaded: object, density: TuiDensity) => {
     let byDensity = distinctCards.get(threaded)
@@ -563,6 +566,7 @@ if (useRealSessions) {
     const own = buildInputPerfMessages(fixtureKind, fixtureMessageCount, session.sessionId)
     const threaded = buildThreadedMessages(own)
     const transcriptCards = cardsOf(threaded, density)
+    if (!cardIndexByKey.size) indexCards(transcriptCards)
     if (workspaceMemory) {
       const key = sessionIdentityKey(session)
       const refs = workspaceSources.get(key) ?? []

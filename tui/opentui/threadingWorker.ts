@@ -332,12 +332,23 @@ function cacheKey(session: Session): string {
   return sessionIdentityKey(session)
 }
 
+let collectionPending = false
 function trimSessionBudget() {
-  sessionBudget.trim(key => {
+  const released = sessionBudget.trim(key => {
     threadingCacheByKey.delete(key)
     cardCacheByKey.delete(key)
     lastSentByKey.delete(key)
     dropLastFormattedForSession(key)
+  })
+  // Large session switches can leave several discarded transcripts in the
+  // worker heap before Bun collects. Wait until the reply and its local
+  // references are gone. Keep ordinary trims and the renderer off this path.
+  if (released < TRANSCRIPT_CACHE_BYTES || collectionPending) return
+  collectionPending = true
+  setImmediate(() => {
+    collectionPending = false
+    const bun = (globalThis as { Bun?: { gc(sync: boolean): void } }).Bun
+    bun?.gc(true)
   })
 }
 

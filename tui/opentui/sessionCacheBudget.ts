@@ -29,7 +29,8 @@ export class SessionCacheBudget {
     }
   }
   trim(evict: (key: string) => void = () => {}) {
-    let bytes = this.bytes
+    const initialBytes = this.bytes
+    let bytes = initialBytes
     for (const [key, size] of this.sizes) {
       if (bytes <= this.limit) break
       if (this.isPinned(key)) continue
@@ -37,6 +38,7 @@ export class SessionCacheBudget {
       this.evictSession(key)
       evict(key)
     }
+    return initialBytes - bytes
   }
 }
 

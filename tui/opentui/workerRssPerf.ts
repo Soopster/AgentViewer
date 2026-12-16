@@ -9,6 +9,8 @@ import { mainTranscriptBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudg
 import { sessionIdentityKey } from './sessionIdentity'
 import { formatTranscriptCardsAsync, getTranscriptCardsSync, retainTranscriptSession } from './threadingWorkerClient'
 
+// Set TUI_MEMORY_FORCE_GC=0 to measure RSS under normal renderer GC timing.
+const forceGc = process.env.TUI_MEMORY_FORCE_GC !== '0'
 const count = Number(process.env.TUI_MEMORY_MESSAGES ?? 10000)
 const sessions = Number(process.env.TUI_MEMORY_SESSIONS ?? 7)
 assert.ok(Number.isSafeInteger(sessions) && sessions > 0 && Number.isSafeInteger(count) && count > 0)
@@ -22,8 +24,8 @@ async function open(index: number) {
   const cards = await formatTranscriptCardsAsync(session, threaded, 'balanced', true)
   const ms = Math.round(performance.now() - started)
   await new Promise(resolve => setTimeout(resolve, 300))
-  gc()
-  console.log(JSON.stringify({ index, ms, rss: process.memoryUsage.rss(), heap: heapStats().heapSize, cards: cards.length }))
+  if (forceGc) gc()
+  console.log(JSON.stringify({ index, ms, forceGc, rss: process.memoryUsage.rss(), heap: heapStats().heapSize, cards: cards.length }))
   const lookup = () => getTranscriptCardsSync(session, threaded, 'balanced', true)
   assert.equal(lookup() === cards, true, 'visible session lost its formatted cards')
   const oversized = mainTranscriptBudget.bytes > TRANSCRIPT_CACHE_BYTES

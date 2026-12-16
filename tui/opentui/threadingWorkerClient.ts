@@ -1,6 +1,6 @@
 import { sharedSessionListRead } from './sessionListPoll'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
-import { mainTranscriptBudget } from './sessionCacheBudget'
+import { mainTranscriptBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
 import type { ThreadedMessage } from '../../lib/threading'
 import { deferTranscriptCardSearchText, withTranscriptCardPreview, type TuiTranscriptCard } from '../format'
 import type { TuiDensity } from '../theme'
@@ -333,12 +333,34 @@ function touchThreadingCache(key: string, cache: ThreadingClientCache): void {
   }
 }
 
-function trimSessionBudget() { sessionBudget.trim() }
+// Reclaim large discarded transcripts once navigation settles. Shrinking on
+// each switch competes with layout and loading the next transcript.
+const TRANSCRIPT_SETTLE_MS = 1250
+const MAX_DEFERRED_EVICTIONS = 3
+let shrinkTimer: ReturnType<typeof setTimeout> | undefined
+let largeEvictions = 0
+function trimSessionBudget() {
+  const released = sessionBudget.trim()
+  if (released < TRANSCRIPT_CACHE_BYTES) return
+  // Continuous navigation must not postpone cleanup indefinitely. After
+  // three large evictions let the pending request run on its original timer.
+  largeEvictions++
+  if (largeEvictions >= MAX_DEFERRED_EVICTIONS && shrinkTimer) return
+  clearTimeout(shrinkTimer)
+  shrinkTimer = setTimeout(() => {
+    shrinkTimer = undefined
+    largeEvictions = 0
+    const bun = (globalThis as { Bun?: { shrink?: () => void } }).Bun
+    bun?.shrink?.()
+  }, TRANSCRIPT_SETTLE_MS)
+  shrinkTimer.unref()
+}
 
 /** A visibility lease. Retaining never starts a provider worker by itself. */
 export function retainTranscriptSession(session: Session): () => void {
   const key = cacheKey(session)
   const previous = retainedSessions.get(key)
+  if (!previous && largeEvictions < MAX_DEFERRED_EVICTIONS) shrinkTimer?.refresh()
   retainedSessions.set(key, { session, count: (previous?.count ?? 0) + 1 })
   sessionBudget.retain(key)
   if (!previous) worker?.postMessage({ kind: 'retain', id: ++requestCounter, session, retain: true })

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { SessionCacheBudget } from './sessionCacheBudget'
+import { mainTranscriptBudget, SessionCacheBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
+import { retainTranscriptSession } from './threadingWorkerClient'
+import { sessionIdentityKey } from './sessionIdentity'
 import { TranscriptDetailCache } from './transcriptDetailCache'
 import type { TuiSessionDetail } from '../../lib/tui/service'
 const budget = new SessionCacheBudget(100)
@@ -20,4 +22,47 @@ budget.retain('c'); budget.retain('c'); budget.release('c')
 first.set('d', payload(60))
 assert.ok(first.has('c') && !first.has('d'), 'leases are reference counted')
 budget.release('c')
-console.log('Session cache budget passed: shared accounting, coordinated eviction and visibility leases')
+budget.touch('large', 140)
+budget.retain('large')
+assert.equal(budget.trim(), 60, 'count only the unpinned payload released')
+assert.equal(budget.trim(), 0, 'a pinned oversized transcript must not trigger collection')
+budget.release('large')
+assert.equal(budget.trim(), 140, 'report the oversized release once')
+assert.equal(budget.trim(), 0)
+
+// Exercise the renderer policy without starting a worker or allocating a
+// large transcript. A new reader should postpone pending cleanup even if
+// its own payload fits comfortably in the cache.
+const runtime = (globalThis as unknown as { Bun: { shrink(): void } }).Bun
+const originalShrink = runtime.shrink
+let shrinks = 0
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+try {
+  runtime.shrink = () => { shrinks++ }
+  const large = { provider: 'codex' as const, sessionId: 'large' }
+  const release = retainTranscriptSession(large)
+  mainTranscriptBudget.touch(sessionIdentityKey(large), TRANSCRIPT_CACHE_BYTES + 1)
+  release()
+  assert.equal(shrinks, 0)
+  await delay(750)
+  const releaseNext = retainTranscriptSession({ ...large, sessionId: 'next' })
+  await delay(750)
+  assert.equal(shrinks, 0, 'navigation must postpone renderer cleanup')
+  await delay(750)
+  assert.equal(shrinks, 1, 'large eviction should trigger one idle cleanup')
+  releaseNext()
+
+  for (let i = 0; i < 3; i++) {
+    const close = retainTranscriptSession(large)
+    mainTranscriptBudget.touch(sessionIdentityKey(large), TRANSCRIPT_CACHE_BYTES + 1)
+    close()
+  }
+  await delay(750)
+  const closeLast = retainTranscriptSession(large)
+  await delay(750)
+  assert.equal(shrinks, 2, 'continuous navigation must not defer cleanup indefinitely')
+  closeLast()
+} finally {
+  runtime.shrink = originalShrink
+}
+console.log('Session cache budget passed with coordinated eviction, visibility leases and idle cleanup')

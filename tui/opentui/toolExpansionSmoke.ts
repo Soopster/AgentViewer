@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { buildThreadedMessages, computeTurnDurationsMs } from '../../lib/threading'
+import { buildThreadedMessages, computeTurnDurationsMs, type ThreadedMessage } from '../../lib/threading'
 import { buildTranscriptTaskContext, formatTranscriptCard, formatTranscriptCards } from '../format'
 import { registerTuiToolFormatter } from '../format/registry'
 import { buildInputPerfMessages } from './inputPerfFixture'
@@ -46,6 +46,29 @@ tool.result.content = 'edited file content\n'.repeat(100)
 const patched = await formatTranscriptCardsAsync(session, edited, 'comfortable', true)
 assert.ok(Object.getOwnPropertyDescriptor(patched[index]!, 'expandedLines')?.get)
 assert.deepEqual(patched, formatTranscriptCards(edited, 'comfortable'))
+// Native provider aliases and a single text result block follow the same
+// lazy path. MCP outputs may contain fenced code and must remain eager.
+const aliases: ThreadedMessage[] = ['powershell', 'read_file', 'rg', 'find_files', 'Bash'].map((name, index) => {
+  const id = 'alias-' + index
+  const mcp = name === 'Bash'
+  const text = 'fixture output\r\n  \n'.repeat(42) + 'exit_code: 1\nduration_ms: 16'
+  return {
+    role: 'assistant', uuid: id, blocks: [{
+      type: 'tool_thread',
+      toolUse: { type: 'tool_use', id, name, input: mcp ? { server: 'fixture' } : { path: 'sample.ts', command: 'build' } },
+      result: { type: 'tool_result', tool_use_id: id, content: mcp ? text : [{ type: 'text', text }] },
+    }],
+  }
+})
+const eager = aliases.map(message => formatTranscriptCard(message, 'balanced'))
+for (const cards of [formatTranscriptCards(aliases), await formatTranscriptCardsAsync(session, aliases, 'balanced', true)]) {
+  assert.deepEqual(cards.map(card => Boolean(Object.getOwnPropertyDescriptor(card, 'expandedLines')?.get)), [true, true, true, true, false])
+  assert.ok(Object.getOwnPropertyDescriptor(cards[1]!, 'codeBlocks')?.get)
+  assert.deepEqual(cards[1]!.codeBlocks, eager[1]!.codeBlocks)
+  assert.match(cards[0]!.compactSummary, /exit 1.*42 lines/)
+  assert.match(cards[2]!.compactSummary, /44 lines/)
+  assert.deepEqual(cards, eager)
+}
 release()
 console.log('Worker and local tool output match eager cards across all densities')
 process.exit(0)
