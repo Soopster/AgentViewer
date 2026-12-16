@@ -80,9 +80,13 @@ in its rendered source. These fallbacks are not a hard bound on all native memor
 ## Memory
 
 `SessionCacheBudget` coordinates eviction across main-thread cache owners with
-a 128 MiB estimated payload budget. The threading worker independently uses a
-96 MiB budget. The workspace loader also limits warm entries to eight and
-estimated payloads to 64 MiB. Visible observers pin source baselines until release.
+a 32 MiB estimated payload budget. The threading worker independently uses
+32 MiB. Each workspace loader also limits warm entries to eight. Visible
+observers pin source baselines until release. The mounted reader owns its
+detail locally, so inactive workspace state cannot bypass cache eviction.
+Read-ahead defaults to off. Views can still warm one or two sessions on
+each side. Inactive workspace listings reuse recent reads for the same
+provider instance and back off to 30 seconds while quiet.
 
 These are warm-cache limits, not hard process RSS limits: visible data can exceed
 them, and native allocations are separate. Payload estimates travel from the

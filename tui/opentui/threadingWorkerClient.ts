@@ -1,9 +1,10 @@
+import { sharedSessionListRead } from './sessionListPoll'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
 import { mainTranscriptBudget } from './sessionCacheBudget'
 import type { ThreadedMessage } from '../../lib/threading'
 import { deferTranscriptCardSearchText, withTranscriptCardPreview, type TuiTranscriptCard } from '../format'
 import type { TuiDensity } from '../theme'
-import type { ContextUsage, ProviderSelection, Session, SessionInfo, SessionMessage, SubagentSummary } from '../../lib/types'
+import type { ContextUsage, Session, SessionInfo, SessionMessage, SubagentSummary } from '../../lib/types'
 import { readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory } from '../../lib/tui/reads'
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
 import { sameThreadedMessage } from './messageFingerprint'
@@ -606,14 +607,14 @@ export function readTuiComposerAffordancesAsync(session: Session): Promise<TuiCo
   })
 }
 
-export function readTuiSessionsAsync(provider: ProviderSelection, providerInstanceId?: string): Promise<Session[]> {
+export const readTuiSessionsAsync = sharedSessionListRead((provider, providerInstanceId) => {
   const id = ++requestCounter
   const w = ensureWorker()
   return new Promise<Session[]>((resolve, reject) => {
     pending.set(id, { kind: 'sessions', resolve, reject })
     w.postMessage({ kind: 'sessions', id, provider, providerInstanceId })
   })
-}
+})
 
 // ── Per-key dispatch ────────────────────────────────────────────────────────
 // The worker handles each message in its own async task, so two requests for

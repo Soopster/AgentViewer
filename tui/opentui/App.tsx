@@ -804,7 +804,9 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   })
   const surfacePanelPlacement = viewSpec.sidePanelPlacement ?? globalSurfacePanelPlacement
   const setSelectedSessionKey = setSelectedSessionKeyState
-  const [sessionDetail, setSessionDetail] = useWorkspaceState<TuiSessionDetail | null>('sessionDetail', null, false)
+  // Only the mounted reader owns a strong reference. On remount the selection
+  // effect reuses the budgeted loader entry or reloads an evicted transcript.
+  const [sessionDetail, setSessionDetail] = useState<TuiSessionDetail | null>(null)
   const sessionDetailRef = useRef<TuiSessionDetail | null>(sessionDetail)
   useLayoutEffect(() => {
     sessionDetailRef.current = sessionDetail
@@ -4294,6 +4296,11 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     const timer = setTimeout(markStartupReady, 80)
     return () => clearTimeout(timer)
   }, [startupSettled])
+
+  useEffect(() => {
+    if (!bootstrapped || !selectedSessionTarget || selectedSession?.isPending) return
+    return loader.retainReader(selectedSessionTarget, density, showToolCalls)
+  }, [bootstrapped, loader, selectedSessionTarget, selectedSession?.isPending, density, showToolCalls])
 
   useEffect(() => runSessionDetailLoadEffect({
     bootstrapped, selectedSessionTarget, selectedSession, setSessionDetail, setLoadingDetail,

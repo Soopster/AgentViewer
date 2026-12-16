@@ -426,6 +426,38 @@ function upsertFromSystemEvent(
   })
 }
 
+function backgroundTaskId(raw: string) {
+  return raw.match(/(?:background with ID:|background task ID:)\s*([A-Za-z0-9_-]+)/i)?.[1]
+}
+
+// Preserve UUID slots even for empty rows. Live replacements must still land
+// at their original position relative to task starts and notifications.
+export function taskRegistryMessage(message: ThreadedMessage): ThreadedMessage {
+  const { uuid, role, timestamp, provider, sessionId } = message
+  const blocks: ThreadedMessage['blocks'] = []
+  for (const block of message.blocks) {
+    if (block.type === 'claude_system') {
+      if (typeof block.payload.subtype === 'string' && block.payload.subtype.startsWith('task_')) blocks.push(block)
+    } else if (block.type === 'task_notification') {
+      blocks.push({ ...block, result: '' })
+    } else if (block.type === 'text' && provider === 'codex') {
+      if (parseCodexTodoMarkdown(block.text).length) blocks.push(block)
+    } else if (block.type === 'tool_thread') {
+      const { name } = block.toolUse
+      if (name === 'Bash') {
+        // The second pass links commands by tool id even without a result.
+        const started = provider === 'claude' && block.result && backgroundTaskId(resultText(block.result))
+        blocks.push(started ? block : { ...block, result: null })
+      } else if (name === 'TaskStop' || name === 'KillShell' || name === 'TaskCreate' ||
+        name === 'TaskUpdate' || name === 'TaskList' || name === 'TaskGet' ||
+        name === 'TodoWrite' || (provider === 'codex' && isCodexTodoToolName(name))) {
+        blocks.push(block)
+      }
+    }
+  }
+  return { uuid, role, timestamp, provider, sessionId, blocks }
+}
+
 /**
  * Walk a threaded message list and reconstruct the current state of every task
  * the agent has touched. Tasks are derived from Claude Agent SDK task tools,
@@ -480,7 +512,7 @@ export function buildTaskRegistry(messages: ThreadedMessage[]): TaskRegistry {
 
       if (name === 'Bash' && message.provider === 'claude' && thread.result) {
         const raw = resultText(thread.result)
-        const id = raw.match(/(?:background with ID:|background task ID:)\s*([A-Za-z0-9_-]+)/i)?.[1]
+        const id = backgroundTaskId(raw)
         if (id) {
           const command = readStringField(thread.toolUse.input, 'command')
           const outputFile = raw.match(/Output is being written to:\s*(\S+)/i)?.[1]

@@ -119,6 +119,7 @@ await settle(150)
 await click('workspace-add')
 const second = ctl.activeWorkspace()!
 check(second.id !== first.id, 'new workspace did not activate')
+check(!ctl.runtime(first).values.has('sessionDetail'), 'inactive workspace bypassed transcript eviction')
 await waitFor('project launcher', () => !!setup.renderer.root.findDescendantById('workspace-launcher'))
 check(!setup.renderer.root.findDescendantById('split-pane:0'), 'new workspace inherited old panes')
 await click('workspace-launcher:open-session')
@@ -149,11 +150,15 @@ await waitFor('close confirmation', () => setup.captureCharFrame().includes('Dis
 await act(async () => { setup.mockInput.pressEscape() }); await settle(100)
 check(ctl.activeWorkspace()?.id === first.id, 'cancel close changed active workspace')
 await act(async () => { setup.mockInput.pressEscape() }); await settle(100)
+// Force a cold revisit as well as the warm one above.
+const { mainTranscriptBudget } = await import('./sessionCacheBudget')
 // Different spaces may use the same project without sharing their workspace.
 await act(async () => { ctl.addSpace(CWD, 'Other project') }); await settle(1400)
 await waitFor('new space launcher', () => !!setup.renderer.root.findDescendantById('workspace-launcher'))
 check(ctl.activeSpace()?.name === 'Other project', 'space did not change')
+mainTranscriptBudget.evictSession('claude:win-alpha')
 await act(async () => { ctl.activate(space.id, first.id) }); await settle(1400)
+await waitFor('reader after eviction', () => setup.captureCharFrame().includes(marker('win-alpha')))
 await waitFor('previous space layout', () => !!setup.renderer.root.findDescendantById('split-pane:0'))
 // With two spaces the rail lists them under a heading, and a rule closes the list off from the search below.
 {

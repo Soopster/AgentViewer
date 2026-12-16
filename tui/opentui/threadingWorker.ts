@@ -5,7 +5,7 @@ import { applyPluginSettings, type PluginSettings } from '../../lib/plugins/enab
 import { installLocalPluginBlocks } from '../../lib/plugins/blockContributionsLocal'
 import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
-import { SessionCacheBudget } from './sessionCacheBudget'
+import { SessionCacheBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
 import { workerTranscriptBytes } from './transcriptPayloadSize'
 import {
   buildThreadedMessages,
@@ -203,7 +203,7 @@ registerBlockParser(patternBlockParser('compound-engineering.context', COMPOUND_
 
 const THREADING_CACHE_LIMIT = 6
 const threadingCacheByKey = new Map<string, IncrementalThreadingCache>()
-const sessionBudget = new SessionCacheBudget(96 * 1024 * 1024)
+const sessionBudget = new SessionCacheBudget(TRANSCRIPT_CACHE_BYTES)
 
 // Arrays from the previous detail response per session, for the identity-prefix
 // counts in WorkerResponse. These hold references into threadingCacheByKey /

@@ -360,7 +360,7 @@ export function runOverlaySettleEffect(ctx: OverlaySettleEffectContext) {
     bootstrapped, committedSessionKey, sidebarSessionEntriesRef, foregroundLoadInFlightRef,
     pendingForegroundLoadRef, selectedSessionKeyRef, prefetchSessionDetail,
   } = ctx
-  if (!bootstrapped || !committedSessionKey) return undefined
+  if (!bootstrapped || !committedSessionKey || !prefetchRadius()) return undefined
   let cancelled = false
   const run = async () => {
     const sessionEntries = sidebarSessionEntriesRef.current

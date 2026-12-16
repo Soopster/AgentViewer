@@ -14,8 +14,13 @@ const snapshot = {
   tasks: [{ id: 'blocked', title: 'Needs input', ownerAgentId: 'nova', status: 'blocked', updatedAt: '1' }],
   events: [], locks: [], messages: [],
 } as unknown as ProtocolRunSnapshot
+let running = false
+const reads: string[] = []
+mock.module('./threadingWorkerClient', () => ({
+  readTuiSessionsAsync: async (provider: string) => { reads.push(provider); return [] },
+}))
 mock.module('../../lib/tui/service', () => ({
-  readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [] }),
+  readTuiRuntimeActivity: async () => ({ running: running ? [{ provider: 'claude', sessionId: 'lead' }] : [], waiting: [], attention: [] }),
   readTuiProtocolRun: async () => snapshot,
   readTuiSessions: async () => [],
 }))
@@ -34,9 +39,41 @@ let badgeUpdates = 0
 controller.subscribe(() => rootUpdates++)
 controller.subscribeAttention(() => badgeUpdates++)
 const { startSpacesBackground } = await import('./spacesBackground')
+const clock = Date.now
+const interval = globalThis.setInterval
+let now = clock()
+let poll!: () => void
+Date.now = () => now
+globalThis.setInterval = ((callback: () => void, ms: number) => {
+  if (ms === 5000) poll = callback
+  return interval(callback, ms)
+}) as typeof setInterval
 const stop = startSpacesBackground(controller)
-await new Promise(resolve => setTimeout(resolve, 150))
-stop()
+globalThis.setInterval = interval
+const advance = async (ms: number) => {
+  now += ms
+  poll()
+  await new Promise(resolve => setImmediate(resolve))
+}
+try {
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(reads, [])
+  await advance(5000)
+  assert.deepEqual(reads, ['claude', 'codex'])
+  await advance(5000)
+  assert.equal(reads.length, 2, 'quiet scopes back off')
+  running = true
+  await advance(5000)
+  assert.equal(reads.length, 3, 'only the running provider resumes')
+  running = false
+  await advance(5000)
+  assert.equal(reads.length, 4, 'settlement refreshes the list')
+  await advance(15000)
+  assert.deepEqual(reads, ['claude', 'codex', 'claude', 'claude', 'codex'])
+} finally {
+  stop()
+  Date.now = clock
+}
 assert.equal(controller.activeWorkspace()?.id, active.id)
 assert.deepEqual(runtime.values.get('splitPinnedKeys'), ['codex:nova'])
 assert.equal(runtime.values.get('splitPaneCount'), 1)

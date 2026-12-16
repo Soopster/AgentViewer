@@ -17,7 +17,11 @@ const observer = (index: number): TranscriptObserver => ({
  active: () => false, priority: () => index, shouldYield: () => false,
  onDetail: () => { delivered[index]++ }, onError: error => { throw error },
 })
+const releaseReader = loader.retainReader(session, 'balanced', true)
+await loader.read(session, 'balanced', true, revision)
+assert.equal(loader.stats.entries, 1, 'the pane must reuse an oversized foreground read')
 const offA = loader.observe(observer(0))
+releaseReader()
 const offB = loader.observe(observer(1))
 await delay(15)
 assert.equal(reads, 1, 'two views share one source read')

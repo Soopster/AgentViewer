@@ -131,7 +131,6 @@ export function moveWorkspaceWindow(controller: SpacesController, sourceId: stri
   write(destination, 'openTabSessions', [...tabs, ...sessions.filter(session => !tabs.some(tab => sessionKey(tab) === sessionKey(session)))])
   if (moved.has(reader ?? '')) {
     write(source, 'primaryWindowOpen', false); write(source, 'workspaceHasSession', false); write(source, 'readerSession', null); write(source, 'selectedSessionKey', null)
-    source.set('sessionDetail', null)
   }
   const newKey = mapping.get(key)!
   write(destination, 'workspaceLaunched', true)

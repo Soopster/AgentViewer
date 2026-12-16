@@ -49,6 +49,18 @@ try {
   await check([second, first], 0)
   await check([{ ...first, live: { messages: [task('done', 'task_notification')] } }], 1)
   await check([{ ...first, persisted: [] }], 0)
+  const bash: ThreadedMessage = { uuid: 'cmd', role: 'assistant', provider: 'claude', blocks: [
+    { type: 'tool_thread', toolUse: { type: 'tool_use', id: 't', name: 'Bash', input: { command: 'build' } },
+      result: { type: 'tool_result', tool_use_id: 't', content: 'Running in background with ID: job-1' } },
+  ] }
+  const text: ThreadedMessage = { uuid: 'replace', role: 'assistant', provider: 'claude', blocks: [{ type: 'text', text: 'unused'.repeat(20000) }] }
+  const history = [text, task('end', 'task_notification'), bash]
+  const pane = { ...first, persisted: history }
+  await sendTaskSnapshot([pane], [], message => {
+    if (message.kind === 'batch') assert.ok(JSON.stringify(message).length < 1500, 'unrelated text crossed the worker boundary')
+  }, () => false)
+  await check([pane], 3)
+  await check([{ ...pane, live: { messages: [task('replace', 'task_started')] } }], 1)
   await check([], 0)
   console.log('Activity worker batches, history reuse, pane order, live updates and empty reset passed')
 } finally {

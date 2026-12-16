@@ -1,3 +1,4 @@
+import { taskRegistryMessage } from '../../../lib/taskRegistry'
 import type { ObservedTranscript } from '../../../lib/plugins/observedTranscripts'
 import type { ThreadedMessage } from '../../../lib/threading'
 
@@ -27,7 +28,7 @@ export async function sendTaskSnapshot(
       if (!live && entries[index]!.reuse >= 0) continue
       const messages = live ? transcript.live.messages : transcript.persisted
       for (let start = 0; start < messages.length; start += 256) {
-        post({ kind: 'batch', index, live, messages: messages.slice(start, start + 256) })
+        post({ kind: 'batch', index, live, messages: messages.slice(start, start + 256).map(taskRegistryMessage) })
         if (start + 256 < messages.length) {
           await new Promise<void>(resolve => setImmediate(resolve))
           if (stopped()) return

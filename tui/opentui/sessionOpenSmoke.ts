@@ -54,7 +54,7 @@ const ctx = {
   sessionContextUsageCacheRef: ref(new Map()), sessionMetadataFetchedAtRef: ref(new Map()),
   densityRef: ref('comfortable'), showToolCallsRef: ref(true), navDetailSetAtRef: ref(null),
   loader: { peek: () => null, hasCurrentParsers: () => true, read: () => pending.promise },
-  setSessionDetail: (value: unknown) => shown.push(value), setLoadingDetail: () => {}, setError: () => {},
+  setSessionDetail: (value: unknown) => shown.push(typeof value === 'function' ? value(shown.at(-1) ?? null) : value), setLoadingDetail: () => {}, setError: () => {},
   refreshSelectedSessionDetail: () => assert.fail('superseded open resumed'),
 } as unknown as RefreshSelectedSessionDetailContext
 const slow = runRefreshSelectedSessionDetail(ctx, cold)

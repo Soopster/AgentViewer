@@ -12,6 +12,7 @@ export function startSpacesBackground(controller: SpacesController): () => void 
   let pending = false
   let previousRunning = new Set<string>()
   const unread = new Set<string>()
+  const lastList = new Map<string, number>()
   const revisions = new Map<string, number>()
   // Listing sessions is not part of boot: the first looks cover activity and runs only.
   const listsFrom = Date.now() + 3000
@@ -32,6 +33,9 @@ export function startSpacesBackground(controller: SpacesController): () => void 
         const runId = runtime.values.get('coordinatorWorkspaceRunId')
         if (workspace.id !== active && typeof runId === 'string' && !runs.has(runId)) runs.set(runId, readTuiProtocolRun(runId).catch(() => null))
       }
+      const now = Date.now()
+      const scopes = new Set<string>()
+      const observed = new Set<string>()
       const metadata = new Map<string, Promise<Session[] | null>>()
       for (const workspace of workspaces) {
         if (workspace.id === active) continue
@@ -40,7 +44,16 @@ export function startSpacesBackground(controller: SpacesController): () => void 
         for (const session of sessions) {
           const provider = session.provider ?? 'claude'
           const scope = `${provider}:${session.providerInstanceId ?? ''}`
-          if (Date.now() >= listsFrom && !metadata.has(scope)) metadata.set(scope, readTuiSessionsAsync(provider, session.providerInstanceId).catch(() => null))
+          scopes.add(scope)
+          const key = sessionIdentityKey(session)
+          // Keep the five-second cadence through settlement. Quiet providers
+          // only need occasional checks for changes from another process.
+          const busy = running.has(key) || previousRunning.has(key) || needsInput.has(key)
+          if (now < listsFrom || metadata.has(scope) || (!busy && now - (lastList.get(scope) ?? -Infinity) < 30_000)) continue
+          metadata.set(scope, readTuiSessionsAsync(provider, session.providerInstanceId, true).then(list => {
+            lastList.set(scope, now)
+            return list
+          }).catch(() => null))
         }
       }
       await Promise.all([...runs.values(), ...metadata.values()])
@@ -82,6 +95,7 @@ export function startSpacesBackground(controller: SpacesController): () => void 
           const list = await metadata.get(scope)
           const latest = list?.find(entry => entry.sessionId === session.sessionId)
           const key = `${workspace.id}:${scope}:${session.sessionId}`
+          observed.add(key)
           const before = revisions.get(key) ?? sessionTranscriptUpdatedAt(session)
           const next = latest ? sessionTranscriptUpdatedAt(latest) : revisions.get(key) ?? sessionTranscriptUpdatedAt(session)
           if (next !== undefined) {
@@ -93,6 +107,9 @@ export function startSpacesBackground(controller: SpacesController): () => void 
         else if ([...keys].some(key => previousRunning.has(key) && !running.has(key))) unread.add(workspace.id)
         controller.setAttention(workspace.id, gate ? '?' : unread.has(workspace.id) ? '●' : '')
       }
+      for (const key of revisions.keys()) if (!observed.has(key)) revisions.delete(key)
+      for (const scope of lastList.keys()) if (!scopes.has(scope)) lastList.delete(scope)
+      for (const id of unread) if (!controller.workspacesFor(id).length) unread.delete(id)
       previousRunning = running
     } catch { /* Retain confirmed attention on transient read failures. */ }
     finally { pending = false }

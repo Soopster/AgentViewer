@@ -32,6 +32,7 @@ export class TranscriptSessionLoader {
   private entries = new Map<string, Entry>()
   private detailParserVersions = new WeakMap<TuiSessionDetail, number>()
   private flights = new Map<string, { owner: string; revision: number | undefined; parserVersion: number; promise: Promise<TuiSessionDetail>; token: object }>()
+  private readers = new Map<string, number>()
   private watches = new Map<string, Watch>()
   private timer: ReturnType<typeof setTimeout> | undefined
   private retainedBytes = 0
@@ -73,6 +74,21 @@ export class TranscriptSessionLoader {
     this.flights.set(key, { owner: identity(session), revision, parserVersion, promise, token })
     return promise
   }
+  /** The selected reader may finish its foreground read before its pane
+   * mounts. Keep that variant available for the pane without polling twice. */
+  retainReader(session: Session, density: TuiDensity, tools: boolean) {
+    const key = variant(session, density, tools)
+    const release = this.retain(session)
+    this.readers.set(key, (this.readers.get(key) ?? 0) + 1)
+    return () => {
+      const count = (this.readers.get(key) ?? 0) - 1
+      if (count > 0) this.readers.set(key, count)
+      else this.readers.delete(key)
+      release()
+      this.trim()
+    }
+  }
+
   /** Subscribe once on mount/resume; release when hidden. No per-window timer. */
   observe(observer: TranscriptObserver): () => void {
     const key = variant(observer.session, observer.density, observer.tools)
@@ -108,7 +124,7 @@ export class TranscriptSessionLoader {
   private trim() {
     for (const key of this.entries.keys()) {
       if (this.entries.size <= this.capacity && this.retainedBytes <= this.byteBudget) break
-      if (!this.watches.has(key)) this.drop(key)
+      if (!this.watches.has(key) && !this.readers.has(key)) this.drop(key)
     }
   }
   private schedule() {

@@ -29,6 +29,12 @@ import { sessionKey } from '../sessionList'
 import { runRestoreWindowSnapshot } from '../actions/windows'
 import { runToggleBookmarkForCursor, runCopySelectedMessage, runReplySelectedMessage } from '../actions/interaction'
 
+// Window history outlives the mounted reader. A closure created inside the
+// hook can retain the entire render scope, including its transcript cards.
+function layoutHistoryKey(snapshot: { layout: unknown }): string {
+  return JSON.stringify(snapshot.layout)
+}
+
 export type UseCopySelectedMessageGroupContext = {
   terminalSelectionRef: React.RefObject<{ text: string; capturedAt: number; } | null>
   renderer: CliRenderer
@@ -276,7 +282,7 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
     panelOpen: surfacePanelOpen,
   }))
   const [windowHistory] = useWorkspaceState('windowHistory', () => new WindowHistory<ReturnType<typeof captureWindowLayout>>(
-    (snapshot) => JSON.stringify(snapshot.layout),
+    layoutHistoryKey,
   ), false)
   const checkpointWindowLayout = useStableEvent(() => {
     if (windowResizeGroupRef.current) {
