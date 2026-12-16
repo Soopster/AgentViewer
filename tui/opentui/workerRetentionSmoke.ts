@@ -74,7 +74,7 @@ try {
         })
         assert.equal(reply.ok, true, reply.error ?? 'Worker density formatting failed')
         // Cards cross the wire without their search strings; the client derives them.
-        assert.deepEqual(reply.transcriptCards.map(deferTranscriptCardSearchText), formatTranscriptCards(showToolCalls ? nextThreaded : stripToolCallBlocks(nextThreaded), density))
+        assert.deepEqual(reply.transcriptCards.map((card, index) => deferTranscriptCardSearchText(card, nextThreaded[index]?.blocks)), formatTranscriptCards(showToolCalls ? nextThreaded : stripToolCallBlocks(nextThreaded), density))
         comparisons++
       }
     }

@@ -35,6 +35,10 @@ export function registerTuiToolFormatter(toolNames: readonly string[], formatter
 /** Changes whenever a formatter is added or removed; a cache of formatted cards must key on it. */
 export function tuiToolFormattersVersion(): number { return version }
 
+export function hasExpandedToolFormatter(name: string): boolean {
+  return entries.get(name)?.some(entry => entry.formatter.expanded !== undefined) ?? false
+}
+
 function run(thread: ToolThread, mode: 'preview' | 'expanded'): TuiTranscriptCardLine[] | null {
   const stack = entries.get(thread.toolUse.name)
   if (!stack?.length) return null

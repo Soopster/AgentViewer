@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'reac
 import { KeyHints, SEGMENT_CAPS, useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import { tuiActivityFeed as feed } from '../../../lib/plugins/activityFeed'
-import { useObservedTranscripts } from '../../../lib/plugins/observedTranscripts'
+import { observeTranscripts, type ObservedTranscript } from '../../../lib/plugins/observedTranscripts'
 import type { ActivityInput, ActivityStatus } from '../../../lib/plugins/activityFeed'
 import { retainTaskActivities, subscribeActiveSessions } from '../retained'
 import { useActivityActions } from '../useActivityActions'
@@ -11,7 +11,6 @@ import { shortenScratchPaths, summarizeActivities } from '../summary'
 import { tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
 import { getLoadingProviders, getServerLoadingProviders, providerLoadingLabel, subscribeLoadingProviders } from '../../../lib/providerLoading'
 import { sendTaskSnapshot } from './taskTransfer'
-import { useRef } from 'react'
 import { tuiNotifications } from '../../../lib/plugins/notifications'
 import { useActivitySource } from '../../../lib/plugins/useActivityFeed'
 import { useExpandedActivity } from '../../../lib/plugins/useActivityFeed'
@@ -56,24 +55,22 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
   useEffect(() => feed.claimPresentation(), [])
   const notices = useSyncExternalStore(tuiNotifications.subscribe, tuiNotifications.getSnapshot, tuiNotifications.getServerSnapshot)
   useActivitySource(feed, 'notifications', notices.map(item => ({ ...item, id: `notification:${item.id}`, source: 'notifications' })))
-  const transcripts = useObservedTranscripts('tui')
-  const latest = useRef(transcripts)
-  const request = useRef<(() => void) | null>(null)
   useEffect(() => {
     let worker: Worker | undefined
     let busy = false
     let stopped = false
-    let sent: typeof transcripts = []
-    let pending = latest.current
+    let sent: readonly ObservedTranscript[] = []
+    let pending = sent
     let answered: readonly ActivityInput[] = []
     let dirty = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const send = () => {
       if (busy) { dirty = true; return }
+      pending = transcripts.read()
       if (!worker) {
         // Switching workspaces remounts the widget. Skip worker startup for
         // empty workspaces and visits shorter than the initial debounce.
-        if (!latest.current.length) {
+        if (!pending.length) {
           feed.replaceSource('background-tasks', retainTaskActivities([], []))
           return
         }
@@ -85,14 +82,13 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
       const activeWorker = worker
       busy = true
       dirty = false
-      pending = latest.current
       void sendTaskSnapshot(pending, sent, message => activeWorker.postMessage(message), () => stopped).catch(error => {
         busy = false
         console.error('Activity task transfer failed:', error)
-        if (dirty) request.current?.()
+        if (dirty && !stopped) request()
       })
     }
-    request.current = () => { if (!timer) timer = setTimeout(() => { timer = undefined; send() }, TASK_SUMMARY_MS) }
+    const request = () => { if (!timer) timer = setTimeout(() => { timer = undefined; send() }, TASK_SUMMARY_MS) }
     const receive = (event: MessageEvent<{ items?: ActivityInput[]; error?: string }>) => {
       busy = false
       if (event.data.items) {
@@ -101,24 +97,21 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
         feed.replaceSource('background-tasks', retainTaskActivities(sent, answered))
       }
       if (event.data.error) console.error('Activity task summary failed:', event.data.error)
-      if (dirty) request.current?.()
+      if (dirty && !stopped) request()
     }
+    const transcripts = observeTranscripts('tui', request)
     timer = setTimeout(() => { timer = undefined; send() }, 200)
     // A session that stops running gives up the rows kept for it.
     const unsubscribe = subscribeActiveSessions(() => feed.replaceSource('background-tasks', retainTaskActivities(sent, answered)))
     return () => {
       stopped = true
       unsubscribe()
-      request.current = null
+      transcripts.unsubscribe()
+      pending = sent = []
       clearTimeout(timer)
       if (worker) { worker.onmessage = null; worker.onerror = null; worker.terminate() }
     }
   }, [])
-  useEffect(() => {
-    if (latest.current === transcripts) return
-    latest.current = transcripts
-    request.current?.()
-  }, [transcripts])
   const providers = useSyncExternalStore(subscribeLoadingProviders, getLoadingProviders, getServerLoadingProviders)
   useActivitySource(feed, 'provider-startup', providers.map(provider => ({ id: `provider:${provider}`, source: 'provider-startup', title: providerLoadingLabel(provider), status: 'running' })))
   const summary = summarizeActivities(items)

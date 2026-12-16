@@ -29,6 +29,13 @@ export function usePublishObservedTranscript(renderer: PluginRenderer, target: P
   useEffect(() => () => store.set(owner, null), [store, owner])
 }
 
+/** Background consumers can sample on demand without keeping a transcript
+ * in a component's render snapshot across a workspace switch. */
+export function observeTranscripts(renderer: PluginRenderer, notify: () => void) {
+  const store = stores[renderer]
+  return { read: store.getSnapshot, unsubscribe: store.subscribe(notify) }
+}
+
 export function useObservedTranscripts(renderer: PluginRenderer) {
   const store = stores[renderer]
   return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)

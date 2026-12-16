@@ -32,7 +32,7 @@ async function format(index: number, density: TuiDensity = 'balanced', showToolC
   })
   assert.equal(reply.ok, true, reply.error ?? 'Worker format failed')
   // Cards cross the wire without their search strings; the client derives them.
-  assert.deepEqual(reply.transcriptCards.map(deferTranscriptCardSearchText), formatTranscriptCards(showToolCalls ? threaded : stripToolCallBlocks(threaded), density))
+  assert.deepEqual(reply.transcriptCards.map((card, index) => deferTranscriptCardSearchText(card, threaded[index]?.blocks)), formatTranscriptCards(showToolCalls ? threaded : stripToolCallBlocks(threaded), density))
   return reply
 }
 

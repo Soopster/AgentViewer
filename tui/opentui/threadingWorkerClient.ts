@@ -156,7 +156,18 @@ const pending = new Map<number, Pending>()
 const THREADING_CACHE_LIMIT = 10
 const CARD_VARIANT_CACHE_LIMIT = 4
 const FORMAT_DELIVERY_CACHE_LIMIT = 12
-const threadingCacheByKey = new Map<string, ThreadingClientCache>()
+// The budget holds its owners weakly. Register the live map itself so GC
+// cannot collect the eviction callback while the delivery caches still exist.
+class DeliveryCache extends Map<string, ThreadingClientCache> {
+  evictSession(key: string) {
+    this.delete(key)
+    estimatesBySession.delete(key)
+    lastDeliveredByKey.delete(key)
+    dropLastFormattedForSession(key)
+  }
+}
+const threadingCacheByKey = new DeliveryCache()
+sessionBudget.register(threadingCacheByKey)
 
 // What the previous detail response for each session delivered to callers.
 // postMessage cloning mints fresh objects every read, which would miss every
@@ -287,8 +298,10 @@ function rememberTurnDurationLabels(
 
 /** Cards cross from the worker without their search strings (see
  *  deferTranscriptCardSearchText); each derives them on first read. */
-function deferSearchText(cards: TuiTranscriptCard[]): TuiTranscriptCard[] {
-  for (const card of cards) deferTranscriptCardSearchText(card)
+// Only unfiltered cards can carry a deferred tool marker. These have a
+// one-to-one correspondence with the source, including inside a patch.
+function deferSearchText(cards: TuiTranscriptCard[], threaded: ThreadedMessage[], offset = 0): TuiTranscriptCard[] {
+  for (let i = 0; i < cards.length; i++) deferTranscriptCardSearchText(cards[i]!, threaded[offset + i]?.blocks)
   return cards
 }
 
@@ -316,21 +329,10 @@ function touchThreadingCache(key: string, cache: ThreadingClientCache): void {
   while (threadingCacheByKey.size > THREADING_CACHE_LIMIT) {
     const oldestKey = [...threadingCacheByKey.keys()].find(key => !sessionBudget.isPinned(key))
     if (oldestKey === undefined) break
-    threadingCacheByKey.delete(oldestKey)
     sessionBudget.evictSession(oldestKey)
-    estimatesBySession.delete(oldestKey)
-    lastDeliveredByKey.delete(oldestKey)
-    dropLastFormattedForSession(oldestKey)
   }
 }
 
-const deliveryBudgetOwner = { evictSession(key: string) {
-  threadingCacheByKey.delete(key)
-  estimatesBySession.delete(key)
-  lastDeliveredByKey.delete(key)
-  dropLastFormattedForSession(key)
-} }
-sessionBudget.register(deliveryBudgetOwner)
 function trimSessionBudget() { sessionBudget.trim() }
 
 /** A visibility lease. Retaining never starts a provider worker by itself. */
@@ -406,7 +408,7 @@ function ensureWorker(): Worker {
       const threadedMessages = restoreDeliveredPrefix(prev?.threaded, data.threadedMessages, data.threadedPrefix ?? 0, data.suffixOnly)
       const transcriptCards = restoreDeliveredPrefix(
         variantMatches ? prev?.cards : undefined,
-        deferSearchText(data.transcriptCards),
+        deferSearchText(data.transcriptCards, threadedMessages, data.suffixOnly ? data.cardsPrefix : 0),
         data.cardsPrefix ?? 0,
         data.suffixOnly,
       )
@@ -435,7 +437,7 @@ function ensureWorker(): Worker {
         estimatedRetainedBytes: data.estimatedRetainedBytes,
       })
     } else if (entry.kind === 'format' && 'transcriptCards' in data && 'formatToken' in data) {
-      deferSearchText(data.transcriptCards)
+      deferSearchText(data.transcriptCards, entry.threaded)
       rememberTurnDurationLabels(data.transcriptCards, data.turnDurationLabels, undefined, undefined)
       touchLastFormatted(entry.formatKey, {
         threaded: entry.threaded,
@@ -449,9 +451,9 @@ function ensureWorker(): Worker {
         entry.reject(new Error('threading worker returned an unknown density delta baseline'))
         return
       }
-      const transcriptCards = data.densityCards.map((card) => 'sharedCardIndex' in card
+      const transcriptCards = data.densityCards.map((card, index) => 'sharedCardIndex' in card
         ? withTranscriptCardPreview(prev.cards[card.sharedCardIndex], card.lines, card.compactSummary)
-        : deferTranscriptCardSearchText(card))
+        : deferTranscriptCardSearchText(card, entry.threaded[index]?.blocks))
       rememberTurnDurationLabels(transcriptCards, data.turnDurationLabels, undefined, undefined)
       touchLastFormatted(entry.formatKey, { threaded: entry.threaded, cards: transcriptCards, formatToken: data.formatToken })
       entry.resolve(transcriptCards)
@@ -468,7 +470,7 @@ function ensureWorker(): Worker {
         return
       }
       const transcriptCards = data.cardsDeleteCount === 0 && data.cardsPatch.length === 0 ? prev.cards : prev.cards.slice(0, data.cardsPrefix).concat(
-        deferSearchText(data.cardsPatch),
+        deferSearchText(data.cardsPatch, entry.threaded, data.cardsPrefix),
         prev.cards.slice(data.cardsPrefix + data.cardsDeleteCount),
       )
       rememberTurnDurationLabels(transcriptCards, undefined, data.turnDurationPatch, prev.cards)

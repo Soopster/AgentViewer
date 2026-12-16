@@ -1,7 +1,7 @@
 import { sessionDisplayTitle } from '../lib/sessionDisplayTitle'
 import { checkDigest } from './format/checkDigest'
 import { isScratchDir, SCRATCH_PROJECT_LABEL } from '../lib/scratchPaths'
-import { formatRegisteredToolExpanded, formatRegisteredToolPreview } from './format/registry'
+import { hasExpandedToolFormatter, formatRegisteredToolExpanded, formatRegisteredToolPreview } from './format/registry'
 import { formatGithubTool } from './format/github'
 import { formatBeadsTool } from './format/beads'
 import { summarizeKind, normalizeUnifiedDiff, previewDiff, previewFileChange, synthesizeEditDiff } from './format/diffs'
@@ -892,6 +892,54 @@ function cardSearchHaystack(label: string, searchText: string): string {
   return `${label}\n${searchText}`.toLowerCase()
 }
 
+// A format request already owns the threaded source, and a detail reply
+// delivers it alongside the cards. Only a marker needs to cross the wire.
+// Keep complex and very large results on the worker.
+type WireCard = TuiTranscriptCard & { deferredTool?: true }
+
+function canDeferTool(blocks: ThreadedBlock[]): boolean {
+  const tool = blocks.at(-1)
+  if (tool?.type !== 'tool_thread' || (tool.toolUse.name !== 'Bash' && tool.toolUse.name !== 'Read')) return false
+  if (blocks.length !== 1 && !(blocks.length === 2 && blocks[0]?.type === 'thinking' && thinkingTranscriptText(blocks[0]).length <= 4096)) return false
+  const content = tool.result?.content
+  if (typeof content !== 'string' || content.length < 1024 || content.length > 65536 || content.includes('\x1b')) return false
+  return !tool.toolUse.pluginCard && !tool.toolUse.mcp && !tool.toolUse.input.asyncUserInput && !hasExpandedToolFormatter(tool.toolUse.name)
+}
+
+const deferredTools = new WeakMap<TuiTranscriptCard, ThreadedBlock[]>()
+
+function expandTool(card: TuiTranscriptCard) {
+  const blocks = deferredTools.get(card)!
+  // Use the built-in formatter selected at creation, even if a plugin has
+  // since registered an override.
+  const { processedLines, codeBlocks } = extractCodeBlocksFromBlocks(blocks, block =>
+    withBlockExtras(block, formatBlockExpandedContent(block, undefined, undefined, true)))
+  deferredTools.delete(card)
+  Object.defineProperty(card, 'expandedLines', { value: processedLines, writable: true, enumerable: true, configurable: true })
+  if (Object.getOwnPropertyDescriptor(card, 'codeBlocks')?.get) {
+    Object.defineProperty(card, 'codeBlocks', { value: codeBlocks.length ? codeBlocks : undefined, writable: true, enumerable: true, configurable: true })
+  }
+}
+
+const DEFERRED_LINES: PropertyDescriptor = {
+  configurable: true, enumerable: true,
+  get(this: TuiTranscriptCard) { expandTool(this); return this.expandedLines },
+  set(this: TuiTranscriptCard, lines) { expandTool(this); this.expandedLines = lines },
+}
+const DEFERRED_CODE: PropertyDescriptor = {
+  configurable: true, enumerable: true,
+  get(this: TuiTranscriptCard) { expandTool(this); return this.codeBlocks },
+  set(this: TuiTranscriptCard, value) { expandTool(this); this.codeBlocks = value },
+}
+
+function installToolExpansion(card: WireCard, blocks: ThreadedBlock[]) {
+  delete card.deferredTool
+  deferredTools.set(card, blocks)
+  Object.defineProperty(card, 'expandedLines', DEFERRED_LINES)
+  const tool = blocks.at(-1)
+  if (tool?.type === 'tool_thread' && tool.toolUse.name === 'Read') Object.defineProperty(card, 'codeBlocks', DEFERRED_CODE)
+}
+
 // A card's two search strings are its expanded lines over again — 46% of a
 // card's bytes — and nothing reads them until a search runs. A card formatted
 // with `deferSearchText` carries '' in both (so its key order is unchanged),
@@ -926,7 +974,11 @@ const DEFERRED_SEARCH_HAYSTACK: PropertyDescriptor = {
 
 /** Makes a card formatted with `deferSearchText` derive its search strings on
  *  first read. Returns the same card. */
-export function deferTranscriptCardSearchText(card: TuiTranscriptCard): TuiTranscriptCard {
+export function deferTranscriptCardSearchText(card: TuiTranscriptCard, blocks?: ThreadedBlock[]): TuiTranscriptCard {
+  if ((card as WireCard).deferredTool) {
+    if (!blocks) throw new Error('Missing threaded source for deferred tool output')
+    installToolExpansion(card, blocks)
+  }
   deferredSearchCards.add(card)
   Object.defineProperty(card, 'searchText', DEFERRED_SEARCH_TEXT)
   Object.defineProperty(card, 'searchHaystackLower', DEFERRED_SEARCH_HAYSTACK)
@@ -939,13 +991,19 @@ export function deferTranscriptCardSearchText(card: TuiTranscriptCard): TuiTrans
 export function withTranscriptCardPreview(card: TuiTranscriptCard, lines: TuiTranscriptCardLine[], compactSummary: string): TuiTranscriptCard {
   if (!deferredSearchCards.has(card)) return { ...card, lines, compactSummary }
   const copy = {} as Record<string, unknown>
+  const blocks = deferredTools.get(card)
   const source = card as unknown as Record<string, unknown>
   for (const key of Object.keys(card)) {
+    if (blocks && (key === 'expandedLines' || key === 'codeBlocks')) {
+      copy[key] = undefined
+      continue
+    }
     copy[key] = key === 'searchText' || key === 'searchHaystackLower' ? '' : source[key]
   }
+  if (blocks) copy.deferredTool = true
   copy.lines = lines
   copy.compactSummary = compactSummary
-  return deferTranscriptCardSearchText(copy as unknown as TuiTranscriptCard)
+  return deferTranscriptCardSearchText(copy as unknown as TuiTranscriptCard, blocks)
 }
 
 export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensity = 'balanced', activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry, durationMs?: number, deferSearchText = false): TuiTranscriptCard {
@@ -1011,8 +1069,11 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
   const label = `${subagentLabel}${taskSuffix}${requestSuffix}`
   const previewLines: TuiTranscriptCardLine[] = []
   for (const block of message.blocks) previewLines.push(...formatBlock(block, activeForms, taskRegistry))
-  const { processedLines: expandedLines, codeBlocks, hasMermaidDiagrams } = extractCodeBlocksFromBlocks(message.blocks, (block) => formatBlockExpanded(block, activeForms, taskRegistry))
-  attachTuiAnsiRuns(expandedLines, message.blocks)
+  const deferTool = deferSearchText && !cleaned && canDeferTool(message.blocks)
+  const { processedLines: expandedLines, codeBlocks, hasMermaidDiagrams } = deferTool
+    ? { processedLines: [], codeBlocks: [], hasMermaidDiagrams: false }
+    : extractCodeBlocksFromBlocks(message.blocks, (block) => formatBlockExpanded(block, activeForms, taskRegistry))
+  if (!deferTool) attachTuiAnsiRuns(expandedLines, message.blocks)
   const parsedTimestamp = message.timestamp ? new Date(message.timestamp) : null
   const blockAnalysis = analyzeCardBlocks(message)
   const asyncQuestions = message.blocks.some(block => block.type === 'tool_thread' && block.toolUse.input.asyncUserInput === true)
@@ -1031,6 +1092,7 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
 
   const searchText = deferSearchText ? '' : cardSearchText(expandedLines)
   return {
+    ...(deferTool ? { deferredTool: true as const } : {}),
     toolNames: toolNamesOf(message.blocks),
     ...(message.provider === 'codex' && message.blocks.length === 1 && message.blocks[0].type === 'tool_thread'
       ? codexCommandForCard(message.blocks[0]) : {}),
@@ -1146,7 +1208,9 @@ export function retimeTranscriptCard(previous: TuiTranscriptCard, durationMs?: n
 export function formatTranscriptCards(messages: ThreadedMessage[], density: TuiDensity = 'balanced'): TuiTranscriptCard[] {
   const { activeForms, taskRegistry } = buildTranscriptTaskContext(messages)
   const durations = computeTurnDurationsMs(messages)
-  return messages.map((message) => formatTranscriptCard(message, density, activeForms, taskRegistry, durations.get(message.uuid)))
+  return messages.map((message) => deferTranscriptCardSearchText(
+    formatTranscriptCard(message, density, activeForms, taskRegistry, durations.get(message.uuid), true), message.blocks,
+  ))
 }
 
 export function formatSessionLabel(session: Session): string {
@@ -1173,7 +1237,7 @@ function formatBlockExpanded(block: ThreadedBlock, activeForms?: TaskActiveForms
   return withBlockExtras(block, formatBlockExpandedContent(block, activeForms, taskRegistry))
 }
 
-function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry): TuiTranscriptCardLine[] {
+function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry, builtInOnly = false): TuiTranscriptCardLine[] {
   switch (block.type) {
     case 'text': {
       if (block.subagentActivity) return [subagentLine(block)]
@@ -1200,7 +1264,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
     case 'tool_thread': {
       if (block.toolUse.pluginCard) return pluginToolCardLines(block, true)
       const normalizedBlock = normalizeToolThreadForTui(block)
-      const registered = formatRegisteredToolExpanded(normalizedBlock)
+      const registered = !builtInOnly && formatRegisteredToolExpanded(normalizedBlock)
       if (registered) return registered
       const input = toolInputRecord(normalizedBlock)
       const toolName = normalizedBlock.toolUse.name

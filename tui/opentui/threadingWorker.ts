@@ -296,7 +296,7 @@ type LastFormatted = {
 }
 const lastFormattedByKey = new Map<string, LastFormatted>()
 
-function touchLastFormatted(owner: string, key: string, value: LastFormatted): void {
+function touchLastFormatted(owner: string, key: string, value: LastFormatted): number | undefined {
   if ((lastFormattedByKey.get(key)?.formatToken ?? -1) > value.formatToken) return
   const previous = lastFormattedByKey.get(key)
   value.estimatedRetainedBytes = previous?.cards === value.cards && previous.threaded === value.threaded
@@ -311,6 +311,9 @@ function touchLastFormatted(owner: string, key: string, value: LastFormatted): v
     if (oldestKey === undefined) break
     lastFormattedByKey.delete(oldestKey)
   }
+  // An oversized unpinned entry can already be gone. The client still
+  // needs its full size to decide whether to cache the delivered cards.
+  return value.estimatedRetainedBytes
 }
 
 /** Every cache here is keyed by session except this one, which is keyed by
@@ -661,8 +664,8 @@ self.onmessage = async (event) => {
       const patch = canApplyPatch && prev ? data.threadedPatch ?? [] : null
       const sameVariantPatch = canApplyPatch && inputBaseline === prev
       if (sameVariantPatch && prev && unchangedInput) {
-        touchLastFormatted(sessionCacheKey, formatKey, { ...prev, formatToken: data.id })
-        self.postMessage({ id: data.id, ok: true, cardsPatch: [], cardsPrefix: prev.cards.length, cardsDeleteCount: 0, formatToken: data.id, estimatedRetainedBytes: lastFormattedByKey.get(formatKey)?.estimatedRetainedBytes, baseFormatToken: prev.formatToken })
+        const estimatedRetainedBytes = touchLastFormatted(sessionCacheKey, formatKey, { ...prev, formatToken: data.id })
+        self.postMessage({ id: data.id, ok: true, cardsPatch: [], cardsPrefix: prev.cards.length, cardsDeleteCount: 0, formatToken: data.id, estimatedRetainedBytes, baseFormatToken: prev.formatToken })
         return
       }
       const patchHasTaskList = patch?.some(hasTaskListBlock) ?? false
@@ -699,10 +702,10 @@ self.onmessage = async (event) => {
           replacementCards,
           prev.cards.slice(previousEnd),
         )
-        touchLastFormatted(sessionCacheKey, formatKey, {
+        const estimatedRetainedBytes = touchLastFormatted(sessionCacheKey, formatKey, {
           threaded,
           cards: transcriptCards,
-          formatToken: data.id, estimatedRetainedBytes: lastFormattedByKey.get(formatKey)?.estimatedRetainedBytes,
+          formatToken: data.id,
           hasTaskList: false,
           turnDurationLabels,
         })
@@ -714,7 +717,7 @@ self.onmessage = async (event) => {
           cardsPatch: transcriptCards.slice(cardsPrefix, transcriptCards.length - cardsSuffix),
           cardsPrefix,
           cardsDeleteCount: prev.cards.length - cardsPrefix - cardsSuffix,
-          formatToken: data.id, estimatedRetainedBytes: lastFormattedByKey.get(formatKey)?.estimatedRetainedBytes,
+          formatToken: data.id, estimatedRetainedBytes,
           baseFormatToken: prev.formatToken,
           turnDurationPatch: turnDurationLabels && turnDurationPatch(turnDurationLabels, prev.turnDurationLabels),
         })
@@ -722,10 +725,10 @@ self.onmessage = async (event) => {
       }
 
       const transcriptCards = await formatCards(sessionCacheKey, threaded, data.density, data.showToolCalls, true, separateTurnDurations)
-      touchLastFormatted(sessionCacheKey, formatKey, {
+      const estimatedRetainedBytes = touchLastFormatted(sessionCacheKey, formatKey, {
         threaded,
         cards: transcriptCards,
-        formatToken: data.id, estimatedRetainedBytes: lastFormattedByKey.get(formatKey)?.estimatedRetainedBytes,
+        formatToken: data.id,
         hasTaskList: threaded.some(hasTaskListBlock),
         turnDurationLabels,
       })
@@ -738,17 +741,17 @@ self.onmessage = async (event) => {
           cardsPatch: transcriptCards.slice(cardsPrefix, transcriptCards.length - cardsSuffix),
           cardsPrefix,
           cardsDeleteCount: prev.cards.length - cardsPrefix - cardsSuffix,
-          formatToken: data.id, estimatedRetainedBytes: lastFormattedByKey.get(formatKey)?.estimatedRetainedBytes,
+          formatToken: data.id, estimatedRetainedBytes,
           baseFormatToken: prev.formatToken,
           turnDurationPatch: turnDurationLabels && turnDurationPatch(turnDurationLabels, prev.turnDurationLabels),
         })
         return
       }
       if (canApplyPatch && inputBaseline && data.threadedBaseVariant) {
-        self.postMessage({ id: data.id, ok: true, densityCards: transcriptCards.map((card, index) => densityCardDelivery(card, inputBaseline.cards[index], index)), formatToken: data.id, estimatedRetainedBytes: lastFormattedByKey.get(formatKey)?.estimatedRetainedBytes, baseFormatToken: inputBaseline.formatToken, turnDurationLabels })
+        self.postMessage({ id: data.id, ok: true, densityCards: transcriptCards.map((card, index) => densityCardDelivery(card, inputBaseline.cards[index], index)), formatToken: data.id, estimatedRetainedBytes, baseFormatToken: inputBaseline.formatToken, turnDurationLabels })
         return
       }
-      self.postMessage({ id: data.id, ok: true, transcriptCards, formatToken: data.id, estimatedRetainedBytes: lastFormattedByKey.get(formatKey)?.estimatedRetainedBytes, turnDurationLabels })
+      self.postMessage({ id: data.id, ok: true, transcriptCards, formatToken: data.id, estimatedRetainedBytes, turnDurationLabels })
       return
     }
     const { info, rawMessages, externalWriter } = await readTuiSessionDetailSource(data.session)

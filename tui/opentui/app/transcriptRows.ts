@@ -297,14 +297,13 @@ function diffStatsLabel(diffText: string | null, fallbackLines: TuiTranscriptCar
 // from remaining as invisible j/k cursor stops.
 export function isStreamGhostCard(card: TuiTranscriptCard): boolean {
   if (card.key.startsWith('agents-tools:')) return false
-  if (card.codeBlocks?.length) return false
   if (card.editDiff) return false
   if (card.markdownContent && card.markdownContent.trim().length > 0) return false
   const hasRealLine = (lines: TuiTranscriptCardLine[]) => lines.some((line) => {
     const text = line.text.trim()
     return text.length > 0 && text !== 'No visible content'
   })
-  return !hasRealLine(card.lines) && !hasRealLine(card.expandedLines)
+  return !hasRealLine(card.lines) && !card.codeBlocks?.length && !hasRealLine(card.expandedLines)
 }
 // A live tail produces a new array, but completed tool runs usually keep
 // every member. Check the middle too, since a result can arrive out of order.

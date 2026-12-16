@@ -21,6 +21,7 @@
 //   INPUT_SECONDS=8 bun tui/opentui/inputPerf.tsx     # longer window each
 //   INPUT_FIXTURE=trivial bun tui/opentui/inputPerf.tsx # the old one-line workload
 //   INPUT_REAL_SESSIONS=1 bun tui/opentui/inputPerf.tsx # field diagnostic
+//   INPUT_SCENARIO=workspace-memory bun tui/opentui/inputPerf.tsx # four distinct large sessions
 //   INPUT_MEMORY=1 bun tui/opentui/inputPerf.tsx # forced-GC heap/RSS outside timing
 //   INPUT_JSON=1 bun tui/opentui/inputPerf.tsx   # one JSON line per scenario too
 //   INPUT_REACT_TRACKS=1 keeps React's development performance tracks (off: production has none)
@@ -61,6 +62,7 @@ import type { ProfilerOnRenderCallback } from 'react'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
 import type { TuiDensity, TuiTranscriptView } from '../theme'
+import { sessionIdentityKey } from './sessionIdentity'
 import { buildInputPerfMessages, resolveInputPerfFixtureKind } from './inputPerfFixture'
 import { formatTuiFrameBudgetMs, summarizeFrameTimes, TUI_FRAME_BUDGET_MS, TUI_TARGET_FPS } from './performanceBudget'
 
@@ -249,6 +251,17 @@ const useRealSessions = process.env.INPUT_REAL_SESSIONS === '1'
 const fixtureKind = resolveInputPerfFixtureKind(process.env.INPUT_FIXTURE)
 const fixtureMessageCount = Number.parseInt(process.env.INPUT_FIXTURE_MESSAGES ?? '', 10) || 10_000
 const fixtureSessionCount = Number.parseInt(process.env.INPUT_FIXTURE_SESSIONS ?? '', 10) || 120
+
+// Opt in separately from the input latency suite. Each workspace opens a
+// distinct transcript, leaving only the last one visible during the idle run.
+const workspaceMemory = only === 'workspace-memory'
+if (workspaceMemory) {
+  if (useRealSessions || fixtureSessionCount < 19) throw new Error('workspace-memory requires at least 19 synthetic sessions')
+  SCENARIOS.push({
+    name: 'workspace-memory', setup: [{ addWorkspace: true }, { addWorkspace: true }, { addWorkspace: true }],
+    press: [{ idle: true }], intervalMs: 1000, seconds: 25,
+  })
+}
 
 type TimeSummary = { count: number; over: number; p50: number; p95: number; worst: number }
 type ScenarioResult = {
@@ -458,13 +471,18 @@ if (!scenario) {
   process.exit(0)
 }
 
+const workspaceSources = new Map<string, WeakRef<object>[]>()
 async function sampleRetainedMemory() {
-  if (process.env.INPUT_MEMORY !== '1') return null
+  if (!workspaceMemory && process.env.INPUT_MEMORY !== '1') return null
   // @ts-expect-error Bun-only diagnostics, including native allocations in RSS.
   const { heapStats } = await import('bun:jsc')
   ;(globalThis as unknown as { Bun: { gc(sync: boolean): void } }).Bun.gc(true)
   const { heapSize, objectCount } = heapStats()
-  return { heapSize: heapSize as number, objectCount: objectCount as number, rssBytes: process.memoryUsage.rss() }
+  const usage = { heapSize: heapSize as number, objectCount: objectCount as number, rssBytes: process.memoryUsage.rss() }
+  if (!workspaceMemory) return usage
+  if (workspaceSources.size < 4) throw new Error('Expected four distinct workspace transcripts')
+  const retained = [...workspaceSources].filter(([, refs]) => refs.some(ref => ref.deref())).map(([key]) => key)
+  return { ...usage, visited: workspaceSources.size, retained }
 }
 
 const dataDir = mkdtempSync(path.join(tmpdir(), 'agent-viewer-input-perf-'))
@@ -531,7 +549,7 @@ if (useRealSessions) {
   // INPUT_FIXTURE_DISTINCT=1: every read builds that session's own transcript,
   // and the harness keeps none of them, so what stays in memory afterwards is
   // what the app retained. Shared objects would make every cache look free.
-  const distinct = process.env.INPUT_FIXTURE_DISTINCT === '1'
+  const distinct = workspaceMemory || process.env.INPUT_FIXTURE_DISTINCT === '1'
   const distinctCards = new WeakMap<object, Map<TuiDensity, TuiTranscriptCard[]>>()
   const cardsOf = (threaded: object, density: TuiDensity) => {
     let byDensity = distinctCards.get(threaded)
@@ -544,7 +562,14 @@ if (useRealSessions) {
     if (!distinct) return { rawMessages, threadedMessages, transcriptCards: cardsFor(density) }
     const own = buildInputPerfMessages(fixtureKind, fixtureMessageCount, session.sessionId)
     const threaded = buildThreadedMessages(own)
-    return { rawMessages: own, threadedMessages: threaded, transcriptCards: cardsOf(threaded, density) }
+    const transcriptCards = cardsOf(threaded, density)
+    if (workspaceMemory) {
+      const key = sessionIdentityKey(session)
+      const refs = workspaceSources.get(key) ?? []
+      refs.push(new WeakRef(own), new WeakRef(threaded), new WeakRef(transcriptCards))
+      workspaceSources.set(key, refs)
+    }
+    return { rawMessages: own, threadedMessages: threaded, transcriptCards }
   }
   const detailFor = (session: Session, density: TuiDensity = 'balanced', showToolCalls = true) => ({
     info: sessions.find((candidate) => candidate.sessionId === session.sessionId) ?? sessions[0],
@@ -553,6 +578,11 @@ if (useRealSessions) {
     transcriptCardsShowToolCalls: showToolCalls,
     contextUsage: null,
   })
+  if (workspaceMemory) {
+    // Background workspaces also poll the list through the underlying client.
+    const client = await import('./threadingWorkerClient')
+    mock.module('./threadingWorkerClient', () => ({ ...client, readTuiSessionsAsync: async () => sessions }))
+  }
   const detailClient = await import('./sessionDetailWorkerClient')
   mock.module('./sessionDetailWorkerClient', () => ({
     ...detailClient,
@@ -718,7 +748,23 @@ const send = async (p: Press) => {
   if ('idle' in p) return
   if ('addWorkspace' in p) {
     const controller = spaces.controller!
-    controller.addWorkspace(controller.activeSpace()!.id)
+    const space = controller.activeSpace()!
+    const sessions = workspaceMemory
+      ? controller.runtime(controller.activeWorkspace()!).values.get('sessions') as Session[] | undefined
+      : undefined
+    const session = sessions?.[space.workspaces.length * 6]
+    const workspace = controller.addWorkspace(space.id)
+    if (workspaceMemory) {
+      if (!workspace || !session) throw new Error('Failed to open a distinct fixture session')
+      const runtime = controller.runtime(workspace)
+      for (const [key, value] of Object.entries({
+        workspaceLaunched: true, workspaceHasSession: true, selectedSessionKey: sessionIdentityKey(session),
+        readerSession: session, openTabSessions: [session],
+      })) {
+        runtime.persistent.add(key)
+        runtime.set(key, value)
+      }
+    }
   } else if ('wheel' in p) {
     const sb = transcript()
     if (!sb) return
@@ -755,7 +801,7 @@ await settle(2000)
 
 for (const press of scenario.setup ?? []) {
   await act(async () => { await send(press) })
-  await settle(200)
+  await settle(workspaceMemory ? 1800 : 200)
 }
 await settle(500)
 

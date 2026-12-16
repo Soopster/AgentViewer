@@ -71,8 +71,11 @@ class LocalWorker {
   terminate() {}
 }
 Object.assign(globalThis, { Worker: LocalWorker })
-const { readAndBuildTranscriptAsync, formatTranscriptCardsAsync, getTranscriptCardsSync } = await import('./threadingWorkerClient')
+const { retainTranscriptSession, readAndBuildTranscriptAsync, formatTranscriptCardsAsync, getTranscriptCardsSync } = await import('./threadingWorkerClient')
 const read = (density: 'balanced' | 'dense' = 'balanced', showToolCalls = true) => readAndBuildTranscriptAsync(session, density, showToolCalls)
+// This fixture exceeds the warm cache budget. Match a visible reader so
+// the idle and suffix checks have a live baseline on both sides.
+const releaseReader = retainTranscriptSession(session)
 const initial = await read()
 assert.equal(latestWire.suffixOnly, false)
 assert.deepEqual(initial.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
@@ -191,7 +194,18 @@ assert.deepEqual(empty.transcriptCards, [])
 raw = [makeMessage(30000)]
 const restarted = await read()
 assert.deepEqual(restarted.rawMessages, raw)
+const toolStart = raw.length
+raw = [...raw, {
+  ...makeMessage(30001), message: { role: 'assistant', content: [{ type: 'tool_use', id: 'late', name: 'Bash', input: { command: 'build' } }] },
+}, {
+  ...makeMessage(30002), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'late', content: 'late output\n'.repeat(150) }] },
+}]
+const withTool = await read()
+assert.equal(latestWire.suffixOnly, true)
+assert.ok(Object.getOwnPropertyDescriptor(withTool.transcriptCards[toolStart]!, 'expandedLines')?.get)
+assert.deepEqual(withTool.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 await read('balanced', false)
+releaseReader()
 assert.equal(latestWire.suffixOnly, false)
 const old = [{ value: 1 }, { value: 2 }]
 assert.equal(restoreDeliveredPrefix(old, [], 2, true), old)

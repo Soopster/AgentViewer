@@ -26,19 +26,27 @@ export function transcriptPayloadBytes(detail: TuiSessionDetail): number {
   return bytes
 }
 
+// Check for an accessor without allocating a property descriptor for every
+// field of every message. Only own enumerable keys are visited.
+const lookupGetter: (this: object, key: string) => unknown =
+  Reflect.get(Object.prototype, '__lookupGetter__') ?? function (this: object, key: string) {
+    return Object.getOwnPropertyDescriptor(this, key)?.get
+  }
+
 function graphBytes(root: object): number {
   const seen = new Set<object>()
-  const pending: unknown[] = [root]
+  const pending: object[] = [root]
   let bytes = 0
   while (pending.length) {
     const value = pending.pop()
-    if (typeof value === 'string') { bytes += value.length * 2; continue }
-    if (!value || typeof value !== 'object' || seen.has(value)) continue
+    if (!value || seen.has(value)) continue
     seen.add(value)
     bytes += Array.isArray(value) ? 32 + value.length * 8 : 64
     for (const key of Object.keys(value)) {
-      const property = Object.getOwnPropertyDescriptor(value, key)
-      if (property && 'value' in property) pending.push(property.value)
+      if (lookupGetter.call(value, key)) continue
+      const child = (value as Record<string, unknown>)[key]
+      if (typeof child === 'string') bytes += child.length * 2
+      else if (child && typeof child === 'object') pending.push(child)
     }
   }
   return bytes
