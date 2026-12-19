@@ -4,7 +4,7 @@
 // which asks before it changes anything on GitHub.
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { buildPrHandoffPrompt, PR_ACTION_LABELS, resolvePrNextAction } from '../../../../lib/github/prWork'
-import { findSessionPullRequest } from '../../../../lib/github/sessionPr'
+import { readerPullRequest } from '../../transcriptSourcePages'
 import type { GithubPrDetail } from '../../../../lib/github/types'
 import { updateTuiSessionInbox, type TuiSessionDetail } from '../../../../lib/tui/service'
 import type { LinkedPullRequest, Session } from '../../../../lib/types'
@@ -19,7 +19,7 @@ export function useSessionPrAutoLink(session: Session | null, detail: TuiSession
   // Only the transcript that is this session's own: during a switch the detail is still the previous one's.
   const own = !!session && !session.isPending && detail?.info?.sessionId === session.sessionId
   const messages = own ? detail.threadedMessages : undefined
-  const created = useMemo(() => messages ? findSessionPullRequest(messages) : null, [messages])
+  const created = useMemo(() => messages ? readerPullRequest(messages) : null, [messages])
 
   useEffect(() => {
     if (!session || !created || !session.cwd || session.inbox?.linkedPr || session.inbox?.declinedPrUrls?.includes(created.url)) return

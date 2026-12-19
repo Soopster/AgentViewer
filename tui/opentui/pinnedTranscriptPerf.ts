@@ -27,16 +27,17 @@ const held: Awaited<ReturnType<typeof open>>[] = []
 const timeout = setTimeout(() => { throw new Error('Transcript benchmark timed out') }, 60_000)
 try {
   for (let i = 0; i < sessions; i++) {
+    const start = performance.now()
     const item = await open(i)
     held.push(item)
-    console.log(JSON.stringify({ stage: 'open', sessions: held.length, messages: item.detail.rawMessages.length, rss: process.memoryUsage.rss() }))
+    console.log(JSON.stringify({ stage: 'open', ms: Math.round(performance.now() - start), sessions: held.length, messages: item.detail.rawMessages.length, rss: process.memoryUsage.rss() }))
   }
   await new Promise(resolve => setTimeout(resolve, Number(process.env.TUI_MEMORY_IDLE_MS ?? 1500)))
   for (const { loader, session, detail } of held) {
     assert.ok(loader.peek(session, 'balanced', true)?.detail === detail)
     assert.ok(getTranscriptCardsSync(session, detail.threadedMessages, 'balanced', true) === detail.transcriptCards)
   }
-  console.log(JSON.stringify({ stage: 'idle', rss: process.memoryUsage.rss() }))
+  console.log(JSON.stringify({ stage: 'idle', ...process.memoryUsage() }))
   const rounds = Number(process.env.TUI_MEMORY_POLL_ROUNDS ?? 0)
   assert.ok(Number.isSafeInteger(rounds) && rounds >= 0)
   const polls = rounds > 0

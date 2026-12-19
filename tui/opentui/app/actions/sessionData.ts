@@ -276,9 +276,11 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
       const unchanged = displayedDetail !== null
         && sessionDetailOwnerKeys.get(displayedDetail) === cacheKey
         && displayedDetail.threadedMessages === detail.threadedMessages
-        && displayedDetail.rawMessages.length === detail.rawMessages.length
-        && sessionMessageFingerprint(displayedDetail.rawMessages.at(-1)) === sessionMessageFingerprint(detail.rawMessages.at(-1))
-        && sessionMessageSequenceFingerprint(displayedDetail.rawMessages) === sessionMessageSequenceFingerprint(detail.rawMessages)
+        && (displayedDetail.rawMessages === detail.rawMessages || (
+          displayedDetail.rawMessages.length === detail.rawMessages.length
+          && sessionMessageFingerprint(displayedDetail.rawMessages.at(-1)) === sessionMessageFingerprint(detail.rawMessages.at(-1))
+          && sessionMessageSequenceFingerprint(displayedDetail.rawMessages) === sessionMessageSequenceFingerprint(detail.rawMessages)
+        ))
         && displayedDetail.info?.currentModel === detail.info?.currentModel
         && displayedDetail.info?.customTitle === detail.info?.customTitle
       navDetailSetAtRef.current = { key: cacheKeyForGuards, at: performance.now() }

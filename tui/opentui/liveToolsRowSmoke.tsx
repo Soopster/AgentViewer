@@ -16,7 +16,7 @@ async function frame(extra: Record<string, unknown>, list = acts) {
     liveReasoningPreviewLines: [], embeddedComposer: false, composerTurnStatusInBorder: false, dotStatus: true, hideLiveText: true,
     densityState: { bodyIndent: 2 }, composerSendStartedAt: null, composerWaitingStatusSeed: 0, composerWaitingSuffix: '',
     workingAnimation: 'static', composerWaitingOnUser: false, reattachedRunning: false, visibleAwaitingPersistedTurn: false,
-    composerTargetSession: null, sessionDetail: null, visibleLiveToolActivities: list, visibleRunningToolCount: list.filter(a => a.status === 'running').length,
+    composerTargetSession: null, externalWriter: false, visibleLiveToolActivities: list, visibleRunningToolCount: list.filter(a => a.status === 'running').length,
     composerActivityVisible: true, liveSubagentText: {}, livePromptSuggestion: '', composerSendState: 'idle', composerStatusMessage: null,
     visibleComposerLiveText: '', visibleComposerError: null, liveAssistantTextCardVisible: false, liveAssistantPreviewLines: [], composerAccentColor: '#fff',
     ...extra,

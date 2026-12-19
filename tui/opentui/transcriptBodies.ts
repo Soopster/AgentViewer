@@ -8,7 +8,8 @@ export type PackedBody = {
 }
 
 type Body = Pick<TuiTranscriptCard, 'expandedLines' | 'codeBlocks'>
-const packed = new WeakMap<TuiTranscriptCard, PackedBody>()
+type PageBody = { lines: number; read: () => Body }
+const packed = new WeakMap<TuiTranscriptCard, PackedBody | PageBody>()
 
 // Never decode a whole document on a property read. The worker caps each
 // body independently and the renderer only opens an individual card once.
@@ -22,7 +23,8 @@ export async function prepareBodyDecoder() {
 }
 
 function open(card: TuiTranscriptCard) {
-  const body = decode!(packed.get(card)!.bytes)
+  const entry = packed.get(card)!
+  const body = 'read' in entry ? entry.read() : decode!(entry.bytes)
   packed.delete(card)
   Object.defineProperties(card, {
     expandedLines: { configurable: true, writable: true, enumerable: true, value: body.expandedLines },
@@ -41,7 +43,7 @@ const properties: PropertyDescriptorMap = {
     set(this: TuiTranscriptCard, value) { open(this); this.codeBlocks = value },
   },
 }
-export function installPackedBody(card: TuiTranscriptCard, body: PackedBody) {
+export function installPackedBody(card: TuiTranscriptCard, body: PackedBody | PageBody) {
   packed.set(card, body)
   Object.defineProperties(card, properties)
 }

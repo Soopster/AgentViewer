@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
+import { sourcePageMetrics } from './transcriptSourcePages'
 import { packedLineCount } from './transcriptBodies'
 import type { WindowSplitNode } from './windowSplitTree'
 import type { PageQuery } from './transcriptPages'
@@ -179,7 +180,7 @@ try {
   }
   if (realWorker) {
     await waitFor('foreground worker detail', () => delivered.has(SESSIONS[0]!.sessionId))
-    console.log(JSON.stringify({ stage: 'foreground', rss: process.memoryUsage.rss() }))
+    console.log(JSON.stringify({ stage: 'foreground', sourcePageMetrics, rss: process.memoryUsage.rss() }))
   }
   await act(async () => {
     runtime.set('openTabSessions', SESSIONS.slice(0, paneCount))
@@ -203,7 +204,7 @@ try {
     } else check(!pageReads.length, 'opt-out still requested display reads')
     console.log(JSON.stringify({ stage: 'rendered', paneCount, displayEnabled, paging, remaining, packedBefore, rss: process.memoryUsage.rss() }))
     await settle(3000)
-    console.log(JSON.stringify({ stage: 'idle', ...process.memoryUsage() }))
+    console.log(JSON.stringify({ stage: 'idle', sourcePageMetrics, ...process.memoryUsage() }))
     console.log('Worker split render passed')
     setup.renderer.destroy()
     process.exit(0)

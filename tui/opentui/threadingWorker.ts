@@ -7,7 +7,7 @@ import { installLocalPluginBlocks } from '../../lib/plugins/blockContributionsLo
 import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
 import { SessionCacheBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
-import { compactStableFingerprint } from '../../lib/compactFingerprint'
+import { coldTranscriptFingerprint, packTranscriptSource, type SourceDelivery } from './transcriptSourcePages'
 import { TranscriptWorkerLeases } from './transcriptWorkerLeases'
 import { workerTranscriptBytes } from './transcriptPayloadSize'
 import {
@@ -131,13 +131,10 @@ type WorkerRequest = { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: 
 
 type WorkerResponse = (
   | { id: number; ok: true; page: PageRange }
-  | {
+  | SourceDelivery & {
       id: number
       ok: true
       info: SessionInfo | null
-      rawMessages: SessionMessage[]
-      threadedMessages: ThreadedMessage[]
-      transcriptCards: TuiTranscriptCard[]
       deliveryToken: number
       baseDeliveryToken?: number
       suffixOnly?: boolean
@@ -358,7 +355,7 @@ function evictWorkerSession(key: string) {
       estimatedRetainedBytes: delivery.estimatedRetainedBytes,
       parserVersion: cached.parserVersion,
       count: delivery.raw.length,
-      fingerprint: compactStableFingerprint(delivery.raw),
+      fingerprint: coldTranscriptFingerprint(delivery.raw),
     })
   }
   threadingCacheByKey.delete(key)
@@ -864,7 +861,7 @@ self.onmessage = async (event) => {
       const durations = separateTurnDurations ? null : computeTurnDurationsMs(visible)
       const transcriptCards = visible.map((message) => formatTranscriptCard(message, data.density, activeForms, taskRegistry, durations?.get(message.uuid), true))
       self.postMessage({
-        id: data.id, ok: true, info, rawMessages, threadedMessages, transcriptCards, deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0, externalWriter,
+        id: data.id, ok: true, info, ...packTranscriptSource(rawMessages, threadedMessages, transcriptCards), deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0, externalWriter,
         turnDurationLabels: separateTurnDurations ? turnDurationLabelsFor(threadedMessages, data.showToolCalls) : undefined,
         estimatedRetainedBytes: workerTranscriptBytes(info, rawMessages, threadedMessages, transcriptCards),
       })
@@ -873,7 +870,7 @@ self.onmessage = async (event) => {
     const cardsVariant = cardsVariantKey(data.density, data.showToolCalls, separateTurnDurations)
     if (cold && data.previousDeliveryToken === cold.deliveryToken && cold.cardsVariant === cardsVariant
       && cold.parserVersion === blockParsersVersion() && cold.count === rawMessages.length
-      && cold.fingerprint === compactStableFingerprint(rawMessages)) {
+      && cold.fingerprint === coldTranscriptFingerprint(rawMessages)) {
       cold.requestId = data.id
       // Only the freshly read source is temporary. Ask Bun to collect it
       // asynchronously in this worker before more large polls pile up.
@@ -973,9 +970,12 @@ self.onmessage = async (event) => {
       ok: true,
       info,
       suffixOnly,
-      rawMessages: suffixOnly ? alignedMessages.slice(rawPrefix) : alignedMessages,
-      threadedMessages: suffixOnly ? threadedMessages.slice(threadedPrefix) : threadedMessages,
-      transcriptCards: suffixOnly ? transcriptCards.slice(cardsPrefix) : transcriptCards,
+      ...packTranscriptSource(
+        suffixOnly ? alignedMessages.slice(rawPrefix) : alignedMessages,
+        suffixOnly ? threadedMessages.slice(threadedPrefix) : threadedMessages,
+        suffixOnly ? transcriptCards.slice(cardsPrefix) : transcriptCards,
+        threadedMessages,
+      ),
       deliveryToken,
       estimatedRetainedBytes,
       baseDeliveryToken: prev?.deliveryToken,

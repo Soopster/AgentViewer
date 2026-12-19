@@ -921,7 +921,10 @@ function canDeferTool(blocks: ThreadedBlock[]): boolean {
   return !tool.toolUse.pluginCard && !mcpToolIdForThread(tool) && !tool.toolUse.input.asyncUserInput && !hasExpandedToolFormatter(name)
 }
 
-const deferredTools = new WeakMap<TuiTranscriptCard, ThreadedBlock[]>()
+// Keep the message envelope when its blocks live on a source page.
+type ToolSource = ThreadedBlock[] | ThreadedMessage
+const deferredTools = new WeakMap<TuiTranscriptCard, ToolSource>()
+function sourceBlocks(source: ToolSource) { return Array.isArray(source) ? source : source.blocks }
 
 // The built-in formatter was selected when the card was created. A plugin
 // registered later must not change either the search result or the output.
@@ -930,7 +933,7 @@ function expandedToolBlock(block: ThreadedBlock) {
 }
 
 function expandTool(card: TuiTranscriptCard) {
-  const blocks = deferredTools.get(card)!
+  const blocks = sourceBlocks(deferredTools.get(card)!)
   const { processedLines, codeBlocks } = extractCodeBlocksFromBlocks(blocks, expandedToolBlock)
   deferredTools.delete(card)
   toolSummaries.delete(card)
@@ -951,12 +954,13 @@ const DEFERRED_CODE: PropertyDescriptor = {
   set(this: TuiTranscriptCard, value) { expandTool(this); this.codeBlocks = value },
 }
 
-function installToolExpansion(card: WireCard, blocks: ThreadedBlock[]) {
+function installToolExpansion(card: WireCard, blocks: ToolSource) {
   delete card.deferredTool
   deferredTools.set(card, blocks)
   Object.defineProperty(card, 'expandedLines', DEFERRED_LINES)
-  const tool = blocks.at(-1)
-  if (tool?.type === 'tool_thread' && canonicalToolName(tool.toolUse.name) === 'Read') Object.defineProperty(card, 'codeBlocks', DEFERRED_CODE)
+  const tool = card.toolNames?.length ? undefined : sourceBlocks(blocks).at(-1)
+  const name = card.toolNames?.[0] ?? (tool?.type === 'tool_thread' ? tool.toolUse.name : '')
+  if (canonicalToolName(name) === 'Read') Object.defineProperty(card, 'codeBlocks', DEFERRED_CODE)
 }
 
 // A card's two search strings are its expanded lines over again — 46% of a
@@ -980,7 +984,7 @@ function deferredToolLines(blocks: ThreadedBlock[]) {
 export function transcriptSearchText(card: TuiTranscriptCard): string {
   if (!deferredSearchCards.has(card)) return card.searchText
   const blocks = deferredTools.get(card)
-  return cardSearchText(blocks ? deferredToolLines(blocks) : card.expandedLines)
+  return cardSearchText(blocks ? deferredToolLines(sourceBlocks(blocks)) : card.expandedLines)
 }
 
 type ToolSummary = {
@@ -1002,13 +1006,16 @@ export function summarizeToolLines(lines: TuiTranscriptCardLine[]): ToolSummary 
 
 // Grouping and status markers scan the whole transcript on live updates.
 // Keep only the header and flags, never the command output or source file.
+export function summarizeDeferredToolSource(blocks: ThreadedBlock[]): ToolSummary {
+  return summarizeToolLines(deferredToolLines(blocks))
+}
+
 export function deferredToolSummary(card: TuiTranscriptCard): ToolSummary | undefined {
   const cached = toolSummaries.get(card)
   if (cached) return cached
   const blocks = deferredTools.get(card)
   if (!blocks) return undefined
-  const lines = deferredToolLines(blocks)
-  const summary = summarizeToolLines(lines)
+  const summary = summarizeDeferredToolSource(sourceBlocks(blocks))
   toolSummaries.set(card, summary)
   return summary
 }
@@ -1037,7 +1044,7 @@ const DEFERRED_SEARCH_HAYSTACK: PropertyDescriptor = {
 
 /** Makes a card formatted with `deferSearchText` derive its search strings on
  *  first read. Returns the same card. */
-export function deferTranscriptCardSearchText(card: TuiTranscriptCard, blocks?: ThreadedBlock[], summary?: ToolSummary): TuiTranscriptCard {
+export function deferTranscriptCardSearchText(card: TuiTranscriptCard, blocks?: ToolSource, summary?: ToolSummary): TuiTranscriptCard {
   if (summary) toolSummaries.set(card, summary)
   if ((card as WireCard).deferredTool) {
     if (!blocks) throw new Error('Missing threaded source for deferred tool output')

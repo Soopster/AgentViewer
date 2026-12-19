@@ -3,7 +3,6 @@ import type { ViewWorkingAnimation } from '../../../viewSpec'
 import { dispatchRootKey, keyFromLabel, KeyHints } from '../../mouseKeys'
 import type { AgentProvider } from '../../../../lib/types'
 import type { TuiThemePalette } from '../../../theme'
-import { type TuiSessionDetail } from '../../../../lib/tui/service'
 import { type SendState, type Session, type ThinkingBlock } from '../../../../lib/types'
 import { CodexThinkingPreview } from './CodexThinkingPreview'
 import { fitText } from '../../textLayout'
@@ -40,7 +39,7 @@ type ComposerStatusStackProps = {
   reattachedRunning: boolean
   visibleAwaitingPersistedTurn: boolean
   composerTargetSession: Session | null
-  sessionDetail: TuiSessionDetail | null
+  externalWriter?: boolean
   visibleLiveToolActivities: TuiLiveToolActivity[]
   runningToolsOnly?: boolean
   toolsCount?: boolean
@@ -67,7 +66,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
     liveReasoningPreviewLines, embeddedComposer, composerTurnStatusInBorder, dotStatus, statusMarker, hideLiveText,
     densityState, composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix,
     workingAnimation, composerWaitingOnUser, reattachedRunning, visibleAwaitingPersistedTurn, composerTargetSession,
-    sessionDetail, visibleLiveToolActivities, visibleRunningToolCount, composerActivityVisible, runningToolsOnly,
+    externalWriter, visibleLiveToolActivities, visibleRunningToolCount, composerActivityVisible, runningToolsOnly,
     toolsCount, toolsLabel = 'default', toolsMarks = 'default', toolsSeparator = 'spaces',
     liveSubagentText, livePromptSuggestion, composerSendState, composerStatusMessage,
     visibleComposerLiveText, visibleComposerError, liveAssistantTextCardVisible,
@@ -142,7 +141,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
         </box>
       ) : null}
 
-      {composerTargetSession?.provider === 'codex' && sessionDetail?.externalWriter ? (
+      {composerTargetSession?.provider === 'codex' && externalWriter ? (
         <box backgroundColor={theme.surface2} paddingX={1} paddingTop={1} flexDirection="row">
           <text fg={theme.amber} wrapMode="none">{'▌ '}</text>
           <text fg={theme.muted} wrapMode="none">

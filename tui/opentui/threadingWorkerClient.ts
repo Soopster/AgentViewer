@@ -1,3 +1,4 @@
+import { installTranscriptSource, rememberSourcePullRequest, type SourceDelivery } from './transcriptSourcePages'
 import { installPackedBody, prepareBodyDecoder } from './transcriptBodies'
 import type { PageQuery, PageRange } from './transcriptPages'
 import { sharedSessionListRead } from './sessionListPoll'
@@ -100,13 +101,10 @@ type Pending =
 type WorkerResponse = (
   | { id: number; ok: true; page: PageRange }
   | { id: number; ok: true; subagentCards: TuiTranscriptCard[] }
-  | {
+  | SourceDelivery & {
       id: number
       ok: true
       info: SessionInfo | null
-      rawMessages: SessionMessage[]
-      threadedMessages: ThreadedMessage[]
-      transcriptCards: TuiTranscriptCard[]
       deliveryToken: number
       baseDeliveryToken?: number
       suffixOnly?: boolean
@@ -305,8 +303,8 @@ function rememberTurnDurationLabels(
  *  deferTranscriptCardSearchText); each derives them on first read. */
 // Only unfiltered cards can carry a deferred tool marker. These have a
 // one-to-one correspondence with the source, including inside a patch.
-function deferSearchText(cards: TuiTranscriptCard[], threaded: ThreadedMessage[], offset = 0): TuiTranscriptCard[] {
-  for (let i = 0; i < cards.length; i++) deferTranscriptCardSearchText(cards[i]!, threaded[offset + i]?.blocks)
+function deferSearchText(cards: TuiTranscriptCard[], threaded: ThreadedMessage[], offset = 0, summaries?: SourceDelivery['toolSummaries']): TuiTranscriptCard[] {
+  for (let i = 0; i < cards.length; i++) deferTranscriptCardSearchText(cards[i]!, threaded[offset + i], summaries?.get(i))
   return cards
 }
 
@@ -448,12 +446,14 @@ function ensureWorker(): Worker {
         entry.reject(new Error('threading worker returned an unknown detail delta baseline'))
         return
       }
+      installTranscriptSource(data)
       const rawMessages = restoreDeliveredPrefix(prev?.raw, data.rawMessages, data.rawPrefix ?? 0, data.suffixOnly)
       seedAppendedMessages(prev?.raw, rawMessages, data.rawPrefix ?? 0)
       const threadedMessages = restoreDeliveredPrefix(prev?.threaded, data.threadedMessages, data.threadedPrefix ?? 0, data.suffixOnly)
+      rememberSourcePullRequest(threadedMessages, data.pullRequest)
       const transcriptCards = restoreDeliveredPrefix(
         variantMatches ? prev?.cards : undefined,
-        deferSearchText(data.transcriptCards, threadedMessages, data.suffixOnly ? data.cardsPrefix : 0),
+        deferSearchText(data.transcriptCards, threadedMessages, data.suffixOnly ? data.cardsPrefix : 0, data.toolSummaries),
         data.cardsPrefix ?? 0,
         data.suffixOnly,
       )

@@ -9,7 +9,9 @@ const waiting: MessageEvent[] = []
 scope.onmessage = event => { waiting.push(event) }
 mock.module('../../lib/tui/reads', () => ({
   readTuiSessionDetailSource: async ({ sessionId }: { sessionId: string }) => ({
-    info: null,
+    info: process.env.TUI_PARITY_WORKER === '1'
+      ? { sessionId, provider: 'claude', currentModel: 'fixture', summary: sessionId }
+      : null,
     rawMessages: buildInputPerfMessages('realistic', Number(process.env.TUI_MEMORY_MESSAGES ?? 6000), sessionId),
   }),
   readTuiSessionMetadata: async () => ({}),

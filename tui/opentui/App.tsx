@@ -389,6 +389,10 @@ import { handleAskAndShortcutKeys } from './app/keys/askKeys'
 import { handleOverlayAndMenuKeys } from './app/keys/overlayKeys'
 import { SIDEBAR_ACTIVITY_OPTIONS, filterSessionsByActivity, isDateBucketCollapsedByDefault, popularSessionTags } from '../../lib/sessionSidebarModel'
 import { parseSessionTagInput, parseStoredSessionTags, serializeSessionTags } from '../../lib/sessionTags'
+// Inactive surfaces should not receive the transcript. Development React
+// inspects enumerable props, including getters for cold message bodies.
+const NO_PANEL_CARDS: TuiTranscriptCard[] = []
+const NO_PANEL_MESSAGES: ThreadedMessage[] = []
 const EMPTY_COMPOSER_INDEX = indexComposerMessages([])
 const NO_WORKTREES: readonly string[] = []
 const NO_PROVIDERS: ProviderSelection[] = []
@@ -7625,7 +7629,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       coordination={watchedCoordinator} onOpenCoordinator={runId => { if (runId) setCoordBoardRunId(runId); runPluginCommandId('coord-board') }} onOpenCoordinatorAgent={openCoordinationAgentSession}
       sessions={sessions} sessionsLoading={loadingSessions} transcriptLoading={loadingDetail} getSelectedMessageKey={() => selectedWindowHandleRef.current?.()?.getCursorCard()?.key ?? readTranscriptCursorKey()} composerContext={composerAccessories.snapshot.summary ?? undefined}
       onOpenSession={key => { const target = sessions.find(session => sessionKey(session) === key) ?? openTabByKey.get(key); if (!target) { showNotice('info', 'Session is not in the loaded catalog'); return false }; selectTabSession(target); return true }}
-      session={selectedSession} cards={transcriptCards} messages={taskPanelMessages}
+      session={selectedSession} cards={engineeringLayout.active ? transcriptCards : NO_PANEL_CARDS} messages={engineeringLayout.active ? taskPanelMessages : NO_PANEL_MESSAGES}
       attention={attentionItems} running={runningSessions} recent={recentlyWrittenKeys} blocked={windowControlsBlocked}
       registerKeys={handler => { engineeringKeyRef.current = handler }}
       onFocus={() => { setComposerActive(false); setSurfacePanelFocused(false); setFocusedPane('messages') }}
@@ -7779,9 +7783,9 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
         effectiveTaskPanelWidth={effectiveTaskPanelWidth}
         effectiveSurfacePanelWidth={effectiveSurfacePanelWidth}
         surfacePanelHeight={surfacePanelHeight}
-        taskPanelMessages={taskPanelMessages}
+        taskPanelMessages={taskPanelVisible ? taskPanelMessages : NO_PANEL_MESSAGES}
         composerLiveTodos={composerLiveTodos}
-        visibleTranscriptCards={visibleTranscriptCards}
+        visibleTranscriptCards={taskPanelVisible ? visibleTranscriptCards : NO_PANEL_CARDS}
         jumpToTranscriptIndex={jumpToTranscriptIndex}
         taskPanelTab={taskPanelTab}
         liveSubagentText={liveSubagentText}
@@ -7924,7 +7928,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
           reattachedRunning={reattachedRunning}
           visibleAwaitingPersistedTurn={visibleAwaitingPersistedTurn}
           composerTargetSession={composerTargetSession}
-          sessionDetail={sessionDetail}
+          externalWriter={sessionDetail?.externalWriter}
           visibleLiveToolActivities={toolsRowActivities}
           runningToolsOnly={viewSpec.toolsRow === 'running' || viewSpec.toolRows === 'activity-log' || viewSpec.toolRows === 'compact-counts'}
           toolsCount={viewSpec.toolsRow === 'count'}
