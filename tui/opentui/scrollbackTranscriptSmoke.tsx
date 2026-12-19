@@ -58,6 +58,10 @@ const REPLIES = Array.from({ length: 20 }, (_, reply) => card(
   'assistant',
   Array.from({ length: REPLY_ROWS }, (_, row) => `reply ${String(reply).padStart(2, '0')} row ${row}`),
 ))
+if (view === 'scrollback') {
+  const lines = ['Memory report', '', '### Latest measurements', '', '| View | Optimized |', '|---|---:|', '| Scrollback | **738 MiB** |']
+  REPLIES[18] = { ...card('memory-report', 'assistant', lines), markdownContent: lines.join('\n') }
+}
 const USER = { ...card('scrollback-user', 'user', ['Explain the pool.']), timestampMs: SESSION.lastModified }
 const lastReply = ['That is the whole pool.']
 // Keep the clicked command high enough to show its expanded lines without
@@ -110,6 +114,8 @@ const service = await import('../../lib/tui/service')
 mock.module('../../lib/tui/service', () => ({
   ...service,
   readTuiTranscriptView: async () => view,
+  readTuiLightweightWindows: async () => false,
+  writeTuiLightweightWindows: async () => {},
   readTuiStickyHeaders: async () => true,
   writeTuiTranscriptView: async () => {},
   readTuiSessions: async () => [SESSION],
@@ -454,6 +460,21 @@ try {
     if (!prompt?.includes(`${expectedMarker} Explain the pool.`)) fail(`${viewLabel} lost its CLI prompt marker`)
     if (prompt?.includes('┃') || prompt?.includes('▌')) fail(`${viewLabel} painted an accent rail on the prompt`)
     if (!rowWith('reply 00 row 0')?.includes('•')) fail(`${viewLabel} lost its assistant bullet`)
+  }
+
+  if (view === 'scrollback') {
+    await press('v')
+    act(() => { setup.mockInput.pressTab() })
+    await settle()
+    if (!rowWith('● lightweight')) fail('Lightweight mode did not turn on')
+    act(() => { setup.mockInput.pressEscape() })
+    await settle(500)
+    await press('G')
+    if (!rowWith('Latest measurements') || rowWith('### Latest measurements')
+      || !rowWith('738 MiB')?.includes('│Scrollback│') || rowWith('|---|')) {
+      fail('Lightweight Scrollback lost the heading or table on a folded reply')
+    }
+    if (rowWith('second-output-row')) fail('Rendering Markdown expanded the tool output')
   }
 
   // ── the neighbouring STREAM view still has its cursor ────────────────────

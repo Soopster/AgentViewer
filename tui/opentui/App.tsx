@@ -7462,7 +7462,12 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     windowNumberOffset, primaryLeaf, effectiveFocus, splitFocusIndex, composerActive,
     reportSelectedWindowCursor, setFollowTail, deferredSearchQuery, searchMatches,
     visibleTranscriptCards, searchMatchIndex, registerSplitPaneHandle, theme, densityState,
-    density, showToolCalls, syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls,
+    density, showToolCalls,
+    // A split may contain Markdown even when the selected session has no
+    // expanded prose. Reuse the style already built for the handoff brief.
+    syntaxStyle: lightweightWindows && isChatLikeView ? handoffBriefSyntaxStyle : syntaxStyle,
+    shouldEnableSyntaxHighlighting: shouldEnableSyntaxHighlighting || (lightweightWindows && isChatLikeView),
+    transcriptDiffControls,
     agentToolCursorByGroupKey, selectAgentTool, thinkingMode, diffLayout, imessageStyle,
     transcriptWidth, transcriptView, viewSpec, splitPaneLiveMessages, liveTranscriptBaselineRef,
     splitPaneRunningKeys, badgeForWindow, watchedCoordinator, reportWindowActivity,

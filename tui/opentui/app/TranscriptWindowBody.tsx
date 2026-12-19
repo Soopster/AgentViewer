@@ -27,7 +27,7 @@ import { CARD_PROFILE } from './perf'
 import { sessionKey } from './sessionList'
 import { EMPTY_LANDMARKS, transcriptAccent, continuousTurnFooter } from './transcriptStyle'
 import { findReaderCard, readerLayoutOffset, readerRowKey } from './readerRows'
-import { cardDiffView, agentToolCardsFor, countCodeBlockLines, usesAgentCardPresentation, renderedBodyLines, computeAllLandmarks, historicalTurnSummaries } from './transcriptRows'
+import { cardDiffView, agentToolCardsFor, countCodeBlockLines, usesAgentCardPresentation, showsFullProse, renderedBodyLines, computeAllLandmarks, historicalTurnSummaries } from './transcriptRows'
 import { type TranscriptCardSelectionVariants, type TranscriptCardVariantCacheEntry, cachedTranscriptCardSelectionVariants, selectTranscriptCardVariants } from './TranscriptCard'
 
 // A cached tab remounts with the same immutable cards and expansion set.
@@ -393,7 +393,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // full-length temporary arrays for expansion flags and estimated heights.
   const cardExpanded = React.useCallback((card: TuiTranscriptCard) => viewSpec.foldDefault === 'expand-all' || resolvedExpandedKeys.has(card.key)
     || isScrollbackView && scrollbackExpanded
-    || isChatLikeView && (card.category === 'conversation' || card.category === 'insight'),
+    || showsFullProse(card, isChatLikeView),
   [viewSpec.foldDefault, resolvedExpandedKeys, isScrollbackView, scrollbackExpanded, isChatLikeView])
   // Reuse only within this pane. Measurements and expansion overrides
   // must never be shared with a different width or another reader.
@@ -403,7 +403,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     const card = prefix[i]!
     const expanded = viewSpec.foldDefault === 'expand-all' || prefixKeys.has(card.key)
       || isScrollbackView && scrollbackExpanded
-      || isChatLikeView && (card.category === 'conversation' || card.category === 'insight')
+      || showsFullProse(card, isChatLikeView)
     return estimateHeight(card, expanded, measuredHeights, rightPaneWidth, densityState.cardGap)
   }) : undefined, [prefix, prefixKeys, viewSpec.foldDefault, isScrollbackView, scrollbackExpanded,
     isChatLikeView, measuredHeights, rightPaneWidth, densityState.cardGap])
@@ -611,8 +611,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
       // Stream is a chronological transcript, not a collapsed card preview:
       // feed prose its untruncated formatter lines and let the text renderer
       // wrap them to the active transcript width. Technical cards stay bounded.
-      const fullTextForCard = isChatLikeView
-        && (card.category === 'conversation' || card.category === 'insight')
+      const fullTextForCard = showsFullProse(card, isChatLikeView)
       const prev = cache.get(card)
       if (
         prev

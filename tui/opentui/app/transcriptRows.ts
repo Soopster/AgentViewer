@@ -168,6 +168,12 @@ function isPlainOkLine(line: TuiTranscriptCardLine): boolean {
 export function hidesOkRow(card: TuiTranscriptCard, bodyLines: readonly TuiTranscriptCardLine[]): boolean {
   return bodyLines[0]?.tone === 'tool' && !bodyLines.some(isPlainOkLine) && card.expandedLines.some(isPlainOkLine)
 }
+// Stream views show the complete prose even when Lightweight folds every card.
+// Keep height estimates, body selection and Markdown on the same policy.
+export function showsFullProse(card: TuiTranscriptCard, streamMode: boolean): boolean {
+  return streamMode && (card.category === 'conversation' || card.category === 'insight')
+}
+
 export function renderedBodyLines(
   card: TuiTranscriptCard,
   isExpanded: boolean,
