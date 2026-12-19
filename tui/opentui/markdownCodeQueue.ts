@@ -5,7 +5,7 @@ type Job = {
   key: string; content: string; language: string; abort: AbortController; consumers: number; started: boolean
   promise: Promise<MarkdownCodeChunk[]>; resolve: (chunks: MarkdownCodeChunk[]) => void; reject: (error: unknown) => void
 }
-type Highlight = (content: string, language: string) => Promise<SimpleHighlight[]>
+type Highlight = (content: string, language: string) => Promise<SimpleHighlight[] | { chunks: MarkdownCodeChunk[] }>
 type Partition = (content: string, highlights: SimpleHighlight[], signal: AbortSignal) => Promise<MarkdownCodeChunk[]>
 
 /** One whole-source syntax request at a time. Live replacements that lose their
@@ -60,6 +60,7 @@ export class MarkdownCodeQueue {
     this.running = true; job.started = true
     void Promise.resolve().then(() => this.highlight(job.content, job.language)).then(highlights => {
       if (job.abort.signal.aborted) throw new Error('Markdown code aborted')
+      if (!Array.isArray(highlights)) return highlights.chunks
       return this.partition(job.content, highlights, job.abort.signal)
     }).then(job.resolve, job.reject).finally(() => {
       this.forget(job); this.running = false; this.dispatch()

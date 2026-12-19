@@ -2,9 +2,13 @@ import type { MarkdownBlock } from './markdownBlocks'
 import type { MarkdownCodeChunk } from './markdownStructure'
 import type { SimpleHighlight } from '@opentui/core'
 import { tuiWorkerUrl } from './workerUrl'
-type Result = { blocks?: MarkdownBlock[]; chunks?: MarkdownCodeChunk[]; captures?: SimpleHighlight[] | null }
+type PackedCaptures = { offsets: Uint32Array; scopes: string[] }
+type Result = { blocks?: MarkdownBlock[]; chunks?: MarkdownCodeChunk[]; captures?: PackedCaptures | null }
 type Consumer = { resolve: (result: Result) => void; reject: (error: Error) => void; cleanup: () => void }
-type Job = { id: number; key: string; content: string; kind?: 'code' | 'highlight'; language?: string; highlights?: SimpleHighlight[]; consumers: Set<Consumer> }
+type Operation =
+  | { kind: 'code'; highlights: SimpleHighlight[] }
+  | { kind: 'highlight' | 'highlightChunks'; language: string }
+type Job = { id: number; key: string; content: string; operation?: Operation; consumers: Set<Consumer> }
 let worker: Worker | undefined
 let counter = 0
 let active: Job | undefined
@@ -45,7 +49,7 @@ function dispatch() {
           for (const queued of queue.splice(0)) finish(queued, undefined, new Error(event.message))
         }
       }
-      worker.postMessage({ id: job.id, content: job.content, kind: job.kind, highlights: job.highlights, language: job.language })
+      worker.postMessage({ id: job.id, content: job.content, ...job.operation })
     } catch (error) {
       active = undefined
       finish(job, undefined, error instanceof Error ? error : new Error(String(error)))
@@ -62,14 +66,14 @@ export function parseMarkdownBlocksAsync(content: string, signal?: AbortSignal):
 /** Partition work reuses the same bounded worker queue. Its capture array is
  * owned by a whole-code syntax request, so distinct parses never share jobs. */
 export function partitionMarkdownCodeAsync(content: string, highlights: SimpleHighlight[], signal?: AbortSignal): Promise<MarkdownCodeChunk[]> {
-  return enqueue(content, `code:${++counter}`, signal, highlights).then(result => result.chunks ?? [])
+  return enqueue(content, `code:${++counter}`, signal, { kind: 'code', highlights }).then(result => result.chunks ?? [])
 }
 
-function enqueue(content: string, key: string, signal?: AbortSignal, highlights?: SimpleHighlight[], language?: string): Promise<Result> {
+function enqueue(content: string, key: string, signal?: AbortSignal, operation?: Operation): Promise<Result> {
   if (signal?.aborted) return Promise.reject(new Error('Markdown parse aborted'))
   let job = flights.get(key)
   if (!job) {
-    job = { id: ++counter, key, content, kind: language !== undefined ? 'highlight' : highlights ? 'code' : undefined, language, highlights, consumers: new Set() }
+    job = { id: ++counter, key, content, operation, consumers: new Set() }
     flights.set(key, job)
     queue.push(job)
   }
@@ -93,7 +97,47 @@ function enqueue(content: string, key: string, signal?: AbortSignal, highlights?
   return promise
 }
 
-/** Serializable scope captures, shared by native displays and code partitioning. */
+function unpack({ offsets, scopes }: PackedCaptures): SimpleHighlight[] {
+  const highlights = new Array<SimpleHighlight>(offsets.length / 3)
+  for (let i = 0; i < offsets.length; i += 3) {
+    highlights[i / 3] = [offsets[i]!, offsets[i + 1]!, scopes[offsets[i + 2]!]!]
+  }
+  return highlights
+}
+
 export function highlightDisplayCodeAsync(content: string, language: string, signal?: AbortSignal): Promise<SimpleHighlight[] | null> {
-  return enqueue(content, JSON.stringify(['highlight', language, content]), signal, undefined, language).then(result => result.captures ?? null)
+  return enqueue(content, JSON.stringify(['highlight', language, content]), signal, { kind: 'highlight', language })
+    .then(({ captures }) => captures ? unpack(captures) : null)
+}
+
+// The virtual reader only needs native tuples while rendering a mounted chunk.
+// Keep the packed buffer across scrolls and leave offscreen captures packed.
+function attachCaptures(chunk: MarkdownCodeChunk, { offsets, scopes }: PackedCaptures) {
+  chunk.styled = offsets.length > 0
+  Object.defineProperty(chunk, 'highlights', {
+    enumerable: true, configurable: true,
+    get() {
+      const highlights: SimpleHighlight[] = []
+      let low = 0, high = offsets.length / 3
+      while (low < high) {
+        const mid = (low + high) >>> 1
+        if (offsets[mid * 3 + 1]! <= chunk.from) low = mid + 1
+        else high = mid
+      }
+      for (let i = low * 3; i < offsets.length && offsets[i]! < chunk.to; i += 3) {
+        const start = Math.max(chunk.from, offsets[i]!)
+        const end = Math.min(chunk.to, offsets[i + 1]!)
+        if (start < end) highlights.push([start - chunk.from, end - chunk.from, scopes[offsets[i + 2]!]!, undefined])
+      }
+      return highlights
+    },
+  })
+}
+
+export async function highlightMarkdownChunksAsync(content: string, language: string) {
+  const { captures, chunks } = await enqueue(content, JSON.stringify(['highlightChunks', language, content]), undefined, { kind: 'highlightChunks', language })
+  if (!captures) return null
+  if (!chunks) return unpack(captures)
+  for (const chunk of chunks) attachCaptures(chunk, captures)
+  return { chunks }
 }
