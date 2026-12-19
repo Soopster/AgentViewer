@@ -217,13 +217,10 @@ function dropLastFormattedForSession(sessionKey: string): void {
 
 function touchLastDelivered(key: string, value: LastDeliveredDetail): void {
   if ((lastDeliveredByKey.get(key)?.requestId ?? -1) > value.requestId) return
-  if (lastDeliveredByKey.has(key)) lastDeliveredByKey.delete(key)
+  // DeliveryCache.evictSession retires this token with the arrays. A
+  // separate size cap dropped still-visible tokens in round-robin polling,
+  // forcing a full clone for every pane once more than ten were open.
   lastDeliveredByKey.set(key, value)
-  while (lastDeliveredByKey.size > THREADING_CACHE_LIMIT) {
-    const oldestKey = lastDeliveredByKey.keys().next().value
-    if (oldestKey === undefined) break
-    lastDeliveredByKey.delete(oldestKey)
-  }
 }
 
 function threadedPatchBounds(next: ThreadedMessage[], prev: ThreadedMessage[]): {
@@ -326,11 +323,6 @@ function touchThreadingCache(key: string, cache: ThreadingClientCache): void {
   sessionBudget.touch(key, estimatesBySession.get(key) ?? lastDeliveredByKey.get(key)?.estimatedRetainedBytes
     ?? cache.threadedMessages.length * 1024 + [...cache.cardsByVariant.values()].reduce((bytes, cards) => bytes + cards.length * 1024, 0))
   trimSessionBudget()
-  while (threadingCacheByKey.size > THREADING_CACHE_LIMIT) {
-    const oldestKey = [...threadingCacheByKey.keys()].find(key => !sessionBudget.isPinned(key))
-    if (oldestKey === undefined) break
-    sessionBudget.evictSession(oldestKey)
-  }
 }
 
 // Reclaim large discarded transcripts once navigation settles. Shrinking on
@@ -341,6 +333,11 @@ let shrinkTimer: ReturnType<typeof setTimeout> | undefined
 let largeEvictions = 0
 function trimSessionBudget() {
   const released = sessionBudget.trim()
+  while (threadingCacheByKey.size > THREADING_CACHE_LIMIT) {
+    const oldestKey = [...threadingCacheByKey.keys()].find(key => !sessionBudget.isPinned(key))
+    if (oldestKey === undefined) break
+    sessionBudget.evictSession(oldestKey)
+  }
   if (released < TRANSCRIPT_CACHE_BYTES) return
   // Continuous navigation must not postpone cleanup indefinitely. After
   // three large evictions let the pending request run on its original timer.

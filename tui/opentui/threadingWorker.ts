@@ -6,6 +6,8 @@ import { installLocalPluginBlocks } from '../../lib/plugins/blockContributionsLo
 import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
 import { SessionCacheBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
+import { compactStableFingerprint } from '../../lib/compactFingerprint'
+import { TranscriptWorkerLeases } from './transcriptWorkerLeases'
 import { workerTranscriptBytes } from './transcriptPayloadSize'
 import {
   buildThreadedMessages,
@@ -204,6 +206,7 @@ registerBlockParser(patternBlockParser('compound-engineering.context', COMPOUND_
 const THREADING_CACHE_LIMIT = 6
 const threadingCacheByKey = new Map<string, IncrementalThreadingCache>()
 const sessionBudget = new SessionCacheBudget(TRANSCRIPT_CACHE_BYTES)
+const leases = new TranscriptWorkerLeases(sessionBudget, trimSessionBudget)
 
 // Arrays from the previous detail response per session, for the identity-prefix
 // counts in WorkerResponse. These hold references into threadingCacheByKey /
@@ -332,21 +335,49 @@ function cacheKey(session: Session): string {
   return sessionIdentityKey(session)
 }
 
+// An open pane still owns the delivered arrays after a worker eviction.
+// Keep just enough to validate that delivery on a subsequent idle poll.
+// Never keep raw messages, cards or per-message fingerprints here.
+type ColdDelivery = Pick<LastSentDetail, 'deliveryToken' | 'requestId' | 'cardsVariant' | 'estimatedRetainedBytes'> & {
+  parserVersion: number
+  count: number
+  fingerprint: string
+}
+const coldDeliveries = new Map<string, ColdDelivery>()
+
+function evictWorkerSession(key: string) {
+  const delivery = lastSentByKey.get(key)
+  const cached = threadingCacheByKey.get(key)
+  if (delivery && cached && cached.threaded === delivery.threaded && leases.hasReader(key)) {
+    coldDeliveries.set(key, {
+      deliveryToken: delivery.deliveryToken,
+      requestId: delivery.requestId,
+      cardsVariant: delivery.cardsVariant,
+      estimatedRetainedBytes: delivery.estimatedRetainedBytes,
+      parserVersion: cached.parserVersion,
+      count: delivery.raw.length,
+      fingerprint: compactStableFingerprint(delivery.raw),
+    })
+  }
+  threadingCacheByKey.delete(key)
+  cardCacheByKey.delete(key)
+  lastSentByKey.delete(key)
+  dropLastFormattedForSession(key)
+}
+
 let collectionPending = false
+let discardedBytes = 0
 function trimSessionBudget() {
-  const released = sessionBudget.trim(key => {
-    threadingCacheByKey.delete(key)
-    cardCacheByKey.delete(key)
-    lastSentByKey.delete(key)
-    dropLastFormattedForSession(key)
-  })
+  const released = sessionBudget.trim(evictWorkerSession)
   // Large session switches can leave several discarded transcripts in the
   // worker heap before Bun collects. Wait until the reply and its local
   // references are gone. Keep ordinary trims and the renderer off this path.
-  if (released < TRANSCRIPT_CACHE_BYTES || collectionPending) return
+  discardedBytes += released
+  if (discardedBytes < TRANSCRIPT_CACHE_BYTES || collectionPending) return
   collectionPending = true
   setImmediate(() => {
     collectionPending = false
+    discardedBytes = 0
     const bun = (globalThis as { Bun?: { gc(sync: boolean): void } }).Bun
     bun?.gc(true)
   })
@@ -358,11 +389,8 @@ function touchThreadingCache(key: string, cache: IncrementalThreadingCache): voi
   while (threadingCacheByKey.size > THREADING_CACHE_LIMIT) {
     const oldestKey = [...threadingCacheByKey.keys()].find(key => !sessionBudget.isPinned(key))
     if (oldestKey === undefined) break
-    threadingCacheByKey.delete(oldestKey)
-    cardCacheByKey.delete(oldestKey)
-    lastSentByKey.delete(oldestKey)
+    evictWorkerSession(oldestKey)
     sessionBudget.forget(oldestKey)
-    dropLastFormattedForSession(oldestKey)
   }
 }
 
@@ -472,11 +500,8 @@ async function formatCards(
   while (cardCacheByKey.size > THREADING_CACHE_LIMIT) {
     const oldestKey = [...cardCacheByKey.keys()].find(key => !sessionBudget.isPinned(key))
     if (oldestKey === undefined) break
-    cardCacheByKey.delete(oldestKey)
-    threadingCacheByKey.delete(oldestKey)
-    lastSentByKey.delete(oldestKey)
+    evictWorkerSession(oldestKey)
     sessionBudget.forget(oldestKey)
-    dropLastFormattedForSession(oldestKey)
   }
   const { activeForms, taskRegistry } = buildTranscriptTaskContext(messages)
   const durations = separateTurnDurations ? null : computeTurnDurationsMs(messages)
@@ -584,11 +609,21 @@ self.onmessage = async (event) => {
     return
   }
   reportWorkerHeap('threading')
+  let finish: (() => void) | undefined
   try {
+    if (data.kind === 'detail' || data.kind === 'format' || data.kind === 'warm') {
+      const key = cacheKey(data.session)
+      // A fingerprint-only poll needs no arrays. Don't displace a live
+      // session's incremental baseline unless we actually have to rebuild.
+      if (data.kind !== 'detail' || !coldDeliveries.has(key)) finish = leases.begin(key)
+    }
     if (data.kind === 'retain') {
       const key = cacheKey(data.session)
-      if (data.retain) sessionBudget.retain(key)
-      else { sessionBudget.release(key); trimSessionBudget() }
+      if (data.retain) leases.retain(key)
+      else {
+        leases.release(key)
+        if (!leases.hasReader(key)) coldDeliveries.delete(key)
+      }
       return
     }
     if (data.kind === 'sessions') {
@@ -769,7 +804,8 @@ self.onmessage = async (event) => {
     localPluginDiscovery()
     const sessionCacheKey = cacheKey(data.session)
     const separateTurnDurations = data.separateTurnDurations === true
-    if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? -1) > data.id) {
+    const cold = coldDeliveries.get(sessionCacheKey)
+    if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? cold?.requestId ?? -1) > data.id) {
       // A slow source read still answers its caller, but cannot replace the
       // newer threading/card baselines (including an unchanged newer read).
       const threadedMessages = buildThreadedMessages(rawMessages)
@@ -786,8 +822,25 @@ self.onmessage = async (event) => {
       })
       return
     }
-    const { threaded: threadedMessages, messages: alignedMessages } = threadMessages(data.session, rawMessages)
     const cardsVariant = cardsVariantKey(data.density, data.showToolCalls, separateTurnDurations)
+    if (cold && data.previousDeliveryToken === cold.deliveryToken && cold.cardsVariant === cardsVariant
+      && cold.parserVersion === blockParsersVersion() && cold.count === rawMessages.length
+      && cold.fingerprint === compactStableFingerprint(rawMessages)) {
+      cold.requestId = data.id
+      // Only the freshly read source is temporary. Ask Bun to collect it
+      // asynchronously in this worker before more large polls pile up.
+      if ((cold.estimatedRetainedBytes ?? 0) >= TRANSCRIPT_CACHE_BYTES) {
+        const bun = (globalThis as { Bun?: { gc(sync: boolean): void } }).Bun
+        bun?.gc(false)
+      }
+      self.postMessage({
+        id: data.id, ok: true, info, unchanged: true, deliveryToken: cold.deliveryToken,
+        estimatedRetainedBytes: cold.estimatedRetainedBytes, externalWriter,
+      })
+      return
+    }
+    finish ??= leases.begin(sessionCacheKey)
+    const { threaded: threadedMessages, messages: alignedMessages } = threadMessages(data.session, rawMessages)
     const prev = lastSentByKey.get(sessionCacheKey)
 
     // threadMessages only returns the prior arrays when every freshly-read
@@ -842,7 +895,8 @@ self.onmessage = async (event) => {
     const estimatedRetainedBytes = canReusePreviousDelivery && prev?.estimatedRetainedBytes !== undefined
       ? prev.estimatedRetainedBytes
       : workerTranscriptBytes(info, alignedMessages, threadedMessages, transcriptCards)
-    if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? -1) <= data.id) {
+    if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? cold?.requestId ?? -1) <= data.id) {
+      coldDeliveries.delete(sessionCacheKey)
       lastSentByKey.set(sessionCacheKey, {
         requestId: data.id,
         raw: alignedMessages,
@@ -891,6 +945,8 @@ self.onmessage = async (event) => {
       ok: false,
       error: err instanceof Error ? err.message : String(err),
     })
+  } finally {
+    finish?.()
   }
 }
 

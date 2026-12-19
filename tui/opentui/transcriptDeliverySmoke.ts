@@ -207,6 +207,45 @@ assert.deepEqual(withTool.transcriptCards, formatTranscriptCards(buildThreadedMe
 await read('balanced', false)
 releaseReader()
 assert.equal(latestWire.suffixOnly, false)
+// Force each small session out of the worker while its renderer lease
+// remains open. Even a same-length edit away from the tail must invalidate.
+const coldSessions = ['unchanged', 'edit', 'density', 'token', 'parser', 'pressure'].map(name =>
+  ({ ...session, sessionId: 'cold-' + name }))
+const releases = coldSessions.map(target => retainTranscriptSession(target))
+const poll = (index: number, density: 'balanced' | 'dense' = 'balanced') =>
+  readAndBuildTranscriptAsync(coldSessions[index]!, density, true)
+raw = [makeMessage(1), makeMessage(2), makeMessage(3)]
+const small = raw
+const snapshots = []
+for (let i = 0; i < 5; i++) snapshots.push(await poll(i))
+raw = initial.rawMessages
+const pressure = await poll(5)
+raw = small
+const restored = await poll(0)
+assert.ok(restored.transcriptCards === snapshots[0]!.transcriptCards)
+assert.equal('rawMessages' in latestWire, false, 'cold poll should not clone any transcript arrays')
+raw = [...initial.rawMessages, makeMessage(99999)]
+const live = await poll(5)
+assert.equal(latestWire.suffixOnly, true, 'a cold poll must leave the live baseline in place')
+assert.equal(latestWire.rawMessages?.length, 1)
+assert.ok(live.rawMessages[0] === pressure.rawMessages[0])
+raw = [small[0]!, { ...small[1]!, message: { role: 'user', content: 'changed middle' } }, small[2]!]
+assert.deepEqual((await poll(1)).rawMessages, raw)
+assert.equal(latestWire.suffixOnly, false)
+raw = small
+assert.deepEqual((await poll(2, 'dense')).transcriptCards, formatTranscriptCards(buildThreadedMessages(raw), 'dense'))
+assert.equal(latestWire.suffixOnly, false)
+stripRequestToken = true
+await poll(3)
+stripRequestToken = false
+assert.equal(latestWire.suffixOnly, false)
+const { registerBlockParser } = await import('../../lib/blockRegistry')
+const unregister = registerBlockParser({ id: 'cold-eviction-test', find: () => [] })
+await poll(4)
+unregister()
+assert.equal(latestWire.suffixOnly, false)
+for (const release of releases) release()
+
 const old = [{ value: 1 }, { value: 2 }]
 assert.equal(restoreDeliveredPrefix(old, [], 2, true), old)
 assert.deepEqual(restoreDeliveredPrefix(old, [], 0, true), [])
