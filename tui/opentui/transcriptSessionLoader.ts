@@ -29,6 +29,12 @@ type Watch = { observers: Set<TranscriptObserver>; due: number; loading: boolean
  * Entry and byte limits apply to warm data; visible data is pinned until release.
  */
 export class TranscriptSessionLoader {
+  private invalidations = new Set<(owner: string) => void>()
+  onInvalidate(listener: (owner: string) => void) {
+    this.invalidations.add(listener)
+    return () => { this.invalidations.delete(listener) }
+  }
+
   private entries = new Map<string, Entry>()
   private detailParserVersions = new WeakMap<TuiSessionDetail, number>()
   private flights = new Map<string, { owner: string; revision: number | undefined; parserVersion: number; promise: Promise<TuiSessionDetail>; token: object }>()
@@ -111,6 +117,7 @@ export class TranscriptSessionLoader {
   invalidate(session: Session) {
     const owner = identity(session)
     for (const [key, entry] of this.entries) if (entry.owner === owner) this.drop(key)
+    for (const listener of this.invalidations) listener(owner)
     for (const [key, flight] of this.flights) if (flight.owner === owner) this.flights.delete(key)
     for (const watch of this.watches.values()) if ([...watch.observers].some(observer => identity(observer.session) === owner)) watch.due = 0
     this.schedule()

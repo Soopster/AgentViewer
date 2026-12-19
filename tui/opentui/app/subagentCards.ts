@@ -4,7 +4,7 @@ import { subagentName } from '../../../lib/subagentActivity'
 type Merged = { sources: readonly TuiTranscriptCard[]; card: TuiTranscriptCard }
 const mergedByFirst = new WeakMap<TuiTranscriptCard, Merged>()
 
-function mergeRun(run: readonly TuiTranscriptCard[]): TuiTranscriptCard {
+export function mergeSubagentRun(run: readonly TuiTranscriptCard[]): TuiTranscriptCard {
   const first = run[0]!
   const cached = mergedByFirst.get(first)
   // Cards are memoized by identity, so an unchanged run must stay the same object.
@@ -31,7 +31,7 @@ export function mergeSubagentCards(cards: TuiTranscriptCard[]): TuiTranscriptCar
   for (let index = 0; index < cards.length;) {
     let end = index + 1
     if (cards[index]!.subagents) while (cards[end]?.subagents) end++
-    result.push(end - index > 1 ? mergeRun(cards.slice(index, end)) : cards[index]!)
+    result.push(end - index > 1 ? mergeSubagentRun(cards.slice(index, end)) : cards[index]!)
     index = end
   }
   return result

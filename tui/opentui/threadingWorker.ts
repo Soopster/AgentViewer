@@ -1,3 +1,4 @@
+import { TranscriptPages, type PageRange, type PageQuery } from './transcriptPages'
 import { blockParsersVersion, patternBlockParser, registerBlockParser } from '../../lib/blockRegistry'
 import { SPEC_KIT_BLOCK } from '../../lib/specKit/block'
 import { COMPOUND_BLOCK } from '../../lib/compound/block'
@@ -126,9 +127,10 @@ type SubagentsRequest = {
 type RetainRequest = { kind: 'retain'; id: number; session: Session; retain: boolean }
 type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; session: Session; agentId: string; density: TuiDensity }
 type EarlierRequest = { kind: 'earlier'; id: number; session: Session }
-type WorkerRequest = EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest
+type WorkerRequest = { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest
 
 type WorkerResponse = (
+  | { id: number; ok: true; page: PageRange }
   | {
       id: number
       ok: true
@@ -602,9 +604,13 @@ function densityCardDelivery(card: TuiTranscriptCard, previous: TuiTranscriptCar
   return { sharedCardIndex: index, lines: card.lines, compactSummary: card.compactSummary }
 }
 
+const pages = new TranscriptPages()
+const pageJobs = new Map<number, AbortController>()
+
 self.onmessage = async (event) => {
   const data = event.data
   if (data.kind === 'plugin-settings') {
+    pages.clear()
     applyPluginSettings(data.settings)
     return
   }
@@ -616,6 +622,35 @@ self.onmessage = async (event) => {
       // A fingerprint-only poll needs no arrays. Don't displace a live
       // session's incremental baseline unless we actually have to rebuild.
       if (data.kind !== 'detail' || !coldDeliveries.has(key)) finish = leases.begin(key)
+    }
+    if (data.kind === 'cancel-page') {
+      pageJobs.get(data.id)?.abort()
+      return
+    }
+    if (data.kind === 'page') {
+      const controller = new AbortController()
+      pageJobs.set(data.id, controller)
+      finish = () => { pageJobs.delete(data.id) }
+      localPluginDiscovery()
+      const key = JSON.stringify([cacheKey(data.session), data.revision, data.generation, blockParsersVersion(), data.density, data.showToolCalls])
+      const page = await pages.read(key, data, async () => {
+        const { rawMessages } = await readTuiSessionDetailSource(data.session)
+        controller.signal.throwIfAborted()
+        // Full context for pairing, task state and durations, without installing
+        // a full-delivery or incremental baseline for this background reader.
+        const threaded = buildThreadedMessages(rawMessages)
+        await ensureMermaidForTranscript(threaded)
+        await ensureAnsiForTranscript(threaded)
+        const visible = visibleMessages(threaded, data.showToolCalls)
+        const { activeForms, taskRegistry } = buildTranscriptTaskContext(visible)
+        const durations = computeTurnDurationsMs(visible)
+        return visible.map(message => {
+          const card = formatTranscriptCard(message, data.density, activeForms, taskRegistry, durations.get(message.uuid), true)
+          return 'deferredTool' in card ? { card, blocks: message.blocks } : { card }
+        })
+      }, controller.signal)
+      self.postMessage({ id: data.id, ok: true, page })
+      return
     }
     if (data.kind === 'retain') {
       const key = cacheKey(data.session)
@@ -649,6 +684,7 @@ self.onmessage = async (event) => {
       return
     }
     if (data.kind === 'earlier') {
+      pages.clear()
       wantTuiEarlierHistory(data.session)
       const { earlierCount } = await readTuiSessionDetailSource(data.session)
       self.postMessage({ id: data.id, ok: true, earlierCount: earlierCount ?? 0 })
@@ -800,6 +836,8 @@ self.onmessage = async (event) => {
       self.postMessage({ id: data.id, ok: true, transcriptCards, formatToken: data.id, estimatedRetainedBytes, turnDurationLabels })
       return
     }
+    // Foreground reads can observe a rewind or a live turn before the list revision advances.
+    pages.invalidate(cacheKey(data.session))
     const { info, rawMessages, externalWriter } = await readTuiSessionDetailSource(data.session)
     localPluginDiscovery()
     const sessionCacheKey = cacheKey(data.session)

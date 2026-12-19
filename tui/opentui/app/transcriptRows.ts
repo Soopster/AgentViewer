@@ -1,3 +1,5 @@
+import { isStreamGhostCard } from './streamGhost'
+export { isStreamGhostCard } from './streamGhost'
 import { BUILTIN_VIEW_SPECS, type ViewSpec, type ViewTimeFormat } from '../../viewSpec'
 import { type ScrollBoxRenderable, type Renderable, TextAttributes } from '@opentui/core'
 import { summarizeShellCommand } from './shellSummary'
@@ -290,21 +292,6 @@ function diffStatsLabel(diffText: string | null, fallbackLines: TuiTranscriptCar
     deletions = fallbackLines.filter((line) => line.tone === 'diff_remove').length
   }
   return additions > 0 || deletions > 0 ? `+${additions} -${deletions}` : ''
-}
-// A stream "ghost" card renders nothing (or only the "No visible content"
-// placeholder) in Stream view: no real body lines, no markdown, no code, no
-// diff. TranscriptCard already collapses these to zero height via
-// streamHasBody; filtering them out of the visible list as well keeps them
-// from remaining as invisible j/k cursor stops.
-export function isStreamGhostCard(card: TuiTranscriptCard): boolean {
-  if (card.key.startsWith('agents-tools:')) return false
-  if (card.editDiff) return false
-  if (card.markdownContent && card.markdownContent.trim().length > 0) return false
-  const hasRealLine = (lines: TuiTranscriptCardLine[]) => lines.some((line) => {
-    const text = line.text.trim()
-    return text.length > 0 && text !== 'No visible content'
-  })
-  return !hasRealLine(card.lines) && !card.codeBlocks?.length && !hasRealLine(card.expandedLines)
 }
 // The first card supplies metadata only. Spreading it would invoke its
 // expansion and search getters even though the group replaces those fields.

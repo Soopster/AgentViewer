@@ -406,12 +406,16 @@ export function SplitTranscriptPaneInner({
   const titleClickRef = useRef<{ x: number; y: number; at: number } | null>(null)
   const promoteThisPane = useCallback(() => onPromotePane(session), [onPromotePane, session])
   const closeThisPane = useCallback(() => onClosePane(paneIndex), [onClosePane, paneIndex])
-  const { cards, status, error, detail: persistedPaneDetail } = useTranscriptCards({
+  const [followTail, setFollowTail] = useState(initialPosition?.state.followTail ?? (legacy?.get(`pane:${key}:followTail`) as boolean | undefined) ?? true)
+  const [loadedCount, setLoadedCount] = useState(initialPosition?.loadedCount ?? SPLIT_PANE_CARD_WINDOW)
+  const streamGrouping = lightweight && !['compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows)
+  const { cards, status, error, range, detail: persistedPaneDetail } = useTranscriptCards({
     session, density, showToolCalls, focused,
     active: running || liveMessages.length > 0 || Boolean(liveText),
     shouldYield: shouldYieldToForeground,
+    pageSize: process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS === '1' && streamGrouping && !selected
+      && !searchQuery && followTail && loadedCount === SPLIT_PANE_CARD_WINDOW ? loadedCount : undefined,
   })
-  const [followTail, setFollowTail] = useState(initialPosition?.state.followTail ?? (legacy?.get(`pane:${key}:followTail`) as boolean | undefined) ?? true)
   const scrollRef = useRef<ScrollBoxRenderable>(null)
   const [initialScrollTop] = useState(() => initialPosition?.scrollTop ?? (legacy?.get(`ref:pane:${key}:scroll`) as { current: number | null } | undefined)?.current ?? null)
   const capturePanePositionRef = useRef(() => {})
@@ -478,30 +482,31 @@ export function SplitTranscriptPaneInner({
   const fullPaneCards = useMemo(() => {
     const liveKeys = new Set(liveCards.map(card => card.key))
     const merged = liveCards.length ? [...cards.filter(card => !liveKeys.has(card.key)), ...liveCards] : cards
-    return lightView && !['compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows)
+    return streamGrouping
       ? groupStreamToolCards(mergeSubagentCards(merged.filter(card => card.category !== 'system'))).filter(card => !isStreamGhostCard(card))
       : visibleCardsForTranscriptView(merged, viewSpec)
-  }, [cards, liveCards, viewSpec, lightView])
+  }, [cards, liveCards, viewSpec, streamGrouping])
   // Counted against the persisted cards: live cards are additions and must not
   // push history out of the window while a turn streams. Kept with the
   // window's position, so a remount does not drop the pages already loaded.
-  const [loadedCount, setLoadedCount] = useState(initialPosition?.loadedCount ?? SPLIT_PANE_CARD_WINDOW)
   const lightStart = lightView ? Math.max(0, fullPaneCards.length - liveCards.length - loadedCount) : 0
   const allPaneCards = useMemo(() => foldTurnActivity(lightStart > 0 ? fullPaneCards.slice(lightStart) : fullPaneCards, foldedTurns, running), [fullPaneCards, lightStart, foldedTurns, running])
   const fullCardsRef = useRef(fullPaneCards)
   fullCardsRef.current = fullPaneCards
-  const lightRef = useRef({ light: lightView, start: lightStart })
-  lightRef.current = { light: lightView, start: lightStart }
+  const hiddenCount = lightStart + (range?.start ?? 0)
+  const lightRef = useRef({ light: lightView, start: hiddenCount })
+  lightRef.current = { light: lightView, start: hiddenCount }
 
   const persistedError = lastPersistedError(cards)
   const activityReport = useMemo(() => {
+    if (range && !liveCards.length && !liveText && status === 'ready') return { version: range.version, errorVersion: range.errorVersion }
     const last = liveCards.at(-1) ?? cards.at(-1)
     const errorCard = liveCards.findLast(card => card.lines.some(line => line.tone === 'result_error')) ?? persistedError
     return {
       version: compactStableFingerprint([cards.length, last?.key, last?.searchText, liveText]),
       errorVersion: status === 'error' ? `load:${compactStableFingerprint(error)}` : errorCard ? compactStableFingerprint([errorCard.key, errorCard.searchText]) : null,
     }
-  }, [cards, persistedError, liveCards, liveText, status, error])
+  }, [cards, range, persistedError, liveCards, liveText, status, error])
   useEffect(() => {
     if (status !== 'loading') onActivity(key, activityReport.version, activityReport.errorVersion)
   }, [onActivity, key, status, activityReport])
@@ -1071,7 +1076,6 @@ export function SplitTranscriptPaneInner({
   const subagents = useMemo(() => latestTurnSubagents(allPaneCards, running), [allPaneCards, running])
   const subagentRows = subagents.length ? 1 : 0
   const bodyRows = Math.max(calculateSplitPaneBodyRows(height + 2 - frameExtent, statusRowCount) - headerRows - footerRows - stripRows - navigationRows - subagentRows, 1)
-  const hiddenCount = lightStart
   const windowGaugeRef = useRef<ReaderWindowGauge>({ start: 0, end: 0, total: 0, settled: true })
   // The window holding the selected transcript reports its card window, which
   // is what `tui:inputperf`'s cards column reads.
@@ -1159,7 +1163,7 @@ export function SplitTranscriptPaneInner({
     if (!rows.length) return
     const { current } = promptNavigationState(allPaneCards, cursorKey, followTail)
     openTurnOutline({
-      owner: key, rows, index: current, partial: lightStart > 0,
+      owner: key, rows, index: current, partial: hiddenCount > 0,
       onJump: cardKey => { onActivate(paneIndex); navigationHandle.current?.jumpToKey(cardKey, false) },
     })
   })

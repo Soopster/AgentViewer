@@ -20,6 +20,9 @@ execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.te
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
 
+const paging = process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS === '1'
+const pageReads: string[] = []
+const fullReads: string[] = []
 const NAMES = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']
 const SESSIONS: Session[] = NAMES.map((name, index) => ({
   sessionId: `win-${name}`, provider: 'claude', cwd: CWD, summary: `Win ${name}`, firstPrompt: `Win ${name}`, lastModified: 1_700_000_000_000 - index * 1000,
@@ -30,7 +33,7 @@ const card = (session: Session): TuiTranscriptCard => ({
   compactSummary: marker(session), lines: [{ text: marker(session), tone: 'default' }], expandedLines: [{ text: marker(session), tone: 'default' }],
   searchText: marker(session), searchHaystackLower: marker(session).toLowerCase(),
 })
-const cardsFor = (session: Session) => Array.from({ length: 80 }, (_, index) => ({
+const cardsFor = (session: Session) => Array.from({ length: paging ? 160 : 80 }, (_, index) => ({
   ...card(session), key: `${session.sessionId}-card-${index}`,
   role: index === 0 ? 'user' as const : 'assistant' as const,
   lines: Array.from({ length: 4 }, (_, row) => ({ text: `${marker(session)} ${index} row ${row}`, tone: 'default' as const })),
@@ -42,15 +45,22 @@ const detailFor = (session: Session) => ({
 })
 let detailReads = 0
 const detailClient = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })), readTuiSessionDetailAsync: async (session: Session) => { detailReads++; return detailFor(session) } }))
+mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })), readTuiSessionDetailAsync: async (session: Session) => { detailReads++; fullReads.push(session.sessionId); return detailFor(session) } }))
 const threadingClient = await import('./threadingWorkerClient')
-mock.module('./threadingWorkerClient', () => ({ ...threadingClient, getTranscriptCardsSync: (session: Session) => cardsFor(session), formatTranscriptCardsAsync: async (session: Session) => cardsFor(session) }))
+mock.module('./threadingWorkerClient', () => ({ ...threadingClient,
+  readTranscriptRange: async ({ session, count }: { session: Session; count: number }) => {
+    pageReads.push(session.sessionId)
+    const all = cardsFor(session)
+    return { cards: all.slice(-count), total: all.length, start: all.length - count, cardCount: all.length, version: 'snapshot', errorVersion: null }
+  },
+  getTranscriptCardsSync: (session: Session) => cardsFor(session), formatTranscriptCardsAsync: async (session: Session) => cardsFor(session) }))
 const metadataClient = await import('./metadataWorkerClient')
 mock.module('./metadataWorkerClient', () => ({ ...metadataClient, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
 const service = await import('../../lib/tui/service')
 mock.module('../../lib/tui/service', () => ({
   ...service,
-  readTuiTranscriptView: async () => 'scrollback',
+  readTuiTranscriptView: async () => paging ? 'conversation' : 'scrollback',
+  readTuiLightweightWindows: async () => paging,
   readTuiStickyHeaders: async () => true,
   readTuiSessions: async () => SESSIONS.map((session) => ({ ...session })),
   readTuiSessionDetail: async (session: Session) => detailFor(session),
@@ -115,7 +125,7 @@ const search = async (name: string) => {
   check(setup.captureCharFrame().includes('SEARCH  '), `${name} did not expose the full transcript search`)
   await act(async () => { for (let i = 0; i < 4; i++) setup.mockInput.pressBackspace() }); await settle(80)
   await act(async () => { await setup.mockInput.typeText('BODY') }); await settle(200)
-  check(setup.captureCharFrame().includes('80 matches'), `${name} search did not include its complete transcript`)
+  check(setup.captureCharFrame().includes(paging ? '160 matches' : '80 matches'), `${name} search did not include its complete transcript`)
   await escape()
 }
 const contains = (outer: Frame, inner: Frame) => inner.x >= outer.x && inner.y >= outer.y
@@ -132,6 +142,18 @@ try {
     runtime.set('windowSplitTree', { primary: false, keys, root: { axis: 'x', ratio: 0.5, first: { slot: 0 }, second: { slot: 1 } } })
   })
   await settle(600)
+  if (paging) {
+    const background = SESSIONS[1]!
+    await waitFor('paged background tail', () => paneHas(1, marker(background)))
+    check(pageReads.includes(background.sessionId), 'background pane did not request a range')
+    check(!fullReads.includes(background.sessionId), 'background pane also fetched full history')
+    await chordKey('2')
+    await waitFor('promotion to full history', () => fullReads.includes(background.sessionId))
+    await search('Promoted background pane')
+    console.log('Paged window smoke passed (range only, focus, full-history search)')
+    setup.renderer.destroy()
+    process.exit(0)
+  }
   for (const number of ['1', '2']) {
     await chordKey(number)
     await waitFor(`window ${number} transcript ready`, () => paneHas(Number(number) - 1, marker(SESSIONS[Number(number) - 1]!)))

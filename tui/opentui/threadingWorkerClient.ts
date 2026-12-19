@@ -1,3 +1,4 @@
+import type { PageQuery, PageRange } from './transcriptPages'
 import { sharedSessionListRead } from './sessionListPoll'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
 import { mainTranscriptBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
@@ -47,7 +48,9 @@ type ThreadingClientCache = {
   cardsByVariant: Map<string, TuiTranscriptCard[]>
 }
 
+export type TranscriptRange = Omit<PageRange, 'rows'> & { cards: TuiTranscriptCard[] }
 type Pending =
+  | { kind: 'page'; resolve: (page: TranscriptRange) => void; reject: (reason: Error) => void }
   | {
       kind: 'detail'
       sessionKey: string
@@ -94,6 +97,7 @@ type Pending =
   | { kind: 'earlier'; resolve: (count: number) => void; reject: (error: Error) => void }
 
 type WorkerResponse = (
+  | { id: number; ok: true; page: PageRange }
   | { id: number; ok: true; subagentCards: TuiTranscriptCard[] }
   | {
       id: number
@@ -392,6 +396,13 @@ function ensureWorker(): Worker {
     pending.delete(data.id)
     if (!data.ok) {
       entry.reject(new Error(data.error))
+      return
+    }
+    if (entry.kind === 'page' && 'page' in data) {
+      const { rows, ...summary } = data.page
+      try {
+        entry.resolve({ ...summary, cards: rows.map(({ card, blocks }) => deferTranscriptCardSearchText(card, blocks)) })
+      } catch (error) { entry.reject(error instanceof Error ? error : new Error(String(error))) }
       return
     }
     if (entry.kind === 'detail' && 'unchanged' in data) {
@@ -985,4 +996,42 @@ export function readTuiSubagentTranscriptAsync(session: Session, agentId: string
     signal?.addEventListener('abort', abort, { once: true })
     w.postMessage({ kind: 'subagent-transcript', id, session, agentId, density })
   }).finally(() => { signal?.removeEventListener('abort', abort) })
+}
+
+type PageFlight = { id: number; promise: Promise<TranscriptRange>; readers: number }
+const pageFlights = new Map<string, PageFlight>()
+
+export async function readTranscriptRange(query: PageQuery, signal?: AbortSignal): Promise<TranscriptRange> {
+  signal?.throwIfAborted()
+  const key = JSON.stringify([sessionIdentityKey(query.session), query.revision, query.generation,
+    query.density, query.showToolCalls, query.count, query.skip ?? 0])
+  const w = ensureWorker()
+  let flight = pageFlights.get(key)
+  if (!flight) {
+    const id = ++requestCounter
+    const promise = new Promise<TranscriptRange>((resolve, reject) => {
+      pending.set(id, { kind: 'page', resolve, reject })
+      w.postMessage({ ...query, kind: 'page', id })
+    }).finally(() => {
+      pending.delete(id)
+      if (pageFlights.get(key)?.id === id) pageFlights.delete(key)
+    })
+    flight = { id, promise, readers: 0 }
+    pageFlights.set(key, flight)
+  }
+  const shared = flight
+  shared.readers++
+  const abort = () => {
+    if (--shared.readers || pageFlights.get(key) !== shared) return
+    pageFlights.delete(key)
+    w.postMessage({ kind: 'cancel-page', id: shared.id })
+  }
+  signal?.addEventListener('abort', abort, { once: true })
+  try {
+    const result = await shared.promise
+    signal?.throwIfAborted()
+    return result
+  } finally {
+    signal?.removeEventListener('abort', abort)
+  }
 }
