@@ -191,6 +191,28 @@ raw = []
 const empty = await read()
 assert.deepEqual(empty.rawMessages, [])
 assert.deepEqual(empty.transcriptCards, [])
+if (process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS !== '0') {
+  // Cross two paging thresholds one row at a time. Older pages survive,
+  // and the next small append immediately resumes suffix-only delivery.
+  raw = Array.from({ length: 511 }, (_, i) => makeMessage(i))
+  await read()
+  raw = [...raw, makeMessage(511)]
+  const firstPage = await read()
+  assert.ok(Object.getOwnPropertyDescriptor(firstPage.rawMessages[0]!.message, 'content')?.get)
+  raw = [...raw, makeMessage(512)]
+  await read()
+  assert.equal(latestWire.rawMessages?.length, 1)
+  raw = Array.from({ length: 895 }, (_, i) => makeMessage(i))
+  await read()
+  raw = [...raw, makeMessage(895)]
+  const secondPage = await read()
+  assert.equal(latestWire.rawMessages?.length, 512)
+  assert.equal(secondPage.rawMessages[0], firstPage.rawMessages[0])
+  assert.ok(Object.getOwnPropertyDescriptor(secondPage.rawMessages[600]!.message, 'content')?.get)
+  assert.deepEqual(secondPage.rawMessages, raw)
+  assert.deepEqual(secondPage.threadedMessages, buildThreadedMessages(raw))
+  assert.deepEqual(secondPage.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
+}
 raw = [makeMessage(30000)]
 const restarted = await read()
 assert.deepEqual(restarted.rawMessages, raw)

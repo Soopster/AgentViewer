@@ -968,7 +968,14 @@ function installToolExpansion(card: WireCard, blocks: ToolSource) {
 // with `deferSearchText` carries '' in both (so its key order is unchanged),
 // and deferTranscriptCardSearchText makes those two keys derive themselves on
 // first read. Every reader sees exactly what an eager card holds.
-const deferredSearchCards = new WeakSet<TuiTranscriptCard>()
+type SearchLines = (card: TuiTranscriptCard) => TuiTranscriptCardLine[]
+const deferredSearchCards = new WeakMap<TuiTranscriptCard, SearchLines | undefined>()
+
+// A storage adapter may read a temporary body for search without turning
+// every matched or rejected card into a permanently expanded object.
+export function setTranscriptSearchLines(card: TuiTranscriptCard, read: SearchLines) {
+  deferredSearchCards.set(card, read)
+}
 
 // Deferred tools have no text fences or MCP blocks. Their optional Read
 // code block is separate from the lines, so scans can skip parsing the file.
@@ -984,7 +991,8 @@ function deferredToolLines(blocks: ThreadedBlock[]) {
 export function transcriptSearchText(card: TuiTranscriptCard): string {
   if (!deferredSearchCards.has(card)) return card.searchText
   const blocks = deferredTools.get(card)
-  return cardSearchText(blocks ? deferredToolLines(sourceBlocks(blocks)) : card.expandedLines)
+  if (blocks) return cardSearchText(deferredToolLines(sourceBlocks(blocks)))
+  return cardSearchText(deferredSearchCards.get(card)?.(card) ?? card.expandedLines)
 }
 
 type ToolSummary = {
@@ -1050,7 +1058,7 @@ export function deferTranscriptCardSearchText(card: TuiTranscriptCard, blocks?: 
     if (!blocks) throw new Error('Missing threaded source for deferred tool output')
     installToolExpansion(card, blocks)
   }
-  deferredSearchCards.add(card)
+  if (!deferredSearchCards.has(card)) deferredSearchCards.set(card, undefined)
   Object.defineProperty(card, 'searchText', DEFERRED_SEARCH_TEXT)
   Object.defineProperty(card, 'searchHaystackLower', DEFERRED_SEARCH_HAYSTACK)
   return card

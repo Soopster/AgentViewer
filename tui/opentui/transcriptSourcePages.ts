@@ -2,6 +2,7 @@ import { summarizeDeferredToolSource, type TuiTranscriptCard } from '../format'
 import { findSessionPullRequest, type SessionPullRequest } from '../../lib/github/sessionPr'
 import { installPackedBody } from './transcriptBodies'
 import type { SessionMessage } from '../../lib/types'
+import { rememberTaskRegistryBlocks, taskRegistryMessage } from '../../lib/taskRegistry'
 import type { ThreadedMessage } from '../../lib/threading'
 import { compactStableFingerprint } from '../../lib/compactFingerprint'
 
@@ -46,9 +47,21 @@ export type SourceDelivery = {
   toolSummaries?: Map<number, ReturnType<typeof summarizeDeferredToolSource>>
 }
 
-const tail = 80
+// The foreground reader mounts up to 120 cards plus one eight-card slide.
+const tail = 128
 const width = 64
 const pageLimit = 512 * 1024
+const minimumRows = 512
+const batch = minimumRows - tail
+
+// Small appends normally send just the changed suffix. Once another batch
+// has settled, include it in that suffix once so growing sessions also page
+// their history. Never skip an earlier edit, or widen an unchanged poll.
+export function sourceDeliveryPrefix(shared: number, previous: number, next: number) {
+  if (next <= previous || next < minimumRows || process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS === '0') return shared
+  const prior = Math.max(0, Math.floor((previous - tail) / batch) * batch)
+  return next >= prior + minimumRows ? Math.min(shared, prior) : shared
+}
 
 // These are new wire envelopes. Never change the worker's identity baseline.
 // Raw and threaded arrays have independent offsets (e.g. a late tool result).
@@ -60,8 +73,8 @@ export function packTranscriptSource(
     || process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS === '0') return { rawMessages, threadedMessages, transcriptCards }
   // A patch can remove or replace the last PR, so summarize the complete
   // worker thread, including the part already delivered on an earlier read.
-  const pullRequest = fullThread.length >= 512 ? findSessionPullRequest(fullThread) : undefined
-  if (Math.max(rawMessages.length, threadedMessages.length) < 512) {
+  const pullRequest = fullThread.length >= minimumRows ? findSessionPullRequest(fullThread) : undefined
+  if (Math.max(rawMessages.length, threadedMessages.length, transcriptCards.length) < minimumRows) {
     return { rawMessages, threadedMessages, transcriptCards, pullRequest }
   }
 
@@ -69,6 +82,7 @@ export function packTranscriptSource(
   const threaded = threadedMessages.slice()
   const cards = transcriptCards.slice()
   const sourcePages: Page[] = []
+  const emptyTasks: ThreadedMessage['blocks'] = []
   function encode(field: Field, start: number, values: unknown[]) {
     const data = jsc!.serialize(values)
     if (data.byteLength > pageLimit) {
@@ -92,8 +106,11 @@ export function packTranscriptSource(
     }
     sourcePages.push({ field, start, count: values.length, bytes })
     for (let i = start; i < start + values.length; i++) {
-      if (field === 'blocks') threaded[i] = { ...threaded[i]!, blocks: [] }
-      else {
+      if (field === 'blocks') {
+        // Only the compact task projection travels alongside a packed row.
+        const tasks = taskRegistryMessage(threaded[i]!).blocks
+        threaded[i] = { ...threaded[i]!, blocks: tasks.length ? tasks : emptyTasks }
+      } else {
         const row = raw[i]!
         if (Object.hasOwn(row.message, 'content')) raw[i] = { ...row, message: { ...row.message, content: '' } }
       }
@@ -144,7 +161,6 @@ export const sourcePageMetrics = {
 function readPage(page: Page) {
   let values = decoded.get(page)?.deref()
   if (!values) {
-    if (!sourcePageMetrics.decoded[page.field]) console.error("SOURCE:", page.field, new Error().stack)
     sourcePageMetrics.decoded[page.field]++
     values = jsc!.deserialize(bun!.zstdDecompressSync(page.bytes)) as unknown[]
     decoded.set(page, new WeakRef(values))
@@ -184,6 +200,7 @@ export function installTranscriptSource({ rawMessages, threadedMessages, transcr
         if (lines >= 0) installPackedBody(transcriptCards[index]!, { lines, read: cardBody(page, offset) })
         continue
       }
+      if (page.field === 'blocks') rememberTaskRegistryBlocks(threadedMessages[index]!, threadedMessages[index]!.blocks)
       const target = page.field === 'blocks' ? threadedMessages[index]! : rawMessages[index]!.message
       if (!Object.hasOwn(target, page.field)) continue
       slots.set(target, { page, offset })

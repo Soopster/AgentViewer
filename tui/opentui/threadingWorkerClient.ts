@@ -108,6 +108,7 @@ type WorkerResponse = (
       deliveryToken: number
       baseDeliveryToken?: number
       suffixOnly?: boolean
+      sharedRaw?: number
       rawPrefix: number
       threadedPrefix: number
       cardsPrefix: number
@@ -448,7 +449,7 @@ function ensureWorker(): Worker {
       }
       installTranscriptSource(data)
       const rawMessages = restoreDeliveredPrefix(prev?.raw, data.rawMessages, data.rawPrefix ?? 0, data.suffixOnly)
-      seedAppendedMessages(prev?.raw, rawMessages, data.rawPrefix ?? 0)
+      seedAppendedMessages(prev?.raw, rawMessages, data.sharedRaw ?? data.rawPrefix ?? 0)
       const threadedMessages = restoreDeliveredPrefix(prev?.threaded, data.threadedMessages, data.threadedPrefix ?? 0, data.suffixOnly)
       rememberSourcePullRequest(threadedMessages, data.pullRequest)
       const transcriptCards = restoreDeliveredPrefix(

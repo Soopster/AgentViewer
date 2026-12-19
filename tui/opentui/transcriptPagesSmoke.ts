@@ -55,6 +55,8 @@ if (process.env.PAGE_MODE === 'production' || process.env.PAGE_MODE === 'display
     assert.deepEqual(display.cards.map(cardHasEdit), transcriptCards.map(cardHasEdit))
     assert.deepEqual(display.cards.map(deferredToolSummary), transcriptCards.map(deferredToolSummary))
     assert.ok(cold.every(card => packedLineCount(card) !== undefined), 'metadata scans decoded cold bodies')
+    assert.deepEqual(display.cards.map(card => card.searchHaystackLower), transcriptCards.map(card => card.searchHaystackLower))
+    assert.ok(cold.every(card => packedLineCount(card) !== undefined), 'search permanently opened a background body')
     assert.deepEqual(compare(display.cards), compare(transcriptCards))
     assert.ok(cold.every(card => packedLineCount(card) === undefined), 'opened cards retained packed bytes')
     const expected = project(transcriptCards)

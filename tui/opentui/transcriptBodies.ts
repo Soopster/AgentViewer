@@ -1,5 +1,4 @@
-import type { TuiTranscriptCard } from '../format'
-import type { deferredToolSummary } from '../format'
+import { setTranscriptSearchLines, type TuiTranscriptCard, type deferredToolSummary } from '../format'
 
 export type PackedBody = {
   bytes: Uint8Array
@@ -22,9 +21,15 @@ export async function prepareBodyDecoder() {
   decode = bytes => deserialize(codec.zstdDecompressSync(bytes))
 }
 
+function readBody(entry: PackedBody | PageBody) {
+  return 'read' in entry ? entry.read() : decode!(entry.bytes)
+}
+function searchLines(card: TuiTranscriptCard) {
+  const entry = packed.get(card)
+  return entry ? readBody(entry).expandedLines : card.expandedLines
+}
 function open(card: TuiTranscriptCard) {
-  const entry = packed.get(card)!
-  const body = 'read' in entry ? entry.read() : decode!(entry.bytes)
+  const body = readBody(packed.get(card)!)
   packed.delete(card)
   Object.defineProperties(card, {
     expandedLines: { configurable: true, writable: true, enumerable: true, value: body.expandedLines },
@@ -45,6 +50,7 @@ const properties: PropertyDescriptorMap = {
 }
 export function installPackedBody(card: TuiTranscriptCard, body: PackedBody | PageBody) {
   packed.set(card, body)
+  setTranscriptSearchLines(card, searchLines)
   Object.defineProperties(card, properties)
 }
 export function packedLineCount(card: TuiTranscriptCard) { return packed.get(card)?.lines }

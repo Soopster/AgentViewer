@@ -7,7 +7,7 @@ import { installLocalPluginBlocks } from '../../lib/plugins/blockContributionsLo
 import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
 import { SessionCacheBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
-import { coldTranscriptFingerprint, packTranscriptSource, type SourceDelivery } from './transcriptSourcePages'
+import { coldTranscriptFingerprint, packTranscriptSource, sourceDeliveryPrefix, type SourceDelivery } from './transcriptSourcePages'
 import { TranscriptWorkerLeases } from './transcriptWorkerLeases'
 import { workerTranscriptBytes } from './transcriptPayloadSize'
 import {
@@ -143,6 +143,7 @@ type WorkerResponse = (
       // cloning destroys identity, so the client uses these counts to splice its
       // own previously-delivered objects back in — unchanged messages/cards keep
       // their main-thread identity and every WeakMap/memo cache downstream hits.
+      sharedRaw?: number
       rawPrefix: number
       threadedPrefix: number
       cardsPrefix: number
@@ -915,9 +916,9 @@ self.onmessage = async (event) => {
 
     const transcriptCards = await formatCards(sessionCacheKey, threadedMessages, data.density, data.showToolCalls, true, separateTurnDurations)
     const turnDurationLabels = separateTurnDurations ? turnDurationLabelsFor(threadedMessages, data.showToolCalls) : undefined
-    const rawPrefix = prev ? sharedIdentityPrefix(alignedMessages, prev.raw) : 0
-    const threadedPrefix = prev ? sharedIdentityPrefix(threadedMessages, prev.threaded) : 0
-    const cardsPrefix = prev && prev.cardsVariant === cardsVariant
+    const sharedRaw = prev ? sharedIdentityPrefix(alignedMessages, prev.raw) : 0
+    const sharedThread = prev ? sharedIdentityPrefix(threadedMessages, prev.threaded) : 0
+    const sharedCards = prev && prev.cardsVariant === cardsVariant
       ? sharedIdentityPrefix(transcriptCards, prev.cards)
       : 0
     // A token binds the worker baseline to the exact arrays the client still
@@ -932,9 +933,9 @@ self.onmessage = async (event) => {
       && prev.raw.length === alignedMessages.length
       && prev.threaded.length === threadedMessages.length
       && prev.cards.length === transcriptCards.length
-      && rawPrefix === alignedMessages.length
-      && threadedPrefix === threadedMessages.length
-      && cardsPrefix === transcriptCards.length,
+      && sharedRaw === alignedMessages.length
+      && sharedThread === threadedMessages.length
+      && sharedCards === transcriptCards.length,
     )
     changed = !canReusePreviousDelivery
     const deliveryToken = canReusePreviousDelivery && prev ? prev.deliveryToken : data.id
@@ -965,11 +966,15 @@ self.onmessage = async (event) => {
     const suffixOnly = Boolean(prev
       && data.previousDeliveryToken === prev.deliveryToken
       && prev.cardsVariant === cardsVariant)
+    const rawPrefix = suffixOnly && prev ? sourceDeliveryPrefix(sharedRaw, prev.raw.length, alignedMessages.length) : sharedRaw
+    const threadedPrefix = suffixOnly && prev ? sourceDeliveryPrefix(sharedThread, prev.threaded.length, threadedMessages.length) : sharedThread
+    const cardsPrefix = suffixOnly && prev ? sourceDeliveryPrefix(sharedCards, prev.cards.length, transcriptCards.length) : sharedCards
     self.postMessage({
       id: data.id,
       ok: true,
       info,
       suffixOnly,
+      sharedRaw,
       ...packTranscriptSource(
         suffixOnly ? alignedMessages.slice(rawPrefix) : alignedMessages,
         suffixOnly ? threadedMessages.slice(threadedPrefix) : threadedMessages,

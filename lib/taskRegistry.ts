@@ -430,10 +430,19 @@ function backgroundTaskId(raw: string) {
   return raw.match(/(?:background with ID:|background task ID:)\s*([A-Za-z0-9_-]+)/i)?.[1]
 }
 
+// A paged reader can supply the same projection while its full blocks
+// still live in the worker. Keep it only as long as that immutable row.
+const taskBlocks = new WeakMap<ThreadedMessage, ThreadedMessage['blocks']>()
+export function rememberTaskRegistryBlocks(message: ThreadedMessage, blocks: ThreadedMessage['blocks']) {
+  taskBlocks.set(message, blocks)
+}
+
 // Preserve UUID slots even for empty rows. Live replacements must still land
 // at their original position relative to task starts and notifications.
 export function taskRegistryMessage(message: ThreadedMessage): ThreadedMessage {
   const { uuid, role, timestamp, provider, sessionId } = message
+  const known = taskBlocks.get(message)
+  if (known) return { uuid, role, timestamp, provider, sessionId, blocks: known.slice() }
   const blocks: ThreadedMessage['blocks'] = []
   for (const block of message.blocks) {
     if (block.type === 'claude_system') {

@@ -1,6 +1,6 @@
 # Paged transcripts for OpenTUI
 
-**Enabled by default for eligible background splits.** The selected reader and live turns still use the full delivery path. The goal is for each pane to hold a cursor, a small navigation index and the pages it can draw.
+**Paging is enabled by default.** Large foreground and live transcripts keep a ready tail and compress eligible older bodies. Settled background splits request only display data, with a smaller range for lightweight windows.
 
 ## Why change the boundary
 
@@ -10,8 +10,10 @@ The key change is to move the **window boundary ahead of worker delivery**. An o
 
 ## Current behavior
 
-Run `npm run tui` normally. A visible, settled, unselected and unfocused transcript pane with a known revision uses the display reader. Selection, focus, search, live activity and missing revisions use the full reader. An incompatible source adapter or failed worker read falls back to the full reader. No changes to persisted transcripts are required.
+Run `npm run tui` normally. A visible, settled, unselected and unfocused transcript pane with a known revision uses the display reader. Selection, focus, search, live activity and missing revisions use the source reader, which pages large deliveries. An incompatible source adapter or failed worker read falls back to the full reader. No changes to persisted transcripts are required.
 
+* **Foreground and live panes** keep ordinary arrays with stable row metadata for navigation, composer history, plugins and export. For deliveries of at least 512 rows, the worker separately packs older raw content, threaded blocks and substantial display bodies. It leaves 128 recent rows ready in each array. A page contains up to 64 entries and 512 KiB of serialized data. A single oversized entry, poorly compressible data and unsupported payloads keep the ordinary representation. The renderer decodes a page on body access and holds decoded source pages weakly. An explicitly opened card keeps its expanded body. Search reads a temporary body. Whole-history operations can still allocate temporary data.
+* **Startup and idle work** uses the worker’s tool summaries, task projections and pull request result. Inactive Engineering and task panels receive empty arrays. Composer status receives the external-writer flag. This keeps development React’s prop inspection from expanding the history. Card keys, row metadata, previews and the compressed bytes still scale with transcript size. Provider reads and worker threading can still require the full source.
 * **Ordinary panes** receive all display cards for scrolling, markers, tasks and navigation. Raw and threaded history stay in the worker and are released after formatting. When an exact foreground delivery is already available, the pane can reuse those cards without pinning the source. On a cold build, the latest 80 cards remain ready. The worker individually compresses substantial older expansions and code blocks when the serialized body is 1–256 KiB and saves at least 20%. The renderer reads line counts and tool summaries without expanding the body. Opening it decodes one card and releases its compressed bytes. Large or incompressible bodies keep their existing representation. This path still scales with the number of cards.
 * **Lightweight panes** following the tail with ordinary stream grouping receive just the source cards for the last 80 grouped display rows. Each row may span multiple source cards. Activity and error fingerprints cover the whole transcript. A parked position, previously extended history or specialized grouping uses the ordinary display reader. To try the smallest working set, choose Conversation in the view menu (`v`) and toggle lightweight windows with Tab.
 * **Multiple panes** can share an identical display across workspaces while their leases overlap. Keys include provider instance, revision, generation, density, tool visibility and range. A hidden or unmounted pane releases its lease. The last release drops the shared display and cancels queued work. An SDK call already in progress may finish. A foreground read prevents new panes from reusing a potentially stale display. Each pane owns its scroll, cursor and expansion state.
@@ -22,9 +24,9 @@ Run `npm run tui` normally. A visible, settled, unselected and unfocused transcr
 
 Live overlays identify the earliest persisted card that they replace. The projection reuses rows up to the last visible top-level prompt before that point and regroups the open turn. A changed view, prefix or source invalidates reuse. Short histories and histories without a safe prompt use full projection. Prompt offsets, marker candidates, latest tasks, key lookups and expansion state can reuse that prefix. Row heights stay local to the pane. The renderer still copies array references and height trees on updates.
 
-The worker’s verified append prefix also lets the renderer continue raw and durable fingerprints from scalar state. Edits and truncations recompute the sequence. The root and split windows can share an echo index while live messages exist. Sticky headers and Scrollback use shared frame callbacks. Hidden readers release their displayed arrays and pinned-tool detail, preserving navigation and folding state separately.
+Small appends send only the changed suffix. Every 384 newly settled rows the worker widens the affected suffix once to pack that batch. Raw, threaded and card offsets advance independently. The worker’s verified append prefix also lets the renderer continue raw and durable fingerprints from scalar state. Edits and truncations recompute the sequence. The root and split windows can share an echo index while live messages exist. Sticky headers and Scrollback use shared frame callbacks. Hidden readers release their displayed arrays and pinned-tool detail, preserving navigation and folding state separately.
 
-After 15 seconds without a changed delivery, the latest worker snapshot competes for the ordinary cache budget even when unchanged polls continue. In-flight reads stay protected. A matching cold fingerprint lets the client keep its existing cards when refreshing an evicted snapshot. Cold validation can take longer than a warm poll.
+After 15 seconds without a changed delivery, the latest worker snapshot competes for the ordinary cache budget even when unchanged polls continue. In-flight reads stay protected. Cold validation uses the serialized content of every 256-row chunk, with the structural fingerprint as a fallback. A matching cold fingerprint lets the client keep its existing cards when refreshing an evicted snapshot. Cold validation can take longer than a warm poll.
 
 To compare with full delivery in PowerShell, restart with the override below. Remove the variable and restart to restore the default. The override changes delivery only, leaving renderer improvements enabled.
 
@@ -33,7 +35,29 @@ $env:AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS = "0"
 npm run tui
 ```
 
-### Integrated measurements
+### Foreground paging measurements
+
+One fresh process per configuration on macOS arm64 with Bun 1.4.2. Ten visible panes shared one 480 × 96 test renderer. Each session had 6,014 synthetic messages. The control disabled paging in the same build. RSS includes the worker. Heap is the renderer’s reported heap usage.
+
+| View | Paging off RSS | Default RSS | RSS reduction | Renderer heap |
+| --- | ---: | ---: | ---: | ---: |
+| Scrollback | 867.5 MiB | 737.7 MiB | 15.0% | 281.3 → 134.8 MiB |
+| Lightweight Conversation | 783.5 MiB | 508.5 MiB | 35.1% | 276.3 → 53.8 MiB |
+
+Both default runs installed 92 raw, 63 threaded and 63 card pages in the foreground and opened none during initial layout and idle. A separate 24-second Scrollback check recorded one source read and nine display reads. These are short synthetic runs. Neither live providers nor overnight Windows behavior were measured.
+
+In separate two-reader probes with 12,000 messages per reader, the first refresh after 17.5 seconds idle went from 83 to 65 ms. The median of eight alternating unchanged refreshes went from 48 to 35 ms. Each retained its displayed cards. Cold validation still reads the source and can cost more than a warm comparison.
+
+For an eight-hour Windows test, run the following in a fresh PowerShell session from the repository. The fixture logs a sample every minute and checks pane visibility. It uses the real renderer and worker with synthetic data.
+
+```powershell
+$env:TUI_PARITY_WORKER = "1"
+$env:TUI_MEMORY_SESSIONS = "10"
+$env:TUI_MEMORY_SOAK_MS = "28800000"
+bun tui/opentui/transcriptWindowParitySmoke.tsx | Tee-Object -FilePath "$env:TEMP\agent-viewer-overnight.log"
+```
+
+### Earlier background-only measurements
 
 Medians of three fresh processes per configuration, with ten visible panes in one 480 × 96 terminal and the same view on both sides. The new path uses one full foreground and nine background displays. Samples follow 4.5 seconds of settling after the panes load. RSS includes the worker. The heap column uses the renderer’s `process.memoryUsage().heapUsed` and should not be added to RSS.
 
@@ -46,7 +70,7 @@ The nine Scrollback panes kept all 14,922 packed bodies closed through layout. C
 
 The rendered fixture loads the real app root, the real worker and a synthetic provider. It checks that only the foreground pane requests full history, that background layout leaves most packed bodies closed and that renderer listener counts remain bounded. It uses repetitive messages with 6,014 source messages per session. Results on macOS arm64 with Bun 1.4.2 do not establish overnight behavior on Windows or with live providers.
 
-### Follow-up checks
+### Earlier follow-up checks
 
 A single fresh-process pair per view after the live projection and page changes measured 972.0 → 864.5 MiB for Scrollback and 894.4 → 670.9 MiB for lightweight Conversation with ten panes. These pairs compare full delivery against the default delivery in the same build. They do not isolate the effect of live updates.
 
@@ -67,6 +91,7 @@ PAGE_MODE=production TUI_MEMORY_SESSIONS=10 bun tui/opentui/transcriptPagesSmoke
 TUI_MEMORY_MESSAGES=750 bun tui/opentui/transcriptPagesSmoke.ts
 bun tui/opentui/transcriptWindowParitySmoke.tsx
 TUI_PARITY_LIGHTWEIGHT=1 bun tui/opentui/transcriptWindowParitySmoke.tsx
+bun tui/opentui/transcriptSourcePagesSmoke.ts
 bun tui/opentui/liveProjectionSmoke.ts
 bun tui/opentui/rowHeightIndexSmoke.ts
 bun tui/opentui/transcriptWorkerLeasesSmoke.ts
@@ -132,6 +157,6 @@ Maintain page-level row counts, estimated heights, prompt offsets and error mark
 1. Keep the display and range reads beside `TranscriptSessionLoader`. Continue checking that the root and loader do not fetch a hidden full copy for a background pane.
 2. Move grouping, prompt navigation, search, markers and task summaries to worker queries. Prove equivalence across page boundaries, full output expansion, all densities and tool visibility settings. Test independent positions in two panes sharing one document.
 3. Replace raw-array consumers in `app/effects/liveTranscript.ts` and `app/actions/sessionData.ts` with durable-count, settlement and echo-reconciliation queries. Migrate rewind, export and plugin reads before removing full delivery. Preserve identical prompts, mid-history edits, truncation, parser reloads, stale responses and provider-instance isolation.
-4. Gate foreground migration on paired real-root measurements at 1, 5 and 10 open sessions, repeated switches, active streams, cold jumps and an overnight Windows run. Record RSS, both heaps, pinned and evictable bytes, structured-clone bytes, page misses, input delay, time to first readable row and scroll-anchor drift. Include long unique output, images and a single enormous tool result. Regressions in correctness, responsiveness or idle growth block foreground migration.
+4. Gate removal of the remaining foreground row arrays on paired real-root measurements at 1, 5 and 10 open sessions, repeated switches, active streams, cold jumps and an overnight Windows run. Record RSS, both heaps, pinned and evictable bytes, structured-clone bytes, page misses, input delay, time to first readable row and scroll-anchor drift. Include long unique output, images and a single enormous tool result. Regressions in correctness, responsiveness or idle growth block foreground migration.
 
 **Ongoing performance rule** — Every feature declares the smallest data it needs, who owns those bytes, how they are shared and when they are released. A per-token or per-frame operation must scale with the changed rows or visible range. Whole-history work belongs in an explicit, cancellable worker operation.

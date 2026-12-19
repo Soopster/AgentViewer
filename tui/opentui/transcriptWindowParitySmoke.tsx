@@ -196,7 +196,7 @@ try {
     await settle(1500)
     check(setup.renderer.listenerCount('frame') <= 10, 'per-pane frame listeners accumulated')
     check(setup.renderer.root.listenerCount('layout-changed') <= 10, 'per-pane layout listeners accumulated')
-    const remaining = [...delivered.values()].reduce((n, cards) => n + packedCount(cards), 0)
+    const remaining = [...delivered].reduce((n, [id, cards]) => id === SESSIONS[0]!.sessionId ? n : n + packedCount(cards), 0)
     if (displayEnabled) {
       if (!paging) check(packedBefore > 0 && remaining > packedBefore * 0.8, `layout opened too many bodies: ${remaining}/${packedBefore} remain`)
       check(fullReads.every(id => id === SESSIONS[0]!.sessionId), 'worker display also fetched full history')
@@ -205,6 +205,21 @@ try {
     console.log(JSON.stringify({ stage: 'rendered', paneCount, displayEnabled, paging, remaining, packedBefore, rss: process.memoryUsage.rss() }))
     await settle(3000)
     console.log(JSON.stringify({ stage: 'idle', sourcePageMetrics, ...process.memoryUsage() }))
+    const soakMs = Number(process.env.TUI_MEMORY_SOAK_MS ?? 0)
+    if (!Number.isSafeInteger(soakMs) || soakMs < 0) throw new Error('Invalid TUI_MEMORY_SOAK_MS')
+    const started = performance.now()
+    while (performance.now() - started < soakMs) {
+      await settle(Math.min(60000, Math.ceil(soakMs - (performance.now() - started))))
+      check(panes().length === paneCount && paneHas(1, 'turn'), 'lost a pane while idle')
+      console.log(JSON.stringify({ stage: 'soak', elapsedMs: Math.round(performance.now() - started),
+        sourcePageMetrics, fullReads: fullReads.length, pageReads: pageReads.length, ...process.memoryUsage() }))
+    }
+    if (displayEnabled && !process.env.TUI_MEMORY_MESSAGES) {
+      for (const field of ['content', 'blocks', 'body'] as const) {
+        check(sourcePageMetrics.installed[field] > 0, 'foreground did not page ' + field)
+        check(sourcePageMetrics.decoded[field] === 0, 'idle foreground opened cold ' + field)
+      }
+    }
     console.log('Worker split render passed')
     setup.renderer.destroy()
     process.exit(0)
