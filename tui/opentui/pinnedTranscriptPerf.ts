@@ -31,7 +31,7 @@ try {
     held.push(item)
     console.log(JSON.stringify({ stage: 'open', sessions: held.length, messages: item.detail.rawMessages.length, rss: process.memoryUsage.rss() }))
   }
-  await new Promise(resolve => setTimeout(resolve, 1500))
+  await new Promise(resolve => setTimeout(resolve, Number(process.env.TUI_MEMORY_IDLE_MS ?? 1500)))
   for (const { loader, session, detail } of held) {
     assert.ok(loader.peek(session, 'balanced', true)?.detail === detail)
     assert.ok(getTranscriptCardsSync(session, detail.threadedMessages, 'balanced', true) === detail.transcriptCards)

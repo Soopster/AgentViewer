@@ -1,4 +1,7 @@
 /** @jsxImportSource @opentui/react */
+import { subscribeTranscriptEvent } from '../transcriptEvents'
+import { projectedPrefix } from './liveProjection'
+import { packedLineCount } from '../transcriptBodies'
 import { earlierMessagesText } from './chromeText'
 import { viewCardStyle, viewQuietTurns, viewPlainTurnSummary, type ViewSpec } from '../../viewSpec'
 import { readReaderLayout, measureReaderRowHeights } from '../readerLayout'
@@ -30,9 +33,20 @@ import { type TranscriptCardSelectionVariants, type TranscriptCardVariantCacheEn
 // A cached tab remounts with the same immutable cards and expansion set.
 // Keep at most one unmeasured layout per projection. Each pane refines
 // its own copy so measurements never leak between windows.
+type KeyLookup = Pick<ReadonlySet<string>, 'has'>
+const ALL_KEYS: KeyLookup = { has: () => true }
 const initialHeights = new WeakMap<readonly TuiTranscriptCard[], {
-  expanded: ReadonlySet<string>; layout: string; index: RowHeightIndex
+  expanded: KeyLookup; layout: string; index: RowHeightIndex
 }>()
+
+function estimateHeight(card: TuiTranscriptCard, expanded: boolean,
+  measuredHeights: Map<string, { expanded: boolean; height: number }>, rightPaneWidth: number, gap: number) {
+  const measured = measuredHeights.get(card.key)
+  if (measured && measured.expanded === expanded) return measured.height
+  const lineCount = expanded ? packedLineCount(card) ?? card.expandedLines.length : card.lines.length
+  const prose = expanded && card.markdownContent ? Math.ceil(card.markdownContent.length / Math.max(rightPaneWidth - 8, 20)) : 0
+  return 3 + gap + Math.max(lineCount, prose)
+}
 
 // The mounted slice of the transcript: the window derivation and the whole
 // per-card pipeline (stableCardData → allLandmarks → cardDisplayData → card
@@ -59,7 +73,7 @@ export type ReaderWindowOutput = {
   // First mounted card's index: cardDisplayData is relative to it.
   start: number
   cardDisplayData: CardDisplayData[]
-  scrollbackExpandedKeys: ReadonlySet<string> | null
+  scrollbackExpandedKeys: KeyLookup | null
 }
 export type TranscriptCardVariantInputs = Parameters<typeof cachedTranscriptCardSelectionVariants>[1]
 export type TranscriptWindowInputs = Pick<TranscriptCardVariantInputs,
@@ -73,13 +87,14 @@ export type TranscriptWindowInputs = Pick<TranscriptCardVariantInputs,
   /** The window's own card-window store. */
   windowStore: ReaderWindowStore
   viewportRows: number
+  paneCount?: number
   blockRestore: React.RefObject<TranscriptBlockRestore | null>
   visibleTranscriptCards: TuiTranscriptCard[]
   followTail: boolean
   isScrollbackView: boolean
   scrollbackExpanded: boolean
   scrollbackToggledKeys: ReadonlySet<string>
-  resolvedExpandedKeys: ReadonlySet<string>
+  resolvedExpandedKeys: KeyLookup & { prefixKeys?: ReadonlySet<string> }
   thinkingFullKeys: ReadonlySet<string>
   expandedCardKeys: ReadonlySet<string>
   collapsedCardKeys: ReadonlySet<string>
@@ -302,10 +317,7 @@ export function useReaderWindowSliding({
       seenRef.current.top = sb.scrollTop
       onScrolledEvent(sb.scrollTop)
     }
-    root.on(LayoutEvents.LAYOUT_CHANGED, onLayout)
-    return () => {
-      root.off(LayoutEvents.LAYOUT_CHANGED, onLayout)
-    }
+    return subscribeTranscriptEvent(root, LayoutEvents.LAYOUT_CHANGED, onLayout)
   }, [renderer])
 }
 
@@ -358,7 +370,11 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // Six viewport heights give wheel flings room to advance before a slide.
   // Source estimates are cheap; native layout refines only the mounted rows.
   // A card-count cap still protects pathological runs of one-line cards.
-  const rowBudget = Math.max(120, inputs.viewportRows * 6)
+  // Large grids multiply every mounted Yoga node. Keep three viewports
+  // per tile, independent of focus, and preserve the same scroll anchors.
+  const rowBudget = (inputs.paneCount ?? 1) > 2
+    ? Math.max(80, inputs.viewportRows * 3)
+    : Math.max(120, inputs.viewportRows * 6)
   // A card's measured height outlives the window that measured it, so a card scrolled past keeps its
   // real height when the index is rebuilt (every poll that adds a message rebuilds it). Without it the
   // whole-transcript scale fell back to estimates whenever the window slid, and the scrollbar jumped.
@@ -369,8 +385,8 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   const resolvedExpandedKeys = useMemo(() => {
     const open = viewSpec.foldDefault === 'diffs-open' ? ['diff'] : viewSpec.foldDefault === 'tools-open' ? ['diff', 'technical'] : null
     if (!open) return baseExpandedKeys
-    const keys = new Set(baseExpandedKeys)
-    for (const card of visibleTranscriptCards) if (open.includes(card.category) && !collapsedCardKeys.has(card.key)) keys.add(card.key)
+    const keys = new Set<string>()
+    for (const card of visibleTranscriptCards) if (baseExpandedKeys.has(card.key) || (open.includes(card.category) && !collapsedCardKeys.has(card.key))) keys.add(card.key)
     return keys
   }, [baseExpandedKeys, viewSpec.foldDefault, visibleTranscriptCards, collapsedCardKeys])
   // Compute heights directly into the index. Streaming used to allocate two
@@ -379,25 +395,34 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     || isScrollbackView && scrollbackExpanded
     || isChatLikeView && (card.category === 'conversation' || card.category === 'insight'),
   [viewSpec.foldDefault, resolvedExpandedKeys, isScrollbackView, scrollbackExpanded, isChatLikeView])
+  // Reuse only within this pane. Measurements and expansion overrides
+  // must never be shared with a different width or another reader.
+  const prefix = projectedPrefix(visibleTranscriptCards)
+  const prefixKeys = resolvedExpandedKeys === baseExpandedKeys ? baseExpandedKeys.prefixKeys : undefined
+  const prefixRows = useMemo(() => prefix && prefixKeys ? new RowHeightIndex(prefix.length, i => {
+    const card = prefix[i]!
+    const expanded = viewSpec.foldDefault === 'expand-all' || prefixKeys.has(card.key)
+      || isScrollbackView && scrollbackExpanded
+      || isChatLikeView && (card.category === 'conversation' || card.category === 'insight')
+    return estimateHeight(card, expanded, measuredHeights, rightPaneWidth, densityState.cardGap)
+  }) : undefined, [prefix, prefixKeys, viewSpec.foldDefault, isScrollbackView, scrollbackExpanded,
+    isChatLikeView, measuredHeights, rightPaneWidth, densityState.cardGap])
   const rowIndex = useMemo(() => {
+    const heightAt = (index: number) => {
+      const card = visibleTranscriptCards[index]!
+      return estimateHeight(card, cardExpanded(card), measuredHeights, rightPaneWidth, densityState.cardGap)
+    }
+    if (prefixRows) return prefixRows.withTail(visibleTranscriptCards.length, heightAt)
     const reusable = measuredHeights.size === 0 && visibleTranscriptCards.length >= 512
     const layout = `${measureContext}:${viewSpec.foldDefault}:${isChatLikeView}:${isScrollbackView && scrollbackExpanded}`
     const cached = reusable ? initialHeights.get(visibleTranscriptCards) : undefined
     if (cached && cached.layout === layout && cached.expanded === resolvedExpandedKeys) {
       return new RowHeightIndex(cached.index)
     }
-    const rows = new RowHeightIndex(visibleTranscriptCards.length, index => {
-      const card = visibleTranscriptCards[index]!
-      const expanded = cardExpanded(card)
-      const measured = measuredHeights.get(card.key)
-      if (measured && measured.expanded === expanded) return measured.height
-      const lines = expanded ? card.expandedLines : card.lines
-      const prose = expanded && card.markdownContent ? Math.ceil(card.markdownContent.length / Math.max(rightPaneWidth - 8, 20)) : 0
-      return 3 + densityState.cardGap + Math.max(lines.length, prose)
-    })
+    const rows = new RowHeightIndex(visibleTranscriptCards.length, heightAt)
     if (reusable) initialHeights.set(visibleTranscriptCards, { expanded: resolvedExpandedKeys, layout, index: new RowHeightIndex(rows) })
     return rows
-  }, [visibleTranscriptCards, cardExpanded, rightPaneWidth, densityState.cardGap, measuredHeights,
+  }, [prefixRows, visibleTranscriptCards, cardExpanded, rightPaneWidth, densityState.cardGap, measuredHeights,
     measureContext, viewSpec.foldDefault, isChatLikeView, isScrollbackView, scrollbackExpanded, resolvedExpandedKeys])
   const targetWindow = deriveRowReaderWindow(rowIndex, READER_CARD_WINDOW, rowBudget, followTail, readerWindowStart)
   useEffect(() => {
@@ -415,13 +440,13 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
         if (!card || readerRowKey(rows[relative]!) !== card.key) continue
         const expanded = cardExpanded(card)
         const height = rowIndex.height(start + relative)
+        if (prefixRows && start + relative < prefixRows.length) prefixRows.update(start + relative, height)
         const previous = cache.get(card.key)
         if (previous?.expanded !== expanded || previous.height !== height) cache.set(card.key, { expanded, height })
       }
     }
-    renderer.root.on(LayoutEvents.LAYOUT_CHANGED, measure)
-    return () => { renderer.root.off(LayoutEvents.LAYOUT_CHANGED, measure) }
-  }, [renderer, rowIndex, transcriptScrollRef, densityState.cardGap, windowVisible, visibleTranscriptCards, cardExpanded, measuredHeights])
+    return subscribeTranscriptEvent(renderer.root, LayoutEvents.LAYOUT_CHANGED, measure)
+  }, [renderer, prefixRows, rowIndex, transcriptScrollRef, densityState.cardGap, windowVisible, visibleTranscriptCards, cardExpanded, measuredHeights])
   // What the last commit mounted, and for which session. Read during render to
   // decide how far this commit may move: it only changes at a commit, so a
   // render repeated without one derives the same window.
@@ -495,29 +520,15 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // conversation card on each focus change invalidated native text buffers and
   // Yoga layout for the whole mounted window. Non-tab sidebar previews remain
   // collapsed, preserving the bounded-cost session-scrubbing path.
-  // These three sets cover the whole transcript, not the mounted slice. Each is
-  // a card prop or a dep of the per-card pipeline, so a set rebuilt per window
-  // slide re-rendered every mounted card on every slide: with 8-card slides a
-  // sustained SCROLLBACK wheel was 192 commits over budget, 23-30ms of render
-  // each, to mount 8 cards. Built from every card they change only when the
-  // transcript or the expansion state does.
-  const allVisibleCardKeys = useMemo(
-    () => viewSpec.foldDefault === 'expand-all' ? new Set(visibleTranscriptCards.map((card) => card.key)) : EMPTY_EXPANDED_KEYS,
-    [viewSpec, visibleTranscriptCards],
-  )
-  // SCROLLBACK has no cursor to fold a card with, so a card is expanded when
-  // expand-all or its ordinary default says so, unless a click flipped it.
+  // The renderer only asks about mounted keys. Represent global expansion
+  // and click exceptions directly without materializing full key sets.
   const scrollbackExpandedKeys = useMemo(() => {
     if (!isScrollbackView) return null
-    const keys = new Set<string>()
-    for (const card of visibleTranscriptCards) {
-      const base = scrollbackExpanded || resolvedExpandedKeys.has(card.key)
-      if (base !== scrollbackToggledKeys.has(card.key)) keys.add(card.key)
-    }
-    return keys
-  }, [isScrollbackView, scrollbackExpanded, scrollbackToggledKeys, resolvedExpandedKeys, visibleTranscriptCards])
+    if (!scrollbackToggledKeys.size) return scrollbackExpanded ? ALL_KEYS : resolvedExpandedKeys
+    return { has: (key: string) => (scrollbackExpanded || resolvedExpandedKeys.has(key)) !== scrollbackToggledKeys.has(key) }
+  }, [isScrollbackView, scrollbackExpanded, scrollbackToggledKeys, resolvedExpandedKeys])
   const fullExpandedKeys = viewSpec.foldDefault === 'expand-all'
-    ? allVisibleCardKeys
+    ? ALL_KEYS
     : focused
       || !isPreviewMode
       || viewSpec.toolGrouping === 'agents'
@@ -530,7 +541,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // holds the bottom while content above grows.
   // Anywhere else the viewport is anchored to nothing, so it all lands at once.
   const previewCollapsedRef = useRef(true)
-  const [expansionStage, setExpansionStage] = useState<{ keys: ReadonlySet<string>; cards: number } | null>(null)
+  const [expansionStage, setExpansionStage] = useState<{ keys: KeyLookup; cards: number } | null>(null)
   // `followTail` alone is not "at the bottom": the preview scrolls under the
   // wheel without clearing it, and staging there grew cards above a viewport
   // that sticky scroll was not holding — the view drifted down for a few frames.
@@ -565,6 +576,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // (the one-line Activity form) it opens its output. Tool keys share `scrollbackToggledKeys` with cards.
   const scrollbackToolKeys = useMemo(() => {
     if (!scrollbackExpandedKeys) return null
+    if (!scrollbackToggledKeys.size) return { expanded: EMPTY_EXPANDED_KEYS, collapsed: EMPTY_EXPANDED_KEYS }
     const expanded = new Set<string>()
     const collapsed = new Set<string>()
     for (const card of visibleTranscriptCards) {
@@ -1013,7 +1025,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // the ones above the viewport grow under it. Anchor the first row reaching the
   // viewport, as a slide does; the root's layout pass applies it in the frame
   // that shows the expansion.
-  const expandedAnchorRef = useRef<ReadonlySet<string>>(EMPTY_EXPANDED_KEYS)
+  const expandedAnchorRef = useRef<KeyLookup>(EMPTY_EXPANDED_KEYS)
   useLayoutEffect(() => {
     const previous = expandedAnchorRef.current
     expandedAnchorRef.current = expandedKeysForRender

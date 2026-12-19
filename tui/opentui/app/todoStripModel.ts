@@ -1,3 +1,5 @@
+import { projectedPrefix } from './liveProjection'
+import { packedLineCount } from '../transcriptBodies'
 import type { TuiTranscriptCard } from '../../format'
 import { canonicalToolName } from '../../format/tools'
 import type { AgentToolGroupCard } from './types'
@@ -12,6 +14,8 @@ function todosOf(card: TuiTranscriptCard): StripTodo[] | null {
   // Accessing expandedLines materializes deferred tool output. Only inspect
   // possible TodoWrite calls, keeping the line fallback for older cards.
   if (card.toolNames?.length && !card.toolNames.some(name => canonicalToolName(name) === 'TodoWrite')) return null
+  // The worker always leaves TodoWrite bodies open, including legacy cards.
+  if (packedLineCount(card) !== undefined) return null
   const lines = card.expandedLines.length > 0 ? card.expandedLines : card.lines
   if (!lines[0]?.text.startsWith('tool TodoWrite')) return null
   const todos: StripTodo[] = []
@@ -38,7 +42,8 @@ export function latestTaskStrip(cards: readonly TuiTranscriptCard[]): TaskStripS
 }
 
 function findTaskStrip(cards: readonly TuiTranscriptCard[]): TaskStripState | null {
-  for (let index = cards.length - 1; index >= 0; index -= 1) {
+  const prefix = projectedPrefix(cards)
+  for (let index = cards.length - 1; index >= (prefix?.length ?? 0); index -= 1) {
     const card = cards[index]!
     const inner = (card as AgentToolGroupCard).agentToolCards
     for (let at = (inner?.length ?? 1) - 1; at >= 0; at -= 1) {
@@ -49,7 +54,7 @@ function findTaskStrip(cards: readonly TuiTranscriptCard[]): TaskStripState | nu
       return { done, total: todos.length, active: todos.find((todo) => todo.status === 'in_progress')?.text ?? todos.find((todo) => todo.status === 'pending')?.text ?? null, todos }
     }
   }
-  return null
+  return prefix ? latestTaskStrip(prefix) : null
 }
 
 export const TASK_STRIP_EXPANDED_MAX = 8

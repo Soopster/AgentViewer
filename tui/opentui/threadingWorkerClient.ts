@@ -1,3 +1,4 @@
+import { installPackedBody, prepareBodyDecoder } from './transcriptBodies'
 import type { PageQuery, PageRange } from './transcriptPages'
 import { sharedSessionListRead } from './sessionListPoll'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
@@ -8,7 +9,7 @@ import type { TuiDensity } from '../theme'
 import type { ContextUsage, Session, SessionInfo, SessionMessage, SubagentSummary } from '../../lib/types'
 import { readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory } from '../../lib/tui/reads'
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
-import { sameThreadedMessage } from './messageFingerprint'
+import { sameThreadedMessage, seedAppendedMessages } from './messageFingerprint'
 import { tuiWorkerUrl } from './workerUrl'
 import { readPluginSettings, subscribePluginEnablement } from '../../lib/plugins/enablement'
 import { restoreDeliveredPrefix } from './transcriptDelivery'
@@ -148,7 +149,10 @@ type WorkerResponse = (
 ) & { estimatedRetainedBytes?: number }
 
 let worker: Worker | null = null
-subscribePluginEnablement(() => worker?.postMessage({ kind: 'plugin-settings', settings: readPluginSettings() }))
+subscribePluginEnablement(() => {
+  pageFlights.clear()
+  worker?.postMessage({ kind: 'plugin-settings', settings: readPluginSettings() })
+})
 let requestCounter = 0
 const sessionBudget = mainTranscriptBudget
 const estimatesBySession = new Map<string, number>()
@@ -342,7 +346,10 @@ function trimSessionBudget() {
     if (oldestKey === undefined) break
     sessionBudget.evictSession(oldestKey)
   }
-  if (released < TRANSCRIPT_CACHE_BYTES) return
+  if (released >= TRANSCRIPT_CACHE_BYTES) scheduleHeapShrink()
+}
+
+function scheduleHeapShrink() {
   // Continuous navigation must not postpone cleanup indefinitely. After
   // three large evictions let the pending request run on its original timer.
   largeEvictions++
@@ -400,9 +407,16 @@ function ensureWorker(): Worker {
     }
     if (entry.kind === 'page' && 'page' in data) {
       const { rows, ...summary } = data.page
-      try {
-        entry.resolve({ ...summary, cards: rows.map(({ card, blocks }) => deferTranscriptCardSearchText(card, blocks)) })
-      } catch (error) { entry.reject(error instanceof Error ? error : new Error(String(error))) }
+      const ready = rows.some(row => row.packed) ? prepareBodyDecoder() : Promise.resolve()
+      void ready.then(() => {
+        const cards = rows.map(({ card, blocks, packed }) => {
+          if (packed) installPackedBody(card, packed)
+          return deferTranscriptCardSearchText(card, blocks, packed?.summary)
+        })
+        entry.resolve({ ...summary, cards })
+        // A cold display has no source lease to trigger eviction cleanup.
+        if (summary.cardCount >= 1024) scheduleHeapShrink()
+      }).catch(entry.reject)
       return
     }
     if (entry.kind === 'detail' && 'unchanged' in data) {
@@ -435,6 +449,7 @@ function ensureWorker(): Worker {
         return
       }
       const rawMessages = restoreDeliveredPrefix(prev?.raw, data.rawMessages, data.rawPrefix ?? 0, data.suffixOnly)
+      seedAppendedMessages(prev?.raw, rawMessages, data.rawPrefix ?? 0)
       const threadedMessages = restoreDeliveredPrefix(prev?.threaded, data.threadedMessages, data.threadedPrefix ?? 0, data.suffixOnly)
       const transcriptCards = restoreDeliveredPrefix(
         variantMatches ? prev?.cards : undefined,
@@ -590,6 +605,7 @@ function readTuiSessionMetadataInWorker(session: Session): Promise<TuiSessionMet
  * messages that added (0: this conversation has not been compacted).
  */
 export function loadTuiEarlierHistoryAsync(session: Session): Promise<number> {
+  forgetDisplayRanges(cacheKey(session))
   wantTuiEarlierHistory(session)
   const id = ++requestCounter
   const w = ensureWorker()
@@ -723,6 +739,7 @@ function chainSuperseded<R>(
 function dispatchDetail(request: DetailRequest): Promise<void> {
   const { session, density, showToolCalls } = request
   const key = cacheKey(session)
+  forgetDisplayRanges(key)
   const cardsVariant = variantKey(density, showToolCalls, request.options)
   const separateTurnDurations = request.options?.separateTurnDurations === true
   const id = ++requestCounter
@@ -998,12 +1015,21 @@ export function readTuiSubagentTranscriptAsync(session: Session, agentId: string
   }).finally(() => { signal?.removeEventListener('abort', abort) })
 }
 
-type PageFlight = { id: number; promise: Promise<TranscriptRange>; readers: number }
+type PageFlight = { id: number; owner: string; promise: Promise<TranscriptRange>; readers: number; settled: boolean }
 const pageFlights = new Map<string, PageFlight>()
 
+// A full read can observe changes before list metadata advances. Existing
+// readers keep their own snapshot, but a new pane must ask for fresh data.
+function forgetDisplayRanges(owner: string) {
+  for (const [key, flight] of pageFlights) if (flight.owner === owner) pageFlights.delete(key)
+}
+
+/** A signal leases the immutable display until abort, including after delivery.
+ * Without a signal only the in-flight request is shared. */
 export async function readTranscriptRange(query: PageQuery, signal?: AbortSignal): Promise<TranscriptRange> {
   signal?.throwIfAborted()
-  const key = JSON.stringify([sessionIdentityKey(query.session), query.revision, query.generation,
+  const owner = sessionIdentityKey(query.session)
+  const key = JSON.stringify([owner, query.revision, query.generation,
     query.density, query.showToolCalls, query.count, query.skip ?? 0])
   const w = ensureWorker()
   let flight = pageFlights.get(key)
@@ -1014,24 +1040,30 @@ export async function readTranscriptRange(query: PageQuery, signal?: AbortSignal
       w.postMessage({ ...query, kind: 'page', id })
     }).finally(() => {
       pending.delete(id)
-      if (pageFlights.get(key)?.id === id) pageFlights.delete(key)
+      const current = pageFlights.get(key)
+      if (current?.id === id) current.settled = true
     })
-    flight = { id, promise, readers: 0 }
+    flight = { id, owner, promise, readers: 0, settled: false }
     pageFlights.set(key, flight)
   }
   const shared = flight
   shared.readers++
-  const abort = () => {
-    if (--shared.readers || pageFlights.get(key) !== shared) return
-    pageFlights.delete(key)
-    w.postMessage({ kind: 'cancel-page', id: shared.id })
+  const release = () => {
+    if (--shared.readers > 0) return
+    if (pageFlights.get(key) === shared) pageFlights.delete(key)
+    if (!shared.settled && pending.has(shared.id)) w.postMessage({ kind: 'cancel-page', id: shared.id })
   }
-  signal?.addEventListener('abort', abort, { once: true })
+  signal?.addEventListener('abort', release, { once: true })
+  let delivered = false
   try {
     const result = await shared.promise
     signal?.throwIfAborted()
+    delivered = true
     return result
   } finally {
-    signal?.removeEventListener('abort', abort)
+    if (!signal || (!delivered && !signal.aborted)) {
+      signal?.removeEventListener('abort', release)
+      release()
+    }
   }
 }

@@ -615,12 +615,14 @@ self.onmessage = async (event) => {
     return
   }
   reportWorkerHeap('threading')
-  let finish: (() => void) | undefined
+  let finish: ((changed?: boolean) => void) | undefined
+  let changed = false
   try {
     if (data.kind === 'detail' || data.kind === 'format' || data.kind === 'warm') {
       const key = cacheKey(data.session)
       // A fingerprint-only poll needs no arrays. Don't displace a live
       // session's incremental baseline unless we actually have to rebuild.
+      changed = data.kind !== 'detail'
       if (data.kind !== 'detail' || !coldDeliveries.has(key)) finish = leases.begin(key)
     }
     if (data.kind === 'cancel-page') {
@@ -633,7 +635,9 @@ self.onmessage = async (event) => {
       finish = () => { pageJobs.delete(data.id) }
       localPluginDiscovery()
       const key = JSON.stringify([cacheKey(data.session), data.revision, data.generation, blockParsersVersion(), data.density, data.showToolCalls])
+      let rebuilt = false
       const page = await pages.read(key, data, async () => {
+        rebuilt = true
         const { rawMessages } = await readTuiSessionDetailSource(data.session)
         controller.signal.throwIfAborted()
         // Full context for pairing, task state and durations, without installing
@@ -650,6 +654,12 @@ self.onmessage = async (event) => {
         })
       }, controller.signal)
       self.postMessage({ id: data.id, ok: true, page })
+      if (rebuilt && page.cardCount >= 1024) {
+        // The paging path drops a full transient graph without a cache
+        // eviction. Reclaim it before the next large document is built.
+        const bun = (globalThis as { Bun?: { gc(sync: boolean): void } }).Bun
+        bun?.gc(true)
+      }
       return
     }
     if (data.kind === 'retain') {
@@ -929,6 +939,7 @@ self.onmessage = async (event) => {
       && threadedPrefix === threadedMessages.length
       && cardsPrefix === transcriptCards.length,
     )
+    changed = !canReusePreviousDelivery
     const deliveryToken = canReusePreviousDelivery && prev ? prev.deliveryToken : data.id
     const estimatedRetainedBytes = canReusePreviousDelivery && prev?.estimatedRetainedBytes !== undefined
       ? prev.estimatedRetainedBytes
@@ -984,7 +995,7 @@ self.onmessage = async (event) => {
       error: err instanceof Error ? err.message : String(err),
     })
   } finally {
-    finish?.()
+    finish?.(changed)
   }
 }
 

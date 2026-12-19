@@ -991,20 +991,24 @@ type ToolSummary = {
 }
 const toolSummaries = new WeakMap<TuiTranscriptCard, ToolSummary>()
 
-// Grouping and status markers scan the whole transcript on live updates.
-// Keep only the header and flags, never the command output or source file.
-export function deferredToolSummary(card: TuiTranscriptCard): ToolSummary | undefined {
-  const blocks = deferredTools.get(card)
-  if (!blocks) return undefined
-  const cached = toolSummaries.get(card)
-  if (cached) return cached
-  const lines = deferredToolLines(blocks)
-  const summary = {
+export function summarizeToolLines(lines: TuiTranscriptCardLine[]): ToolSummary {
+  return {
     header: lines.find(line => line.tone === 'tool') ?? lines[0],
     singleHeader: lines[0]?.tone === 'tool' && !lines.some((line, i) => i > 0 && (line.tone === 'tool' || line.tone === 'thinking')),
     error: lines.some(line => line.tone === 'result_error'),
     warning: lines.some(line => line.tone === 'system'),
   }
+}
+
+// Grouping and status markers scan the whole transcript on live updates.
+// Keep only the header and flags, never the command output or source file.
+export function deferredToolSummary(card: TuiTranscriptCard): ToolSummary | undefined {
+  const cached = toolSummaries.get(card)
+  if (cached) return cached
+  const blocks = deferredTools.get(card)
+  if (!blocks) return undefined
+  const lines = deferredToolLines(blocks)
+  const summary = summarizeToolLines(lines)
   toolSummaries.set(card, summary)
   return summary
 }
@@ -1033,7 +1037,8 @@ const DEFERRED_SEARCH_HAYSTACK: PropertyDescriptor = {
 
 /** Makes a card formatted with `deferSearchText` derive its search strings on
  *  first read. Returns the same card. */
-export function deferTranscriptCardSearchText(card: TuiTranscriptCard, blocks?: ThreadedBlock[]): TuiTranscriptCard {
+export function deferTranscriptCardSearchText(card: TuiTranscriptCard, blocks?: ThreadedBlock[], summary?: ToolSummary): TuiTranscriptCard {
+  if (summary) toolSummaries.set(card, summary)
   if ((card as WireCard).deferredTool) {
     if (!blocks) throw new Error('Missing threaded source for deferred tool output')
     installToolExpansion(card, blocks)

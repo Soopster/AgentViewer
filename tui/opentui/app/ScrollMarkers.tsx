@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import { projectedPrefix } from './liveProjection'
+import { subscribeTranscriptEvent } from '../transcriptEvents'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { BoxRenderable, MouseEvent, Renderable, ScrollBoxRenderable } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
@@ -78,14 +80,18 @@ export function trackOffsetAt(track: TranscriptTrack, rows: number, row: number,
 // the immutable projection, including tools inside collapsed groups.
 type Candidates = Record<ScrollMarkerKind, number[]>
 const markerCache = new WeakMap<readonly TuiTranscriptCard[], Candidates>()
-function markerCandidates(cards: readonly TuiTranscriptCard[]) {
+function markerCandidates(cards: readonly TuiTranscriptCard[]): Candidates {
   const cached = markerCache.get(cards)
   if (cached) return cached
-  const candidates: Candidates = { prompt: [], edit: [], error: [] }
-  for (let index = 0; index < cards.length; index++) {
+  const prefix = projectedPrefix(cards)
+  const previous = prefix && markerCandidates(prefix)
+  const candidates: Candidates = previous ? { ...previous } : { prompt: [], edit: [], error: [] }
+  for (let index = prefix?.length ?? 0; index < cards.length; index++) {
     const card = cards[index]!
     const kind = cardHasError(card) ? 'error' : cardHasEdit(card) ? 'edit' : card.role === 'user' ? 'prompt' : null
-    if (kind) candidates[kind].push(index)
+    if (!kind) continue
+    if (previous && previous[kind] === candidates[kind]) candidates[kind] = previous[kind].slice()
+    candidates[kind].push(index)
   }
   markerCache.set(cards, candidates)
   return candidates
@@ -245,8 +251,7 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
       setState({ thumb, markers: nextMarkers, track })
     }
     read()
-    renderer.on('frame', read)
-    return () => { renderer.off('frame', read) }
+    return subscribeTranscriptEvent(renderer, 'frame', read)
   }, [renderer, scrollRef, heightsRef, keyIndex, cards, rows, markers])
 
   const grabRef = useRef<number | null>(null)

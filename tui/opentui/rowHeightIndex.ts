@@ -25,6 +25,20 @@ export class RowHeightIndex {
       if (parent < this.tree.length) this.tree[parent] += this.tree[index + 1]!
     }
   }
+  /** Extend a copy of a measured prefix. Each new Fenwick node includes
+   * the preceding part of its range, including across power-of-two joins. */
+  withTail(length: number, heightAt: (index: number) => number) {
+    if (length < this.length) throw new RangeError('Tail cannot shorten a row index')
+    const rows = new RowHeightIndex(this)
+    for (let i = this.length; i < length; i++) {
+      const end = i + 1
+      const height = RowHeightIndex.valid(heightAt(i))
+      const preceding = rows.offset(i) - rows.offset(end - (end & -end))
+      rows.heights.push(height)
+      rows.tree.push(preceding + height)
+    }
+    return rows
+  }
   private static valid(height: number) { return Number.isFinite(height) ? Math.max(1, Math.ceil(height)) : 1 }
   get length() { return this.heights.length }
   get total() { return this.offset(this.length) }

@@ -6,7 +6,7 @@ import type { ThreadedMessage } from '../../../lib/threading'
 import type { ToolResultBlock, Session, ProviderSelection } from '../../../lib/types'
 import type { TuiLiveToolActivity } from './types'
 import { liveMessageSessionKey } from '../liveTranscriptState'
-import { summarizeDurableSessionMessages } from '../messageFingerprint'
+import { durableTailStart, summarizeDurableSessionMessages } from '../messageFingerprint'
 
 function extractCodexTurnPlanText(payload: Record<string, unknown>): string | null {
   const plan = Array.isArray(payload.plan) ? payload.plan : []
@@ -377,11 +377,9 @@ export function hasPersistedAssistantAfterBaseline(rawMessages: import('../../..
   const start = durableCount > baselineCount
     ? baselineCount
     : Math.max(baselineCount - 1, 0)
-  let durableIndex = 0
-  for (const message of rawMessages) {
-    if (!isDurableSessionMessage(message)) continue
-    if (durableIndex >= start && message.type === 'assistant') return true
-    durableIndex++
+  for (let i = durableTailStart(rawMessages, start); i < rawMessages.length; i++) {
+    const message = rawMessages[i]!
+    if (isDurableSessionMessage(message) && message.type === 'assistant') return true
   }
   return false
 }
@@ -397,11 +395,9 @@ export function persistedTurnSettled(rawMessages: import('../../../lib/types').S
 }
 export function hasPersistedUserAfterBaseline(rawMessages: import('../../../lib/types').SessionMessage[], baselineCount: number): boolean {
   if (summarizeDurableSessionMessages(rawMessages).count <= baselineCount) return false
-  let durableIndex = 0
-  for (const message of rawMessages) {
-    if (!isDurableSessionMessage(message)) continue
-    if (durableIndex >= baselineCount && message.type === 'user') return true
-    durableIndex++
+  for (let i = durableTailStart(rawMessages, baselineCount); i < rawMessages.length; i++) {
+    const message = rawMessages[i]!
+    if (isDurableSessionMessage(message) && message.type === 'user') return true
   }
   return false
 }

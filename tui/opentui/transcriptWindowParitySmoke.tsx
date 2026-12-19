@@ -8,6 +8,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
+import { packedLineCount } from './transcriptBodies'
+import type { WindowSplitNode } from './windowSplitTree'
+import type { PageQuery } from './transcriptPages'
 
 const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-transcript-parity-'))
 process.env.SHELL = '/bin/sh'
@@ -20,10 +23,25 @@ execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.te
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
 
-const paging = process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS === '1'
+const realWorker = process.env.TUI_PARITY_WORKER === '1'
+const paneCount = realWorker ? Number(process.env.TUI_MEMORY_SESSIONS ?? 2) : 2
+if (!Number.isInteger(paneCount) || paneCount < 2 || paneCount > 10) throw new Error('Expected 2 to 10 panes')
+const delivered = new Map<string, TuiTranscriptCard[]>()
+let packedBefore = 0
+const packedCount = (cards: TuiTranscriptCard[]) => cards.filter(card => packedLineCount(card) !== undefined).length
+if (realWorker) {
+  const { tuiWorkerUrl } = await import('./workerUrl')
+  mock.module('./workerUrl', () => ({
+    tuiWorkerUrl: (name: string) => name === 'tui/opentui/threadingWorker'
+      ? new URL('./pinnedTranscriptWorker.ts', import.meta.url).href : tuiWorkerUrl(name),
+  }))
+}
+const paging = process.env.TUI_PARITY_LIGHTWEIGHT === '1'
+const displayEnabled = process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS !== '0'
 const pageReads: string[] = []
 const fullReads: string[] = []
 const NAMES = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']
+while (NAMES.length < paneCount) NAMES.push('session-' + NAMES.length)
 const SESSIONS: Session[] = NAMES.map((name, index) => ({
   sessionId: `win-${name}`, provider: 'claude', cwd: CWD, summary: `Win ${name}`, firstPrompt: `Win ${name}`, lastModified: 1_700_000_000_000 - index * 1000,
 }))
@@ -45,14 +63,34 @@ const detailFor = (session: Session) => ({
 })
 let detailReads = 0
 const detailClient = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })), readTuiSessionDetailAsync: async (session: Session) => { detailReads++; fullReads.push(session.sessionId); return detailFor(session) } }))
+const workerDetail = detailClient.readTuiSessionDetailAsync
+const readDetail = async (...args: Parameters<typeof workerDetail>) => {
+  const [session] = args
+  detailReads++
+  fullReads.push(session.sessionId)
+  if (realWorker) {
+    const result = await workerDetail(...args)
+    delivered.set(session.sessionId, result.transcriptCards ?? [])
+    return result
+  }
+  return detailFor(session)
+}
+readDetail.readRange = async (query: PageQuery, signal?: AbortSignal) => {
+  const { session, count } = query
+  pageReads.push(session.sessionId + ':' + count)
+  if (realWorker) {
+    const result = await workerDetail.readRange(query, signal).catch(error => { console.error('Worker range failed', error); throw error })
+    delivered.set(session.sessionId, result.cards)
+    packedBefore += packedCount(result.cards)
+    return result
+  }
+  const all = cardsFor(session)
+  const cards = count === 'all' ? all : all.slice(-count)
+  return { cards, total: all.length, start: all.length - cards.length, cardCount: all.length, version: 'snapshot', errorVersion: null }
+}
+mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })), readTuiSessionDetailAsync: readDetail }))
 const threadingClient = await import('./threadingWorkerClient')
-mock.module('./threadingWorkerClient', () => ({ ...threadingClient,
-  readTranscriptRange: async ({ session, count }: { session: Session; count: number }) => {
-    pageReads.push(session.sessionId)
-    const all = cardsFor(session)
-    return { cards: all.slice(-count), total: all.length, start: all.length - count, cardCount: all.length, version: 'snapshot', errorVersion: null }
-  },
+if (!realWorker) mock.module('./threadingWorkerClient', () => ({ ...threadingClient,
   getTranscriptCardsSync: (session: Session) => cardsFor(session), formatTranscriptCardsAsync: async (session: Session) => cardsFor(session) }))
 const metadataClient = await import('./metadataWorkerClient')
 mock.module('./metadataWorkerClient', () => ({ ...metadataClient, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
@@ -74,7 +112,7 @@ const store = await import('./spacesStore')
 let controller: InstanceType<typeof store.SpacesController> | null = null
 mock.module('./spacesStore', () => ({ ...store, SpacesController: class extends store.SpacesController { constructor() { super(); controller = this } } }))
 const { default: OpenTuiApp } = await import('./App')
-const setup = await testRender(<OpenTuiApp />, { width: 220, height: 46, kittyKeyboard: process.env.AV_WINDOW_CONTROLS_LEGACY !== '1' })
+const setup = await testRender(<OpenTuiApp />, { width: paneCount > 2 ? 480 : 220, height: paneCount > 2 ? 96 : 46, kittyKeyboard: process.env.AV_WINDOW_CONTROLS_LEGACY !== '1' })
 const settle = async (ms = 150) => {
   await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, ms)) })
 }
@@ -84,7 +122,7 @@ const fail = (message: string): never => {
 }
 const check = (condition: unknown, message: string) => { if (!condition) fail(message) }
 const waitFor = async (label: string, test: () => boolean) => {
-  const deadline = Date.now() + 10_000
+  const deadline = Date.now() + (realWorker ? 30_000 : 10_000)
   while (Date.now() < deadline) {
     if (test()) return
     await settle(80)
@@ -133,24 +171,55 @@ const contains = (outer: Frame, inner: Frame) => inner.x >= outer.x && inner.y >
 try {
   await settle(2500)
   const runtime = controller!.runtime(controller!.activeWorkspace()!)
-  const keys = SESSIONS.slice(0, 2).map(sessionKey)
+  const keys = SESSIONS.slice(0, paneCount).map(sessionKey)
+  const tile = (start: number, count: number): WindowSplitNode => {
+    if (count === 1) return { slot: start }
+    const left = Math.floor(count / 2)
+    return { axis: count > 5 ? 'y' : 'x', ratio: left / count, first: tile(start, left), second: tile(start + left, count - left) }
+  }
+  if (realWorker) {
+    await waitFor('foreground worker detail', () => delivered.has(SESSIONS[0]!.sessionId))
+    console.log(JSON.stringify({ stage: 'foreground', rss: process.memoryUsage.rss() }))
+  }
   await act(async () => {
-    runtime.set('openTabSessions', SESSIONS.slice(0, 2))
+    runtime.set('openTabSessions', SESSIONS.slice(0, paneCount))
     runtime.set('splitPinnedKeys', keys)
-    runtime.set('splitPaneCount', 2)
+    runtime.set('splitPaneCount', paneCount)
     runtime.set('windowOrder', keys)
-    runtime.set('windowSplitTree', { primary: false, keys, root: { axis: 'x', ratio: 0.5, first: { slot: 0 }, second: { slot: 1 } } })
+    runtime.set('windowSplitTree', { primary: false, keys, root: tile(0, paneCount) })
   })
   await settle(600)
-  if (paging) {
-    const background = SESSIONS[1]!
-    await waitFor('paged background tail', () => paneHas(1, marker(background)))
-    check(pageReads.includes(background.sessionId), 'background pane did not request a range')
+  const background = SESSIONS[1]!
+  if (realWorker) {
+    await waitFor('worker display cards', () => delivered.size === paneCount && panes().length === paneCount && paneHas(1, 'turn'))
+    await settle(1500)
+    check(setup.renderer.listenerCount('frame') <= 10, 'per-pane frame listeners accumulated')
+    check(setup.renderer.root.listenerCount('layout-changed') <= 10, 'per-pane layout listeners accumulated')
+    const remaining = [...delivered.values()].reduce((n, cards) => n + packedCount(cards), 0)
+    if (displayEnabled) {
+      if (!paging) check(packedBefore > 0 && remaining > packedBefore * 0.8, `layout opened too many bodies: ${remaining}/${packedBefore} remain`)
+      check(fullReads.every(id => id === SESSIONS[0]!.sessionId), 'worker display also fetched full history')
+      check(new Set(pageReads).size === paneCount - 1, 'missing background display read')
+    } else check(!pageReads.length, 'opt-out still requested display reads')
+    console.log(JSON.stringify({ stage: 'rendered', paneCount, displayEnabled, paging, remaining, packedBefore, rss: process.memoryUsage.rss() }))
+    await settle(3000)
+    console.log(JSON.stringify({ stage: 'idle', ...process.memoryUsage() }))
+    console.log('Worker split render passed')
+    setup.renderer.destroy()
+    process.exit(0)
+  }
+  await waitFor('background transcript', () => paneHas(1, marker(background)))
+  if (displayEnabled) {
+    check(pageReads.includes(background.sessionId + (paging ? ':80' : ':all')), 'background pane did not use its display projection')
     check(!fullReads.includes(background.sessionId), 'background pane also fetched full history')
+  } else {
+    check(!pageReads.length && fullReads.includes(background.sessionId), 'opt-out did not restore the full reader')
+  }
+  if (paging) {
     await chordKey('2')
     await waitFor('promotion to full history', () => fullReads.includes(background.sessionId))
     await search('Promoted background pane')
-    console.log('Paged window smoke passed (range only, focus, full-history search)')
+    console.log('Lightweight split smoke passed (delivery mode, focus, full-history search)')
     setup.renderer.destroy()
     process.exit(0)
   }

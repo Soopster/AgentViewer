@@ -17,16 +17,16 @@ export function usePinnedSessionDetail(session: Session | null, density: TuiDens
   const owner = JSON.stringify([key, density, showToolCalls])
   type State = { owner: string; detail: TuiSessionDetail | null; status: 'loading' | 'ready' | 'error' | 'gone' }
   const initial = (): State => {
-    const detail = session ? loader.peek(session, density, showToolCalls)?.detail ?? null : null
+    const detail = visible && session ? loader.peek(session, density, showToolCalls)?.detail ?? null : null
     return { owner, detail, status: !session ? 'gone' : detail ? 'ready' : 'loading' }
   }
   const [state, setState] = useState<State>(initial)
   const latest = useStableEvent(() => session)
   useEffect(() => {
     if (!session || !key) { setState({ owner, detail: null, status: 'gone' }); return }
+    setState(initial())
     if (!visible) return
     let cancelled = false
-    setState(initial())
     const release = loader.observe({
       session, density, tools: showToolCalls,
       revision: () => { const current = latest(); return current ? sessionTranscriptUpdatedAt(current) : undefined },

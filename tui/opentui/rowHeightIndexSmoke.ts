@@ -54,3 +54,17 @@ for (let count = 1; count <= 300; count++) {
  }
 }
 console.log('Tail completeness passed: tall-card boundary, detached end and 1500 varied layouts')
+
+for (const cut of [0, 1, 7, 31, 511, 512, 997, 1000]) {
+  const prefix = new RowHeightIndex(values.slice(0, cut))
+  const extended = prefix.withTail(values.length, i => {
+    assert.ok(i >= cut)
+    return values[i]!
+  })
+  for (let i = 0; i <= values.length; i++) {
+    assert.equal(extended.offset(i), index.offset(i))
+    assert.equal(extended.at(index.offset(i)), i)
+  }
+  extended.update(0, 777)
+  assert.equal(prefix.total, index.offset(cut))
+}

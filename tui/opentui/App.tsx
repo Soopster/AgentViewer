@@ -18,6 +18,7 @@ import { VerticalTabs, verticalTabRailWidth } from './VerticalTabs'
 import { useMouseHover } from './mouseHover'
 import { tabStripName, tabStripActivity, tabStripWidth, horizontalTabBarHeight, tabPaintWidth } from './tabStrip'
 import { panelSurfaceAvailability, RIGHT_PANEL_SURFACE_KINDS, surfaceKindLabel } from '../../lib/rightPanel'
+import { getComposerHistoryIndex } from './composerHistoryIndex'
 import { indexComposerMessages, visibleComposerMessages } from '../../lib/composerTranscript'
 import { createComposerSessions, useComposerSessionState } from '../../lib/composerSessions'
 import { SessionTabConnection, tabIndexAt } from './SessionTabConnection'
@@ -313,7 +314,7 @@ import { type InlineTextSegment, renderInlineTextSegments, renderInlineMarkdownS
 import { contextBarColor, formatContextUsageChip, formatLiveOutputTokens, fmtTokens, footerDockStatsReserve, formatTuiComposerIdleHint, fitHintText, contextBarSegments } from './app/contextMeter'
 import { formatModelChipValue, timeAgo } from './app/format'
 import { Spinner, TAB_SPINNER_FRAMES, TAB_SPINNER_INTERVAL_MS, ComposerWaitingStatus, IdleTicker, setSpinnerFramesStyle } from './app/chrome'
-import { isDurableSessionMessage, isLiveAssistantTextMessage, hasLiveAssistantMessage, persistedTurnSettled, hasPersistedAssistantAfterBaseline, hasPersistedUserAfterBaseline, completeCodexQuestionLiveMessage, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractOpenCodeLiveToolThread, extractOpenCodeLiveSubagent, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractCopilotFinalAssistantMessage, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, liveAssistantTextKey, extractSseFrames } from './app/liveStream'
+import { isLiveAssistantTextMessage, hasLiveAssistantMessage, persistedTurnSettled, hasPersistedAssistantAfterBaseline, hasPersistedUserAfterBaseline, completeCodexQuestionLiveMessage, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractOpenCodeLiveToolThread, extractOpenCodeLiveSubagent, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractCopilotFinalAssistantMessage, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, liveAssistantTextKey, extractSseFrames } from './app/liveStream'
 import { mergeCoordinatorGroups, liftNeedsInput, liftSidebarGroup, PINNED_SESSIONS_KEY, RUNNING_SESSIONS_KEY, isCollapsedByDefaultProject, sessionKey, sessionActivityMs, groupSidebarDates, buildSidebarEntries, sidebarEntrySession, withPendingInboxEdits, sessionsShallowEqual, sessionDetailOwnerKeys, sidebarEntrySessionKey, isSessionRecentlyTouched, createSidebarRowElements, PENDING_INBOX_EDIT_MS } from './app/sessionList'
 import { registerSubagentRowOpener } from './app/windowCardActions'
 import { handleTurnOutlineKey } from './app/turnOutline'
@@ -1436,15 +1437,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   const persistedComposerMessages = useMemo(() => {
     if (!needsComposerIndex || !sessionDetail || !selectedSessionTarget) return EMPTY_COMPOSER_INDEX
     const baseline = liveTranscriptBaselineRef.current.get(sessionKey(selectedSessionTarget))
-    const recentUsers = new Set<string>()
-    if (baseline) {
-      let durableIndex = 0
-      for (const message of sessionDetail.rawMessages) {
-        if (!isDurableSessionMessage(message)) continue
-        if (durableIndex++ >= baseline.count && message.type === 'user') recentUsers.add(message.uuid)
-      }
-    }
-    return indexComposerMessages(sessionDetail.threadedMessages, recentUsers)
+    return getComposerHistoryIndex(sessionDetail, baseline?.count)
   }, [needsComposerIndex, sessionDetail, selectedSessionIdentity, composerSendStartedAt])
   const liveTranscriptMessagesForSession = useMemo(() => {
     const filtered = visibleComposerMessages(sessionOverlay, persistedComposerMessages)

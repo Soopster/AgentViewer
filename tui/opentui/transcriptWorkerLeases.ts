@@ -1,9 +1,10 @@
 import type { SessionCacheBudget } from './sessionCacheBudget'
 
-type Lease = { readers: number; requests: number; lastRead?: number; timer?: ReturnType<typeof setTimeout> }
+type Lease = { readers: number; requests: number; repeated?: boolean; timer?: ReturnType<typeof setTimeout> }
 
 // A visible pane owns its renderer copy until closed. In the worker protect
-// the most recent reader, in-flight reads and frequently polling sessions.
+// in-flight reads and recently changing sessions. Unchanged polls must
+// not keep the last full worker copy pinned overnight.
 // Older snapshots can compete for the warm cache under pressure. A missing
 // detail baseline gets a full reply and a format delta retries in full.
 export class TranscriptWorkerLeases {
@@ -33,7 +34,9 @@ export class TranscriptWorkerLeases {
   }
 
   private demote(key: string, lease: Lease) {
-    if (lease.requests || lease.timer || this.latest === key) return
+    if (lease.requests || lease.repeated || this.latest === key) return
+    clearTimeout(lease.timer)
+    lease.timer = undefined
     this.budget.release(key)
     this.trim()
   }
@@ -45,21 +48,27 @@ export class TranscriptWorkerLeases {
     this.latest = key
     if (!this.budget.isPinned(key)) this.budget.retain(key)
     if (previous !== undefined && previous !== key) this.demote(previous, this.leases.get(previous)!)
-    const now = Date.now()
-    const repeated = lease.lastRead !== undefined && now - lease.lastRead < this.delay
-    lease.lastRead = now
+    if (lease.timer || lease.requests) lease.repeated = true
     lease.requests++
-    if (repeated) {
-      clearTimeout(lease.timer)
-      lease.timer = setTimeout(() => {
-        lease.timer = undefined
-        this.demote(key, lease)
-      }, this.delay)
-      lease.timer.unref?.()
-    }
-    return () => {
+    return (changed = true) => {
       lease.requests--
-      if (this.leases.get(key) === lease) this.demote(key, lease)
+      if (this.leases.get(key) !== lease) return
+      // Expiry during an in-flight request clears protection, but demote
+      // waits for every reader of the old baseline to finish.
+      if (changed && (lease.repeated || this.latest === key)) {
+        clearTimeout(lease.timer)
+        lease.timer = setTimeout(() => {
+          lease.timer = undefined
+          lease.repeated = false
+          if (this.latest === key) this.latest = undefined
+          this.demote(key, lease)
+        }, this.delay)
+        lease.timer.unref?.()
+      } else if (!lease.timer) {
+        if (this.latest === key) this.latest = undefined
+        lease.repeated = false
+      }
+      this.demote(key, lease)
     }
   }
 }

@@ -27,12 +27,14 @@ const { usePinnedSessionDetail } = await import('./usePinnedSessionDetail')
 const first: Session = { provider: 'codex', providerInstanceId: 'work', sessionId: 'same-native-id' }
 const second: Session = { ...first, providerInstanceId: 'personal' }
 const committed: Array<{ owner: string; cards: string[] }> = []
+let holdsPinned = false
 let change!: (value: { session: Session; visible: boolean; tools: boolean }) => void
 const neverYield = () => false
 function Body({ session, tools }: { session: Session; tools: boolean }) {
   const state = useTranscriptCards({ session, density: 'balanced', showToolCalls: tools, active: false, focused: true, shouldYield: neverYield })
   const pinned = usePinnedSessionDetail(session, 'balanced', tools, neverYield)
   const owner = sessionIdentityKey(session) + ':' + tools
+  useLayoutEffect(() => { holdsPinned = !!pinned.detail }, [pinned.detail])
   useLayoutEffect(() => { committed.push({ owner, cards: state.cards.map(card => card.key) }) }, [owner, state.cards])
   return <text>{`${owner} cards=${state.cards.map(card => card.key).join(',')} pinned=${pinned.detail?.transcriptCards?.map(card => card.key).join(',') ?? ''}`}</text>
 }
@@ -58,6 +60,11 @@ try {
   assert.equal(pending.length, 1)
   await act(async () => change({ session: first, visible: false, tools: true })); await settle()
   assert.equal(observers.size, 0, 'hiding releases both transcript and pinned-source observers')
+  assert.deepEqual(committed.at(-1)?.cards, [], 'hidden transcript releases the displayed array')
+  assert.equal(holdsPinned, false, 'hidden pinned tools release the last source')
+  await act(async () => change({ session: first, visible: true, tools: true })); await settle()
+  await act(async () => publish(first, detail('RESUMED'))); await settle()
+  assert.ok(setup.captureCharFrame().includes('cards=RESUMED pinned=RESUMED'))
   await act(async () => change({ session: second, visible: true, tools: true })); await settle()
   await act(async () => publish(second, detail('PERSONAL'))); await settle()
   assert.ok(setup.captureCharFrame().includes('cards=PERSONAL pinned=PERSONAL'))

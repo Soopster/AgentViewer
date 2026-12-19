@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import { firstCardIndex } from '../transcriptIndex'
+import { withLiveSuffix } from '../liveProjection'
 import { logCardRecompute } from '../../metricsLogger'
 import { buildTaskActiveForms, formatTranscriptCard, type TuiTranscriptCard } from '../../../format'
 import { stripToolCallBlocks, type ThreadedMessage } from '../../../../lib/threading'
@@ -74,14 +76,24 @@ export function runTranscriptCards(ctx: TranscriptCardsContext) {
   // existing append order without scanning and sorting the live suffix on
   // every streamed token; the provider's live sequence is already ordered.
   const reasoningOverrides = new Map(liveMessages.flatMap((message, index) => message.blocks.some(block => (block.type === 'thinking' && block.reasoning) || (message.provider === 'codex' && block.type === 'tool_thread')) ? [[message.uuid, liveCards[index]] as const] : []))
-  const replaced = new Set<string>()
-  const baseCards = reasoningOverrides.size ? baseAndBridgeTranscriptCards.map(card => {
-    const override = reasoningOverrides.get(card.key)
-    if (!override) return card
-    replaced.add(override.key)
-    return override
-  }) : baseAndBridgeTranscriptCards
-  const sortedCards = [...baseCards, ...liveCards.filter(card => !replaced.has(card.key))]
+  let prefix = baseAndBridgeTranscriptCards.length
+  for (const key of reasoningOverrides.keys()) {
+    const index = firstCardIndex(baseAndBridgeTranscriptCards, key)
+    if (index >= 0) prefix = Math.min(prefix, index)
+  }
+  let suffix: TuiTranscriptCard[] = liveCards
+  if (prefix < baseAndBridgeTranscriptCards.length) {
+    const replaced = new Set<string>()
+    suffix = []
+    for (let i = prefix; i < baseAndBridgeTranscriptCards.length; i++) {
+      const card = baseAndBridgeTranscriptCards[i]!
+      const override = reasoningOverrides.get(card.key)
+      if (override) replaced.add(override.key)
+      suffix.push(override ?? card)
+    }
+    for (const card of liveCards) if (!replaced.has(card.key)) suffix.push(card)
+  }
+  const sortedCards = withLiveSuffix(baseAndBridgeTranscriptCards, prefix, suffix)
 
   if (CARD_PROFILE) {
     logCardRecompute({

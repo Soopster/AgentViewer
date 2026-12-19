@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { subscribeTranscriptEvent } from './transcriptEvents'
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { LayoutEvents, type BoxRenderable, type ScrollBoxRenderable } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
@@ -99,9 +100,9 @@ export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geome
       sync()
     }
     bar?.on('change', sync)
-    renderer.root.on(LayoutEvents.LAYOUT_CHANGED, measure)
+    const unsubscribe = subscribeTranscriptEvent(renderer.root, LayoutEvents.LAYOUT_CHANGED, measure)
     sync()
-    return () => { bar?.off('change', sync); renderer.root.off(LayoutEvents.LAYOUT_CHANGED, measure) }
+    return () => { bar?.off('change', sync); unsubscribe() }
   }, [viewport, renderer, virtual, visible, model, sync])
   // A keyboard jump can target a row that has no native child yet.
   React.useImperativeHandle(revealRef, () => (position, includePrevious) => {

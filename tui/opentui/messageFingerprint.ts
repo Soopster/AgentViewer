@@ -6,8 +6,8 @@ const SEPARATOR = '\x1f'
 const sessionMessageFingerprintCache = new WeakMap<SessionMessage, string>()
 const threadedMessageFingerprintCache = new WeakMap<ThreadedMessage, string>()
 type SessionMessageSequenceCacheEntry = {
-  full?: SessionMessageSequenceSummary
-  durable?: SessionMessageSequenceSummary
+  full?: SequenceState
+  durable?: SequenceState
 }
 const sessionMessageSequenceCache = new WeakMap<SessionMessage[], SessionMessageSequenceCacheEntry>()
 
@@ -104,16 +104,23 @@ function updateSequenceHash(hash: number, value: string, multiplier: number): nu
   return Math.imul(next ^ 0x1f, multiplier)
 }
 
-function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean): {
+type SequenceState = {
   summary: SessionMessageSequenceSummary
+  hashA: number
+  hashB: number
+  length: number
   hasEphemeral: boolean
-} {
-  let count = 0
-  let lastFingerprint: string | null = null
-  let hashA = 0x811c9dc5
-  let hashB = 0x9e3779b9
-  let hasEphemeral = false
-  for (const message of messages) {
+}
+
+// Keep only scalar state. A streaming append must never retain earlier arrays.
+function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean, seed?: SequenceState): SequenceState {
+  let count = seed?.summary.count ?? 0
+  let lastFingerprint = seed?.summary.lastFingerprint ?? null
+  let hashA = seed?.hashA ?? 0x811c9dc5
+  let hashB = seed?.hashB ?? 0x9e3779b9
+  let hasEphemeral = seed?.hasEphemeral ?? false
+  for (let index = seed?.length ?? 0; index < messages.length; index++) {
+    const message = messages[index]!
     if (message.ephemeral === true) {
       hasEphemeral = true
       if (durableOnly) continue
@@ -130,30 +137,44 @@ function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean): 
       lastFingerprint,
       sequenceFingerprint: `${count}:${(hashA >>> 0).toString(16)}:${(hashB >>> 0).toString(16)}`,
     },
-    hasEphemeral,
+    hashA, hashB, length: messages.length, hasEphemeral,
   }
 }
 
-export function sessionMessageSequenceFingerprint(messages: SessionMessage[]): string {
-  const cached = sessionMessageSequenceCache.get(messages)
-  if (cached?.full) return cached.full.sequenceFingerprint
-  const { summary, hasEphemeral } = fingerprintSequence(messages, false)
-  const entry = cached ?? {}
-  entry.full = summary
-  if (!hasEphemeral) entry.durable = summary
+// Only the delivery decoder knows the exact worker-verified shared prefix.
+// Edits and truncations deliberately take the ordinary full scan.
+export function seedAppendedMessages(previous: SessionMessage[] | undefined, messages: SessionMessage[], prefix: number) {
+  if (!previous || previous.length !== prefix || messages.length <= prefix) return
+  const cached = sessionMessageSequenceCache.get(previous)
+  if (cached) sessionMessageSequenceCache.set(messages, { ...cached })
+}
+
+function sequence(messages: SessionMessage[], kind: 'durable' | 'full') {
+  const entry = sessionMessageSequenceCache.get(messages) ?? {}
+  const cached = entry[kind]
+  if (cached?.length === messages.length) return cached.summary
+  const next = fingerprintSequence(messages, kind === 'durable', cached)
+  entry[kind] = next
+  if (!next.hasEphemeral) entry.full = entry.durable = next
   sessionMessageSequenceCache.set(messages, entry)
-  return summary.sequenceFingerprint
+  return next.summary
+}
+
+export function sessionMessageSequenceFingerprint(messages: SessionMessage[]): string {
+  return sequence(messages, 'full').sequenceFingerprint
 }
 
 export function summarizeDurableSessionMessages(messages: SessionMessage[]): SessionMessageSequenceSummary {
-  const cached = sessionMessageSequenceCache.get(messages)
-  if (cached?.durable) return cached.durable
-  const { summary, hasEphemeral } = fingerprintSequence(messages, true)
-  const entry = cached ?? {}
-  entry.durable = summary
-  if (!hasEphemeral) entry.full = summary
-  sessionMessageSequenceCache.set(messages, entry)
-  return summary
+  return sequence(messages, 'durable')
+}
+
+export function durableTailStart(messages: SessionMessage[], baseline: number) {
+  let remaining = summarizeDurableSessionMessages(messages).count - baseline
+  let start = messages.length
+  while (remaining > 0 && start > 0) {
+    if (messages[--start]!.ephemeral !== true) remaining--
+  }
+  return start
 }
 
 /** The format client only needs to compare adjacent deliveries. Unlike a

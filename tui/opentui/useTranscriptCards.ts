@@ -19,7 +19,7 @@ let nextGeneration = 0
  * window. Cached card arrays retain their identity on unchanged publications. */
 export function useTranscriptCards({ session, density, showToolCalls, active, focused, shouldYield, pageSize }: {
   session: Session; density: TuiDensity; showToolCalls: boolean
-  pageSize?: number
+  pageSize?: number | 'all'
   active: boolean; focused: boolean; shouldYield: () => boolean
 }) {
   const loader = useTranscriptSessionLoader()
@@ -28,13 +28,13 @@ export function useTranscriptCards({ session, density, showToolCalls, active, fo
   const current = useStableEvent(() => ({ session, active, focused }))
   const owner = JSON.stringify([key, density, showToolCalls])
   const revision = sessionTranscriptUpdatedAt(session)
-  const paged = pageSize && !active && !focused && revision !== undefined ? pageSize : 0
+  const paged = loader.readRange && pageSize && !active && !focused && revision !== undefined ? pageSize : undefined
   const [generation, setGeneration] = useState(0)
   const request = paged ? JSON.stringify([owner, revision, generation, paged]) : null
   const [failed, setFailed] = useState<string | null>(null)
   const useRange = request !== null && request !== failed
   const cachedCards = () => {
-    if (useRange) return null
+    if (!visible || useRange) return null
     const detail = loader.peek(session, density, showToolCalls)?.detail
     return detail ? attachedTranscriptCardsForVariant(detail, density, showToolCalls)
       ?? getTranscriptCardsSync(session, detail.threadedMessages, density, showToolCalls) : null
@@ -44,21 +44,34 @@ export function useTranscriptCards({ session, density, showToolCalls, active, fo
   const [state, setState] = useState<State>(initial)
   useEffect(() => {
     if (!visible) {
-      setState(previous => previous.range ? { owner, cards: [], status: 'loading', error: null } : previous)
+      // An observer release alone leaves the entire last delivery in React.
+      setState({ owner, cards: [], status: 'loading', error: null })
       return
     }
-    if (!useRange || revision === undefined) return
+    const readRange = loader.readRange
+    if (!useRange || !readRange || !paged || revision === undefined) return
     const controller = new AbortController()
     const refresh = () => { controller.abort(); setGeneration(++nextGeneration) }
     const unsubscribe = loader.onInvalidate(target => { if (target === key) refresh() })
     const unsubscribeParsers = subscribeBlockParsers(refresh)
-    void import('./threadingWorkerClient').then(({ readTranscriptRange }) =>
-      readTranscriptRange({ session, density, showToolCalls, revision, count: paged, generation }, controller.signal)
-    ).then(range => {
-      if (!controller.signal.aborted) setState({ owner, range, cards: range.cards, status: 'ready', error: null })
-    }).catch(() => { if (!controller.signal.aborted) setFailed(request) })
-    return () => { controller.abort(); unsubscribe(); unsubscribeParsers() }
-  }, [visible, useRange, request, loader, owner])
+    // On demotion reuse an exact foreground delivery without retaining its
+    // source lease. The loader can evict the detail while the cards stay visible.
+    const cached = paged === 'all' ? loader.peek(session, density, showToolCalls) : undefined
+    const cards = cached?.revision === revision
+      ? attachedTranscriptCardsForVariant(cached.detail, density, showToolCalls) : null
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const load = () => {
+      if (controller.signal.aborted) return
+      if (shouldYield()) { retry = setTimeout(load, 100); return }
+      void readRange({ session, density, showToolCalls, revision, count: paged, generation }, controller.signal)
+        .then(range => {
+          if (!controller.signal.aborted) setState({ owner, range, cards: range.cards, status: 'ready', error: null })
+        }).catch(() => { if (!controller.signal.aborted) setFailed(request) })
+    }
+    if (cards) setState({ owner, cards, status: 'ready', error: null })
+    else load()
+    return () => { clearTimeout(retry); controller.abort(); unsubscribe(); unsubscribeParsers() }
+  }, [visible, useRange, request, loader, owner, shouldYield])
   useEffect(() => {
     if (!visible || useRange) return
     let cancelled = false
@@ -94,5 +107,5 @@ export function useTranscriptCards({ session, density, showToolCalls, active, fo
     })
     return () => { cancelled = true; release() }
   }, [visible, useRange, owner, density, showToolCalls, loader, shouldYield, current])
-  return { ...(state.owner === owner ? state : initial()), detail: useRange ? null : loader.peek(session, density, showToolCalls)?.detail ?? null }
+  return { ...(state.owner === owner ? state : initial()), detail: !visible || useRange ? null : loader.peek(session, density, showToolCalls)?.detail ?? null }
 }

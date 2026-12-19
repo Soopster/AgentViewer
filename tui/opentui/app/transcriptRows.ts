@@ -1,3 +1,4 @@
+import { projectLiveSuffix } from './liveProjection'
 import { isStreamGhostCard } from './streamGhost'
 export { isStreamGhostCard } from './streamGhost'
 import { BUILTIN_VIEW_SPECS, type ViewSpec, type ViewTimeFormat } from '../../viewSpec'
@@ -395,9 +396,14 @@ export function visibleCardsForTranscriptView(cards: TuiTranscriptCard[], view: 
   const spec = specOf(view)
   const cached = lastProjection.get(cards)
   if (cached?.spec === spec) return cached.rows
-  const rows = projectTranscriptCards(cards, spec)
+  const rows = projectLiveSuffix(cards, spec, part => projectTranscriptCards(part, spec))
   lastProjection.set(cards, { spec, rows })
   return rows
+}
+
+export function lightweightTranscriptRows(cards: TuiTranscriptCard[]) {
+  return projectLiveSuffix(cards, lightweightTranscriptRows, part =>
+    groupStreamToolCards(mergeSubagentCards(part.filter(card => card.category !== 'system'))).filter(card => !isStreamGhostCard(card)))
 }
 
 function projectTranscriptCards(cards: TuiTranscriptCard[], spec: ViewSpec): TuiTranscriptCard[] {

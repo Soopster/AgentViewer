@@ -7,7 +7,10 @@ import { transcriptPayloadBytes } from './transcriptPayloadSize'
 import type { SessionCacheBudget } from './sessionCacheBudget'
 
 type Entry = { owner: string; detail: TuiSessionDetail; revision: number | undefined; parserVersion: number; bytes: number; readAt: number }
-type Read = (session: Session, density: TuiDensity, tools: boolean) => Promise<TuiSessionDetail>
+type Read = {
+  (session: Session, density: TuiDensity, tools: boolean): Promise<TuiSessionDetail>
+  readRange?: typeof import('./threadingWorkerClient').readTranscriptRange
+}
 const identity = sessionIdentityKey
 const variant = (session: Session, density: TuiDensity, tools: boolean) => JSON.stringify([identity(session), density, tools])
 export type TranscriptObserver = {
@@ -29,6 +32,7 @@ type Watch = { observers: Set<TranscriptObserver>; due: number; loading: boolean
  * Entry and byte limits apply to warm data; visible data is pinned until release.
  */
 export class TranscriptSessionLoader {
+  get readRange() { return this.fetch.readRange }
   private invalidations = new Set<(owner: string) => void>()
   onInvalidate(listener: (owner: string) => void) {
     this.invalidations.add(listener)

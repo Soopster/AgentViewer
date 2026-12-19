@@ -2,7 +2,7 @@ import type { TuiSessionDetail } from '../../lib/tui/service'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
 import type { TuiDensity } from '../theme'
-import { readAndBuildTranscriptAsync, type TranscriptCardOptions } from './threadingWorkerClient'
+import { readAndBuildTranscriptAsync, readTranscriptRange, type TranscriptCardOptions } from './threadingWorkerClient'
 
 export async function readTuiSessionDetailAsync(
   session: Session,
@@ -30,6 +30,10 @@ export async function readTuiSessionDetailAsync(
     estimatedRetainedBytes,
   }
 }
+
+// A source adapter can also serve display-only reads. Keep both capabilities
+// together so an alternate detail source never silently reads another backend.
+readTuiSessionDetailAsync.readRange = readTranscriptRange
 
 /**
  * Use the worker-built cards carried by a detail only for the exact display

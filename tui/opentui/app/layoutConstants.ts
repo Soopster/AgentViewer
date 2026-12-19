@@ -52,11 +52,10 @@ export const READER_GROW_INTERVAL_MS = 8
 export const READER_WINDOW_MARGIN = Math.max(8, Math.floor(READER_CARD_WINDOW / 10))
 // OpenTUI's scrollbox emits no scroll events. The window slide reads scrollTop
 // from a renderer frame callback (a scroll always paints a frame, and an idle
-// app paints none); the SCROLLBACK settle and the sticky header still poll.
+// app paints none). Sticky prompts and scrollback use the same frame events.
 // Within READER_EDGE_ROWS of the mounted content's edge a slide starts whatever
 // the scroll direction: there is no further scroll to read a direction from.
 export const READER_EDGE_ROWS = 8
-export const READER_SCROLL_POLL_MS = 120
 // A requested slide that never commits (its window turned out unchanged) must
 // not block slide detection for good.
 export const READER_SLIDE_REQUEST_TTL_MS = 500

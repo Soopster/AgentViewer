@@ -1,3 +1,4 @@
+import { projectedPrefix } from './liveProjection'
 import type { TuiTranscriptCard } from '../../format'
 
 export type TranscriptIndexLookup = {
@@ -26,22 +27,31 @@ function cardPositions(cards: readonly TuiTranscriptCard[]): CardPositions {
 }
 
 export function firstCardIndex(cards: readonly TuiTranscriptCard[], key: string): number {
+  const prefix = projectedPrefix(cards)
+  if (prefix) {
+    const first = firstCardIndex(prefix, key)
+    if (first >= 0) return first
+    for (let i = prefix.length; i < cards.length; i++) if (cards[i]!.key === key) return i
+    return -1
+  }
   const index = cardPositions(cards)
   return index.duplicates?.get(key) ?? index.last.get(key) ?? -1
 }
 
-const promptCache = new WeakMap<readonly TuiTranscriptCard[], { prompts: TuiTranscriptCard[]; offsets: number[] }>()
-export function promptIndex(cards: readonly TuiTranscriptCard[]) {
+type PromptIndex = { prompts: TuiTranscriptCard[]; offsets: number[] }
+const promptCache = new WeakMap<readonly TuiTranscriptCard[], PromptIndex>()
+export function promptIndex(cards: readonly TuiTranscriptCard[]): PromptIndex {
   const cached = promptCache.get(cards)
   if (cached) return cached
-  const prompts: TuiTranscriptCard[] = []
-  const offsets: number[] = []
-  for (let i = 0; i < cards.length; i++) {
+  const prefix = projectedPrefix(cards)
+  const previous = prefix && promptIndex(prefix)
+  let index = previous ?? { prompts: [], offsets: [] }
+  for (let i = prefix?.length ?? 0; i < cards.length; i++) {
     if (cards[i]!.role !== 'user') continue
-    prompts.push(cards[i]!)
-    offsets.push(i)
+    if (previous && index === previous) index = { prompts: previous.prompts.slice(), offsets: previous.offsets.slice() }
+    index.prompts.push(cards[i]!)
+    index.offsets.push(i)
   }
-  const index = { prompts, offsets }
   promptCache.set(cards, index)
   return index
 }
@@ -64,8 +74,10 @@ export function promptAt(offsets: readonly number[], at: number): number {
 
 export function createLazyTranscriptIndexLookup(
   cards: readonly TuiTranscriptCard[],
-  stablePrefix?: { length: number; lookup: TranscriptIndexLookup} 
+  stablePrefix?: { length: number; lookup: TranscriptIndexLookup }
 ): TranscriptIndexLookup {
+  const prefix = !stablePrefix && projectedPrefix(cards)
+  if (prefix) stablePrefix = { length: prefix.length, lookup: createLazyTranscriptIndexLookup(prefix) }
   let indexByKey: Map<string, number> | null = null
   return {
     get(key: string): number | undefined {
