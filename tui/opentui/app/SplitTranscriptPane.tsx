@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { scrollbackCards } from '../scrollbackDocument'
 import { projectedPrefix, withLiveSuffix } from './liveProjection'
 import { subscribeTranscriptEvent } from '../transcriptEvents'
 import { compactStableFingerprint } from '../../../lib/compactFingerprint'
@@ -48,7 +49,7 @@ import { useStableEvent } from '../useStableEvent'
 import { type CardLandmark, type AgentToolGroupCard, type DensityState } from './types'
 import { EMPTY_EXPANDED_KEYS } from './timing'
 import { doubleClickMs } from './behavior'
-import { SPLIT_PANE_CARD_WINDOW, READER_FIXUP_RETRY_MS, FLOATING_PANE_INDEX, messageScrollAccel } from './layoutConstants'
+import { READER_CARD_WINDOW, SPLIT_PANE_CARD_WINDOW, READER_FIXUP_RETRY_MS, FLOATING_PANE_INDEX, messageScrollAccel } from './layoutConstants'
 import { clamp } from './util'
 import { liveHookStatus } from './derived/composerStatus'
 import { ComposerWaitingStatus, Spinner, TuiErrorBoundary } from './chrome'
@@ -56,7 +57,7 @@ import { isLiveAssistantTextMessage } from './liveStream'
 import { sessionKey } from './sessionList'
 import { transcriptAccent, mixHexColor, diffHoverBackground, turnSummaryMouseProps, streamLandmarkText, streamCompletedTurnHint } from './transcriptStyle'
 import { readerRowCard, findReaderCard, findToolRow } from './readerRows'
-import { agentToolCardsFor, stickyPromptText, lightweightTranscriptRows, visibleCardsForTranscriptView, resolveExpandedCardKeys, cardFoldsByDefault, scrollbackParkedCursorKey } from './transcriptRows'
+import { groupStreamToolCards, agentToolCardsFor, stickyPromptText, lightweightTranscriptRows, visibleCardsForTranscriptView, resolveExpandedCardKeys, cardFoldsByDefault, scrollbackParkedCursorKey } from './transcriptRows'
 import { type ReaderScrollFixup, type ReaderWindowGauge, type ReaderWindowOutput, type TranscriptWindowInputs, useReaderWindowSliding, TranscriptWindowBody } from './TranscriptWindowBody'
 import { SectionFrame } from './borders'
 
@@ -416,12 +417,35 @@ export function SplitTranscriptPaneInner({
   const [followTail, setFollowTail] = useState(initialPosition?.state.followTail ?? (legacy?.get(`pane:${key}:followTail`) as boolean | undefined) ?? true)
   const [loadedCount, setLoadedCount] = useState(initialPosition?.loadedCount ?? SPLIT_PANE_CARD_WINDOW)
   const streamGrouping = lightweight && !['compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows)
+  // The mounted card window slides like the reader's, from this window's own
+  // store, starting where the transcript was last read.
+  const [windowStore] = useState(() => {
+    const store = createReaderWindowStore()
+    store.prime(initialPosition && initialPosition.state.followTail === false ? initialPosition.windowStart : null)
+    return store
+  })
+
+  const [foldedTurns, setFoldedTurns] = useState<ReadonlySet<string>>(() => new Set())
+  const active = running || liveMessages.length > 0 || Boolean(liveText)
+  const background = process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS !== '0' && !selected && !searchQuery && !focused && !active
+  const indexed = background && !lightweight && !foldedTurns.size && viewSpec.flow === 'stream'
+    && viewSpec.cursor === 'none' && viewSpec.cardFilter === 'no-system' && viewSpec.toolGrouping === 'stream'
+    && !['activity-log', 'compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows)
+  // Ask for overlapping windows at half-window intervals, not on every
+  // wheel tick. The settled tail only needs one reader window.
+  const pageOffset = useSyncExternalStore(windowStore.subscribe, () => {
+    const start = windowStore.get()
+    if (!indexed || followTail || start === null) return undefined
+    const step = Math.max(1, READER_CARD_WINDOW >> 1)
+    return Math.max(0, Math.floor(start / step) * step - step)
+  })
   const { cards, status, error, range, detail: persistedPaneDetail } = useTranscriptCards({
-    session, density, showToolCalls, focused,
-    active: running || liveMessages.length > 0 || Boolean(liveText),
+    session, density, showToolCalls, focused, active,
     shouldYield: shouldYieldToForeground,
-    pageSize: process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS === '0' || selected || searchQuery
-      ? undefined
+    scrollback: indexed ? { showThinking: viewSpec.showThinking, showSubagents: viewSpec.showSubagents } : undefined,
+    offset: pageOffset,
+    pageSize: !background ? undefined
+      : indexed ? READER_CARD_WINDOW * (pageOffset === undefined ? 1 : 2)
       : streamGrouping && followTail && loadedCount === SPLIT_PANE_CARD_WINDOW ? loadedCount : 'all',
   })
   const scrollRef = useRef<ScrollBoxRenderable>(null)
@@ -433,14 +457,6 @@ export function SplitTranscriptPaneInner({
     return () => { capture(); paneWorkspace?.runtime.flushers.delete(capture) }
   }, [key, paneWorkspace?.runtime])
   const visible = useWindowVisible()
-  // The mounted card window slides like the reader's, from this window's own
-  // store, starting where the transcript was last read.
-  const [windowStore] = useState(() => {
-    const store = createReaderWindowStore()
-    store.prime(initialPosition && initialPosition.state.followTail === false ? initialPosition.windowStart : null)
-    return store
-  })
-
   // An idle pane has no provider echoes to reconcile. Building this index
   // otherwise scans every persisted message and block on every tab open.
   const hasLiveMessages = visible && liveMessages.length > 0
@@ -473,13 +489,22 @@ export function SplitTranscriptPaneInner({
   // and only the tail is mounted, loading a page at a time as the cursor walks
   // back, so a long transcript costs nothing it is not showing.
   const lightView = lightweight
-  const [foldedTurns, setFoldedTurns] = useState<ReadonlySet<string>>(() => new Set())
   const runningRef = useRef(running)
   runningRef.current = running
   const foldedTurnsRef = useRef(foldedTurns)
   foldedTurnsRef.current = foldedTurns
   useEffect(() => setFoldedTurns(previous => previous.size ? new Set() : previous), [session.sessionId, session.provider, session.providerInstanceId])
+  const scrollbackPage = useMemo(() => {
+    if (!range?.directory) return null
+    const grouped = groupStreamToolCards(range.cards)
+    return {
+      cards: scrollbackCards(range.directory, range.start, grouped),
+      resident: { start: range.start, end: range.start + grouped.length },
+    }
+  }, [range])
   const fullPaneCards = useMemo(() => {
+    // Keep the last complete frame while promotion to a live/source reader is in flight.
+    if (scrollbackPage) return scrollbackPage.cards
     let prefix = cards.length
     for (const card of liveCards) {
       const index = firstCardIndex(cards, card.key)
@@ -492,15 +517,19 @@ export function SplitTranscriptPaneInner({
     }
     const merged = withLiveSuffix(cards, prefix, suffix)
     return streamGrouping ? lightweightTranscriptRows(merged) : visibleCardsForTranscriptView(merged, viewSpec)
-  }, [cards, liveCards, viewSpec, streamGrouping])
+  }, [cards, liveCards, viewSpec, streamGrouping, scrollbackPage])
   // Counted against the persisted cards: live cards are additions and must not
   // push history out of the window while a turn streams. Kept with the
   // window's position, so a remount does not drop the pages already loaded.
-  const lightStart = lightView ? Math.max(0, fullPaneCards.length - liveCards.length - loadedCount) : 0
-  const allPaneCards = useMemo(() => foldTurnActivity(lightStart > 0 ? fullPaneCards.slice(lightStart) : fullPaneCards, foldedTurns, running), [fullPaneCards, lightStart, foldedTurns, running])
+  const lightStart = lightView && !scrollbackPage ? Math.max(0, fullPaneCards.length - liveCards.length - loadedCount) : 0
+  const allPaneCards = useMemo(() => scrollbackPage?.cards
+    ?? foldTurnActivity(lightStart > 0 ? fullPaneCards.slice(lightStart) : fullPaneCards, foldedTurns, running),
+  [scrollbackPage, fullPaneCards, lightStart, foldedTurns, running])
+  const indexedRef = useRef(false)
+  indexedRef.current = Boolean(scrollbackPage)
   const fullCardsRef = useRef(fullPaneCards)
   fullCardsRef.current = fullPaneCards
-  const hiddenCount = lightStart + (range?.start ?? 0)
+  const hiddenCount = lightStart + (scrollbackPage ? 0 : range?.start ?? 0)
   const lightRef = useRef({ light: lightView, start: hiddenCount })
   lightRef.current = { light: lightView, start: hiddenCount }
 
@@ -619,6 +648,7 @@ export function SplitTranscriptPaneInner({
       search: (rawQuery, direction) => {
         const query = rawQuery.trim().toLowerCase()
         if (!query) return 'none'
+        if (indexedRef.current) return 'loading'
         // The whole transcript: a match outside the mounted window recenters it.
         const list = fullCardsRef.current
         const cursorAt = cursorKeyRef.current ? firstCardIndex(list, cursorKeyRef.current) : -1
@@ -1094,7 +1124,8 @@ export function SplitTranscriptPaneInner({
   // The Session insights plugin owns the track markers and the task strip.
   const insightsOn = !useDisabledPlugins().has('session-insights')
   const markersOn = insightsOn && viewSpec.scrollbar === 'markers'
-  const taskStrip = useMemo(() => (insightsOn ? latestTaskStrip(allPaneCards) : null), [insightsOn, allPaneCards])
+  const taskStrip = useMemo(() => !insightsOn ? null : range?.directory
+    ? range.directory.task : latestTaskStrip(allPaneCards), [insightsOn, allPaneCards, range])
   const [taskStripOpen, setTaskStripOpen] = useState(false)
   const stripRows = taskStripRows(taskStrip, taskStripOpen)
   const navigationRows = viewSpec.promptNavigation && allPaneCards.length ? promptNavigationRows(Math.max(20, innerWidth - (frameless ? FULLSCREEN_EXIT_WIDTH : 0))) : 0
@@ -1211,6 +1242,7 @@ export function SplitTranscriptPaneInner({
   const sendPaneDiffNote = useCallback((...args: Parameters<TranscriptWindowInputs['sendDiffNoteToComposer']>) => diffControls.sendDiffNoteToComposer(key, ...args), [diffControls.sendDiffNoteToComposer, key])
   const windowInputs: TranscriptWindowInputs = {
     viewportRows: bodyRows,
+    resident: scrollbackPage?.resident,
     paneCount,
     blockRestore,
     visibleTranscriptCards: allPaneCards, windowStore, followTail,

@@ -1,3 +1,5 @@
+import { TranscriptPageStore } from './transcriptPageStore'
+import { indexScrollback, type ScrollbackIndex, type ScrollbackView } from './scrollbackDocument'
 import { sessionIdentityKey } from './sessionIdentity'
 import type { Session } from '../../lib/types'
 import type { ThreadedMessage } from '../../lib/threading'
@@ -16,10 +18,15 @@ export type PageQuery = {
   showToolCalls: boolean
   /** 'all' preserves the unprojected card list for renderer-owned navigation. */
   count: number | 'all'
+  scrollback?: ScrollbackView
+  knownDirectory?: string
+  offset?: number // absolute display row for a parked Scrollback window
   skip?: number // projected rows after the requested range
 }
 export type PageRow = { packed?: PackedBody; card: TuiTranscriptCard; blocks?: ThreadedMessage['blocks'] }
 export type PageRange = {
+  directory?: ScrollbackIndex
+  directoryId?: string
   rows: PageRow[]
   start: number
   total: number
@@ -78,8 +85,13 @@ function rowStarts(rows: PageRow[]) {
 }
 
 const width = 64
-type Page = { start: number; end: number; bytes: Uint8Array }
-type Sheet = { owner: string; pages: Page[]; bytes: number; summary: Omit<PageRange, 'rows' | 'start'> }
+type Page = { start: number; end: number }
+type Sheet = { id: number; owner: string; pages: Page[]; bytes: number; summary: Omit<PageRange, 'rows' | 'start' | 'directory'> }
+export type CompiledDisplay = {
+  sheet: Sheet
+  parts: Map<number, Uint8Array>
+}
+type Build = () => Promise<PageRow[] | CompiledDisplay>
 type Codec = {
   zstdCompressSync(input: ArrayBuffer, options: { level: number }): Uint8Array
   zstdDecompressSync(input: Uint8Array): Uint8Array
@@ -119,6 +131,8 @@ async function packColdBodies(rows: PageRow[], signal?: AbortSignal) {
 /** Worker-local, disposable display projections. Never hold SDK objects,
  * decoded bodies or pins after the request completes. */
 export class TranscriptPages {
+  private store?: TranscriptPageStore
+  private nextId = 0
   private documents = new Map<string, Sheet>()
   private bytes = 0
   private epoch = 0
@@ -130,6 +144,7 @@ export class TranscriptPages {
     if (this.building === owner) this.epoch++
     for (const [key, sheet] of this.documents) {
       if (sheet.owner !== owner) continue
+      this.store?.release(sheet.id)
       this.documents.delete(key)
       this.bytes -= sheet.bytes
     }
@@ -137,11 +152,13 @@ export class TranscriptPages {
 
   clear() {
     this.epoch++
+    this.store?.close()
+    this.store = undefined
     this.documents.clear()
     this.bytes = 0
   }
 
-  read(key: string, query: PageQuery, build: () => Promise<PageRow[]>, signal?: AbortSignal) {
+  read(key: string, query: PageQuery, build: Build, signal?: AbortSignal) {
     // Serialize cold reads so opening a workspace can't build N SDK graphs at once.
     const job = this.queue.then(() => this.range(key, query, build, signal))
     const done = () => { this.building = undefined }
@@ -149,14 +166,14 @@ export class TranscriptPages {
     return job
   }
 
-  private async range(key: string, query: PageQuery, build: () => Promise<PageRow[]>, signal?: AbortSignal): Promise<PageRange> {
+  private async range(key: string, query: PageQuery, build: Build, signal?: AbortSignal): Promise<PageRange> {
     signal?.throwIfAborted()
-    // Ordinary panes still navigate and annotate all cards. They do not
-    // consume the source graph, nor need a second compressed display copy.
+    // Views without a worker projection still need all their display cards.
     if (query.count === 'all') {
-      if (query.skip) throw new RangeError('Complete display reads cannot skip rows')
+      if (query.skip || query.offset !== undefined) throw new RangeError('Complete display reads cannot skip rows')
       const rows = await build()
       signal?.throwIfAborted()
+      if (!Array.isArray(rows)) throw new Error('Expected complete display')
       const summary = activity(rows)
       await packColdBodies(rows, signal)
       return { rows, total: rows.length, start: 0, ...summary }
@@ -167,55 +184,73 @@ export class TranscriptPages {
     // @ts-ignore Bun-only process-local snapshots, never persisted or accepted from outside
     const { serialize, deserialize } = await import('bun:jsc')
     if (!codec?.zstdCompressSync || !codec.zstdDecompressSync) throw new Error('Transcript codec unavailable')
+    if (query.offset !== undefined && (!Number.isSafeInteger(query.offset) || query.offset < 0 || query.skip)) {
+      throw new RangeError('Invalid transcript offset')
+    }
+    const bounds = (total: number, count: number) => {
+      const end = Math.min(total - (query.skip ?? 0), query.offset === undefined ? total : query.offset + count)
+      return { start: Math.max(0, end - count), end: Math.max(0, end) }
+    }
+    const cacheKey = JSON.stringify([key, query.scrollback?.showThinking, query.scrollback?.showSubagents])
+    let transient: CompiledDisplay['parts'] | undefined
     let direct: PageRange | undefined
-    let sheet = this.documents.get(key)
+    let sheet = this.documents.get(cacheKey)
     if (!sheet) {
       const epoch = this.epoch
       this.building = sessionIdentityKey(query.session)
-      const rows = await build()
+      const source = await build()
       signal?.throwIfAborted()
-      const starts = rowStarts(rows)
-      sheet = { owner: this.building, pages: [], bytes: 0, summary: { total: starts.length, ...activity(rows) } }
-      // The requested rows already exist. Don't decompress our own reply.
-      const end = Math.max(0, starts.length - (query.skip ?? 0))
-      const start = Math.max(0, end - query.count)
-      direct = { ...sheet.summary, start, rows: rows.slice(starts[start] ?? rows.length, starts[end] ?? rows.length) }
-      const target = sheet
-      const encode = (first: number, groups: PageRow[][]): boolean => {
-        const raw = serialize(groups)
-        // Compressed size says little about the cost of decoding repeated
-        // tool output. Split on group boundaries, never inside a tool run.
-        if (raw.byteLength > this.pageLimit) {
-          if (groups.length === 1) return false
-          const mid = groups.length >>> 1
-          return encode(first, groups.slice(0, mid)) && encode(first + mid, groups.slice(mid))
-        }
-        const bytes = codec.zstdCompressSync(raw, { level: 1 })
-        target.bytes += bytes.byteLength + 128
-        if (target.bytes > this.limit) return false
-        target.pages.push({ start: first, end: first + groups.length, bytes })
-        return true
-      }
-      for (let i = 0; i < starts.length; i += width) {
-        if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
-        const groups = starts.slice(i, i + width).map((offset, j) => rows.slice(offset, starts[i + j + 1] ?? rows.length))
-        if (!encode(i, groups)) return direct
-        if (i % (width * 8) === width * 7) await new Promise<void>(resolve => setImmediate(resolve))
+      if (!Array.isArray(source)) {
+        // A disposable compiler sends compressed pages over private IPC.
+        // Only the requested range is ever decoded by the long-lived worker.
+        if (this.epoch !== epoch) throw new Error('Transcript changed during compilation')
         signal?.throwIfAborted()
+        sheet = { ...source.sheet, id: ++this.nextId, owner: this.building }
+        try {
+          this.store ??= TranscriptPageStore.open()
+          for (const [part, bytes] of source.parts) this.store.write(sheet.id, part, bytes)
+          this.bytes += sheet.bytes
+        } catch {
+          // Still serve this range if the temporary volume is unavailable.
+          try { this.store?.release(sheet.id) } catch { /* Best effort after I/O failure. */ }
+          transient = source.parts
+        }
+      } else {
+        const projection = query.scrollback && indexScrollback(source, query.scrollback, hydrated)
+        const rows = projection?.rows ?? source
+        const starts = projection?.starts ?? rowStarts(rows)
+        sheet = { id: ++this.nextId, owner: this.building, pages: [], bytes: 0, summary: { total: starts.length, directoryId: projection?.index.id, ...activity(source) } }
+        const { start, end } = bounds(starts.length, query.count)
+        direct = { ...sheet.summary, directory: projection?.index, start, rows: rows.slice(starts[start] ?? rows.length, starts[end] ?? rows.length) }
+        if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
+        if (starts.length) {
+          const stored = await this.persist(sheet, starts, rows, projection?.index, serialize, epoch, signal)
+          if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
+          if (!stored) return direct
+          this.bytes += sheet.bytes
+        }
       }
-      if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
-      this.bytes += sheet.bytes
     }
-    this.documents.delete(key)
-    this.documents.set(key, sheet)
+    if (!transient) {
+      this.documents.delete(cacheKey)
+      this.documents.set(cacheKey, sheet)
+    }
     while (this.bytes > this.limit || this.documents.size > 32) {
       const oldest = this.documents.keys().next().value!
+      this.store?.release(this.documents.get(oldest)!.id)
       this.bytes -= this.documents.get(oldest)!.bytes
       this.documents.delete(oldest)
     }
     if (direct) return direct
-    const end = Math.max(0, sheet.summary.total - (query.skip ?? 0))
-    const start = Math.max(0, end - query.count)
+    const { start, end } = bounds(sheet.summary.total, query.count)
+    if (!sheet.summary.total) {
+      const id = sheet.summary.directoryId
+      return { ...sheet.summary, start, rows: [], directory: id ? { id, entries: [], task: null } : undefined }
+    }
+    const read = (part: number) => transient ? transient.get(part)! : this.store!.read(sheet.id, part)
+    // A pane moving within this exact snapshot only needs the new page.
+    const directory = query.scrollback && query.knownDirectory !== sheet.summary.directoryId
+      ? deserialize(codec.zstdDecompressSync(read(-1))) as ScrollbackIndex : undefined
     const rows: PageRow[] = []
     let lo = 0, hi = sheet.pages.length
     while (lo < hi) {
@@ -226,11 +261,83 @@ export class TranscriptPages {
     for (let i = lo; i < sheet.pages.length; i++) {
       const page = sheet.pages[i]!
       if (page.start >= end) break
-      const groups: PageRow[][] = deserialize(codec.zstdDecompressSync(page.bytes))
+      const groups: PageRow[][] = deserialize(codec.zstdDecompressSync(read(page.start)))
       for (let j = Math.max(page.start, start); j < Math.min(end, page.end); j++) {
         for (const row of groups[j - page.start]) rows.push(row)
       }
     }
-    return { ...sheet.summary, start, rows }
+    return { ...sheet.summary, directory, start, rows }
+  }
+
+  // Used only in the disposable process. No SQLite connection crosses IPC.
+  async compile(source: PageRow[], query: PageQuery): Promise<CompiledDisplay | undefined> {
+    // @ts-ignore Bun-only private IPC
+    const { serialize } = await import('bun:jsc')
+    const projection = query.scrollback && indexScrollback(source, query.scrollback, hydrated)
+    const rows = projection?.rows ?? source
+    const starts = projection?.starts ?? rowStarts(rows)
+    const sheet: Sheet = { id: 0, owner: '', pages: [], bytes: 0,
+      summary: { total: starts.length, directoryId: projection?.index.id, ...activity(source) } }
+    const parts = new Map<number, Uint8Array>()
+    const ok = await this.encodePages(sheet, starts, rows, projection?.index, serialize,
+      (part, bytes) => { parts.set(part, bytes) }, this.epoch)
+    return ok ? { sheet, parts } : undefined
+  }
+
+  // Publish the directory only after the last write. Failed admission,
+  // cancellation and concurrent invalidation must release every written part.
+  private async persist(sheet: Sheet, starts: number[], rows: PageRow[], directory: ScrollbackIndex | undefined,
+    serialize: (value: unknown) => ArrayBuffer, epoch: number, signal?: AbortSignal): Promise<boolean> {
+    if (!this.store) {
+      try { this.store = TranscriptPageStore.open() }
+      catch { return false }
+    }
+    const store = this.store
+    let committed = false
+    try {
+      committed = await this.encodePages(sheet, starts, rows, directory, serialize,
+        (part, bytes) => store.write(sheet.id, part, bytes), epoch, signal)
+      return committed
+    } finally {
+      if (!committed && store === this.store) store.release(sheet.id)
+    }
+  }
+
+  private async encodePages(sheet: Sheet, starts: number[], rows: PageRow[], directory: ScrollbackIndex | undefined,
+    serialize: (value: unknown) => ArrayBuffer, write: (part: number, bytes: Uint8Array) => void,
+    epoch: number, signal?: AbortSignal): Promise<boolean> {
+    signal?.throwIfAborted()
+    if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
+    if (directory) {
+      const bytes = codec.zstdCompressSync(serialize(directory), { level: 1 })
+      sheet.bytes += bytes.byteLength
+      if (sheet.bytes > this.limit) return false
+      write(-1, bytes)
+    }
+    const encode = (first: number, groups: PageRow[][]): boolean => {
+      const raw = serialize(groups)
+      // Compressed size says little about the cost of decoding repeated
+      // tool output. Split on group boundaries, never inside a tool run.
+      if (raw.byteLength > this.pageLimit) {
+        if (groups.length === 1) return false
+        const mid = groups.length >>> 1
+        return encode(first, groups.slice(0, mid)) && encode(first + mid, groups.slice(mid))
+      }
+      const bytes = codec.zstdCompressSync(raw, { level: 1 })
+      sheet.bytes += bytes.byteLength + 128
+      if (sheet.bytes > this.limit) return false
+      write(first, bytes)
+      sheet.pages.push({ start: first, end: first + groups.length })
+      return true
+    }
+    for (let i = 0; i < starts.length; i += width) {
+      if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
+      const groups = starts.slice(i, i + width).map((offset, j) => rows.slice(offset, starts[i + j + 1] ?? rows.length))
+      if (!encode(i, groups)) return false
+      if (i % (width * 8) === width * 7) await new Promise<void>(resolve => setImmediate(resolve))
+      signal?.throwIfAborted()
+    }
+    if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
+    return true
   }
 }

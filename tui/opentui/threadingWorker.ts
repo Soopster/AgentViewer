@@ -1,3 +1,5 @@
+import { buildDisplayRows, ensureAnsiForTranscript, ensureMermaidForTranscript } from './transcriptDisplay'
+import { compileColdDisplay } from './transcriptCompilerClient'
 import { TranscriptPages, type PageRange, type PageQuery } from './transcriptPages'
 import { blockParsersVersion, patternBlockParser, registerBlockParser } from '../../lib/blockRegistry'
 import { SPEC_KIT_BLOCK } from '../../lib/specKit/block'
@@ -20,13 +22,9 @@ import {
 } from '../../lib/threading'
 import {
   buildTranscriptTaskContext,
-  ensureTuiMermaidRenderer,
-  ensureTuiAnsiHighlighter,
-  blocksNeedTuiAnsi,
   formatTranscriptCard,
   reformatTranscriptCardDensity,
   retimeTranscriptCard,
-  textNeedsTuiMermaid,
   turnDurationLabel,
   type TuiTranscriptCard,
 } from '../format'
@@ -127,7 +125,7 @@ type SubagentsRequest = {
 type RetainRequest = { kind: 'retain'; id: number; session: Session; retain: boolean }
 type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; session: Session; agentId: string; density: TuiDensity }
 type EarlierRequest = { kind: 'earlier'; id: number; session: Session }
-type WorkerRequest = { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest
+type WorkerRequest = { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest
 
 type WorkerResponse = (
   | { id: number; ok: true; page: PageRange }
@@ -365,10 +363,11 @@ function evictWorkerSession(key: string) {
   dropLastFormattedForSession(key)
 }
 
+let cacheHeadroom = TRANSCRIPT_CACHE_BYTES
 let collectionPending = false
 let discardedBytes = 0
 function trimSessionBudget() {
-  const released = sessionBudget.trim(evictWorkerSession)
+  const released = sessionBudget.trim(evictWorkerSession, cacheHeadroom)
   // Large session switches can leave several discarded transcripts in the
   // worker heap before Bun collects. Wait until the reply and its local
   // references are gone. Keep ordinary trims and the renderer off this path.
@@ -447,34 +446,6 @@ function hasTaskListBlock(msg: ThreadedMessage): boolean {
     if (b.type === 'tool_thread' && b.toolUse.name === 'TaskList') return true
   }
   return false
-}
-
-/** Loads the Mermaid renderer only for a transcript that actually contains a
- *  Mermaid fence. The renderer costs ~21MB of RSS to evaluate and almost no
- *  transcript needs it, so paying for it at import — in this Worker's own VM,
- *  on top of the main one's — was the single largest avoidable allocation
- *  here. Formatting itself stays synchronous; this is the await that lets it. */
-async function ensureMermaidForTranscript(threaded: ThreadedMessage[]): Promise<void> {
-  for (const msg of threaded) {
-    for (const block of msg.blocks) {
-      // Only text blocks reach the Mermaid path in tui/format.ts.
-      if (block.type !== 'text') continue
-      if (textNeedsTuiMermaid(block.text)) {
-        await ensureTuiMermaidRenderer()
-        return
-      }
-    }
-  }
-}
-
-/** Loads Highlights only for a transcript whose tool output carries terminal colours. */
-async function ensureAnsiForTranscript(threaded: ThreadedMessage[]): Promise<void> {
-  for (const msg of threaded) {
-    if (blocksNeedTuiAnsi(msg.blocks)) {
-      await ensureTuiAnsiHighlighter()
-      return
-    }
-  }
 }
 
 async function formatCards(
@@ -603,10 +574,16 @@ function densityCardDelivery(card: TuiTranscriptCard, previous: TuiTranscriptCar
 }
 
 const pages = new TranscriptPages()
+const earlierRequested = new Set<string>()
 const pageJobs = new Map<number, AbortController>()
 
 self.onmessage = async (event) => {
   const data = event.data
+  if (data.kind === 'cache-headroom') {
+    cacheHeadroom = data.bytes
+    trimSessionBudget()
+    return
+  }
   if (data.kind === 'plugin-settings') {
     pages.clear()
     applyPluginSettings(data.settings)
@@ -636,20 +613,11 @@ self.onmessage = async (event) => {
       let rebuilt = false
       const page = await pages.read(key, data, async () => {
         rebuilt = true
+        const compiled = await compileColdDisplay(data, controller.signal, earlierRequested.has(cacheKey(data.session)))
+        if (compiled) return compiled
         const { rawMessages } = await readTuiSessionDetailSource(data.session)
         controller.signal.throwIfAborted()
-        // Full context for pairing, task state and durations, without installing
-        // a full-delivery or incremental baseline for this background reader.
-        const threaded = buildThreadedMessages(rawMessages)
-        await ensureMermaidForTranscript(threaded)
-        await ensureAnsiForTranscript(threaded)
-        const visible = visibleMessages(threaded, data.showToolCalls)
-        const { activeForms, taskRegistry } = buildTranscriptTaskContext(visible)
-        const durations = computeTurnDurationsMs(visible)
-        return visible.map(message => {
-          const card = formatTranscriptCard(message, data.density, activeForms, taskRegistry, durations.get(message.uuid), true)
-          return 'deferredTool' in card ? { card, blocks: message.blocks } : { card }
-        })
+        return buildDisplayRows(rawMessages, data)
       }, controller.signal)
       self.postMessage({ id: data.id, ok: true, page })
       if (rebuilt && page.cardCount >= 1024) {
@@ -693,6 +661,7 @@ self.onmessage = async (event) => {
     }
     if (data.kind === 'earlier') {
       pages.clear()
+      earlierRequested.add(cacheKey(data.session))
       wantTuiEarlierHistory(data.session)
       const { earlierCount } = await readTuiSessionDetailSource(data.session)
       self.postMessage({ id: data.id, ok: true, earlierCount: earlierCount ?? 0 })

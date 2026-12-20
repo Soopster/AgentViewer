@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/react */
 import { subscribeTranscriptEvent } from '../transcriptEvents'
 import { projectedPrefix } from './liveProjection'
-import { packedLineCount } from '../transcriptBodies'
+import { scrollbackSummary } from '../scrollbackDocument'
+import { packedLineCount, packedMarkdownLength } from '../transcriptBodies'
 import { earlierMessagesText } from './chromeText'
 import { viewCardStyle, viewQuietTurns, viewPlainTurnSummary, type ViewSpec } from '../../viewSpec'
 import { readReaderLayout, measureReaderRowHeights } from '../readerLayout'
@@ -43,8 +44,9 @@ function estimateHeight(card: TuiTranscriptCard, expanded: boolean,
   measuredHeights: Map<string, { expanded: boolean; height: number }>, rightPaneWidth: number, gap: number) {
   const measured = measuredHeights.get(card.key)
   if (measured && measured.expanded === expanded) return measured.height
-  const lineCount = expanded ? packedLineCount(card) ?? card.expandedLines.length : card.lines.length
-  const prose = expanded && card.markdownContent ? Math.ceil(card.markdownContent.length / Math.max(rightPaneWidth - 8, 20)) : 0
+  const summary = scrollbackSummary(card)
+  const lineCount = expanded ? summary?.lines ?? packedLineCount(card) ?? card.expandedLines.length : card.lines.length
+  const prose = expanded ? Math.ceil((summary?.chars ?? packedMarkdownLength(card) ?? card.markdownContent?.length ?? 0) / Math.max(rightPaneWidth - 8, 20)) : 0
   return 3 + gap + Math.max(lineCount, prose)
 }
 
@@ -86,6 +88,7 @@ export type TranscriptWindowInputs = Pick<TranscriptCardVariantInputs,
   /** A pane supplies its own viewport range; it never subscribes to another window's scroll position. */
   /** The window's own card-window store. */
   windowStore: ReaderWindowStore
+  resident?: ReaderWindow
   viewportRows: number
   paneCount?: number
   blockRestore: React.RefObject<TranscriptBlockRestore | null>
@@ -424,7 +427,15 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     return rows
   }, [prefixRows, visibleTranscriptCards, cardExpanded, rightPaneWidth, densityState.cardGap, measuredHeights,
     measureContext, viewSpec.foldDefault, isChatLikeView, isScrollbackView, scrollbackExpanded, resolvedExpandedKeys])
-  const targetWindow = deriveRowReaderWindow(rowIndex, READER_CARD_WINDOW, rowBudget, followTail, readerWindowStart)
+  let targetWindow = deriveRowReaderWindow(rowIndex, READER_CARD_WINDOW, rowBudget, followTail, readerWindowStart)
+  // A cold jump can outrun the worker. Only mount actual message bodies.
+  const resident = inputs.resident
+  const waitingForPage = resident && (targetWindow.start < resident.start || targetWindow.end > resident.end)
+  if (waitingForPage) {
+    const start = Math.max(resident.start, Math.min(targetWindow.start, resident.end - READER_CARD_WINDOW))
+    const target = deriveRowReaderWindow(rowIndex, READER_CARD_WINDOW, rowBudget, false, start)
+    targetWindow = { ...target, start, end: Math.min(resident.end, Math.max(start + 1, target.end)) }
+  }
   useEffect(() => {
     if (!windowVisible) return
     const measure = () => {
@@ -501,12 +512,12 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
       start: targetWindow.start,
       end: targetWindow.end,
       total: totalTranscriptCards,
-      settled: windowSettled,
+      settled: windowSettled && !waitingForPage,
       maxStart: targetWindow.maxStart,
       cursorStart: index => Math.min(targetWindow.maxStart, rowIndex.at(Math.max(0, rowIndex.offset(index) - rowBudget / 2))),
       rows: rowIndex,
     }
-  }, [totalTranscriptCards, targetWindow.start, targetWindow.end, targetWindow.maxStart, windowSettled, rowIndex, rowBudget])
+  }, [totalTranscriptCards, targetWindow.start, targetWindow.end, targetWindow.maxStart, windowSettled, waitingForPage, rowIndex, rowBudget])
   // Browse-mode preview renders every card COLLAPSED. Text cards are expanded
   // by default in conversation view, and an expanded card mounts its entire
   // body — for prompt-heavy sessions that means feeding 100KB+ of markdown to

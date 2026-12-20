@@ -154,6 +154,15 @@ subscribePluginEnablement(() => {
 })
 let requestCounter = 0
 const sessionBudget = mainTranscriptBudget
+let lastHeadroom = TRANSCRIPT_CACHE_BYTES
+function shareHeadroom(remaining: number) {
+  // Round down to avoid a worker message for every token.
+  const bytes = Math.floor(remaining / 1048576) * 1048576
+  if (!worker || lastHeadroom === bytes) return
+  lastHeadroom = bytes
+  worker.postMessage({ kind: 'cache-headroom', bytes })
+}
+sessionBudget.onHeadroom(shareHeadroom)
 const estimatesBySession = new Map<string, number>()
 const retainedSessions = new Map<string, { session: Session; count: number }>()
 const pending = new Map<number, Pending>()
@@ -553,6 +562,8 @@ function ensureWorker(): Worker {
     worker = null
   }
   worker = w
+  lastHeadroom = TRANSCRIPT_CACHE_BYTES
+  shareHeadroom(sessionBudget.headroom)
   w.postMessage({ kind: 'plugin-settings', settings: readPluginSettings() })
   for (const { session } of retainedSessions.values()) w.postMessage({ kind: 'retain', id: ++requestCounter, session, retain: true })
   return w
@@ -1031,7 +1042,8 @@ export async function readTranscriptRange(query: PageQuery, signal?: AbortSignal
   signal?.throwIfAborted()
   const owner = sessionIdentityKey(query.session)
   const key = JSON.stringify([owner, query.revision, query.generation,
-    query.density, query.showToolCalls, query.count, query.skip ?? 0])
+    query.density, query.showToolCalls, query.count, query.skip ?? 0, query.offset,
+    query.scrollback?.showThinking, query.scrollback?.showSubagents, query.knownDirectory])
   const w = ensureWorker()
   let flight = pageFlights.get(key)
   if (!flight) {

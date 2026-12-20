@@ -1,3 +1,4 @@
+import { sourcePagePool } from './transcriptSourceStore'
 import { summarizeDeferredToolSource, type TuiTranscriptCard } from '../format'
 import { findSessionPullRequest, type SessionPullRequest } from '../../lib/github/sessionPr'
 import { installPackedBody } from './transcriptBodies'
@@ -37,7 +38,7 @@ export function coldTranscriptFingerprint(rows: SessionMessage[]) {
 }
 
 type Field = 'content' | 'blocks' | 'body'
-type Page = { field: Field; start: number; count: number; bytes: Uint8Array; lines?: number[] }
+type Page = { field: Field; start: number; count: number; bytes: Uint8Array; lines?: number[]; chars?: number[] }
 export type SourceDelivery = {
   rawMessages: SessionMessage[]
   threadedMessages: ThreadedMessage[]
@@ -95,12 +96,13 @@ export function packTranscriptSource(
     if (data.byteLength < 4096) return
     const bytes = bun!.zstdCompressSync(data, { level: 1 })
     // Account for the renderer's per-field locator as well as packed bytes.
-    if (bytes.byteLength + values.length * 128 >= data.byteLength * 0.8) return
+    if (data.byteLength < 65536 && bytes.byteLength + values.length * 128 >= data.byteLength * 0.8) return
     if (field === 'body') {
       const lines = values.map((body, i) => body ? cards[start + i]!.expandedLines.length : -1)
-      sourcePages.push({ field, start, count: values.length, bytes, lines })
+      const chars = values.map((body, i) => body ? cards[start + i]!.markdownContent?.length ?? 0 : 0)
+      sourcePages.push({ field, start, count: values.length, bytes, lines, chars })
       for (let i = 0; i < values.length; i++) {
-        if (values[i]) cards[start + i] = { ...cards[start + i]!, expandedLines: [], codeBlocks: undefined }
+        if (values[i]) cards[start + i] = { ...cards[start + i]!, expandedLines: [], codeBlocks: undefined, markdownContent: undefined }
       }
       return
     }
@@ -126,8 +128,10 @@ export function packTranscriptSource(
     for (let i = 0; i < cards.length - tail; i += width) {
       encode('body', i, cards.slice(i, Math.min(i + width, cards.length - tail)).map(card => {
         if ('deferredTool' in card || card.expandedLines[0]?.text.startsWith('tool TodoWrite')) return null
-        if (!card.codeBlocks && card.expandedLines.length < 8) return null
-        return { expandedLines: card.expandedLines, codeBlocks: card.codeBlocks }
+        const markdownContent = card.markdownContent
+        if (markdownContent !== undefined && !markdownContent.trim()) return null
+        if (!card.codeBlocks && card.expandedLines.length < 8 && (markdownContent?.length ?? 0) < 1024) return null
+        return { expandedLines: card.expandedLines, codeBlocks: card.codeBlocks, markdownContent }
       }))
     }
     // Grouping reads headers for the entire history. Compute them while
@@ -150,26 +154,27 @@ export function packTranscriptSource(
 // metadata reads cheap. Only a body access decodes a page. Never retain a
 // decoded history after an export or a plugin scan. Weak references preserve
 // identity for a caller that is still holding an immutable block array.
-type Slot = { page: Page; offset: number; live?: WeakRef<object> }
+type ResidentPage = { field: Field; data: number | Uint8Array; pool: typeof sourcePagePool }
+type Slot = { page: ResidentPage; offset: number; live?: WeakRef<object> }
 const slots = new WeakMap<object, Slot>()
-const decoded = new WeakMap<Page, WeakRef<unknown[]>>()
+const decoded = new WeakMap<ResidentPage, WeakRef<unknown[]>>()
 export const sourcePageMetrics = {
   installed: { content: 0, blocks: 0, body: 0 },
   decoded: { content: 0, blocks: 0, body: 0 },
 }
 
-function readPage(page: Page) {
+function readPage(page: ResidentPage) {
   let values = decoded.get(page)?.deref()
   if (!values) {
     sourcePageMetrics.decoded[page.field]++
-    values = jsc!.deserialize(bun!.zstdDecompressSync(page.bytes)) as unknown[]
+    values = jsc!.deserialize(bun!.zstdDecompressSync(page.pool.read(page.data))) as unknown[]
     decoded.set(page, new WeakRef(values))
   }
   return values
 }
 
-function cardBody(page: Page, offset: number) {
-  return () => readPage(page)[offset] as Pick<TuiTranscriptCard, 'expandedLines' | 'codeBlocks'>
+function cardBody(page: ResidentPage, offset: number) {
+  return () => readPage(page)[offset] as Pick<TuiTranscriptCard, 'expandedLines' | 'codeBlocks' | 'markdownContent'>
 }
 
 const property: PropertyDescriptor = {
@@ -189,15 +194,16 @@ const property: PropertyDescriptor = {
   },
 }
 
-export function installTranscriptSource({ rawMessages, threadedMessages, transcriptCards, sourcePages }: SourceDelivery) {
+export function installTranscriptSource({ rawMessages, threadedMessages, transcriptCards, sourcePages }: SourceDelivery, pool = sourcePagePool) {
   if (!sourcePages) return
-  for (const page of sourcePages) {
+  for (const wire of sourcePages) {
+    const page = pool.install(wire.field, wire.bytes)
     sourcePageMetrics.installed[page.field]++
-    for (let offset = 0; offset < page.count; offset++) {
-      const index = page.start + offset
+    for (let offset = 0; offset < wire.count; offset++) {
+      const index = wire.start + offset
       if (page.field === 'body') {
-        const lines = page.lines![offset]!
-        if (lines >= 0) installPackedBody(transcriptCards[index]!, { lines, read: cardBody(page, offset) })
+        const lines = wire.lines![offset]!
+        if (lines >= 0) installPackedBody(transcriptCards[index]!, { lines, chars: wire.chars?.[offset], read: cardBody(page, offset) })
         continue
       }
       if (page.field === 'blocks') rememberTaskRegistryBlocks(threadedMessages[index]!, threadedMessages[index]!.blocks)

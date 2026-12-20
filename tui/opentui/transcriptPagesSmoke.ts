@@ -5,6 +5,9 @@ import { mock } from 'bun:test'
 import { compactStableFingerprint } from '../../lib/compactFingerprint'
 import { TranscriptPages, type PageQuery } from './transcriptPages'
 import { deferredToolSummary, type TuiTranscriptCard } from '../format'
+import { scrollbackCards } from './scrollbackDocument'
+import { turnDigest } from './app/turnDigest'
+import { BUILTIN_VIEW_SPECS } from '../viewSpec'
 import { packedLineCount } from './transcriptBodies'
 import { latestTaskStrip } from './app/todoStripModel'
 import { cardHasError, cardHasEdit } from './app/cardJumpPredicates'
@@ -32,7 +35,7 @@ if (process.env.PAGE_MODE === 'production' || process.env.PAGE_MODE === 'display
     openMedianMs: opens.sort((a, b) => a - b)[Math.floor(opens.length / 2)] }))
 } else {
   const { mergeSubagentCards } = await import('./app/subagentCards')
-  const { groupStreamToolCards, isStreamGhostCard } = await import('./app/transcriptRows')
+  const { groupStreamToolCards, isStreamGhostCard, visibleCardsForTranscriptView } = await import('./app/transcriptRows')
   const project = (cards: TuiTranscriptCard[]) =>
     groupStreamToolCards(mergeSubagentCards(cards.filter(card => card.category !== 'system'))).filter(card => !isStreamGhostCard(card))
   const compare = (cards: TuiTranscriptCard[]) => cards.map(card => [card.key, card.searchText, card.expandedLines, card.codeBlocks])
@@ -59,6 +62,24 @@ if (process.env.PAGE_MODE === 'production' || process.env.PAGE_MODE === 'display
     assert.ok(cold.every(card => packedLineCount(card) !== undefined), 'search permanently opened a background body')
     assert.deepEqual(compare(display.cards), compare(transcriptCards))
     assert.ok(cold.every(card => packedLineCount(card) === undefined), 'opened cards retained packed bytes')
+    const scrollback = { showThinking: density !== 'dense', showSubagents: showToolCalls }
+    const ordinary = visibleCardsForTranscriptView(transcriptCards, { ...BUILTIN_VIEW_SPECS.scrollback, ...scrollback })
+    const indexed = await readTranscriptRange({ ...options, scrollback })
+    assert.ok(indexed.directory)
+    assert.equal(indexed.total, ordinary.length)
+    const projected = scrollbackCards(indexed.directory, indexed.start, groupStreamToolCards(indexed.cards))
+    assert.deepEqual(projected.map(row => row.key), ordinary.map(row => row.key))
+    assert.deepEqual(projected.map(cardHasError), ordinary.map(cardHasError))
+    assert.deepEqual(projected.map(cardHasEdit), ordinary.map(cardHasEdit))
+    assert.deepEqual(indexed.directory.task, latestTaskStrip(ordinary))
+    assert.deepEqual(turnDigest(projected, 0, projected.length, null), turnDigest(ordinary, 0, ordinary.length, null))
+    for (const offset of [0, 63, Math.floor(ordinary.length / 2), ordinary.length]) {
+      const range = await readTranscriptRange({ ...options, scrollback, offset, knownDirectory: indexed.directory.id })
+      assert.equal(range.directoryId, indexed.directory.id)
+      assert.equal(range.directory, undefined, 'a slide resent the navigation directory')
+      assert.equal(range.start, Math.min(offset, Math.max(0, ordinary.length - options.count)))
+      assert.deepEqual(compare(groupStreamToolCards(range.cards)), compare(ordinary.slice(range.start, range.start + options.count)))
+    }
     const expected = project(transcriptCards)
     assert.equal(tail.total, expected.length)
     const last = transcriptCards.at(-1)
@@ -141,6 +162,40 @@ if (process.env.PAGE_MODE === 'production' || process.env.PAGE_MODE === 'display
     assert.deepEqual(page.rows.map(row => row.card), unique)
   }
   assert.equal(reads, 3, 'one enormous group bypasses admission without losing data')
+  const scrollback = { showThinking: false, showSubagents: false }
+  const adversarial = [
+    { ...card('p1', 'conversation'), role: 'user' as const },
+    card('call', 'technical'), card('', 'conversation'), card('bookkeeping', 'system'),
+    { ...card('thought', 'technical'), thinkingTranscript: true },
+    { ...card('agent', 'conversation'), subagentDepth: 1 },
+    { ...card('result', 'technical'), lines: [{ text: 'failed', tone: 'result_error' as const }] },
+    ...fixture.slice(-3),
+  ]
+  const snapshot = new TranscriptPages()
+  const sourceRows = async () => adversarial.map(card => ({ card }))
+  const head = await snapshot.read('doc', { ...small, scrollback, count: 1, offset: 0 }, sourceRows)
+  assert.ok(head.directory)
+  const visible = visibleCardsForTranscriptView(adversarial, { ...BUILTIN_VIEW_SPECS.scrollback, ...scrollback })
+  const compact = scrollbackCards(head.directory, head.start, groupStreamToolCards(head.rows.map(row => row.card)))
+  assert.deepEqual(compact.map(card => card.key), visible.map(card => card.key))
+  assert.deepEqual(turnDigest(compact, 0, compact.length, 0), turnDigest(visible, 0, visible.length, 0))
+  const slide = { ...small, scrollback, count: 1, offset: 1, knownDirectory: head.directory.id }
+  const middle = await snapshot.read('doc', slide, sourceRows)
+  assert.deepEqual(middle.rows.map(row => row.card.key), ['call', 'result'])
+  assert.equal(middle.directory, undefined)
+  snapshot.invalidate('claude:held-0')
+  const refreshed = await snapshot.read('doc', slide, sourceRows)
+  assert.ok(refreshed.directory && refreshed.directory.id !== head.directory.id)
+  await assert.rejects(snapshot.read('doc', { ...slide, offset: -1 }, sourceRows), RangeError)
+  // Change the document while a provider read is outstanding. Neither
+  // the old rows nor its snapshot token may enter the page store.
+  await assert.rejects(snapshot.read('stale', slide, async () => {
+    snapshot.invalidate('claude:held-0')
+    return sourceRows()
+  }), /Transcript changed/)
+  const retry = await snapshot.read('stale', slide, async () => [])
+  assert.equal(retry.total, 0)
+  snapshot.clear()
   console.log('Transcript pages passed across all densities, tool visibility modes and ranges')
 }
 clearTimeout(timeout)

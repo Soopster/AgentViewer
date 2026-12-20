@@ -4,6 +4,8 @@
 import { mock } from 'bun:test'
 import { buildInputPerfMessages } from './inputPerfFixture'
 
+// Never forward synthetic reads to an inherited daemon through a subprocess.
+delete process.env.AGENT_VIEWER_ATTACH
 const scope = globalThis as unknown as { onmessage: (event: MessageEvent) => void }
 const waiting: MessageEvent[] = []
 scope.onmessage = event => { waiting.push(event) }

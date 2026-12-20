@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { scrollbackSummary } from '../scrollbackDocument'
 import { isBriefWording } from './chromeText'
 import { turnDigest, turnDigestText } from './turnDigest'
 import { jumpToCardInWindow } from './windowCardActions'
@@ -449,6 +450,8 @@ function isTranscriptTimestamp(timestamp: number | undefined): timestamp is numb
 }
 
 function streamCardLatestTimestampMs(card: TuiTranscriptCard): number | null {
+  const summary = scrollbackSummary(card)
+  if (summary && isTranscriptTimestamp(summary.latest)) return summary.latest
   let latest = isTranscriptTimestamp(card.timestampMs) ? card.timestampMs : null
   for (const toolCard of (card as AgentToolGroupCard).agentToolCards ?? []) {
     if (isTranscriptTimestamp(toolCard.timestampMs) && (latest == null || toolCard.timestampMs > latest)) {

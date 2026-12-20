@@ -4,6 +4,26 @@ import { retainTranscriptSession } from './threadingWorkerClient'
 import { sessionIdentityKey } from './sessionIdentity'
 import { TranscriptDetailCache } from './transcriptDetailCache'
 import type { TuiSessionDetail } from '../../lib/tui/service'
+const renderer = new SessionCacheBudget(100)
+const worker = new SessionCacheBudget(100)
+const updates: number[] = []
+renderer.onHeadroom(bytes => { updates.push(bytes); worker.trim(() => {}, bytes) })
+worker.touch('warm', 50)
+worker.touch('live', 40)
+worker.retain('live')
+renderer.touch('a', 10)
+renderer.touch('b', 45)
+await Promise.resolve()
+assert.deepEqual(updates, [45])
+assert.equal(worker.bytes, 40)
+renderer.touch('a', 90)
+await Promise.resolve()
+assert.equal(worker.bytes, 40, 'a pinned in-flight read remains protected')
+worker.release('live')
+assert.equal(worker.trim(() => {}, renderer.headroom), 40)
+renderer.forget('a')
+await Promise.resolve()
+assert.deepEqual(updates, [45, 0, 55])
 const budget = new SessionCacheBudget(100)
 const first = new TranscriptDetailCache(budget)
 const second = new TranscriptDetailCache(budget)

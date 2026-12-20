@@ -1,4 +1,5 @@
 import { subscribeBlockParsers } from '../../lib/blockRegistry'
+import type { ScrollbackView } from './scrollbackDocument'
 import type { TranscriptRange } from './threadingWorkerClient'
 import { useEffect, useState } from 'react'
 import type { Session } from '../../lib/types'
@@ -17,9 +18,10 @@ let nextGeneration = 0
 /** A window owns its presentation; the loader owns shared payloads and reads.
  * Late formatting completions cannot publish into a newer variant or a hidden
  * window. Cached card arrays retain their identity on unchanged publications. */
-export function useTranscriptCards({ session, density, showToolCalls, active, focused, shouldYield, pageSize }: {
+export function useTranscriptCards({ session, density, showToolCalls, active, focused, shouldYield, pageSize, scrollback, offset }: {
   session: Session; density: TuiDensity; showToolCalls: boolean
   pageSize?: number | 'all'
+  scrollback?: ScrollbackView; offset?: number
   active: boolean; focused: boolean; shouldYield: () => boolean
 }) {
   const loader = useTranscriptSessionLoader()
@@ -30,7 +32,7 @@ export function useTranscriptCards({ session, density, showToolCalls, active, fo
   const revision = sessionTranscriptUpdatedAt(session)
   const paged = loader.readRange && pageSize && !active && !focused && revision !== undefined ? pageSize : undefined
   const [generation, setGeneration] = useState(0)
-  const request = paged ? JSON.stringify([owner, revision, generation, paged]) : null
+  const request = paged ? JSON.stringify([owner, revision, generation, paged, scrollback?.showThinking, scrollback?.showSubagents, offset]) : null
   const [failed, setFailed] = useState<string | null>(null)
   const useRange = request !== null && request !== failed
   const cachedCards = () => {
@@ -60,11 +62,18 @@ export function useTranscriptCards({ session, density, showToolCalls, active, fo
     const cards = cached?.revision === revision
       ? attachedTranscriptCardsForVariant(cached.detail, density, showToolCalls) : null
     let retry: ReturnType<typeof setTimeout> | undefined
+    const known = scrollback && state.owner === owner ? state.range?.directory : undefined
     const load = () => {
       if (controller.signal.aborted) return
       if (shouldYield()) { retry = setTimeout(load, 100); return }
-      void readRange({ session, density, showToolCalls, revision, count: paged, generation }, controller.signal)
+      void readRange({ session, density, showToolCalls, revision, count: paged, generation, scrollback, offset, knownDirectory: known?.id }, controller.signal)
         .then(range => {
+          // Older adapters may return a complete, unprojected display.
+          const complete = !range.directoryId && !range.start && range.cards.length === range.cardCount
+          if (scrollback && !range.directory && !complete) {
+            if (!known || known.id !== range.directoryId) throw new Error('Missing Scrollback index')
+            range = { ...range, directory: known }
+          }
           if (!controller.signal.aborted) setState({ owner, range, cards: range.cards, status: 'ready', error: null })
         }).catch(() => { if (!controller.signal.aborted) setFailed(request) })
     }

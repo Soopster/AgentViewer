@@ -1,5 +1,5 @@
 import { projectLiveSuffix } from './liveProjection'
-import { isStreamGhostCard } from './streamGhost'
+import { isStreamGhostCard, isThinkingOnlyCard, streamGroupKey } from './streamGhost'
 export { isStreamGhostCard } from './streamGhost'
 import { BUILTIN_VIEW_SPECS, type ViewSpec, type ViewTimeFormat } from '../../viewSpec'
 import { type ScrollBoxRenderable, type Renderable, TextAttributes } from '@opentui/core'
@@ -348,7 +348,7 @@ function groupToolCards(
     const groupCard: AgentToolGroupCard = {
       ...groupMetadata(first),
       role: first.role,
-      key: `agents-tools:${first.key}:${last.key}:${pending.length}`,
+      key: streamGroupKey(first.key, last.key, pending.length),
       agentToolCards: pending,
       label: `${pending.length} tool ${pending.length === 1 ? 'call' : 'calls'}`,
       category: 'technical',
@@ -651,10 +651,6 @@ export function historicalTurnSummaries(
 
 export function isActivityLogCompaction(card: TuiTranscriptCard): boolean {
   return card.provider === 'codex' && card.lines.length === 1 && card.lines[0]?.text === 'Context compaction completed.'
-}
-/** A card that is nothing but reasoning: hidden whole when a view hides thinking. */
-function isThinkingOnlyCard(card: TuiTranscriptCard): boolean {
-  return Boolean(card.thinkingTranscript) || (card.lines.length > 0 && card.lines.every(line => line.tone === 'thinking'))
 }
 function isStreamOperationalCard(card: TuiTranscriptCard): boolean {
   return card.key.startsWith('agents-tools:') || card.category === 'technical'

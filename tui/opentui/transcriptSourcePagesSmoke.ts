@@ -1,3 +1,5 @@
+import { SourcePagePool } from './transcriptSourceStore'
+import { isStreamGhostCard } from './app/streamGhost'
 import assert from 'node:assert/strict'
 import { buildThreadedMessages } from '../../lib/threading'
 import { taskRegistryMessage } from '../../lib/taskRegistry'
@@ -5,7 +7,7 @@ import { findSessionPullRequest } from '../../lib/github/sessionPr'
 import { formatTranscriptCards, formatTranscriptCard, deferTranscriptCardSearchText, deferredToolSummary } from '../format'
 import { buildInputPerfMessages } from './inputPerfFixture'
 import { rewindCandidates } from './rewindTargets'
-import { packedLineCount } from './transcriptBodies'
+import { packedLineCount, packedMarkdownLength } from './transcriptBodies'
 import {
   coldTranscriptFingerprint, installTranscriptSource, packTranscriptSource,
   readerPullRequest, rememberSourcePullRequest, sourcePageMetrics,
@@ -18,7 +20,11 @@ const wire = structuredClone(packTranscriptSource(raw, thread, cards))
 assert.ok(wire.sourcePages?.length)
 assert.ok(wire.toolSummaries?.size)
 assert.equal(Object.getOwnPropertyDescriptor(thread[0]!, 'blocks')?.get, undefined)
-installTranscriptSource(wire)
+const disk = new SourcePagePool(0)
+installTranscriptSource(wire, disk)
+assert.equal(disk.usage().resident, 0)
+assert.equal(disk.usage().spilled, wire.sourcePages.reduce((size, page) => size + page.bytes.byteLength, 0))
+delete wire.sourcePages
 rememberSourcePullRequest(wire.threadedMessages, wire.pullRequest)
 const display = wire.transcriptCards.map((card, i) =>
   deferTranscriptCardSearchText(card, wire.threadedMessages[i], wire.toolSummaries?.get(i)))
@@ -59,4 +65,28 @@ const split = structuredClone(packTranscriptSource(large, thread, cards))
 installTranscriptSource(split)
 assert.equal(Object.getOwnPropertyDescriptor(split.rawMessages[8]!.message, 'content')?.get, undefined)
 assert.deepEqual(split.rawMessages, large)
+const markdownContent = '## Working set\n| Name | Value |\n|---|---|\n' + '| old | cold |\n'.repeat(100)
+const prose = Array.from({ length: 512 }, (_, i) => ({ ...eager[0]!, key: String(i), markdownContent: markdownContent + i }))
+const delivery = structuredClone(packTranscriptSource([], [], prose))
+installTranscriptSource(delivery, disk)
+const cold = delivery.transcriptCards[1]!
+const before = sourcePageMetrics.decoded.body
+assert.equal(packedMarkdownLength(cold), markdownContent.length + 1)
+assert.equal(isStreamGhostCard(cold), false)
+assert.equal(sourcePageMetrics.decoded.body, before)
+assert.equal(cold.markdownContent, markdownContent + 1)
+assert.deepEqual(cold.expandedLines, prose[1]!.expandedLines)
+assert.equal(sourcePageMetrics.decoded.body, before + 1)
+assert.equal(packedMarkdownLength(cold), markdownContent.length + 1, 'reading permanently opened a page')
+const mounted = cold.expandedLines
+assert.equal(mounted, cold.expandedLines)
+cold.markdownContent = 'edited'
+assert.equal(cold.markdownContent, 'edited')
+assert.equal(cold.expandedLines, mounted)
+assert.equal(packedLineCount(cold), undefined)
+assert.equal(delivery.transcriptCards[2]!.markdownContent, markdownContent + 2)
+const fallback = new SourcePagePool(0, 0)
+const page = fallback.install('content', new Uint8Array([42]))
+assert.deepEqual(fallback.usage(), { resident: 1, spilled: 0 })
+assert.equal(fallback.read(page.data)[0], 42)
 console.log('Foreground pages passed for metadata, task projections, rewind, search, exports, edits and oversized messages')

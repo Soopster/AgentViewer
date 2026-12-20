@@ -12,13 +12,17 @@ The key change is to move the **window boundary ahead of worker delivery**. An o
 
 Run `npm run tui` normally. A visible, settled, unselected and unfocused transcript pane with a known revision uses the display reader. Selection, focus, search, live activity and missing revisions use the source reader, which pages large deliveries. An incompatible source adapter or failed worker read falls back to the full reader. No changes to persisted transcripts are required.
 
-* **Foreground and live panes** keep ordinary arrays with stable row metadata for navigation, composer history, plugins and export. For deliveries of at least 512 rows, the worker separately packs older raw content, threaded blocks and substantial display bodies. It leaves 128 recent rows ready in each array. A page contains up to 64 entries and 512 KiB of serialized data. A single oversized entry, poorly compressible data and unsupported payloads keep the ordinary representation. The renderer decodes a page on body access and holds decoded source pages weakly. An explicitly opened card keeps its expanded body. Search reads a temporary body. Whole-history operations can still allocate temporary data.
-* **Startup and idle work** uses the worker’s tool summaries, task projections and pull request result. Inactive Engineering and task panels receive empty arrays. Composer status receives the external-writer flag. This keeps development React’s prop inspection from expanding the history. Card keys, row metadata, previews and the compressed bytes still scale with transcript size. Provider reads and worker threading can still require the full source.
-* **Ordinary panes** receive all display cards for scrolling, markers, tasks and navigation. Raw and threaded history stay in the worker and are released after formatting. When an exact foreground delivery is already available, the pane can reuse those cards without pinning the source. On a cold build, the latest 80 cards remain ready. The worker individually compresses substantial older expansions and code blocks when the serialized body is 1–256 KiB and saves at least 20%. The renderer reads line counts and tool summaries without expanding the body. Opening it decodes one card and releases its compressed bytes. Large or incompressible bodies keep their existing representation. This path still scales with the number of cards.
+* **Foreground and live panes** keep ordinary arrays with stable row metadata for navigation, composer history, plugins and export. For deliveries of at least 512 rows, the worker separately packs older raw content, threaded blocks and substantial display bodies. It leaves 128 recent rows ready in each array. A page contains up to 64 entries and 512 KiB of serialized data. Individual oversized entries, small poorly compressible pages and unsupported payloads keep the ordinary representation. Pages of 64 KiB or more can spill even at low compression ratios. The renderer decodes a page on body access and holds decoded source pages weakly. Large Markdown bodies travel with their expanded lines. Layout uses character and line counts. Reading a page-backed card holds its arrays weakly, and assigning a field detaches that card. Search reads a temporary body. Whole-history operations can still allocate temporary data.
+* **Foreground storage** shares a 2 MiB compressed payload allowance across renderer workspaces. Additional pages spill to private temporary SQLite storage with a 128 MiB payload limit. The renderer falls back to memory if the store fills or a write fails. Reclamation follows garbage collection of the last referencing row. Releasing the last spilled page closes the database. Cold reads and spill writes are synchronous. Both temporary databases set SQLite’s spill threshold as well as its cache size, since a high spill threshold can keep temporary pages resident.
+* **Warm session caches** share a 32 MiB estimated allowance. The renderer publishes remaining capacity in whole MiB to the threading worker. Active leases can exceed that target. Native allocations, temporary database caches, display projections and transient work are tracked separately from this estimate.
+* **Attached sessions** use a short-lived Bun process for cold display ranges when running from source. It fetches the snapshot directly from the daemon, builds the projection, and sends compressed pages over private IPC. It exits after 350 ms idle. Cancellation terminates the active build. Failure or a 15-second timeout falls back to the worker. Local providers, full display requests and standalone binaries keep the in-worker path. Set `AGENT_VIEWER_TUI_INGEST=0` to disable the child.
+* **Startup and idle work** uses the worker’s tool summaries, task projections and pull request result. Inactive Engineering and task panels receive empty arrays. Composer status receives the external-writer flag. This keeps development React’s prop inspection from expanding the history. Card keys, row metadata and previews still scale with transcript size. Provider reads and worker threading can still require the full source.
+* **Scrollback panes** with standard stream grouping receive the last reader window (120 grouped rows by default) and a navigation index. The index holds keys, prompt previews, height estimates, timestamps, tool and failure counts, file edits, subagent metadata and the latest task strip. It still scales with row count. The worker applies thinking and subagent visibility before merging subagents, dropping empty messages and grouping adjacent tools. The renderer mounts only hydrated rows. A parked reader requests two overlapping windows at half-window intervals. Each request identifies the index the pane has, so a slide sends only the new range unless the worker rebuilt the document. Scroll positions, markers and prompt numbers use the full projected row count. The selected, focused, live or searched pane still promotes to the source reader.
+* **Other display panes**, including specialized tool grouping and manually folded turns, receive all display cards for scrolling, markers, tasks and navigation. Raw and threaded history stay in the worker and are released after formatting. When an exact foreground delivery is already available, the pane can reuse those cards without pinning the source. On a cold build, the latest 80 cards remain ready. The worker individually compresses substantial older expansions and code blocks when the serialized body is 1–256 KiB and saves at least 20%. The renderer reads line counts and tool summaries without expanding the body. Opening it decodes one card and releases its compressed bytes. Large or incompressible bodies keep their existing representation. This path still scales with the number of cards.
 * **Lightweight panes** following the tail with ordinary stream grouping receive just the source cards for the last 80 grouped display rows. Each row may span multiple source cards. Activity and error fingerprints cover the whole transcript. A parked position, previously extended history or specialized grouping uses the ordinary display reader. To try the smallest working set, choose Conversation in the view menu (`v`) and toggle lightweight windows with Tab.
 * **Multiple panes** can share an identical display across workspaces while their leases overlap. Keys include provider instance, revision, generation, density, tool visibility and range. A hidden or unmounted pane releases its lease. The last release drops the shared display and cancels queued work. An SDK call already in progress may finish. A foreground read prevents new panes from reusing a potentially stale display. Each pane owns its scroll, cursor and expansion state.
 * **Renderer work** uses shared frame and layout subscriptions. Grids with three or more panes budget three viewport heights per tile with an 80-row floor. Smaller layouts keep the six-viewport budget. These limits stay stable when focus moves.
-* **Worker memory** uses one cold display build at a time. The worker collects discarded source graphs after large builds. The lightweight page cache holds at most 32 projections under a 32 MiB budget, including estimated per-page overhead. Each cached page holds at most 64 projected rows and 1 MiB of serialized data before compression. Splits respect complete tool and subagent runs. A single oversized run or over-budget projection bypasses admission. The initial response uses the already-built rows. Subsequent reads binary-search the page directory and decode only overlapping pages. These limits exclude ordinary display cards, transient SDK reads, the full reader’s caches and native allocations.
+* **Worker memory** uses one cold display build at a time. The worker collects discarded source graphs after large builds. Scrollback and Lightweight share a temporary SQLite database in the worker. SQLite opens a private delete-on-close file with a 1 MiB page cache target and memory mapping disabled. Compressed pages and the navigation directory are disposable and never reopened across launches. Construction publishes a document only after all writes complete. Missing storage permits direct delivery without caching. The cache holds at most 32 projections under a 32 MiB budget, including estimated per-page overhead. Each cached body page holds at most 64 projected rows and 1 MiB of serialized data before compression. Splits respect complete tool and subagent runs. A single oversized run or over-budget projection bypasses admission. The initial response uses the already-built rows. Subsequent reads binary-search the page directory and decode only overlapping pages. These limits exclude ordinary display cards, transient SDK reads, the full reader’s caches and native allocations.
 
 ### Streaming and idle readers
 
@@ -35,7 +39,49 @@ $env:AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS = "0"
 npm run tui
 ```
 
-### Foreground paging measurements
+### Storage and attached ingestion measurements
+
+macOS arm64, Bun 1.4.2. Medians of three fresh runs per configuration. These tests isolate different costs and the savings cannot be added together.
+
+| Synthetic workload | Worker or memory only | Default |
+| --- | ---: | ---: |
+| 60 MiB of page buffers across ten readers, RSS | 78 MiB | 26 MiB |
+| Ten attached cold range requests, idle RSS | 498 MiB | 211 MiB |
+| Attached test, sampled combined peak RSS | 498 MiB | 477 MiB |
+| Attached test, elapsed including two seconds idle | 3.10 s | 3.38 s |
+
+Run `bun tui/opentui/transcriptSourceStoreSmoke.ts` with and without `TUI_SOURCE_STORE_MEMORY_ONLY=1`. It uses 960 distinct 64 KiB buffers and forced collections, verifies page contents and checks that accounting returns to zero after releasing readers. The default kept 2 MiB of compressed payload in memory and spilled 58 MiB.
+
+Run `bun tui/opentui/transcriptCompilerSmoke.ts` with `TUI_MEMORY_MESSAGES=6000`, `TUI_MEMORY_SESSIONS=10` and `AGENT_VIEWER_TUI_INGEST=0` or `1`. A loopback HTTP server in the harness supplies the synthetic responses. The real threading worker holds ten range results. Sample the process and descendants together with `ps` every 75 ms. Peak sampling can miss short spikes. An earlier run before adjusting SQLite spill thresholds measured 476 vs 485 MiB peak, so peak reduction is uncertain. Run without the fixture variables to check cancellation, range equivalence, temporary storage failure and cache hits after compiler exit.
+
+Neither test includes a live provider, terminal rendering or overnight Windows usage.
+
+### Indexed Scrollback measurements
+
+Ten simultaneous Scrollback panes in the 480 × 96 OpenTUI test renderer, 6,014 synthetic messages per session. Each configuration ran in three fresh processes on macOS arm64, Bun 1.4.2. The control uses the previous complete display delivery for the nine background panes. Both configurations keep foreground paging enabled. The table reports medians three seconds after rendering.
+
+| Measurement | Complete display | Indexed ranges | Reduction |
+| --- | ---: | ---: | ---: |
+| Process RSS, including worker | 733.3 MiB | 582.2 MiB | 20.6% |
+| Renderer heap used | 135.4 MiB | 71.6 MiB | 47.1% |
+
+RSS ranged from 725.9 to 744.2 MiB for complete displays and 574.1 to 603.2 MiB for indexed ranges. Each background pane received 168 source cards for 120 of 3,006 grouped rows. Neither configuration decoded any cold foreground pages during layout or idle. These samples measure short idle residency. They do not measure peak ingestion, live providers or overnight Windows memory growth.
+
+Run the comparison from the repository in PowerShell. The control flag is confined to the synthetic fixture.
+
+```powershell
+$env:TUI_PARITY_WORKER = "1"
+$env:TUI_MEMORY_SESSIONS = "10"
+foreach ($control in 1,0,0,1,1,0) {
+  $env:TUI_PARITY_FULL_DISPLAY = "$control"
+  bun tui/opentui/transcriptWindowParitySmoke.tsx
+}
+Remove-Item Env:TUI_PARITY_FULL_DISPLAY
+```
+
+Run `bun tui/opentui/transcriptPagesSmoke.ts` for page boundaries and metadata parity. With fixture flags unset, `bun tui/opentui/transcriptWindowParitySmoke.tsx` scrolls an unfocused pane to its oldest message, then checks selection, search, focus, floating and full-screen behavior.
+
+### Earlier foreground paging measurements
 
 One fresh process per configuration on macOS arm64 with Bun 1.4.2. Ten visible panes shared one 480 × 96 test renderer. Each session had 6,014 synthetic messages. The control disabled paging in the same build. RSS includes the worker. Heap is the renderer’s reported heap usage.
 
@@ -68,7 +114,7 @@ Medians of three fresh processes per configuration, with ten visible panes in on
 
 The nine Scrollback panes kept all 14,922 packed bodies closed through layout. Collecting the worker’s temporary graphs between large cold builds mattered. Before that change, the same display-only delivery reduced heap use but median process RSS was still 930.9 MiB. The worker now performs a synchronous collection after replying to a rebuilt projection with at least 1,024 source cards. This may delay the next queued read. The renderer does no synchronous collection on this path.
 
-The rendered fixture loads the real app root, the real worker and a synthetic provider. It checks that only the foreground pane requests full history, that background layout leaves most packed bodies closed and that renderer listener counts remain bounded. It uses repetitive messages with 6,014 source messages per session. Results on macOS arm64 with Bun 1.4.2 do not establish overnight behavior on Windows or with live providers.
+The rendered fixture loads the real app root, the real worker and a synthetic provider. It checks that only the foreground pane requests full history, that indexed Scrollback deliveries cover only the requested tail and that renderer listener counts remain bounded. It uses repetitive messages with 6,014 source messages per session. Results on macOS arm64 with Bun 1.4.2 do not establish overnight behavior on Windows or with live providers.
 
 ### Earlier follow-up checks
 

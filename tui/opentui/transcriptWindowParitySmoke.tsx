@@ -9,9 +9,8 @@ import path from 'node:path'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
 import { sourcePageMetrics } from './transcriptSourcePages'
-import { packedLineCount } from './transcriptBodies'
 import type { WindowSplitNode } from './windowSplitTree'
-import type { PageQuery } from './transcriptPages'
+import { TranscriptPages, type PageQuery } from './transcriptPages'
 
 const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-transcript-parity-'))
 process.env.SHELL = '/bin/sh'
@@ -25,11 +24,14 @@ const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
 
 const realWorker = process.env.TUI_PARITY_WORKER === '1'
+// Benchmark control: retain foreground paging but use the previous full
+// display delivery for every ordinary background Scrollback pane.
+const fullDisplay = realWorker && process.env.TUI_PARITY_FULL_DISPLAY === '1'
 const paneCount = realWorker ? Number(process.env.TUI_MEMORY_SESSIONS ?? 2) : 2
 if (!Number.isInteger(paneCount) || paneCount < 2 || paneCount > 10) throw new Error('Expected 2 to 10 panes')
 const delivered = new Map<string, TuiTranscriptCard[]>()
-let packedBefore = 0
-const packedCount = (cards: TuiTranscriptCard[]) => cards.filter(card => packedLineCount(card) !== undefined).length
+const testPages = new TranscriptPages()
+const windows: { count: number; total: number; start: number }[] = []
 if (realWorker) {
   const { tuiWorkerUrl } = await import('./workerUrl')
   mock.module('./workerUrl', () => ({
@@ -52,7 +54,7 @@ const card = (session: Session): TuiTranscriptCard => ({
   compactSummary: marker(session), lines: [{ text: marker(session), tone: 'default' }], expandedLines: [{ text: marker(session), tone: 'default' }],
   searchText: marker(session), searchHaystackLower: marker(session).toLowerCase(),
 })
-const cardsFor = (session: Session) => Array.from({ length: paging ? 160 : 80 }, (_, index) => ({
+const cardsFor = (session: Session) => Array.from({ length: paging ? 160 : 320 }, (_, index) => ({
   ...card(session), key: `${session.sessionId}-card-${index}`,
   role: index === 0 ? 'user' as const : 'assistant' as const,
   lines: Array.from({ length: 4 }, (_, row) => ({ text: `${marker(session)} ${index} row ${row}`, tone: 'default' as const })),
@@ -80,14 +82,17 @@ readDetail.readRange = async (query: PageQuery, signal?: AbortSignal) => {
   const { session, count } = query
   pageReads.push(session.sessionId + ':' + count)
   if (realWorker) {
-    const result = await workerDetail.readRange(query, signal).catch(error => { console.error('Worker range failed', error); throw error })
+    const request = fullDisplay && query.scrollback
+      ? { ...query, count: 'all' as const, scrollback: undefined, offset: undefined } : query
+    const result = await workerDetail.readRange(request, signal).catch(error => { console.error('Worker range failed', error); throw error })
     delivered.set(session.sessionId, result.cards)
-    packedBefore += packedCount(result.cards)
+    if (result.directoryId) windows.push({ count: result.cards.length, start: result.start, total: result.total })
     return result
   }
-  const all = cardsFor(session)
-  const cards = count === 'all' ? all : all.slice(-count)
-  return { cards, total: all.length, start: all.length - cards.length, cardCount: all.length, version: 'snapshot', errorVersion: null }
+  const { rows, ...summary } = await testPages.read(session.sessionId, query,
+    async () => cardsFor(session).map(card => ({ card })), signal)
+  if (summary.directoryId) windows.push({ count: rows.length, start: summary.start, total: summary.total })
+  return { ...summary, cards: rows.map(row => row.card) }
 }
 mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })), readTuiSessionDetailAsync: readDetail }))
 const threadingClient = await import('./threadingWorkerClient')
@@ -164,7 +169,7 @@ const search = async (name: string) => {
   check(setup.captureCharFrame().includes('SEARCH  '), `${name} did not expose the full transcript search`)
   await act(async () => { for (let i = 0; i < 4; i++) setup.mockInput.pressBackspace() }); await settle(80)
   await act(async () => { await setup.mockInput.typeText('BODY') }); await settle(200)
-  check(setup.captureCharFrame().includes(paging ? '160 matches' : '80 matches'), `${name} search did not include its complete transcript`)
+  check(setup.captureCharFrame().includes(paging ? '160 matches' : '320 matches'), `${name} search did not include its complete transcript`)
   await escape()
 }
 const contains = (outer: Frame, inner: Frame) => inner.x >= outer.x && inner.y >= outer.y
@@ -196,13 +201,13 @@ try {
     await settle(1500)
     check(setup.renderer.listenerCount('frame') <= 10, 'per-pane frame listeners accumulated')
     check(setup.renderer.root.listenerCount('layout-changed') <= 10, 'per-pane layout listeners accumulated')
-    const remaining = [...delivered].reduce((n, [id, cards]) => id === SESSIONS[0]!.sessionId ? n : n + packedCount(cards), 0)
     if (displayEnabled) {
-      if (!paging) check(packedBefore > 0 && remaining > packedBefore * 0.8, `layout opened too many bodies: ${remaining}/${packedBefore} remain`)
+      if (!paging && !fullDisplay) check(windows.length >= paneCount - 1 && windows.every(page => page.total <= 120 || page.start === page.total - 120), 'unbounded Scrollback delivery')
+      if (fullDisplay) check(windows.length === 0, 'benchmark control unexpectedly paged')
       check(fullReads.every(id => id === SESSIONS[0]!.sessionId), 'worker display also fetched full history')
       check(new Set(pageReads).size === paneCount - 1, 'missing background display read')
     } else check(!pageReads.length, 'opt-out still requested display reads')
-    console.log(JSON.stringify({ stage: 'rendered', paneCount, displayEnabled, paging, remaining, packedBefore, rss: process.memoryUsage.rss() }))
+    console.log(JSON.stringify({ stage: 'rendered', paneCount, displayEnabled, paging, fullDisplay, windows, rss: process.memoryUsage.rss() }))
     await settle(3000)
     console.log(JSON.stringify({ stage: 'idle', sourcePageMetrics, ...process.memoryUsage() }))
     const soakMs = Number(process.env.TUI_MEMORY_SOAK_MS ?? 0)
@@ -226,7 +231,8 @@ try {
   }
   await waitFor('background transcript', () => paneHas(1, marker(background)))
   if (displayEnabled) {
-    check(pageReads.includes(background.sessionId + (paging ? ':80' : ':all')), 'background pane did not use its display projection')
+    check(pageReads.includes(background.sessionId + (paging ? ':80' : ':120')), 'background pane did not use its display projection')
+    if (!paging) check(windows.some(page => page.total === 320 && page.count === 120 && page.start === 200), 'wrong Scrollback window')
     check(!fullReads.includes(background.sessionId), 'background pane also fetched full history')
   } else {
     check(!pageReads.length && fullReads.includes(background.sessionId), 'opt-out did not restore the full reader')
@@ -238,6 +244,23 @@ try {
     console.log('Lightweight split smoke passed (delivery mode, focus, full-history search)')
     setup.renderer.destroy()
     process.exit(0)
+  }
+  if (displayEnabled) {
+    // A wheel can park an unfocused split. Cross the original 120-card
+    // boundary and verify a real older body without focus or a source read.
+    const scroll = setup.renderer.root.findDescendantById('split-scroll:1') as unknown as { scrollTop: number }
+    await settle(450)
+    for (let step = 0; step < 65 && !windows.some(page => page.start === 0); step++) {
+      await act(async () => { scroll.scrollTop = 0 })
+      await settle(100)
+    }
+    await waitFor('older Scrollback range', () => windows.some(page => page.start === 0))
+    for (let step = 0; step < 45 && !paneHas(1, marker(background) + ' 0 row 0'); step++) {
+      await act(async () => { scroll.scrollTop = 0 })
+      await settle(100)
+    }
+    check(paneHas(1, marker(background) + ' 0 row 0'), 'oldest Scrollback message was not hydrated')
+    check(!fullReads.includes(background.sessionId), 'scrolling an unfocused pane fetched the full source')
   }
   for (const number of ['1', '2']) {
     await chordKey(number)
@@ -254,7 +277,7 @@ try {
   await press('g')
   check(runtime.values.get('transcriptCursorKey') === `${SESSIONS[1]!.sessionId}-card-0`, `floating window did not use full transcript navigation: ${JSON.stringify({cursor:runtime.values.get('transcriptCursorKey'), selected:runtime.values.get('selectedSessionKey'), focus:runtime.values.get('splitFocusIndex')})}`)
   await press('G')
-  check(runtime.values.get('transcriptCursorKey') === `${SESSIONS[1]!.sessionId}-card-79`, 'floating window could not jump to the newest message')
+  check(runtime.values.get('transcriptCursorKey') === `${SESSIONS[1]!.sessionId}-card-319`, 'floating window could not jump to the newest message')
   // Native title drag and resize still work when the full transcript owns the frame.
   const initial = frame('floating-window')!
   await act(async () => { await setup.mockMouse.pressDown(initial.x + 4, initial.y) }); await settle(50)
@@ -280,18 +303,21 @@ try {
   // Full screen from a tiled window: no window is laid out then, and the keys
   // must still reach the one full screen draws. From the newest message, k
   // scrolls it back and g goes to the top.
-  const fullscreenScrollTop = () => (setup.renderer.root.findDescendantById('transcript-scroll') as unknown as { scrollTop: number }).scrollTop
+  const fullscreenScroll = () => setup.renderer.root.findDescendantById('transcript-scroll') as unknown as { scrollTop: number; scrollHeight: number }
   await press('Z')
   check((runtime.values.get('windowPresentation') as { mode?: string } | null)?.mode === 'fullscreen', 'a tiled transcript could not enter full screen')
   await press('G')
   await settle(300)
-  const atBottom = fullscreenScrollTop()
+  // Sliding the mounted window adds rows above the viewport. Measure
+  // distance from the tail, rather than the local scrollTop alone.
+  const tailDistance = () => fullscreenScroll().scrollHeight - fullscreenScroll().scrollTop
+  const atBottom = tailDistance()
   for (let step = 0; step < 6; step++) await press('k')
   await settle(300)
-  check(fullscreenScrollTop() < atBottom, `full screen did not take k: scrollTop ${fullscreenScrollTop()} from ${atBottom}`)
+  check(tailDistance() > atBottom, `full screen did not take k: tail distance ${tailDistance()} from ${atBottom}`)
   await press('g')
   await settle(300)
-  check(fullscreenScrollTop() === 0, `full screen did not take g: scrollTop ${fullscreenScrollTop()}`)
+  check(fullscreenScroll().scrollTop === 0, `full screen did not take g: scrollTop ${fullscreenScroll().scrollTop}`)
   await press('Z')
   check(runtime.values.get('windowPresentation') == null, 'a tiled transcript could not leave full screen')
   await settle(300)

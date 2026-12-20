@@ -1,4 +1,5 @@
 import type { TuiTranscriptCard } from '../../format'
+import { scrollbackSummary } from '../scrollbackDocument'
 import { isBriefWording } from './chromeText'
 import { formatFileEditSummary, mergeFileEditStats, type FileEditStat } from '../../../lib/turnEditStats'
 import { formatElapsedClock } from './format'
@@ -20,6 +21,13 @@ export function turnDigest(cards: readonly TuiTranscriptCard[], promptIndex: num
   let failures = 0
   let firstFailureKey: string | null = null
   for (const card of turn) {
+    const summary = scrollbackSummary(card)
+    if (summary) {
+      calls += summary.calls
+      failures += summary.failures
+      if (summary.failures) firstFailureKey ??= card.key
+      continue
+    }
     for (const call of (card as AgentToolGroupCard).agentToolCards ?? [card]) {
       if (call.category === 'technical') calls++
       if (!call.lines.some(line => line.tone === 'result_error')) continue
