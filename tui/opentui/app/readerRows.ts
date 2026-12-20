@@ -1,4 +1,4 @@
-import type { Renderable, ScrollBoxContent } from '@opentui/core'
+import { BoxRenderable, TextRenderable, type Renderable, type ScrollBoxContent } from '@opentui/core'
 import { READER_CARD_SEARCH_DEPTH } from './layoutConstants'
 import { readReaderLayout } from '../readerLayout'
 
@@ -63,7 +63,7 @@ export function readerRowCard(row: Renderable): Renderable | undefined {
 
 /**
  * The tool row of a tool group under a screen row: ids are `tool-row:<key>` (folded) or `tool-row-open:<key>`
- * (showing its output), set on the box holding the tool's rows. Searched a few levels down — a card is shallow.
+ * (showing its output), set on the tool's text buffer or container. Searched a few levels down — a card is shallow.
  */
 export function findToolRow(card: Renderable, y: number): { key: string; open: boolean; y: number; node: Renderable } | undefined {
   const visit = (node: Renderable, depth: number): { key: string; open: boolean; y: number; node: Renderable } | undefined => {
@@ -79,4 +79,20 @@ export function findToolRow(card: Renderable, y: number): { key: string; open: b
     return undefined
   }
   return visit(card, 8)
+}
+
+// Native tool rows and container-backed cards use different paint properties.
+// Hold only the active target and restore its own colour on pointer exit.
+export function paintReaderHover(node: Renderable, color: string) {
+  if (node instanceof TextRenderable) {
+    const previous = node.bg
+    node.bg = color
+    return { node, restore() { if (!node.isDestroyed) node.bg = previous } }
+  }
+  if (node instanceof BoxRenderable) {
+    const previous = node.backgroundColor
+    node.backgroundColor = color
+    return { node, restore() { if (!node.isDestroyed) node.backgroundColor = previous } }
+  }
+  return null
 }

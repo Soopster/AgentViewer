@@ -15,7 +15,6 @@ import { sessionTranscriptUpdatedAt } from '../../sessionRefreshPolicy'
 import { type ContextUsage, type RunningSessionRef, type Session } from '../../../../lib/types'
 import { threadDocument } from '../../threadDocument'
 import { rawDocument } from '../../rawTranscript'
-import { sessionMessageFingerprint, sessionMessageSequenceFingerprint } from '../../messageFingerprint'
 import { hasLiveAssistantMessage } from '../liveStream'
 import { sessionKey, sessionDetailOwnerKeys } from '../sessionList'
 import { keepFiltered, touchMapEntry, pruneSessionCaches } from '../collections'
@@ -278,11 +277,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
       const unchanged = displayedDetail !== null
         && sessionDetailOwnerKeys.get(displayedDetail) === cacheKey
         && threadDocument(displayedDetail) === threadDocument(detail)
-        && (rawDocument(displayedDetail) === rawDocument(detail) || (
-          displayedDetail.rawMessages.length === detail.rawMessages.length
-          && sessionMessageFingerprint(displayedDetail.rawMessages.at(-1)) === sessionMessageFingerprint(detail.rawMessages.at(-1))
-          && sessionMessageSequenceFingerprint(displayedDetail.rawMessages) === sessionMessageSequenceFingerprint(detail.rawMessages)
-        ))
+        && rawDocument(displayedDetail).sameMessages(rawDocument(detail))
         && displayedDetail.info?.currentModel === detail.info?.currentModel
         && displayedDetail.info?.customTitle === detail.info?.customTitle
       navDetailSetAtRef.current = { key: cacheKeyForGuards, at: performance.now() }

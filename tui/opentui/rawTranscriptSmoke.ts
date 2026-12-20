@@ -59,4 +59,27 @@ const mixed = [make(0), { ...make(1), session_id: 'other' }]
 const mixedDoc = RawDocument.build(new Array(2), [page(mixed, 0)])
 assert.equal(mixedDoc.belongsTo('target'), false)
 assert.equal(RawDocument.build([], [], mixedDoc, 1, true).belongsTo('target'), true)
+// Refresh compares the full sequence, including ephemeral rows. A matching
+// durable checkpoint alone is insufficient when a transient row was edited.
+const viewsBefore = rawDocumentMetrics.compatibilityViews
+const readsBefore = reads
+assert(!base.sameMessages(appended))
+assert(!base.sameMessages(RawDocument.build([...rows.slice(0, -1), make(999)], [])))
+assert.equal(reads, readsBefore, 'length and hot-tail changes avoid cold reads')
+const transientEdit = rows.slice()
+transientEdit[5] = make(500)
+assert.deepEqual(durableCheckpoint(transientEdit), durableCheckpoint(rows))
+assert(!base.sameMessages(RawDocument.build(transientEdit, [])))
+assert(base.sameMessages(RawDocument.build(rows, [])))
+assert.equal(reads, readsBefore + 2, 'read each cold page once and cache the full checkpoint')
+assert(edited.sameMessages(RawDocument.build(changed, [])))
+const noCheckpoint = RawDocument.build(incoming, [page(changed, 0)], base, 33, false)
+assert.deepEqual(noCheckpoint.progress(20), persistedTurnProgress(changed, 20))
+assert(noCheckpoint.sameMessages(edited))
+const persisted = rows.filter(row => !row.ephemeral)
+const fromDisk = RawDocument.build(new Array(persisted.length), [page(persisted, 0)], undefined, 0, false, durableCheckpoint(persisted))
+const beforeCompare = reads
+assert(fromDisk.sameMessages(RawDocument.build(persisted, [])))
+assert.equal(reads, beforeCompare, 'durable-only compare uses the worker checkpoint')
+assert.equal(rawDocumentMetrics.compatibilityViews, viewsBefore)
 console.log('Raw transcript passed for indexed reads, append, ownership, pricing and partial-page edits')

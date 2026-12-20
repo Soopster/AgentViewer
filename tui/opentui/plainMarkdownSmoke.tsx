@@ -10,6 +10,7 @@ import React from 'react'
 import assert from 'node:assert/strict'
 import { useRenderer } from '@opentui/react'
 import { testRender, act } from './testRender'
+import { paragraphContent } from './app/inlineText'
 import { buildSyntaxStyle, isPlainMarkdownParagraph, renderInlineMarkdownSpans } from './App'
 import { registerExtraTreeSitterParsers } from './treeSitterParsers'
 import { DARK_THEME } from '../theme'
@@ -28,13 +29,15 @@ const refused = ['A *soft* point', '[docs](#intro)', '~~gone~~', 'See [docs](htt
 for (const sample of refused) assert.equal(isPlainMarkdownParagraph(sample), false, `gate accepted ${JSON.stringify(sample)}`)
 
 type Cell = string
-const render = async (content: string, mode: 'markdown' | 'spans'): Promise<Cell[]> => {
+const render = async (content: string, mode: 'markdown' | 'spans' | 'buffer'): Promise<Cell[]> => {
   // The style belongs to the scene that draws it, so it is built inside the render.
   const Body = () => {
     const renderer = useRenderer()
     const style = React.useMemo(() => buildSyntaxStyle(DARK_THEME, renderer.nativeScene), [renderer])
     return mode === 'markdown'
       ? <box width={WIDTH}><markdown content={content} syntaxStyle={style} fg={DARK_THEME.text} streaming={false} width={WIDTH} /></box>
+      : mode === 'buffer'
+      ? <box width={WIDTH}><text content={paragraphContent(content, DARK_THEME, DARK_THEME.text)} fg={DARK_THEME.text} wrapMode="word" width={WIDTH} /></box>
       : <box width={WIDTH}><text fg={DARK_THEME.text} wrapMode="word" width={WIDTH}>{renderInlineMarkdownSpans(content, DARK_THEME, DARK_THEME.text, 'k')}</text></box>
   }
   const setup = await testRender(<Body />, { width: WIDTH + 2, height: 8 })
@@ -49,6 +52,7 @@ for (const sample of accepted) {
   assert.equal(isPlainMarkdownParagraph(sample), true, `gate refused ${JSON.stringify(sample)}`)
   const [markdown, spans] = [await render(sample, 'markdown'), await render(sample, 'spans')]
   assert.ok(markdown.some((cell) => !cell.split(':')[1].match(/\s/)), `markdown rendered nothing for ${JSON.stringify(sample)}; this compares nothing`)
+  assert.deepEqual(await render(sample, 'buffer'), markdown, `native paragraph differs from <markdown> for ${JSON.stringify(sample)}`)
   assert.deepEqual(spans, markdown, `inline spans differ from <markdown> for ${JSON.stringify(sample)}`)
 }
 console.log(`Plain markdown smoke passed (${accepted.length} paragraphs identical cell for cell; ${refused.length} non-plain constructs refused)`)

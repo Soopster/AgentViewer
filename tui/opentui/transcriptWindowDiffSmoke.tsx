@@ -35,7 +35,16 @@ const cardsFor = (session: Session): TuiTranscriptCard[] => {
   ...card(session), category: 'diff', label: 'fixture.ts', autoFold: false,
   editDiff: `diff --git a/fixture.ts b/fixture.ts\n--- a/fixture.ts\n+++ b/fixture.ts\n@@ -1,2 +1,2 @@\n-before\n+${marker(session)}\n unchanged\n`,
 }
-  return [first, { ...first, key: `${first.key}-second`, label: 'other.ts', compactSummary: 'OTHER_FILE_SUMMARY', lines: [{ text: 'OTHER_FILE_SUMMARY', tone: 'default' }], expandedLines: [{ text: 'OTHER_FILE_SUMMARY', tone: 'default' }], editDiff: first.editDiff!.replaceAll('fixture.ts', 'other.ts').replace(marker(session), 'SECOND_FILE_ONLY') }]
+  const cards: TuiTranscriptCard[] = [first, { ...first, key: `${first.key}-second`, label: 'other.ts', compactSummary: 'OTHER_FILE_SUMMARY', lines: [{ text: 'OTHER_FILE_SUMMARY', tone: 'default' }], expandedLines: [{ text: 'OTHER_FILE_SUMMARY', tone: 'default' }], editDiff: first.editDiff!.replaceAll('fixture.ts', 'other.ts').replace(marker(session), 'SECOND_FILE_ONLY') }]
+  if (process.env.AV_DIFF_HOVER_SCROLLBACK === '1' && session.sessionId === SESSIONS[0]!.sessionId) {
+    const tools = ['alpha', 'beta'].map((key): TuiTranscriptCard => {
+      const lines = [{ text: 'tool Bash: $ cat ' + key, tone: 'tool' as const }, { text: key, tone: 'result_ok' as const }]
+      return { ...card(session), key, label: 'Bash', category: 'technical', autoFold: true, lines, expandedLines: [...lines, { text: 'extra output', tone: 'result_ok' }] }
+    })
+    const group = { ...tools[0]!, key: 'hover-group', agentToolCards: tools }
+    cards.push(group)
+  }
+  return cards
 }
 const detailFor = (session: Session) => ({
   info: { sessionId: session.sessionId, provider: 'claude' as const, cwd: CWD },
@@ -140,6 +149,30 @@ try {
   if (process.env.AV_DIFF_HOVER_SCROLLBACK === '1') {
     const headerId = `collapsed-diff-header:${SESSIONS[0]!.sessionId}-card`
     await waitFor('collapsed diff preview', () => !!frame(headerId))
+    const alpha = frame('tool-row:alpha')
+    const beta = frame('tool-row:beta')
+    if (!alpha || !beta) throw new Error('Missing hover targets')
+    const toolX = alpha.x + 6
+    const original = inkAt(toolX, alpha.y)
+    const neighbour = inkAt(toolX, beta.y)
+    await act(async () => { await setup.mockMouse.moveTo(toolX, alpha.y + 1) }); await settle(100)
+    check(inkAt(toolX, alpha.y).bg !== original.bg && inkAt(toolX, alpha.y).fg === original.fg, 'command hover must tint only the background')
+    check(inkAt(toolX, beta.y).bg === neighbour.bg, 'hover leaked to another command')
+    await act(async () => { await setup.mockMouse.moveTo(toolX, beta.y) }); await settle(100)
+    check(inkAt(toolX, alpha.y).bg === original.bg && inkAt(toolX, beta.y).bg !== neighbour.bg, 'hover did not follow the mouse')
+    await act(async () => { await setup.mockMouse.moveTo(1, 0) }); await settle(100)
+    check(inkAt(toolX, beta.y).bg === neighbour.bg, 'leaving the pane did not clear hover')
+    await act(async () => { await setup.mockMouse.click(toolX, alpha.y + 1) }); await settle()
+    const opened = frame('tool-row-open:alpha')
+    if (!opened || !frame('tool-row:beta')) throw new Error('Clicking the preview should open only alpha')
+    await act(async () => { await setup.mockMouse.moveTo(1, 0) }); await settle(100)
+    const body = inkAt(toolX, opened.y + 1)
+    await act(async () => { await setup.mockMouse.moveTo(toolX, opened.y + 1) }); await settle(100)
+    check(inkAt(toolX, opened.y + 1).bg === body.bg, 'expanded output should remain untinted')
+    await act(async () => { await setup.mockMouse.click(toolX + 3, opened.y + 1) }); await settle()
+    check(frame('tool-row-open:alpha'), 'clicking expanded output should leave it open')
+    await act(async () => { await setup.mockMouse.click(toolX, opened.y) }); await settle()
+    check(frame('tool-row:alpha'), 'clicking the command should fold its output')
     const header = frame(headerId)!
     const x = header.x + 6
     const previewY = header.y + 2

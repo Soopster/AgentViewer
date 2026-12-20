@@ -1,9 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { subscribeTranscriptEvent } from '../transcriptEvents'
 import { projectedPrefix } from './liveProjection'
-import { scrollbackPositions } from '../scrollbackPositions'
-import { scrollbackSummary } from '../scrollbackDocument'
-import { packedLineCount, packedMarkdownLength } from '../transcriptBodies'
+import { estimateHeight, layoutTranscript, residentWindow, readerSlideDirection, type KeyLookup, type PageLayout } from '../transcriptLayout'
 import { earlierMessagesText } from './chromeText'
 import { viewCardStyle, viewQuietTurns, viewPlainTurnSummary, type ViewSpec } from '../../viewSpec'
 import { readReaderLayout, measureReaderRowHeights } from '../readerLayout'
@@ -12,7 +10,7 @@ import { logCardRecompute } from '../metricsLogger'
 import { LayoutEvents, type Renderable, type ScrollBoxRenderable } from '@opentui/core'
 import { pruneUnmountedCardData } from '../readerCardCache'
 import { RowHeightIndex } from '../rowHeightIndex'
-import { deriveRowReaderWindow, stepReaderWindow, type ReaderWindow, type ReaderWindowStore } from '../readerWindowStore'
+import { stepReaderWindow, type ReaderWindow, type ReaderWindowStore } from '../readerWindowStore'
 import { useRenderer } from '@opentui/react'
 import { type TuiTranscriptCard } from '../../format'
 import { type TuiTranscriptView } from '../../theme'
@@ -32,24 +30,7 @@ import { findReaderCard, readerLayoutOffset, readerRowKey } from './readerRows'
 import { cardDiffView, agentToolCardsFor, countCodeBlockLines, usesAgentCardPresentation, showsFullProse, renderedBodyLines, computeAllLandmarks, historicalTurnSummaries } from './transcriptRows'
 import { type TranscriptCardSelectionVariants, type TranscriptCardVariantCacheEntry, cachedTranscriptCardSelectionVariants, selectTranscriptCardVariants } from './TranscriptCard'
 
-// A cached tab remounts with the same immutable cards and expansion set.
-// Keep at most one unmeasured layout per projection. Each pane refines
-// its own copy so measurements never leak between windows.
-type KeyLookup = Pick<ReadonlySet<string>, 'has'> & { hasCard?: (card: TuiTranscriptCard) => boolean }
 const ALL_KEYS: KeyLookup = { has: () => true }
-const initialHeights = new WeakMap<readonly TuiTranscriptCard[], {
-  expanded: KeyLookup; layout: string; index: RowHeightIndex
-}>()
-
-function estimateHeight(card: TuiTranscriptCard, expanded: boolean,
-  measuredHeights: Map<string, { expanded: boolean; height: number }>, rightPaneWidth: number, gap: number) {
-  const measured = measuredHeights.get(card.key)
-  if (measured && measured.expanded === expanded) return measured.height
-  const summary = scrollbackSummary(card)
-  const lineCount = expanded ? summary?.lineCount ?? packedLineCount(card) ?? card.expandedLines.length : card.lines.length
-  const prose = expanded ? Math.ceil((summary?.chars ?? packedMarkdownLength(card) ?? card.markdownContent?.length ?? 0) / Math.max(rightPaneWidth - 8, 20)) : 0
-  return 3 + gap + Math.max(lineCount, prose)
-}
 
 // The mounted slice of the transcript: the window derivation and the whole
 // per-card pipeline (stableCardData → allLandmarks → cardDisplayData → card
@@ -255,18 +236,12 @@ export function useReaderWindowSliding({
       const viewportRows = sb.viewport.height
       const maxScroll = sb.scrollHeight - viewportRows
       if (maxScroll <= 0) return
-      // Never more than a third of the mounted rows, so the two thresholds
-      // cannot overlap however short the window's content is.
-      const ahead = Math.min(READER_SLIDE_AHEAD_VIEWPORTS * viewportRows, Math.floor(maxScroll / 3))
       const { start, end, total, settled } = gaugeRef.current
-      // Still growing toward the last target: the rows are already on their way.
       if (!settled) return
-      if (start > 0 && (scrollTop <= READER_EDGE_ROWS || (seen.direction < 0 && scrollTop <= ahead))) {
-        requestSlide(-1)
-      } else if (end < total
-        && (maxScroll - scrollTop <= READER_EDGE_ROWS || (seen.direction > 0 && maxScroll - scrollTop <= ahead))) {
-        requestSlide(1)
-      }
+      const direction = readerSlideDirection(scrollTop, maxScroll, seen.direction,
+        READER_EDGE_ROWS, READER_SLIDE_AHEAD_VIEWPORTS * viewportRows)
+      if (direction < 0 && start > 0) requestSlide(-1)
+      else if (direction > 0 && end < total) requestSlide(1)
     }
     renderer.setFrameCallback(onFrame)
     return () => renderer.removeFrameCallback(onFrame)
@@ -411,52 +386,22 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     return estimateHeight(card, expanded, measuredHeights, rightPaneWidth, densityState.cardGap)
   }) : undefined, [prefix, prefixKeys, viewSpec.foldDefault, isScrollbackView, scrollbackExpanded,
     isChatLikeView, measuredHeights, rightPaneWidth, densityState.cardGap])
-  // Keep just the last committed numeric layout. A new directory, width,
-  // or fold policy invalidates it. Never hold a prior hydrated card array.
   const resident = inputs.resident
-  const positions = resident && scrollbackPositions(visibleTranscriptCards)
-  const pageLayout = useMemo(() => positions?.unique ? {} : null, [
-    positions, measureContext, viewSpec.foldDefault, viewSpec.toolRows, viewSpec.agentCards,
-    expandedCardKeys, collapsedCardKeys, isChatLikeView, isScrollbackView, scrollbackExpanded,
-  ])
-  const lastPage = useRef<{ layout: object; range: ReaderWindow; rows: RowHeightIndex } | null>(null)
-  const rowIndex = useMemo(() => {
-    const heightAt = (index: number) => {
-      const card = visibleTranscriptCards[index]!
-      return estimateHeight(card, cardExpanded(card), measuredHeights, rightPaneWidth, densityState.cardGap)
-    }
-    if (prefixRows) return prefixRows.withTail(visibleTranscriptCards.length, heightAt)
-    const previous = lastPage.current
-    if (resident && previous && pageLayout === previous.layout) {
-      return previous.rows.withPage(previous.range, resident, heightAt)
-    }
-    const reusable = !resident && measuredHeights.size === 0 && visibleTranscriptCards.length >= 512
-    const layout = `${measureContext}:${viewSpec.foldDefault}:${isChatLikeView}:${isScrollbackView && scrollbackExpanded}`
-    const cached = reusable ? initialHeights.get(visibleTranscriptCards) : undefined
-    if (cached && cached.layout === layout && cached.expanded === resolvedExpandedKeys) {
-      return new RowHeightIndex(cached.index)
-    }
-    const rows = new RowHeightIndex(visibleTranscriptCards.length, heightAt)
-    if (reusable) initialHeights.set(visibleTranscriptCards, { expanded: resolvedExpandedKeys, layout, index: new RowHeightIndex(rows) })
-    return rows
-  }, [prefixRows, resident, pageLayout, visibleTranscriptCards, cardExpanded, rightPaneWidth, densityState.cardGap, measuredHeights,
-    measureContext, viewSpec.foldDefault, isChatLikeView, isScrollbackView, scrollbackExpanded, resolvedExpandedKeys])
-  // Native measurements can be shorter than the initial estimates. A
-  // compact tail is complete even when the overscan would reach beyond it.
-  // Let it settle so an upward wheel can request the next page.
-  useLayoutEffect(() => {
-    lastPage.current = pageLayout && resident ? { layout: pageLayout, range: resident, rows: rowIndex } : null
-  }, [pageLayout, resident, rowIndex])
-  const tailLimit = resident && resident.end === rowIndex.length && (followTail || readerWindowStart === null)
-    ? Math.min(READER_CARD_WINDOW, Math.max(1, resident.end - resident.start)) : READER_CARD_WINDOW
-  let targetWindow = deriveRowReaderWindow(rowIndex, tailLimit, rowBudget, followTail, readerWindowStart)
-  // A cold jump can outrun the worker. Only mount actual message bodies.
-  const waitingForPage = resident && (targetWindow.start < resident.start || targetWindow.end > resident.end)
-  if (waitingForPage) {
-    const start = Math.max(resident.start, Math.min(targetWindow.start, resident.end - READER_CARD_WINDOW))
-    const target = deriveRowReaderWindow(rowIndex, READER_CARD_WINDOW, rowBudget, false, start)
-    targetWindow = { ...target, start, end: Math.min(resident.end, Math.max(start + 1, target.end)) }
-  }
+  const lastPage = useRef<PageLayout | null>(null)
+  const { rows: rowIndex, page } = useMemo(() => layoutTranscript({
+    cards: visibleTranscriptCards, resident, prefixRows, measuredHeights, cardExpanded,
+    width: rightPaneWidth, gap: densityState.cardGap, expanded: resolvedExpandedKeys,
+    policy: JSON.stringify([transcriptView, viewSpec.foldDefault, viewSpec.toolRows,
+      viewSpec.agentCards, isChatLikeView, isScrollbackView && scrollbackExpanded]),
+    opened: expandedCardKeys, folded: collapsedCardKeys, previous: lastPage.current,
+  }), [prefixRows, resident, visibleTranscriptCards, cardExpanded, rightPaneWidth, densityState.cardGap,
+    measuredHeights, transcriptView, viewSpec.foldDefault, viewSpec.toolRows, viewSpec.agentCards,
+    isChatLikeView, isScrollbackView, scrollbackExpanded, resolvedExpandedKeys, expandedCardKeys, collapsedCardKeys])
+  // Render can be abandoned. Only publish the page after React commits it.
+  useLayoutEffect(() => { lastPage.current = page }, [page])
+  const { targetWindow, waitingForPage } = residentWindow(
+    rowIndex, READER_CARD_WINDOW, rowBudget, followTail, readerWindowStart, resident,
+  )
   useEffect(() => {
     if (!windowVisible) return
     const measure = () => {

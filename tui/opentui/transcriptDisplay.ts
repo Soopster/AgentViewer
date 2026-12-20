@@ -1,7 +1,7 @@
 import { buildThreadedMessages, computeTurnDurationsMs, stripToolCallBlocks, type ThreadedMessage } from '../../lib/threading'
 import type { SessionMessage } from '../../lib/types'
 import { blocksNeedTuiAnsi, buildTranscriptTaskContext, ensureTuiAnsiHighlighter, ensureTuiMermaidRenderer, formatTranscriptCard, textNeedsTuiMermaid } from '../format'
-import type { PageQuery, PageRow } from './transcriptPages'
+import type { DisplayRows, PageQuery, PageRow } from './transcriptPages'
 
 /** Loads the Mermaid renderer only for a transcript that actually contains a
  *  Mermaid fence. The renderer costs ~21MB of RSS to evaluate and almost no
@@ -31,7 +31,7 @@ export async function ensureAnsiForTranscript(threaded: ThreadedMessage[]): Prom
   }
 }
 
-export async function buildDisplayRows(rawMessages: SessionMessage[], query: PageQuery): Promise<PageRow[]> {
+export async function buildDisplayRows(rawMessages: SessionMessage[], query: PageQuery): Promise<DisplayRows> {
   // Full context for pairing, task state and durations, without installing
   // a full-delivery or incremental baseline for this background reader.
   const threaded = buildThreadedMessages(rawMessages)
@@ -40,8 +40,17 @@ export async function buildDisplayRows(rawMessages: SessionMessage[], query: Pag
   const visible = query.showToolCalls ? threaded : stripToolCallBlocks(threaded)
   const { activeForms, taskRegistry } = buildTranscriptTaskContext(visible)
   const durations = computeTurnDurationsMs(visible)
-  return visible.map(message => {
+  function format(message: ThreadedMessage): PageRow {
     const card = formatTranscriptCard(message, query.density, activeForms, taskRegistry, durations.get(message.uuid), true)
     return 'deferredTool' in card ? { card, blocks: message.blocks } : { card }
-  })
+  }
+  if (!query.scrollback || query.count === 'all') return visible.map(format)
+  // Pairing and durations need the whole thread. Only format the next
+  // group when the page writer asks for it.
+  return {
+    length: visible.length,
+    *[Symbol.iterator]() {
+      for (const message of visible) yield format(message)
+    },
+  }
 }

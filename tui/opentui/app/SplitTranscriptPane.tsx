@@ -57,7 +57,7 @@ import { ComposerWaitingStatus, Spinner, TuiErrorBoundary } from './chrome'
 import { isLiveAssistantTextMessage } from './liveStream'
 import { sessionKey } from './sessionList'
 import { transcriptAccent, mixHexColor, diffHoverBackground, turnSummaryMouseProps, streamLandmarkText, streamCompletedTurnHint } from './transcriptStyle'
-import { readerRowCard, findReaderCard, findToolRow } from './readerRows'
+import { readerRowCard, findReaderCard, findToolRow, paintReaderHover } from './readerRows'
 import { groupStreamToolCards, agentToolCardsFor, stickyPromptText, lightweightTranscriptRows, visibleCardsForTranscriptView, resolveExpandedCardKeys, cardFoldsByDefault, scrollbackParkedCursorKey } from './transcriptRows'
 import { type ReaderScrollFixup, type ReaderWindowGauge, type ReaderWindowOutput, type TranscriptWindowInputs, useReaderWindowSliding, TranscriptWindowBody } from './TranscriptWindowBody'
 import { SectionFrame } from './borders'
@@ -889,7 +889,7 @@ export function SplitTranscriptPaneInner({
       if (!sb || saved == null) { restoreHold.current = false; blockRestore.current = null; return }
       let anchor = position?.anchorKey ? findReaderCard(sb.content, `card:${position.anchorKey}`) : undefined
       if (!anchor && position?.anchorKey && tries++ < 120) {
-        const index = allPaneCards.findIndex(card => card.key === position.anchorKey)
+        const index = firstCardIndex(allPaneCards, position.anchorKey)
         if (index >= 0) { windowStore.set(Math.max(0, index - 2)); timer = setTimeout(restore, READER_FIXUP_RETRY_MS); return }
       }
       const block = anchor && blockRestore.current ? anchor.findDescendantById(blockRestore.current.id) : undefined
@@ -994,11 +994,11 @@ export function SplitTranscriptPaneInner({
   }
   // Hover marks what a click would fold or open. It paints the renderable
   // directly: a React state here would re-render the window per pointer move.
-  const hoveredRowRef = useRef<{ node: Renderable & { backgroundColor?: unknown }; background: unknown } | null>(null)
+  const hoveredRowRef = useRef<ReturnType<typeof paintReaderHover>>(null)
   const clearTranscriptHover = () => {
     const hovered = hoveredRowRef.current
     hoveredRowRef.current = null
-    if (hovered) hovered.node.backgroundColor = hovered.background
+    hovered?.restore()
   }
   useEffect(() => clearTranscriptHover, [])
   const expandedDiffHeaderAt = (event: MouseEvent) => {
@@ -1013,10 +1013,10 @@ export function SplitTranscriptPaneInner({
     const expandedHeader = expandedDiffHeaderAt(event)
     if (!paneScrollbackLike && !expandedHeader) return clearTranscriptHover()
     const hit = transcriptCardAtMouse(event)
-    let target: (Renderable & { backgroundColor?: unknown }) | undefined
+    let target: Renderable | undefined
     if (hit) {
       const cardKey = hit.id.slice('card:'.length)
-      const card = allPaneCards.find((entry) => entry.key === cardKey)
+      const card = allPaneCards[firstCardIndex(allPaneCards, cardKey)]
       if (card?.category === 'diff') {
         if (event.y === hit.y) {
           const header = hit.findDescendantById(`expanded-diff-header:${cardKey}`)
@@ -1034,10 +1034,10 @@ export function SplitTranscriptPaneInner({
     if (hoveredRowRef.current?.node === target) return
     clearTranscriptHover()
     if (!target) return
-    hoveredRowRef.current = { node: target, background: target.backgroundColor }
-    target.backgroundColor = target.id.startsWith('collapsed-diff-header:') || target.id.startsWith('expanded-diff-header:')
+    const color = target.id.startsWith('collapsed-diff-header:') || target.id.startsWith('expanded-diff-header:')
       ? diffHoverBackground(theme.surface, theme)
       : mixHexColor(theme.cyan, theme.surface, 0.14) ?? theme.surface3
+    hoveredRowRef.current = paintReaderHover(target, color)
   }
   const releaseTranscript = (event: MouseEvent) => {
     const press = transcriptPressRef.current
@@ -1048,7 +1048,7 @@ export function SplitTranscriptPaneInner({
     const hit = press.card ?? transcriptCardAtMouse(event)
     if (!hit) return
     const cardKey = hit.id.slice('card:'.length)
-    const card = allPaneCards.find((entry) => entry.key === cardKey)
+    const card = allPaneCards[firstCardIndex(allPaneCards, cardKey)]
     if (!paneScrollbackLike) {
       if (card?.category !== 'diff' || event.y !== hit.y) return
       const header = hit.findDescendantById(`expanded-diff-header:${cardKey}`)

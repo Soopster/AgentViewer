@@ -33,45 +33,69 @@ export function scrollbackEntries(length: number) {
 type Entries = ReturnType<typeof scrollbackEntries>
 export type ScrollbackIndex = { id: string; entries: Entries; task: TaskStripState | null }
 
-// Same order as projectTranscriptCards: filter, coalesce subagents, drop
-// ghosts, THEN group tools. Each page boundary is a complete display row.
-export function indexScrollback(input: PageRow[], view: ScrollbackView, hydrate: (row: PageRow) => Card) {
-  const filtered = input.filter(({ card }) => card.category !== 'system'
-    && (view.showThinking || !isThinkingOnlyCard(card)) && (view.showSubagents || !card.subagentDepth))
-  const rows: PageRow[] = []
-  const starts: number[] = []
-  let task: TaskStripState | null = null
-  let tools = false
-  for (let i = 0; i < filtered.length;) {
-    const row = filtered[i]!
-    let end = i + 1
-    if (row.card.subagents) while (end < filtered.length && filtered[end]!.card.subagents) end++
-    const merged = end > i + 1 ? mergeSubagentRun(filtered.slice(i, end).map(hydrate)) : undefined
-    const card = merged ?? (row.blocks ? hydrate(row) : row.card)
-    i = end
-    if (isStreamGhostCard(card)) continue
-    const tool = card.category === 'technical'
-    if (!tool || !tools) starts.push(rows.length)
-    tools = tool
-    if (card.lines[0]?.text.startsWith('tool TodoWrite') || card.toolNames?.some(name => canonicalToolName(name) === 'TodoWrite')) {
-      task = latestTaskStrip([card])
+// Subagent runs span filtered rows. Only a run that actually merges
+// needs all of its cards hydrated.
+function* visibleRows(input: Iterable<PageRow>, view: ScrollbackView, hydrate: (row: PageRow) => Card) {
+  let agents: PageRow[] = []
+  const merge = () => agents.length === 1 ? agents[0]! : { card: mergeSubagentRun(agents.map(hydrate)) }
+  for (const row of input) {
+    const { card } = row
+    if (card.category === 'system' || (!view.showThinking && isThinkingOnlyCard(card))
+      || (!view.showSubagents && card.subagentDepth)) continue
+    if (card.subagents) {
+      agents.push(row)
+      continue
     }
-    rows.push(merged ? { card: merged } : row)
+    if (agents.length) {
+      yield merge()
+      agents = []
+    }
+    yield row
   }
-  const entries = scrollbackEntries(starts.length)
-  for (let i = 0; i < starts.length; i++) {
-    const start = starts[i]!
-    const end = starts[i + 1] ?? rows.length
-    const first = rows[start]!.card
-    const count = end - start
+  if (agents.length) yield merge()
+}
+
+// Same order as projectTranscriptCards: filter, coalesce subagents, drop
+// ghosts, THEN group tools. A tool run never straddles a page boundary.
+export function* scrollbackGroups(input: Iterable<PageRow>, view: ScrollbackView, hydrate: (row: PageRow) => Card) {
+  let tools: PageRow[] = []
+  for (const row of visibleRows(input, view, hydrate)) {
+    // Most deferred tools already have visible preview lines.
+    if (isStreamGhostCard(row.card) && (!row.blocks || isStreamGhostCard(hydrate(row)))) continue
+    if (row.card.category === 'technical') {
+      tools.push(row)
+      continue
+    }
+    if (tools.length) {
+      yield tools
+      tools = []
+    }
+    yield [row]
+  }
+  if (tools.length) yield tools
+}
+
+// The source length bounds the number of groups. Trim the columns before
+// serialization so neither the wire nor the reader pays for filtered rows.
+export function indexScrollback(length: number, hydrate: (row: PageRow) => Card) {
+  const entries = scrollbackEntries(length)
+  let size = 0
+  let task: TaskStripState | null = null
+  function append(rows: PageRow[]) {
+    const i = size++
+    const first = rows[0]!.card
+    const count = rows.length
     let failures = 0
     let latest = first.timestampMs
-    for (let j = start; j < end; j++) {
-      const card = rows[j]!.card
+    for (const row of rows) {
+      const card = row.card
+      if (card.lines[0]?.text.startsWith('tool TodoWrite') || card.toolNames?.some(name => canonicalToolName(name) === 'TodoWrite')) {
+        task = latestTaskStrip([row.blocks ? hydrate(row) : card])
+      }
       if (card.lines.some(line => line.tone === 'result_error')) failures++
       if (card.timestampMs != null && (latest == null || latest < card.timestampMs)) latest = card.timestampMs
     }
-    entries.keys[i] = count === 1 ? first.key : streamGroupKey(first.key, rows[end - 1]!.card.key, count)
+    entries.keys[i] = count === 1 ? first.key : streamGroupKey(first.key, rows[count - 1]!.card.key, count)
     const role = roles.indexOf(first.role)
     const category = categories.indexOf(first.category)
     if (role < 0 || category < 0) throw new Error('Unknown Scrollback row kind')
@@ -83,11 +107,21 @@ export function indexScrollback(input: PageRow[], view: ScrollbackView, hydrate:
     entries.calls[i] = first.category === 'technical' ? count : 0
     entries.failures[i] = failures
     if (first.role === 'user') entries.prompts.set(i, first.lines)
-    const edits = count === 1 ? first.fileEdits : mergeFileEditStats(rows.slice(start, end).map(row => row.card.fileEdits))
+    const edits = count === 1 ? first.fileEdits : mergeFileEditStats(rows.map(row => row.card.fileEdits))
     if (edits?.length) entries.edits.set(i, edits)
     if (first.subagents) entries.subagents.set(i, first.subagents)
   }
-  return { rows, starts, index: { id: crypto.randomUUID(), entries, task } }
+  function finish(): ScrollbackIndex {
+    entries.keys.length = size
+    if (size !== length) {
+      entries.kinds = entries.kinds.slice(0, size)
+      entries.timestamps = entries.timestamps.slice(0, size)
+      entries.latest = entries.latest.slice(0, size)
+      for (const field of ['lines', 'chars', 'calls', 'failures'] as const) entries[field] = entries[field].slice(0, size)
+    }
+    return { id: crypto.randomUUID(), entries, task }
+  }
+  return { append, finish }
 }
 
 const navigation = new WeakMap<ScrollbackIndex, Card[]>()

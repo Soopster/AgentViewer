@@ -1,5 +1,5 @@
 import { TranscriptPageStore } from './transcriptPageStore'
-import { indexScrollback, scrollbackEntries, type ScrollbackIndex, type ScrollbackView } from './scrollbackDocument'
+import { indexScrollback, scrollbackGroups, scrollbackEntries, type ScrollbackIndex, type ScrollbackView } from './scrollbackDocument'
 import { sessionIdentityKey } from './sessionIdentity'
 import type { Session } from '../../lib/types'
 import type { ThreadedMessage } from '../../lib/threading'
@@ -24,6 +24,7 @@ export type PageQuery = {
   skip?: number // projected rows after the requested range
 }
 export type PageRow = { packed?: PackedBody; card: TuiTranscriptCard; blocks?: ThreadedMessage['blocks'] }
+export type DisplayRows = Iterable<PageRow> & { length: number }
 export type PageRange = {
   directory?: ScrollbackIndex
   directoryId?: string
@@ -39,12 +40,12 @@ function hydrated(row: PageRow) {
   return deferTranscriptCardSearchText({ ...row.card }, row.blocks)
 }
 
-function activity(rows: PageRow[]) {
-  const error = rows.findLast(row => row.card.lines.some(line => line.tone === 'result_error'))
+function hasError(row: PageRow) { return row.card.lines.some(line => line.tone === 'result_error') }
+
+function activity(cardCount: number, last?: PageRow, error?: PageRow) {
   const errorVersion = error ? compactStableFingerprint([error.card.key, hydrated(error).searchText]) : null
-  const last = rows.at(-1)
-  const version = compactStableFingerprint([rows.length, last?.card.key, last && hydrated(last).searchText, null])
-  return { cardCount: rows.length, errorVersion, version }
+  const version = compactStableFingerprint([cardCount, last?.card.key, last && hydrated(last).searchText, null])
+  return { cardCount, errorVersion, version }
 }
 
 // Map lightweight display positions to wire offsets. Preserve the complete
@@ -91,7 +92,14 @@ export type CompiledDisplay = {
   sheet: Sheet
   parts: Map<number, Uint8Array>
 }
-type Build = () => Promise<PageRow[] | CompiledDisplay>
+type Build = () => Promise<DisplayRows | CompiledDisplay>
+type Write = (part: number, bytes: Uint8Array) => void
+
+function* lightweightGroups(rows: PageRow[]) {
+  const starts = rowStarts(rows)
+  for (let i = 0; i < starts.length; i++) yield rows.slice(starts[i], starts[i + 1])
+}
+
 type Codec = {
   zstdCompressSync(input: ArrayBuffer, options: { level: number }): Uint8Array
   zstdDecompressSync(input: Uint8Array): Uint8Array
@@ -174,7 +182,7 @@ export class TranscriptPages {
       const rows = await build()
       signal?.throwIfAborted()
       if (!Array.isArray(rows)) throw new Error('Expected complete display')
-      const summary = activity(rows)
+      const summary = activity(rows.length, rows.at(-1), rows.findLast(hasError))
       await packColdBodies(rows, signal)
       return { rows, total: rows.length, start: 0, ...summary }
     }
@@ -200,7 +208,7 @@ export class TranscriptPages {
       this.building = sessionIdentityKey(query.session)
       const source = await build()
       signal?.throwIfAborted()
-      if (!Array.isArray(source)) {
+      if ('sheet' in source) {
         // A disposable compiler sends compressed pages over private IPC.
         // Only the requested range is ever decoded by the long-lived worker.
         if (this.epoch !== epoch) throw new Error('Transcript changed during compilation')
@@ -216,18 +224,24 @@ export class TranscriptPages {
           transient = source.parts
         }
       } else {
-        const projection = query.scrollback && indexScrollback(source, query.scrollback, hydrated)
-        const rows = projection?.rows ?? source
-        const starts = projection?.starts ?? rowStarts(rows)
-        sheet = { id: ++this.nextId, owner: this.building, pages: [], bytes: 0, summary: { total: starts.length, directoryId: projection?.index.id, ...activity(source) } }
-        const { start, end } = bounds(starts.length, query.count)
-        direct = { ...sheet.summary, directory: projection?.index, start, rows: rows.slice(starts[start] ?? rows.length, starts[end] ?? rows.length) }
         if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
-        if (starts.length) {
-          const stored = await this.persist(sheet, starts, rows, projection?.index, serialize, epoch, signal)
-          if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
-          if (!stored) return direct
+        const id = ++this.nextId
+        try { this.store ??= TranscriptPageStore.open() } catch { /* Direct delivery still works. */ }
+        const store = this.store
+        let committed = false
+        try {
+          const result = await this.encodePages(source, query, serialize,
+            store && ((part, bytes) => store.write(id, part, bytes)), epoch, signal)
+          sheet = { ...result.sheet, id, owner: this.building }
+          const { start, end } = bounds(sheet.summary.total, query.count)
+          direct = { ...sheet.summary, directory: result.directory, start, rows: result.range(start, end) }
+          if (!result.stored) return direct
           this.bytes += sheet.bytes
+          committed = true
+        } finally {
+          if (!committed && store && store === this.store) {
+            try { store.release(id) } catch { /* Best effort after I/O failure. */ }
+          }
         }
       }
     }
@@ -270,49 +284,35 @@ export class TranscriptPages {
   }
 
   // Used only in the disposable process. No SQLite connection crosses IPC.
-  async compile(source: PageRow[], query: PageQuery): Promise<CompiledDisplay | undefined> {
+  async compile(source: DisplayRows, query: PageQuery): Promise<CompiledDisplay | undefined> {
     // @ts-ignore Bun-only private IPC
     const { serialize } = await import('bun:jsc')
-    const projection = query.scrollback && indexScrollback(source, query.scrollback, hydrated)
-    const rows = projection?.rows ?? source
-    const starts = projection?.starts ?? rowStarts(rows)
-    const sheet: Sheet = { id: 0, owner: '', pages: [], bytes: 0,
-      summary: { total: starts.length, directoryId: projection?.index.id, ...activity(source) } }
     const parts = new Map<number, Uint8Array>()
-    const ok = await this.encodePages(sheet, starts, rows, projection?.index, serialize,
-      (part, bytes) => { parts.set(part, bytes) }, this.epoch)
-    return ok ? { sheet, parts } : undefined
+    const { sheet, stored } = await this.encodePages(source, query, serialize,
+      (part, bytes) => { parts.set(part, bytes) }, this.epoch, undefined, false)
+    return stored ? { sheet, parts } : undefined
   }
 
-  // Publish the directory only after the last write. Failed admission,
-  // cancellation and concurrent invalidation must release every written part.
-  private async persist(sheet: Sheet, starts: number[], rows: PageRow[], directory: ScrollbackIndex | undefined,
-    serialize: (value: unknown) => ArrayBuffer, epoch: number, signal?: AbortSignal): Promise<boolean> {
-    if (!this.store) {
-      try { this.store = TranscriptPageStore.open() }
-      catch { return false }
+  // One pass for both the compiler and the worker. Keep a batch, the
+  // requested window and scalar activity state. Failed admission must
+  // still deliver that window without another provider read.
+  private async encodePages(source: DisplayRows, query: PageQuery,
+    serialize: (value: unknown) => ArrayBuffer, write: Write | undefined,
+    epoch: number, signal?: AbortSignal, direct = true) {
+    const check = () => {
+      signal?.throwIfAborted()
+      if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
     }
-    const store = this.store
-    let committed = false
-    try {
-      committed = await this.encodePages(sheet, starts, rows, directory, serialize,
-        (part, bytes) => store.write(sheet.id, part, bytes), epoch, signal)
-      return committed
-    } finally {
-      if (!committed && store === this.store) store.release(sheet.id)
-    }
-  }
-
-  private async encodePages(sheet: Sheet, starts: number[], rows: PageRow[], directory: ScrollbackIndex | undefined,
-    serialize: (value: unknown) => ArrayBuffer, write: (part: number, bytes: Uint8Array) => void,
-    epoch: number, signal?: AbortSignal): Promise<boolean> {
-    signal?.throwIfAborted()
-    if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
-    if (directory) {
-      const bytes = codec.zstdCompressSync(serialize(directory), { level: 1 })
-      sheet.bytes += bytes.byteLength
-      if (sheet.bytes > this.limit) return false
-      write(-1, bytes)
+    check()
+    const pages: Page[] = []
+    let bytesWritten = 0
+    const store = (part: number, raw: ArrayBuffer) => {
+      const bytes = codec.zstdCompressSync(raw, { level: 1 })
+      bytesWritten += bytes.byteLength + (part < 0 ? 0 : 128)
+      if (!write || bytesWritten > this.limit) return false
+      try { write(part, bytes) }
+      catch { return false } // The caller drops every partial write.
+      return true
     }
     const encode = (first: number, groups: PageRow[][]): boolean => {
       const raw = serialize(groups)
@@ -323,21 +323,64 @@ export class TranscriptPages {
         const mid = groups.length >>> 1
         return encode(first, groups.slice(0, mid)) && encode(first + mid, groups.slice(mid))
       }
-      const bytes = codec.zstdCompressSync(raw, { level: 1 })
-      sheet.bytes += bytes.byteLength + 128
-      if (sheet.bytes > this.limit) return false
-      write(first, bytes)
-      sheet.pages.push({ start: first, end: first + groups.length })
+      if (!store(first, raw)) return false
+      pages.push({ start: first, end: first + groups.length })
       return true
     }
-    for (let i = 0; i < starts.length; i += width) {
-      if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
-      const groups = starts.slice(i, i + width).map((offset, j) => rows.slice(offset, starts[i + j + 1] ?? rows.length))
-      if (!encode(i, groups)) return false
-      if (i % (width * 8) === width * 7) await new Promise<void>(resolve => setImmediate(resolve))
-      signal?.throwIfAborted()
+
+    let last: PageRow | undefined
+    let error: PageRow | undefined
+    function* tracked() {
+      for (const row of source) {
+        last = row
+        if (hasError(row)) error = row
+        yield row
+      }
     }
-    if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
-    return true
+    const index = query.scrollback && indexScrollback(source.length, hydrated)
+    const count = query.count === 'all' ? source.length : query.count
+    // The final length is unknown until filtering and grouping finish.
+    // Retain a circular tail ending at the requested offset or EOF.
+    const capacity = count + (query.skip ?? 0)
+    const stop = query.offset === undefined ? Infinity : query.offset + count
+    const window: PageRow[][] = []
+    let stored = !!write
+    let batch: PageRow[][] = []
+    let total = 0
+    const groups = query.scrollback
+      ? scrollbackGroups(tracked(), query.scrollback, hydrated)
+      : lightweightGroups(Array.isArray(source) ? source : Array.from(tracked()))
+    if (!query.scrollback && Array.isArray(source)) {
+      last = source.at(-1)
+      error = source.findLast(hasError)
+    }
+    for (const group of groups) {
+      index?.append(group)
+      if (direct && total < stop) window[total % capacity] = group
+      total++
+      if (stored) {
+        batch.push(group)
+        if (batch.length === width) {
+          stored = encode(total - width, batch)
+          batch = []
+        }
+      }
+      if (total % (width * 8) === 0) {
+        await new Promise<void>(resolve => setImmediate(resolve))
+        check()
+      }
+    }
+    check()
+    if (stored && batch.length) stored = encode(total - batch.length, batch)
+    const directory = index?.finish()
+    if (stored && directory) stored = store(-1, serialize(directory))
+    const sheet: Sheet = { id: 0, owner: '', pages, bytes: bytesWritten,
+      summary: { total, directoryId: directory?.id, ...activity(source.length, last, error) } }
+    function range(start: number, end: number) {
+      const rows: PageRow[] = []
+      for (let i = start; i < end; i++) for (const row of window[i % capacity]!) rows.push(row)
+      return rows
+    }
+    return { sheet, directory, stored, range }
   }
 }

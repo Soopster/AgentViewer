@@ -36,8 +36,19 @@ try {
   await setup.flush()
   assert(measurements > afterGrow, 'shrinking must also exercise native layout')
   assert.equal(index.offset(3), 106)
+  // Sliding the next sibling out of view must preserve an explicit zero gap.
+  setup.renderer.root.off(LayoutEvents.LAYOUT_CHANGED, measure)
+  first.marginBottom = 0
+  await setup.flush()
+  measureReaderRowHeights([first, second], 1, index, 1)
+  const measured = index.height(1)
+  measureReaderRowHeights([first], 1, index, 1)
+  assert.equal(index.height(1), measured)
+  assert.equal(measured, expectedFirst)
+  measureReaderRowHeights([first], 3, index, 1)
+  assert.equal(index.height(3), expectedFirst + 1, 'document end preserves the reader spacing')
   measureReaderRowHeights([], 0, index, 1)
-  assert.equal(index.offset(3), 106, 'empty mounted window preserves estimates')
+  assert.equal(index.offset(3), 105, 'empty mounted window preserves estimates')
   console.log('Reader row measurement smoke passed (same-frame growth/shrink, gaps, mounted offset)')
 } finally {
   setup.renderer.root.off(LayoutEvents.LAYOUT_CHANGED, measure)

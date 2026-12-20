@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { dispatchRootKey, keyFromLabel, type SyntheticKey } from '../mouseKeys'
 import type { ComposerStripPart } from '../../../lib/composerStrip'
-import { TextAttributes } from '@opentui/core'
+import { parseColor, StyledText, TextAttributes, type TextChunk } from '@opentui/core'
 import React, { useSyncExternalStore } from 'react'
 import { hasTuiLinkTarget, parseTuiLineTokens } from '../../../lib/tuiLinkTargets'
 import type { TuiThemePalette } from '../../theme'
@@ -138,9 +138,9 @@ export function wrapLivePreviewTail(value: string, width: number, maxLines: numb
 
   return wrapped.slice(-maxLines)
 }
-export function renderInlineTextSegments(segments: InlineTextSegment[], width: number, padFg: string, hover?: { index: number; bg: string}  | null): React.ReactNode[] {
-  if (width <= 0) return []
-  const out: React.ReactNode[] = []
+function emitSegments(segments: readonly InlineTextSegment[], width: number, padFg: string,
+  emit: (key: number | string, text: string, fg: string, bg?: string, attributes?: number) => void,
+  hover?: { index: number; bg: string } | null) {
   let remaining = width
   for (let i = 0; i < segments.length; i += 1) {
     if (remaining <= 0) break
@@ -155,18 +155,49 @@ export function renderInlineTextSegments(segments: InlineTextSegment[], width: n
       const start = clipped.indexOf(label)
       // Under the pointer the label takes a raised background, so it reads as a button.
       const labelBg = hover?.index === i ? hover.bg : segment.bg
-      if (start > 0) out.push(<span key={`${i}a`} fg={segment.fg} bg={segment.bg}>{clipped.slice(0, start)}</span>)
-      out.push(<span key={i} fg={segment.fg} bg={labelBg} attributes={(segment.attributes ?? 0) | TextAttributes.UNDERLINE}>{label}</span>)
-      if (start + label.length < clipped.length) out.push(<span key={`${i}b`} fg={segment.fg} bg={segment.bg}>{clipped.slice(start + label.length)}</span>)
+      if (start > 0) emit(`${i}a`, clipped.slice(0, start), segment.fg, segment.bg)
+      emit(i, label, segment.fg, labelBg, (segment.attributes ?? 0) | TextAttributes.UNDERLINE)
+      if (start + label.length < clipped.length) emit(`${i}b`, clipped.slice(start + label.length), segment.fg, segment.bg)
     } else {
-      out.push(<span key={i} fg={segment.fg} bg={segment.bg} attributes={segment.attributes}>{clipped}</span>)
+      emit(i, clipped, segment.fg, segment.bg, segment.attributes)
     }
     remaining -= clipped.length
   }
   if (remaining > 0) {
-    out.push(<span key="pad" fg={padFg}>{' '.repeat(remaining)}</span>)
+    emit('pad', ' '.repeat(remaining), padFg)
   }
+}
+
+export function renderInlineTextSegments(segments: InlineTextSegment[], width: number, padFg: string, hover?: { index: number; bg: string}  | null): React.ReactNode[] {
+  const out: React.ReactNode[] = []
+  emitSegments(segments, width, padFg, (key, text, fg, bg, attributes) => {
+    out.push(<span key={key} fg={fg} bg={bg} attributes={attributes}>{text}</span>)
+  }, hover)
   return out
+}
+
+// A tool is one selectable hit target. Compile its fixed-width rows directly
+// into the OpenTUI text buffer, without a React span per syntax token.
+const colors = new Map<string, ReturnType<typeof parseColor>>()
+function bufferColor(value: string) {
+  const hit = colors.get(value)
+  if (hit) return hit
+  const color = parseColor(value)
+  if (colors.size >= 128) colors.clear()
+  colors.set(value, color)
+  return color
+}
+
+export function transcriptRowBuffer(rows: readonly InlineTextSegment[][], width: number, padFg: string, headerPadFg = padFg) {
+  const chunks: TextChunk[] = []
+  const append = (_key: number | string, text: string, fg: string, bg?: string, attributes?: number) => {
+    chunks.push({ __isChunk: true, text, fg: bufferColor(fg), bg: bg ? bufferColor(bg) : undefined, attributes })
+  }
+  for (const row of rows) {
+    if (chunks.length) chunks[chunks.length - 1]!.text += '\n'
+    emitSegments(row, width, chunks.length ? padFg : headerPadFg, append)
+  }
+  return new StyledText(chunks)
 }
 /**
  * A status row that shows the draft's length. It subscribes to the draft itself, so typing
@@ -243,6 +274,17 @@ function inlineMarkdownTokenAttrs(token: InlineMarkdownToken): number | undefine
   const attributes = bold | underline
   return attributes === 0 ? undefined : attributes
 }
+// Only after isPlainMarkdownParagraph has excluded links and block markup.
+// A plain string can go straight to the text buffer without tokenization.
+export function paragraphContent(text: string, theme: TuiThemePalette, fg: string) {
+  if (!hasInlineMarkdown(text)) return text
+  return new StyledText(parseInlineMarkdownTokens(text).map(token => ({
+    __isChunk: true as const, text: token.text,
+    fg: bufferColor(inlineMarkdownTokenFg(token, theme, fg)),
+    attributes: inlineMarkdownTokenAttrs(token),
+  })))
+}
+
 // `<a href>` is what paints a link id into the cell attributes, which is the
 // only thing `renderer.getLinkAt(x, y)` can read back — a styled <span> with the
 // same text is not clickable. So the element choice here IS the feature.

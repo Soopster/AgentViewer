@@ -1,6 +1,6 @@
 import { documentArray, getRow, joinPieces, type Piece, type PagePart } from './documentPieces'
 import type { SessionMessage } from '../../lib/types'
-import { durableCheckpoint, persistedTurnProgress, installDurableCheckpoint, seedAppendedMessages, advanceDurableCheckpoint } from './messageFingerprint'
+import { sessionMessageFingerprint, checkpointRange, durableCheckpoint, persistedTurnProgress, installDurableCheckpoint, seedAppendedMessages, advanceDurableCheckpoint } from './messageFingerprint'
 
 // Keep just enough information to answer common metadata queries without
 // decoding source. Retain the model and usage in order (including duplicates)
@@ -40,7 +40,8 @@ const views = new WeakMap<readonly SessionMessage[], RawDocument>()
 // at older documents. Even a mid-page rewind shares only the surviving pages.
 export class RawDocument {
   private view?: WeakRef<SessionMessage[]>
-  private constructor(readonly length: number, private pieces: Piece<SessionMessage, RawHeaders>[], readonly checkpoint?: Checkpoint) {}
+  private constructor(readonly length: number, private pieces: Piece<SessionMessage, RawHeaders>[], private durable?: Checkpoint) {}
+  get checkpoint() { return this.durable }
 
   static build(fresh: SessionMessage[], parts: RawPart[], previous?: RawDocument, prefix = 0,
     suffixOnly = false, checkpoint?: Checkpoint) {
@@ -84,12 +85,40 @@ export class RawDocument {
     return rows
   }
 
+  private full?: Checkpoint
+
+  private sequence(kind: 'full' | 'durable'): Checkpoint {
+    const durable = this.durable
+    if (durable && (kind === 'durable' || !durable.hasEphemeral)) return durable
+    if (this.full && (kind === 'full' || !this.full.hasEphemeral)) return this.full
+    let state: Checkpoint | undefined
+    for (const part of this.pieces) {
+      state = 'rows' in part
+        ? checkpointRange(part.rows, kind, 0, part.count, state)
+        : checkpointRange(part.page.read(), kind, part.offset, part.count, state)
+    }
+    this[kind] = state ?? durableCheckpoint([])
+    return this[kind]
+  }
+
+  private lastFingerprint() {
+    if (this.full) return this.full.summary.lastFingerprint
+    if (this.durable && !this.durable.hasEphemeral) return this.durable.summary.lastFingerprint
+    return this.length ? sessionMessageFingerprint(this.at(this.length - 1)) : null
+  }
+
+  sameMessages(other: RawDocument) {
+    if (this === other) return true
+    if (this.length !== other.length || this.lastFingerprint() !== other.lastFingerprint()) return false
+    return this.sequence('full').summary.sequenceFingerprint === other.sequence('full').summary.sequenceFingerprint
+  }
+
   progress(baseline: number) {
-    return persistedTurnProgress(this.checkpoint ?? this.array(), baseline)
+    return persistedTurnProgress(this.sequence('durable'), baseline)
   }
 
   recentUserIds(baseline: number) {
-    const count = (this.checkpoint ?? durableCheckpoint(this.array())).summary.count
+    const count = this.sequence('durable').summary.count
     const ids = new Set<string>()
     let remaining = count - baseline
     for (let i = this.length - 1; remaining > 0 && i >= 0; i--) {

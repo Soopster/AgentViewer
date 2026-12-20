@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 // @ts-ignore Bun-only standalone fixture
 import { mock } from 'bun:test'
 import { compactStableFingerprint } from '../../lib/compactFingerprint'
+import { TranscriptPageStore } from './transcriptPageStore'
 import { TranscriptPages, type PageQuery } from './transcriptPages'
 import { deferredToolSummary, type TuiTranscriptCard } from '../format'
 import { scrollbackCards } from './scrollbackDocument'
@@ -163,6 +164,47 @@ if (process.env.PAGE_MODE === 'production' || process.env.PAGE_MODE === 'display
   }
   assert.equal(reads, 3, 'one enormous group bypasses admission without losing data')
   const scrollback = { showThinking: false, showSubagents: false }
+  // A one-shot source catches eager materialization and replay on a
+  // failed write. The final short batch must still land in the tail.
+  const streaming = new TranscriptPages()
+  const write = TranscriptPageStore.prototype.write
+  const release = TranscriptPageStore.prototype.release
+  const inputCount = 155
+  let produced = 0, released = 0, writes = 0
+  const stream = async () => ({
+    length: inputCount,
+    *[Symbol.iterator]() {
+      assert.equal(produced, 0, 'replayed the source')
+      while (produced < inputCount) yield { card: card(String(produced++), 'conversation') }
+    },
+  })
+  let firstWrite = 0
+  try {
+    TranscriptPageStore.prototype.write = function (doc, part, bytes) {
+      if (++writes === 1) firstWrite = produced
+      if (writes === 2) throw new Error('synthetic storage failure')
+      write.call(this, doc, part, bytes)
+    }
+    TranscriptPageStore.prototype.release = function (doc) {
+      released++
+      release.call(this, doc)
+    }
+    const tail = await streaming.read('stream', { ...small, scrollback }, stream)
+    assert.equal(firstWrite, 64, 'first batch must be persisted before formatting the rest')
+    assert.equal(released, 1, 'failed writes must release the partial document')
+    assert.equal(produced, inputCount)
+    assert.deepEqual(tail.rows.map(row => row.card.key), ['152', '153', '154'])
+    assert.equal(tail.directory?.entries.keys.length, inputCount)
+  } finally {
+    TranscriptPageStore.prototype.write = write
+    TranscriptPageStore.prototype.release = release
+  }
+  produced = 0
+  const retryPage = await streaming.read('stream', { ...small, scrollback, offset: 63 }, stream)
+  assert.deepEqual(retryPage.rows.map(row => row.card.key), ['63', '64', '65'])
+  const storedTail = await streaming.read('stream', { ...small, scrollback }, stream)
+  assert.deepEqual(storedTail.rows.map(row => row.card.key), ['152', '153', '154'])
+  streaming.clear()
   const adversarial = [
     { ...card('p1', 'conversation'), role: 'user' as const },
     card('call', 'technical'), card('', 'conversation'), card('bookkeeping', 'system'),

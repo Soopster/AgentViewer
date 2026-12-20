@@ -45,6 +45,8 @@ Paged source deliveries carry the durable count, sequence fingerprint state and 
 
 The renderer retains `RawDocument` pieces for the cold pages, any unsupported rows and the hot tail. A suffix delivery reuses the previous page references up to the verified prefix, even when a change splits a page. The document can answer pricing, ownership, recent user ID and count requests directly. A caller requesting `detail.rawMessages` receives a weakly cached array with lazy getters for cold rows. Treat these rows as immutable. A scan such as export can still decode every page. Whole-history operations and plugins that hold the array can raise memory use. Closed plugin overlays are unmounted, and surfaces resolve the selected detail through a function to avoid React traversing the full source during unrelated prop changes.
 
+Refresh compares raw documents by identity, length, last message and full sequence. A worker checkpoint covers the full sequence when there are no ephemeral rows. Otherwise the first full comparison reads the surviving slices of the pieces in order and caches only the resulting scalar state. It can decode cold pages. `rawTranscriptSmoke.ts` checks ephemeral edits, partial pages and the number of compatibility views created by comparison.
+
 `ThreadDocument` shares the same prefix and suffix rules. Deferred tool cards point to a single page. The worker supplies task-related rows, a pull request summary and a 32-bit hash per message ID and Codex prompt alias. Live reconciliation skips pages without a matching hash and checks the original ID and session owner on every candidate. Each active lookup retains at most 32 answers, plus recent prompts for echo detection. Task monitoring uses the projected rows. Opening a tool, requesting export or explicitly reading a plugin transcript can still open source pages. The compatibility array resolves individual rows on access.
 
 Indexed Scrollback uses a byte per role and category pair and typed arrays for timestamps, heights, Markdown lengths, tool counts and failure counts. Offscreen adapters share these columns, with prompts, edits and subagents stored separately. The directory, task and ID indexes and foreground display cards still scale with history length. Hydrated cards still use the ordinary renderer.
@@ -64,6 +66,19 @@ Compared with raw paging alone, pinned heap fell by 20.2 MiB and pinned RSS fell
 
 `pinnedTranscriptPerf.ts` reads the count from the document. The rendered fixture checks that startup and idle create no raw or threaded compatibility views and decode no foreground source pages. These are independent fixtures and the savings cannot be added. Run `bun tui/opentui/threadDocumentSmoke.ts` for live identity collisions, aliases, task order and suffix edits. Run `bun tui/opentui/rawTranscriptSmoke.ts` for pricing, ownership, duplicate usage IDs, append and partial-page edit checks.
 
+### Streaming a cold Scrollback build
+
+The worker and disposable compiler share one page writer. The provider and threading stages still need complete input for tool pairing, tasks and durations. Once the thread is available, standard Scrollback formats rows on demand. It filters and merges subagents before grouping tools, writes batches of 64 groups, and publishes the directory after the last batch. The worker keeps a circular window of the requested groups for immediate delivery, including when storage fails. A single tool or subagent run can exceed a batch in size. Navigation metadata still grows with history length. Lightweight and complete display requests still format full arrays.
+
+Run `bun tui/opentui/transcriptPageBuildPerf.ts` in a fresh process. To compare with an older checkout, copy the same probe into its `tui/opentui` directory. The fixture builds 24,000 synthetic messages, indexes 12,000 groups and delivers 66 source cards for the last 48 groups. It includes input generation and excludes terminal rendering. Three runs per version on macOS arm64 with Bun 1.4.2 gave the following medians.
+
+| Cold build | Before (`fce1e0e0`) | Streaming |
+| --- | ---: | ---: |
+| Peak RSS | 326.8 MiB | 240.5 MiB |
+| Time | 554 ms | 556 ms |
+
+`transcriptPagesSmoke.ts` checks that the first write occurs after 64 of 155 rows, forces a second-write failure and verifies partial cleanup, direct delivery, retry and reuse across the page boundary.
+
 ### Keeping page changes local
 
 One immutable Scrollback directory owns the row keys. The renderer shares a typed table of offsets across hydrated ranges. Lookups always compare the original key. After 16 probes a collision goes to an overflow map. Duplicate keys retain first-match cursor behavior, last-match anchors and the original expansion union. If a mounted group has a different key from the directory, that projection falls back to ordinary indexing.
@@ -82,6 +97,27 @@ These boundaries matter when adding a reader feature. Keep navigation metadata i
 The same 480 × 96 synthetic renderer and Bun version were used for both runs. The final RSS range was 537.5–561.9 MiB. Most of the measured difference appeared when the grid tail changed. Smaller differences between individual optimizations varied across runs.
 
 Run `bun tui/opentui/rowHeightIndexPerf.ts` to isolate numeric layout work. For 60,000 rows and 240-row windows moving by 60, the median of three process medians was 241 µs to rebuild, 8 µs to change pages, and 1 µs to append eight rows to a measured prefix. These timings include snapshot isolation and exclude React, worker transport, body formatting and native painting. This fixture compares checksums for the rebuild and page paths. Run `rowHeightIndexSmoke.ts` for exact offset and mutation isolation checks and `scrollbackPositionsSmoke.ts` for directory reuse. Set `TUI_PARITY_GRID=1` when running `transcriptWindowParitySmoke.tsx` to exercise four tiles, including scrolling an unfocused pane from the newest row to the oldest without fetching full source.
+
+`transcriptLayout.ts` owns height estimates, page reuse, the resident window and slide direction. React publishes a page after commit. Native layout supplies measured heights, including an explicit zero margin on the last mounted row. Both slide thresholds are capped at one third of the scrollable distance. Without that cap, an idle tile with four scrollable rows crossed the eight-row top threshold at the bottom and requested 240 cards instead of 48. Run `transcriptLayoutSmoke.ts`, `readerRowMeasurementSmoke.ts` and `readerWindowSmoke.tsx` when changing these rules.
+
+### Rendering a mounted range
+
+The rendering unit is a selectable target. A command and its bounded output preview share one OpenTUI text buffer and keep their tool ID for hit testing. Diffs keep their own preview. The activity log and command and tree previews use the same buffer builder. The buffer and React spans share clipping, padding and style rules in `app/inlineText.tsx`. A plain paragraph goes directly to the text buffer, with the existing token parser for bold and inline code. The Markdown gate still sends links, tables, lists, headings and fences through the rich renderer.
+
+`app/TranscriptTools.tsx` subscribes only the animated row to the spinner clock. The pane paints the active hover target directly and restores its prior background on exit. Run `AV_DIFF_HOVER_SCROLLBACK=1 bun tui/opentui/transcriptWindowDiffSmoke.tsx` for command and diff hover, pointer exit, opening from a preview and folding from the header.
+
+For changes to this boundary, compare the same scene before and after with `viewSpecParitySmoke.tsx`. Check selection and hit testing separately. `toolRowSmoke.tsx` drags across commands in both directions and opens and closes a command in place. `plainMarkdownSmoke.tsx` compares cells against native Markdown.
+
+One synthetic group of 500 shell commands in a 100 × 30 test renderer, medians of three fresh Bun 1.4.2 processes on macOS arm64. Run `TUI_TOOL_ROW_PERF=500 bun tui/opentui/toolRowSmoke.tsx` on each build. The fixture times setup through the first flush, counts renderables and waits 500 ms before sampling memory.
+
+| Measurement | Before buffers (`fce1e0e0`) | Native text buffers |
+| --- | ---: | ---: |
+| Mounted nodes | 1,506 | 506 |
+| First flush | 72 ms | 40 ms |
+| Process RSS | 162.5 MiB | 113.9 MiB |
+| Heap used | 32.7 MiB | 11.2 MiB |
+
+The separate ten-pane workload measured 554.1 → 545.5 MiB RSS and 53.8 → 55.6 MiB renderer heap after the renderer and streaming changes. This shows no clear process memory improvement in the mixed workload. The three final runs ranged from 532.5 to 561.3 MiB RSS, with no compatibility views created or cold source pages decoded at idle. The stress fixture still mounts one target per command, so a single very large group grows with its tool count. A future change that virtualizes within a group must preserve individual hit targets, cross-row copy and scroll anchoring.
 
 ### Storage and attached ingestion measurements
 

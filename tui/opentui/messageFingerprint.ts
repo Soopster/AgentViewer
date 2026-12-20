@@ -119,7 +119,7 @@ type SequenceState = {
 }
 
 // Keep only scalar state. A streaming append must never retain earlier arrays.
-function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean, seed?: SequenceState, start = seed?.length ?? 0): SequenceState {
+function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean, seed?: SequenceState, start = seed?.length ?? 0, end = messages.length): SequenceState {
   let count = seed?.summary.count ?? 0
   let lastFingerprint = seed?.summary.lastFingerprint ?? null
   let hashA = seed?.hashA ?? 0x811c9dc5
@@ -127,7 +127,7 @@ function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean, s
   let lastUser = seed?.lastUser ?? -1
   let lastAssistant = seed?.lastAssistant ?? -1
   let hasEphemeral = seed?.hasEphemeral ?? false
-  for (let index = start; index < messages.length; index++) {
+  for (let index = start; index < end; index++) {
     const message = messages[index]!
     if (message.ephemeral === true) {
       hasEphemeral = true
@@ -147,7 +147,7 @@ function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean, s
       lastFingerprint,
       sequenceFingerprint: `${count}:${(hashA >>> 0).toString(16)}:${(hashB >>> 0).toString(16)}`,
     },
-    hashA, hashB, lastUser, lastAssistant, length: messages.length, hasEphemeral,
+    hashA, hashB, lastUser, lastAssistant, length: (seed?.length ?? 0) + end - start, hasEphemeral,
   }
 }
 
@@ -186,9 +186,14 @@ export function durableCheckpoint(messages: SessionMessage[]) {
 }
 
 export function advanceDurableCheckpoint(seed: SequenceState, rows: SessionMessage[], start: number) {
-  const next = fingerprintSequence(rows, true, seed, start)
-  next.length = seed.length + rows.length - start
-  return next
+  return fingerprintSequence(rows, true, seed, start)
+}
+
+// Fold exactly the surviving slice of each document piece. An edited page
+// may have both a discarded prefix and a discarded suffix.
+export function checkpointRange(rows: SessionMessage[], kind: 'durable' | 'full', start: number, count: number, seed?: SequenceState) {
+  if (!seed && start === 0 && count === rows.length) return sequence(rows, kind)
+  return fingerprintSequence(rows, kind === 'durable', seed, start, start + count)
 }
 
 export function installDurableCheckpoint(messages: SessionMessage[], state: SequenceState) {
