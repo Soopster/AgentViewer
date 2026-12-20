@@ -47,7 +47,7 @@ assert.ok(html[4]!.includes('aria-label="Open run dashboard"') && html[4]!.inclu
 for (const label of ['Search sessions', 'Provider', 'Show sessions', 'More filters']) {
   assert.ok(html[0]!.includes(`aria-label="${label}"`), `missing sidebar control ${label}`)
 }
-assert.equal(digest, 'aae6b0c05183b5aa0aee9353496a200acd4803fb749898776bda11dfb2d001da')
+assert.equal(digest, '6ee7bb24f59cce96c0eb2f26f50b265dee32cfe7af7c2286f7930c8ac60c6cbf')
 const explorerRow = (session: Session, knownChildren: Session[] = [], subagentSummaries?: ReadonlyMap<string, SubagentSummary[]>) => renderToStaticMarkup(
   <SidebarRowsContext.Provider value={{ compact: true, explorer: true, subagentSummaries, openKeys: new Set(), openMenu: noop, renameKey: null, clearRename: noop }}>
     <SessionRowGroup session={session} selected={false} selectedId={null} hydrated={false}

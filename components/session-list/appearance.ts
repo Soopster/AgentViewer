@@ -50,7 +50,7 @@ export const sidebarHeaderPrimaryActionStyle: React.CSSProperties = {
 }
 
 const sidebarHeaderIconActionBaseStyle: React.CSSProperties = {
-  width: 26,
+  width: 23,
   height: 28,
   padding: 0,
   borderRadius: 6,

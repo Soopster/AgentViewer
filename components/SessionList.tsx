@@ -49,7 +49,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { cn } from '@/lib/utils'
-import { BookOpen, Bot, GitBranch, LayoutDashboard, ListTree, Search, SlidersHorizontal, X } from 'lucide-react'
+import { BookOpen, Bot, Command, GitBranch, LayoutDashboard, ListTree, Search, SlidersHorizontal, X } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import { useSessionListModel } from './session-list/useSessionListModel'
 
@@ -84,6 +84,7 @@ function SessionListInner({
   includeWorktrees,
   onChangeScope,
   onToggleWorktrees,
+  onOpenCommandPalette,
   onOpenCoordinator,
   canOpenGit,
   onOpenGit,
@@ -1029,7 +1030,18 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                   </Button>
                 )
               })}
-<Button
+              <Button
+                onClick={onOpenCommandPalette}
+                variant="outline"
+                size="sm"
+                aria-label="Open command palette"
+                title="Open command palette"
+                className="av-hover-control shadow-none"
+                style={sidebarHeaderIconActionStyle()}
+              >
+                <Command size={15} strokeWidth={2.2} />
+              </Button>
+              <Button
                 onClick={onOpenGit}
                 disabled={!canOpenGit}
                 variant="outline"
