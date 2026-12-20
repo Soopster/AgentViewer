@@ -32,7 +32,7 @@ export const SERVER_STYLED_THEME_CSS = '@server'
 
 /** The stylesheet text for one theme; the server renders it before first paint and registerTheme writes the same text. */
 export function themeStyleText(id: string, css: string, rules?: string, category?: ThemeCategory): string {
-  return `[data-theme="${id}"] { ${readableThemeCss(css, category)} }${rules ? `\n${rules}` : ''}`
+  return `[data-theme="${id}"] { ${readableThemeCss(css, category, id)} }${rules ? `\n${rules}` : ''}`
 }
 
 function rebuildThemeGroups() {

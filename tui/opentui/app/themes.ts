@@ -1,4 +1,5 @@
 import type { PluginTuiTheme } from '../../../lib/plugins/types'
+import { readableTuiPalette } from '../../../lib/themeReadability'
 import { type TuiThemeMode, type TuiThemePalette, isTerminalPaletteLight, paletteFromSwatches, setPluginPalette } from '../../theme'
 
 // The host ships three themes: light, dark and the terminal's own colours.
@@ -86,7 +87,7 @@ export function registerTuiPluginTheme(spec: TuiPluginThemeSpec): () => void {
     if (![bg, text, muted, accent, warm].every(color => HEX_COLOR.test(color))) throw new Error(`Theme "${spec.id}" swatches must be #rrggbb`)
     palette = paletteFromSwatches(bg, text, muted, accent, warm, spec.category === 'light')
   } else throw new Error(`Theme "${spec.id}" needs a palette or swatches`)
-  setPluginPalette(spec.id, palette)
+  setPluginPalette(spec.id, readableTuiPalette(palette, spec.category))
   THEME_LABELS[spec.id] = spec.menuLabel ?? spec.label.toUpperCase()
   THEME_DESCRIPTIONS[spec.id] = spec.description ?? `Plugin theme · ${spec.label}`
   const known = THEMES.includes(spec.id)

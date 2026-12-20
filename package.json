@@ -152,7 +152,7 @@
     "claude:live:smoke": "node --import tsx ./scripts/claudeLiveParitySmoke.ts",
     "seed-prompts": "node ./scripts/seed-prompts.mjs",
     "doctor": "npx react-doctor@latest",
-    "themes:contrast": "node ./scripts/themeContrastAudit.mjs",
+    "themes:contrast": "tsx ./scripts/themeContrastAudit.ts",
     "github:smoke": "bun run ./scripts/githubSmoke.ts && bun run ./scripts/githubTranscriptSmoke.ts",
     "skillpicker:smoke": "bun run ./scripts/skillPickerSmoke.ts",
     "chiefofstaff:smoke": "bun run ./scripts/chiefOfStaffSmoke.ts",
