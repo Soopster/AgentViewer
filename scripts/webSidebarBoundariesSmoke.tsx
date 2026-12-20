@@ -44,10 +44,10 @@ assert.match(html[0]!, /aria-label="Open cross-session messaging"[^>]*><svg[^>]*
 const launchers = [...html[0]!.matchAll(/aria-label="(Open (?:run dashboard|Agent Operations dashboard|cross-session messaging))"/g)].map(match => match[1])
 assert.deepEqual(launchers, ['Open run dashboard', 'Open Agent Operations dashboard', 'Open cross-session messaging'])
 assert.ok(html[4]!.includes('aria-label="Open run dashboard"') && html[4]!.includes('aria-label="Open Agent Operations dashboard"'), 'the collapsed rail lost a dashboard launcher')
-for (const label of ['Search sessions', 'Provider', 'Show sessions', 'Sort sessions', 'Session scope']) {
+for (const label of ['Search sessions', 'Provider', 'Show sessions', 'More filters']) {
   assert.ok(html[0]!.includes(`aria-label="${label}"`), `missing sidebar control ${label}`)
 }
-assert.equal(digest, '618676ad21e206cb5cf380780db1457ac49327ba405701ff0db7ebe99b5b5e5c')
+assert.equal(digest, 'f180136fdb9c24938a757d4af983eaa4ac03953a93e04d61fdf8c025ee1ec277')
 const explorerRow = (session: Session, knownChildren: Session[] = [], subagentSummaries?: ReadonlyMap<string, SubagentSummary[]>) => renderToStaticMarkup(
   <SidebarRowsContext.Provider value={{ compact: true, explorer: true, subagentSummaries, openKeys: new Set(), openMenu: noop, renameKey: null, clearRename: noop }}>
     <SessionRowGroup session={session} selected={false} selectedId={null} hydrated={false}

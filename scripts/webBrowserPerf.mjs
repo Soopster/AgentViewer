@@ -194,7 +194,9 @@ async function run() {
     for (const mode of ['project', 'time']) {
       if (mode === 'time') {
         const started = performance.now()
+        await page.getByLabel('More filters', { exact: true }).click()
         await page.getByLabel('Sort sessions', { exact: true }).selectOption('time')
+        await page.keyboard.press('Escape')
         await reportRail('sidebar-time-sort', started)
       }
       for (const index of [size - 1, 0]) {

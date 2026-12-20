@@ -31,6 +31,7 @@ import {
 import { sameProjectPath } from '@/lib/projectPaths'
 
 import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -918,6 +919,8 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
     )
   }
 
+  // Sort, scope, scratch/settled and tags live behind one button; the dot marks a narrowing the list does not otherwise show.
+  const filtersChanged = scopeMode === 'project' || Boolean(activeTag)
   const activityBar = sectionsEnabled ? (
     <SidebarActivityBar section={section} edge={railEdge} showSpaces={Boolean(spacesSlot)} onSelect={selectSection}
       badges={{
@@ -1082,7 +1085,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
               </Button>
             )}
           </div>}
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             <NativeSelect
               ref={providerSelectRef}
               aria-label="Provider"
@@ -1093,7 +1096,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 if (instance) onChangeProvider(instance.provider, instance.id)
               }}
               disabled={switchingProvider}
-              className={cn(sidebarFilterSelectClassName, sidebarTab === 'coordinator' && 'col-span-2')}
+              className={cn(sidebarFilterSelectClassName, 'min-w-0 flex-1')}
             >
               {providerInstances.map((instance) => (
                 <NativeSelectOption key={instance.id} value={instance.id}>{instance.displayName}</NativeSelectOption>
@@ -1102,65 +1105,78 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
             </NativeSelect>
             {sidebarTab === 'sessions' && (
               <NativeSelect aria-label="Show sessions" value={activity ?? 'all'}
-                className={sidebarFilterSelectClassName}
+                className={cn(sidebarFilterSelectClassName, 'min-w-0 flex-1')}
                 onChange={(event) => setActivity(event.target.value === 'all' ? null : event.target.value as SidebarActivity)}>
                 {SIDEBAR_ACTIVITY_OPTIONS.map(([value, label]) => <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>)}
               </NativeSelect>
             )}
-            {!explorer && <NativeSelect aria-label="Sort sessions" value={sortMode} className={sidebarFilterSelectClassName}
-              onChange={(event) => setSortMode(event.target.value === 'project' ? 'project' : 'time')}>
-              <NativeSelectOption value="project">By project</NativeSelectOption>
-              <NativeSelectOption value="time">By time</NativeSelectOption>
-            </NativeSelect>}
-            <NativeSelect aria-label="Session scope" value={scopeMode} className={sidebarFilterSelectClassName}
-              title={canScopeToProject ? undefined : 'Select a session or project to use This project'}
-              onChange={(event) => onChangeScope(event.target.value === 'project' ? 'project' : 'all')}>
-              <NativeSelectOption value="all">All projects</NativeSelectOption>
-              <NativeSelectOption value="project" disabled={!canScopeToProject}>This project</NativeSelectOption>
-            </NativeSelect>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" aria-label="More filters" title="Sort, scope, scratch, settled and tags"
+                  className="av-hover-control relative shrink-0 shadow-none" style={sidebarHeaderIconActionStyle({ active: filtersChanged })}>
+                  <SlidersHorizontal size={14} strokeWidth={2.2} />
+                  {filtersChanged && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[var(--violet)]" />}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="grid w-64 gap-2 border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--text)]">
+                <div className="grid gap-1.5">
+                  {!explorer && <NativeSelect aria-label="Sort sessions" value={sortMode} className={sidebarFilterSelectClassName}
+                    onChange={(event) => setSortMode(event.target.value === 'project' ? 'project' : 'time')}>
+                    <NativeSelectOption value="project">By project</NativeSelectOption>
+                    <NativeSelectOption value="time">By time</NativeSelectOption>
+                  </NativeSelect>}
+                  <NativeSelect aria-label="Session scope" value={scopeMode} className={sidebarFilterSelectClassName}
+                    title={canScopeToProject ? undefined : 'Select a session or project to use This project'}
+                    onChange={(event) => onChangeScope(event.target.value === 'project' ? 'project' : 'all')}>
+                    <NativeSelectOption value="all">All projects</NativeSelectOption>
+                    <NativeSelectOption value="project" disabled={!canScopeToProject}>This project</NativeSelectOption>
+                  </NativeSelect>
+                </div>
+              {scopeMode === 'project' && scopeProjectName && (
+                <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] text-[var(--text-3)]">
+                  <span className="truncate" title={scopeProjectName}>{scopeProjectName}</span>
+                  <Label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px]">
+                    <Checkbox
+                      checked={includeWorktrees}
+                      onCheckedChange={(checked) => onToggleWorktrees(checked === true)}
+                      style={{
+                        borderColor: 'var(--border)',
+                        background: includeWorktrees ? 'var(--violet)' : 'var(--surface-2)',
+                        color: includeWorktrees ? 'var(--bg)' : 'var(--text)',
+                      }}
+                    />
+                    Worktrees
+                  </Label>
+                </div>
+              )}
+              {sidebarTab === 'sessions' && (
+                <SidebarSessionFilters hideScratch={hideScratch} onHideScratch={setHideScratch}
+                  showSettled={showSettled} onShowSettled={setShowSettled} hiddenScratch={hiddenScratch} hiddenSettled={hiddenSettled}
+                  compact={compactRows || explorer} onCompact={explorer ? undefined : setCompactRows} />
+              )}
+              {popularTags.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {popularTags.map(([tag, count]) => {
+                    const selected = activeTag?.toLowerCase() === tag.toLowerCase()
+                    return (
+                      <Button
+                        key={tag}
+                        onClick={() => setActiveTag((prev) => prev?.toLowerCase() === tag.toLowerCase() ? null : tag)}
+                        variant="outline"
+                        size="sm"
+                        aria-pressed={selected}
+                        className="av-hover-control h-5 max-w-full min-w-0 rounded-full border-[var(--border)] bg-[var(--surface-2)] px-2 text-[10px] text-[var(--text-2)] shadow-none aria-pressed:bg-[var(--surface-3)] aria-pressed:text-[var(--violet)]"
+                        title={`#${tag} · ${count} session${count === 1 ? '' : 's'}`}
+                      >
+                        <span className="truncate">#{tag} · {count}</span>
+                      </Button>
+                    )
+                  })}
+                </div>
+              )}
+              </PopoverContent>
+            </Popover>
           </div>
-          {scopeMode === 'project' && scopeProjectName && (
-            <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] text-[var(--text-3)]">
-              <span className="truncate" title={scopeProjectName}>{scopeProjectName}</span>
-              <Label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px]">
-                <Checkbox
-                  checked={includeWorktrees}
-                  onCheckedChange={(checked) => onToggleWorktrees(checked === true)}
-                  style={{
-                    borderColor: 'var(--border)',
-                    background: includeWorktrees ? 'var(--violet)' : 'var(--surface-2)',
-                    color: includeWorktrees ? 'var(--bg)' : 'var(--text)',
-                  }}
-                />
-                Worktrees
-              </Label>
-            </div>
-          )}
-          {sidebarTab === 'sessions' && (
-            <SidebarSessionFilters hideScratch={hideScratch} onHideScratch={setHideScratch}
-              showSettled={showSettled} onShowSettled={setShowSettled} hiddenScratch={hiddenScratch} hiddenSettled={hiddenSettled}
-              compact={compactRows || explorer} onCompact={explorer ? undefined : setCompactRows} />
-          )}
-          {popularTags.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {popularTags.map(([tag, count]) => {
-                const selected = activeTag?.toLowerCase() === tag.toLowerCase()
-                return (
-                  <Button
-                    key={tag}
-                    onClick={() => setActiveTag((prev) => prev?.toLowerCase() === tag.toLowerCase() ? null : tag)}
-                    variant="outline"
-                    size="sm"
-                    aria-pressed={selected}
-                    className="av-hover-control h-5 max-w-full min-w-0 rounded-full border-[var(--border)] bg-[var(--surface-2)] px-2 text-[10px] text-[var(--text-2)] shadow-none aria-pressed:bg-[var(--surface-3)] aria-pressed:text-[var(--violet)]"
-                    title={`#${tag} · ${count} session${count === 1 ? '' : 's'}`}
-                  >
-                    <span className="truncate">#{tag} · {count}</span>
-                  </Button>
-                )
-              })}
-            </div>
-          )}
         </div>}
       </SidebarHeader>
       {!collapsed && (
