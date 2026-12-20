@@ -71,7 +71,7 @@ class LocalWorker {
   terminate() {}
 }
 Object.assign(globalThis, { Worker: LocalWorker })
-const { retainTranscriptSession, readAndBuildTranscriptAsync, formatTranscriptCardsAsync, getTranscriptCardsSync } = await import('./threadingWorkerClient')
+const { retainTranscriptSession, readAndBuildTranscriptAsync, readTranscriptRange, formatTranscriptCardsAsync, getTranscriptCardsSync } = await import('./threadingWorkerClient')
 const read = (density: 'balanced' | 'dense' = 'balanced', showToolCalls = true) => readAndBuildTranscriptAsync(session, density, showToolCalls)
 // This fixture exceeds the warm cache budget. Match a visible reader so
 // the idle and suffix checks have a live baseline on both sides.
@@ -229,6 +229,24 @@ assert.deepEqual(withTool.transcriptCards, formatTranscriptCards(buildThreadedMe
 await read('balanced', false)
 releaseReader()
 assert.equal(latestWire.suffixOnly, false)
+
+// Opening an adjacent pane may discard the worker baseline. The reader
+// still owns the original cards and must see subsequent source changes.
+const mainPane = { ...session, sessionId: 'grid-main' }
+const closeMain = retainTranscriptSession(mainPane)
+const gridRead = () => readAndBuildTranscriptAsync(mainPane, 'balanced', true)
+raw = initial.rawMessages
+const gridSnapshot = await gridRead()
+raw = [makeMessage(1)]
+await readTranscriptRange({ session: { ...session, sessionId: 'grid-other' }, revision: 1,
+  generation: 0, density: 'balanced', showToolCalls: true, count: 8 })
+raw = initial.rawMessages
+assert.equal((await gridRead()).transcriptCards, gridSnapshot.transcriptCards)
+assert.equal('rawMessages' in latestWire, false)
+raw = [...raw, makeMessage(99998)]
+assert.equal((await gridRead()).rawMessages.at(-1)?.uuid, 'delivery-99998')
+closeMain()
+
 // Force each small session out of the worker while its renderer lease
 // remains open. Even a same-length edit away from the tail must invalidate.
 const coldSessions = ['unchanged', 'edit', 'density', 'token', 'parser', 'pressure'].map(name =>

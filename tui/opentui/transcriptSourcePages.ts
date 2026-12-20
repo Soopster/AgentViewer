@@ -3,7 +3,7 @@ import { durableCheckpoint } from './messageFingerprint'
 import { sourcePagePool } from './transcriptSourceStore'
 import { summarizeDeferredToolSource, type TuiTranscriptCard } from '../format'
 import { findSessionPullRequest, type SessionPullRequest } from '../../lib/github/sessionPr'
-import { installPackedBody } from './transcriptBodies'
+import { BODY_IMAGES, BODY_PATCH, installPackedBody, pageBodyFields, type PageBodyData } from './transcriptBodies'
 import type { SessionMessage } from '../../lib/types'
 import { threadHeaders, type ThreadPart } from './threadDocument'
 import type { ThreadedMessage } from '../../lib/threading'
@@ -40,7 +40,11 @@ export function coldTranscriptFingerprint(rows: SessionMessage[]) {
 }
 
 type Field = 'content' | 'blocks' | 'body'
-type Page = { field: Field; start: number; count: number; bytes: Uint8Array; lines?: number[]; chars?: number[]; headers?: RawHeaders; thread?: ReturnType<typeof threadHeaders> }
+type Page = { start: number; count: number; bytes: Uint8Array } & (
+  | { field: 'content'; headers: RawHeaders }
+  | { field: 'blocks'; thread: ReturnType<typeof threadHeaders> }
+  | { field: 'body'; lines: Int32Array; chars: Uint32Array; fields: Uint8Array }
+)
 export type SourceDelivery = {
   rawMessages: SessionMessage[]
   threadedMessages: ThreadedMessage[]
@@ -105,11 +109,19 @@ export function packTranscriptSource(
       return
     }
     if (field === 'body') {
-      const lines = values.map((body, i) => body ? cards[start + i]!.expandedLines.length : -1)
-      const chars = values.map((body, i) => body ? cards[start + i]!.markdownContent?.length ?? 0 : 0)
-      sourcePages.push({ field, start, count: values.length, bytes, lines, chars })
+      const lines = new Int32Array(values.length).fill(-1)
+      const chars = new Uint32Array(values.length)
+      const fields = new Uint8Array(values.length)
+      sourcePages.push({ field, start, count: values.length, bytes, lines, chars, fields })
       for (let i = 0; i < values.length; i++) {
-        if (values[i]) cards[start + i] = { ...cards[start + i]!, expandedLines: [], codeBlocks: undefined, markdownContent: undefined }
+        if (!values[i]) continue
+        const card = cards[start + i]!
+        lines[i] = card.expandedLines.length
+        chars[i] = card.markdownContent?.length ?? 0
+        fields[i] = pageBodyFields(card)
+        cards[start + i] = { ...card, expandedLines: [], codeBlocks: undefined, markdownContent: undefined,
+          editDiff: fields[i]! & BODY_PATCH ? undefined : card.editDiff,
+          images: fields[i]! & BODY_IMAGES ? undefined : card.images }
       }
       return
     }
@@ -128,8 +140,8 @@ export function packTranscriptSource(
         if ('deferredTool' in card || card.expandedLines[0]?.text.startsWith('tool TodoWrite')) return null
         const markdownContent = card.markdownContent
         if (markdownContent !== undefined && !markdownContent.trim()) return null
-        if (!card.codeBlocks && card.expandedLines.length < 8 && (markdownContent?.length ?? 0) < 1024) return null
-        return { expandedLines: card.expandedLines, codeBlocks: card.codeBlocks, markdownContent }
+        if (!card.editDiff && !card.images?.length && !card.codeBlocks && card.expandedLines.length < 8 && (markdownContent?.length ?? 0) < 1024) return null
+        return { expandedLines: card.expandedLines, codeBlocks: card.codeBlocks, markdownContent, editDiff: card.editDiff, images: card.images }
       }))
     }
     // Grouping reads headers for the entire history. Compute them while
@@ -171,7 +183,7 @@ function pageReader<T>(page: ResidentPage) {
 }
 
 function cardBody(page: ResidentPage, offset: number) {
-  return () => readPage(page)[offset] as Pick<TuiTranscriptCard, 'expandedLines' | 'codeBlocks' | 'markdownContent'>
+  return () => readPage(page)[offset] as PageBodyData
 }
 
 export function installTranscriptSource({ transcriptCards, sourcePages }: SourceDelivery, pool = sourcePagePool) {
@@ -180,17 +192,19 @@ export function installTranscriptSource({ transcriptCards, sourcePages }: Source
   for (const wire of sourcePages ?? []) {
     const page = pool.install(wire.field, wire.bytes)
     sourcePageMetrics.installed[page.field]++
-    if (page.field === 'content') {
-      raw.push({ start: wire.start, count: wire.count, offset: 0, page: { headers: wire.headers!, read: pageReader<SessionMessage>(page) } })
+    if (wire.field === 'content') {
+      raw.push({ start: wire.start, count: wire.count, offset: 0, page: { headers: wire.headers, read: pageReader<SessionMessage>(page) } })
       continue
     }
-    if (page.field === 'blocks') {
-      thread.push({ start: wire.start, count: wire.count, offset: 0, page: { headers: wire.thread!, read: pageReader<ThreadedMessage>(page) } })
+    if (wire.field === 'blocks') {
+      thread.push({ start: wire.start, count: wire.count, offset: 0, page: { headers: wire.thread, read: pageReader<ThreadedMessage>(page) } })
       continue
     }
     for (let offset = 0; offset < wire.count; offset++) {
-      const lines = wire.lines![offset]!
-      if (lines >= 0) installPackedBody(transcriptCards[wire.start + offset]!, { lines, chars: wire.chars?.[offset], read: cardBody(page, offset) })
+      const lines = wire.lines[offset]!
+      if (lines >= 0) installPackedBody(transcriptCards[wire.start + offset]!, {
+        lines, chars: wire.chars[offset], fields: wire.fields[offset]!, read: cardBody(page, offset),
+      })
     }
   }
   return { raw, thread }

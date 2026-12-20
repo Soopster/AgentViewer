@@ -636,6 +636,7 @@ self.onmessage = async (event) => {
         rebuilt = true
         const compiled = await compileColdDisplay(data, controller.signal, earlierRequested.has(cacheKey(data.session)))
         if (compiled) return compiled
+        leases.beforePageBuild(cacheKey(data.session))
         const { rawMessages } = await readTuiSessionDetailSource(data.session)
         controller.signal.throwIfAborted()
         return buildDisplayRows(rawMessages, data)

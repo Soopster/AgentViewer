@@ -9,6 +9,7 @@ import { mapAcpBufferedMessage } from '../../lib/acpMapper'
 import { mapCopilotEventsToSessionMessages } from '../../lib/copilotMapper'
 import type { AcpBufferedMessage } from '../../lib/acpClientPool'
 import type { SessionEvent } from '@microsoft/copilot-sdk'
+import { packTranscriptSource, installTranscriptSource } from './transcriptSourcePages'
 import { TranscriptImages } from './TranscriptImages'
 import { testRender, act } from './testRender'
 
@@ -48,7 +49,17 @@ const copilot = mapCopilotEventsToSessionMessages('s', [
 ] as SessionEvent[])
 const copilotCards = buildThreadedMessages(copilot).map(entry => formatTranscriptCard(entry))
 assert.equal(copilotCards.filter(card => card.images?.includes(source)).length, 2, 'Copilot persisted blobs and tool results')
-const setup = await testRender(<TranscriptImages sources={[source]} width={40} muted="#888888" />, { width: 50, height: 16 })
+const gallery = Array.from({ length: 512 }, (_, i) => ({
+  ...card, key: String(i), images: [source],
+  expandedLines: [{ text: 'Image ' + i + ' preview '.repeat(30), tone: 'default' as const }],
+}))
+const delivery = structuredClone(packTranscriptSource([], [], gallery))
+assert.equal(delivery.transcriptCards[0]!.images, undefined)
+installTranscriptSource(delivery)
+const restored = delivery.transcriptCards[0]!
+assert.deepEqual(restored.images, [source])
+assert.deepEqual(reformatTranscriptCardDensity(message, 'dense', restored).images, [source])
+const setup = await testRender(<TranscriptImages sources={restored.images!} width={40} muted="#888888" />, { width: 50, height: 16 })
 await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)); await setup.flush() })
 const node = setup.renderer.root.getChildren()[0]?.getChildren()[0] as unknown as { image?: unknown; loadError?: unknown; height: number }
 assert.ok(node?.image, `Image failed to decode: ${String(node?.loadError)}`)

@@ -1,5 +1,5 @@
-import { packedMarkdownLength } from '../transcriptBodies'
-import type { TuiTranscriptCard, TuiTranscriptCardLine } from '../../format'
+import { hasCardPatch, hasExpandedContent, hasTranscriptText, packedMarkdownLength } from '../transcriptBodies'
+import type { TuiTranscriptCard } from '../../format'
 
 // A stream "ghost" card renders nothing (or only the "No visible content"
 // placeholder) in Stream view: no real body lines, no markdown, no code, no
@@ -8,13 +8,9 @@ import type { TuiTranscriptCard, TuiTranscriptCardLine } from '../../format'
 // from remaining as invisible j/k cursor stops.
 export function isStreamGhostCard(card: TuiTranscriptCard): boolean {
   if (card.key.startsWith('agents-tools:')) return false
-  if (card.editDiff) return false
+  if (hasCardPatch(card)) return false
   if (packedMarkdownLength(card) ?? card.markdownContent?.trim().length) return false
-  const hasRealLine = (lines: TuiTranscriptCardLine[]) => lines.some((line) => {
-    const text = line.text.trim()
-    return text.length > 0 && text !== 'No visible content'
-  })
-  return !hasRealLine(card.lines) && !card.codeBlocks?.length && !hasRealLine(card.expandedLines)
+  return !hasTranscriptText(card.lines) && !hasExpandedContent(card)
 }
 
 export function isThinkingOnlyCard(card: TuiTranscriptCard): boolean {

@@ -1,3 +1,4 @@
+import { hasCardImages, hasCardPatch } from '../transcriptBodies'
 import { projectLiveSuffix } from './liveProjection'
 import { isStreamGhostCard, isThinkingOnlyCard, streamGroupKey } from './streamGhost'
 export { isStreamGhostCard } from './streamGhost'
@@ -447,7 +448,7 @@ function projectTranscriptCards(cards: TuiTranscriptCard[], spec: ViewSpec): Tui
 
 function hasActivityLogHeader(card: TuiTranscriptCard): boolean {
   if (card.category !== 'technical' || card.thinkingTranscript
-    || card.images?.length || card.asyncQuestions?.length || card.subagentDepth
+    || hasCardImages(card) || card.asyncQuestions?.length || card.subagentDepth
     || streamToolSummaryName(card) === 'ask user') return false
   const summary = deferredToolSummary(card)
   if (summary) return summary.singleHeader
@@ -460,7 +461,7 @@ function canSummarizeActivity(card: TuiTranscriptCard): boolean {
 type CompactActivityKind = 'search' | 'read' | 'directory' | 'shell'
 
 function compactActivityKind(card: TuiTranscriptCard): CompactActivityKind | null {
-  if (!canSummarizeActivity(card) || card.fileEdits?.length || card.editDiff || (card.toolNames?.length ?? 0) > 1) return null
+  if (!canSummarizeActivity(card) || card.fileEdits?.length || hasCardPatch(card) || (card.toolNames?.length ?? 0) > 1) return null
   const name = card.toolNames?.[0] ?? streamToolSummaryName(card)
   const key = normalizedToolKey(name)
   if (['ls', 'list_dir', 'list_directory', 'listdirectory'].includes(key)) return 'directory'
@@ -505,7 +506,7 @@ export function compactActivitySummary(cards: TuiTranscriptCard[]): string | nul
 type CommandExploration = { verb: string; detail: string }
 
 function commandExplorations(card: TuiTranscriptCard): CommandExploration[] {
-  if (!canSummarizeActivity(card) || card.fileEdits?.length || card.editDiff) return []
+  if (!canSummarizeActivity(card) || card.fileEdits?.length || hasCardPatch(card)) return []
   if (card.commandActions) {
     if (card.commandActions.some(action => action.type !== 'read' && action.type !== 'listFiles' && action.type !== 'search')) return []
     return card.commandActions.map(action => {
@@ -540,7 +541,7 @@ export function treeActivityPreview(cards: TuiTranscriptCard[]) {
   const allRead = kinds.every(kind => kind === 'read')
   const allSearch = kinds.every(kind => kind === 'search')
   const allDir = kinds.every(kind => kind === 'directory')
-  const allEdit = cards.every(card => Boolean(card.fileEdits?.length || card.editDiff))
+  const allEdit = cards.every(card => Boolean(card.fileEdits?.length || hasCardPatch(card)))
   const count = cards.length
   const noun = (singular: string, plural: string) => count === 1 ? singular : plural
   const rows = cards.map(card => {

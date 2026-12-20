@@ -1,4 +1,4 @@
-import { packedMarkdownLength } from '../../transcriptBodies'
+import { hasCardCode, packedMarkdownLength } from '../../transcriptBodies'
 /** @jsxImportSource @opentui/react */
 import { sessionDisplayTitle } from '../../../../lib/sessionDisplayTitle'
 import { hideSettledSessions, openTranscriptSessions, sessionHasTag, sessionInProjectScope } from '../../../../lib/sessionSidebarModel'
@@ -137,7 +137,7 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
     for (const card of visibleTranscriptCards) {
       if (!card.autoFold && expandedSyntaxActive) continue
       if (resolvedExpandedKeys.has(card.key)) {
-        if ((packedMarkdownLength(card) ?? card.markdownContent) || card.codeBlocks?.length) expandedSyntaxActive = true
+        if ((packedMarkdownLength(card) ?? card.markdownContent) || hasCardCode(card)) expandedSyntaxActive = true
       } else if (card.autoFold) foldedTechnicalCount++
     }
     return { foldedTechnicalCount, expandedSyntaxActive }

@@ -8,6 +8,8 @@ import path from 'node:path'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import type { Session, SessionMessage } from '../../lib/types'
 import { testRender, act } from './testRender'
+import { installTranscriptSource, packTranscriptSource } from './transcriptSourcePages'
+import { cardClipboardText } from './app/clipboard'
 import { summarizeFrameTimes } from './performanceBudget'
 
 process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-reader-window-')))
@@ -25,7 +27,12 @@ const card = {
   searchText: 'Large diff', searchHaystackLower: 'large diff',
   editDiff: `diff --git a/large.ts b/large.ts\n--- a/large.ts\n+++ b/large.ts\n@@ -1,1 +1,10000 @@\n-before\n${Array.from({ length: 10000 }, (_, index) => `+added_${String(index).padStart(5, '0')}`).join('\n')}\n`,
 }
-const transcriptCards = [card]
+// Keep the single-card viewport while exercising a real cold page.
+const filler = { ...card, editDiff: undefined }
+const delivery = structuredClone(packTranscriptSource([], [], [card, ...Array(511).fill(filler)]))
+assert.equal(delivery.transcriptCards[0]!.editDiff, undefined)
+installTranscriptSource(delivery)
+const transcriptCards = delivery.transcriptCards.slice(0, 1)
 const detail = { info: session, rawMessages, threadedMessages, transcriptCards,
   transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null }
 const specifier = 'bun:test'
@@ -85,6 +92,10 @@ await settle()
 assert.ok(/added_0(?:49|50)\d{2}/.test(setup.captureCharFrame()), setup.captureCharFrame())
 if (process.env.LARGE_DIFF_PERF !== '1') assert.ok(countNodes(scroll.content) < 700)
 assert.ok(scroll.scrollHeight >= 10_000, 'full diff extent remains scrollable')
+await act(async () => { scroll.scrollTo(scroll.scrollHeight) })
+await settle()
+assert.ok(setup.captureCharFrame().includes('added_09999'), 'last patch line is visible')
+assert.equal(cardClipboardText(transcriptCards[0]!), cardClipboardText(card))
 assert.ok(frameTimes.length > 0, 'renderer frames were actually sampled')
 console.log(JSON.stringify({ benchmark: 'large-transcript-diff', nodes: countNodes(scroll.content), frames: summarizeFrameTimes(frameTimes), rssBytes: process.memoryUsage.rss() }))
 setup.renderer.destroy()

@@ -12,7 +12,7 @@ import { findSessionPullRequest } from '../../lib/github/sessionPr'
 import { formatTranscriptCards, formatTranscriptCard, deferTranscriptCardSearchText, deferredToolSummary } from '../format'
 import { buildInputPerfMessages } from './inputPerfFixture'
 import { rewindCandidate, rewindCandidates } from './rewindTargets'
-import { packedLineCount, packedMarkdownLength } from './transcriptBodies'
+import { hasCardCode, hasCardImages, hasCardPatch, packedLineCount, packedMarkdownLength } from './transcriptBodies'
 import {
   coldTranscriptFingerprint, installTranscriptSource, packTranscriptSource,
   sourcePageMetrics,
@@ -121,6 +121,39 @@ assert.equal(cold.markdownContent, 'edited')
 assert.equal(cold.expandedLines, mounted)
 assert.equal(packedLineCount(cold), undefined)
 assert.equal(delivery.transcriptCards[2]!.markdownContent, markdownContent + 2)
+// Patches and inline images can dominate cards with only one visible line.
+// Directory scans need to know they exist without decoding the payload.
+const attachments: typeof eager = Array.from({ length: 512 }, (_, i) => ({
+  ...eager[0]!, key: 'patch-' + i, category: 'diff' as const, lines: [], expandedLines: [],
+  editDiff: '--- a/file\n+++ b/file\n' + ('+line ' + i + '\n').repeat(512),
+  images: i % 2 ? ['data:image/png;base64,' + 'YQ=='.repeat(1024) + i] : undefined,
+}))
+const imageOnly = { ...attachments[1]!, editDiff: undefined, markdownContent: undefined, codeBlocks: undefined }
+attachments[3] = { ...imageOnly, key: 'empty', expandedLines: [{ text: 'No visible content', tone: 'default' }] }
+attachments[4] = { ...imageOnly, key: 'code', codeBlocks: [{ key: 'ts', lang: 'ts', content: 'let x = 1' }] }
+attachments[5] = { ...imageOnly, key: 'text', expandedLines: [{ text: '  見出し  ', tone: 'default' }] }
+const payload = structuredClone(packTranscriptSource([], [], attachments))
+const target = payload.transcriptCards[1]!
+assert.equal(target.editDiff, undefined, 'cold patch still crossed the wire as text')
+assert.equal(target.images, undefined, 'cold image still crossed the wire as text')
+assert.equal(payload.transcriptCards.at(-1)!.editDiff, attachments.at(-1)!.editDiff)
+installTranscriptSource(payload, disk)
+const decodedBefore = sourcePageMetrics.decoded.body
+assert.deepEqual(payload.transcriptCards.map(isStreamGhostCard), attachments.map(isStreamGhostCard))
+assert.deepEqual(payload.transcriptCards.map(hasCardImages), attachments.map(row => !!row.images?.length))
+assert.deepEqual(payload.transcriptCards.map(hasCardPatch), attachments.map(row => !!row.editDiff))
+assert.deepEqual(payload.transcriptCards.map(hasCardCode), attachments.map(row => !!row.codeBlocks?.length))
+assert.equal(sourcePageMetrics.decoded.body, decodedBefore, 'visibility opened a patch')
+assert.equal(target.editDiff, attachments[1]!.editDiff)
+const mountedImages = target.images
+assert.deepEqual(mountedImages, attachments[1]!.images)
+assert.equal(target.images, mountedImages)
+assert.equal(sourcePageMetrics.decoded.body, decodedBefore + 1)
+target.editDiff = 'changed'
+assert.equal(target.images, mountedImages)
+assert.equal(target.editDiff, 'changed')
+assert.equal(payload.transcriptCards[2]!.editDiff, attachments[2]!.editDiff)
+assert.equal(payload.transcriptCards[2]!.images, undefined)
 const fallback = new SourcePagePool(0, 0)
 const page = fallback.install('content', new Uint8Array([42]))
 assert.deepEqual(fallback.usage(), { resident: 1, spilled: 0 })

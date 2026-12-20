@@ -15,6 +15,17 @@ export class TranscriptWorkerLeases {
 
   hasReader(key: string) { return this.leases.has(key) }
 
+  // A cold page build allocates another full source graph. Give its
+  // predecessor the same budget treatment as a switch to another reader.
+  beforePageBuild(key: string) {
+    const previous = this.latest
+    if (previous === undefined || previous === key) return
+    const lease = this.leases.get(previous)!
+    if (lease.requests || lease.repeated) return
+    this.latest = undefined
+    this.demote(previous, lease)
+  }
+
   retain(key: string) {
     const lease = this.leases.get(key)
     if (lease) lease.readers++

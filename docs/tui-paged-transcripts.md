@@ -12,7 +12,7 @@ The key change is to move the **window boundary ahead of worker delivery**. An o
 
 Run `npm run tui` normally. A visible, settled, unselected and unfocused transcript pane with a known revision uses the display reader. Selection, focus, search, live activity and missing revisions use the source reader, which pages large deliveries. An incompatible source adapter or failed worker read falls back to the full reader. No changes to persisted transcripts are required.
 
-* **Foreground and live panes** store raw and threaded history as separate documents with ready tails. For deliveries of at least 512 rows, the worker separately packs whole raw messages, whole threaded messages and substantial display bodies. It transfers ownership of the compressed buffers to the renderer and leaves 128 recent rows ready per document. A page contains up to 64 entries and 512 KiB of serialized data. Individual oversized entries, small poorly compressible pages and unsupported payloads keep the ordinary representation. Pages of 64 KiB or more can spill even at low compression ratios. The renderer decodes a page on body access and holds decoded source pages weakly. Large Markdown bodies travel with their expanded lines. Layout uses character and line counts. Reading a page-backed card holds its arrays weakly, and assigning a field detaches that card. Search reads a temporary body. Whole-history operations can still allocate temporary data.
+* **Foreground and live panes** store raw and threaded history as separate documents with ready tails. For deliveries of at least 512 rows, the worker separately packs whole raw messages, whole threaded messages and substantial display bodies. It transfers ownership of the compressed buffers to the renderer and leaves 128 recent rows ready per document. A page contains up to 64 entries and 512 KiB of serialized data. Individual oversized entries, small poorly compressible pages and unsupported payloads keep the ordinary representation. Pages of 64 KiB or more can spill even at low compression ratios. The renderer decodes a page on body access and holds decoded source pages weakly. Eligible edit patches and image arrays travel with expanded lines, code blocks and Markdown in the same body page. Layout uses character and line counts. A byte of flags per packed card records patch, image, code and visible text presence so visibility, activity grouping and syntax scans can skip decoding. Deferred tools and TodoWrite cards keep their existing representation. Reading a page-backed card holds its arrays weakly, and assigning a field detaches that card. Search reads a temporary body. Whole-history operations can still allocate temporary data.
 * **Foreground storage** shares a 2 MiB compressed payload allowance across renderer workspaces. Additional pages spill to private temporary SQLite storage with a 128 MiB payload limit. The renderer falls back to memory if the store fills or a write fails. Reclamation follows garbage collection of the last referencing row. Releasing the last spilled page closes the database. Cold reads and spill writes are synchronous. Both temporary databases set SQLite’s spill threshold as well as its cache size, since a high spill threshold can keep temporary pages resident.
 * **Warm session caches** share a 32 MiB estimated allowance. The renderer publishes remaining capacity in whole MiB to the threading worker. Active leases can exceed that target. Native allocations, temporary database caches, display projections and transient work are tracked separately from this estimate.
 * **Attached sessions** use a short-lived Bun process for cold display ranges when running from source. It fetches the snapshot directly from the daemon, builds the projection, and sends compressed pages over private IPC. It exits after 350 ms idle. Cancellation terminates the active build. Failure or a 15-second timeout falls back to the worker. Local providers, full display requests and standalone binaries keep the in-worker path. Set `AGENT_VIEWER_TUI_INGEST=0` to disable the child.
@@ -29,6 +29,8 @@ Run `npm run tui` normally. A visible, settled, unselected and unfocused transcr
 Live overlays identify the earliest persisted card that they replace. The projection reuses rows up to the last visible top-level prompt before that point and regroups the open turn. A changed view, prefix or source invalidates reuse. Short histories and histories without a safe prompt use full projection. Prompt offsets, marker candidates, latest tasks, key lookups and expansion state can reuse that prefix. Row heights stay local to the pane. The renderer still copies array references and height trees on updates.
 
 Small appends send only the changed suffix. Every 384 newly settled rows the worker widens the affected suffix once to pack that batch. Raw, threaded and card offsets advance independently. The worker’s verified append prefix also lets the renderer continue raw and durable fingerprints from scalar state. Edits and truncations recompute the sequence. The root and split windows can share an echo index while live messages exist. Sticky headers and Scrollback use shared frame callbacks. Hidden readers release their displayed arrays and pinned-tool detail, preserving navigation and folding state separately.
+
+Before a local cold display build reads a different session, the worker lets a completed, single-read foreground snapshot compete for the shared cache budget. This avoids holding two large source graphs during grid startup. The renderer still owns its cards. Small snapshots can stay cached, and an evicted snapshot can validate an unchanged poll by fingerprint. A changed source after eviction needs a rebuild. In-flight and recurring reads keep their protection. Cached page hits and builds in the disposable compiler leave worker leases alone.
 
 After 15 seconds without a changed delivery, the latest worker snapshot competes for the ordinary cache budget even when unchanged polls continue. In-flight reads stay protected. Cold validation uses the serialized content of every 256-row chunk, with the structural fingerprint as a fallback. A matching cold fingerprint lets the client keep its existing cards when refreshing an evicted snapshot. Cold validation can take longer than a warm poll.
 
@@ -65,6 +67,30 @@ Short synthetic measurements on Bun 1.4.2 macOS arm64, ten sessions of 6,014 mes
 Compared with raw paging alone, pinned heap fell by 20.2 MiB and pinned RSS fell by 13.2 MiB. Rendered RSS rose by 23.6 MiB despite a smaller renderer heap. These short runs do not establish an overnight reduction or isolate native allocations.
 
 `pinnedTranscriptPerf.ts` reads the count from the document. The rendered fixture checks that startup and idle create no raw or threaded compatibility views and decode no foreground source pages. These are independent fixtures and the savings cannot be added. Run `bun tui/opentui/threadDocumentSmoke.ts` for live identity collisions, aliases, task order and suffix edits. Run `bun tui/opentui/rawTranscriptSmoke.ts` for pricing, ownership, duplicate usage IDs, append and partial-page edit checks.
+
+### Paged attachments and worker cache pressure
+
+The synthetic benchmark below used Bun 1.4.2 on macOS arm64. Each cell is the median idle measurement in MiB from three fresh processes (seven for the edit-heavy split view) with ten sessions of 6,014 messages each. The baseline was `36c72404` with the same fixture parameter added. The mixed fixture replaces 14 lines per edit. The edit-heavy variant replaces 256. Pinned readers retain all ten details, while the split renderer mounts one foreground pane and nine background panes.
+
+| Workload | Baseline RSS | Updated RSS | Baseline renderer heap | Updated renderer heap |
+| --- | ---: | ---: | ---: | ---: |
+| Mixed, pinned | 424.6 | 424.0 | 65.6 | 61.5 |
+| Mixed, rendered | 558.4 | 510.8 | 55.4 | 55.1 |
+| Edit-heavy, pinned | 511.3 | 468.0 | 106.8 | 56.3 |
+| Edit-heavy, rendered | 575.8 | 508.9 | 64.6 | 58.3 |
+
+For pinned edit-heavy sessions, median open time across 30 opens went from 348 to 349 ms and unchanged refreshes stayed at 37 ms across 15 polls. The mixed pinned RSS difference is within run-to-run variation. Only the foreground pane receives the full source in the split test.
+
+Paging patches and images alone raised median edit-heavy split RSS to 588.6 MiB. Letting one-shot foreground snapshots compete for cache space before building a different pane brought it to 508.9 MiB (505.8–559.3 MiB across seven runs). All seven runs kept foreground source pages closed through initial layout and idle. The split measurement samples three seconds after rendering, before the previous 15-second lease would normally expire. RSS includes worker memory and allocator retention. These short measurements cannot establish overnight growth on Windows.
+
+One additional edit-heavy split run per build with `TUI_MEMORY_SOAK_MS=30000 TUI_MEMORY_SAMPLE_MS=2000` ended at 592.5 MiB baseline and 512.8 MiB updated. Both made one full read and nine range reads. This measures a quiet grid after lease expiry with no provider updates.
+
+Run each command again without `TUI_MEMORY_EDIT_LINES` for the mixed fixture.
+
+```sh
+TUI_MEMORY_EDIT_LINES=256 TUI_MEMORY_SESSIONS=10 bun tui/opentui/pinnedTranscriptPerf.ts
+TUI_MEMORY_EDIT_LINES=256 TUI_PARITY_WORKER=1 TUI_MEMORY_SESSIONS=10 bun tui/opentui/transcriptWindowParitySmoke.tsx
+```
 
 ### Streaming a cold Scrollback build
 

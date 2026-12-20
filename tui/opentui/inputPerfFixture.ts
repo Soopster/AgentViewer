@@ -86,7 +86,7 @@ function toolPair(id: string, name: string, input: Record<string, unknown>, resu
   ]
 }
 
-function realisticTurn(turn: number): Draft[] {
+function realisticTurn(turn: number, editLines: number): Draft[] {
   const id = (suffix: string) => `toolu_fixture_${turn}_${suffix}`
   switch (turn % 6) {
     case 0:
@@ -114,7 +114,7 @@ function realisticTurn(turn: number): Draft[] {
           'Edit',
           {
             file_path: `/Users/dev/src/app/tui/opentui/readerWindow${turn % 9}.ts`,
-            old_string: codeLines(turn, 14),
+            old_string: codeLines(turn, editLines),
             new_string: `${codeLines(turn, 9)}\n\n${codeLines(turn + 1, 12)}`,
           },
           `The file /Users/dev/src/app/tui/opentui/readerWindow${turn % 9}.ts has been updated successfully.`,
@@ -160,6 +160,7 @@ export function buildInputPerfMessages(
   kind: InputPerfFixtureKind,
   count: number,
   sessionId: string,
+  editLines = 14,
 ): SessionMessage[] {
   const provider = kind === 'trivial' ? 'codex' as const : 'claude' as const
   const messages: SessionMessage[] = []
@@ -186,7 +187,7 @@ export function buildInputPerfMessages(
   // Whole turns only: a tool_use cut off from its result would render as a
   // call still running, which no settled transcript contains.
   for (let turn = 0; messages.length < count; turn += 1) {
-    for (const draft of realisticTurn(turn)) push(draft)
+    for (const draft of realisticTurn(turn, editLines)) push(draft)
   }
   return messages
 }

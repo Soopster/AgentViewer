@@ -6,6 +6,8 @@ import { buildInputPerfMessages } from './inputPerfFixture'
 
 // Never forward synthetic reads to an inherited daemon through a subprocess.
 delete process.env.AGENT_VIEWER_ATTACH
+const editLines = Number(process.env.TUI_MEMORY_EDIT_LINES ?? 14)
+if (!Number.isSafeInteger(editLines) || editLines < 2) throw new Error('TUI_MEMORY_EDIT_LINES must be an integer of at least 2')
 const scope = globalThis as unknown as { onmessage: (event: MessageEvent) => void }
 const waiting: MessageEvent[] = []
 scope.onmessage = event => { waiting.push(event) }
@@ -14,7 +16,7 @@ mock.module('../../lib/tui/reads', () => ({
     info: process.env.TUI_PARITY_WORKER === '1'
       ? { sessionId, provider: 'claude', currentModel: 'fixture', summary: sessionId }
       : null,
-    rawMessages: buildInputPerfMessages('realistic', Number(process.env.TUI_MEMORY_MESSAGES ?? 6000), sessionId),
+    rawMessages: buildInputPerfMessages('realistic', Number(process.env.TUI_MEMORY_MESSAGES ?? 6000), sessionId, editLines),
   }),
   readTuiSessionMetadata: async () => ({}),
   readTuiSessions: async () => [],
