@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { addedLinesOfDiff, useCodeSeen } from '../../../lib/comprehension/useCodeSeen'
 import { cardFilePaths } from './cardFiles'
-import { nestedViewCardStyle, type ViewCardStyle } from '../../viewSpec'
+import { nestedViewCardStyle, type ViewCardStyle, type ViewToolWidth } from '../../viewSpec'
 import { transcriptMeasure } from '../engineeringLayout'
 import { TranscriptImages } from '../TranscriptImages'
 import { toolOutputPreview } from './toolOutputPreview'
@@ -317,9 +317,8 @@ export function TranscriptCardInner({
   // A stream view whose text width is "full" spends the whole pane on its rows, as its prose does.
   const fullWidthStream = Boolean(streamMode) && viewStyle.textWidth === 'full'
   const boundedCard = !fullWidthStream && (centeredCard || (transcriptWidth === 'readable' && (card.category === 'conversation' && !card.codeBlocks?.length)))
-  const readableCardWidth = boundedCard
-    ? transcriptMeasure(availableCardWidth, transcriptWidth)
-    : availableCardWidth
+  const readableCardWidth = toolCallWidth(card, viewStyle.toolWidth, availableCardWidth, transcriptMeasure(availableCardWidth, transcriptWidth))
+    ?? (boundedCard ? transcriptMeasure(availableCardWidth, transcriptWidth) : availableCardWidth)
   const userBubble = centeredCard && card.role === 'user'
   const cardWidth = userBubble
     ? Math.min(Math.max(Math.floor(readableCardWidth * 0.78), 20), MAX_USER_CARD_WIDTH)
@@ -772,7 +771,13 @@ export function TranscriptCardInner({
     // the surrounding paddingX={1}; bodyIndent is budgeted separately below.
     const streamAvailableWidth = Math.max(rightPaneWidth - 4, 16)
     const streamWidthLimit = viewStyle.proseColumns === 'auto' ? Infinity : Number(viewStyle.proseColumns)
-    const streamWidth = Math.max(Math.min((viewStyle.textWidth === 'full' || (transcriptWidth === 'readable' && (card.category !== 'conversation' || Boolean(card.codeBlocks?.length)))) ? streamAvailableWidth - densityState.bodyIndent : transcriptMeasure(streamAvailableWidth - densityState.bodyIndent, transcriptWidth), streamWidthLimit), 16)
+    const streamFullWidth = streamAvailableWidth - densityState.bodyIndent
+    const streamProseWidth = Math.min(viewStyle.textWidth === 'full' ? streamFullWidth : transcriptMeasure(streamFullWidth, transcriptWidth), streamWidthLimit)
+    const streamWidth = Math.max(
+      toolCallWidth(card, viewStyle.toolWidth, streamFullWidth, streamProseWidth)
+        ?? Math.min((viewStyle.textWidth === 'full' || (transcriptWidth === 'readable' && (card.category !== 'conversation' || Boolean(card.codeBlocks?.length)))) ? streamFullWidth : transcriptMeasure(streamFullWidth, transcriptWidth), streamWidthLimit),
+      16,
+    )
     const streamLandmarkWidth = streamWidth + densityState.bodyIndent
     // Subagent cards prefix the marker with one ↪ per spawn-chain level
     // (`subagent:parent/child` origin), widening the marker gutter to match.
@@ -927,7 +932,7 @@ export function TranscriptCardInner({
             )
           : 0}
         alignSelf={streamCentered ? 'center' : undefined}
-        width={transcriptWidth !== 'full' ? streamWidth + densityState.bodyIndent : undefined}
+        width={transcriptWidth !== 'full' || streamWidth < streamFullWidth ? streamWidth + densityState.bodyIndent : undefined}
         onMouseDown={(event) => {
           if (event.button !== 0) return
           onSelectCard(card.key)
@@ -1770,4 +1775,16 @@ export function selectTranscriptCardVariants<T extends TranscriptCardSelectionVa
   return variants.map((variant) => variant.cardKey === cursorKey
     ? focused ? variant.focused : variant.selected
     : variant.idle)
+}
+
+/**
+ * The width a view's `toolWidth` gives a tool call (a technical or diff card),
+ * or null to leave it to the view's own rule. `prose` is the width that
+ * view's prose would take at this pane width.
+ */
+export function toolCallWidth(card: TuiTranscriptCard, toolWidth: ViewToolWidth, fullWidth: number, proseWidth: number): number | null {
+  if (toolWidth === 'auto' || (card.category !== 'technical' && card.category !== 'diff')) return null
+  if (toolWidth === 'full') return fullWidth
+  if (toolWidth === 'prose') return proseWidth
+  return Math.min(fullWidth, Number(toolWidth))
 }

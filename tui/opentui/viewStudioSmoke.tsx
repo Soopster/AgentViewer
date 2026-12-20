@@ -14,6 +14,7 @@ import { testRender, act } from './testRender'
 import { BUILTIN_VIEW_SPECS, customViewSpec, getPluginViews, normalizeCustomViews, webSettingsFromSpec, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, type ViewSpecKey } from '../viewSpec'
 import { NERD_FONT_ICONS } from './icons'
 import { streamLineMarker } from './app/transcriptStyle'
+import type { TuiTranscriptCard } from '../format'
 
 const workdir = path.join(mkdtempSync(path.join(tmpdir(), 'agent-viewer-view-studio-')), 'studio')
 mkdirSync(path.join(workdir, '.agent-viewer-data'), { recursive: true })
@@ -106,6 +107,7 @@ mock.module('../../lib/tui/service', () => ({ ...service,
   readTuiSessionReaderState: async () => null, writeTuiSessionReaderState: async () => {},
 }))
 const { default: App } = await import('./App')
+const { toolCallWidth } = await import('./app/TranscriptCard')
 const { installTuiPluginTranscriptViews } = await import('./shell/pluginTranscriptViews')
 installTuiPluginTranscriptViews()
 const sharedDefault = getPluginViews().find(view => view.id === 'view-studio.my-default')
@@ -133,6 +135,20 @@ const [savedClaude] = normalizeCustomViews([{ id: 'claude-custom', name: 'Claude
 } }])
 assert.equal(customViewSpec(savedClaude!).workingAnimation, 'steady')
 assert.equal(customViewSpec(savedClaude!).toolRows, 'dim')
+// Tool call width: a stored choice survives validation, and only tool cards follow it.
+const [toolWide] = normalizeCustomViews([{ id: 'tool-wide', name: 'Tool wide', base: 'stream', overrides: { toolWidth: '100' } }])
+assert.equal(customViewSpec(toolWide!).toolWidth, '100')
+assert.equal(normalizeCustomViews([{ id: 'tool-bad', name: 'Bad', base: 'stream', overrides: { toolWidth: '7' } }])[0]?.overrides.toolWidth, undefined)
+assert.equal(BUILTIN_VIEW_SPECS.stream.toolWidth, 'auto')
+const toolCard = { category: 'technical' } as TuiTranscriptCard
+const proseCard = { category: 'conversation' } as TuiTranscriptCard
+assert.equal(toolCallWidth(toolCard, 'auto', 200, 104), null)
+assert.equal(toolCallWidth(toolCard, 'prose', 200, 104), 104)
+assert.equal(toolCallWidth(toolCard, 'full', 200, 104), 200)
+assert.equal(toolCallWidth(toolCard, '120', 200, 104), 120)
+assert.equal(toolCallWidth(toolCard, '120', 90, 80), 90)
+assert.equal(toolCallWidth({ category: 'diff' } as TuiTranscriptCard, '80', 200, 104), 80)
+assert.equal(toolCallWidth(proseCard, '80', 200, 104), null)
 assert.equal(customViewSpec(savedClaude!).turnBoundaries, 'summary-line')
 
 const setup = await testRender(<App />, { width: 150, height: 44, kittyKeyboard: true })
@@ -174,6 +190,15 @@ try {
   await pressEnter()
   if (!/› Why does the pool respawn\?/.test(promptRow())) fail('the stored custom view (codex markers) was not restored at boot')
 
+  async function highlightView(target: string) {
+    const menu = setup.renderer.root.findDescendantById('transcript-view-menu')
+    const select = menu?.getChildren().flatMap(child => child.getChildren()).find(child => child instanceof SelectRenderable)
+    for (let i = 0; select && i < select.options.length && select.getSelectedOption()?.value !== target; i += 1) {
+      act(() => { setup.mockInput.pressArrow('up') }); await settle(100)
+    }
+    if (select?.getSelectedOption()?.value !== target) fail(`View Studio could not highlight the ${target} view`)
+  }
+
   const cliCase = process.env.VIEW_STUDIO_CASE
   if (cliCase === 'claude' || cliCase === 'codex') {
     const isCodex = cliCase === 'codex'
@@ -183,13 +208,7 @@ try {
       await settle()
     }
     await press('v')
-    const menu = setup.renderer.root.findDescendantById('transcript-view-menu')
-    const select = menu?.getChildren().flatMap(child => child.getChildren()).find(child => child instanceof SelectRenderable)
-    const target = isCodex ? 'builtin:codex' : 'builtin:claude-code'
-    for (let i = 0; select && i < select.options.length && select.getSelectedOption()?.value !== target; i += 1) {
-      act(() => { setup.mockInput.pressArrow('up') }); await settle(100)
-    }
-    if (select?.getSelectedOption()?.value !== target) fail(`View Studio could not highlight the ${label} view`)
+    await highlightView(isCodex ? 'builtin:codex' : 'builtin:claude-code')
     await press('n')
     if (!studioOpen() || !frame().includes(`${label} copy`)) fail(`View Studio did not open the ${label} draft`)
     if (!frame().includes(isCodex ? 'Ran npm run build' : 'Ran 1 shell command')) fail('the specimen did not preview the tool row style')
@@ -220,9 +239,7 @@ try {
 
   // ── a new view from STREAM ──
   await press('v')
-  // The menu opens on the current row (Seeded, after the 13 built-ins); STREAM is the fourth.
-  for (let i = 0; i < 10; i += 1) { act(() => { setup.mockInput.pressArrow('up') }); await settle(120) }
-  if (!frame().includes('STREAM') ) fail('the v menu does not list STREAM')
+  await highlightView('builtin:stream')
   await press('n')
   if (!studioOpen()) fail('n in the v menu did not open the View Studio')
   if (!frame().includes('Base  ‹')) fail('the studio shows no base')
@@ -268,6 +285,7 @@ try {
   const { writeCardRule } = await import('../../lib/adaptiveUi/store')
   writeCardRule({ id: 'studio-card', status: 'draft', match: { tool: 'StudioTool' }, title: 'Studio card', blocks: [{ type: 'text', text: 'Test card' }] })
   await clickPlugin('adaptive-ui')
+  for (let i = 0; i < 30 && !frame().includes('studio-card'); i++) await settle(100)
   if (!frame().includes('studio-card')) fail('View Studio did not open Adaptive UI')
   await press('c')
   await press('q')
@@ -431,8 +449,7 @@ try {
 
   // ── a built-in edited in place, then reset to its defaults ──
   await press('v')
-  for (let i = 0; i < 12; i += 1) { act(() => { setup.mockInput.pressArrow('up') }); await settle(80) }
-  for (let i = 0; i < 3; i += 1) { act(() => { setup.mockInput.pressArrow('down') }); await settle(80) }
+  await highlightView('builtin:stream')
   await press('e')
   if (!frame().includes('built-in view')) fail('e on STREAM did not open the built-in in the studio')
   await section('Messages')
@@ -458,13 +475,17 @@ try {
   // Composer: a square dock border; Layout: no scrollbar.
   const dockRow = () => frame().split('\n').find((row) => row.includes('To:')) ?? ''
   if (!dockRow().trimStart().startsWith('╭')) fail('the dock does not start rounded')
-  await section('Composer')
-  for (let i = 0; i < 5; i += 1) await press('j')
+  const selectField = async (key: ViewSpecKey) => {
+    const field = VIEW_SPEC_FIELDS.find(candidate => candidate.key === key)!
+    await section(field.section)
+    const index = VIEW_SPEC_FIELDS.filter(candidate => candidate.section === field.section).indexOf(field)
+    for (let i = 0; i < index; i += 1) await press('j')
+  }
+  await selectField('composerBorder')
   await press('l')
   if (!/Dock border\s+‹ square ›/.test(frame())) fail('Dock border did not cycle to square')
   if (!dockRow().trimStart().startsWith('┌')) fail('a square dock border did not reach the dock')
-  await section('Layout')
-  for (let i = 0; i < 6; i += 1) await press('j')
+  await selectField('scrollbar')
   await press('l')
   await press('l')
   if (!/Scrollbar\s+‹ hidden ›/.test(frame())) fail('Scrollbar did not cycle to hidden')
@@ -476,8 +497,7 @@ try {
     assert.equal(sb.verticalScrollBar.visible, sb.scrollHeight > sb.viewport.height, 'the scrollbar follows overflow again')
   }
   // Tabs: numbered, then the underline style.
-  await section('Tabs')
-  for (let i = 0; i < 5; i += 1) await press('j')
+  await selectField('tabNumbers')
   await press('l')
   if (!/Numbered tabs\s+‹ on ›/.test(frame())) fail('Numbered tabs did not cycle on')
   if (!/1 Studio/.test(frame())) fail('numbered tabs did not number the strip')
@@ -489,7 +509,7 @@ try {
   await press('l')
   await press('l')
   if (!/Session rail\s+‹ hidden ›/.test(frame())) fail('Session rail did not cycle to hidden')
-  if (frame().includes('SESSIONS')) fail('pinning the rail hidden did not hide it')
+  if (setup.renderer.root.findDescendantById('session-rail')) fail('pinning the rail hidden did not hide it')
   // Content → Show: my prompts only (STREAM starts at "no system rows").
   await section('Content')
   await press('l')
@@ -499,7 +519,7 @@ try {
   if (!frame().includes('Why does the pool respawn?')) fail('prompts only dropped the prompts')
   await pressEscape()
   await pressEscape()
-  if (!frame().includes('SESSIONS')) fail('discarding the draft did not bring the rail back')
+  if (!setup.renderer.root.findDescendantById('session-rail')) fail('discarding the draft did not bring the rail back')
 
   // ── the mouse alone ──
   await press('v')

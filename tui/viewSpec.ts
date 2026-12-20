@@ -117,6 +117,8 @@ export type ViewCardGap = 'auto' | 'none' | 'tight' | 'loose'
 export type ViewMarkerAccent = 'default' | 'amber' | 'green' | 'violet' | 'cyan' | 'red'
 /** A column cap on stream prose narrower than the transcript width. */
 export type ViewProseColumns = 'auto' | '80' | '100' | '120'
+/** How wide a stream view's tool rows run: as before (`auto`), as wide as its prose, the whole pane, or a column cap. */
+export type ViewToolWidth = 'auto' | 'prose' | 'full' | '80' | '100' | '120'
 export type ViewWorkingAnimation = 'spinner' | 'pulse' | 'steady' | 'status-text' | 'flash'
 export type ViewTextWidth = 'measure' | 'full'
 export type ViewTranscriptWidth = 'readable' | 'centered' | 'full'
@@ -192,6 +194,7 @@ export type ViewSpec = {
   cardGap: ViewCardGap
   markerAccent: ViewMarkerAccent
   proseColumns: ViewProseColumns
+  toolWidth: ViewToolWidth
   cursorMarker: ViewCursorMarker
   cardCursorMarker: ViewCursorMarker
   cardSelectedMarker: ViewCardSelectedMarker
@@ -355,7 +358,7 @@ export type ViewSpecKey = keyof ViewSpec
 
 /** What a card needs of a view. Identity is stable per spec (see `viewCardStyle`). */
 export type ViewCardStyle = Pick<ViewSpec, 'iconSet' | 'messageLayout' | 'promptMarker' | 'replyMarker' | 'markerColor' | 'promptBand' | 'promptRule'
-  | 'userBold' | 'thinking' | 'toolRows' | 'activityMarker' | 'turnRuleGlyph' | 'diffMarkers' | 'toolHints' | 'timeFormat' | 'toolColors' | 'toolLabels' | 'cardBorder' | 'promptRuleStyle' | 'taskMarkers' | 'tableBorder' | 'hangIndent' | 'cardGap' | 'markerAccent' | 'proseColumns' | 'cursorMarker' | 'cardCursorMarker' | 'cardSelectedMarker' | 'thinkingFold' | 'truncationMarker' | 'treeConnector' | 'statusOkMarker' | 'statusFailedMarker' | 'statusWarnMarker' | 'agentToolMarker' | 'agentRunningMarker' | 'agentFailedMarker' | 'agentUserMarker' | 'agentReplyMarker' | 'promptTimestamps' | 'replyTimestamps' | 'diffPreview' | 'textWidth'> & {
+  | 'userBold' | 'thinking' | 'toolRows' | 'activityMarker' | 'turnRuleGlyph' | 'diffMarkers' | 'toolHints' | 'timeFormat' | 'toolColors' | 'toolLabels' | 'cardBorder' | 'promptRuleStyle' | 'taskMarkers' | 'tableBorder' | 'hangIndent' | 'cardGap' | 'markerAccent' | 'proseColumns' | 'toolWidth' | 'cursorMarker' | 'cardCursorMarker' | 'cardSelectedMarker' | 'thinkingFold' | 'truncationMarker' | 'treeConnector' | 'statusOkMarker' | 'statusFailedMarker' | 'statusWarnMarker' | 'agentToolMarker' | 'agentRunningMarker' | 'agentFailedMarker' | 'agentUserMarker' | 'agentReplyMarker' | 'promptTimestamps' | 'replyTimestamps' | 'diffPreview' | 'textWidth'> & {
   /** Turn rules drawn between messages (false drops `turn` landmarks; `break` gaps stay). */
   turnRules: boolean
   plainTurnSummary?: boolean | 'clock'
@@ -375,7 +378,7 @@ const CARDS: ViewSpec = {
   turnBoundaries: 'rules', turnFooter: false, showThinking: true, showSubagents: true, timeMarkers: true,
   iconSet: 'standard', messageLayout: 'markers', promptMarker: '❯', replyMarker: 'tone', markerColor: 'role', promptBand: 'stream', promptRule: true,
   userBold: true, thinking: 'tone', toolRows: 'default', activityMarker: 'static',
-  turnRuleGlyph: '─', diffMarkers: 'plain', toolHints: true, timeFormat: 'auto', toolColors: 'themed', toolLabels: 'default', cardBorder: 'single', promptRuleStyle: 'heavy', taskMarkers: 'box', tableBorder: 'single', hangIndent: true, cardGap: 'auto', markerAccent: 'default', proseColumns: 'auto',
+  turnRuleGlyph: '─', diffMarkers: 'plain', toolHints: true, timeFormat: 'auto', toolColors: 'themed', toolLabels: 'default', cardBorder: 'single', promptRuleStyle: 'heavy', taskMarkers: 'box', tableBorder: 'single', hangIndent: true, cardGap: 'auto', markerAccent: 'default', proseColumns: 'auto', toolWidth: 'auto',
   cursorMarker: '❯', cardCursorMarker: '>', cardSelectedMarker: ':', thinkingFold: 'chevron', truncationMarker: '…', spinnerFrames: 'auto',
   treeConnector: 'box', statusOkMarker: '●', statusFailedMarker: '×', statusWarnMarker: '▲',
   agentToolMarker: '⚙', agentRunningMarker: '○', agentFailedMarker: '×', agentUserMarker: '▸', agentReplyMarker: '●',
@@ -579,6 +582,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'default', label: 'default' }, { value: 'amber', label: 'amber' }, { value: 'green', label: 'green' }, { value: 'violet', label: 'violet' }, { value: 'cyan', label: 'cyan' }, { value: 'red', label: 'red' }] },
   { key: 'proseColumns', section: 'Layout', label: 'Prose columns', help: 'Cap stream prose at this many columns.',
     options: [{ value: 'auto', label: 'auto' }, { value: '80', label: '80' }, { value: '100', label: '100' }, { value: '120', label: '120' }] },
+  { key: 'toolWidth', section: 'Layout', label: 'Tool call width', help: 'How wide tool calls run: as the view decides, as wide as its prose, the whole pane, or capped at a column count.',
+    options: [{ value: 'auto', label: 'auto' }, { value: 'prose', label: 'as prose' }, { value: 'full', label: 'full' }, { value: '80', label: '80' }, { value: '100', label: '100' }, { value: '120', label: '120' }] },
   { key: 'cursorMarker', section: 'Cards', label: 'Row cursor glyph', help: 'The glyph before the row under the cursor in a stream view.',
     options: [{ value: '❯', label: '❯' }, { value: '>', label: '>' }, { value: '▶', label: '▶' }, { value: '›', label: '›' }] },
   { key: 'cardCursorMarker', section: 'Cards', label: 'Card cursor glyph', help: 'The glyph in the title of the card under the cursor in card views.',
@@ -984,7 +989,7 @@ export function viewCardStyle(spec: ViewSpec): ViewCardStyle {
       iconSet: spec.transcriptIconSet ?? spec.iconSet, messageLayout: spec.messageLayout, promptMarker: spec.promptMarker, replyMarker: spec.replyMarker, markerColor: spec.markerColor, promptBand: spec.promptBand,
       promptRule: spec.promptRule, userBold: spec.userBold, thinking: spec.thinking, toolRows: spec.toolRows,
       activityMarker: spec.activityMarker, turnRuleGlyph: spec.turnRuleGlyph, diffMarkers: spec.diffMarkers, toolHints: spec.toolHints,
-      timeFormat: spec.timeFormat, toolColors: spec.toolColors, toolLabels: spec.toolLabels, cardBorder: spec.cardBorder, promptRuleStyle: spec.promptRuleStyle, taskMarkers: spec.taskMarkers, tableBorder: spec.tableBorder, hangIndent: spec.hangIndent, cardGap: spec.cardGap, markerAccent: spec.markerAccent, proseColumns: spec.proseColumns, cursorMarker: spec.cursorMarker, cardCursorMarker: spec.cardCursorMarker, cardSelectedMarker: spec.cardSelectedMarker,
+      timeFormat: spec.timeFormat, toolColors: spec.toolColors, toolLabels: spec.toolLabels, cardBorder: spec.cardBorder, promptRuleStyle: spec.promptRuleStyle, taskMarkers: spec.taskMarkers, tableBorder: spec.tableBorder, hangIndent: spec.hangIndent, cardGap: spec.cardGap, markerAccent: spec.markerAccent, proseColumns: spec.proseColumns, toolWidth: spec.toolWidth, cursorMarker: spec.cursorMarker, cardCursorMarker: spec.cardCursorMarker, cardSelectedMarker: spec.cardSelectedMarker,
       thinkingFold: spec.thinkingFold, truncationMarker: spec.truncationMarker, treeConnector: spec.treeConnector,
       statusOkMarker: spec.statusOkMarker, statusFailedMarker: spec.statusFailedMarker, statusWarnMarker: spec.statusWarnMarker, agentToolMarker: spec.agentToolMarker, agentRunningMarker: spec.agentRunningMarker,
       agentFailedMarker: spec.agentFailedMarker, agentUserMarker: spec.agentUserMarker, agentReplyMarker: spec.agentReplyMarker,
@@ -1020,7 +1025,7 @@ export function nestedViewCardStyle(parent: ViewCardStyle): ViewCardStyle {
       promptBand: continuous ? 'continuous' : 'stream', userBold: !continuous, turnRules: !continuous,
       toolRows: parent.toolRows === 'activity-log' ? parent.toolRows : 'default',
       activityMarker: parent.activityMarker, turnRuleGlyph: parent.turnRuleGlyph, diffMarkers: parent.diffMarkers, toolHints: parent.toolHints,
-      timeFormat: parent.timeFormat, toolColors: parent.toolColors, toolLabels: parent.toolLabels, cardBorder: parent.cardBorder, promptRuleStyle: parent.promptRuleStyle, taskMarkers: parent.taskMarkers, tableBorder: parent.tableBorder, hangIndent: parent.hangIndent, cardGap: parent.cardGap, markerAccent: parent.markerAccent, proseColumns: parent.proseColumns, cursorMarker: parent.cursorMarker, cardCursorMarker: parent.cardCursorMarker, cardSelectedMarker: parent.cardSelectedMarker,
+      timeFormat: parent.timeFormat, toolColors: parent.toolColors, toolLabels: parent.toolLabels, cardBorder: parent.cardBorder, promptRuleStyle: parent.promptRuleStyle, taskMarkers: parent.taskMarkers, tableBorder: parent.tableBorder, hangIndent: parent.hangIndent, cardGap: parent.cardGap, markerAccent: parent.markerAccent, proseColumns: parent.proseColumns, toolWidth: parent.toolWidth, cursorMarker: parent.cursorMarker, cardCursorMarker: parent.cardCursorMarker, cardSelectedMarker: parent.cardSelectedMarker,
       thinkingFold: parent.thinkingFold, truncationMarker: parent.truncationMarker, treeConnector: parent.treeConnector,
       statusOkMarker: parent.statusOkMarker, statusFailedMarker: parent.statusFailedMarker, statusWarnMarker: parent.statusWarnMarker,
     }
