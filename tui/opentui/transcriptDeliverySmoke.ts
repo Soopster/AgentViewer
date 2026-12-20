@@ -88,7 +88,7 @@ assert.equal(latestWire.suffixOnly, true)
 assert.equal(latestWire.rawMessages?.length, 1)
 assert.equal(appended.rawMessages[0], initial.rawMessages[0])
 assert.equal(appended.transcriptCards[0], initial.transcriptCards[0])
-assert.deepEqual(appended.rawMessages, raw)
+assert.deepEqual(Array.from(appended.rawMessages), raw)
 assert.deepEqual(appended.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 const suffixWire = latestWire
 const fullWire = { ...suffixWire, suffixOnly: false, rawMessages: appended.rawMessages, threadedMessages: appended.threadedMessages, transcriptCards: appended.transcriptCards }
@@ -133,11 +133,11 @@ raw = raw.slice(0, -5)
 const truncated = await read()
 assert.equal(latestWire.rawMessages?.length, 0)
 assert.equal(latestWire.threadedMessages?.length, 0)
-assert.deepEqual(truncated.rawMessages, raw)
+assert.deepEqual(Array.from(truncated.rawMessages), raw)
 assert.deepEqual(truncated.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 raw = raw.map((msg, i) => i === 12 ? { ...msg, message: { role: 'user' as const, content: 'mutated earlier message' } } : msg)
 const mutated = await read()
-assert.deepEqual(mutated.rawMessages, raw)
+assert.deepEqual(Array.from(mutated.rawMessages), raw)
 assert.deepEqual(mutated.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 const dense = await read('dense')
 assert.equal(latestWire.suffixOnly, false)
@@ -148,7 +148,7 @@ stripRequestToken = true
 raw = [...raw, makeMessage(20000)]
 const fallback = await read('dense')
 assert.equal(latestWire.suffixOnly, false)
-assert.deepEqual(fallback.rawMessages, raw)
+assert.deepEqual(Array.from(fallback.rawMessages), raw)
 assert.deepEqual(fallback.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw), 'dense'))
 stripRequestToken = false
 
@@ -172,7 +172,7 @@ assert.equal(requestsPosted, 2, 'both reads are answered')
 assert.equal((latestWire as { unchanged?: boolean }).unchanged, true,
   'a serialized second read captures a fresh baseline and ships nothing at all')
 for (const result of overlapped) {
-  assert.deepEqual(result.rawMessages, raw)
+  assert.deepEqual(Array.from(result.rawMessages), raw)
   assert.deepEqual(result.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 }
 
@@ -184,7 +184,7 @@ requestsPosted = 0
 const superseded = await Promise.all([read(), read(), read()])
 assert.equal(requestsPosted, 2, 'three overlapping reads collapse to two: one in flight, one latest')
 for (const result of superseded) {
-  assert.deepEqual(result.rawMessages, raw, 'a superseded caller still gets a correct transcript')
+  assert.deepEqual(Array.from(result.rawMessages), raw, 'a superseded caller still gets a correct transcript')
   assert.deepEqual(result.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 }
 raw = []
@@ -198,7 +198,7 @@ if (process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS !== '0') {
   await read()
   raw = [...raw, makeMessage(511)]
   const firstPage = await read()
-  assert.ok(Object.getOwnPropertyDescriptor(firstPage.rawMessages[0]!.message, 'content')?.get)
+  assert.ok(Object.getOwnPropertyDescriptor(firstPage.rawMessages, '0')?.get)
   raw = [...raw, makeMessage(512)]
   await read()
   assert.equal(latestWire.rawMessages?.length, 1)
@@ -208,14 +208,14 @@ if (process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS !== '0') {
   const secondPage = await read()
   assert.equal(latestWire.rawMessages?.length, 512)
   assert.equal(secondPage.rawMessages[0], firstPage.rawMessages[0])
-  assert.ok(Object.getOwnPropertyDescriptor(secondPage.rawMessages[600]!.message, 'content')?.get)
-  assert.deepEqual(secondPage.rawMessages, raw)
-  assert.deepEqual(secondPage.threadedMessages, buildThreadedMessages(raw))
+  assert.ok(Object.getOwnPropertyDescriptor(secondPage.rawMessages, '600')?.get)
+  assert.deepEqual(Array.from(secondPage.rawMessages), raw)
+  assert.deepEqual(Array.from(secondPage.threadedMessages), buildThreadedMessages(raw))
   assert.deepEqual(secondPage.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 }
 raw = [makeMessage(30000)]
 const restarted = await read()
-assert.deepEqual(restarted.rawMessages, raw)
+assert.deepEqual(Array.from(restarted.rawMessages), raw)
 const toolStart = raw.length
 raw = [...raw, {
   ...makeMessage(30001), message: { role: 'assistant', content: [{ type: 'tool_use', id: 'late', name: 'Bash', input: { command: 'build' } }] },
@@ -252,7 +252,7 @@ assert.equal(latestWire.suffixOnly, true, 'a cold poll must leave the live basel
 assert.equal(latestWire.rawMessages?.length, 1)
 assert.ok(live.rawMessages[0] === pressure.rawMessages[0])
 raw = [small[0]!, { ...small[1]!, message: { role: 'user', content: 'changed middle' } }, small[2]!]
-assert.deepEqual((await poll(1)).rawMessages, raw)
+assert.deepEqual(Array.from((await poll(1)).rawMessages), raw)
 assert.equal(latestWire.suffixOnly, false)
 raw = small
 assert.deepEqual((await poll(2, 'dense')).transcriptCards, formatTranscriptCards(buildThreadedMessages(raw), 'dense'))
@@ -290,10 +290,10 @@ assert.equal((latestWire as { unchanged?: boolean }).unchanged, true)
 sourceGate.release!()
 delete sourceGate.release
 const resultB = await olderB
-assert.deepEqual(resultB.rawMessages, sourceB)
+assert.deepEqual(Array.from(resultB.rawMessages), sourceB)
 assert.deepEqual(resultB.transcriptCards, formatTranscriptCards(buildThreadedMessages(sourceB), 'dense'))
 const retainedA = await readAndBuildTranscriptAsync(raceSession, 'balanced', true)
-assert.deepEqual(retainedA.rawMessages, sourceA)
+assert.deepEqual(Array.from(retainedA.rawMessages), sourceA)
 assert.equal((latestWire as { unchanged?: boolean }).unchanged, true)
 assert.equal(retainedA.transcriptCards, newestA.transcriptCards)
 

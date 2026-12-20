@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { threadDocument } from '../../threadDocument'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import React from 'react'
@@ -11,9 +12,9 @@ import { liveMessageSessionKey } from '../../liveTranscriptState'
 import { type ThreadedMessage } from '../../../../lib/threading'
 import { AWAITING_PERSISTED_TURN_TIMEOUT_MS } from '../timing'
 import { keepFiltered } from '../collections'
-import { indexComposerMessages, visibleComposerMessages } from '../../../../lib/composerTranscript'
-import { summarizeDurableSessionMessages } from '../../messageFingerprint'
-import { hasLiveAssistantMessage, persistedTurnSettled, hasPersistedAssistantAfterBaseline, hasPersistedUserAfterBaseline } from '../liveStream'
+import { type ComposerHistory, visibleComposerMessages } from '../../../../lib/composerTranscript'
+import { rawDocument } from '../../rawTranscript'
+import { hasLiveAssistantMessage } from '../liveStream'
 import { sessionKey } from '../sessionList'
 
 export type TranscriptCardsSyncEffectContext = {
@@ -31,9 +32,9 @@ export function runTranscriptCardsSyncEffect(ctx: TranscriptCardsSyncEffectConte
   } = ctx
   if (!sessionDetail || !transcriptSession) return
   const attachedCardsMatch = attachedTranscriptCardsForVariant(sessionDetail, density, showToolCalls) !== null
-  const cachedSync = getTranscriptCardsSync(
+  const cachedSync = !attachedCardsMatch && getTranscriptCardsSync(
     transcriptSession,
-    sessionDetail.threadedMessages,
+    threadDocument(sessionDetail),
     density,
     showToolCalls,
   )
@@ -107,7 +108,7 @@ export type LiveTranscriptOverlayEffectContext = {
   awaitingPersistedTurn: boolean
   ownsComposerStream: (key: string) => boolean
   setLiveTranscriptMessages: React.Dispatch<React.SetStateAction<ThreadedMessage[]>>
-  persistedComposerMessages: ReturnType<typeof indexComposerMessages>
+  persistedComposerMessages: ComposerHistory
   liveToolIndexesRef: React.MutableRefObject<Map<number, string>>
   liveToolInputJsonRef: React.MutableRefObject<Map<number, string>>
   setComposerLiveText: React.Dispatch<React.SetStateAction<string>>
@@ -125,17 +126,17 @@ export function runLiveTranscriptOverlayEffect(ctx: LiveTranscriptOverlayEffectC
   const key = sessionKey(selectedSessionTarget)
   const baseline = liveTranscriptBaselineRef.current.get(key)
   if (!baseline) return
-  const durableSummary = summarizeDurableSessionMessages(sessionDetail.rawMessages)
+  const progress = rawDocument(sessionDetail).progress(baseline.count)
   const persistedTurnArrived =
-    durableSummary.count > baseline.count
-    || durableSummary.lastFingerprint !== baseline.lastFingerprint
-    || durableSummary.sequenceFingerprint !== baseline.sequenceFingerprint
+    progress.summary.count > baseline.count
+    || progress.summary.lastFingerprint !== baseline.lastFingerprint
+    || progress.summary.sequenceFingerprint !== baseline.sequenceFingerprint
   if (!persistedTurnArrived) return
   const liveAssistantVisible = Boolean(composerLiveText.trim())
     || hasLiveAssistantMessage(liveTranscriptMessagesForSession, key)
   const turnLanded = awaitingPersistedTurn
-    ? persistedTurnSettled(sessionDetail.rawMessages, baseline.count)
-    : hasPersistedAssistantAfterBaseline(sessionDetail.rawMessages, baseline.count)
+    ? progress.settled
+    : progress.assistant
   // See refreshSelectedSessionDetail: never finalize under a live stream.
   const streamStillOwned = ownsComposerStream(key)
   if (streamStillOwned || (liveAssistantVisible && !turnLanded)) {
@@ -150,7 +151,7 @@ export function runLiveTranscriptOverlayEffect(ctx: LiveTranscriptOverlayEffectC
     // Guard before dispatching from a layout effect. A no-op updater can still
     // participate in nested React commits when other effects update state.
     // Check the unfiltered overlay: the visible snapshot already hides echoes.
-    if (hasPersistedUserAfterBaseline(sessionDetail.rawMessages, baseline.count)
+    if (progress.user
       && visibleComposerMessages(liveTranscriptMessages, persistedComposerMessages).length < liveTranscriptMessages.length) {
       setLiveTranscriptMessages((prev) => {
         const next = visibleComposerMessages(prev, persistedComposerMessages)

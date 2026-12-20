@@ -1,3 +1,4 @@
+import { matchingPrompts } from './rawTranscript'
 import type { SessionMessage } from '../../lib/types'
 
 // The prompts `/rewind` can return to, newest first. Only what the user typed
@@ -21,15 +22,29 @@ function isMainChain(message: SessionMessage): boolean {
   return message.parent_tool_use_id == null
 }
 
+function promptCandidate(message: SessionMessage): RewindCandidate | undefined {
+  if (message.type !== 'user' || !isMainChain(message)) return
+  const text = promptText((message.message as { content?: unknown }).content)
+  if (!text || INJECTED_USER_ROW.test(text)) return
+  return { uuid: message.uuid, text, timestamp: message.timestamp }
+}
+
+// A checkpoint click needs one prompt. Check cheap row metadata before
+// touching the body so unrelated cold pages stay closed.
+export function rewindCandidate(raw: readonly SessionMessage[], uuid: string) {
+  for (const message of matchingPrompts(raw, uuid)) {
+    const candidate = promptCandidate(message)
+    if (candidate) return candidate
+  }
+}
+
 export function rewindCandidates(raw: readonly SessionMessage[]): RewindCandidate[] {
   const out: RewindCandidate[] = []
-  for (const message of raw) {
-    if (message.type !== 'user' || !isMainChain(message)) continue
-    const text = promptText((message.message as { content?: unknown }).content)
-    if (!text || INJECTED_USER_ROW.test(text)) continue
-    out.push({ uuid: message.uuid, text, timestamp: message.timestamp })
+  for (let i = raw.length - 1; i >= 0; i--) {
+    const candidate = promptCandidate(raw[i]!)
+    if (candidate) out.push(candidate)
   }
-  return out.reverse()
+  return out
 }
 
 // Claude and Pi fork inclusive of a message, so rewinding to before a prompt

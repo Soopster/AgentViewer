@@ -1,3 +1,4 @@
+import { threadDocument } from './threadDocument'
 import { subscribeBlockParsers } from '../../lib/blockRegistry'
 import type { ScrollbackView } from './scrollbackDocument'
 import type { TranscriptRange } from './threadingWorkerClient'
@@ -39,7 +40,7 @@ export function useTranscriptCards({ session, density, showToolCalls, active, fo
     if (!visible || useRange) return null
     const detail = loader.peek(session, density, showToolCalls)?.detail
     return detail ? attachedTranscriptCardsForVariant(detail, density, showToolCalls)
-      ?? getTranscriptCardsSync(session, detail.threadedMessages, density, showToolCalls) : null
+      ?? getTranscriptCardsSync(session, threadDocument(detail), density, showToolCalls) : null
   }
   type State = { range?: TranscriptRange; owner: string; cards: TuiTranscriptCard[]; status: 'loading' | 'ready' | 'error'; error: string | null }
   const initial = (): State => { const cards = cachedCards(); return { owner, cards: cards ?? [], status: cards ? 'ready' : 'loading', error: null } }
@@ -104,7 +105,7 @@ export function useTranscriptCards({ session, density, showToolCalls, active, fo
           })
         }
         const cached = attachedTranscriptCardsForVariant(detail, density, showToolCalls)
-          ?? getTranscriptCardsSync(session, detail.threadedMessages, density, showToolCalls)
+          ?? getTranscriptCardsSync(session, threadDocument(detail), density, showToolCalls)
         if (cached) accept(cached)
         else void formatTranscriptCardsAsync(session, detail.threadedMessages, density, showToolCalls).then(accept).catch(reason => {
           if (!cancelled && request === version) setState(previous => ({ ...previous, owner, status: 'error', error: String(reason) }))

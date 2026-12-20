@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { threadDocument } from '../../threadDocument'
 import type { ViewSpec } from '../../../viewSpec'
 import type { RefObject } from 'react'
 import React, { useMemo, useState } from 'react'
@@ -55,10 +56,22 @@ export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext)
     bridgeTranscriptEntries, selectedSessionTarget, liveTranscriptBaselineRef, viewSpec,
   } = ctx
 
-  const mergeMessages = useMemo(() => createTaskMessageMerge(sessionDetail?.threadedMessages ?? []),
-    [sessionDetail?.threadedMessages])
-  const taskPanelMessages = useMemo(() => mergeMessages(liveTranscriptMessagesForSession),
-    [mergeMessages, liveTranscriptMessagesForSession])
+  const source = sessionDetail && threadDocument(sessionDetail)
+  // Merge live replacements first, including those whose persisted rows
+  // have no task blocks. Keep the original ordering for the task worker.
+  const mergeTasks = useMemo(() => createTaskMessageMerge(source?.taskRows() ?? []), [source])
+  const taskSnapshot = useMemo(() => mergeTasks(liveTranscriptMessagesForSession),
+    [mergeTasks, liveTranscriptMessagesForSession])
+  const readPanelMessages = useMemo(() => {
+    let merged: WeakRef<ThreadedMessage[]> | undefined
+    return () => {
+      const held = merged?.deref()
+      if (held) return held
+      const rows = createTaskMessageMerge(source?.array() ?? [])(liveTranscriptMessagesForSession)
+      merged = new WeakRef(rows)
+      return rows
+    }
+  }, [source, liveTranscriptMessagesForSession])
   const liveAssistantTextCardVisible = useMemo(
     () => liveTranscriptMessagesForSession.some(isLiveAssistantTextMessage),
     [liveTranscriptMessagesForSession],
@@ -85,26 +98,18 @@ export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext)
   }), [density, sessionDetail, transcriptSession, showToolCalls, workerCardCacheVersion])
 
   // ── Task context for live cards — stable across streaming deltas ───────────
-  // buildTaskActiveForms and buildTaskRegistry scan the full base transcript.
-  // Memoizing them separately ensures the O(N_base) scan runs at most once per
-  // sessionDetail update (2s poll cadence), never per streamed token.
-  // Live messages occasionally contain TaskCreate/TaskUpdate calls; their task
-  // events appear in the persisted transcript (and therefore here) on the next
-  // poll, which is the correct behaviour — the live overlay is ephemeral.
-  // Only the live/bridge overlay cards consume this context (base cards are
-  // formatted in the worker), so skip the two O(N_base) scans entirely when no
-  // overlay exists — i.e. on every settled scrub/open of an idle session.
+  // The worker already projected task blocks from cold history.
   const hasTranscriptOverlay = liveTranscriptMessagesForSession.length > 0 || bridgeTranscriptEntries.length > 0
   const baseTaskContext = useMemo(() => {
-    if (!sessionDetail || !hasTranscriptOverlay) return { activeForms: new Map() as ReturnType<typeof buildTaskActiveForms>, taskRegistry: new Map() as ReturnType<typeof buildTaskRegistry> }
+    if (!source || !hasTranscriptOverlay) return { activeForms: new Map() as ReturnType<typeof buildTaskActiveForms>, taskRegistry: new Map() as ReturnType<typeof buildTaskRegistry> }
     const filtered = showToolCalls
-      ? sessionDetail.threadedMessages
-      : stripToolCallBlocks(sessionDetail.threadedMessages)
+      ? source.taskRows()
+      : stripToolCallBlocks(source.taskRows())
     return {
       activeForms: buildTaskActiveForms(filtered),
       taskRegistry: buildTaskRegistry(filtered),
     }
-  }, [sessionDetail, hasTranscriptOverlay, showToolCalls])
+  }, [source, hasTranscriptOverlay, showToolCalls])
   const liveTurnStartedAt = selectedSessionTarget
     ? liveTranscriptBaselineRef.current.get(sessionKey(selectedSessionTarget))?.startedAt
     : undefined
@@ -155,7 +160,7 @@ export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext)
   )
 
   return {
-    taskPanelMessages, liveAssistantTextCardVisible, setWorkerCardCacheVersion,
+    readPanelMessages, taskSnapshot, liveAssistantTextCardVisible, setWorkerCardCacheVersion,
     baseAndBridgeTranscriptCards, transcriptCards, groupedToolView, visibleTranscriptCards,
   }
 }

@@ -1,3 +1,8 @@
+import { getComposerHistoryIndex } from './composerHistoryIndex'
+import { indexComposerMessages, visibleComposerMessages } from '../../lib/composerTranscript'
+import { ThreadDocument, withThreadDocument, threadDocumentMetrics } from './threadDocument'
+import { RawDocument, withRawDocument } from './rawTranscript'
+import { installDurableCheckpoint, persistedTurnProgress, summarizeDurableSessionMessages } from './messageFingerprint'
 import { SourcePagePool } from './transcriptSourceStore'
 import { isStreamGhostCard } from './app/streamGhost'
 import assert from 'node:assert/strict'
@@ -6,11 +11,11 @@ import { taskRegistryMessage } from '../../lib/taskRegistry'
 import { findSessionPullRequest } from '../../lib/github/sessionPr'
 import { formatTranscriptCards, formatTranscriptCard, deferTranscriptCardSearchText, deferredToolSummary } from '../format'
 import { buildInputPerfMessages } from './inputPerfFixture'
-import { rewindCandidates } from './rewindTargets'
+import { rewindCandidate, rewindCandidates } from './rewindTargets'
 import { packedLineCount, packedMarkdownLength } from './transcriptBodies'
 import {
   coldTranscriptFingerprint, installTranscriptSource, packTranscriptSource,
-  readerPullRequest, rememberSourcePullRequest, sourcePageMetrics,
+  sourcePageMetrics,
 } from './transcriptSourcePages'
 
 const raw = buildInputPerfMessages('realistic', 1600, 'foreground')
@@ -21,26 +26,57 @@ assert.ok(wire.sourcePages?.length)
 assert.ok(wire.toolSummaries?.size)
 assert.equal(Object.getOwnPropertyDescriptor(thread[0]!, 'blocks')?.get, undefined)
 const disk = new SourcePagePool(0)
-installTranscriptSource(wire, disk)
+const parts = installTranscriptSource(wire, disk)
+const doc = RawDocument.build(wire.rawMessages, parts.raw, undefined, 0, false, wire.checkpoint)
+wire.rawMessages = doc.array()
 assert.equal(disk.usage().resident, 0)
 assert.equal(disk.usage().spilled, wire.sourcePages.reduce((size, page) => size + page.bytes.byteLength, 0))
 delete wire.sourcePages
-rememberSourcePullRequest(wire.threadedMessages, wire.pullRequest)
+assert.ok(wire.checkpoint)
+installDurableCheckpoint(wire.rawMessages, wire.checkpoint)
+assert.deepEqual(summarizeDurableSessionMessages(wire.rawMessages), summarizeDurableSessionMessages(raw))
+const durable = raw.filter(row => !row.ephemeral)
+for (const count of [0, durable.length - 2, durable.length - 1, durable.length, durable.length + 1]) {
+  const progress = persistedTurnProgress(wire.rawMessages, count)
+  const start = count < durable.length ? count : Math.max(0, count - 1)
+  assert.equal(progress.assistant, durable.slice(start).some(row => row.type === 'assistant'))
+  assert.equal(progress.user, durable.slice(count).some(row => row.type === 'user'))
+  assert.equal(progress.settled, progress.assistant || durable.length - count >= 2)
+}
+const indexed = ThreadDocument.build(wire.threadedMessages, parts.thread, undefined, 0, false, wire.pullRequest)
 const display = wire.transcriptCards.map((card, i) =>
-  deferTranscriptCardSearchText(card, wire.threadedMessages[i], wire.toolSummaries?.get(i)))
+  deferTranscriptCardSearchText(card, indexed.toolSource(i), wire.toolSummaries?.get(i)))
 assert.ok(display.some(card => packedLineCount(card) !== undefined))
 assert.ok(display.slice(-128).every(card => packedLineCount(card) === undefined))
-assert.deepEqual(readerPullRequest(wire.threadedMessages), findSessionPullRequest(thread))
-assert.deepEqual(wire.threadedMessages.map(taskRegistryMessage), thread.map(taskRegistryMessage))
-assert.deepEqual(wire.rawMessages.map(row => row.uuid), raw.map(row => row.uuid))
+assert.deepEqual(indexed.linkedPr(), findSessionPullRequest(thread))
+assert.deepEqual(indexed.taskRows(), thread.map(taskRegistryMessage).filter(row => row.blocks.length))
+
 for (const [i, summary] of wire.toolSummaries!) assert.deepEqual(deferredToolSummary(display[i]!), summary)
 assert.deepEqual(sourcePageMetrics.decoded, { content: 0, blocks: 0, body: 0 })
 
-const first = wire.threadedMessages.find(row => Object.getOwnPropertyDescriptor(row, 'blocks')?.get)!
+const detail = withThreadDocument(withRawDocument({}, doc), indexed)
+const beforeLive = threadDocumentMetrics.compatibilityViews
+const liveIndex = getComposerHistoryIndex(detail, durable.length - 8)
+const recentIds = new Set(durable.slice(-8).filter(row => row.type === 'user').map(row => row.uuid))
+const eagerIndex = indexComposerMessages(thread, recentIds)
+assert.deepEqual(liveIndex.recentUsers, eagerIndex.recentUsers)
+const incoming = [{ ...thread.at(-1)!, uuid: 'fresh-assistant' }, ...thread.slice(-8)]
+assert.deepEqual(visibleComposerMessages(incoming, liveIndex), visibleComposerMessages(incoming, eagerIndex))
+assert.equal(threadDocumentMetrics.compatibilityViews, beforeLive)
+assert.deepEqual(sourcePageMetrics.decoded, { content: 0, blocks: 0, body: 0 })
+
+const oldest = rewindCandidates(raw).at(-1)!
+assert.equal(rewindCandidate(wire.rawMessages, 'missing'), undefined)
+assert.equal(sourcePageMetrics.decoded.content, 0)
+assert.deepEqual(rewindCandidate(wire.rawMessages, oldest.uuid), oldest)
+assert.ok(sourcePageMetrics.decoded.content <= 1)
+const first = indexed.toolSource(parts.thread[0]!.start)!
 const held = first.blocks
 assert.equal(sourcePageMetrics.decoded.blocks, 1)
 assert.equal(first.blocks, held)
-assert.deepEqual(wire.threadedMessages, thread)
+assert.deepEqual(Array.from(indexed.array()), thread)
+assert.equal(indexed.array()[parts.thread[0]!.start]!.blocks, held)
+assert.deepEqual(wire.rawMessages.map(row => row.uuid), raw.map(row => row.uuid))
 assert.deepEqual(structuredClone(wire.rawMessages), raw)
 assert.deepEqual(rewindCandidates(wire.rawMessages), rewindCandidates(raw))
 const eager = formatTranscriptCards(thread)
@@ -62,9 +98,9 @@ assert.notEqual(coldTranscriptFingerprint(raw), coldTranscriptFingerprint(raw.sl
 const large = structuredClone(raw)
 large[8]!.message.content = 'x'.repeat(1024 * 1024)
 const split = structuredClone(packTranscriptSource(large, thread, cards))
-installTranscriptSource(split)
+split.rawMessages = RawDocument.build(split.rawMessages, installTranscriptSource(split).raw).array()
 assert.equal(Object.getOwnPropertyDescriptor(split.rawMessages[8]!.message, 'content')?.get, undefined)
-assert.deepEqual(split.rawMessages, large)
+assert.deepEqual(Array.from(split.rawMessages), large)
 const markdownContent = '## Working set\n| Name | Value |\n|---|---|\n' + '| old | cold |\n'.repeat(100)
 const prose = Array.from({ length: 512 }, (_, i) => ({ ...eager[0]!, key: String(i), markdownContent: markdownContent + i }))
 const delivery = structuredClone(packTranscriptSource([], [], prose))

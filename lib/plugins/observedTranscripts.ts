@@ -4,7 +4,7 @@ import type { PluginLiveTranscript } from './tasks'
 import type { ThreadedMessage } from '../threading'
 import type { PluginRenderer } from './types'
 
-export type ObservedTranscript = { readonly owner: string; readonly target: PluginSessionRef; readonly persisted: readonly ThreadedMessage[]; readonly live: PluginLiveTranscript }
+export type ObservedTranscript = { readonly owner: string; readonly target: PluginSessionRef; readonly persisted: readonly ThreadedMessage[]; readonly taskSnapshot?: readonly ThreadedMessage[]; readonly live: PluginLiveTranscript }
 function createObservedTranscripts() {
   let snapshot: readonly ObservedTranscript[] = []
   const listeners = new Set<() => void>()
@@ -20,11 +20,14 @@ function createObservedTranscripts() {
 const stores = { web: createObservedTranscripts(), tui: createObservedTranscripts() }
 
 /** Publishes only data the reader already owns; no reads or provider lifetimes. */
-export function usePublishObservedTranscript(renderer: PluginRenderer, target: PluginSessionRef | null, persisted: readonly ThreadedMessage[], live: PluginLiveTranscript) {
+export function usePublishObservedTranscript(renderer: PluginRenderer, target: PluginSessionRef | null, persisted: readonly ThreadedMessage[] | (() => readonly ThreadedMessage[]), live: PluginLiveTranscript, taskSnapshot?: readonly ThreadedMessage[]) {
   const owner = useId()
   const store = stores[renderer]
-  const value = useMemo(() => target ? { owner, target, persisted, live } : null,
-    [owner, target?.provider, target?.providerInstanceId, target?.sessionId, persisted, live.messages, live.todos, live.plan])
+  const value = useMemo(() => target ? {
+    owner, target, live, taskSnapshot,
+    get persisted() { return typeof persisted === 'function' ? persisted() : persisted },
+  } : null,
+    [owner, target?.provider, target?.providerInstanceId, target?.sessionId, persisted, taskSnapshot, live.messages, live.todos, live.plan])
   useEffect(() => { store.set(owner, value) }, [store, owner, value])
   useEffect(() => () => store.set(owner, null), [store, owner])
 }

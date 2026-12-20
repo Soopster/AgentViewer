@@ -1,5 +1,5 @@
 import { getComposerHistoryIndex } from './composerHistoryIndex'
-import { durableTailStart, seedAppendedMessages, sessionMessageSequenceFingerprint, summarizeDurableSessionMessages } from './messageFingerprint'
+import { persistedTurnProgress, durableTailStart, seedAppendedMessages, sessionMessageSequenceFingerprint, summarizeDurableSessionMessages } from './messageFingerprint'
 import { indexComposerMessages } from '../../lib/composerTranscript'
 import assert from 'node:assert/strict'
 import { buildThreadedMessages } from '../../lib/threading'
@@ -62,6 +62,11 @@ for (const end of [60, 68, 149, 159, raw.length]) {
   const detail = { rawMessages: next, threadedMessages: buildThreadedMessages(next) }
   for (const baseline of [0, durable.length - 8, durable.length, durable.length + 1]) {
     const tail = durable.slice(baseline)
+    const progress = persistedTurnProgress(next, baseline)
+    const assistantStart = durable.length > baseline ? baseline : Math.max(0, baseline - 1)
+    assert.equal(progress.assistant, durable.slice(assistantStart).some(row => row.type === 'assistant'))
+    assert.equal(progress.user, tail.some(row => row.type === 'user'))
+    assert.equal(progress.settled, progress.assistant || tail.length >= 2)
     assert.deepEqual(next.slice(durableTailStart(next, baseline)).filter(row => !row.ephemeral), tail)
     const recent = new Set(tail.filter(row => row.type === 'user').map(row => row.uuid))
     const indexed = getComposerHistoryIndex(detail, baseline)

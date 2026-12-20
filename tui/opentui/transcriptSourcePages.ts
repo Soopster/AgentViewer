@@ -1,9 +1,11 @@
+import { type RawPart, rawHeaders, type RawHeaders } from './rawTranscript'
+import { durableCheckpoint } from './messageFingerprint'
 import { sourcePagePool } from './transcriptSourceStore'
 import { summarizeDeferredToolSource, type TuiTranscriptCard } from '../format'
 import { findSessionPullRequest, type SessionPullRequest } from '../../lib/github/sessionPr'
 import { installPackedBody } from './transcriptBodies'
 import type { SessionMessage } from '../../lib/types'
-import { rememberTaskRegistryBlocks, taskRegistryMessage } from '../../lib/taskRegistry'
+import { threadHeaders, type ThreadPart } from './threadDocument'
 import type { ThreadedMessage } from '../../lib/threading'
 import { compactStableFingerprint } from '../../lib/compactFingerprint'
 
@@ -38,12 +40,13 @@ export function coldTranscriptFingerprint(rows: SessionMessage[]) {
 }
 
 type Field = 'content' | 'blocks' | 'body'
-type Page = { field: Field; start: number; count: number; bytes: Uint8Array; lines?: number[]; chars?: number[] }
+type Page = { field: Field; start: number; count: number; bytes: Uint8Array; lines?: number[]; chars?: number[]; headers?: RawHeaders; thread?: ReturnType<typeof threadHeaders> }
 export type SourceDelivery = {
   rawMessages: SessionMessage[]
   threadedMessages: ThreadedMessage[]
   transcriptCards: TuiTranscriptCard[]
   sourcePages?: Page[]
+  checkpoint?: ReturnType<typeof durableCheckpoint>
   pullRequest?: SessionPullRequest | null
   toolSummaries?: Map<number, ReturnType<typeof summarizeDeferredToolSource>>
 }
@@ -68,7 +71,7 @@ export function sourceDeliveryPrefix(shared: number, previous: number, next: num
 // Raw and threaded arrays have independent offsets (e.g. a late tool result).
 export function packTranscriptSource(
   rawMessages: SessionMessage[], threadedMessages: ThreadedMessage[], transcriptCards: TuiTranscriptCard[],
-  fullThread = threadedMessages,
+  fullThread = threadedMessages, fullRaw = rawMessages,
 ): SourceDelivery {
   if (!jsc || !bun?.zstdCompressSync || !bun.zstdDecompressSync
     || process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS === '0') return { rawMessages, threadedMessages, transcriptCards }
@@ -83,7 +86,6 @@ export function packTranscriptSource(
   const threaded = threadedMessages.slice()
   const cards = transcriptCards.slice()
   const sourcePages: Page[] = []
-  const emptyTasks: ThreadedMessage['blocks'] = []
   function encode(field: Field, start: number, values: unknown[]) {
     const data = jsc!.serialize(values)
     if (data.byteLength > pageLimit) {
@@ -97,6 +99,11 @@ export function packTranscriptSource(
     const bytes = bun!.zstdCompressSync(data, { level: 1 })
     // Account for the renderer's per-field locator as well as packed bytes.
     if (data.byteLength < 65536 && bytes.byteLength + values.length * 128 >= data.byteLength * 0.8) return
+    if (field === 'content') {
+      sourcePages.push({ field, start, count: values.length, bytes, headers: rawHeaders(values as SessionMessage[]) })
+      raw.fill(undefined!, start, start + values.length)
+      return
+    }
     if (field === 'body') {
       const lines = values.map((body, i) => body ? cards[start + i]!.expandedLines.length : -1)
       const chars = values.map((body, i) => body ? cards[start + i]!.markdownContent?.length ?? 0 : 0)
@@ -106,24 +113,15 @@ export function packTranscriptSource(
       }
       return
     }
-    sourcePages.push({ field, start, count: values.length, bytes })
-    for (let i = start; i < start + values.length; i++) {
-      if (field === 'blocks') {
-        // Only the compact task projection travels alongside a packed row.
-        const tasks = taskRegistryMessage(threaded[i]!).blocks
-        threaded[i] = { ...threaded[i]!, blocks: tasks.length ? tasks : emptyTasks }
-      } else {
-        const row = raw[i]!
-        if (Object.hasOwn(row.message, 'content')) raw[i] = { ...row, message: { ...row.message, content: '' } }
-      }
-    }
+    sourcePages.push({ field, start, count: values.length, bytes, thread: threadHeaders(values as ThreadedMessage[]) })
+    threaded.fill(undefined!, start, start + values.length)
   }
   try {
     for (let i = 0; i < raw.length - tail; i += width) {
-      encode('content', i, raw.slice(i, Math.min(i + width, raw.length - tail)).map(row => row.message.content))
+      encode('content', i, raw.slice(i, Math.min(i + width, raw.length - tail)))
     }
     for (let i = 0; i < threaded.length - tail; i += width) {
-      encode('blocks', i, threaded.slice(i, Math.min(i + width, threaded.length - tail)).map(row => row.blocks))
+      encode('blocks', i, threaded.slice(i, Math.min(i + width, threaded.length - tail)))
     }
     for (let i = 0; i < cards.length - tail; i += width) {
       encode('body', i, cards.slice(i, Math.min(i + width, cards.length - tail)).map(card => {
@@ -144,19 +142,14 @@ export function packTranscriptSource(
         }
       }
     }
-    return { rawMessages: raw, threadedMessages: threaded, transcriptCards: cards, sourcePages, toolSummaries, pullRequest }
+    const checkpoint = sourcePages.some(page => page.field === 'content') ? durableCheckpoint(fullRaw) : undefined
+    return { rawMessages: raw, threadedMessages: threaded, transcriptCards: cards, checkpoint, sourcePages, toolSummaries, pullRequest }
   } catch {
     return { rawMessages, threadedMessages, transcriptCards }
   }
 }
 
-// Real arrays and stable row objects keep indexing, iteration, deltas and
-// metadata reads cheap. Only a body access decodes a page. Never retain a
-// decoded history after an export or a plugin scan. Weak references preserve
-// identity for a caller that is still holding an immutable block array.
 type ResidentPage = { field: Field; data: number | Uint8Array; pool: typeof sourcePagePool }
-type Slot = { page: ResidentPage; offset: number; live?: WeakRef<object> }
-const slots = new WeakMap<object, Slot>()
 const decoded = new WeakMap<ResidentPage, WeakRef<unknown[]>>()
 export const sourcePageMetrics = {
   installed: { content: 0, blocks: 0, body: 0 },
@@ -173,54 +166,32 @@ function readPage(page: ResidentPage) {
   return values
 }
 
+function pageReader<T>(page: ResidentPage) {
+  return () => readPage(page) as T[]
+}
+
 function cardBody(page: ResidentPage, offset: number) {
   return () => readPage(page)[offset] as Pick<TuiTranscriptCard, 'expandedLines' | 'codeBlocks' | 'markdownContent'>
 }
 
-const property: PropertyDescriptor = {
-  enumerable: true, configurable: true,
-  get(this: object) {
-    const slot = slots.get(this)!
-    const existing = slot.live?.deref()
-    if (existing) return existing
-    const value = readPage(slot.page)[slot.offset]
-    if (value && typeof value === 'object') slot.live = new WeakRef(value)
-    return value
-  },
-  set(this: object, value: unknown) {
-    const { page } = slots.get(this)!
-    slots.delete(this)
-    Object.defineProperty(this, page.field, { value, writable: true, enumerable: true, configurable: true })
-  },
-}
-
-export function installTranscriptSource({ rawMessages, threadedMessages, transcriptCards, sourcePages }: SourceDelivery, pool = sourcePagePool) {
-  if (!sourcePages) return
-  for (const wire of sourcePages) {
+export function installTranscriptSource({ transcriptCards, sourcePages }: SourceDelivery, pool = sourcePagePool) {
+  const raw: RawPart[] = []
+  const thread: ThreadPart[] = []
+  for (const wire of sourcePages ?? []) {
     const page = pool.install(wire.field, wire.bytes)
     sourcePageMetrics.installed[page.field]++
+    if (page.field === 'content') {
+      raw.push({ start: wire.start, count: wire.count, offset: 0, page: { headers: wire.headers!, read: pageReader<SessionMessage>(page) } })
+      continue
+    }
+    if (page.field === 'blocks') {
+      thread.push({ start: wire.start, count: wire.count, offset: 0, page: { headers: wire.thread!, read: pageReader<ThreadedMessage>(page) } })
+      continue
+    }
     for (let offset = 0; offset < wire.count; offset++) {
-      const index = wire.start + offset
-      if (page.field === 'body') {
-        const lines = wire.lines![offset]!
-        if (lines >= 0) installPackedBody(transcriptCards[index]!, { lines, chars: wire.chars?.[offset], read: cardBody(page, offset) })
-        continue
-      }
-      if (page.field === 'blocks') rememberTaskRegistryBlocks(threadedMessages[index]!, threadedMessages[index]!.blocks)
-      const target = page.field === 'blocks' ? threadedMessages[index]! : rawMessages[index]!.message
-      if (!Object.hasOwn(target, page.field)) continue
-      slots.set(target, { page, offset })
-      Object.defineProperty(target, page.field, property)
+      const lines = wire.lines![offset]!
+      if (lines >= 0) installPackedBody(transcriptCards[wire.start + offset]!, { lines, chars: wire.chars?.[offset], read: cardBody(page, offset) })
     }
   }
-}
-
-const pullRequests = new WeakMap<ThreadedMessage[], SessionPullRequest | null>()
-export function rememberSourcePullRequest(thread: ThreadedMessage[], result: SourceDelivery['pullRequest']) {
-  if (result !== undefined) pullRequests.set(thread, result)
-}
-
-export function readerPullRequest(thread: ThreadedMessage[]) {
-  const cached = pullRequests.get(thread)
-  return cached === undefined ? findSessionPullRequest(thread) : cached
+  return { raw, thread }
 }

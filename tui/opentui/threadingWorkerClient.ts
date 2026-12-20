@@ -1,4 +1,6 @@
-import { installTranscriptSource, rememberSourcePullRequest, type SourceDelivery } from './transcriptSourcePages'
+import { ThreadDocument, withThreadDocument, threadDocument, threadIdentity } from './threadDocument'
+import { RawDocument, withRawDocument } from './rawTranscript'
+import { installTranscriptSource, type SourceDelivery } from './transcriptSourcePages'
 import { installPackedBody, prepareBodyDecoder } from './transcriptBodies'
 import type { PageQuery, PageRange } from './transcriptPages'
 import { sharedSessionListRead } from './sessionListPoll'
@@ -10,7 +12,7 @@ import type { TuiDensity } from '../theme'
 import type { ContextUsage, Session, SessionInfo, SessionMessage, SubagentSummary } from '../../lib/types'
 import { readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory } from '../../lib/tui/reads'
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
-import { sameThreadedMessage, seedAppendedMessages } from './messageFingerprint'
+import { sameThreadedMessage } from './messageFingerprint'
 import { tuiWorkerUrl } from './workerUrl'
 import { readPluginSettings, subscribePluginEnablement } from '../../lib/plugins/enablement'
 import { restoreDeliveredPrefix } from './transcriptDelivery'
@@ -44,7 +46,7 @@ export type TranscriptCardOptions = {
 
 type ThreadingClientCache = {
   requestId: number
-  threadedMessages: ThreadedMessage[]
+  threadedMessages: ThreadedMessage[] | ThreadDocument
   // LRU card cache keyed by variantKey(). Kept tiny
   // because each entry can contain one formatted card per transcript message.
   cardsByVariant: Map<string, TuiTranscriptCard[]>
@@ -194,8 +196,8 @@ sessionBudget.register(threadingCacheByKey)
 // keeps its main-thread identity across polls.
 type LastDeliveredDetail = {
   requestId: number
-  raw: SessionMessage[]
-  threaded: ThreadedMessage[]
+  raw: RawDocument
+  threaded: ThreadDocument
   cards: TuiTranscriptCard[]
   cardsVariant: string
   deliveryToken: number
@@ -313,8 +315,14 @@ function rememberTurnDurationLabels(
  *  deferTranscriptCardSearchText); each derives them on first read. */
 // Only unfiltered cards can carry a deferred tool marker. These have a
 // one-to-one correspondence with the source, including inside a patch.
-function deferSearchText(cards: TuiTranscriptCard[], threaded: ThreadedMessage[], offset = 0, summaries?: SourceDelivery['toolSummaries']): TuiTranscriptCard[] {
-  for (let i = 0; i < cards.length; i++) deferTranscriptCardSearchText(cards[i]!, threaded[offset + i], summaries?.get(i))
+function deferSearchText(cards: TuiTranscriptCard[], threaded: ThreadedMessage[] | ThreadDocument, offset = 0, summaries?: SourceDelivery['toolSummaries']): TuiTranscriptCard[] {
+  for (let i = 0; i < cards.length; i++) {
+    const card = cards[i]!
+    const source = 'deferredTool' in card
+      ? Array.isArray(threaded) ? threaded[offset + i] : threaded.toolSource(offset + i)
+      : undefined
+    deferTranscriptCardSearchText(card, source, summaries?.get(i))
+  }
   return cards
 }
 
@@ -434,15 +442,13 @@ function ensureWorker(): Worker {
         return
       }
       touchLastDelivered(entry.sessionKey, { ...prev, requestId: data.id })
-      entry.resolve({
+      entry.resolve(withThreadDocument(withRawDocument({
         info: data.info,
-        rawMessages: prev.raw,
-        threadedMessages: prev.threaded,
         transcriptCards: prev.cards,
         turnDurationLabels: turnDurationLabelsByCards.get(prev.cards),
         externalWriter: data.externalWriter,
         estimatedRetainedBytes: data.estimatedRetainedBytes,
-      })
+      }, prev.raw), prev.threaded))
     } else if (entry.kind === 'detail' && 'rawMessages' in data) {
       const prev = entry.previousDelivery?.deliveryToken === data.baseDeliveryToken
         ? entry.previousDelivery
@@ -456,11 +462,9 @@ function ensureWorker(): Worker {
         entry.reject(new Error('threading worker returned an unknown detail delta baseline'))
         return
       }
-      installTranscriptSource(data)
-      const rawMessages = restoreDeliveredPrefix(prev?.raw, data.rawMessages, data.rawPrefix ?? 0, data.suffixOnly)
-      seedAppendedMessages(prev?.raw, rawMessages, data.sharedRaw ?? data.rawPrefix ?? 0)
-      const threadedMessages = restoreDeliveredPrefix(prev?.threaded, data.threadedMessages, data.threadedPrefix ?? 0, data.suffixOnly)
-      rememberSourcePullRequest(threadedMessages, data.pullRequest)
+      const parts = installTranscriptSource(data)
+      const raw = RawDocument.build(data.rawMessages, parts.raw, prev?.raw, data.rawPrefix, data.suffixOnly, data.checkpoint)
+      const threadedMessages = ThreadDocument.build(data.threadedMessages, parts.thread, prev?.threaded, data.threadedPrefix, data.suffixOnly, data.pullRequest)
       const transcriptCards = restoreDeliveredPrefix(
         variantMatches ? prev?.cards : undefined,
         deferSearchText(data.transcriptCards, threadedMessages, data.suffixOnly ? data.cardsPrefix : 0, data.toolSummaries),
@@ -475,22 +479,20 @@ function ensureWorker(): Worker {
       )
       touchLastDelivered(entry.sessionKey, {
         requestId: data.id,
-        raw: rawMessages,
+        raw,
         threaded: threadedMessages,
         cards: transcriptCards,
         cardsVariant: entry.cardsVariant,
         deliveryToken: data.deliveryToken,
         estimatedRetainedBytes: data.estimatedRetainedBytes,
       })
-      entry.resolve({
+      entry.resolve(withThreadDocument(withRawDocument({
         info: data.info,
-        rawMessages,
-        threadedMessages,
         transcriptCards,
         turnDurationLabels,
         externalWriter: data.externalWriter,
         estimatedRetainedBytes: data.estimatedRetainedBytes,
-      })
+      }, raw), threadedMessages))
     } else if (entry.kind === 'format' && 'transcriptCards' in data && 'formatToken' in data) {
       deferSearchText(data.transcriptCards, entry.threaded)
       rememberTurnDurationLabels(data.transcriptCards, data.turnDurationLabels, undefined, undefined)
@@ -767,7 +769,7 @@ function dispatchDetail(request: DetailRequest): Promise<void> {
       resolve: (payload) => {
         const cacheEntry = {
           requestId: id,
-          threadedMessages: payload.threadedMessages,
+          threadedMessages: threadDocument(payload),
           cardsByVariant: new Map<string, TuiTranscriptCard[]>(),
         }
         rememberCardsVariant(cacheEntry, cardsVariant, payload.transcriptCards)
@@ -853,7 +855,7 @@ function dispatchFormat(request: FormatRequest): Promise<void> {
           settle()
           return
         }
-        const cacheEntry = existing && existing.threadedMessages === threaded
+        const cacheEntry = existing && threadIdentity(existing.threadedMessages) === threadIdentity(threaded)
           ? existing
           : { requestId: id, threadedMessages: threaded, cardsByVariant: new Map<string, TuiTranscriptCard[]>() }
         cacheEntry.requestId = id
@@ -975,7 +977,7 @@ export function formatTranscriptCardsAsync(
 ): Promise<TuiTranscriptCard[]> {
   const key = cacheKey(session)
   const cached = threadingCacheByKey.get(key)
-  if (cached && cached.threadedMessages === threaded) {
+  if (cached && threadIdentity(cached.threadedMessages) === threadIdentity(threaded)) {
     const variant = cached.cardsByVariant.get(variantKey(density, showToolCalls, options))
     if (variant) {
       touchThreadingCache(key, cached)
@@ -1004,14 +1006,14 @@ export function formatTranscriptCardsAsync(
  */
 export function getTranscriptCardsSync(
   session: Session,
-  threaded: ThreadedMessage[],
+  threaded: ThreadedMessage[] | ThreadDocument,
   density: TuiDensity,
   showToolCalls: boolean,
   options?: TranscriptCardOptions,
 ): TuiTranscriptCard[] | null {
   const key = cacheKey(session)
   const cached = threadingCacheByKey.get(key)
-  if (!cached || cached.threadedMessages !== threaded) return null
+  if (!cached || threadIdentity(cached.threadedMessages) !== threadIdentity(threaded)) return null
   return cached.cardsByVariant.get(variantKey(density, showToolCalls, options)) ?? null
 }
 

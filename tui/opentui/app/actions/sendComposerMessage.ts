@@ -1,3 +1,4 @@
+import { rawDocument } from '../../rawTranscript'
 import { claudePermissionModeFromFrame } from '../../../../lib/claudePermissionMode'
 import { createLiveTextBatch } from '../../liveTextBatch'
 import { prepareComposerTurnRequest } from '../../../../lib/composerSubmission'
@@ -549,11 +550,12 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
   // count as "after" it, holding every first turn in Syncing until the 12s
   // escape hatch (Codex, every time).
   const displayedDetailIsTarget = selectedSessionKeyRef.current === targetKey
-    && (sessionDetail?.rawMessages ?? []).every((message) => !message.session_id || message.session_id === targetSession.sessionId)
+    && (!sessionDetail || rawDocument(sessionDetail).belongsTo(targetSession.sessionId))
   const baselineDetail = targetSession.isPending
     ? null
     : sessionDetailCacheRef.current.get(targetKey) ?? (displayedDetailIsTarget ? sessionDetail : null)
-  const baselineSummary = summarizeDurableSessionMessages(baselineDetail?.rawMessages ?? [])
+  const baselineSummary = (baselineDetail && rawDocument(baselineDetail).checkpoint?.summary)
+    ?? summarizeDurableSessionMessages(baselineDetail?.rawMessages ?? [])
   liveTranscriptBaselineRef.current.set(targetKey, {
     ...baselineSummary,
     startedAt: sendStartedAt,

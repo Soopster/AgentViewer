@@ -58,7 +58,7 @@ export type RenderSurfaceBodyInnerContext = {
   windowSurfaceKeysRef: React.RefObject<Map<string, (key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => unknown>>
   windowSurfaceCaptureRef: React.RefObject<Map<string, boolean | 'none' | 'input' | 'terminal'>>
   pluginSessionFor: (surfaceId: PluginSurfaceId, slot?: WindowSurfaceId) => Session | null
-  pluginSelectedDetail: { key: string | null; detail: TuiSessionDetail | null; }
+  pluginSelectedDetail: { key: string | null; read: () => TuiSessionDetail | null }
   pluginLiveTranscript: { key: string | null; messages: ThreadedMessage[]; }
   pluginOpenRequests: Partial<Record<PluginSurfaceId, { count: number; session: Session | null }>>
   density: TuiDensity
@@ -77,7 +77,7 @@ export type RenderSurfaceBodyInnerContext = {
   surfacePluginKeyRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => boolean | void) | null>
   surfacePluginCaptureChange: (capture: TuiPluginCapture) => void
   runCommandForPlugin: (id: string) => boolean
-  taskPanelMessages: ThreadedMessage[]
+  readPanelMessages: () => ThreadedMessage[]
   composerLiveTodos: OpenCodeTodo[]
   selectedSession: Session | null
   visibleTranscriptCards: TuiTranscriptCard[]
@@ -103,7 +103,7 @@ export function runRenderSurfaceBodyInner(ctx: RenderSurfaceBodyInnerContext, ki
     pluginOpenRequests, density, showToolCalls, splitPaneShouldYield, gitSessionId,
     windowPluginServices, fileHistoryServices, pluginServicesFor, handoffBriefSyntaxStyle,
     fileHistoryPath, editorInitialPath, editorInitialLine, theme, composerAccentColor,
-    surfacePluginKeyRef, surfacePluginCaptureChange, runCommandForPlugin, taskPanelMessages,
+    surfacePluginKeyRef, surfacePluginCaptureChange, runCommandForPlugin, readPanelMessages,
     composerLiveTodos, selectedSession, visibleTranscriptCards, jumpToTranscriptIndex,
     liveSubagentText, attentionItems, attentionRespondingId, respondToAttentionItem,
     openAttentionSession, dismissAttentionItem,
@@ -164,7 +164,7 @@ export function runRenderSurfaceBodyInner(ctx: RenderSurfaceBodyInnerContext, ki
     case 'agents':
       return (
         <TaskSidePanel
-          messages={taskPanelMessages}
+          messages={readPanelMessages()}
           todos={composerLiveTodos}
           session={selectedSession}
           theme={theme}

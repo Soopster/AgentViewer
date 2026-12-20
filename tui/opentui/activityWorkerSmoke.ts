@@ -59,6 +59,12 @@ try {
   await sendTaskSnapshot([pane], [], message => {
     if (message.kind === 'batch') assert.ok(JSON.stringify(message).length < 1500, 'unrelated text crossed the worker boundary')
   }, () => false)
+  let projected = 0
+  await sendTaskSnapshot([{ ...pane, get persisted(): never { throw Error('opened full history') },
+    taskSnapshot: [bash] }], [], message => {
+    if (message.kind === 'batch') projected += message.messages.length
+  }, () => false)
+  assert.equal(projected, 1)
   await check([pane], 3)
   await check([{ ...pane, live: { messages: [task('replace', 'task_started')] } }], 1)
   await check([], 0)

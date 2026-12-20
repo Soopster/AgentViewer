@@ -1,3 +1,5 @@
+import { threadDocument } from './threadDocument'
+import { rawDocument } from './rawTranscript'
 // Run with Bun. Keep all workspace loaders and visible readers alive through
 // idle, then measure the first and subsequent refresh of an older transcript.
 import assert from 'node:assert/strict'
@@ -30,12 +32,12 @@ try {
     const start = performance.now()
     const item = await open(i)
     held.push(item)
-    console.log(JSON.stringify({ stage: 'open', ms: Math.round(performance.now() - start), sessions: held.length, messages: item.detail.rawMessages.length, rss: process.memoryUsage.rss() }))
+    console.log(JSON.stringify({ stage: 'open', ms: Math.round(performance.now() - start), sessions: held.length, messages: rawDocument(item.detail).length, rss: process.memoryUsage.rss() }))
   }
   await new Promise(resolve => setTimeout(resolve, Number(process.env.TUI_MEMORY_IDLE_MS ?? 1500)))
   for (const { loader, session, detail } of held) {
     assert.ok(loader.peek(session, 'balanced', true)?.detail === detail)
-    assert.ok(getTranscriptCardsSync(session, detail.threadedMessages, 'balanced', true) === detail.transcriptCards)
+    assert.ok(getTranscriptCardsSync(session, threadDocument(detail), 'balanced', true) === detail.transcriptCards)
   }
   console.log(JSON.stringify({ stage: 'idle', ...process.memoryUsage() }))
   const rounds = Number(process.env.TUI_MEMORY_POLL_ROUNDS ?? 0)

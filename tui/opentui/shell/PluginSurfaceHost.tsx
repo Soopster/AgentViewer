@@ -47,7 +47,7 @@ type KeyHandler = TuiPluginKeyHandler
 // just beneath. Below the root modal scrim, which dims for a blocking modal.
 export const PLUGIN_OVERLAY_Z_INDEX = 50
 
-const NO_SELECTION = { key: null, detail: null } as const
+const NO_SELECTION = { key: null, read: () => null } as const
 const NO_LIVE_MESSAGES: readonly ThreadedMessage[] = []
 const NEVER_YIELD = () => false
 
@@ -58,7 +58,7 @@ export type PluginSurfaceHostProps = {
   session?: Session | null
   sessionKey?: string | null
   /** The root's loaded detail for the selected session, reused rather than re-read. */
-  selected?: { key: string | null; detail: TuiSessionDetail | null }
+  selected?: { key: string | null; read: () => TuiSessionDetail | null }
   /** The selected session's in-flight turn, which the transcript does not hold yet. */
   live?: { key: string | null; messages: readonly ThreadedMessage[] }
   /** Counts the root's requests to open this surface (PluginTarget.request). */
@@ -165,10 +165,10 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
 
   // Services are resolved for the target, never for whatever is selected now.
   const wantsTranscript = surface.services.includes('session-transcript')
-  const useSelectedDetail = wantsTranscript && Boolean(sessionKey && sessionKey === selected.key && selected.detail)
-  const pinned = usePinnedSessionDetail(wantsTranscript && !loadFailure && !useSelectedDetail ? session : null, props.density ?? 'balanced', props.showToolCalls ?? true, props.shouldYield ?? NEVER_YIELD)
-  const transcript = useSelectedDetail ? selected.detail : pinned.detail
-  const transcriptStatus = useSelectedDetail ? 'ready' : pinned.status
+  const selectedDetail = wantsTranscript && sessionKey && sessionKey === selected.key ? selected.read() : null
+  const pinned = usePinnedSessionDetail(wantsTranscript && !loadFailure && !selectedDetail ? session : null, props.density ?? 'balanced', props.showToolCalls ?? true, props.shouldYield ?? NEVER_YIELD)
+  const transcript = selectedDetail ?? pinned.detail
+  const transcriptStatus = selectedDetail ? 'ready' : pinned.status
   const wants = (service: PluginServiceId) => surface.services.includes(service) || (surface.optionalServices?.includes(service) ?? false)
   const repositoryCwd = cwd ?? process.cwd()
   const { repositorySessionId = null, repositoryLabel, provided } = props

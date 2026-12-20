@@ -12,7 +12,7 @@ export function sameUserMessage(a: ThreadedMessage, b: ThreadedMessage): boolean
   return a.role === 'user' && b.role === 'user' && messageOwner(a) === messageOwner(b) && userMessageText(a) !== '' && userMessageText(a) === userMessageText(b)
 }
 // Codex preserves the client-supplied prompt ID separately from its native item ID.
-function codexPromptId(message: ThreadedMessage): string | undefined {
+export function codexPromptId(message: ThreadedMessage): string | undefined {
   return message.provider === 'codex' && message.role === 'user' ? message.requestId : undefined
 }
 /** Replace a pending echo when its provider acknowledgement arrives. Never deduplicate two durable prompts by text. */
@@ -55,16 +55,22 @@ export function indexComposerMessages(persisted: readonly ThreadedMessage[], rec
   }
   return { ids, recentUsers, reasoning }
 }
-export function visibleComposerMessages(live: ThreadedMessage[], index: ReturnType<typeof indexComposerMessages>): ThreadedMessage[] {
-  const { ids, recentUsers } = index
+export type ComposerHistory = ReturnType<typeof indexComposerMessages> | {
+  lookup(key: string, uuid: string): { found: boolean; reasoning?: ThreadedMessage }
+  recentUsers: ThreadedMessage[]
+}
+export function visibleComposerMessages(live: ThreadedMessage[], index: ComposerHistory): ThreadedMessage[] {
+  const { recentUsers } = index
   return live.filter(message => {
     // Keep the stream's tool state until the turn settles. A polled item can
     // precede its result/output; dropping the live row loses subsequent deltas.
     if (message.provider === 'codex' && message.blocks.some(block => block.type === 'tool_thread')) return true
     const key = `${messageOwner(message)}\u0000${message.uuid}`
-    const saved = index.reasoning.get(key)
+    const hit = 'lookup' in index ? index.lookup(key, message.uuid)
+      : { found: index.ids.has(key), reasoning: index.reasoning.get(key) }
+    const saved = hit.reasoning
     if (saved && message.blocks.some(block => block.type === 'thinking' && block.reasoning)
       && JSON.stringify(saved.blocks) !== JSON.stringify(message.blocks)) return true
-    return !ids.has(key) && !(message.uuid === 'live-user' && recentUsers.some(saved => sameUserMessage(message, saved)))
+    return !hit.found && !(message.uuid === 'live-user' && recentUsers.some(saved => sameUserMessage(message, saved)))
   })
 }

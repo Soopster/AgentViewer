@@ -1,5 +1,5 @@
 import { TranscriptPageStore } from './transcriptPageStore'
-import { indexScrollback, type ScrollbackIndex, type ScrollbackView } from './scrollbackDocument'
+import { indexScrollback, scrollbackEntries, type ScrollbackIndex, type ScrollbackView } from './scrollbackDocument'
 import { sessionIdentityKey } from './sessionIdentity'
 import type { Session } from '../../lib/types'
 import type { ThreadedMessage } from '../../lib/threading'
@@ -245,7 +245,7 @@ export class TranscriptPages {
     const { start, end } = bounds(sheet.summary.total, query.count)
     if (!sheet.summary.total) {
       const id = sheet.summary.directoryId
-      return { ...sheet.summary, start, rows: [], directory: id ? { id, entries: [], task: null } : undefined }
+      return { ...sheet.summary, start, rows: [], directory: id ? { id, entries: scrollbackEntries(0), task: null } : undefined }
     }
     const read = (part: number) => transient ? transient.get(part)! : this.store!.read(sheet.id, part)
     // A pane moving within this exact snapshot only needs the new page.

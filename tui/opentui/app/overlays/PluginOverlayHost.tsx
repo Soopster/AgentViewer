@@ -16,7 +16,7 @@ import { type WindowSurfaceId } from '../SplitTranscriptPane'
 type PluginOverlayHostProps = {
   pluginOverlay: PluginSurfaceId | null
   pluginSessionFor: (surfaceId: PluginSurfaceId, slot?: WindowSurfaceId) => Session | null
-  pluginSelectedDetail: { key: string | null; detail: TuiSessionDetail | null; }
+  pluginSelectedDetail: { key: string | null; read: () => TuiSessionDetail | null }
   pluginLiveTranscript: { key: string | null; messages: ThreadedMessage[]; }
   pluginOpenRequests: Partial<Record<PluginSurfaceId, { count: number; session: Session | null }>>
   density: TuiDensity

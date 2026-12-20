@@ -896,7 +896,7 @@ let hostKeys: ((key: { name: string; ctrl: boolean; shift: boolean; sequence: st
 let closed = 0
 const { DARK_THEME: theme } = await import('../theme')
 const host = await testRender(
-  <PluginSurfaceHost surfaceId="analytics" placement="window" session={null} sessionKey={null} selected={{ key: null, detail: null }}
+  <PluginSurfaceHost surfaceId="analytics" placement="window" session={null} sessionKey={null} selected={{ key: null, read: () => null }}
     density="balanced" showToolCalls shouldYield={() => false} theme={theme} width={60} height={6} focused
     onClose={() => { closed += 1 }} onKeyHandlerReady={(handler) => { hostKeys = handler }} registry={flakyRegistry} />,
   { width: 60, height: 6 },

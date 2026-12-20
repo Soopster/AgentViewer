@@ -1,3 +1,4 @@
+import { scrollbackPositions } from '../scrollbackPositions'
 import { projectedPrefix } from './liveProjection'
 import type { TuiTranscriptCard } from '../../format'
 
@@ -34,6 +35,8 @@ export function firstCardIndex(cards: readonly TuiTranscriptCard[], key: string)
     for (let i = prefix.length; i < cards.length; i++) if (cards[i]!.key === key) return i
     return -1
   }
+  const directory = scrollbackPositions(cards)
+  if (directory) return directory.first(key) ?? -1
   const index = cardPositions(cards)
   return index.duplicates?.get(key) ?? index.last.get(key) ?? -1
 }
@@ -81,7 +84,10 @@ export function createLazyTranscriptIndexLookup(
   let indexByKey: Map<string, number> | null = null
   return {
     get(key: string): number | undefined {
-      if (!stablePrefix) return cardPositions(cards).last.get(key)
+      if (!stablePrefix) {
+        const directory = scrollbackPositions(cards)
+        return directory ? directory.last(key) : cardPositions(cards).last.get(key)
+      }
       if (!indexByKey) {
         const start = stablePrefix.length
         indexByKey = new Map<string, number>()

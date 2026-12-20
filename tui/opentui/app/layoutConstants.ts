@@ -21,6 +21,19 @@ export const READER_CARD_WINDOW = Math.max(
   40,
   Number.parseInt(process.env.AGENT_VIEWER_READER_WINDOW ?? '', 10) || 120
 )
+// Grid tiles share the same budget for both the worker tail and native
+// layout. Quantize the delivery to avoid refetching on every resize tick.
+export function gridReaderRows(viewportRows: number) {
+  return Math.max(48, viewportRows * 2 + READER_WINDOW_SLIDE)
+}
+
+export function scrollbackTailSize(height: number, paneCount: number) {
+  if (paneCount <= 2) return READER_CARD_WINDOW
+  // Each estimated card occupies at least three rows including chrome.
+  const cards = Math.ceil(gridReaderRows(height) / 3) + READER_WINDOW_SLIDE
+  return Math.min(READER_CARD_WINDOW, Math.ceil(cards / 16) * 16)
+}
+
 // Cards the window shifts per slide. A slide's cost is the cards it mounts and
 // destroys, not the root render: profiled on a sustained wheel scroll, a
 // 120-card slide was ~31ms of React work of which the root was ~4ms, the new

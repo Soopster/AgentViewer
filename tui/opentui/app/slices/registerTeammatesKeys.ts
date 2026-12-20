@@ -70,7 +70,9 @@ export function useRegisterTeammatesKeysGroup(ctx: UseRegisterTeammatesKeysGroup
   const registerPluginOverlayKeys = useStableEvent((handler: (key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean | void) => {
     pluginOverlayKeyHandlerRef.current = handler
   })
-  const pluginSelectedDetail = useMemo(() => ({ key: selectedSessionKey, detail: sessionDetail }), [selectedSessionKey, sessionDetail])
+  // Keep the snapshot behind a function. React's development prop diff
+  // otherwise traverses raw history even for surfaces without a transcript.
+  const pluginSelectedDetail = useMemo(() => ({ key: selectedSessionKey, read: () => sessionDetail }), [selectedSessionKey, sessionDetail])
   const offerPopoverPlacement = useStableEvent((kind: WindowSurfaceKind) => {
     const beside = () => {
       if (isPopoverWindowKind(kind)) { openPopoverWindow(kind); return }

@@ -33,6 +33,26 @@ const props: TranscriptCardProps = {
   diffPlainCardKeys: new Set(), diffHiddenLineNumberCardKeys: new Set(), diffHiddenHunkHeaderCardKeys: new Set(), diffRowCursorByCardKey: {}, diffSelectionAnchorByCardKey: {}, setDiffRowCursor: noop, setDiffSelectionAnchor: noop,
 }
 
+// Mount one long activity group so the fixture measures rows, independent
+// of worker startup, provider payloads and scrolling overscan.
+if (process.env.TUI_TOOL_ROW_PERF) {
+  const count = Number(process.env.TUI_TOOL_ROW_PERF)
+  assert.ok(Number.isSafeInteger(count) && count > 0)
+  const group = { ...card, agentToolCards: Array.from({ length: count }, (_, i) =>
+    tool('t' + i, 'grep -n alpha lib/' + i, ['lib/a.ts:3:const alpha = "ONE_FIRST"', 'ONE_SECOND'])) }
+  const start = performance.now()
+  const setup = await testRender(<TranscriptCard {...props} card={group} />, { width: 100, height: 30 })
+  await act(async () => { await setup.flush() })
+  const ms = performance.now() - start
+  assert.ok(setup.renderer.root.findDescendantById('tool-row:t' + (count - 1)))
+  const nodes = (node: { getChildren(): any[] }): number => 1 + node.getChildren().reduce((n, child) => n + nodes(child), 0)
+  const mounted = nodes(setup.renderer.root)
+  await new Promise(resolve => setTimeout(resolve, 500))
+  console.log(JSON.stringify({ count, mounted, ms: Math.round(ms), ...process.memoryUsage() }))
+  await act(async () => { setup.renderer.destroy() })
+  process.exit(0)
+}
+
 const frame = async () => {
   const setup = await testRender(<TranscriptCard {...props} agentToolExpandedKeys={OPEN} />, { width: 100, height: 30 })
   try {
@@ -41,6 +61,14 @@ const frame = async () => {
     const ids = ['tool-row:t1', 'tool-row:t2', 'tool-row-open:t1', 'tool-row-open:t2'].filter(id => setup.renderer.root.findDescendantById(id))
     const row = findToolRow(setup.renderer.root.findDescendantById('card:group') ?? setup.renderer.root, setup.renderer.root.findDescendantById(ids[0] ?? '')?.y ?? 0)
     const spans = setup.captureSpans().lines.flatMap(line => line.spans)
+    const selections: string[] = []
+    const y = setup.renderer.root.findDescendantById(ids[0]!)!.y
+    for (const [x1, y1, x2, y2] of [[5, y, 24, y], [5, y, 20, y+1], [28, y+2, 8, y], [5,y+1,28,y+3]]) {
+      setup.renderer.clearSelection()
+      await act(async () => { await setup.mockMouse.drag(x1!, y1!, x2!, y2!); await setup.flush() })
+      selections.push(setup.renderer.getSelection()?.getSelectedText() ?? '')
+    }
+    console.log(JSON.stringify({ text, spans, selections }))
     return { text, ids, row, spans }
   } finally { await act(async () => { setup.renderer.destroy() }) }
 }

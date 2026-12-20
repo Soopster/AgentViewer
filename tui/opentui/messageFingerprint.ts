@@ -21,7 +21,13 @@ export function sessionMessageFingerprint(message: SessionMessage | undefined): 
   if (!message) return ''
   const cached = sessionMessageFingerprintCache.get(message)
   if (cached !== undefined) return cached
-  const fingerprint = [
+  const fingerprint = computeFingerprint(message)
+  sessionMessageFingerprintCache.set(message, fingerprint)
+  return fingerprint
+}
+
+function computeFingerprint(message: SessionMessage) {
+  return [
     message.provider ?? '',
     message.type,
     message.uuid,
@@ -30,8 +36,6 @@ export function sessionMessageFingerprint(message: SessionMessage | undefined): 
     message.origin?.kind ?? '',
     compactStableFingerprint(message.message),
   ].join(SEPARATOR)
-  sessionMessageFingerprintCache.set(message, fingerprint)
-  return fingerprint
 }
 
 /** Structural equality with the same notion of "same" as
@@ -109,23 +113,29 @@ type SequenceState = {
   hashA: number
   hashB: number
   length: number
+  lastUser: number
+  lastAssistant: number
   hasEphemeral: boolean
 }
 
 // Keep only scalar state. A streaming append must never retain earlier arrays.
-function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean, seed?: SequenceState): SequenceState {
+function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean, seed?: SequenceState, start = seed?.length ?? 0): SequenceState {
   let count = seed?.summary.count ?? 0
   let lastFingerprint = seed?.summary.lastFingerprint ?? null
   let hashA = seed?.hashA ?? 0x811c9dc5
   let hashB = seed?.hashB ?? 0x9e3779b9
+  let lastUser = seed?.lastUser ?? -1
+  let lastAssistant = seed?.lastAssistant ?? -1
   let hasEphemeral = seed?.hasEphemeral ?? false
-  for (let index = seed?.length ?? 0; index < messages.length; index++) {
+  for (let index = start; index < messages.length; index++) {
     const message = messages[index]!
     if (message.ephemeral === true) {
       hasEphemeral = true
       if (durableOnly) continue
     }
-    const fingerprint = sessionMessageFingerprint(message)
+    if (message.type === 'user') lastUser = count
+    if (message.type === 'assistant') lastAssistant = count
+    const fingerprint = sessionMessageFingerprintCache.get(message) ?? computeFingerprint(message)
     count++
     lastFingerprint = fingerprint
     hashA = updateSequenceHash(hashA, fingerprint, 0x01000193)
@@ -137,7 +147,7 @@ function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean, s
       lastFingerprint,
       sequenceFingerprint: `${count}:${(hashA >>> 0).toString(16)}:${(hashB >>> 0).toString(16)}`,
     },
-    hashA, hashB, length: messages.length, hasEphemeral,
+    hashA, hashB, lastUser, lastAssistant, length: messages.length, hasEphemeral,
   }
 }
 
@@ -152,20 +162,47 @@ export function seedAppendedMessages(previous: SessionMessage[] | undefined, mes
 function sequence(messages: SessionMessage[], kind: 'durable' | 'full') {
   const entry = sessionMessageSequenceCache.get(messages) ?? {}
   const cached = entry[kind]
-  if (cached?.length === messages.length) return cached.summary
+  if (cached?.length === messages.length) return cached
   const next = fingerprintSequence(messages, kind === 'durable', cached)
   entry[kind] = next
   if (!next.hasEphemeral) entry.full = entry.durable = next
   sessionMessageSequenceCache.set(messages, entry)
-  return next.summary
+  return next
 }
 
 export function sessionMessageSequenceFingerprint(messages: SessionMessage[]): string {
-  return sequence(messages, 'full').sequenceFingerprint
+  return sequence(messages, 'full').summary.sequenceFingerprint
 }
 
 export function summarizeDurableSessionMessages(messages: SessionMessage[]): SessionMessageSequenceSummary {
+  return sequence(messages, 'durable').summary
+}
+
+// A scalar checkpoint travels with a paged delivery. The live overlay can
+// reconcile an arbitrary baseline without opening source pages or retaining
+// an array of per-message fingerprints in the renderer.
+export function durableCheckpoint(messages: SessionMessage[]) {
   return sequence(messages, 'durable')
+}
+
+export function advanceDurableCheckpoint(seed: SequenceState, rows: SessionMessage[], start: number) {
+  const next = fingerprintSequence(rows, true, seed, start)
+  next.length = seed.length + rows.length - start
+  return next
+}
+
+export function installDurableCheckpoint(messages: SessionMessage[], state: SequenceState) {
+  if (state.length !== messages.length) return
+  sessionMessageSequenceCache.set(messages, state.hasEphemeral ? { durable: state } : { durable: state, full: state })
+}
+
+export function persistedTurnProgress(messages: SessionMessage[] | SequenceState, baseline: number) {
+  const { summary, lastUser, lastAssistant } = Array.isArray(messages) ? durableCheckpoint(messages) : messages
+  const added = summary.count - baseline
+  // A provider can replace the last streaming assistant in place. A user
+  // echo, on the other hand, requires a genuinely new durable user row.
+  const assistant = lastAssistant >= (added > 0 ? baseline : Math.max(0, baseline - 1))
+  return { summary, assistant, user: added > 0 && lastUser >= baseline, settled: assistant || added >= 2 }
 }
 
 export function durableTailStart(messages: SessionMessage[], baseline: number) {

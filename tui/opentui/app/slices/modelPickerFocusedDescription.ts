@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { RawDocument } from '../../rawTranscript'
 import type { ViewSpec } from '../../../viewSpec'
 import { stripWantsStats } from '../../../../lib/composerStrip'
 import { computeSessionStripStats, stripPrEntry, stripStatEntries } from '../../../../lib/sessionStripStats'
@@ -37,7 +38,7 @@ export type UseModelPickerFocusedDescriptionGroupContext = {
   composerEnableWorkflow: boolean
   composerTargetSessionInfo: SessionInfo | null
   /** Messages of the session on screen, for the cost estimate. */
-  selectedRawMessages: ReadonlyArray<{ type?: string; message?: unknown; uuid?: string; timestamp?: string; parent_tool_use_id?: string | null }> | undefined
+  selectedDocument: RawDocument | null
   viewSpec: ViewSpec
 }
 
@@ -47,7 +48,7 @@ export function useModelPickerFocusedDescriptionGroup(ctx: UseModelPickerFocused
     sessionContextUsageCacheRef, composerPermissionMode, theme, composerCurrentModel,
     composerAccentColor, composerModelLookupSettled, tuiEffort, tuiOpenCodeAgent,
     composerCodexMode, composerCodexApproval, tuiCopilotMode, composerCopilotPermissionMode,
-    composerCopilotContextTier, composerEnableWorkflow, composerTargetSessionInfo, selectedRawMessages, viewSpec,
+    composerCopilotContextTier, composerEnableWorkflow, composerTargetSessionInfo, selectedDocument, viewSpec,
   } = ctx
 
   const modelPickerFocusedDescription = modelPickerFocusedOption?.description
@@ -61,17 +62,17 @@ export function useModelPickerFocusedDescriptionGroup(ctx: UseModelPickerFocused
     return usage ?? null
   }, [composerTargetSession, contextUsage, selectedSessionKey])
   // Re-priced only when the transcript's length or last message changes, not on every render.
-  const costTail = selectedRawMessages?.[selectedRawMessages.length - 1]?.uuid
+  const costTail = selectedDocument?.at(selectedDocument.length - 1)?.uuid
   const sessionCostUsd = useMemo(
-    () => composerTargetSession && selectedSessionKey === sessionKey(composerTargetSession) && selectedRawMessages
-      ? estimateSessionCostUsd(selectedRawMessages, composerCurrentModel) : null,
-    [composerTargetSession, selectedSessionKey, selectedRawMessages?.length, costTail, composerCurrentModel])
+    () => composerTargetSession && selectedSessionKey === sessionKey(composerTargetSession) && selectedDocument
+      ? estimateSessionCostUsd(selectedDocument.pricingRows(), composerCurrentModel) : null,
+    [composerTargetSession, selectedSessionKey, selectedDocument?.length, costTail, composerCurrentModel])
   const [composerPlanLimits, setComposerPlanLimits] = useState<ClaudePlanLimits | null>(null)
   const wantsStats = stripWantsStats(viewSpec)
   const sessionStats = useMemo(
-    () => wantsStats && composerTargetSession && selectedSessionKey === sessionKey(composerTargetSession) && selectedRawMessages
-      ? computeSessionStripStats(selectedRawMessages) : null,
-    [wantsStats, composerTargetSession, selectedSessionKey, selectedRawMessages?.length, costTail])
+    () => wantsStats && composerTargetSession && selectedSessionKey === sessionKey(composerTargetSession) && selectedDocument
+      ? computeSessionStripStats(selectedDocument.array()) : null,
+    [wantsStats, composerTargetSession, selectedSessionKey, selectedDocument?.length, costTail])
   // The pull request's feed runs `gh`, so only a view that shows it subscribes.
   const linkedPr = viewSpec.stripPr ? composerTargetSession?.inbox?.linkedPr : undefined
   const prDetail = useSessionPr(linkedPr?.cwd ?? composerTargetSession?.cwd ?? '', linkedPr).detail

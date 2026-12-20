@@ -13,8 +13,10 @@ import { type TuiDensity } from '../../../theme'
 import { type TuiSessionDetail } from '../../../../lib/tui/service'
 import { sessionTranscriptUpdatedAt } from '../../sessionRefreshPolicy'
 import { type ContextUsage, type RunningSessionRef, type Session } from '../../../../lib/types'
-import { sessionMessageFingerprint, sessionMessageSequenceFingerprint, summarizeDurableSessionMessages } from '../../messageFingerprint'
-import { hasLiveAssistantMessage, persistedTurnSettled, hasPersistedAssistantAfterBaseline, hasPersistedUserAfterBaseline } from '../liveStream'
+import { threadDocument } from '../../threadDocument'
+import { rawDocument } from '../../rawTranscript'
+import { sessionMessageFingerprint, sessionMessageSequenceFingerprint } from '../../messageFingerprint'
+import { hasLiveAssistantMessage } from '../liveStream'
 import { sessionKey, sessionDetailOwnerKeys } from '../sessionList'
 import { keepFiltered, touchMapEntry, pruneSessionCaches } from '../collections'
 import { readTuiSessionMetadataAsync } from '../../metadataWorkerClient'
@@ -160,8 +162,8 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
       navDetailSetAtRef.current = { key: cacheKeyForGuards, at: performance.now() }
       // A detail built from this same transcript (a remount of the workspace showing it, with a
       // model patched in since) is kept: replacing it re-rendered the root and undid the patch.
-      setSessionDetail((prev) => prev && prev !== cached && prev.rawMessages === cached.rawMessages
-        && prev.threadedMessages === cached.threadedMessages && prev.transcriptCards === cached.transcriptCards
+      setSessionDetail((prev) => prev && prev !== cached && rawDocument(prev) === rawDocument(cached)
+        && threadDocument(prev) === threadDocument(cached) && prev.transcriptCards === cached.transcriptCards
         && prev.info?.sessionId === cached.info?.sessionId ? prev : cached)
       setLoadingDetail(false)
       // A window that read this session first leaves its usage here too.
@@ -228,11 +230,11 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
     const liveBaseline = liveTranscriptBaselineRef.current.get(cacheKeyForGuards)
     let reconcileLiveOverlay: (() => void) | null = null
     if (liveBaseline) {
-      const durableSummary = summarizeDurableSessionMessages(detail.rawMessages)
+      const progress = rawDocument(detail).progress(liveBaseline.count)
       const persistedTurnArrived =
-        durableSummary.count > liveBaseline.count
-        || durableSummary.lastFingerprint !== liveBaseline.lastFingerprint
-        || durableSummary.sequenceFingerprint !== liveBaseline.sequenceFingerprint
+        progress.summary.count > liveBaseline.count
+        || progress.summary.lastFingerprint !== liveBaseline.lastFingerprint
+        || progress.summary.sequenceFingerprint !== liveBaseline.sequenceFingerprint
       if (persistedTurnArrived) {
         const liveAssistantVisible = Boolean(pendingLiveTextRef.current.trim())
           || hasLiveAssistantMessage(liveTranscriptMessagesRef.current, cacheKeyForGuards)
@@ -240,8 +242,8 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
         // it: dropping the live overlay as an urgent update committed a frame
         // before the persisted rows, and the reply blinked out between them.
         const turnLanded = awaitingPersistedTurnRef.current
-          ? persistedTurnSettled(detail.rawMessages, liveBaseline.count)
-          : hasPersistedAssistantAfterBaseline(detail.rawMessages, liveBaseline.count)
+          ? progress.settled
+          : progress.assistant
         // While this client still streams the turn, a read can only ever be
         // ahead of the prompt, never past the reply: Codex persists the user
         // row at turn start, and finalizing on it dropped the baseline and
@@ -250,7 +252,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
         const streamStillOwned = ownsComposerStream(cacheKeyForGuards)
         reconcileLiveOverlay = streamStillOwned || (liveAssistantVisible && !turnLanded)
           ? () => {
-              if (!hasPersistedUserAfterBaseline(detail.rawMessages, liveBaseline.count)) return
+              if (!progress.user) return
               setLiveTranscriptMessages((prev) => {
                 const next = prev.filter((message) => !(liveMessageSessionKey(message) === cacheKeyForGuards && message.role === 'user'))
                 return next.length === prev.length ? prev : next
@@ -275,8 +277,8 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
       // once, which is the safe direction.
       const unchanged = displayedDetail !== null
         && sessionDetailOwnerKeys.get(displayedDetail) === cacheKey
-        && displayedDetail.threadedMessages === detail.threadedMessages
-        && (displayedDetail.rawMessages === detail.rawMessages || (
+        && threadDocument(displayedDetail) === threadDocument(detail)
+        && (rawDocument(displayedDetail) === rawDocument(detail) || (
           displayedDetail.rawMessages.length === detail.rawMessages.length
           && sessionMessageFingerprint(displayedDetail.rawMessages.at(-1)) === sessionMessageFingerprint(detail.rawMessages.at(-1))
           && sessionMessageSequenceFingerprint(displayedDetail.rawMessages) === sessionMessageSequenceFingerprint(detail.rawMessages)

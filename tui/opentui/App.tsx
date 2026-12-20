@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { rawDocument } from './rawTranscript'
 import { VirtualSidebarRows, SIDEBAR_WINDOW_THRESHOLD } from './app/VirtualSidebarRows'
 import type { RevealRow } from './VirtualTranscriptRows'
 import { createCachedLookup } from './app/cachedLookup'
@@ -1213,7 +1214,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     const raw = sessionDetail?.rawMessages
     if (!raw?.length || raw[0]?.session_id !== composerTargetSession.id) return null
     return rewindCandidates(raw).reverse().map(candidate => candidate.text)
-  }, [composerHistoryScope, composerTargetSession, sessionDetail?.rawMessages])
+  }, [composerHistoryScope, composerTargetSession, sessionDetail])
   const scopedComposerHistory = useMemo(
     () => scopeComposerHistory(allSentHistory, composerHistoryScope, composerTargetSessionIdentity, composerTargetTranscriptPrompts),
     [allSentHistory, composerHistoryScope, composerTargetSessionIdentity, composerTargetTranscriptPrompts],
@@ -1455,7 +1456,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     liveTranscriptMessagesCacheRef.current = liveTranscriptMessagesForSession
   }, [liveTranscriptMessagesForSession])
   const {
-    taskPanelMessages, liveAssistantTextCardVisible, setWorkerCardCacheVersion,
+    readPanelMessages, taskSnapshot, liveAssistantTextCardVisible, setWorkerCardCacheVersion,
     baseAndBridgeTranscriptCards, transcriptCards, groupedToolView, visibleTranscriptCards,
   } = useTaskPanelMessagesGroup({
     sessionDetail, liveTranscriptMessagesForSession, transcriptSession, density, showToolCalls,
@@ -1463,7 +1464,12 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     viewSpec, isChatLikeView,
   })
 
-  usePublishObservedTranscript('tui', selectedSessionTarget ? { provider: selectedSessionTarget.provider ?? 'claude', providerInstanceId: selectedSessionTarget.providerInstanceId, sessionId: selectedSessionTarget.sessionId } : null, selectedSessionTarget && sessionDetail?.info && sessionKey(sessionDetail.info) === sessionKey(selectedSessionTarget) ? taskPanelMessages : liveTranscriptMessagesForSession, { messages: liveTranscriptMessagesForSession })
+  const observesSelected = selectedSessionTarget && sessionDetail?.info && sessionKey(sessionDetail.info) === sessionKey(selectedSessionTarget)
+  usePublishObservedTranscript('tui', selectedSessionTarget ? {
+    provider: selectedSessionTarget.provider ?? 'claude', providerInstanceId: selectedSessionTarget.providerInstanceId,
+    sessionId: selectedSessionTarget.sessionId,
+  } : null, observesSelected ? readPanelMessages : liveTranscriptMessagesForSession,
+  { messages: liveTranscriptMessagesForSession }, observesSelected ? taskSnapshot : undefined)
 
   useLayoutEffect(() => runLiveTranscriptOverlayEffect({
     selectedSessionTarget, sessionDetail, liveTranscriptBaselineRef, composerLiveText,
@@ -1866,7 +1872,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     composerAccentColor, composerModelLookupSettled, tuiEffort, tuiOpenCodeAgent,
     composerCodexMode, composerCodexApproval, tuiCopilotMode, composerCopilotPermissionMode,
     composerCopilotContextTier, composerEnableWorkflow, composerTargetSessionInfo,
-    selectedRawMessages: sessionDetail?.rawMessages, viewSpec,
+    selectedDocument: sessionDetail && rawDocument(sessionDetail), viewSpec,
   })
   const composerIconSet = viewSpec.composerIconSet ?? viewSpec.iconSet
   const composerPromptIcon = viewSpec.composerPrompt !== 'auto' ? tuiGlyph(composerIconSet, viewSpec.composerPrompt) : tuiIcon(composerIconSet, 'prompt', '')
@@ -5504,14 +5510,14 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       const notices = { show: (kind: NoticeTone, text: string) => showNotice(kind, text) }
       const target = { session: command.scope === 'application' ? null : session, cwd: command.scope === 'application' ? null : session?.cwd || gitRepoCwd || null }
       const run = command.scope === 'application' ? executeApplicationPluginAction : command.scope === 'repository' ? executeRepositoryPluginAction : executeSessionPluginAction
-      const source = session && pluginSelectedDetail.key === sessionKey(session) ? pluginSelectedDetail.detail?.threadedMessages : undefined
+      const source = session && pluginSelectedDetail.key === sessionKey(session) ? pluginSelectedDetail.read() : undefined
       void run(command.id, target, command.scope === 'session' && session ? {
         ...(canUseChannelBridge || canUseIdeBridge ? { 'bridge-routing': {
           ...(canUseChannelBridge ? { channel: { toggle: toggleComposerBridgeRoute } } : {}),
           ...(canUseIdeBridge ? { ide: { toggle: toggleComposerIdeRoute } } : {}),
         } } : {}),
         'composer-accessories': { open: (id, request) => { if (!composerAccessories.controller.open(id, request)) throw new Error(`Composer accessory unavailable: ${id}`) } },
-        transcript: { read: async () => source ?? (await readTuiSessionDetailAsync(session, density, showToolCalls)).threadedMessages },
+        transcript: { read: async () => source?.threadedMessages ?? (await readTuiSessionDetailAsync(session, density, showToolCalls)).threadedMessages },
         composer: {
           insertText: text => { insertComposerTextAtCursor(text); setComposerActive(true) },
           replaceText: text => { applyComposerSnapshot({ text, attachments: [], promptParts: [], cursorOffset: text.length }); setComposerActive(true) },
@@ -5940,7 +5946,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       selectedCards: fleetDetailOwned ? transcriptCards : null,
       selectedContext: fleetDetailOwned ? sessionDetail?.contextUsage ?? null : null,
       selectedModel: fleetDetailOwned ? sessionDetail?.info?.currentModel ?? null : null,
-      selectedMessageCount: fleetDetailOwned ? sessionDetail?.rawMessages.length ?? null : null,
+      selectedMessageCount: fleetDetailOwned && sessionDetail ? rawDocument(sessionDetail).length : null,
       tabs: {
         sessions: visibleTabSessions,
         pinned: pinnedTabs,
@@ -7496,7 +7502,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     pluginOpenRequests, density, showToolCalls, splitPaneShouldYield, gitSessionId,
     windowPluginServices, fileHistoryServices, pluginServicesFor, handoffBriefSyntaxStyle,
     fileHistoryPath, editorInitialPath, editorInitialLine, theme, composerAccentColor,
-    surfacePluginKeyRef, surfacePluginCaptureChange, runCommandForPlugin, taskPanelMessages,
+    surfacePluginKeyRef, surfacePluginCaptureChange, runCommandForPlugin, readPanelMessages,
     composerLiveTodos, selectedSession, visibleTranscriptCards, jumpToTranscriptIndex,
     liveSubagentText, attentionItems, attentionRespondingId, respondToAttentionItem,
     openAttentionSession, dismissAttentionItem,
@@ -7634,7 +7640,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       coordination={watchedCoordinator} onOpenCoordinator={runId => { if (runId) setCoordBoardRunId(runId); runPluginCommandId('coord-board') }} onOpenCoordinatorAgent={openCoordinationAgentSession}
       sessions={sessions} sessionsLoading={loadingSessions} transcriptLoading={loadingDetail} getSelectedMessageKey={() => selectedWindowHandleRef.current?.()?.getCursorCard()?.key ?? readTranscriptCursorKey()} composerContext={composerAccessories.snapshot.summary ?? undefined}
       onOpenSession={key => { const target = sessions.find(session => sessionKey(session) === key) ?? openTabByKey.get(key); if (!target) { showNotice('info', 'Session is not in the loaded catalog'); return false }; selectTabSession(target); return true }}
-      session={selectedSession} cards={engineeringLayout.active ? transcriptCards : NO_PANEL_CARDS} messages={engineeringLayout.active ? taskPanelMessages : NO_PANEL_MESSAGES}
+      session={selectedSession} cards={engineeringLayout.active ? transcriptCards : NO_PANEL_CARDS} messages={engineeringLayout.active ? readPanelMessages() : NO_PANEL_MESSAGES}
       attention={attentionItems} running={runningSessions} recent={recentlyWrittenKeys} blocked={windowControlsBlocked}
       registerKeys={handler => { engineeringKeyRef.current = handler }}
       onFocus={() => { setComposerActive(false); setSurfacePanelFocused(false); setFocusedPane('messages') }}
@@ -7788,7 +7794,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
         effectiveTaskPanelWidth={effectiveTaskPanelWidth}
         effectiveSurfacePanelWidth={effectiveSurfacePanelWidth}
         surfacePanelHeight={surfacePanelHeight}
-        taskPanelMessages={taskPanelVisible ? taskPanelMessages : NO_PANEL_MESSAGES}
+        taskPanelMessages={taskPanelVisible ? readPanelMessages() : NO_PANEL_MESSAGES}
         composerLiveTodos={composerLiveTodos}
         visibleTranscriptCards={taskPanelVisible ? visibleTranscriptCards : NO_PANEL_CARDS}
         jumpToTranscriptIndex={jumpToTranscriptIndex}
@@ -8083,7 +8089,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
         />
       ) : null}
 
-      <PluginOverlayHost
+      {pluginOverlay ? <PluginOverlayHost
         pluginOverlay={pluginOverlay}
         pluginSessionFor={pluginSessionFor}
         pluginSelectedDetail={pluginSelectedDetail}
@@ -8108,7 +8114,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
         closePluginOverlay={closePluginOverlay}
         offerPopoverPlacement={viewDraft ? undefined : offerPopoverPlacement}
         registerPluginOverlayKeys={registerPluginOverlayKeys}
-      />
+      /> : null}
 
       {attentionOpen ? (
         <box

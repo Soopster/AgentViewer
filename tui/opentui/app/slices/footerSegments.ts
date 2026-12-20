@@ -13,7 +13,7 @@ import { formatProviderLabel, formatSessionTitle } from '../../../format'
 import { writeTuiSidebarWidth, type TuiSessionDetail } from '../../../../lib/tui/service'
 import { useStableEvent } from '../../useStableEvent'
 import { type Session } from '../../../../lib/types'
-import { rewindCandidates } from '../../rewindTargets'
+import { rewindCandidate } from '../../rewindTargets'
 import { type QueuedComposerSend, type ComposerDraftSnapshot, type PendingInboxEdit, type PaneFocus, type NoticeTone } from '../types'
 import { TASK_PANEL_DEFAULT_WIDTH, TASK_PANEL_MIN_WIDTH, MIN_SIDEBAR_WIDTH, TASK_PANEL_RESIZE_STEP } from '../layoutConstants'
 import { clamp } from '../util'
@@ -170,11 +170,11 @@ export function useFooterSegmentsGroup(ctx: UseFooterSegmentsGroupContext) {
       return
     }
     const sessionId = sessionDetail?.info?.sessionId
-    const prompt = rewindCandidates(sessionDetail?.rawMessages ?? []).find((candidate) => candidate.uuid === promptKey)
     if (!isPluginEnabled('checkpoints')) {
       showNotice('info', 'Checkpoints are off · turn them on in Plugins (⌃K palette)')
       return
     }
+    const prompt = rewindCandidate(sessionDetail?.rawMessages ?? [], promptKey)
     setCheckpointFocusPrompt(sessionId && prompt ? { sessionId, text: prompt.text, timestamp: prompt.timestamp } : null)
     setPluginOverlay('checkpoints')
   })

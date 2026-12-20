@@ -6,7 +6,7 @@ import type { ThreadedMessage } from '../../../lib/threading'
 import type { ToolResultBlock, Session, ProviderSelection } from '../../../lib/types'
 import type { TuiLiveToolActivity } from './types'
 import { liveMessageSessionKey } from '../liveTranscriptState'
-import { durableTailStart, summarizeDurableSessionMessages } from '../messageFingerprint'
+import { persistedTurnProgress } from '../messageFingerprint'
 
 function extractCodexTurnPlanText(payload: Record<string, unknown>): string | null {
   const plan = Array.isArray(payload.plan) ? payload.plan : []
@@ -373,15 +373,7 @@ export function isLiveAssistantTextMessage(message: ThreadedMessage): boolean {
     && message.blocks.some((block) => block.type === 'text' && block.text.length > 0)
 }
 export function hasPersistedAssistantAfterBaseline(rawMessages: import('../../../lib/types').SessionMessage[], baselineCount: number): boolean {
-  const durableCount = summarizeDurableSessionMessages(rawMessages).count
-  const start = durableCount > baselineCount
-    ? baselineCount
-    : Math.max(baselineCount - 1, 0)
-  for (let i = durableTailStart(rawMessages, start); i < rawMessages.length; i++) {
-    const message = rawMessages[i]!
-    if (isDurableSessionMessage(message) && message.type === 'assistant') return true
-  }
-  return false
+  return persistedTurnProgress(rawMessages, baselineCount).assistant
 }
 /**
  * Whether the persisted rows hold the whole of a turn whose stream has ended.
@@ -390,16 +382,10 @@ export function hasPersistedAssistantAfterBaseline(rawMessages: import('../../..
  * too. A lone new row is still only the prompt, and waits for its reply.
  */
 export function persistedTurnSettled(rawMessages: import('../../../lib/types').SessionMessage[], baselineCount: number): boolean {
-  return hasPersistedAssistantAfterBaseline(rawMessages, baselineCount)
-    || summarizeDurableSessionMessages(rawMessages).count - baselineCount >= 2
+  return persistedTurnProgress(rawMessages, baselineCount).settled
 }
 export function hasPersistedUserAfterBaseline(rawMessages: import('../../../lib/types').SessionMessage[], baselineCount: number): boolean {
-  if (summarizeDurableSessionMessages(rawMessages).count <= baselineCount) return false
-  for (let i = durableTailStart(rawMessages, baselineCount); i < rawMessages.length; i++) {
-    const message = rawMessages[i]!
-    if (isDurableSessionMessage(message) && message.type === 'user') return true
-  }
-  return false
+  return persistedTurnProgress(rawMessages, baselineCount).user
 }
 export function makeLiveUserMessage(session: Session, text: string, uuid = 'live-user'): ThreadedMessage {
   return {

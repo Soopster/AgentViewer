@@ -1,61 +1,112 @@
+// One 4 KiB page holds 512 Fenwick nodes. A page turn or live append
+// shares untouched pages without keeping the previous snapshot alive.
+const SHIFT = 9
+const SIZE = 1 << SHIFT
+const MASK = SIZE - 1
+
 /** Mutable Fenwick index for variable-height terminal rows. Layout updates and
  * offset lookups are logarithmic; scroll events never scan the document. */
 export class RowHeightIndex {
   private version = 0
   get revision() { return this.version }
-  private heights: number[]
-  private tree: number[]
+  readonly length: number
+  private pages: Float64Array[]
+  private shared: Uint8Array
   constructor(heights: readonly number[] | RowHeightIndex)
-  constructor(length: number, heightAt: (index: number) => number)
-  constructor(source: readonly number[] | number | RowHeightIndex, heightAt?: (index: number) => number) {
+  constructor(length: number, heightAt: (index: number) => number, prefix?: RowHeightIndex)
+  constructor(source: readonly number[] | number | RowHeightIndex, heightAt?: (index: number) => number, prefix?: RowHeightIndex) {
+    const length = typeof source === 'number' ? source : source.length
+    this.length = length
+    const count = Math.ceil((length + 1) / SIZE)
+    this.shared = new Uint8Array(count)
     if (source instanceof RowHeightIndex) {
-      // Copy the precomputed tree. Layout measurements belong to one pane.
-      this.heights = source.heights.slice()
-      this.tree = source.tree.slice()
+      this.pages = this.sharePages(source)
       return
     }
-    const length = typeof source === 'number' ? source : source.length
-    this.heights = new Array<number>(length)
-    this.tree = Array(length + 1).fill(0)
+    this.pages = prefix ? this.sharePages(prefix) : []
+    if (prefix) {
+      if (length < prefix.length) throw new RangeError('Tail cannot shorten a row index')
+      if (prefix.length === length) return
+      const last = prefix.pages.length - 1
+      if (this.pages[last]!.length < SIZE) {
+        const grown = new Float64Array(Math.min(SIZE, length + 1 - last * SIZE))
+        grown.set(this.pages[last]!)
+        this.pages[last] = grown
+        this.shared[last] = 0
+      }
+    }
+    for (let i = this.pages.length; i < count; i++) {
+      this.pages.push(new Float64Array(Math.min(SIZE, length + 1 - i * SIZE)))
+    }
+    if (prefix) {
+      // A power-of-two join includes the preceding part of the new range.
+      for (let i = prefix.length; i < length; i++) {
+        const end = i + 1
+        const preceding = this.offset(i) - this.offset(end - (end & -end))
+        this.pages[end >>> SHIFT]![end & MASK] = preceding + RowHeightIndex.valid(heightAt!(i))
+      }
+      return
+    }
     for (let index = 0; index < length; index++) {
       const height = RowHeightIndex.valid(typeof source === 'number' ? heightAt!(index) : source[index]!)
-      this.heights[index] = height
-      this.tree[index + 1] += height
+      this.pages[(index + 1) >>> SHIFT]![(index + 1) & MASK] += height
       const parent = index + 1 + ((index + 1) & -(index + 1))
-      if (parent < this.tree.length) this.tree[parent] += this.tree[index + 1]!
+      if (parent <= length) this.pages[parent >>> SHIFT]![parent & MASK] += this.node(index + 1)
     }
   }
-  /** Extend a copy of a measured prefix. Each new Fenwick node includes
-   * the preceding part of its range, including across power-of-two joins. */
+  private sharePages(source: RowHeightIndex) {
+    // Either side can receive new layout measurements after a fork.
+    source.shared.fill(1)
+    this.shared.fill(1, 0, source.pages.length)
+    return source.pages.slice()
+  }
   withTail(length: number, heightAt: (index: number) => number) {
-    if (length < this.length) throw new RangeError('Tail cannot shorten a row index')
+    return new RowHeightIndex(length, heightAt, this)
+  }
+  // A page turn replaces hydrated rows with directory estimates and vice
+  // versa. Fork the index for React isolation, then visit only those
+  // two spans. Overlapping rows can have new bodies and are read once.
+  withPage(previous: { start: number; end: number }, next: { start: number; end: number },
+    heightAt: (index: number) => number) {
     const rows = new RowHeightIndex(this)
-    for (let i = this.length; i < length; i++) {
-      const end = i + 1
-      const height = RowHeightIndex.valid(heightAt(i))
-      const preceding = rows.offset(i) - rows.offset(end - (end & -end))
-      rows.heights.push(height)
-      rows.tree.push(preceding + height)
+    for (let i = previous.start; i < previous.end; i++) {
+      if (i < next.start || i >= next.end) rows.update(i, heightAt(i))
     }
+    for (let i = next.start; i < next.end; i++) rows.update(i, heightAt(i))
     return rows
   }
   private static valid(height: number) { return Number.isFinite(height) ? Math.max(1, Math.ceil(height)) : 1 }
-  get length() { return this.heights.length }
+  private node(i: number) { return this.pages[i >>> SHIFT]![i & MASK]! }
   get total() { return this.offset(this.length) }
-  height(index: number) { return this.heights[index] ?? 0 }
+  // Each node holds a range ending at this row. Remove its preceding
+  // subtrees to recover the point value without a second per-row array.
+  height(index: number) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.length) return 0
+    const end = index + 1
+    const start = end - (end & -end)
+    let height = this.node(end)
+    for (let i = index; i > start; i -= i & -i) height -= this.node(i)
+    return height
+  }
   offset(end: number) {
     let sum = 0
-    for (let i = Math.max(0, Math.min(Math.floor(end), this.length)); i > 0; i -= i & -i) sum += this.tree[i]!
+    for (let i = Math.max(0, Math.min(Math.floor(end), this.length)); i > 0; i -= i & -i) sum += this.node(i)
     return sum
   }
   update(index: number, height: number) {
     if (!Number.isInteger(index) || index < 0 || index >= this.length) return 0
     const next = RowHeightIndex.valid(height)
-    const delta = next - this.heights[index]!
+    const delta = next - this.height(index)
     if (!delta) return 0
     this.version++
-    this.heights[index] = next
-    for (let i = index + 1; i < this.tree.length; i += i & -i) this.tree[i] += delta
+    for (let i = index + 1; i <= this.length; i += i & -i) {
+      const page = i >>> SHIFT
+      if (this.shared[page]) {
+        this.pages[page] = this.pages[page]!.slice()
+        this.shared[page] = 0
+      }
+      this.pages[page]![i & MASK] += delta
+    }
     return delta
   }
   /** First row whose end lies beyond offset; length at/beyond the end. */
@@ -64,12 +115,12 @@ export class RowHeightIndex {
     let index = 0
     let sum = 0
     let step = 1
-    while (step * 2 < this.tree.length) step *= 2
+    while (step * 2 <= this.length) step *= 2
     for (; step; step = Math.floor(step / 2)) {
       const next = index + step
-      if (next < this.tree.length && sum + this.tree[next]! <= offset) {
+      if (next <= this.length && sum + this.node(next) <= offset) {
         index = next
-        sum += this.tree[next]!
+        sum += this.node(next)
       }
     }
     return index

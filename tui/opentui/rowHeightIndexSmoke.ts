@@ -17,6 +17,7 @@ for (let step = 0; step < 300; step++) {
  index.update(at, next)
  let offset = 0
  for (let i = 0; i < values.length; i++) {
+  assert.equal(index.height(i), values[i])
   assert.equal(index.offset(i), offset)
   assert.equal(index.at(offset), i)
   assert.equal(index.at(offset + values[i]! - 1), i)
@@ -68,3 +69,43 @@ for (const cut of [0, 1, 7, 31, 511, 512, 997, 1000]) {
   extended.update(0, 777)
   assert.equal(prefix.total, index.offset(cut))
 }
+
+const source = new RowHeightIndex(60_000, i => 2 + i % 11)
+const original = source.total
+const from = { start: 59_760, end: 60_000 }
+for (const to of [{ start: 59_700, end: 59_940 }, { start: 0, end: 240 }, from]) {
+  const touched = new Set<number>()
+  const next = source.withPage(from, to, i => {
+    assert.ok(!touched.has(i))
+    touched.add(i)
+    return i >= to.start && i < to.end ? 22 : 5
+  })
+  assert.ok(touched.size <= 480)
+  assert.equal(source.total, original)
+  let total = 0
+  for (let i = 0; i < source.length; i++) {
+    total += i >= to.start && i < to.end ? 22 : i >= from.start ? 5 : source.height(i)
+    assert.equal(next.offset(i + 1), total)
+  }
+}
+console.log('Page turns passed for overlapping, disjoint and replacement windows')
+
+// Mutations can arrive on either side of a React commit, including at
+// page boundaries and after a second fork of a previously measured page.
+for (const length of [511, 512, 513, 1023, 1024, 1025, 16_385]) {
+  const base = new RowHeightIndex(length, () => 3)
+  const copy = new RowHeightIndex(base)
+  const extended = base.withTail(length + 517, () => 7)
+  copy.update(510, 41)
+  base.update(length - 1, 13)
+  const sibling = new RowHeightIndex(copy)
+  copy.update(0, 14)
+  extended.update(510, 2)
+  extended.update(length + 516, 10)
+  assert.equal(base.total, length * 3 + 10)
+  assert.equal(copy.total, length * 3 + 38 + 11)
+  assert.equal(sibling.total, length * 3 + 38)
+  assert.equal(extended.total, length * 3 + 517 * 7 + 2)
+  assert.equal(extended.at(length * 3 - 1), length)
+}
+console.log('Independent measurement and tail forks passed at page boundaries')

@@ -44,7 +44,7 @@ import {
   readTuiSubagentSummaries,
   readTuiSubagentMessages,
 } from '../../lib/tui/reads'
-import { sameFingerprintedValue, sameSessionMessageContent, threadedMessageFingerprint } from './messageFingerprint'
+import { sameFingerprintedValue, sameSessionMessageContent, seedAppendedMessages, threadedMessageFingerprint } from './messageFingerprint'
 import { startRawHeapSampler, reportWorkerHeap } from './workerHeapProbe'
 import { disallowCodexModelResume } from '../../lib/codexThreads'
 
@@ -186,7 +186,14 @@ type WorkerResponse = (
 
 declare const self: {
   onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null
-  postMessage: (message: WorkerResponse) => void
+  postMessage: (message: WorkerResponse, transfer?: ArrayBuffer[]) => void
+}
+
+// Only the freshly compressed buffers belong exclusively to the delivery.
+// Provider payloads and baseline arrays remain usable by incremental reads.
+function sendSource(message: WorkerResponse & SourceDelivery) {
+  const transfer = message.sourcePages?.map(page => page.bytes.buffer as ArrayBuffer)
+  self.postMessage(message, transfer)
 }
 
 // Each entry pins a full threaded transcript + per-message card cache; for the
@@ -573,6 +580,20 @@ function densityCardDelivery(card: TuiTranscriptCard, previous: TuiTranscriptCar
   return { sharedCardIndex: index, lines: card.lines, compactSummary: card.compactSummary }
 }
 
+// A layout open queues several large builds. Wait for the burst to
+// finish before asking Bun to return spare worker heap pages to the OS.
+let pageShrink: ReturnType<typeof setTimeout> | undefined
+function settlePageBuilds() {
+  clearTimeout(pageShrink)
+  pageShrink = setTimeout(() => {
+    pageShrink = undefined
+    if (pageJobs.size) return
+    const bun = (globalThis as { Bun?: { shrink?: () => void } }).Bun
+    bun?.shrink?.()
+  }, 750)
+  pageShrink.unref()
+}
+
 const pages = new TranscriptPages()
 const earlierRequested = new Set<string>()
 const pageJobs = new Map<number, AbortController>()
@@ -625,6 +646,7 @@ self.onmessage = async (event) => {
         // eviction. Reclaim it before the next large document is built.
         const bun = (globalThis as { Bun?: { gc(sync: boolean): void } }).Bun
         bun?.gc(true)
+        settlePageBuilds()
       }
       return
     }
@@ -830,7 +852,7 @@ self.onmessage = async (event) => {
       const { activeForms, taskRegistry } = buildTranscriptTaskContext(visible)
       const durations = separateTurnDurations ? null : computeTurnDurationsMs(visible)
       const transcriptCards = visible.map((message) => formatTranscriptCard(message, data.density, activeForms, taskRegistry, durations?.get(message.uuid), true))
-      self.postMessage({
+      sendSource({
         id: data.id, ok: true, info, ...packTranscriptSource(rawMessages, threadedMessages, transcriptCards), deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0, externalWriter,
         turnDurationLabels: separateTurnDurations ? turnDurationLabelsFor(threadedMessages, data.showToolCalls) : undefined,
         estimatedRetainedBytes: workerTranscriptBytes(info, rawMessages, threadedMessages, transcriptCards),
@@ -935,10 +957,11 @@ self.onmessage = async (event) => {
     const suffixOnly = Boolean(prev
       && data.previousDeliveryToken === prev.deliveryToken
       && prev.cardsVariant === cardsVariant)
+    seedAppendedMessages(prev?.raw, alignedMessages, sharedRaw)
     const rawPrefix = suffixOnly && prev ? sourceDeliveryPrefix(sharedRaw, prev.raw.length, alignedMessages.length) : sharedRaw
     const threadedPrefix = suffixOnly && prev ? sourceDeliveryPrefix(sharedThread, prev.threaded.length, threadedMessages.length) : sharedThread
     const cardsPrefix = suffixOnly && prev ? sourceDeliveryPrefix(sharedCards, prev.cards.length, transcriptCards.length) : sharedCards
-    self.postMessage({
+    sendSource({
       id: data.id,
       ok: true,
       info,
@@ -948,7 +971,7 @@ self.onmessage = async (event) => {
         suffixOnly ? alignedMessages.slice(rawPrefix) : alignedMessages,
         suffixOnly ? threadedMessages.slice(threadedPrefix) : threadedMessages,
         suffixOnly ? transcriptCards.slice(cardsPrefix) : transcriptCards,
-        threadedMessages,
+        threadedMessages, alignedMessages,
       ),
       deliveryToken,
       estimatedRetainedBytes,

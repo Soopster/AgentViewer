@@ -8,6 +8,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
+import { TranscriptSoak } from './transcriptSoak'
+import { sourcePagePool } from './transcriptSourceStore'
+import { mainTranscriptBudget } from './sessionCacheBudget'
+import { threadDocumentMetrics } from './threadDocument'
+import { rawDocumentMetrics } from './rawTranscript'
 import { sourcePageMetrics } from './transcriptSourcePages'
 import type { WindowSplitNode } from './windowSplitTree'
 import { TranscriptPages, type PageQuery } from './transcriptPages'
@@ -27,11 +32,12 @@ const realWorker = process.env.TUI_PARITY_WORKER === '1'
 // Benchmark control: retain foreground paging but use the previous full
 // display delivery for every ordinary background Scrollback pane.
 const fullDisplay = realWorker && process.env.TUI_PARITY_FULL_DISPLAY === '1'
-const paneCount = realWorker ? Number(process.env.TUI_MEMORY_SESSIONS ?? 2) : 2
+const grid = !realWorker && process.env.TUI_PARITY_GRID === '1'
+const paneCount = grid ? 4 : realWorker ? Number(process.env.TUI_MEMORY_SESSIONS ?? 2) : 2
 if (!Number.isInteger(paneCount) || paneCount < 2 || paneCount > 10) throw new Error('Expected 2 to 10 panes')
 const delivered = new Map<string, TuiTranscriptCard[]>()
 const testPages = new TranscriptPages()
-const windows: { count: number; total: number; start: number }[] = []
+const windows: { requested: number; count: number; total: number; start: number }[] = []
 if (realWorker) {
   const { tuiWorkerUrl } = await import('./workerUrl')
   mock.module('./workerUrl', () => ({
@@ -56,6 +62,7 @@ const card = (session: Session): TuiTranscriptCard => ({
 })
 const cardsFor = (session: Session) => Array.from({ length: paging ? 160 : 320 }, (_, index) => ({
   ...card(session), key: `${session.sessionId}-card-${index}`,
+  ...(grid ? { expandedLines: [{ text: `${marker(session)} ${index} row 0`, tone: 'default' as const }] } : {}),
   role: index === 0 ? 'user' as const : 'assistant' as const,
   lines: Array.from({ length: 4 }, (_, row) => ({ text: `${marker(session)} ${index} row ${row}`, tone: 'default' as const })),
 }))
@@ -86,12 +93,12 @@ readDetail.readRange = async (query: PageQuery, signal?: AbortSignal) => {
       ? { ...query, count: 'all' as const, scrollback: undefined, offset: undefined } : query
     const result = await workerDetail.readRange(request, signal).catch(error => { console.error('Worker range failed', error); throw error })
     delivered.set(session.sessionId, result.cards)
-    if (result.directoryId) windows.push({ count: result.cards.length, start: result.start, total: result.total })
+    if (result.directoryId) windows.push({ requested: Number(count), count: result.cards.length, start: result.start, total: result.total })
     return result
   }
   const { rows, ...summary } = await testPages.read(session.sessionId, query,
     async () => cardsFor(session).map(card => ({ card })), signal)
-  if (summary.directoryId) windows.push({ count: rows.length, start: summary.start, total: summary.total })
+  if (summary.directoryId) windows.push({ requested: Number(count), count: rows.length, start: summary.start, total: summary.total })
   return { ...summary, cards: rows.map(row => row.card) }
 }
 mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })), readTuiSessionDetailAsync: readDetail }))
@@ -118,7 +125,7 @@ const store = await import('./spacesStore')
 let controller: InstanceType<typeof store.SpacesController> | null = null
 mock.module('./spacesStore', () => ({ ...store, SpacesController: class extends store.SpacesController { constructor() { super(); controller = this } } }))
 const { default: OpenTuiApp } = await import('./App')
-const setup = await testRender(<OpenTuiApp />, { width: paneCount > 2 ? 480 : 220, height: paneCount > 2 ? 96 : 46, kittyKeyboard: process.env.AV_WINDOW_CONTROLS_LEGACY !== '1' })
+const setup = await testRender(<OpenTuiApp />, { width: paneCount > 2 ? 480 : 220, height: paneCount > 2 && !grid ? 96 : 46, kittyKeyboard: process.env.AV_WINDOW_CONTROLS_LEGACY !== '1' })
 const settle = async (ms = 150) => {
   await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, ms)) })
 }
@@ -202,24 +209,45 @@ try {
     check(setup.renderer.listenerCount('frame') <= 10, 'per-pane frame listeners accumulated')
     check(setup.renderer.root.listenerCount('layout-changed') <= 10, 'per-pane layout listeners accumulated')
     if (displayEnabled) {
-      if (!paging && !fullDisplay) check(windows.length >= paneCount - 1 && windows.every(page => page.total <= 120 || page.start === page.total - 120), 'unbounded Scrollback delivery')
+      if (!paging && !fullDisplay) check(windows.length >= paneCount - 1 && windows.every(page => page.requested <= 120 && page.start === Math.max(0, page.total - page.requested)), 'unbounded Scrollback delivery')
       if (fullDisplay) check(windows.length === 0, 'benchmark control unexpectedly paged')
       check(fullReads.every(id => id === SESSIONS[0]!.sessionId), 'worker display also fetched full history')
       check(new Set(pageReads).size === paneCount - 1, 'missing background display read')
     } else check(!pageReads.length, 'opt-out still requested display reads')
     console.log(JSON.stringify({ stage: 'rendered', paneCount, displayEnabled, paging, fullDisplay, windows, rss: process.memoryUsage.rss() }))
     await settle(3000)
-    console.log(JSON.stringify({ stage: 'idle', sourcePageMetrics, ...process.memoryUsage() }))
+    console.log(JSON.stringify({ stage: 'idle', threadDocumentMetrics, rawDocumentMetrics, sourcePageMetrics, ...process.memoryUsage() }))
     const soakMs = Number(process.env.TUI_MEMORY_SOAK_MS ?? 0)
     if (!Number.isSafeInteger(soakMs) || soakMs < 0) throw new Error('Invalid TUI_MEMORY_SOAK_MS')
-    const started = performance.now()
-    while (performance.now() - started < soakMs) {
-      await settle(Math.min(60000, Math.ceil(soakMs - (performance.now() - started))))
-      check(panes().length === paneCount && paneHas(1, 'turn'), 'lost a pane while idle')
-      console.log(JSON.stringify({ stage: 'soak', elapsedMs: Math.round(performance.now() - started),
-        sourcePageMetrics, fullReads: fullReads.length, pageReads: pageReads.length, ...process.memoryUsage() }))
+    if (soakMs) {
+      const interval = Number(process.env.TUI_MEMORY_SAMPLE_MS ?? 60000)
+      if (!Number.isSafeInteger(interval) || interval < 1000) throw new Error('Invalid TUI_MEMORY_SAMPLE_MS')
+      const soak = new TranscriptSoak(Number(process.env.TUI_MEMORY_MAX_GROWTH_MIB ?? 64))
+      const started = performance.now()
+      // Keep the long idle wait outside act so React can commit normal timer
+      // updates instead of queueing a minute of work in the test harness.
+      do {
+        const remaining = Math.ceil(soakMs - (performance.now() - started))
+        await new Promise(resolve => setTimeout(resolve, Math.min(interval, remaining)))
+        await settle(0)
+        check(panes().length === paneCount && paneHas(1, 'turn'), 'lost a pane while idle')
+        check(setup.renderer.listenerCount('frame') <= 10, 'frame listeners grew while idle')
+        check(setup.renderer.root.listenerCount('layout-changed') <= 10, 'layout listeners grew while idle')
+        const usage = process.memoryUsage()
+        soak.record(usage.rss)
+        console.log(JSON.stringify({ stage: 'soak', elapsedMs: Math.round(performance.now() - started),
+          sourcePageMetrics, sourceBytes: sourcePagePool.usage(), rendererCacheBytes: mainTranscriptBudget.bytes,
+          fullReads: fullReads.length, pageReads: pageReads.length, ...usage }))
+      } while (performance.now() - started < soakMs)
+      const result = soak.result()
+      console.log(JSON.stringify({ stage: 'soak-result', ...result }))
+      if (result.status === 'regressed') throw new Error('Sustained transcript RSS growth exceeded budget')
+      if (result.status === 'insufficient' && soakMs >= interval * 10) throw new Error('Too few idle samples')
+      if (displayEnabled) check(fullReads.every(id => id === SESSIONS[0]!.sessionId), 'background pane fetched full history during soak')
     }
     if (displayEnabled && !process.env.TUI_MEMORY_MESSAGES) {
+      check(threadDocumentMetrics.compatibilityViews === 0, 'idle foreground requested a full thread')
+      check(rawDocumentMetrics.compatibilityViews === 0, 'idle foreground requested a full raw array')
       for (const field of ['content', 'blocks', 'body'] as const) {
         check(sourcePageMetrics.installed[field] > 0, 'foreground did not page ' + field)
         check(sourcePageMetrics.decoded[field] === 0, 'idle foreground opened cold ' + field)
@@ -231,8 +259,14 @@ try {
   }
   await waitFor('background transcript', () => paneHas(1, marker(background)))
   if (displayEnabled) {
-    check(pageReads.includes(background.sessionId + (paging ? ':80' : ':120')), 'background pane did not use its display projection')
-    if (!paging) check(windows.some(page => page.total === 320 && page.count === 120 && page.start === 200), 'wrong Scrollback window')
+    if (grid && !paging) {
+      check(windows.some(page => page.total === 320 && page.requested <= 48 && page.start === 320 - page.requested),
+        'grid loaded more than a tile tail')
+      await waitFor('last grid message', () => paneHas(1, marker(background) + ' 319 row'))
+    } else {
+      check(pageReads.includes(background.sessionId + (paging ? ':80' : ':120')), 'background pane did not use its display projection')
+      if (!paging) check(windows.some(page => page.total === 320 && page.count === 120 && page.start === 200), 'wrong Scrollback window')
+    }
     check(!fullReads.includes(background.sessionId), 'background pane also fetched full history')
   } else {
     check(!pageReads.length && fullReads.includes(background.sessionId), 'opt-out did not restore the full reader')
@@ -250,17 +284,23 @@ try {
     // boundary and verify a real older body without focus or a source read.
     const scroll = setup.renderer.root.findDescendantById('split-scroll:1') as unknown as { scrollTop: number }
     await settle(450)
-    for (let step = 0; step < 65 && !windows.some(page => page.start === 0); step++) {
+    if (grid) check(windows.every(page => page.requested <= 48), 'idle grid requested parked history')
+    for (let step = 0; step < (grid ? 180 : 65) && !windows.some(page => page.start === 0); step++) {
       await act(async () => { scroll.scrollTop = 0 })
       await settle(100)
     }
     await waitFor('older Scrollback range', () => windows.some(page => page.start === 0))
-    for (let step = 0; step < 45 && !paneHas(1, marker(background) + ' 0 row 0'); step++) {
+    for (let step = 0; step < (grid ? 120 : 45) && !paneHas(1, marker(background) + ' 0 row 0'); step++) {
       await act(async () => { scroll.scrollTop = 0 })
       await settle(100)
     }
     check(paneHas(1, marker(background) + ' 0 row 0'), 'oldest Scrollback message was not hydrated')
     check(!fullReads.includes(background.sessionId), 'scrolling an unfocused pane fetched the full source')
+  }
+  if (grid) {
+    console.log('Grid tail and unfocused Scrollback navigation passed')
+    setup.renderer.destroy()
+    process.exit(0)
   }
   for (const number of ['1', '2']) {
     await chordKey(number)

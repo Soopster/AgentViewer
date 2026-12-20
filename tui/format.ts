@@ -922,7 +922,7 @@ function canDeferTool(blocks: ThreadedBlock[]): boolean {
 }
 
 // Keep the message envelope when its blocks live on a source page.
-type ToolSource = ThreadedBlock[] | ThreadedMessage
+type ToolSource = ThreadedBlock[] | Pick<ThreadedMessage, 'blocks'>
 const deferredTools = new WeakMap<TuiTranscriptCard, ToolSource>()
 function sourceBlocks(source: ToolSource) { return Array.isArray(source) ? source : source.blocks }
 

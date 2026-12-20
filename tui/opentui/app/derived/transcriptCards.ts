@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { threadDocument } from '../../threadDocument'
 import { firstCardIndex } from '../transcriptIndex'
 import { withLiveSuffix } from '../liveProjection'
 import { logCardRecompute } from '../../metricsLogger'
@@ -125,13 +126,13 @@ export function runBaseTranscriptCards(ctx: BaseTranscriptCardsContext) {
   const attachedCards = attachedTranscriptCardsForVariant(sessionDetail, density, showToolCalls)
   const cachedSync = attachedCards ?? getTranscriptCardsSync(
     transcriptSession,
-    sessionDetail.threadedMessages,
+    threadDocument(sessionDetail),
     density,
     showToolCalls,
   )
   if (cachedSync) {
     cards = cachedSync
-  } else if (sessionDetail.threadedMessages.length > SYNC_FORMAT_CARD_LIMIT) {
+  } else if (threadDocument(sessionDetail).length > SYNC_FORMAT_CARD_LIMIT) {
     // Too large to format on the render thread (this path is a multi-second
     // freeze on big sessions). The warm-cache effect below formats in the
     // worker and bumps workerCardCacheVersion when the cards are ready.

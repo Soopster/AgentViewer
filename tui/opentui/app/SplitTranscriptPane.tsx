@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { scrollbackPositions } from '../scrollbackPositions'
 import { scrollbackCards } from '../scrollbackDocument'
 import { projectedPrefix, withLiveSuffix } from './liveProjection'
 import { subscribeTranscriptEvent } from '../transcriptEvents'
@@ -49,7 +50,7 @@ import { useStableEvent } from '../useStableEvent'
 import { type CardLandmark, type AgentToolGroupCard, type DensityState } from './types'
 import { EMPTY_EXPANDED_KEYS } from './timing'
 import { doubleClickMs } from './behavior'
-import { READER_CARD_WINDOW, SPLIT_PANE_CARD_WINDOW, READER_FIXUP_RETRY_MS, FLOATING_PANE_INDEX, messageScrollAccel } from './layoutConstants'
+import { scrollbackTailSize, READER_CARD_WINDOW, SPLIT_PANE_CARD_WINDOW, READER_FIXUP_RETRY_MS, FLOATING_PANE_INDEX, messageScrollAccel } from './layoutConstants'
 import { clamp } from './util'
 import { liveHookStatus } from './derived/composerStatus'
 import { ComposerWaitingStatus, Spinner, TuiErrorBoundary } from './chrome'
@@ -445,7 +446,7 @@ export function SplitTranscriptPaneInner({
     scrollback: indexed ? { showThinking: viewSpec.showThinking, showSubagents: viewSpec.showSubagents } : undefined,
     offset: pageOffset,
     pageSize: !background ? undefined
-      : indexed ? READER_CARD_WINDOW * (pageOffset === undefined ? 1 : 2)
+      : indexed ? (pageOffset === undefined ? scrollbackTailSize(height, paneCount) : READER_CARD_WINDOW * 2)
       : streamGrouping && followTail && loadedCount === SPLIT_PANE_CARD_WINDOW ? loadedCount : 'all',
   })
   const scrollRef = useRef<ScrollBoxRenderable>(null)
@@ -560,6 +561,18 @@ export function SplitTranscriptPaneInner({
     expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures),
   [prefix, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures])
   const expandedKeys = useMemo(() => {
+    // A directory with unique keys can answer a fold query directly.
+    // Duplicate keys still need the ordinary union across all occurrences.
+    const positions = scrollbackPositions(allPaneCards)
+    if (positions?.unique) {
+      const hasCard = (card: TuiTranscriptCard) =>
+        cardFoldsByDefault(card, transcriptView, paneStreamLike, lightView, compactToolFailures)
+          ? expandedCardKeys.has(card.key) : !collapsedCardKeys.has(card.key)
+      return { hasCard, has: (key: string) => {
+        const index = positions.first(key)
+        return index !== undefined && hasCard(allPaneCards[index]!)
+      } }
+    }
     const tail = prefix ? allPaneCards.slice(prefix.length) : allPaneCards
     const keys = resolveExpandedCardKeys(tail, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures)
     if (!prefixKeys || !prefix) return keys

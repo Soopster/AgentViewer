@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import { rawDocument } from '../../rawTranscript'
+import { threadDocument } from '../../threadDocument'
 import type { WorkspaceContextValue } from '../../workspaceContext'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -371,8 +373,8 @@ export function runMetricsGaugeEffect(ctx: MetricsGaugeEffectContext) {
 return registerTuiMetricsGauge(() => ({
   sessions: sessions.length,
   runningSessions: runningSessionsRef.current.length,
-  transcriptMessages: sessionDetail?.rawMessages.length ?? 0,
-  threadedMessages: sessionDetail?.threadedMessages.length ?? 0,
+  transcriptMessages: sessionDetail ? rawDocument(sessionDetail).length : 0,
+  threadedMessages: sessionDetail ? threadDocument(sessionDetail).length : 0,
   sessionDetailCache: sessionDetailCacheRef.current.size,
   transcriptEstimatedBytes: mainTranscriptBudget.bytes,
   transcriptBrokerObservers: loader.stats.pinned,

@@ -1,3 +1,5 @@
+import { threadDocument, withThreadDocument } from './threadDocument'
+import { rawDocument, withRawDocument } from './rawTranscript'
 import type { TuiSessionDetail } from '../../lib/tui/service'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
@@ -12,23 +14,22 @@ export async function readTuiSessionDetailAsync(
 ): Promise<TuiSessionDetail> {
   // Read + normalize + thread + format all happen in the worker; only the
   // finished payload crosses back to the main thread.
-  const { info, rawMessages, threadedMessages, transcriptCards, externalWriter, estimatedRetainedBytes } = await readAndBuildTranscriptAsync(
+  const payload = await readAndBuildTranscriptAsync(
     session,
     density,
     showToolCalls,
     options,
   )
-  return {
+  const { info, transcriptCards, externalWriter, estimatedRetainedBytes } = payload
+  return withThreadDocument(withRawDocument({
     info,
-    rawMessages,
-    threadedMessages,
     transcriptCards,
     transcriptCardsDensity: density,
     transcriptCardsShowToolCalls: showToolCalls,
     contextUsage: null,
     externalWriter,
     estimatedRetainedBytes,
-  }
+  }, rawDocument(payload)), threadDocument(payload))
 }
 
 // A source adapter can also serve display-only reads. Keep both capabilities
