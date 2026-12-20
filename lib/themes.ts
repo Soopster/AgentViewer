@@ -1,3 +1,4 @@
+import { readableThemeCss } from './themeReadability'
 /** The themes the host itself ships, so the app always has a look; every other theme is contributed by a plugin (plugins/themes-*). */
 export type BuiltinTheme = 'dark' | 'light'
 
@@ -30,8 +31,8 @@ const STYLE_ELEMENT_PREFIX = THEME_STYLE_ELEMENT_PREFIX
 export const SERVER_STYLED_THEME_CSS = '@server'
 
 /** The stylesheet text for one theme; the server renders it before first paint and registerTheme writes the same text. */
-export function themeStyleText(id: string, css: string, rules?: string): string {
-  return `[data-theme="${id}"] { ${css} }${rules ? `\n${rules}` : ''}`
+export function themeStyleText(id: string, css: string, rules?: string, category?: ThemeCategory): string {
+  return `[data-theme="${id}"] { ${readableThemeCss(css, category)} }${rules ? `\n${rules}` : ''}`
 }
 
 function rebuildThemeGroups() {
@@ -78,7 +79,7 @@ export function registerTheme(theme: ThemeRegistration): () => void {
     const elementId = STYLE_ELEMENT_PREFIX + theme.id
     const style = document.getElementById(elementId) ?? document.createElement('style')
     style.id = elementId
-    style.textContent = themeStyleText(theme.id, theme.css, theme.rules)
+    style.textContent = themeStyleText(theme.id, theme.css, theme.rules, theme.category)
     if (!style.isConnected) document.head.appendChild(style)
   }
   notifyThemeListeners()

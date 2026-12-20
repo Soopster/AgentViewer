@@ -9,4 +9,4 @@ export const BUNDLED_THEMES = PLUGIN_MANIFESTS
   .flatMap(manifest => ('themes' in manifest ? manifest.themes : []) as readonly BundledTheme[])
   .filter(theme => theme.css)
 
-export const bundledThemeStylesheet = () => BUNDLED_THEMES.map(theme => themeStyleText(theme.id, theme.css!, theme.rules)).join('\n')
+export const bundledThemeStylesheet = () => BUNDLED_THEMES.map(theme => themeStyleText(theme.id, theme.css!, theme.rules, theme.category)).join('\n')
