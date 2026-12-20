@@ -49,7 +49,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { cn } from '@/lib/utils'
-import { BookOpen, Bot, Command, GitBranch, LayoutDashboard, ListTree, Search, SlidersHorizontal, X } from 'lucide-react'
+import { BookOpen, Bot, GitBranch, LayoutDashboard, ListTree, Search, SlidersHorizontal, X } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import { useSessionListModel } from './session-list/useSessionListModel'
 
@@ -84,7 +84,6 @@ function SessionListInner({
   includeWorktrees,
   onChangeScope,
   onToggleWorktrees,
-  onOpenCommandPalette,
   onOpenCoordinator,
   canOpenGit,
   onOpenGit,
@@ -986,7 +985,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
               className="size-7 shrink-0 rounded-md border-transparent bg-transparent px-0 text-[var(--text-3)] shadow-none hover:bg-[var(--surface-3)]"
             />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-1">
+          <div className="flex items-center gap-1">
             {(onNewSession || onNewScratchSession) && (
               <div role="group" aria-label="Create session" className="flex items-center gap-1">
                 {onNewSession && (
@@ -1019,7 +1018,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 )}
               </div>
             )}
-            <div role="group" aria-label="Sidebar shortcuts" className="flex min-w-0 flex-wrap items-center gap-0.5">
+            <div role="group" aria-label="Sidebar shortcuts" className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0">
               {pluginDashboards.map(dashboard => {
                 const label = dashboard.launcherLabel ?? `Open ${dashboard.title}`
                 return (
@@ -1030,18 +1029,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                   </Button>
                 )
               })}
-              <Button
-                onClick={onOpenCommandPalette}
-                variant="outline"
-                size="sm"
-                aria-label="Open command palette"
-                title="Open command palette"
-                className="av-hover-control shadow-none"
-                style={sidebarHeaderIconActionStyle()}
-              >
-                <Command size={15} strokeWidth={2.2} />
-              </Button>
-              <Button
+<Button
                 onClick={onOpenGit}
                 disabled={!canOpenGit}
                 variant="outline"

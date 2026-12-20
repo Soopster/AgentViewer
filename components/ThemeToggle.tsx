@@ -36,22 +36,22 @@ export default function ThemeToggle() {
   const meta = THEME_META[theme] ?? THEME_META.dark
 
   return (
-    <div ref={ref} style={{ position: 'relative', flex: '0 1 120px', minWidth: 0 }}>
+    <div ref={ref} style={{ position: 'relative', flex: '0 0 auto' }}>
       <Button
         onClick={() => setOpen(v => !v)}
         aria-label={`Theme: ${meta.label}`}
         aria-expanded={open}
         aria-haspopup="listbox"
-        title={meta.label}
+        title={`Theme: ${meta.label}`}
         variant="outline"
         size="sm"
         className="av-hover-control shadow-none"
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 5,
-          width: '100%',
-          height: 24,
+          justifyContent: 'center',
+          width: 26,
+          height: 26,
           background: open ? 'var(--surface-3)' : 'transparent',
           border: '1px solid transparent',
           borderRadius: 6,
@@ -67,9 +67,7 @@ export default function ThemeToggle() {
         onMouseEnter={e => { e.currentTarget.style.background = 'var(--surface-3)' }}
         onMouseLeave={e => { if (!open) e.currentTarget.style.background = 'transparent' }}
       >
-        <span style={{ fontSize: 12, lineHeight: 1, flexShrink: 0 }}>{meta.icon}</span>
-        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{meta.label}</span>
-        <span style={{ fontSize: 11, color: 'var(--text-3)', marginLeft: 'auto', flexShrink: 0 }}>{open ? '▲' : '▼'}</span>
+        <span aria-hidden="true" style={{ fontSize: 13, lineHeight: 1 }}>{meta.icon}</span>
       </Button>
 
       {open && (
