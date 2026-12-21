@@ -72,6 +72,7 @@ export type UseRefreshSelectedSessionDetailGroupContext = {
   setSelectedSessionKey: React.Dispatch<React.SetStateAction<string | null>>
   setComposerPaneTargetKey: React.Dispatch<React.SetStateAction<string | null>>
   sidebarEntries: SidebarEntry[]
+  selectedSidebarEntryIndex: number
   sidebarSubagentCursor: string | null
   selectedSession: Session | null
   readCursorIndex: () => number
@@ -121,7 +122,7 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     setAwaitingPersistedTurn, sessionDetailRef, visibleTranscriptCards, jumpToTranscriptIndex,
     setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKey,
     transcriptIndexByKey, setSidebarSubagentCursor, setSelectedSessionKey,
-    setComposerPaneTargetKey, sidebarEntries, sidebarSubagentCursor, selectedSession,
+    setComposerPaneTargetKey, sidebarEntries, selectedSidebarEntryIndex, sidebarSubagentCursor, selectedSession,
     readCursorIndex, setTranscriptCursorKey, groupedToolView, resolvedExpandedKeys,
     agentToolCursorByGroupKey, setAgentToolCursorByGroupKey, velocityScrollEnabled,
     velocityScrollStateRef, height, focusMode, searchMatches, searchMatchIndex,
@@ -211,11 +212,14 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     setError(null)
   })
   const moveSelection = useStableEvent((delta: number) => {
-    const rows = sidebarEntries.filter(entry => entry.type === 'session' || entry.type === 'subagent' || entry.type === 'project')
-    if (!rows.length) return
+    if (!sidebarEntries.length) return
     const current = sidebarSubagentCursor ?? (selectedSession ? sessionKey(selectedSession) : null)
-    const at = rows.findIndex(entry => sidebarEntrySessionKey(entry) === current)
-    const next = rows[clamp((at >= 0 ? at : 0) + delta, 0, rows.length - 1)]!
+    // The reveal index already locates the highlighted row. A closed reader
+    // can retain a different rail cursor, so preserve the fallback in that case.
+    const highlighted = sidebarEntries[selectedSidebarEntryIndex]
+    const at = highlighted && sidebarEntrySessionKey(highlighted) === current
+      ? selectedSidebarEntryIndex : sidebarEntries.findIndex(entry => sidebarEntrySessionKey(entry) === current)
+    const next = sidebarEntries[clamp(Math.max(at, 0) + delta, 0, sidebarEntries.length - 1)]!
     focusSidebarEntry(next)
   })
 

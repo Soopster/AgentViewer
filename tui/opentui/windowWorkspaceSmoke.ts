@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { listSavedWindowLayouts, saveWindowLayout, updateWindowLayout, type WindowLayoutContents } from './windowLayoutStore'
 import { computeResponsiveWindowLayout, windowLayoutRects, windowPreviewLines, type WindowLayoutInput } from './windowLayout'
 import { planWindowArrangement, planWindowSessionDrop } from './windowOperations'
-import { nextWindowNeedingAttention, observeWindowAttention, readWindowAttention, windowAttentionBadge } from './windowAttention'
+import { nextWindowNeedingAttention, observeWindowAttention, readWindowAttention, windowBadgeSnapshot, windowAttentionBadge } from './windowAttention'
 
 const originalCwd = process.cwd()
 const cwd = mkdtempSync(join(tmpdir(), 'window-workspace-'))
@@ -69,16 +69,27 @@ assert.equal(planWindowSessionDrop(current, 'g', { kind: 'insert', index: 0, edg
 assert.equal(planWindowArrangement('grid-six', current, 2).count, 2, 'preview only sessions that can be filled')
 assert.equal(planWindowArrangement('reader-bottom', current, 5).readerLast, true)
 
+const empty = new Map()
 let attention = observeWindowAttention(undefined, 'metadata', '1', null, false)
 assert.equal(attention.unread, false, 'initial contents do not count as new output')
 assert.equal(observeWindowAttention(attention, 'metadata', '1', null, false), attention)
 attention = observeWindowAttention(attention, 'transcript', 'initial', null, false)
 assert.equal(attention.unread, false, 'adding a second observation source is not new output')
+assert.equal(windowBadgeSnapshot(new Map([['first', attention]]), empty), empty)
 attention = observeWindowAttention(attention, 'metadata', '2', null, false)
 assert.equal(attention.unread, true)
+const unread = windowBadgeSnapshot(new Map([['first', attention]]), empty)
+assert.deepEqual(unread.get('first'), { unread: true, error: false })
+const changed = observeWindowAttention(attention, 'metadata', '3', null, false)
+assert.equal(windowBadgeSnapshot(new Map([['first', changed]]), unread), unread)
+assert.equal(windowBadgeSnapshot(new Map([['other', changed]]), unread).has('first'), false)
 attention = observeWindowAttention(attention, 'transcript', 'failed', 'tool-failed', false)
 assert.equal(attention.error, true)
+const failed = windowBadgeSnapshot(new Map([['first', attention]]), unread)
+assert.equal(failed.get('first')?.error, true)
+assert.equal(windowBadgeSnapshot(new Map(), failed).size, 0)
 attention = readWindowAttention(attention)
+assert.equal(windowBadgeSnapshot(new Map([['first', attention]]), failed).size, 0)
 assert.equal(attention.unread, false)
 assert.equal(attention.error, false)
 assert.equal(observeWindowAttention(attention, 'transcript', 'failed', 'tool-failed', false), attention, 'an acknowledged error must not reappear on an idle poll')

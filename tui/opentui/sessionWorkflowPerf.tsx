@@ -55,6 +55,21 @@ const detailFor = (session: Session) => {
 }
 const specifier: string = 'bun:test'
 const { mock } = await import(specifier) as { mock: { module(name: string, factory: () => unknown): void } }
+// Count actual source starts, including polls that finish before the next key.
+let stripStarts = 0
+if (scenario === 'sidebar') {
+  const { stripItemPlugins } = await import('../../lib/plugins/stripItemLoaders')
+  const { PLUGIN_MANIFESTS } = await import('../../lib/plugins/catalog')
+  const { listStripItemSpecs } = await import('../../lib/plugins/stripItems')
+  const appItems = listStripItemSpecs(PLUGIN_MANIFESTS, 'tui', new Set()).filter(spec => spec.scope === 'app')
+  const bar = await import('../../lib/plugins/barItems')
+  const original = bar.watchBundled
+  const watchBundled: typeof bar.watchBundled = (registry, ...args) => {
+    if (registry === stripItemPlugins && appItems.some(spec => spec.pluginId === args[0] && spec.id === args[1])) stripStarts++
+    return original(registry, ...args)
+  }
+  mock.module('../../lib/plugins/barItems', () => ({ ...bar, watchBundled }))
+}
 const client = await import('./sessionDetailWorkerClient')
 mock.module('./sessionDetailWorkerClient', () => ({ ...client,
   readTuiSessionsAsync: async () => sessions,
@@ -248,6 +263,7 @@ const heap = async () => {
 const before = await heap()
 const renderCountBefore = readRootRenderCount()
 const readCountBefore = reads.length
+const stripStartsBefore = stripStarts
 const scrollBefore = scroll()?.scrollTop
 paneWrites = 0
 const cpuStart = process.cpuUsage()
@@ -276,6 +292,14 @@ const cpu = process.cpuUsage(cpuStart)
 const renders = readRootRenderCount() - renderCountBefore
 const readCount = reads.length - readCountBefore
 const after = await heap()
+if (scenario === 'sidebar') {
+  assert.ok(renders >= steps, 'sidebar navigation must exercise the workspace')
+  // Initial metadata may arrive during the first move. Recording the
+  // observed revision of each preview must not double workspace renders.
+  if (production && steps >= 12) assert.ok(renders <= steps + 4, `${renders} workspace renders for ${steps} moves`)
+  assert.ok(stripStartsBefore > 0, 'composer strip sources started before navigation')
+  assert.equal(stripStarts, stripStartsBefore, 'scrubbing restarted app-wide composer strip sources')
+}
 if (scenario === 'tabs') assert.equal(paneWrites, 0, 'replacing a session in a pane must not rewrite the layout preference')
 if (scenario === 'idle') assert.equal(renders, 0, 'idle root stays stable')
 if (scenario === 'paused-live') {
@@ -291,7 +315,7 @@ const summary = (values: number[]) => {
 const countRows = (node: typeof setup.renderer.root): number => (node.id?.startsWith('sidebar:') ? 1 : 0)
   + node.getChildren().reduce((sum, child) => sum + countRows(child as typeof node), 0)
 const mountedRows = countRows(setup.renderer.root)
-console.log(`WORKFLOW ${JSON.stringify({ runtime: `Bun ${process.versions.bun}`, production, scenario, sendTiming, sessionCount, messageCount, steps, renders, reads: readCount, mountedRows,
+console.log(`WORKFLOW ${JSON.stringify({ runtime: `Bun ${process.versions.bun}`, production, scenario, sendTiming, sessionCount, messageCount, steps, renders, reads: readCount, mountedRows, stripRestarts: stripStarts - stripStartsBefore,
   cpuMs: (cpu.user + cpu.system) / 1000,
   reactRender: production ? null : summary(reactRender), reactCommit: production ? null : summary(reactCommit), rendererFrame: summary(rendererFrame),
   retainedHeap: { beforeBytes: before.heapSize, afterBytes: after.heapSize }, rss: { beforeBytes: before.rssBytes, afterBytes: after.rssBytes } })}`)

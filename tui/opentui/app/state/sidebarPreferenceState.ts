@@ -53,7 +53,6 @@ export function useSidebarPreferenceState() {
   // shows it at once and the next poll changes nothing unless the registry did.
   const [waitingSessions, setWaitingSessions] = useWorkspaceState<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['waiting']>('runtimeWaiting', [], false)
   const [viewerAttentionNotes, setViewerAttentionNotes] = useWorkspaceState<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['attention']>('runtimeAttention', [], false)
-  const [selectedSessionKey, setSelectedSessionKeyState] = useWorkspaceState<string | null>('selectedSessionKey', null)
 
   return {
     showToolCalls, setShowToolCalls, velocityScrollEnabled, setVelocityScrollEnabled, sidebarSort,
@@ -67,6 +66,6 @@ export function useSidebarPreferenceState() {
     surfaceBrowserRecent, setSurfaceBrowserRecent, surfacePanelKeyHandlerRef, surfacePluginKeyRef,
     surfacePluginKeyCaptureRef, sessions, setSessions, sessionsRef, runningSessions,
     setRunningSessions, waitingSessions, setWaitingSessions, viewerAttentionNotes,
-    setViewerAttentionNotes, selectedSessionKey, setSelectedSessionKeyState,
+    setViewerAttentionNotes,
   }
 }

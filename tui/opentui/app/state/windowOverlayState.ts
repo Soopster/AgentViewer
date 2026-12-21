@@ -2,7 +2,6 @@
 import React, { useRef, useState } from 'react'
 import { type SurfaceMeta } from '../../popoverWindows'
 import { useEngineeringWorkspaceState } from '../../engineering/state'
-import { type WindowAttention } from '../../windowAttention'
 import { type SavedWindowLayout } from '../../windowLayoutStore'
 import { type WindowSurfaceId } from '../SplitTranscriptPane'
 
@@ -16,7 +15,6 @@ export function useWindowOverlayState() {
   const windowBroadcastKeyRef = useRef<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean) | null>(null)
   const windowLayoutRestoreRequestRef = useRef(0)
   const [windowLayoutPreview, setWindowLayoutPreview] = useState<string | null>(null)
-  const [windowAttention, setWindowAttention] = useEngineeringWorkspaceState<Map<string, WindowAttention>>('windowAttention', () => new Map())
   const windowObservedFocusRef = useRef<string | null>(null)
   // This project's saved layouts, read when the menu opens.
   const [savedWindowLayouts, setSavedWindowLayouts] = useState<SavedWindowLayout[]>([])
@@ -36,8 +34,8 @@ export function useWindowOverlayState() {
     windowPickerOpen, setWindowPickerOpen, windowSwitcherOpen, setWindowSwitcherOpen,
     overviewPendingTarget, setOverviewPendingTarget, windowBroadcastOpen, setWindowBroadcastOpen,
     windowSurfacePeek, setWindowSurfacePeek, windowSwitcherKeyRef, windowBroadcastKeyRef,
-    windowLayoutRestoreRequestRef, windowLayoutPreview, setWindowLayoutPreview, windowAttention,
-    setWindowAttention, windowObservedFocusRef, savedWindowLayouts, setSavedWindowLayouts,
+    windowLayoutRestoreRequestRef, windowLayoutPreview, setWindowLayoutPreview,
+    windowObservedFocusRef, savedWindowLayouts, setSavedWindowLayouts,
     windowSurfaces, setWindowSurfaces, windowSurfaceMeta, setWindowSurfaceMeta, popoverTabs,
     setPopoverTabs, popoverTabFrameRef, activePopoverTab, setActivePopoverTab,
   }

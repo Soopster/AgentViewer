@@ -36,7 +36,7 @@ export const manifest = {
     { id: 'projects-slash', label: 'Projects: write to the coordinator', category: 'Coordination', handler: 'open', scope: 'session', requires: 'session', renderers: ['web', 'tui'], services: ['commands'], composerSlash: { name: 'project', description: 'Open Projects, or send the text after it to the selected project', argumentHint: '[message]' }, keywords: ['project'] },
     { id: 'projects-from-session', label: 'Projects: bring this session into a project', category: 'Coordination', handler: 'fromSession', scope: 'session', requires: 'session', renderers: ['web', 'tui'], services: ['commands'], keywords: ['project', 'thread', 'session', 'move', 'start'] },
   ],
-  stripItems: [{ id: 'waiting', label: 'Project threads waiting on you', glyph: '▦', group: 'location', order: 15, command: 'projects' }],
+  stripItems: [{ id: 'waiting', scope: 'app', label: 'Project threads waiting on you', glyph: '▦', group: 'location', order: 15, command: 'projects' }],
   behavior: { hooks: ['beforeTurn', 'afterTurn', 'permission'], order: 52, permissionMode: 'policy' },
   inAppTools: true,
   tools: TOOLS,

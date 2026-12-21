@@ -326,6 +326,8 @@ export type PluginBarItemSpec = {
  * reading comes from a `stripItems` module, loaded when the item is first shown.
  */
 export type PluginStripItemSpec = {
+  /** App readings survive navigation and receive an empty cwd and null sessionKey. Defaults to session. */
+  readonly scope?: 'app' | 'session'
   /** The strip's part id for it is `plugin:<plugin>.<id>`. */
   readonly id: string
   /** What the reading is called in settings and docs. */

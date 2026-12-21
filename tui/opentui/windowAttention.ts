@@ -32,3 +32,25 @@ export function nextWindowNeedingAttention(order: string[], current: string | nu
   }
   return null
 }
+
+// A revision is needed to detect the next unread change, but only unread
+// and error flags affect the window list, switcher and keyboard navigation.
+export type WindowBadges = ReadonlyMap<string, Pick<WindowAttention, 'unread' | 'error'>>
+export function windowBadgeSnapshot(attention: ReadonlyMap<string, WindowAttention>, previous: WindowBadges): WindowBadges {
+  let count = 0
+  for (const [key, mark] of attention) {
+    if (!mark.unread && !mark.error) continue
+    const old = previous.get(key)
+    if (!old || old.unread !== mark.unread || old.error !== mark.error) return collectBadges(attention)
+    count++
+  }
+  return count === previous.size ? previous : collectBadges(attention)
+}
+
+function collectBadges(attention: ReadonlyMap<string, WindowAttention>): WindowBadges {
+  const next = new Map<string, Pick<WindowAttention, 'unread' | 'error'>>()
+  for (const [key, { unread, error }] of attention) {
+    if (unread || error) next.set(key, { unread, error })
+  }
+  return next
+}

@@ -282,8 +282,11 @@ try {
   if (displayEnabled) {
     // A wheel can park an unfocused split. Cross the original 120-card
     // boundary and verify a real older body without focus or a source read.
-    const scroll = setup.renderer.root.findDescendantById('split-scroll:1') as unknown as { scrollTop: number }
+    const scroll = setup.renderer.root.findDescendantById('split-scroll:1') as unknown as {
+      scrollTop: number; scrollHeight: number; viewport: { height: number }
+    }
     await settle(450)
+    if (grid) await waitFor('short rows to fill the tile and allow scrolling', () => scroll.scrollHeight > scroll.viewport.height)
     if (grid) check(windows.every(page => page.requested <= 48), 'idle grid requested parked history')
     for (let step = 0; step < (grid ? 180 : 65) && !windows.some(page => page.start === 0); step++) {
       await act(async () => { scroll.scrollTop = 0 })

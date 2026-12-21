@@ -402,28 +402,6 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   const { targetWindow, waitingForPage } = residentWindow(
     rowIndex, READER_CARD_WINDOW, rowBudget, followTail, readerWindowStart, resident,
   )
-  useEffect(() => {
-    if (!windowVisible) return
-    const measure = () => {
-      const sb = transcriptScrollRef.current
-      if (!sb) return
-      const rows = (sb.content.getChildren() as Renderable[]).filter(row => readerRowKey(row))
-      const start = readerWindowOutputRef.current.start
-      measureReaderRowHeights(rows, start, rowIndex, densityState.cardGap)
-      const cache = measuredHeights
-      if (cache.size > MEASURED_HEIGHTS_MAX) cache.clear()
-      for (let relative = 0; relative < rows.length; relative++) {
-        const card = visibleTranscriptCards[start + relative]
-        if (!card || readerRowKey(rows[relative]!) !== card.key) continue
-        const expanded = cardExpanded(card)
-        const height = rowIndex.height(start + relative)
-        if (prefixRows && start + relative < prefixRows.length) prefixRows.update(start + relative, height)
-        const previous = cache.get(card.key)
-        if (previous?.expanded !== expanded || previous.height !== height) cache.set(card.key, { expanded, height })
-      }
-    }
-    return subscribeTranscriptEvent(renderer.root, LayoutEvents.LAYOUT_CHANGED, measure)
-  }, [renderer, prefixRows, rowIndex, transcriptScrollRef, densityState.cardGap, windowVisible, visibleTranscriptCards, cardExpanded, measuredHeights])
   // What the last commit mounted, and for which session. Read during render to
   // decide how far this commit may move: it only changes at a commit, so a
   // render repeated without one derives the same window.
@@ -453,6 +431,36 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // Growing toward the target: one step per frame interval, and never while a
   // scroll fixup is still waiting on its layout pass.
   const [, growWindow] = useState(0)
+  useLayoutEffect(() => {
+    if (!windowVisible) return
+    const measure = () => {
+      const sb = transcriptScrollRef.current
+      if (!sb) return
+      const rows = (sb.content.getChildren() as Renderable[]).filter(row => readerRowKey(row))
+      const start = readerWindowOutputRef.current.start
+      measureReaderRowHeights(rows, start, rowIndex, densityState.cardGap)
+      const cache = measuredHeights
+      if (cache.size > MEASURED_HEIGHTS_MAX) cache.clear()
+      for (let relative = 0; relative < rows.length; relative++) {
+        const card = visibleTranscriptCards[start + relative]
+        if (!card || readerRowKey(rows[relative]!) !== card.key) continue
+        const expanded = cardExpanded(card)
+        const height = rowIndex.height(start + relative)
+        if (prefixRows && start + relative < prefixRows.length) prefixRows.update(start + relative, height)
+        const previous = cache.get(card.key)
+        if (previous?.expanded !== expanded || previous.height !== height) cache.set(card.key, { expanded, height })
+      }
+      // The estimated window can settle before the first layout. If short
+      // rows leave no scroll range, no wheel event can request older cards.
+      // Revisit the target only when measured rows let us actually grow.
+      if (windowSettled && followTail && start > (resident?.start ?? 0)
+        && rowIndex.length - start < READER_CARD_WINDOW && sb.viewport.height > 0
+        && sb.scrollHeight <= sb.viewport.height && rowIndex.at(Math.max(0, rowIndex.total - rowBudget)) < start) {
+        growWindow(step => step + 1)
+      }
+    }
+    return subscribeTranscriptEvent(renderer.root, LayoutEvents.LAYOUT_CHANGED, measure)
+  }, [renderer, prefixRows, rowIndex, transcriptScrollRef, densityState.cardGap, windowVisible, visibleTranscriptCards, cardExpanded, measuredHeights, windowSettled, followTail, resident, rowBudget])
   useEffect(() => {
     if (!windowVisible || windowSettled) return undefined
     let timer: ReturnType<typeof setTimeout>

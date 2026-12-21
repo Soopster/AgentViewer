@@ -18,7 +18,7 @@ export type StripItemEntry = {
   readonly popover?: ReadingPopover
 }
 
-export type StripItemSpecRef = { readonly pluginId: string; readonly id: string; readonly label: string; readonly glyph?: string; readonly group: StripItemEntry['group']; readonly order: number; readonly command?: string }
+export type StripItemSpecRef = { readonly scope?: 'app' | 'session'; readonly pluginId: string; readonly id: string; readonly label: string; readonly glyph?: string; readonly group: StripItemEntry['group']; readonly order: number; readonly command?: string }
 
 export function stripItemKey(pluginId: string, itemId: string): `plugin:${string}` {
   return `plugin:${pluginId}.${itemId}`
@@ -29,7 +29,7 @@ export function listStripItemSpecs(manifests: readonly PluginManifest[], rendere
   return manifests.filter(manifest => manifest.renderers.includes(renderer) && !disabled.has(manifest.id))
     .flatMap(manifest => (manifest.stripItems ?? []).map(spec => ({
       pluginId: manifest.id, id: spec.id, label: spec.label, group: spec.group ?? 'settings', order: spec.order ?? 100,
-      ...(spec.glyph ? { glyph: spec.glyph } : {}), ...(spec.command ? { command: spec.command } : {}),
+      ...(spec.scope ? { scope: spec.scope } : {}), ...(spec.glyph ? { glyph: spec.glyph } : {}), ...(spec.command ? { command: spec.command } : {}),
     })))
 }
 

@@ -118,7 +118,7 @@ import { LIGHT_THEME } from '../theme'
 import { WindowHistory } from './windowHistory'
 import { windowSessionTarget, type WindowTarget } from './windowTargets'
 import type { BroadcastDelivery } from './windowBroadcast'
-import { nextWindowNeedingAttention, observeWindowAttention, readWindowAttention, windowAttentionBadge, type WindowAttention } from './windowAttention'
+import { nextWindowNeedingAttention, observeWindowAttention, windowBadgeSnapshot, windowAttentionBadge, type WindowBadges, type WindowAttention } from './windowAttention'
 import { planWindowSessionDrop, type WindowSessionDrop } from './windowOperations'
 import { coordinatorWindowBadges, planCoordinatorWorkspace } from './coordinatorWorkspace'
 import { useCoordinatorWorkspace } from './useCoordinatorWorkspace'
@@ -506,7 +506,7 @@ import { useProviderGroup } from './app/slices/provider'
 import { useWorkspaceContextGroup } from './app/slices/workspaceContext'
 import { EngineeringFrame, type EngineeringKeyHandler } from './engineering/EngineeringFrame'
 import { EngineeringInspectorWindow } from './engineering/EngineeringInspectorWindow'
-import { useEngineeringLayout } from './engineering/state'
+import { useEngineeringLayout, useEngineeringWorkspaceState } from './engineering/state'
 import { PaneResizeProvider, usePaneResize } from './paneResize'
 import { ResizeReadout } from './ResizeReadout'
 
@@ -562,7 +562,7 @@ export default function OpenTuiApp({ startupCommand }: { startupCommand?: string
   useKeyboard(key => { if (!workspace) { if (welcomeKey.current?.(key)) key.preventDefault(); key.stopPropagation() } })
   const contextValue = useMemo(() => space && workspace ? { controller, runtime: controller.runtime(workspace), space } : null, [controller, workspace, space])
   if (!space || !workspace || !contextValue) return <box width={width} height={height}><WelcomeMouseHover /><SpacesManager controller={controller} theme={LIGHT_THEME} width={width} height={height} onClose={() => {}} onKeyHandlerReady={handler => { welcomeKey.current = handler }} /></box>
-  return <WorkspaceContext.Provider value={contextValue}><OpenTuiWorkspace key={workspace.id} pendingStartupCommand={pendingStartupCommand} /></WorkspaceContext.Provider>
+  return <WorkspaceContext.Provider value={contextValue}><WorkspaceSelection key={workspace.id} pendingStartupCommand={pendingStartupCommand} /></WorkspaceContext.Provider>
 }
 
 function WelcomeMouseHover() {
@@ -577,7 +577,35 @@ const WINDOW_LAYOUT_NOTICE_LABELS: Record<WindowLayoutAction, string> = {
   fill: 'Zoom focused pane', two: 'Two panes', 'main-stack': 'Focused pane and a stack', grid: 'Grid of four', 'grid-six': 'Grid of six', fullscreen: 'Fullscreen',
 }
 
-function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: React.RefObject<string | undefined> }) {
+// Keep navigation writes and version-only attention updates in a small
+// subscriber. Selection and composer target still reach the view together.
+function WorkspaceSelection({ pendingStartupCommand }: { pendingStartupCommand: React.RefObject<string | undefined> }) {
+  const [selectedSessionKey, setSelectedSessionKeyState] = useWorkspaceState<string | null>('selectedSessionKey', null)
+  // The focused pane can target a different session from the rail selection.
+  const [composerPaneTargetKey, setComposerPaneTargetKey] = useWorkspaceState<string | null>('composerPaneTargetKey', null)
+  const [attention, setWindowAttention] = useEngineeringWorkspaceState<Map<string, WindowAttention>>('windowAttention', () => new Map())
+  const committed = useRef<WindowBadges>(new Map())
+  const badges = windowBadgeSnapshot(attention, committed.current)
+  useLayoutEffect(() => { committed.current = badges }, [badges])
+  return <WorkspaceView pendingStartupCommand={pendingStartupCommand}
+    selectedSessionKey={selectedSessionKey} setSelectedSessionKeyState={setSelectedSessionKeyState}
+    composerPaneTargetKey={composerPaneTargetKey} setComposerPaneTargetKey={setComposerPaneTargetKey}
+    windowAttention={badges} setWindowAttention={setWindowAttention} />
+}
+
+const WorkspaceView = React.memo(OpenTuiWorkspace)
+function OpenTuiWorkspace({
+  pendingStartupCommand, selectedSessionKey, setSelectedSessionKeyState,
+  composerPaneTargetKey, setComposerPaneTargetKey, windowAttention, setWindowAttention,
+}: {
+  pendingStartupCommand: React.RefObject<string | undefined>
+  selectedSessionKey: string | null
+  setSelectedSessionKeyState: React.Dispatch<React.SetStateAction<string | null>>
+  composerPaneTargetKey: string | null
+  setComposerPaneTargetKey: React.Dispatch<React.SetStateAction<string | null>>
+  windowAttention: WindowBadges
+  setWindowAttention: React.Dispatch<React.SetStateAction<Map<string, WindowAttention>>>
+}) {
   const [scopedRepositoryOverlay, setScopedRepositoryOverlay] = useState<{ surface: PluginSurfaceId; cwd: string; launch?: import('../../lib/plugins/runLaunch').PluginRunLaunchService } | null>(null)
   const {
     workspaceContext, workspaceId, workspaceCwd, spacesState, workspacesEnabled, toggleWorkspaces,
@@ -640,7 +668,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     windowSwitcherOpen, setWindowSwitcherOpen, overviewPendingTarget, setOverviewPendingTarget,
     windowBroadcastOpen, setWindowBroadcastOpen, windowSurfacePeek, setWindowSurfacePeek,
     windowSwitcherKeyRef, windowBroadcastKeyRef, windowLayoutRestoreRequestRef,
-    windowLayoutPreview, setWindowLayoutPreview, windowAttention, setWindowAttention,
+    windowLayoutPreview, setWindowLayoutPreview,
     windowObservedFocusRef, savedWindowLayouts, setSavedWindowLayouts, windowSurfaces,
     setWindowSurfaces, windowSurfaceMeta, setWindowSurfaceMeta, popoverTabs, setPopoverTabs,
     popoverTabFrameRef, activePopoverTab, setActivePopoverTab, shownPopoverTab,
@@ -691,11 +719,6 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
   } = usePopoverTabHostKeyGroup({
     presentationResolverRef, setWindowPresentation, setWindowPickerOpen,
   })
-  // When the composer is opened from a focused pane it talks to THAT session:
-  // typing while looking at a pane should reach the agent you're looking at.
-  // Declared here (not derived from splitPaneSessions, which the layout
-  // computes much later) so the composer target memo can read it.
-  const [composerPaneTargetKey, setComposerPaneTargetKey] = useWorkspaceState<string | null>('composerPaneTargetKey', null)
   // Retain the explicit creation target while its session is being prepared.
   const [composerPreferredTargetKey, setComposerPreferredTargetKey] = useWorkspaceState<string | null>('composerPreferredTargetKey', null)
   const [composerPreparingTargetKey, setComposerPreparingTargetKey] = useState<string | null>(null)
@@ -723,7 +746,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     surfaceBrowserRecent, setSurfaceBrowserRecent, surfacePanelKeyHandlerRef, surfacePluginKeyRef,
     surfacePluginKeyCaptureRef, sessions, setSessions, sessionsRef, runningSessions,
     setRunningSessions, waitingSessions, setWaitingSessions, viewerAttentionNotes,
-    setViewerAttentionNotes, selectedSessionKey, setSelectedSessionKeyState,
+    setViewerAttentionNotes,
   } = useSidebarPreferenceState()
   // A custom view may pin tool calls shown or hidden; X still toggles the global setting.
   const showToolCalls = viewSpec.showToolCalls ?? globalShowToolCalls
@@ -2560,13 +2583,13 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       if (next === before) return previous
       return new Map(previous).set(key, next)
     })
-  }, [])
+  }, [setWindowAttention])
   const windowNeedsInputKeys = useMemo(() => new Set(attentionItems.filter(attentionItemNeedsInput).map((item) => item.sessionKey)), [attentionItems])
   const windowPinSignature = splitPinnedKeys.join('\u0000')
   useEffect(() => runWindowAttentionEffect({
     setWindowAttention, selectedSessionKey, splitPinnedKeys, sessionsByKeyRef, focusedWindowKey,
     openTabSessions,
-  }), [sessions, windowPinSignature, selectedSessionKey, focusedWindowKey, openTabSessions])
+  }), [sessions, windowPinSignature, selectedSessionKey, focusedWindowKey, openTabSessions, setWindowAttention])
   const badgeForWindow = (key: string, compact = false) => [coordinatorBadges.get(key) ? (compact ? '?' : coordinatorBadges.get(key)) : null, windowAttentionBadge({ ...windowAttention.get(key), needsInput: windowNeedsInputKeys.has(key) }, compact)].filter(Boolean).join(' · ') || null
   // The window holding the transcript being read, whichever renderer draws it:
   // the reader's own chrome (composer bar, status widths) is sized to it.
@@ -2752,7 +2775,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     setAwaitingPersistedTurn, sessionDetailRef, visibleTranscriptCards, jumpToTranscriptIndex,
     setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKey,
     transcriptIndexByKey, setSidebarSubagentCursor, setSelectedSessionKey,
-    setComposerPaneTargetKey, sidebarEntries, sidebarSubagentCursor, selectedSession,
+    setComposerPaneTargetKey, sidebarEntries, selectedSidebarEntryIndex, sidebarSubagentCursor, selectedSession,
     readCursorIndex, setTranscriptCursorKey, groupedToolView, resolvedExpandedKeys,
     agentToolCursorByGroupKey, setAgentToolCursorByGroupKey, velocityScrollEnabled,
     velocityScrollStateRef, height, focusMode, searchMatches, searchMatchIndex,

@@ -29,8 +29,9 @@ export function gridReaderRows(viewportRows: number) {
 
 export function scrollbackTailSize(height: number, paneCount: number) {
   if (paneCount <= 2) return READER_CARD_WINDOW
-  // Each estimated card occupies at least three rows including chrome.
-  const cards = Math.ceil(gridReaderRows(height) / 3) + READER_WINDOW_SLIDE
+  // Compact stream cards can occupy a single row. Leave enough resident
+  // cards to scroll even when the height estimate includes extra chrome.
+  const cards = Math.max(height + 1, Math.ceil(gridReaderRows(height) / 3) + READER_WINDOW_SLIDE)
   return Math.min(READER_CARD_WINDOW, Math.ceil(cards / 16) * 16)
 }
 

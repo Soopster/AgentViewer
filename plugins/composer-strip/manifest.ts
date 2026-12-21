@@ -13,7 +13,7 @@ export const manifest = {
   surfaces: [],
   commands: [],
   stripItems: [
-    { id: 'activity', label: 'Sessions running or waiting on you', glyph: '●', group: 'location', order: 10 },
-    { id: 'next-run', label: 'Next scheduled run', glyph: '◷', group: 'location', order: 20 },
+    { id: 'activity', scope: 'app', label: 'Sessions running or waiting on you', glyph: '●', group: 'location', order: 10 },
+    { id: 'next-run', scope: 'app', label: 'Next scheduled run', glyph: '◷', group: 'location', order: 20 },
   ],
 } as const satisfies PluginManifest
