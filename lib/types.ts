@@ -55,6 +55,8 @@ export type ToolResultBlock = {
   tool_result_meta?: Record<string, unknown>
   /** Structured question output, including annotations the model text omits. */
   questionResult?: import('./askUserAnswers').AskUserAnswers
+  /** Diffs of the files a shell command changed, where the provider records them. */
+  fileChanges?: import('./shellFileChanges').ShellFileChanges
 }
 export type ThinkingBlock = {
   type: 'thinking'; thinking: string; signature?: string

@@ -2,7 +2,7 @@ import type { TuiThemePalette } from '../../theme'
 import type { TuiTranscriptCard } from '../../format'
 import type { InlineTextSegment } from './inlineText'
 import { agentsToolSummaryLine } from './transcriptRows'
-import { summarizeShellCommand } from './shellSummary'
+import { summarizeShellCommand } from '../../../lib/shellSummary'
 import type { SyntaxStyle } from '@opentui/core'
 import { peekToolOutputSyntax, treeSitterFiletype } from './toolOutputSyntax'
 

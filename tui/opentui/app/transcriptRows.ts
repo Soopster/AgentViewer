@@ -4,7 +4,7 @@ import { isStreamGhostCard, isThinkingOnlyCard, streamGroupKey } from './streamG
 export { isStreamGhostCard } from './streamGhost'
 import { BUILTIN_VIEW_SPECS, type ViewSpec, type ViewTimeFormat } from '../../viewSpec'
 import { type ScrollBoxRenderable, type Renderable, TextAttributes } from '@opentui/core'
-import { summarizeShellCommand } from './shellSummary'
+import { summarizeShellCommand } from '../../../lib/shellSummary'
 import type { TuiTranscriptWidth } from '../../../lib/tuiState'
 import { mergeFileEditStats } from '../../../lib/turnEditStats'
 import type { ProviderSelection } from '../../../lib/types'
@@ -832,16 +832,17 @@ export function transcriptToolLineSegments(
 function streamDiffOperationLabel(card: TuiTranscriptCard): string | null {
   if (card.category !== 'diff') return null
   const diffText = cardDiffText(card, false)
-  const path = filePathFromDiffText(diffText, diffMetaFilePath(card) ?? card.label)
+  // The rows under this label start with the view's first file, which is not always the patch's.
+  const files = cardDiffView(card, false)?.files ?? []
+  const path = files[0]?.name || filePathFromDiffText(diffText, diffMetaFilePath(card) ?? card.label)
   if (!path) return null
+  const every = (type: string, marker: string) => files.length > 0
+    ? files.every(file => file.type === type) : diffText?.includes(marker) === true
   let operation = 'Update'
-  if (diffText?.includes('--- /dev/null')) operation = 'Create'
-  else if (diffText?.includes('+++ /dev/null')) operation = 'Delete'
-  else {
-    const toolName = streamToolSummaryName(card)
-    if (toolName === 'write') operation = 'Create'
-  }
-  return `${operation}(${path})`
+  if (every('new', '--- /dev/null') || streamToolSummaryName(card) === 'write') operation = 'Create'
+  else if (every('deleted', '+++ /dev/null')) operation = 'Delete'
+  const more = files.length - 1
+  return `${operation}(${path})${more > 0 ? ` +${more} ${more === 1 ? 'file' : 'files'}` : ''}`
 }
 export function streamToolSummarySegments(card: TuiTranscriptCard, theme: TuiThemePalette): InlineTextSegment[] {
   const summary = agentsToolSummaryLine(card)

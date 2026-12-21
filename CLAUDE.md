@@ -455,6 +455,20 @@ The TUI has the same through the palette ("Load earlier history", `tui/opentui/e
 which then put the history in front of the tail for that session, read once per compaction. The command must
 `loader.invalidate` before it refreshes, or the cached detail is shown again and nothing changes.
 
+### Files Claude changes from the shell (load-bearing)
+
+Claude edits mostly through Bash (heredocs, `python3 -`), and Claude Code records each call's file diffs beside
+its result (`tool_use_result.bashEditDiff`). `lib/shellFileChanges.ts` turns that into `ToolResultBlock.fileChanges`;
+a Bash call that has it is a diff card in both UIs, and its line counts are exact instead of guessed from the command.
+
+- **`getSessionMessages` drops the sidecar**, so saved sessions get it from `lib/claudeShellEdits.ts`, a second pass over
+  the SDK's store import. Each call is looked up once, and never when its command only reads (`lib/shellSummary.ts`).
+- **The report is what changed in the checkout while the command ran**, not proof the command did it: another
+  agent's edits in the same checkout land in it. Do not feed it to provenance as authorship.
+- Claude Code keeps at most five files' diffs per call; the rest are counted (`more`) and said so.
+
+`scripts/claudeShellEditsSmoke.ts` (in `composer:smoke`).
+
 ### Raw provider frames
 
 `lib/rawFrames.ts` keeps the provider's original frame beside every message the mappers normalize,

@@ -16,6 +16,8 @@ assert.equal(toolOutputPreview(card, lines)?.lines.length, 7)
 assert.equal(toolOutputPreview({ ...card, thinkingTranscript: true }, lines), null)
 assert.equal(toolOutputPreview({ ...card, category: 'conversation' }, lines), null)
 assert.equal(toolOutputPreview({ ...card, category: 'diff' }, lines), null)
+const underDiff = toolOutputPreview({ ...card, category: 'diff' }, lines.map((line, i) => i < 2 ? line : { ...line, belowDiff: true as const }))
+assert.deepEqual([underDiff?.lines.length, underDiff?.hidden], [8, 18], 'only the output under a diff is clipped')
 assert.equal(toolOutputPreview(card, [...lines, { text: 'FAILED', tone: 'result_error' }])?.lines.at(-1)?.text, 'FAILED')
 // Count physical lines, preserving trailing empty lines and a failure that
 // straddles the cutoff. Compare to the original split-and-slice behavior.
@@ -68,4 +70,18 @@ try {
   assert(!setup.captureCharFrame().includes('OUTPUT_07'), 'show less restores the bounded preview')
   console.log('Tool output preview passed: 6 lines, show all/less clicks, reasoning/prose/diff exemptions, failure visibility.')
 } finally { await act(async () => { setup.renderer.destroy() }) }
+const { formatTranscriptCards } = await import('../format')
+const { cardDiffView, renderedBodyLines } = await import('./app/transcriptRows')
+const { readShellFileChanges } = await import('../../lib/shellFileChanges')
+const shellCard = formatTranscriptCards([{ uuid: 'shell-edit', role: 'assistant', provider: 'claude', blocks: [{ type: 'tool_thread',
+  toolUse: { type: 'tool_use', id: 't', name: 'Bash', input: { command: 'python3 fix.py' } },
+  result: { type: 'tool_result', tool_use_id: 't', content: lines.slice(1).map(line => line.text).join('\n'),
+    fileChanges: readShellFileChanges({ bashEditDiff: { files: [{ filePath: '/r/a.ts', hunks: [{ oldStart: 1, newStart: 1, lines: ['-BEFORE', '+AFTER'] }] }] } }) } }] }] as never)[0]!
+const shell = await testRender(<TranscriptCard {...props} card={shellCard} display={{ ...props.display, bodyLines: renderedBodyLines(shellCard, true, 20), diffView: cardDiffView(shellCard, true) }} />, { width: 100, height: 45 })
+await act(async () => { await shell.flush() })
+const drawn = shell.captureCharFrame()
+const order = ['python3 fix.py', 'BEFORE', 'AFTER', 'OUTPUT_01', 'OUTPUT_06', 'Show all output (19 more lines)'].map(text => drawn.indexOf(text))
+assert(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]!)), `a command's output is clipped under its diff:\n${drawn}`)
+await act(async () => { shell.renderer.destroy() })
+console.log('Shell edit card draws its diff above the clipped output')
 process.exit(0)

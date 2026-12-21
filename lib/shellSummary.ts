@@ -1,5 +1,5 @@
 /** One-line, human reading of a shell command made only of read-only lookups. */
-import { shellWrittenFiles } from '../../../lib/turnEditStats'
+import { shellWrittenFiles } from './turnEditStats'
 
 export interface ShellSummary { verb: 'Read' | 'Searched' | 'Listed' | 'Edited'; detail: string; /** The file a Read or Edited summary names, in full. */ path?: string }
 

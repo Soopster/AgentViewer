@@ -7,6 +7,7 @@ import type {
   ToolUseBlock,
 } from './types'
 import type { ThreadedMessage } from './threading'
+import { attachShellFileChanges } from './shellFileChanges'
 import { attachMcpResultSidecar, mcpResourceLinks } from './mcpArtifacts'
 import { recordRawFrame } from './rawFrames'
 import { claudeStartupFailureHint } from './claudeSdkFeatures'
@@ -87,6 +88,10 @@ function toolResultBlocks(value: unknown, toolResultMeta?: unknown): ToolResultB
   return single ? [single] : []
 }
 
+function attachResultSidecars(results: ToolResultBlock[], sidecar: unknown): ToolResultBlock[] {
+  return attachShellFileChanges(attachAskUserResultSidecar(attachMcpResultSidecar(results, sidecar), sidecar), sidecar)
+}
+
 function hasToolResults(content: ApiMessage['content']): boolean {
   return Array.isArray(content) && content.some((block) => block.type === 'tool_result')
 }
@@ -114,7 +119,7 @@ function normalizeApiMessage(
     ? rawContent.filter((block): block is ToolResultBlock => block.type === 'tool_result')
       .map(block => ({ ...block, tool_result_meta: readToolResultMeta(asObject(block), toolResultMeta) }))
     : []
-  const enriched = attachAskUserResultSidecar(attachMcpResultSidecar(results, toolUseResult), toolUseResult)
+  const enriched = attachResultSidecars(results, toolUseResult)
   let resultIndex = 0
   const content = Array.isArray(rawContent)
     ? rawContent.map(block => block.type === 'tool_result' ? enriched[resultIndex++] : block)
@@ -496,7 +501,7 @@ export function extractClaudeStreamToolResults(value: unknown): ToolResultBlock[
         .map((entry) => toolResultBlock(entry, record.tool_result_meta))
         .filter((result): result is ToolResultBlock => Boolean(result))
     : []
-  if (contentResults.length > 0) return attachAskUserResultSidecar(attachMcpResultSidecar(contentResults, record.tool_use_result), record.tool_use_result)
+  if (contentResults.length > 0) return attachResultSidecars(contentResults, record.tool_use_result)
 
   // Some SDK messages expose the result only through the structured sidecar.
   return attachMcpResultSidecar(toolResultBlocks(record.tool_use_result, record.tool_result_meta), record.tool_use_result)

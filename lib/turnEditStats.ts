@@ -1,11 +1,13 @@
 // What one turn did to files, read off its tool calls: which files and how many
 // lines went in and out. Read from the transcript rather than from git so it
 // costs nothing per render and covers turns that ran outside this app (the
-// native CLIs take no checkpoint). The counts are the calls' own, so a file the
-// agent rewrote with a shell command is not in them; a turn's checkpoint diff
+// native CLIs take no checkpoint). The counts are the calls' own, and for
+// a shell command they are exact only where the provider recorded its diff
+// (`fileChanges`), otherwise a guess from its text; a turn's checkpoint diff
 // is the exact answer, and the summary opens it.
 
 import { extractFileEditsFromToolUse, type ExtractedFileEdit } from './provenanceExtract'
+import type { ShellFileChanges } from './shellFileChanges'
 
 export type FileEditStat = { path: string; added: number; removed: number }
 
@@ -73,7 +75,7 @@ function editLineCounts(edit: ExtractedFileEdit): { added: number; removed: numb
 
 /** Per-file line counts for the tool calls given; a failed call changed nothing. */
 export function fileEditStatsFromToolCalls(
-  calls: Iterable<{ name: string; input: Record<string, unknown>; failed: boolean }>,
+  calls: Iterable<{ name: string; input: Record<string, unknown>; failed: boolean; fileChanges?: ShellFileChanges }>,
 ): FileEditStat[] {
   const byPath = new Map<string, FileEditStat>()
   const add = (path: string, added: number, removed: number) => {
@@ -81,6 +83,11 @@ export function fileEditStatsFromToolCalls(
     if (entry) { entry.added += added; entry.removed += removed } else byPath.set(path, { path, added, removed })
   }
   for (const call of calls) {
+    // Recorded diffs are exact, and a command that failed may still have written first.
+    if (call.fileChanges) {
+      for (const file of call.fileChanges.files) add(file.path, file.added, file.removed)
+      continue
+    }
     if (call.failed) continue
     if (SHELL_TOOLS.has(call.name.toLowerCase())) {
       const command = call.input.command

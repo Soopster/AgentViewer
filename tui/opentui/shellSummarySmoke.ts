@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { summarizeShellCommand } from './app/shellSummary'
+import { summarizeShellCommand } from '../../lib/shellSummary'
 // The path rides along for colouring; these checks are about what a row says.
 const s = (command: string) => { const result = summarizeShellCommand(command); return result ? { verb: result.verb, detail: result.detail } : null }
 assert.equal(summarizeShellCommand('sed -n 1,2p lib/a.py')?.path, 'lib/a.py')

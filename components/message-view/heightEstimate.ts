@@ -142,6 +142,8 @@ function estimateSimpleToolHeaderHeight(toolName: string, input: Record<string, 
 function estimateToolThreadHeight(block: Extract<ThreadedBlock, { type: 'tool_thread'} >): number {
   const { toolUse, result } = block
   const input = toolUse.input as Record<string, unknown>
+  const diffHeight = (result?.fileChanges?.files ?? []).reduce((total, file) =>
+    total + 34 + estimateTextSectionHeight(file.diff, { lineHeight: 17, padding: 20, min: 60, max: 420 }), 0)
 
   if (toolUse.name === 'FileChange') {
     const changes = Array.isArray(input.changes) ? input.changes : []
@@ -182,7 +184,7 @@ function estimateToolThreadHeight(block: Extract<ThreadedBlock, { type: 'tool_th
     const bodyHeight = toolUse.name === 'Bash' && typeof input.description === 'string' && input.description
       ? 24
       : 0
-    return 8 + estimateSimpleToolHeaderHeight(toolUse.name, input) + bodyHeight + estimateToolResultHeight(result, toolUse.name, filePath)
+    return 8 + estimateSimpleToolHeaderHeight(toolUse.name, input) + bodyHeight + diffHeight + estimateToolResultHeight(result, toolUse.name, filePath)
   }
 
   if (toolUse.name === 'Agent') {

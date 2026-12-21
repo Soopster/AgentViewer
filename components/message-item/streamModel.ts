@@ -34,7 +34,7 @@ export function streamActivitySummary(threads: ToolThread[]): string {
 }
 
 export function isStreamFileUpdateThread(thread: ToolThread): boolean {
-  return ['Edit', 'MultiEdit', 'Write', 'FileChange'].includes(canonicalToolName(thread.toolUse.name))
+  return Boolean(thread.result?.fileChanges) || ['Edit', 'MultiEdit', 'Write', 'FileChange'].includes(canonicalToolName(thread.toolUse.name))
 }
 
 export type StreamDiffPreviewLine = {
@@ -111,11 +111,12 @@ function streamInlineEditPreview(input: Record<string, unknown>): StreamDiffPrev
 export function streamFileUpdateData(thread: ToolThread): StreamFileUpdateData | null {
   const normalized = normalizeToolThreadForNativeCard(thread)
   const name = canonicalToolName(normalized.toolUse.name)
-  if (!['Edit', 'MultiEdit', 'Write', 'FileChange'].includes(name)) return null
+  const shellChanges = thread.result?.fileChanges?.files
+  if (!shellChanges && !['Edit', 'MultiEdit', 'Write', 'FileChange'].includes(name)) return null
   const input = toolInputRecord(normalized)
 
-  if (name === 'FileChange') {
-    const changes = agentsFileChanges(input)
+  if (shellChanges || name === 'FileChange') {
+    const changes = shellChanges ?? agentsFileChanges(input)
     if (changes.length === 0) return null
     const first = changes[0]
     const patch = first.diff ?? ''

@@ -1,4 +1,5 @@
 import type { ThreadedMessage, ToolThread } from '../../lib/threading'
+import type { ShellFileChanges } from '../../lib/shellFileChanges'
 import { pathBasename } from '../../lib/projectPaths'
 import type { TuiTranscriptCardLine, TuiTranscriptLineTone } from './types'
 import { line, truncateLine, sanitizeLine, MAX_CARD_LINES } from './text'
@@ -165,10 +166,24 @@ function makeUnifiedDiffHunk(filePath: string, oldStr: string, newStr: string): 
   ].join('\n')
 }
 
+/** A shell command that changed files reads as the change: the files first, the command under them. */
+export function shellFileChangeHeader(changes: ShellFileChanges): TuiTranscriptCardLine {
+  const total = changes.files.length + (changes.more ?? 0)
+  return line(total === 1 ? 'tool FileChange: 1 file change' : `tool FileChange: ${total} file changes`, 'tool')
+}
+
+export function shellFileChangeNotes(changes: ShellFileChanges): TuiTranscriptCardLine[] {
+  return changes.more ? [line(`${changes.more} more changed file${changes.more === 1 ? '' : 's'} without a recorded diff`, 'dim')] : []
+}
+
 export function synthesizeEditDiff(message: ThreadedMessage): string | undefined {
   const hunks: string[] = []
   for (const block of message.blocks) {
     if (block.type !== 'tool_thread') continue
+    if (block.result?.fileChanges) {
+      hunks.push(...block.result.fileChanges.files.map(file => file.diff))
+      continue
+    }
     const normalizedBlock = normalizeToolThreadForTui(block)
     const { name, input } = normalizedBlock.toolUse
     const inp = input as Record<string, unknown>

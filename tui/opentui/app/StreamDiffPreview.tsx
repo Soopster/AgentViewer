@@ -39,7 +39,7 @@ export function streamDiffPreviewData(card: TuiTranscriptCard): StreamDiffPrevie
   const rows = contentRows.slice(startIndex, startIndex + STREAM_DIFF_PREVIEW_MAX_ROWS)
   const largestLineNumber = rows.reduce((largest, row) => Math.max(largest, row.newLine ?? row.oldLine ?? 0), 0)
   const diffText = cardDiffText(card, false)
-  const filePath = filePathFromDiffText(diffText, diffMetaFilePath(card) ?? card.label)
+  const filePath = diffView.files?.[0]?.name || filePathFromDiffText(diffText, diffMetaFilePath(card) ?? card.label)
   const value = {
     rows,
     hiddenRows: contentRows.length - rows.length,

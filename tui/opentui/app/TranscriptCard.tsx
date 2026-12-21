@@ -1211,6 +1211,33 @@ export function TranscriptCardInner({
     ? expandedDiffPath.split(/[/\\]/).at(-1) || expandedDiffPath
     : expandedDiffPath
   const visibleBodyLines = expandedStreamDiff && bodyLines[0]?.tone === 'tool' ? bodyLines.slice(1) : bodyLines
+  // What a command printed goes under the diff of what it changed, or it buries the diff.
+  const outputBelowDiff = card.category === 'diff' ? visibleBodyLines.filter(line => line.belowDiff) : []
+  const shownBodyLines = outputBelowDiff.length > 0 ? visibleBodyLines.filter(line => !line.belowDiff) : visibleBodyLines
+  const renderBodyLines = (lines: TuiTranscriptCardLine[], part: string) => groupLinesByBackground(lines, (line) => transcriptBackground(line, theme) ?? cardBg).map((group) => (
+    <box key={`${card.key}:${part}:${group.start}`} paddingX={1} backgroundColor={group.background}>
+      <text fg={bubbleTextColor} wrapMode="none" selectable {...selectionColors}>
+        {group.lines.map((line, offset) => {
+          const lineIndex = group.start + offset
+          const lineColor = imessageUserBubble ? bubbleTextColor : transcriptColor(line, theme)
+          return (
+            <React.Fragment key={lineIndex}>
+              {offset > 0 ? '\n' : null}
+              <span fg={lineColor}>
+                {line.tone === 'tool' && !imessageUserBubble
+                  ? renderInlineTextSegments(transcriptToolLineSegments(line.text, theme), bodyInnerWidth, theme.dim)
+                  : line.runs && !imessageUserBubble
+                    ? renderInlineTextSegments(ansiRunSegments(line.runs, theme), bodyInnerWidth, theme.dim)
+                  : hasInlineSpans(line.text)
+                    ? renderInlineMarkdownClipped(line.text, theme, lineColor, bodyInnerWidth, `${card.key}:body-md:${lineIndex}`, linkCwd)
+                    : fitText(line.text, bodyInnerWidth)}
+              </span>
+            </React.Fragment>
+          )
+        })}
+      </text>
+    </box>
+  ))
   return (
     <box
       flexDirection="column"
@@ -1298,30 +1325,7 @@ export function TranscriptCardInner({
             </box>
           ) : (
             <>
-              {groupLinesByBackground(visibleBodyLines, (line) => transcriptBackground(line, theme) ?? cardBg).map((group) => (
-                <box key={`${card.key}:line:${group.start}`} paddingX={1} backgroundColor={group.background}>
-                  <text fg={bubbleTextColor} wrapMode="none" selectable {...selectionColors}>
-                    {group.lines.map((line, offset) => {
-                      const lineIndex = group.start + offset
-                      const lineColor = imessageUserBubble ? bubbleTextColor : transcriptColor(line, theme)
-                      return (
-                        <React.Fragment key={lineIndex}>
-                          {offset > 0 ? '\n' : null}
-                          <span fg={lineColor}>
-                            {line.tone === 'tool' && !imessageUserBubble
-                              ? renderInlineTextSegments(transcriptToolLineSegments(line.text, theme), bodyInnerWidth, theme.dim)
-                              : line.runs && !imessageUserBubble
-                                ? renderInlineTextSegments(ansiRunSegments(line.runs, theme), bodyInnerWidth, theme.dim)
-                              : hasInlineSpans(line.text)
-                                ? renderInlineMarkdownClipped(line.text, theme, lineColor, bodyInnerWidth, `${card.key}:body-md:${lineIndex}`, linkCwd)
-                                : fitText(line.text, bodyInnerWidth)}
-                          </span>
-                        </React.Fragment>
-                      )
-                    })}
-                  </text>
-                </box>
-              ))}
+              {renderBodyLines(shownBodyLines, 'line')}
 
               {isExpanded && card.codeBlocks && card.codeBlocks.length > 0 ? (
                 card.codeBlocks.map((cb, cbIndex) => {
@@ -1655,6 +1659,9 @@ export function TranscriptCardInner({
               ) : null}
             </box>
           ) : null}
+          {outputBelowDiff.length > 0 ? (
+            <box flexDirection="column" marginTop={1}>{renderBodyLines(outputBelowDiff, 'output')}</box>
+          ) : null}
           {isThinkingCard ? (
             <box paddingX={1} marginTop={bodyLines.length > 0 ? 1 : 0}>
               <text fg={thinkingMode ? theme.cyan : theme.dim}>
@@ -1690,8 +1697,10 @@ function CardWithExtras({ props, preview }: { props: TranscriptCardProps; previe
   const showAll = useFullToolOutput(props.card.key)
   const clippedProps = useMemo(() => preview && !showAll ? {
     ...props,
-    card: { ...props.card, markdownContent: undefined, codeBlocks: undefined },
-    display: { ...props.display, bodyLines: preview.lines, markdownFallbackLines: null, codeBlockLineCounts: [] },
+    ...(props.card.category === 'diff' ? { display: { ...props.display, bodyLines: preview.lines } } : {
+      card: { ...props.card, markdownContent: undefined, codeBlocks: undefined },
+      display: { ...props.display, bodyLines: preview.lines, markdownFallbackLines: null, codeBlockLineCounts: [] },
+    }),
   } : props, [props, preview, showAll])
   return <box id={`card:${props.card.key}`} flexDirection="column" flexShrink={0}>
     <TranscriptCardInner {...clippedProps} />

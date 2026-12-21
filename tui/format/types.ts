@@ -24,6 +24,8 @@ export type TuiTranscriptCardLine = {
   tone: TuiTranscriptLineTone
   /** Terminal colours the line's text carried (`text` is the same characters without the escapes). */
   runs?: AnsiRun[]
+  /** Output of a command whose file changes are drawn as a diff: it goes under that diff, clipped. */
+  belowDiff?: true
 }
 
 export type TuiTranscriptCardCategory = 'conversation' | 'technical' | 'diff' | 'system' | 'insight'

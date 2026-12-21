@@ -5,6 +5,7 @@
 // back as one conversation. SessionStore is an alpha SDK API.
 import { getSessionMessages, importSessionToStore, type SessionStore } from '@anthropic-ai/claude-agent-sdk'
 import { claudeArtifactStore } from './claudeArtifactStore'
+import { hydrateClaudeShellEdits } from './claudeShellEdits'
 import { normalizeClaudeHistoryMessages } from './claudeMapper'
 import { claudeSessionStoreOptions } from './claudeSessionStore'
 import { sortMessagesChronologically } from './adapters/shared'
@@ -38,7 +39,7 @@ export async function readClaudeEarlierHistory(sessionId: string): Promise<Sessi
     },
   }
   const raw = await getSessionMessages(sessionId, { sessionStore: store })
-  return sortMessagesChronologically(
+  return hydrateClaudeShellEdits(sessionId, sortMessagesChronologically(
     await claudeArtifactStore.hydrate(sessionId, normalizeClaudeHistoryMessages(raw as unknown[])),
-  )
+  ))
 }

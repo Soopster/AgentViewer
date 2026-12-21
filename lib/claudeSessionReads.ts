@@ -17,6 +17,7 @@ import {
 } from '@anthropic-ai/claude-agent-sdk'
 import { claudeSessionStoreOptions } from './claudeSessionStore'
 import { claudeArtifactStore } from './claudeArtifactStore'
+import { hydrateClaudeShellEdits } from './claudeShellEdits'
 import { currentProviderInstanceId } from './providerInstances'
 import { normalizeClaudeHistoryMessages } from './claudeMapper'
 import { readMappedMessagesCache, writeMappedMessagesCache } from './mappedMessagesCache'
@@ -221,7 +222,7 @@ async function loadClaudeSessionMessages(
     deduped.set(`${message.provider ?? 'claude'}:${message.uuid}`, message)
   }
 
-  const messages = sortMessagesChronologically([...deduped.values()])
+  const messages = await hydrateClaudeShellEdits(sessionId, sortMessagesChronologically([...deduped.values()]))
   return writeMappedMessagesCache(cacheKey, signature, messages)
 }
 

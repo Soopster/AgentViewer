@@ -4,6 +4,7 @@ import { useCodeSeen } from '@/lib/comprehension/useCodeSeen'
 import { useWebViewStyle } from './message-view/webViewStyle'
 import { PluginCardBlocks } from './shell/PluginCardBlocks'
 import type { PluginBlock } from '@/lib/blockRegistry'
+import type { ShellFileChanges } from '@/lib/shellFileChanges'
 import { registerToolCard, resolveToolCard } from './message-view/toolCardRegistry'
 import { DesignCardButton, PluginDraftCard } from './shell/AdaptiveCardActions'
 import { reportUiInteraction } from '@/lib/plugins/uiInteractions'
@@ -1775,12 +1776,37 @@ function ToolSearchCard({ thread }: { thread: ToolThread }) {
 
 // ── Bash card ─────────────────────────────────────────────────────────────────
 
+function ShellFileChangeRegions({ changes, accentColor }: { changes: ShellFileChanges; accentColor: string }) {
+  const [open, setOpen] = useState(() => !isLargeTextList(changes.files.map(file => file.diff)))
+  const [presentation, diffStyle, toggleDiffStyleOverride] = useDiffPresentation()
+  const total = changes.files.length + (changes.more ?? 0)
+  const added = changes.files.reduce((sum, file) => sum + file.added, 0)
+  const removed = changes.files.reduce((sum, file) => sum + file.removed, 0)
+  return (
+    <div style={{ borderTop: '1px solid var(--border)', background: 'var(--surface)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 12px' }}>
+        <button type="button" className="av-hover-control" aria-expanded={open} onClick={() => setOpen(value => !value)}
+          style={{ flex: 1, textAlign: 'left', border: 0, background: 'transparent', color: accentColor, cursor: 'pointer', font: 'inherit' }}>
+          {open ? '▾' : '▸'} {total} {total === 1 ? 'file' : 'files'} changed · +{added} −{removed}
+        </button>
+        {open && <DiffStyleToggle diffStyle={diffStyle} onToggle={toggleDiffStyleOverride} />}
+      </div>
+      {open && changes.files.map((file, index) => (
+        <FileChangeDiffRegion key={`${file.path}:${index}`} index={index + 1} filePath={file.path} kind={file.kind}
+          diffText={file.diff} accentColor={accentColor} presentation={presentation} />
+      ))}
+      {changes.more ? <div style={{ padding: '4px 12px', color: 'var(--text-3)' }}>{changes.more} more changed without a recorded diff</div> : null}
+    </div>
+  )
+}
+
 function BashCard({ thread }: { thread: ToolThread }) {
   const [hovered, setHovered] = useState(false)
   const input = thread.toolUse.input as { command?: string; description?: string }
   const command = input.command ?? ''
   const c = toolColor('Bash')
   const flat = useColorTreatment() === 'flat'
+  const changes = thread.result?.fileChanges
   return (
     <CardShell color={c} result={thread.result} toolName="Bash"
       header={
@@ -1794,15 +1820,20 @@ function BashCard({ thread }: { thread: ToolThread }) {
           }}
         >
           <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: c, fontWeight: 500, letterSpacing: '0.01em', flexShrink: 0, marginTop: 2 }}>Bash</span>
-          <span style={{ fontFamily: "'IBM Plex Mono', monospace", color: 'var(--text)', flex: 1, fontSize: 13, whiteSpace: 'pre-wrap', wordBreak: 'break-all', lineHeight: 1.55 }}>
+          <span style={{ fontFamily: "'IBM Plex Mono', monospace", color: 'var(--text)', flex: 1, fontSize: 13, whiteSpace: 'pre-wrap', wordBreak: 'break-all', lineHeight: 1.55, ...(changes ? { maxHeight: 120, overflowY: 'auto' } : {}) }}>
             {command}
           </span>
         </div>
       }
-      body={input.description ? (
-        <div style={{ padding: '2px 12px', borderTop: '1px solid var(--border)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)', background: 'var(--surface)' }}>
-          {input.description}
-        </div>
+      body={input.description || changes ? (
+        <>
+          {input.description && (
+            <div style={{ padding: '2px 12px', borderTop: '1px solid var(--border)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)', background: 'var(--surface)' }}>
+              {input.description}
+            </div>
+          )}
+          {changes && <ShellFileChangeRegions changes={changes} accentColor={toolColor('FileChange')} />}
+        </>
       ) : undefined}
     />
   )

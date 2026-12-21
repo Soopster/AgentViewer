@@ -4,7 +4,7 @@ import { isScratchDir, SCRATCH_PROJECT_LABEL } from '../lib/scratchPaths'
 import { hasExpandedToolFormatter, formatRegisteredToolExpanded, formatRegisteredToolPreview } from './format/registry'
 import { formatGithubTool } from './format/github'
 import { formatBeadsTool } from './format/beads'
-import { summarizeKind, normalizeUnifiedDiff, previewDiff, previewFileChange, synthesizeEditDiff } from './format/diffs'
+import { summarizeKind, normalizeUnifiedDiff, previewDiff, previewFileChange, shellFileChangeHeader, shellFileChangeNotes, synthesizeEditDiff } from './format/diffs'
 import { extractMarkdownContent, extractCodeBlocksFromBlocks } from './format/code'
 import { formatAskUserQuestionTool } from './format/questions'
 import { formatTodoCounts, formatTodoChecklist, formatTodoSubtitle } from './format/todos'
@@ -48,6 +48,7 @@ import { computeTurnDurationsMs, type ThreadedBlock, type ThreadedMessage, type 
 import { buildTaskRegistry, type TaskRegistry } from '../lib/taskRegistry'
 import type { ContentBlock, TextBlock, Session, SessionInfo, SystemMessagePayload } from '../lib/types'
 import type { TuiDensity } from './theme'
+import type { ShellFileChanges } from '../lib/shellFileChanges'
 import { fileEditStatsFromToolCalls, type FileEditStat } from '../lib/turnEditStats'
 
 export type {
@@ -359,8 +360,9 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
       checkDigest(command, raw, meta.exitCode),
       meta.durationMs != null ? formatDurationMs(meta.durationMs) : '',
     ].filter(Boolean)
+    const changes = normalizedThread.result?.fileChanges
     return [
-      line(`tool Bash: $ ${compactOneLine(command, 400)}`, 'tool'),
+      changes ? shellFileChangeHeader(changes) : line(`tool Bash: $ ${compactOneLine(command, 400)}`, 'tool'),
       line(`${failed ? '✗' : normalizedThread.result ? '✓' : '…'} ${status}${details.length ? ` · ${details.join(' · ')}` : ''}`, failed ? 'result_error' : (meta.durationMs ?? 0) >= SLOW_TOOL_MS ? 'system' : normalizedThread.result ? 'result_ok' : 'dim'),
     ]
   }
@@ -860,8 +862,9 @@ function analyzeCardBlocks(message: ThreadedMessage): CardBlockAnalysis {
   for (const block of message.blocks) {
     if (block.type === 'tool_thread') {
       const toolName = canonicalToolName(block.toolUse.name)
-      hasDiff ||= DIFF_TOOL_NAMES.has(toolName)
-      hasSyntheticEdit ||= toolName === 'Edit' || toolName === 'MultiEdit' || toolName === 'Write'
+      const shellChanged = Boolean(block.result?.fileChanges)
+      hasDiff ||= shellChanged || DIFF_TOOL_NAMES.has(toolName)
+      hasSyntheticEdit ||= shellChanged || toolName === 'Edit' || toolName === 'MultiEdit' || toolName === 'Write'
       pending ||= !block.result
       if (!pending && message.provider === 'codex' && toolName === 'Bash') {
         const status = toolInputRecord(block).status
@@ -915,6 +918,7 @@ function canDeferTool(blocks: ThreadedBlock[]): boolean {
   const name = canonicalToolName(tool.toolUse.name)
   if (name !== 'Bash' && name !== 'Read' && name !== 'Grep' && name !== 'Glob') return false
   if (blocks.length !== 1 && !(blocks.length === 2 && blocks[0]?.type === 'thinking' && thinkingTranscriptText(blocks[0]).length <= 4096)) return false
+  if (tool.result?.fileChanges) return false
   const raw = tool.result?.content
   const content = Array.isArray(raw) && raw.length === 1 && raw[0]?.type === 'text' ? raw[0].text : raw
   if (typeof content !== 'string' || content.length < 512 || content.length > 65536 || content.includes('\x1b')) return false
@@ -1242,10 +1246,10 @@ export function tidyTaskSummary(text: string): string {
 
 function cardFileEdits(message: ThreadedMessage): FileEditStat[] | undefined {
   if (message.role !== 'assistant') return undefined
-  const calls: Array<{ name: string; input: Record<string, unknown>; failed: boolean }> = []
+  const calls: Array<{ name: string; input: Record<string, unknown>; failed: boolean; fileChanges?: ShellFileChanges }> = []
   for (const block of message.blocks) {
     if (block.type !== 'tool_thread') continue
-    calls.push({ name: block.toolUse.name, input: block.toolUse.input ?? {}, failed: block.result?.is_error === true })
+    calls.push({ name: block.toolUse.name, input: block.toolUse.input ?? {}, failed: block.result?.is_error === true, fileChanges: block.result?.fileChanges })
   }
   if (calls.length === 0) return undefined
   const stats = fileEditStatsFromToolCalls(calls)
@@ -1423,7 +1427,11 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
       if (toolName === 'Bash') {
         const command = toolStringParam(input, ['command', 'cmd', 'script']) ?? 'command'
         const isError = normalizedBlock.result?.is_error === true
-        const lines: TuiTranscriptCardLine[] = [line(`tool Bash: $ ${compactOneLine(command, 400)}`, 'tool')]
+        const changes = normalizedBlock.result?.fileChanges
+        const shown = `$ ${compactOneLine(command, 400)}`
+        const lines: TuiTranscriptCardLine[] = changes
+          ? [shellFileChangeHeader(changes), ...shellFileChangeNotes(changes), line(shown, 'dim')]
+          : [line(`tool Bash: ${shown}`, 'tool')]
         if (!normalizedBlock.result) return [...lines, line('… running', 'dim')]
         const content = resultRawTextOf(normalizedBlock)
         const meta = parseBashResultMeta(content ?? '')
@@ -1438,7 +1446,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
             output.length === 0 ? 'no output' : '',
           ].filter(Boolean).join(' · '), 'result_error'))
         } else lines.push(line(BASH_OK_LINE, 'result_ok'))
-        for (const entry of output) lines.push(line(truncateLine(entry), 'muted'))
+        for (const entry of output) lines.push(changes ? { ...line(truncateLine(entry), 'muted'), belowDiff: true } : line(truncateLine(entry), 'muted'))
         return lines
       }
 

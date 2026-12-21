@@ -345,7 +345,9 @@ function renderBashCard(thread: ToolThread): string {
   const preview = desc || cmd.slice(0, 80)
 
   const header = cardHeader(c, 'Bash', preview)
-  const body   = escapeHtml(truncateLines(cmd, 60))
+  const diffs  = (thread.result?.fileChanges?.files ?? []).map(file =>
+    `<div style="padding:6px 12px;border-top:1px solid #1e2a44;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#dde3f5">${escapeHtml(`${file.kind} ${file.path}`)}</div>${renderPatchDiffView(file.diff)}`).join('')
+  const body   = escapeHtml(truncateLines(cmd, 60)) + diffs
   return cardShell(c, header, body, thread.result, 'Bash')
 }
 
