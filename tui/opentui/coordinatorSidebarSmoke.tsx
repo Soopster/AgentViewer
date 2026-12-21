@@ -121,7 +121,7 @@ act(() => { setup.mockInput.pressKey('j') })
 await act(async () => { await setup.flush() })
 frame = captureCharFrame()
 if (explorer) {
-  if (!frame.includes('│ │ CX Sidebar Lead ◆') || !frame.includes('│ │ CC Sidebar Nova') || !frame.includes('│ ▾ Coordinator')) {
+  if (!frame.includes('│ │ CX Sidebar Lead ◆') || !frame.includes('│ │ ├─ CC Sidebar Nova') || !frame.includes('│ │ └─ PI Sidebar Orion') || !frame.includes('│ ▾ Coordinator')) {
     console.error(`Explorer guides, provider badges or run missing:\n${frame}`)
     process.exit(1)
   }
@@ -155,7 +155,7 @@ async function settle(until: (frame: string) => boolean, what: string) {
   return current
 }
 if (explorer) {
-  frame = await settle(f => /│ CC Sidebar Nova +!/.test(f) && /│ │ PI Sidebar Orion.*✓/.test(f), 'missing explorer agent states')
+  frame = await settle(f => /│ CC Sidebar Nova +!/.test(f) && /│ │ └─ PI Sidebar Orion.*✓/.test(f), 'missing explorer agent states')
   const rows = frame.split('\n')
   const blocked = rows.find(line => line.includes('Sidebar Nova'))!
   const done = rows.find(line => line.includes('Sidebar Orion'))!

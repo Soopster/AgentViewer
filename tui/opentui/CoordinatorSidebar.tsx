@@ -140,8 +140,10 @@ function CoordinatorRow({ entry, selected, first, afterAgent, theme, innerWidth,
   const detail = entry.taskTitle ?? marker.label
   const showState = entry.state !== 'idle' || Boolean(entry.taskTitle)
   if (explorer) {
+    // Branch from the lead's badge column. Lifted agents sit outside the run tree.
+    const guide = lifted ? '│ ' : entry.agent.role === 'lead' ? '│ │ ' : `│ │ ${glyph} `
     return <ExplorerAgentRow entry={entry} selected={selected} theme={theme} width={innerWidth}
-      guide={lifted ? '│ ' : '│ │ '} status={showState ? marker.glyph : ''} statusColor={statusColor} />
+      guide={guide} status={showState ? marker.glyph : ''} statusColor={statusColor} />
   }
   // Levels step by one column: bucket heading, its run (disclosure), the run's agents (tree glyph under the
   // run's status glyph). A lifted row sits one step inside NEEDS YOU. The selection bar stays at the row's edge.
