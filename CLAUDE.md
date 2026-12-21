@@ -2827,6 +2827,10 @@ output, and allocator arenas.
   ±40MB — larger than most changes. Copy `~/.claude/projects` (plus `settings.json`) somewhere, point
   `CLAUDE_CONFIG_DIR` at it, reset the cwd's `.agent-viewer-data` from a fixture before each run, and
   alternate base/new. On that setup this round measured settled footprint 236-244MB → 180-192MB.
+- **A footprint reading is only comparable when `vmmap -summary` shows nothing swapped.** Under system memory
+  pressure macOS compresses pages the allocator had already given up; they then count towards footprint and leave
+  RSS, so one build reads ~240MB or ~400MB. Three runs in a row landed the high reading on one side of an A/B and
+  looked like a regression. Read the SWAPPED column beside it, and rerun a pair in which it is not 0.
 - **`memPhases.sh` measures the newest TUI it finds** (`pgrep -n`). With the user's own TUI open it
   used to measure that one, which produced a run where the old build looked 30MB *smaller*. Final
   frozen-store A/B for this round (three interleaved pairs, base = the commit before it): boot
