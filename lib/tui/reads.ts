@@ -56,7 +56,7 @@ export type TuiSessionMetadata = {
  * `providerInstanceId` narrows a provider to one of its instances (a second
  * account, one ACP agent); without it a provider means all of them.
  */
-export async function readTuiSessions(provider: ProviderSelection, providerInstanceId?: string): Promise<Session[]> {
+export async function readTuiSessions(provider: ProviderSelection, providerInstanceId?: string, poll = false): Promise<Session[]> {
   const instanceId = provider === 'all' ? undefined : providerInstanceId
   if (isRemoteAttached()) {
     const { sessions } = await remoteJson<{ sessions: Session[] }>(
@@ -69,6 +69,7 @@ export async function readTuiSessions(provider: ProviderSelection, providerInsta
     offset: 0,
     includeWorktrees: true,
     provider,
+    poll,
     ...(instanceId ? { providerInstanceId: instanceId } : { everyInstance: true }),
   })
 }

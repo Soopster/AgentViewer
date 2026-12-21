@@ -8,7 +8,7 @@
 // (worker footprint 25MB → 183MB), and every repeat ratchets resident size.
 //
 // The corpus answers "what changed?" far more cheaply than re-deriving it: one
-// stat per transcript, ~560 files in 1-2ms. Every write that can change a listed
+// stat per transcript. Every write that can change a listed
 // field — a new turn, a rename, a tag, a delete, a resume — changes that file's
 // size or mtime, because the SDK stores all of it in the transcript. Three
 // answers follow from comparing two sweeps:
@@ -46,9 +46,10 @@
 // sidebar for one extra poll rather than indefinitely.
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { open, readdir, stat } from 'node:fs/promises'
+import { lstat, open, readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { readCorpusFeed } from './claudeCorpusFeed'
 import { configuredClaudeSessionStore } from './claudeSessionStore'
 
 /** A backstop for a change the sweep cannot see, not a routine refresh: when a
@@ -93,9 +94,16 @@ function claudeProjectsRoot(): string {
  * the authority (a session store is configured) or the sweep found nothing to
  * compare — see the header.
  */
-export async function readClaudeCorpus(): Promise<ClaudeCorpus | null> {
+export async function readClaudeCorpus(options: { poll?: boolean } = {}): Promise<ClaudeCorpus | null> {
   if (configuredClaudeSessionStore()) return null
   const root = claudeProjectsRoot()
+  // A periodic refresh may take the OS's word for what moved (lib/claudeCorpusFeed.ts).
+  if (options.poll) return readCorpusFeed(root, CORPUS_SOURCE)
+  const stamps = await sweepCorpus(root)
+  return stamps && toCorpus(stamps)
+}
+
+async function sweepCorpus(root: string): Promise<Map<string, string> | null> {
   let projects: string[]
   try {
     projects = (await readdir(root, { withFileTypes: true }))
@@ -105,27 +113,47 @@ export async function readClaudeCorpus(): Promise<ClaudeCorpus | null> {
     return null
   }
   const stamps = new Map<string, string>()
-  await Promise.all(projects.map(async (project) => {
-    let files: string[]
+  for (const project of await Promise.all(projects.map((name) => readProjectStamps(root, name)))) {
+    for (const [file, stamp] of project) stamps.set(file, stamp)
+  }
+  return stamps.size === 0 ? null : stamps
+}
+
+async function readProjectStamps(root: string, project: string): Promise<Map<string, string>> {
+  const stamps = new Map<string, string>()
+  let files: string[]
+  try {
+    files = (await readdir(join(root, project), { withFileTypes: true }))
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.jsonl'))
+      .map((entry) => entry.name)
+  } catch {
+    return stamps
+  }
+  await Promise.all(files.map(async (file) => {
     try {
-      files = (await readdir(join(root, project), { withFileTypes: true }))
-        .filter((entry) => entry.isFile() && entry.name.endsWith('.jsonl'))
-        .map((entry) => entry.name)
+      const info = await stat(join(root, project, file))
+      stamps.set(`${project}/${file}`, `${info.size}:${info.mtimeMs}`)
     } catch {
-      return
+      // A transcript that vanished mid-sweep is a change in itself; leaving it
+      // out of the sweep is what makes the next comparison notice.
     }
-    await Promise.all(files.map(async (file) => {
-      try {
-        const info = await stat(join(root, project, file))
-        stamps.set(`${project}/${file}`, `${info.size}:${info.mtimeMs}`)
-      } catch {
-        // A transcript that vanished mid-sweep is a change in itself; leaving it
-        // out of the sweep is what makes the next comparison notice.
-      }
-    }))
   }))
-  if (stamps.size === 0) return null
+  return stamps
+}
+
+function toCorpus(stamps: Map<string, string>): ClaudeCorpus {
   return { token: corpusToken(stamps), stamps }
+}
+
+const CORPUS_SOURCE = {
+  sweep: sweepCorpus,
+  // The sweep takes real folders only, so a changed name is held to the same rule.
+  readProject: async (root: string, project: string) => (
+    await lstat(join(root, project)).then((info) => info.isDirectory(), () => false)
+      ? readProjectStamps(root, project)
+      : new Map<string, string>()
+  ),
+  toCorpus,
 }
 
 function corpusToken(stamps: Map<string, string>): string {

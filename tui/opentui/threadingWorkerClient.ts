@@ -9,7 +9,8 @@ import { mainTranscriptBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudg
 import type { ThreadedMessage } from '../../lib/threading'
 import { deferTranscriptCardSearchText, withTranscriptCardPreview, type TuiTranscriptCard } from '../format'
 import type { TuiDensity } from '../theme'
-import type { ContextUsage, Session, SessionInfo, SessionMessage, SubagentSummary } from '../../lib/types'
+import type { MessageListParams, SessionMessageWindow } from '../../lib/adapters/types'
+import type { AgentProvider, ContextUsage, Session, SessionInfo, SessionMessage, SubagentSummary } from '../../lib/types'
 import { readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory } from '../../lib/tui/reads'
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
 import { sameThreadedMessage } from './messageFingerprint'
@@ -99,10 +100,14 @@ type Pending =
       reject: (error: Error) => void
     }
   | { kind: 'earlier'; resolve: (count: number) => void; reject: (error: Error) => void }
+  | { kind: 'session-window'; resolve: (window: SessionMessageWindow) => void; reject: (error: Error) => void }
+  | { kind: 'session-info'; resolve: (info: SessionInfo | null) => void; reject: (error: Error) => void }
 
 type WorkerResponse = (
   | { id: number; ok: true; page: PageRange }
   | { id: number; ok: true; subagentCards: TuiTranscriptCard[] }
+  | { id: number; ok: true; sessionWindow: SessionMessageWindow }
+  | { id: number; ok: true; sessionInfo: SessionInfo | null }
   | SourceDelivery & {
       id: number
       ok: true
@@ -551,6 +556,10 @@ function ensureWorker(): Worker {
       entry.resolve(data.subagents)
     } else if (entry.kind === 'earlier' && 'earlierCount' in data) {
       entry.resolve(data.earlierCount)
+    } else if (entry.kind === 'session-window' && 'sessionWindow' in data) {
+      entry.resolve(data.sessionWindow)
+    } else if (entry.kind === 'session-info' && 'sessionInfo' in data) {
+      entry.resolve(data.sessionInfo)
     }
   }
   w.onerror = (event) => {
@@ -629,6 +638,25 @@ export function loadTuiEarlierHistoryAsync(session: Session): Promise<number> {
   })
 }
 
+/** A bounded transcript window, answered from the transcript this worker already mapped (lib/sessionReadDelegate.ts). */
+export function readSessionMessagesInWorker(sessionId: string, params: MessageListParams, provider: AgentProvider, providerInstanceId?: string): Promise<SessionMessageWindow> {
+  const id = ++requestCounter
+  const w = ensureWorker()
+  return new Promise<SessionMessageWindow>((resolve, reject) => {
+    pending.set(id, { kind: 'session-window', resolve, reject })
+    w.postMessage({ kind: 'session-window', id, sessionId, params, provider, providerInstanceId })
+  })
+}
+
+export function readSessionInfoInWorker(sessionId: string, provider: AgentProvider, providerInstanceId?: string): Promise<SessionInfo | null> {
+  const id = ++requestCounter
+  const w = ensureWorker()
+  return new Promise<SessionInfo | null>((resolve, reject) => {
+    pending.set(id, { kind: 'session-info', resolve, reject })
+    w.postMessage({ kind: 'session-info', id, sessionId, provider, providerInstanceId })
+  })
+}
+
 /** A session's provider-recorded subagents, read where the provider graph already lives. */
 export function readTuiSubagentSummariesAsync(session: Session): Promise<SubagentSummary[]> {
   const id = ++requestCounter
@@ -669,12 +697,12 @@ export function readTuiComposerAffordancesAsync(session: Session): Promise<TuiCo
   })
 }
 
-export const readTuiSessionsAsync = sharedSessionListRead((provider, providerInstanceId) => {
+export const readTuiSessionsAsync = sharedSessionListRead((provider, providerInstanceId, poll) => {
   const id = ++requestCounter
   const w = ensureWorker()
   return new Promise<Session[]>((resolve, reject) => {
     pending.set(id, { kind: 'sessions', resolve, reject })
-    w.postMessage({ kind: 'sessions', id, provider, providerInstanceId })
+    w.postMessage({ kind: 'sessions', id, provider, providerInstanceId, poll })
   })
 })
 

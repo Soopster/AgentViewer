@@ -35,6 +35,8 @@ export type ListParams = {
   includeWorktrees?: boolean
   provider?: AgentProvider | 'all'
   providerInstanceId?: string
+  /** A periodic refresh: answer from a reconciled change feed where there is one. */
+  poll?: boolean
 }
 
 export type MessageListParams = {

@@ -511,7 +511,7 @@ export type RefreshSessionsContext = {
   runningSessionsRef: React.RefObject<RunningSessionRef[]>
 }
 
-export async function runRefreshSessions(ctx: RefreshSessionsContext, nextProvider: ProviderSelection, preserveSelection?: boolean | undefined, foreground?: boolean) {
+export async function runRefreshSessions(ctx: RefreshSessionsContext, nextProvider: ProviderSelection, preserveSelection?: boolean | undefined, foreground?: boolean, poll = false) {
   const {
     sessionRequestRef, setLoadingSessions, setRefreshingSessions, providerSwitchRef, setError,
     providerInstanceIdRef, pendingInboxEditsRef, selectedSessionKeyRef, sessionsRef, setSessions,
@@ -537,14 +537,14 @@ export async function runRefreshSessions(ctx: RefreshSessionsContext, nextProvid
   if (!providerSwitchRef.current) setError(null)
 
   try {
-    const ownSessions = await readTuiSessionsAsync(nextProvider, providerInstanceIdRef.current ?? undefined)
+    const ownSessions = await readTuiSessionsAsync(nextProvider, providerInstanceIdRef.current ?? undefined, false, poll)
     // A Space lists only its own provider's sessions; another Space's pinned and running ones live elsewhere.
     const otherProviders = nextProvider === 'all' ? [] : otherSpaceProvidersRef.current.filter(other => other !== nextProvider && other !== 'all')
     const lifted: Session[] = []
     if (otherProviders.length) {
       const runningKeys = new Set(runningSessionsRef.current.map(ref => sessionKey(ref)))
       const own = new Set(ownSessions.map(sessionKey))
-      const lists = await Promise.all(otherProviders.map(other => readTuiSessionsAsync(other).catch(() => [] as Session[])))
+      const lists = await Promise.all(otherProviders.map(other => readTuiSessionsAsync(other, undefined, false, poll).catch(() => [] as Session[])))
       for (const session of lists.flat()) {
         const key = sessionKey(session)
         if (!own.has(key) && (session.inbox?.pinnedAt !== undefined || runningKeys.has(key))) lifted.push(session)

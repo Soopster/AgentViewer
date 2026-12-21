@@ -272,7 +272,7 @@ const coldSlashCommands = createStaleWhileRevalidate<Awaited<ReturnType<Query['s
 export const claudeAdapter: SessionAdapter = {
   provider: 'claude',
 
-  async listSessions({ limit, offset, dir, includeWorktrees }) {
+  async listSessions({ limit, offset, dir, includeWorktrees, poll }) {
     // The per-instance environment (a distinct CLAUDE_CONFIG_DIR, say) has to
     // be in place for the store read, not just for spawned processes.
     return withProviderProcessEnvironment(async () => {
@@ -284,7 +284,7 @@ export const claudeAdapter: SessionAdapter = {
       const entries = await readClaudeListPage({
         key: claudeListCacheKey({ limit, offset, dir, includeWorktrees }),
         patchable: !offset,
-        corpus: await readClaudeCorpus(),
+        corpus: await readClaudeCorpus({ poll }),
         derive: () => deriveClaudeListPage({ limit, offset, dir, includeWorktrees }),
         readEntry: readClaudeListEntry,
         hasEntry: claudeListHasEntry,

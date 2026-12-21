@@ -19,13 +19,14 @@ export type UseLiveAssistantPreviewLinesGroupContext = {
   tabsEnabled: boolean
   popoverTabs: string[]
   verticalTabsWidth: number
+  heldPreview: Session | null
 }
 
 export function useLiveAssistantPreviewLinesGroup(ctx: UseLiveAssistantPreviewLinesGroupContext) {
   const {
     composerLiveText, livePreviewContentWidth, composerLiveReasoning, selectedSessionKey,
     laidOutWindowKeys, openTabSessions, selectedSession, fullscreenMode, tabsEnabled, popoverTabs,
-    verticalTabsWidth,
+    verticalTabsWidth, heldPreview,
   } = ctx
 
   const liveAssistantPreviewLines = useMemo(
@@ -42,9 +43,12 @@ export function useLiveAssistantPreviewLinesGroup(ctx: UseLiveAssistantPreviewLi
   const pinnedTabs = usePinnedTabs()
   const tabManagerOn = !useDisabledPlugins().has('tab-manager')
   const visibleTabSessions = useMemo(() => {
-    const tabs = isPreviewMode && selectedSession ? [...openTabSessions, selectedSession] : openTabSessions
+    // The strip follows the window: while the last preview waits for the next session, so does its
+    // tab. Without it the strip closed and reopened, moving the transcript two rows each way.
+    const preview = isPreviewMode ? selectedSession : heldPreview
+    const tabs = preview && !openTabSessions.some((tab) => sessionKey(tab) === sessionKey(preview)) ? [...openTabSessions, preview] : openTabSessions
     return tabManagerOn ? orderTabs(tabs, sessionKey, pinnedTabs) : tabs
-  }, [isPreviewMode, openTabSessions, selectedSession, pinnedTabs, tabManagerOn])
+  }, [isPreviewMode, openTabSessions, selectedSession, heldPreview, pinnedTabs, tabManagerOn])
   const showTabs = !fullscreenMode && tabsEnabled && (visibleTabSessions.length > 0 || popoverTabs.length > 0)
 
   const showHorizontalTabs = showTabs && verticalTabsWidth === 0

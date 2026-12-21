@@ -663,6 +663,16 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   ticker ticks at `IDLE_TICKER_FRAME_MS` (400ms), not an in-progress spinner's 80ms. Together:
   settled idle CPU 1.45s → 0.49s per 30s. **Before adding a poll or an animation, check it does
   not commit the root or paint on every tick.**
+- **Browsing hands one window from session to session** (`tui/opentui/previewWindow.ts`). A session selected
+  from the rail is shown in a window without being a tab. That window was dropped the moment the selection
+  moved and rebuilt when the next session opened: the pins, split tree and measured height each changed twice,
+  and the tab strip closed and reopened, so the transcript jumped two rows up and back. The last preview now
+  waits, with its tab, until the next session takes its place. Root renders per selection 10 → 5 (`sidebar-walk`).
+  **Anything derived from the pins must tolerate a pin that is neither a tab nor the selection.**
+  `previewWindowSmoke.tsx` samples every frame between, because the settled frame is identical.
+- **The idle ticker stops while the terminal reports it is blurred** (`useTerminalBlurred`): it is decoration and
+  each step repaints the scene. Spinners that say work is running keep moving, since a blurred terminal can
+  still be on screen.
 - **Browsing must not start send-path runtimes that selection does not need.** Composer
   affordances (slash commands, options) read on the main isolate where they share a warm runtime
   (Claude pool, Copilot/Pi session, Codex app-server); OpenCode has none, so its affordances read
@@ -2751,6 +2761,20 @@ output, and allocator arenas.
   An entry the SDK lists *without* a first prompt must patch too — the first version required one
   and silently re-derived for exactly the big sessions it was for. `claudeListPatchSmoke.ts` compares
   every step with the SDK's own `listSessions` and counts derives (seven mutations verified).
+- **A 5s list poll reads a change feed, not the store** (`lib/claudeCorpusFeed.ts`). The "1-2ms" sweep above
+  is one stat per transcript, but it is also a readdir of every project folder: 1,200 folders and 700
+  transcripts were ~1,900 file calls per poll and about half of an idle TUI's CPU. One recursive `fs.watch`
+  now marks which folders moved and a poll re-reads only those. **Only a poll uses it** (`ListParams.poll`,
+  set by the root's interval); an explicit refresh always sweeps, and so does the feed every 60s, on a watch
+  error and on an event that names nothing. Linux has no recursive watch, so it always sweeps. 30s idle:
+  1.17-1.34s of CPU → 0.60-0.68s. `scripts/claudeCorpusFeedSmoke.ts` compares feed and sweep.
+- **A transcript read made on the render thread is answered by the worker** (`lib/sessionReadDelegate.ts`,
+  installed by `tui/opentui/workerSessionReads.ts`; the web daemon installs none). Any code reaching
+  `lib/sessionReads.ts` from the main isolate (plan review did, on every selection) parsed and indexed the
+  transcript a second time there. Claude always delegates; another provider only until this isolate has
+  loaded its runtime, because live turns are kept where they run. A window over `DELEGATED_WINDOW_MAX` stays
+  local, since one scan would hold the serial worker against an open. The caller's provider instance travels with
+  the read. Browsing 40 sessions: ~9.1s → ~7.8s of CPU. `scripts/sessionReadDelegateSmoke.ts`.
 - **`AGENT_VIEWER_TUI_MEM_RAW=1` measures churn; `AGENT_VIEWER_TUI_MEM=1` measures retention.** Both
   live in `tui/opentui/workerHeapProbe.ts` and both write to `AGENT_VIEWER_TUI_MEM_LOG`. The
   retention probe collects before reading, so it can look perfectly flat while resident size climbs

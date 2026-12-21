@@ -6,8 +6,9 @@ import type { TuiThemePalette } from '../../theme'
 import { contextBarColor } from './contextMeter'
 import { stableHash, formatElapsedClock } from './format'
 import { type InlineTextSegment, renderInlineTextSegments } from './inlineText'
-import { useWindowVisible } from '../windowActivity'
+import { useWindowVisible, WindowVisibleContext } from '../windowActivity'
 import { idleTickerPeriod } from './behavior'
+import { useTerminalBlurred } from '../terminalBlur'
 
 const SPINNER_FRAMES = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷']
 // A tab for a session with a turn in flight spins, so work you are not looking
@@ -134,7 +135,9 @@ export function Spinner({
   )
 }
 export function IdleTicker({ seed, theme }: { seed: string; theme: TuiThemePalette} ) {
-  const visible = useWindowVisible()
+  // Every step repaints the whole scene, so nobody watching means no steps.
+  const watched = !useTerminalBlurred()
+  const visible = useWindowVisible() && watched
   const hash = stableHash(seed)
   const spinnerFrames = spinnerFramesFor(hash, IDLE_TICKER_SPINNER_VARIANTS)
   const [phraseIndex, setPhraseIndex] = useState(() => (hash >>> 8) % IDLE_TICKER_PHRASES.length)
@@ -147,12 +150,14 @@ export function IdleTicker({ seed, theme }: { seed: string; theme: TuiThemePalet
     return () => clearInterval(id)
   }, [visible])
   return (
-    <Spinner
-      label={IDLE_TICKER_PHRASES[phraseIndex]!}
-      fg={theme.cyan}
-      labelFg={theme.violet}
-      frames={spinnerFrames}
-      intervalMs={idleTickerPeriod(IDLE_TICKER_FRAME_MS)} />
+    <WindowVisibleContext value={visible}>
+      <Spinner
+        label={IDLE_TICKER_PHRASES[phraseIndex]!}
+        fg={theme.cyan}
+        labelFg={theme.violet}
+        frames={spinnerFrames}
+        intervalMs={idleTickerPeriod(IDLE_TICKER_FRAME_MS)} />
+    </WindowVisibleContext>
   )
 }
 export function useVisibleElapsed(startedAt: number | null): string | null {

@@ -118,6 +118,7 @@ import { LIGHT_THEME } from '../theme'
 import { WindowHistory } from './windowHistory'
 import { windowSessionTarget, type WindowTarget } from './windowTargets'
 import type { BroadcastDelivery } from './windowBroadcast'
+import { waitingPreview } from './previewWindow'
 import { nextWindowNeedingAttention, observeWindowAttention, windowBadgeSnapshot, windowAttentionBadge, type WindowBadges, type WindowAttention } from './windowAttention'
 import { planWindowSessionDrop, type WindowSessionDrop } from './windowOperations'
 import { coordinatorWindowBadges, planCoordinatorWorkspace } from './coordinatorWorkspace'
@@ -2344,7 +2345,7 @@ function OpenTuiWorkspace({
     effectiveSurfacePanelRows, mainContentHeight, taskPanelVisible, maxTaskPanelWidth,
     effectiveTaskPanelWidth, surfacePanelMaxWidth, effectiveSurfacePanelWidth, rightPanelsWidth,
     maxSidebarWidth, sidebarWidth, verticalTabsWidth, readerAreaWidth, splitCandidateSessions,
-    splitPinnedSessions, splitAxisStacked, windowBudgetHeight, pinnedWindowSessions, sessionsByKey,
+    splitPinnedSessions, splitAxisStacked, windowBudgetHeight, pinnedWindowSessions, sessionsByKey, previewWindowRef, heldPreview,
     orderedWindowKeys, windowZoom,
   } = useComposerKeysTargetTurnGroup({
     accessoryRows: composerAccessoryRows,
@@ -2362,7 +2363,7 @@ function OpenTuiWorkspace({
     taskPanelExpanded, taskPanelWidth, surfacePanelWidth, openTabSessions, popoverTabs,
     selectedSession, tabsEnabled, tabOrientation, splitPinnedKeys, selectedSessionKey,
     splitOrientation, measuredWindowAreaHeight, splitPaneCount, windowOrder, windowSurfaces,
-    windowPresentation, floatingWindow, shownPopoverTab,
+    windowPresentation, floatingWindow, shownPopoverTab, parkedWindowKeysRef,
   })
   presentationIndexRef.current = windowZoom
   const {
@@ -2484,7 +2485,9 @@ function OpenTuiWorkspace({
     }
     const targetIndex = splitFocusIndex ?? lastFocusedSplitPaneRef.current
     const target = targetIndex === FLOATING_PANE_INDEX ? null : windowItems[targetIndex] ?? null
-    const old = target?.kind === 'session' ? windowItemKey(target) : null
+    // The window that previewed the last session takes the next one.
+    const held = waitingPreview(previewWindowRef.current, { pins: splitPinnedKeys, selectedKey: key, parked: parkedWindowKeysRef.current })
+    const old = held ? sessionKey(held) : target?.kind === 'session' ? windowItemKey(target) : null
     const nextKeys = old ? orderedWindowKeys.map(entry => entry === old ? key : entry) : [...orderedWindowKeys, key]
     commitWindowKeys(nextKeys)
     setWindowSplitTree(reconciledSplitTree ? reconcileWindowSplitTree(reconciledSplitTree, nextKeys, false) : arrangePaneTree(nextKeys, false, 'columns'))
@@ -2675,7 +2678,7 @@ function OpenTuiWorkspace({
   } = useLiveAssistantPreviewLinesGroup({
     composerLiveText, livePreviewContentWidth, composerLiveReasoning, selectedSessionKey,
     laidOutWindowKeys, openTabSessions, selectedSession, fullscreenMode, tabsEnabled, popoverTabs,
-    verticalTabsWidth,
+    verticalTabsWidth, heldPreview,
   })
   const showPreviewBar = false
   // SCROLLBACK has no card for these actions to apply to, and its own keys are
@@ -4412,7 +4415,7 @@ function OpenTuiWorkspace({
     let active = true
     const interval = setInterval(() => {
       if (!active || loadingSessions || providerSwitchRef.current) return
-      void refreshSessions(provider, true, false)
+      void refreshSessions(provider, true, false, true)
     }, SESSION_REFRESH_MS)
     return () => {
       active = false
@@ -4604,7 +4607,7 @@ function OpenTuiWorkspace({
   //   · a pin whose tab was closed is dropped (the previewed session excepted)
   //   · short lists fill from the remaining tabs in tab order
   useEffect(() => runSplitPinnedFillEffect({
-    splitPaneCount, setSplitPinnedKeys, parkedWindowKeysRef, openTabSessions, selectedSessionKey: selectedSessionIdentity,
+    splitPaneCount, setSplitPinnedKeys, parkedWindowKeysRef, openTabSessions, selectedSessionKey: selectedSessionIdentity, previewWindowRef,
   }), [openTabSessions, selectedSessionIdentity, splitPaneCount])
 
   // New participants append once; gates/status polls never reorder or focus.

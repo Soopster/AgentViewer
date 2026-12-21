@@ -6,6 +6,7 @@ import React from 'react'
 import { type WindowItem, type NoticeTone } from '../types'
 import { type Session } from '../../../../lib/types'
 import { sessionKey } from '../sessionList'
+import { waitingPreview } from '../../previewWindow'
 import { observeWindowAttention, readWindowAttention, type WindowAttention } from '../../windowAttention'
 import { sessionTranscriptUpdatedAt } from '../../sessionRefreshPolicy'
 
@@ -72,11 +73,12 @@ export type SplitPinnedFillEffectContext = {
   parkedWindowKeysRef: React.RefObject<Set<string>>
   openTabSessions: Session[]
   selectedSessionKey: string | null
+  previewWindowRef: React.RefObject<Session | null>
 }
 
 export function runSplitPinnedFillEffect(ctx: SplitPinnedFillEffectContext) {
   const {
-    splitPaneCount, setSplitPinnedKeys, parkedWindowKeysRef, openTabSessions, selectedSessionKey,
+    splitPaneCount, setSplitPinnedKeys, parkedWindowKeysRef, openTabSessions, selectedSessionKey, previewWindowRef,
   } = ctx
   if (splitPaneCount === 0) {
     setSplitPinnedKeys((current) => (current.length === 0 ? current : []))
@@ -85,8 +87,10 @@ export function runSplitPinnedFillEffect(ctx: SplitPinnedFillEffectContext) {
   setSplitPinnedKeys((current) => {
     const parked = parkedWindowKeysRef.current
     const candidateKeys = openTabSessions.map((tab) => sessionKey(tab)).filter((tabKey) => !parked.has(tabKey))
-    // A previewed session is a window before it is a tab.
-    const next = [...new Set(current)].filter((pinnedKey) => candidateKeys.includes(pinnedKey) || pinnedKey === selectedSessionKey)
+    // A previewed session is a window before it is a tab, and keeps it until the next one takes it.
+    const held = waitingPreview(previewWindowRef.current, { pins: current, selectedKey: selectedSessionKey, parked })
+    const heldKey = held && sessionKey(held)
+    const next = [...new Set(current)].filter((pinnedKey) => candidateKeys.includes(pinnedKey) || pinnedKey === selectedSessionKey || pinnedKey === heldKey)
     for (const candidateKey of candidateKeys) {
       if (next.length >= splitPaneCount) break
       if (!next.includes(candidateKey)) next.push(candidateKey)

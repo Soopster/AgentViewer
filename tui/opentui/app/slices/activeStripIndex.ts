@@ -188,11 +188,11 @@ export function useActiveStripIndexGroup(ctx: UseActiveStripIndexGroupContext) {
   const selectAgentTool = useCallback((groupKey: string, toolKey: string) => {
     setAgentToolCursorByGroupKey((current) => current[groupKey] === toolKey ? current : { ...current, [groupKey]: toolKey })
   }, [])
-  const refreshSessions = useCallback(async (nextProvider: ProviderSelection, preserveSelection = true, foreground = true) => runRefreshSessions({
+  const refreshSessions = useCallback(async (nextProvider: ProviderSelection, preserveSelection = true, foreground = true, poll = false) => runRefreshSessions({
     sessionRequestRef, setLoadingSessions, setRefreshingSessions, providerSwitchRef, setError,
     providerInstanceIdRef, pendingInboxEditsRef, selectedSessionKeyRef, sessionsRef, setSessions,
     setSelectedSessionKey, openTabSessionsRef, otherSpaceProvidersRef, runningSessionsRef,
-  }, nextProvider, preserveSelection, foreground), [])
+  }, nextProvider, preserveSelection, foreground, poll), [])
 
   const markSessionRunning = useCallback((ref: RunningSessionRef) => {
     setRunningSessions((prev) => {

@@ -107,7 +107,8 @@ function CoverWithStartup() {
 }
 try {
   if (!renderer.isDestroyed) {
-    const [{ default: OpenTuiApp }] = await Promise.all([import('./App'), preloadLegacyDrafts()])
+    const [{ default: OpenTuiApp }, { installWorkerSessionReads }] = await Promise.all([import('./App'), import('./workerSessionReads'), preloadLegacyDrafts()])
+    installWorkerSessionReads()
     if (!renderer.isDestroyed) {
       createRoot(renderer).render(<><OpenTuiApp startupCommand={process.env.AGENT_VIEWER_START_COMMAND} /><CoverWithStartup /></>)
       startup?.closeWhen(startupReady)

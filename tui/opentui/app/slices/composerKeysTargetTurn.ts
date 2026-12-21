@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { presentationIndex, type WindowPresentation } from '../../windowPresentation'
 import { verticalTabRailWidth } from '../../VerticalTabs'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { type FloatingRect } from '../../windowTabs'
 import { orderWindows, surfaceWindowKey } from '../../windowOrder'
 import { type TuiSessionDetail } from '../../../../lib/tui/service'
@@ -12,6 +12,7 @@ import { type QueuedComposerSend, type TuiLiveToolActivity } from '../types'
 import { FLOATING_PANE_INDEX, SURFACE_PANEL_MIN_ROWS, SURFACE_PANEL_READER_MIN_ROWS, TASK_PANEL_MIN_WIDTH, MIN_READER_WIDTH, SURFACE_PANEL_MIN_WIDTH, MIN_SIDEBAR_WIDTH } from '../layoutConstants'
 import { clamp } from '../util'
 import { sessionKey } from '../sessionList'
+import { waitingPreview } from '../../previewWindow'
 import { QUESTION_PREVIEW_MAX_LINES } from '../pickers'
 import { runQuestionPickerPlan } from '../derived/questionPicker'
 import { runComposerStatusBlockHeight } from '../derived/composerStatus'
@@ -80,6 +81,7 @@ export type UseComposerKeysTargetTurnGroupContext = {
   windowPresentation: WindowPresentation | null
   floatingWindow: { key: string; rect: FloatingRect; slot: number; } | null
   shownPopoverTab: string | null
+  parkedWindowKeysRef: React.RefObject<Set<string>>
 }
 
 export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGroupContext) {
@@ -97,7 +99,7 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
     taskPanelExpanded, taskPanelWidth, surfacePanelWidth, openTabSessions, popoverTabs,
     selectedSession, tabsEnabled, tabOrientation, splitPinnedKeys, selectedSessionKey,
     splitOrientation, measuredWindowAreaHeight, splitPaneCount, windowOrder, windowSurfaces,
-    windowPresentation, floatingWindow, shownPopoverTab, tabBarHeight,
+    windowPresentation, floatingWindow, shownPopoverTab, tabBarHeight, parkedWindowKeysRef,
   } = ctx
 
   // What ⌃C and ⏎ actually do. The post-turn sync keeps the status row but
@@ -240,10 +242,16 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
   // Resolve pins to live tab objects. A pin whose tab closed, or that the user
   // navigated into (it is now the reader), resolves to nothing and its pane
   // simply doesn't mount this frame — the reconcile effect repairs the list.
+  // The last session a window previewed: selected from the rail, not yet a tab.
+  const previewWindowRef = useRef<Session | null>(null)
+  if (selectedSession && selectedSessionKey && splitPinnedKeys.includes(selectedSessionKey)) {
+    previewWindowRef.current = openTabSessions.some((tab) => sessionKey(tab) === selectedSessionKey) ? null : selectedSession
+  }
+  const heldPreview = waitingPreview(previewWindowRef.current, { pins: splitPinnedKeys, selectedKey: selectedSessionKey, parked: parkedWindowKeysRef.current })
   const splitPinnedSessions = splitPinnedKeys.flatMap((pinnedKey) => {
-    // A previewed session (selected from the rail, not yet a tab) is shown in a window too.
     const tab = openTabSessions.find((candidate) => sessionKey(candidate) === pinnedKey)
       ?? (pinnedKey === selectedSessionKey ? selectedSession : null)
+      ?? (heldPreview && pinnedKey === sessionKey(heldPreview) ? heldPreview : null)
     return tab ? [tab] : []
   })
   // Stacked splits divide the reader area's ROWS instead of its columns, so the
@@ -269,7 +277,7 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
     effectiveSurfacePanelRows, mainContentHeight, taskPanelVisible, maxTaskPanelWidth,
     effectiveTaskPanelWidth, surfacePanelMaxWidth, effectiveSurfacePanelWidth, rightPanelsWidth,
     maxSidebarWidth, sidebarWidth, verticalTabsWidth, readerAreaWidth, splitCandidateSessions,
-    splitPinnedSessions, splitAxisStacked, windowBudgetHeight, pinnedWindowSessions, sessionsByKey,
+    splitPinnedSessions, splitAxisStacked, windowBudgetHeight, pinnedWindowSessions, sessionsByKey, previewWindowRef, heldPreview,
     orderedWindowKeys, windowZoom,
   }
 }

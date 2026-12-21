@@ -37,6 +37,8 @@ import type {
 } from './types'
 import type { MessageListParams, SessionMessageWindow } from './adapters/types'
 import { getSessionAdapter, unsupported } from './adapters/registry'
+import { getLoadedProviderRuntime } from './extensions/providers/registry'
+import { delegateForInfo, delegateForMessages } from './sessionReadDelegate'
 import { PROVIDER_MANAGED_PERMISSION_OPTIONS } from './adapters/shared'
 import { getConfiguredProvider } from './providerState'
 import { rememberSessionInstances, withSessionInstance } from './sessionInstances'
@@ -72,6 +74,8 @@ export type ListParams = {
   providerInstanceId?: string
   /** A named provider and no instance means all of its instances, not the default one. */
   everyInstance?: boolean
+  /** A periodic refresh: a provider may answer from a change feed it reconciles, instead of re-checking its store. */
+  poll?: boolean
 }
 
 export type ViewSessionModels = {
@@ -406,8 +410,16 @@ async function listViewSessionsImpl(params: ListParams): Promise<Session[]> {
   return finish(page.map((session) => applyProviderInstance(session, instance)))
 }
 
+/** The instance this call runs under, when a caller chose one; a default leaves the reader to look up the session's own. */
+function chosenInstanceId(provider: AgentProvider): string | undefined {
+  const current = currentProviderInstance()
+  return current?.provider === provider && !current.isDefault ? current.id : undefined
+}
+
 export async function readViewSessionInfo(sessionId: string, providerOverride?: AgentProvider, providerInstanceId?: string): Promise<SessionInfo | null> {
   const provider = await resolveProvider(providerOverride)
+  const delegate = delegateForInfo(provider, !!getLoadedProviderRuntime(provider))
+  if (delegate) return delegate.readInfo(sessionId, provider, providerInstanceId ?? chosenInstanceId(provider))
   const adapter = await getSessionAdapter(provider)
   if (!adapter.readSessionInfo) return null
   const read = async () => {
@@ -465,6 +477,8 @@ export function listViewSessionMessageWindow(sessionId: string, params: MessageL
 
 async function listViewSessionMessageWindowImpl(sessionId: string, params: MessageListParams, providerOverride?: AgentProvider, providerInstanceId?: string): Promise<SessionMessageWindow> {
   const provider = await resolveProvider(providerOverride)
+  const delegate = delegateForMessages(provider, params, !!getLoadedProviderRuntime(provider))
+  if (delegate) return delegate.readMessageWindow(sessionId, params, provider, providerInstanceId ?? chosenInstanceId(provider))
   const read = () => readMessageWindow(provider, sessionId, params)
   return providerInstanceId ? withProviderInstance(providerInstanceId, provider, read) : withSessionInstance(provider, sessionId, read)
 }

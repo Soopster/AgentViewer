@@ -30,7 +30,9 @@ import {
   type TuiTranscriptCard,
 } from '../format'
 import type { TuiDensity } from '../theme'
-import type { ContextUsage, ProviderSelection, Session, SessionInfo, SessionMessage } from '../../lib/types'
+import type { MessageListParams, SessionMessageWindow } from '../../lib/adapters/types'
+import { listViewSessionMessageWindow, readViewSessionInfo } from '../../lib/sessionReads'
+import type { AgentProvider, ContextUsage, ProviderSelection, Session, SessionInfo, SessionMessage } from '../../lib/types'
 // lib/tui/reads.ts, not lib/tui/service.ts: this Worker is a separate JS VM
 // that only ever reads, and service.ts's graph reaches the whole send path —
 // every provider client, harness and SDK — for ~72MB of footprint against
@@ -81,6 +83,7 @@ type SessionsRequest = {
   id: number
   provider: ProviderSelection
   providerInstanceId?: string
+  poll?: boolean
 }
 // A neighbour prefetch. Identical work to `detail` — read, thread, format —
 // but the payload never crosses back: the caller only wants this worker's
@@ -127,7 +130,9 @@ type SubagentsRequest = {
 type RetainRequest = { kind: 'retain'; id: number; session: Session; retain: boolean }
 type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; session: Session; agentId: string; density: TuiDensity }
 type EarlierRequest = { kind: 'earlier'; id: number; session: Session }
-type WorkerRequest = { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest
+type SessionWindowRequest = { kind: 'session-window'; id: number; sessionId: string; params: MessageListParams; provider: AgentProvider; providerInstanceId?: string }
+type SessionInfoRequest = { kind: 'session-info'; id: number; sessionId: string; provider: AgentProvider; providerInstanceId?: string }
+type WorkerRequest = { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
 
 type WorkerResponse = (
   | { id: number; ok: true; page: PageRange }
@@ -179,6 +184,8 @@ type WorkerResponse = (
   | { id: number; ok: true; subagentCards: TuiTranscriptCard[] }
   | { id: number; ok: true; subagents: Awaited<ReturnType<typeof readTuiSubagentSummaries>> }
   | { id: number; ok: true; earlierCount: number }
+  | { id: number; ok: true; sessionWindow: SessionMessageWindow }
+  | { id: number; ok: true; sessionInfo: SessionInfo | null }
   | { id: number; ok: true; affordances: {
       commands: Awaited<ReturnType<typeof readTuiSlashCommands>>
       options: Awaited<ReturnType<typeof readTuiComposerOptions>>
@@ -671,8 +678,18 @@ self.onmessage = async (event) => {
       return
     }
     if (data.kind === 'sessions') {
-      const sessions = await readTuiSessions(data.provider, data.providerInstanceId)
+      const sessions = await readTuiSessions(data.provider, data.providerInstanceId, data.poll)
       self.postMessage({ id: data.id, ok: true, sessions })
+      return
+    }
+    if (data.kind === 'session-window') {
+      const sessionWindow = await listViewSessionMessageWindow(data.sessionId, data.params, data.provider, data.providerInstanceId)
+      self.postMessage({ id: data.id, ok: true, sessionWindow })
+      return
+    }
+    if (data.kind === 'session-info') {
+      const sessionInfo = await readViewSessionInfo(data.sessionId, data.provider, data.providerInstanceId)
+      self.postMessage({ id: data.id, ok: true, sessionInfo })
       return
     }
     if (data.kind === 'metadata') {
