@@ -16,6 +16,7 @@
 // So: **nothing here may import lib/sessionBackend.ts or lib/tui/service.ts.**
 // service.ts re-exports these three, so its callers are unaffected.
 
+import type { SessionMessageWindow } from '../adapters/types'
 import { compactionSummary, withEarlierHistory } from '../earlierHistory'
 import {
   getClaudeSubagentSummaries,
@@ -43,8 +44,7 @@ import type {
 } from '../types'
 
 const DEFAULT_SESSION_LIMIT = 200
-const CLAUDE_MESSAGE_LIMIT = 2000
-const TOOL_HEAVY_PROVIDER_MESSAGE_LIMIT = 2000
+const ATTACHED_BATCH = 8192
 
 export type TuiSessionMetadata = {
   models: SessionModelInfo[]
@@ -128,32 +128,60 @@ async function withTuiEarlierHistory(session: Session, tail: SessionMessage[]): 
   return { messages, earlierCount: messages.length - tail.length }
 }
 
-export async function readTuiSessionDetailSource(session: Session): Promise<{
+// Use provider order, including repeated prompts. Overlap one message so a
+// daemon can reject a cursor invalidated by a rewind or compaction. Never
+// publish a partial read as a shorter replacement for the current transcript.
+async function attachedHistory(session: Session, target: URLSearchParams, tailLimit?: number) {
+  const query = new URLSearchParams(target)
+  query.set('limit', String(tailLimit ?? ATTACHED_BATCH))
+  query.set(tailLimit ? 'tail' : 'all', '1')
+  const read = (offset: number) => {
+    query.set('offset', String(offset))
+    return remoteJson<SessionMessageWindow>(
+      encodeSessionPath(session.sessionId, `/messages?${query}`))
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    query.delete('expectUuid')
+    const first = await read(0)
+    if (tailLimit) return first
+    // Older daemons can return a bare message list without window metadata.
+    if (first.total === undefined && !first.offset) return first
+    const { messages, total } = first
+    if (first.offset || !Number.isSafeInteger(total) || messages.length > total) break
+    // Fix the requested length at the first response. A busy session may
+    // keep appending faster than a client can fetch pages.
+    while (messages.length < total) {
+      const last = messages.at(-1)
+      if (!last) throw new Error('Empty initial history page')
+      const offset = messages.length - 1
+      query.set('expectUuid', last.uuid)
+      const next = await read(offset)
+      if (next.replace || next.offset !== offset || next.total === undefined || next.total < total
+        || next.messages[0]?.uuid !== last.uuid) break
+      if (next.messages.length < 2) throw new Error('History page did not advance')
+      first.externalWriter ||= next.externalWriter
+      messages[offset] = next.messages[0]!
+      for (let i = 1; i < next.messages.length && messages.length < total; i++) messages.push(next.messages[i]!)
+    }
+    if (messages.length === total) return first
+  }
+  throw new Error('Session history changed during retrieval')
+}
+
+export async function readTuiSessionDetailSource(session: Session, tailLimit?: number): Promise<{
   info: SessionInfo | null
   rawMessages: SessionMessage[]
   externalWriter?: boolean
   earlierCount?: number
 }> {
-  const messageLimit = session.provider === 'claude'
-    ? CLAUDE_MESSAGE_LIMIT
-    : TOOL_HEAVY_PROVIDER_MESSAGE_LIMIT
   if (isRemoteAttached()) {
     const target = new URLSearchParams()
     if (session.provider) target.set('provider', session.provider)
     if (session.providerInstanceId) target.set('providerInstanceId', session.providerInstanceId)
-    const messageQuery = new URLSearchParams(target)
-    messageQuery.set('limit', String(messageLimit))
-    messageQuery.set('offset', '0')
-    messageQuery.set('tail', '1')
     const [infoResult, windowResult] = await Promise.all([
       remoteJson<{ info: SessionInfo | null }>(encodeSessionPath(session.sessionId, `?${target}`))
         .catch(() => ({ info: null })),
-      remoteJson<{ messages: SessionMessage[]; externalWriter?: boolean }>(
-        encodeSessionPath(
-          session.sessionId,
-          `/messages?${messageQuery}`,
-        ),
-      ),
+      attachedHistory(session, target, tailLimit),
     ])
     const { messages, earlierCount } = await withTuiEarlierHistory(session, windowResult.messages)
     return { info: infoResult.info, rawMessages: messages, externalWriter: windowResult.externalWriter, earlierCount }
@@ -163,7 +191,9 @@ export async function readTuiSessionDetailSource(session: Session): Promise<{
     readViewSessionInfo(session.sessionId, session.provider),
     listViewSessionMessageWindow(
       session.sessionId,
-      { limit: messageLimit, offset: 0, tail: true },
+      // The local adapter already reads all messages. Take one consistent
+      // snapshot instead of re-reading the provider for every page.
+      { limit: tailLimit ?? Number.MAX_SAFE_INTEGER, offset: 0, tail: !!tailLimit },
       session.provider,
     ),
   ])

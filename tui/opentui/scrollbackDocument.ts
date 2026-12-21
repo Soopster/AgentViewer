@@ -15,7 +15,47 @@ export type ScrollbackView = { showThinking: boolean; showSubagents: boolean }
 const roles: Card['role'][] = ['user', 'assistant', 'system']
 const categories: Card['category'][] = ['conversation', 'technical', 'diff', 'system', 'insight']
 
-export function scrollbackEntries(length: number) {
+// Pick the smallest lossless column once the final group count is known.
+// subarray alone would keep the entire source-sized backing buffer alive.
+type Counts = Uint8Array | Uint16Array | Uint32Array
+function counts(values: Uint32Array, size: number): Counts {
+  const used = values.subarray(0, size)
+  let max = 0
+  for (const value of used) max = Math.max(max, value)
+  if (max <= 255) return new Uint8Array(used)
+  if (max <= 65535) return new Uint16Array(used)
+  return size === values.length ? values : used.slice()
+}
+
+// Most sessions span less than 49 days. Reserve zero for an absent timestamp.
+// Older archives and fractional timestamps keep the original double values.
+function times(values: Float64Array, size: number) {
+  const used = values.subarray(0, size)
+  let min = Infinity, max = -Infinity
+  for (const value of used) {
+    if (Number.isNaN(value)) continue
+    if (!Number.isSafeInteger(value)) return { values: used.slice(), base: null }
+    min = Math.min(min, value)
+    max = Math.max(max, value)
+  }
+  if (max - min < 0xffffffff) {
+    const offsets = new Uint32Array(size)
+    for (let i = 0; i < size; i++) {
+      const value = used[i]!
+      if (!Number.isNaN(value)) offsets[i] = value - min + 1
+    }
+    return { values: offsets, base: Number.isFinite(min) ? min : 0 }
+  }
+  return { values: size === values.length ? values : used.slice(), base: null }
+}
+
+function timeAt(column: ReturnType<typeof times>, i: number) {
+  const value = column.values[i]!
+  if (column.base === null) return Number.isNaN(value) ? undefined : value
+  return value ? column.base + (value - 1) : undefined
+}
+
+function allocateEntries(length: number) {
   return {
     keys: new Array<string>(length),
     kinds: new Uint8Array(length),
@@ -30,7 +70,19 @@ export function scrollbackEntries(length: number) {
     subagents: new Map<number, NonNullable<Card['subagents']>>(),
   }
 }
-type Entries = ReturnType<typeof scrollbackEntries>
+function compact(entries: ReturnType<typeof allocateEntries>, size: number) {
+  entries.keys.length = size
+  return {
+    ...entries,
+    kinds: size === entries.kinds.length ? entries.kinds : entries.kinds.slice(0, size),
+    timestamps: times(entries.timestamps, size), latest: times(entries.latest, size),
+    lines: counts(entries.lines, size), chars: counts(entries.chars, size),
+    calls: counts(entries.calls, size), failures: counts(entries.failures, size),
+  }
+}
+
+export function scrollbackEntries(length: number) { return compact(allocateEntries(length), length) }
+type Entries = ReturnType<typeof compact>
 export type ScrollbackIndex = { id: string; entries: Entries; task: TaskStripState | null }
 
 // Subagent runs span filtered rows. Only a run that actually merges
@@ -78,7 +130,7 @@ export function* scrollbackGroups(input: Iterable<PageRow>, view: ScrollbackView
 // The source length bounds the number of groups. Trim the columns before
 // serialization so neither the wire nor the reader pays for filtered rows.
 export function indexScrollback(length: number, hydrate: (row: PageRow) => Card) {
-  const entries = scrollbackEntries(length)
+  const entries = allocateEntries(length)
   let size = 0
   let task: TaskStripState | null = null
   function append(rows: PageRow[]) {
@@ -112,14 +164,7 @@ export function indexScrollback(length: number, hydrate: (row: PageRow) => Card)
     if (first.subagents) entries.subagents.set(i, first.subagents)
   }
   function finish(): ScrollbackIndex {
-    entries.keys.length = size
-    if (size !== length) {
-      entries.kinds = entries.kinds.slice(0, size)
-      entries.timestamps = entries.timestamps.slice(0, size)
-      entries.latest = entries.latest.slice(0, size)
-      for (const field of ['lines', 'chars', 'calls', 'failures'] as const) entries[field] = entries[field].slice(0, size)
-    }
-    return { id: crypto.randomUUID(), entries, task }
+    return { id: crypto.randomUUID(), entries: compact(entries, size), task }
   }
   return { append, finish }
 }
@@ -134,14 +179,8 @@ class NavigationRow implements Card {
   get key() { return this.data.keys[this.i]! }
   get role() { return roles[this.data.kinds[this.i]! % roles.length]! }
   get category() { return categories[Math.floor(this.data.kinds[this.i]! / roles.length)]! }
-  get timestampMs() {
-    const time = this.data.timestamps[this.i]!
-    return Number.isNaN(time) ? undefined : time
-  }
-  get latest() {
-    const time = this.data.latest[this.i]!
-    return Number.isNaN(time) ? undefined : time
-  }
+  get timestampMs() { return timeAt(this.data.timestamps, this.i) }
+  get latest() { return timeAt(this.data.latest, this.i) }
   get lineCount() { return this.data.lines[this.i]! }
   get chars() { return this.data.chars[this.i]! }
   get calls() { return this.data.calls[this.i]! }

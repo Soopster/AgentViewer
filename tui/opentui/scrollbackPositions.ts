@@ -10,13 +10,14 @@ function hash(key: string) {
 }
 
 export class ScrollbackPositions {
-  private readonly slots: Uint32Array
+  private readonly slots: Uint8Array | Uint16Array | Uint32Array
   private readonly overflow = new Map<string, number>()
   private readonly duplicates = new Map<string, number>()
 
   constructor(private readonly keys: readonly string[]) {
     const capacity = 2 ** Math.ceil(Math.log2(Math.max(2, keys.length * 1.5)))
-    this.slots = new Uint32Array(capacity)
+    const Slots = keys.length <= 255 ? Uint8Array : keys.length <= 65535 ? Uint16Array : Uint32Array
+    this.slots = new Slots(capacity)
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i]!
       const slot = this.slot(key)

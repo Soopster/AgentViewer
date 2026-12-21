@@ -582,7 +582,8 @@ function threadMessages(session: Session, messages: SessionMessage[]): ThreadedM
 }
 
 export async function readTuiSessionDetail(session: Session): Promise<TuiSessionDetail> {
-  const { info, rawMessages, externalWriter } = await readTuiSessionDetailSource(session)
+  // The legacy Ink reader has no paged document store.
+  const { info, rawMessages, externalWriter } = await readTuiSessionDetailSource(session, 2000)
 
   return {
     info,
