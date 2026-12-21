@@ -9,7 +9,7 @@ import { tuiIcon } from './icons'
 // `memo` below real — a coordinator refresh re-renders these rows and nothing
 // else, where previously it re-rendered the whole app including the mounted
 // transcript.
-import { memo, useEffect, useRef, useSyncExternalStore } from 'react'
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import { getProviderAccent } from '../theme'
 import type { TuiDensity, TuiThemePalette } from '../theme'
@@ -17,6 +17,7 @@ import { TextAttributes } from '@opentui/core'
 import { fitText } from './textLayout'
 import { SidebarGroupHeading, sidebarQuietColor } from './app/SidebarChrome'
 import { mixHexColor } from './app/transcriptStyle'
+import { ExplorerHeading, explorerBadge, explorerGuideColor } from './app/ExplorerRail'
 import { timeAgo } from './app/format'
 import {
   acquireCoordinatorFeed,
@@ -42,15 +43,11 @@ const PICKER_STATE_MARKERS: Record<CoordinatorPickerState, { glyph: string; labe
   unknown: { glyph: '?', label: 'unknown' },
 }
 
-export type CoordinatorSidebarProps = {
-  theme: TuiThemePalette
-  innerWidth: number
-  rowBudget: number
-  density: TuiDensity
-  scrollbarOptions: unknown
-}
+export type CoordinatorSidebarProps = import('./slots').SlotProps<'sidebar_content'>
 
-function CoordinatorRow({ entry, selected, first, afterAgent, theme, innerWidth, density }: {
+function CoordinatorRow({ entry, selected, first, afterAgent, theme, innerWidth, density, explorer, iconSet }: {
+  explorer?: boolean
+  iconSet?: ViewIconSet
   entry: CoordinatorSidebarEntry
   selected: boolean
   // The rail's title sits directly above the first heading; a blank row there
@@ -73,6 +70,19 @@ function CoordinatorRow({ entry, selected, first, afterAgent, theme, innerWidth,
         </text>
       </box>
     )
+  }
+
+  if (explorer && entry.type !== 'agent') {
+    const status = entry.type === 'run' ? runStatusMark(entry.run.status, theme) : undefined
+    const label = entry.type === 'run' ? entry.run.prompt.split('\n')[0]?.trim() || entry.run.id : entry.label
+    const tail = entry.type === 'run'
+      ? ` ${entry.agentCount}  ${timeAgo(entry.run.updatedAt || entry.run.createdAt)}`
+      : ` ${entry.count}`
+    return <ExplorerHeading id={`sidebar:${entry.key}`} label={label} width={innerWidth}
+      kind={entry.type === 'group' ? 'section' : entry.type === 'date' ? 'folder' : 'date'}
+      collapsed={entry.type !== 'group' && entry.folded} selected={selected} theme={theme} iconSet={iconSet}
+      trailing={{ text: tail, status }}
+      onPress={entry.type === 'group' ? undefined : () => toggleCoordinatorFold(entry.key)} />
   }
 
   if (entry.type === 'group') {
@@ -129,6 +139,10 @@ function CoordinatorRow({ entry, selected, first, afterAgent, theme, innerWidth,
     : quiet
   const detail = entry.taskTitle ?? marker.label
   const showState = entry.state !== 'idle' || Boolean(entry.taskTitle)
+  if (explorer) {
+    return <ExplorerAgentRow entry={entry} selected={selected} theme={theme} width={innerWidth}
+      guide={lifted ? '│ ' : '│ │ '} status={showState ? marker.glyph : ''} statusColor={statusColor} />
+  }
   // Levels step by one column: bucket heading, its run (disclosure), the run's agents (tree glyph under the
   // run's status glyph). A lifted row sits one step inside NEEDS YOU. The selection bar stays at the row's edge.
   const indent = lifted ? '' : '  '
@@ -164,6 +178,32 @@ function CoordinatorRow({ entry, selected, first, afterAgent, theme, innerWidth,
   )
 }
 
+function ExplorerAgentRow({ entry, selected, theme, width, guide, status, statusColor }: {
+  entry: Extract<CoordinatorSidebarEntry, { type: 'agent' }>
+  selected: boolean; theme: TuiThemePalette; width: number; guide: string; status: string; statusColor: string
+}) {
+  const [hover, setHover] = useState(false)
+  const { agent } = entry
+  const badge = `${explorerBadge(agent.provider)} `
+  const name = `${agent.name}${agent.role === 'lead' ? ' ◆' : ''}`
+  const age = timeAgo(agent.lastSeenAt)
+  const tail = `  ${age.padStart(3)}`
+  const contentWidth = Math.max(1, width - 2 - guide.length - badge.length - 2 - tail.length)
+  const taskWidth = Math.max(0, contentWidth - name.length)
+  const color = entry.state === 'blocked' ? theme.amber : entry.state === 'working' ? theme.green : theme.text
+  return <box id={`sidebar:${entry.key}`} height={1} flexShrink={0} paddingX={1} flexDirection="row"
+    backgroundColor={selected || hover ? theme.surface3 : theme.surface}
+    onMouseOver={() => setHover(true)} onMouseOut={() => setHover(false)}
+    onMouseDown={event => { if (event.button === 0) setCoordinatorSelectedKey(entry.key) }}>
+    <text fg={explorerGuideColor(theme)} wrapMode="none" selectable={false}>{guide}</text>
+    <text fg={getProviderAccent(agent.provider)} attributes={TextAttributes.BOLD} wrapMode="none" selectable={false}>{badge}</text>
+    <text fg={color} wrapMode="none">{fitText(name, Math.min(contentWidth, name.length))}</text>
+    {taskWidth > 0 ? <text fg={sidebarQuietColor(theme)} wrapMode="none">{fitText(entry.taskTitle ? `  ${entry.taskTitle}` : '', taskWidth)}</text> : null}
+    <text fg={statusColor} wrapMode="none" selectable={false}>{` ${status || ' '}`}</text>
+    <text fg={sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{tail}</text>
+  </box>
+}
+
 export const CoordinatorSidebar = memo(function CoordinatorSidebar(props: CoordinatorSidebarProps) {
   // Mounting the rail is what starts the feed. It stops when the last holder
   // releases, so leaving the coordinator view stops polling exactly as the
@@ -196,6 +236,8 @@ export const CoordinatorSidebar = memo(function CoordinatorSidebar(props: Coordi
         <CoordinatorRow
           key={entry.key}
           entry={entry}
+          explorer={props.explorer}
+          iconSet={props.iconSet}
           first={index === 0}
           afterAgent={state.entries[index - 1]?.type === 'agent'}
           selected={entry.key === state.selectedKey}

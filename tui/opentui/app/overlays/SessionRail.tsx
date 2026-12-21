@@ -21,7 +21,7 @@ import { SidebarHeading, SidebarNewSession, SidebarSortToggle, sidebarQuietColor
 
 const SIDEBAR_VIEWS = ['sessions', 'coordinator'] as const
 
-export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainContentHeight, sidebarView, effectiveFocus, theme, coordinatorSidebarHeader, sidebarHeaderBaseText, toggleSidebarSort, showToggleOutcome, sidebarSort, sidebarHeaderPrefixWidth, sidebarProviderBadgeText, sidebarProviderAccent, workspacesEnabled, openSpaces, fullScreenPopoverOpen, setAllProjects, allProjects, sidebarInnerWidth, sidebarRowBudget, density, sidebarScrollbarOptions, loadingSessions, sessions, sidebarEntries, sidebarScrollRef, sidebarRowElements, onNewSession, onProviderPress, iconSet, onViewChange, onFocus, controls, openSessions, sortFixed = false, sections, coordinatorControls, status, previewEnabled = effectiveFocus === 'sessions' }: {
+export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainContentHeight, sidebarView, effectiveFocus, theme, coordinatorSidebarHeader, sidebarHeaderBaseText, toggleSidebarSort, showToggleOutcome, sidebarSort, sidebarHeaderPrefixWidth, sidebarProviderBadgeText, sidebarProviderAccent, workspacesEnabled, openSpaces, fullScreenPopoverOpen, setAllProjects, allProjects, sidebarInnerWidth, sidebarRowBudget, density, sidebarScrollbarOptions, loadingSessions, sessions, sidebarEntries, sidebarScrollRef, sidebarRowElements, onNewSession, onProviderPress, iconSet, onViewChange, onFocus, controls, openSessions, explorer = false, sections, coordinatorControls, status, previewEnabled = effectiveFocus === 'sessions' }: {
   onViewChange: (view: 'sessions' | 'coordinator') => void
   onFocus?: () => void
   previewEnabled?: boolean
@@ -29,7 +29,7 @@ export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainCont
   /** The explorer style's open tabs, above the list. */
   openSessions?: React.ReactNode
   /** The view decides the grouping, so the sort is neither offered nor toggled from the rail. */
-  sortFixed?: boolean
+  explorer?: boolean
   /** Set while the rail is split into sections: the bar picks one, which replaces the tabs and decides what is drawn. */
   sections?: { current: RailSection; heading: React.ReactNode; bar: React.ReactNode; barEdge: 'top' | 'bottom' }
   status?: React.ReactNode
@@ -106,8 +106,8 @@ export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainCont
             {sections?.barEdge === 'top' ? sections.bar : null}
             {sidebarView === 'sessions' ? <>
               <SidebarHeading theme={theme} width={sidebarWidth} text={sidebarHeaderBaseText} prefixWidth={sidebarHeaderPrefixWidth} badge={sidebarProviderBadgeText} accent={sidebarProviderAccent} onBadgePress={onProviderPress}
-                onPress={sortFixed ? undefined : () => { toggleSidebarSort(); showToggleOutcome('Sidebar sort:', sidebarSort === 'project' ? 'time' : 'project') }} />
-              {sortFixed ? null : <SidebarSortToggle theme={theme} width={sidebarWidth} sort={sidebarSort} iconSet={iconSet}
+                onPress={explorer ? undefined : () => { toggleSidebarSort(); showToggleOutcome('Sidebar sort:', sidebarSort === 'project' ? 'time' : 'project') }} />
+              {explorer ? null : <SidebarSortToggle theme={theme} width={sidebarWidth} sort={sidebarSort} iconSet={iconSet}
                 onPress={() => { toggleSidebarSort(); showToggleOutcome('Sidebar sort:', sidebarSort === 'project' ? 'time' : 'project') }} />}
               {status}
             </> : <CoordinatorRailStatus theme={theme} />}
@@ -120,6 +120,8 @@ export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainCont
               {sidebarView === 'coordinator' ? (
                 <Slot
                   name="sidebar_content"
+                  explorer={explorer}
+                  iconSet={iconSet}
                   theme={theme}
                   innerWidth={sidebarInnerWidth}
                   rowBudget={sidebarRowBudget}

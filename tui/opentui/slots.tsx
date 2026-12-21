@@ -40,6 +40,8 @@ export type SlotPropsMap = {
   reader_status: { theme: TuiThemePalette; width: number }
   overlay: { theme: TuiThemePalette; width: number; height: number }
   sidebar_content: {
+    explorer?: boolean
+    iconSet?: import('../viewSpec').ViewIconSet
     theme: TuiThemePalette
     innerWidth: number
     rowBudget: number

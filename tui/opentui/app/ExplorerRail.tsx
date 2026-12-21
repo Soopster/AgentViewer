@@ -25,7 +25,8 @@ export const explorerChevron = (iconSet: ViewIconSet | undefined, collapsed: boo
 export type ExplorerFolder = { readonly name: string | null; readonly active: boolean }
 
 /** A tree row: a section ("PINNED"), a project folder, or a date folder inside one. */
-export function ExplorerHeading({ id, label, kind, collapsed, folder, width, selected, theme, iconSet, onPress }: {
+export function ExplorerHeading({ id, label, kind, collapsed, folder, width, selected, theme, iconSet, onPress, trailing }: {
+  trailing?: { text: string; status?: { glyph: string; color: string } }
   id: string; label: string; kind: 'section' | 'folder' | 'date'; collapsed: boolean; folder?: ExplorerFolder
   width: number; selected: boolean; theme: TuiThemePalette; iconSet?: ViewIconSet; onPress?: () => void
 }) {
@@ -34,17 +35,20 @@ export function ExplorerHeading({ id, label, kind, collapsed, folder, width, sel
   const glyph = kind === 'folder' ? tuiIcon(iconSet, collapsed ? 'folder' : 'files', '') : ''
   // Headers upper-case a project's name; the folder shows it as the directory spells it.
   const name = kind === 'folder' && folder?.name && folder.name.toUpperCase() === label ? folder.name : label
-  const lead = `${kind === 'date' ? '│ ' : ''}${explorerChevron(iconSet, collapsed)} `
+  const lead = trailing && !onPress ? '' : `${kind === 'date' ? '│ ' : ''}${explorerChevron(iconSet, collapsed)} `
   const iconCells = glyph ? 3 : 0
+  const tailCells = trailing ? trailing.text.length + (trailing.status ? 2 : 0) : 2
   return <box id={id} height={1} flexShrink={0} flexDirection="row" paddingX={1}
     backgroundColor={selected || hover ? theme.surface3 : theme.surface}
     onMouseOver={() => setHover(true)} onMouseOut={() => setHover(false)}
     onMouseDown={event => { if (event.button === 0 && onPress) { event.stopPropagation(); onPress() } }}>
-    <text fg={sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{lead}</text>
+    {lead ? <text fg={sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{lead}</text> : null}
     {glyph ? <text fg={theme.amber} wrapMode="none" selectable={false}>{`${glyph}  `}</text> : null}
     <text fg={active ? theme.amber : kind === 'date' ? sidebarQuietColor(theme) : theme.text} attributes={kind === 'section' ? TextAttributes.BOLD : undefined} wrapMode="none" selectable={false}>
-      {fitText(name, Math.max(1, width - 2 - lead.length - iconCells - 2))}
+      {fitText(name, Math.max(1, width - 2 - lead.length - iconCells - tailCells))}
     </text>
+    {trailing?.status ? <text fg={trailing.status.color} wrapMode="none" selectable={false}>{` ${trailing.status.glyph}`}</text> : null}
+    {trailing ? <text fg={sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{trailing.text}</text> : null}
     {active ? <text fg={theme.amber} wrapMode="none" selectable={false}>{' ●'}</text> : null}
   </box>
 }

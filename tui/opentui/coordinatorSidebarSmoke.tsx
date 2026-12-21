@@ -9,11 +9,18 @@
 import React from 'react'
 import { testRender, act } from './testRender'
 import { execFileSync } from 'child_process'
-import { mkdtempSync } from 'fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
 process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-coord-sidebar-smoke-')))
+const explorer = process.env.COORDINATOR_EXPLORER_SMOKE === '1'
+if (explorer) {
+  mkdirSync('.agent-viewer-data', { recursive: true })
+  writeFileSync('.agent-viewer-data/tui.json', JSON.stringify({
+    transcriptView: 'conversation', builtinViewEdits: { conversation: { railStyle: 'explorer', railSections: 'top' } },
+  }))
+}
 // Completing a task reads the checkout's baseline, so the run needs a repo.
 for (const args of [['init', '-q'], ['-c', 'user.email=smoke@example.com', '-c', 'user.name=smoke', 'commit', '-q', '--allow-empty', '-m', 'init']]) {
   execFileSync('git', args)
@@ -55,7 +62,7 @@ await act(async () => {
 })
 
 const sharedFrame = setup.renderer.root.findDescendantById('session-rail')!
-const coordinatorTab = setup.renderer.root.findDescendantById('sidebar-tab:coordinator')!
+const coordinatorTab = setup.renderer.root.findDescendantById(explorer ? 'rail-section:coordinator' : 'sidebar-tab:coordinator')!
 await act(async () => { await setup.mockMouse.click(coordinatorTab.x + 1, coordinatorTab.y) })
 await act(async () => {
   await setup.flush()
@@ -113,7 +120,12 @@ if (!frame.includes('Sidebar Orion')) {
 act(() => { setup.mockInput.pressKey('j') })
 await act(async () => { await setup.flush() })
 frame = captureCharFrame()
-if (!frame.includes('▎  ├─ Sidebar Nova')) {
+if (explorer) {
+  if (!frame.includes('│ │ CX Sidebar Lead ◆') || !frame.includes('│ │ CC Sidebar Nova') || !frame.includes('│ ▾ Coordinator')) {
+    console.error(`Explorer guides, provider badges or run missing:\n${frame}`)
+    process.exit(1)
+  }
+} else if (!frame.includes('▎  ├─ Sidebar Nova')) {
   console.error(`j did not move the Coordinator selection onto the teammate row:\n${frame}`)
   process.exit(1)
 }
@@ -141,6 +153,20 @@ async function settle(until: (frame: string) => boolean, what: string) {
     process.exit(1)
   }
   return current
+}
+if (explorer) {
+  frame = await settle(f => /│ CC Sidebar Nova +!/.test(f) && /│ │ PI Sidebar Orion.*✓/.test(f), 'missing explorer agent states')
+  const rows = frame.split('\n')
+  const blocked = rows.find(line => line.includes('Sidebar Nova'))!
+  const done = rows.find(line => line.includes('Sidebar Orion'))!
+  const heading = rows.find(line => line.includes('NEEDS YOU'))
+  const date = rows.find(line => line.includes('▾ Today'))
+  if (!heading || heading.indexOf('NEEDS YOU') !== date?.indexOf('▾') || blocked.indexOf('!') !== done.indexOf('✓')) {
+    console.error(`Explorer status columns do not line up:\n${frame}`)
+    process.exit(1)
+  }
+  console.log('Coordinator explorer smoke passed')
+  process.exit(0)
 }
 // State rides the agent's own row, after its name: glyph, then what it is about.
 frame = await settle((f) => f.includes('Sidebar Nova ! needs') && f.includes('Sidebar Orion ✓'),

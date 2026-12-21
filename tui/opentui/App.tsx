@@ -7688,7 +7688,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
         sidebarOpenSessions={railExplorer && !railSectionsOn ? <ExplorerOpenSessions sessions={openTabSessions} selectedKey={selectedSessionKey} titleOf={formatSessionTitle}
           collapsed={explorerOpenCollapsed} onToggle={() => setExplorerOpenCollapsed(value => !value)} width={sidebarInnerWidth} theme={railTheme} iconSet={railIconSet} badges={explorerBadges}
           onSelect={session => { selectTabSession(session); setFocusedPane('messages') }} onClose={closeSessionTab} /> : null}
-        sidebarSortFixed={railExplorer}
+        sidebarExplorer={railExplorer}
         sidebarSections={railSectionsOn ? {
           current: railSection, barEdge: viewSpec.railSections === 'top' ? 'top' : 'bottom',
           heading: <RailSectionHeading section={railSection} width={sidebarWidth} theme={railTheme} newIcon={tuiIcon(railIconSet, 'new-session', '+')} onNewSession={openNewSessionModal} />,
