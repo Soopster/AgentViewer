@@ -31,7 +31,7 @@ import {
   tagSession,
   type SDKControlGetUsageResponse,
 } from '@anthropic-ai/claude-agent-sdk'
-import { claudeSessionStoreOptions } from '../claudeSessionStore'
+import { claudeSessionStoreOptions, configuredClaudeSessionStore } from '../claudeSessionStore'
 import { normalizeClaudeHistoryMessages } from '../claudeMapper'
 import { clearClaudeDynamicMcpServers, claudeDynamicMcpServerNames } from '../claudeDynamicMcp'
 import { deleteClaudeHookEvents, listClaudeHookEvents } from '../claudeHookEvents'
@@ -39,7 +39,7 @@ import { claudeProcessTransportStatus } from '../claudeProcessSpawner'
 import { readClaudeSupportedModels } from '../claudeModels'
 import { withoutClaudeResumeTouch } from '../claudeResumeTouch'
 import { claudeCacheUsageItems, claudeContextBreakdown, claudeHooksListingItems, claudePermissionRuleItems, formatClaudeMcpServerStatus } from '../claudeSessionPolicy'
-import { claudeListCacheKey, readClaudeCorpus, readClaudeListPage } from '../claudeSessionListCache'
+import { claudeListCacheKey, forgetClaudeListPages, readClaudeListPage } from '../claudeSessionListCache'
 import { peekClaudeSessionIfLoaded } from '../claudePoolHandle'
 import { getClaudeCommandsOverride } from '../claudeCommandsStore'
 import {
@@ -253,18 +253,6 @@ async function deriveClaudeListPage({ limit, offset, dir, includeWorktrees }: {
   }))
 }
 
-/** One list entry re-read after its transcript changed: the merge
- *  deriveClaudeListPage gives an entry it enriches, so an entry the SDK lists
- *  without a first prompt patches like any other. Exported for the smoke. */
-export async function readClaudeListEntry<T extends { sessionId: string; cwd?: string }>(entry: T) {
-  const info = await getSessionInfo(entry.sessionId, entry.cwd ? { dir: entry.cwd } : {})
-  return info ? { ...entry, ...info, cwd: info.cwd ?? entry.cwd } : null
-}
-
-export async function claudeListHasEntry(sessionId: string): Promise<boolean> {
-  return Boolean(await getSessionInfo(sessionId))
-}
-
 const coldSlashCommands = createStaleWhileRevalidate<Awaited<ReturnType<Query['supportedCommands']>>>({
   freshMs: 30_000, maxStaleMs: 10 * 60_000, isEmpty: commands => commands.length === 0,
 })
@@ -272,22 +260,17 @@ const coldSlashCommands = createStaleWhileRevalidate<Awaited<ReturnType<Query['s
 export const claudeAdapter: SessionAdapter = {
   provider: 'claude',
 
-  async listSessions({ limit, offset, dir, includeWorktrees, poll }) {
+  async listSessions({ limit, offset, dir, includeWorktrees, freshness }) {
     // The per-instance environment (a distinct CLAUDE_CONFIG_DIR, say) has to
     // be in place for the store read, not just for spawned processes.
     return withProviderProcessEnvironment(async () => {
-      // The corpus's own size+mtime sweep decides how much of this page has to
-      // be re-derived — none, the transcripts that changed, or all of it. See
-      // lib/claudeSessionListCache.ts. A running turn appending to its own
-      // transcript is the common case on a 5s poll, and a full derive reads
-      // every listed transcript.
       const entries = await readClaudeListPage({
         key: claudeListCacheKey({ limit, offset, dir, includeWorktrees }),
-        patchable: !offset,
-        corpus: await readClaudeCorpus({ poll }),
-        derive: () => deriveClaudeListPage({ limit, offset, dir, includeWorktrees }),
-        readEntry: readClaudeListEntry,
-        hasEntry: claudeListHasEntry,
+        limit,
+        // Another store is not ordered by the local files' last write.
+        mergeable: !offset && !configuredClaudeSessionStore(),
+        freshness,
+        read: (count) => deriveClaudeListPage({ limit: count, offset, dir, includeWorktrees }),
       })
       return entries.map((session) => ({
         ...withoutClaudeResumeTouch(session),
@@ -321,6 +304,7 @@ export const claudeAdapter: SessionAdapter = {
 
   async deleteSession(sessionId) {
     await withProviderProcessEnvironment(() => deleteClaudeSession(sessionId, claudeSessionStoreOptions()))
+    forgetClaudeListPages()
     // Everything keyed by this session id goes with it, or the next session to
     // reuse the id inherits stale dynamic MCP servers and hook history.
     clearClaudeDynamicMcpServers(sessionId)

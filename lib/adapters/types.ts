@@ -28,6 +28,13 @@ import type {
   SubagentSummary,
 } from '../types'
 
+/**
+ * `poll`: a periodic refresh, which may repeat the last answer for a while once nothing changes.
+ * `full`: re-read everything; what changed may be something a cheap refresh cannot see (a delete
+ * made in another isolate). Omitted: current, as cheaply as the provider can tell.
+ */
+export type ListFreshness = 'poll' | 'full'
+
 export type ListParams = {
   limit: number
   offset: number
@@ -35,8 +42,7 @@ export type ListParams = {
   includeWorktrees?: boolean
   provider?: AgentProvider | 'all'
   providerInstanceId?: string
-  /** A periodic refresh: answer from a reconciled change feed where there is one. */
-  poll?: boolean
+  freshness?: ListFreshness
 }
 
 export type MessageListParams = {

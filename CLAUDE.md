@@ -2739,35 +2739,25 @@ output, and allocator arenas.
   reading what it **says**:
   `lib/claudeSessionReads.ts` gates the open session's 2s re-read on size + mtime + subagent set
   (3ms and no measurable allocation, against ~45MB to parse a 14.7MB transcript), and
-  `lib/claudeSessionListCache.ts` gates the 5s sidebar list on one stat per transcript (601 files in
-  1-2ms, against ~300ms and ~44MB to re-derive a 200-session page — listing is not a metadata
-  lookup, the SDK derives every entry's summary and first prompt from the transcript itself).
+  `lib/claudeSessionListCache.ts` refreshes the sidebar list from the SDK's newest entries (a full
+  200-session page is ~44MB to derive — listing is not a metadata lookup, the SDK takes every entry's
+  summary and first prompt from the transcript itself). Both take size and mtime from the SDK's own answers.
   One minute of idle polling with a session open: **+291MB RSS and 2.1s of CPU before, +45MB and
   0.35s after.** Each token is a gate, never a source — compared only against a previous token, and
   any doubt returns null and re-derives. **Before adding a poll, measure what it allocates**, and
   keep any cache's expiry rare: a 15s TTL on the list cache was itself worth a 45MB burst every
   fourth poll, which is the cost it existed to avoid.
-- **The Claude list is patched, not re-derived, when only some transcripts changed**
-  (`readClaudeListPage`). A gate that answers only "changed or not" re-derives on almost every
-  poll in real use: a running turn writes its transcript, and so do transcripts the list never shows
-  (this very session's, a claude-mem observer's) — measured here, the full derive ran on every 5s
-  poll. The sweep keeps per-file stamps; a changed transcript on the page is re-read with
-  `getSessionInfo` (0 differences from the list entry over 157 sessions) and re-sorted in the SDK's
-  order (mtime, then id descending); a changed transcript off the page is asked whether it now has
-  an entry at all (the SDK drops one whose 64KB head/tail yields nothing to show, and that flips as a
-  transcript grows); anything else — added, removed, `continued-in` — re-derives. The page and its
-  sweep are kept in `.agent-viewer-data/claude-session-list.json`, so a new process patches the
-  last one's page: boot listing 237ms / worker heap 63MB → 51ms / 8MB, a live poll 208ms → 12ms.
-  An entry the SDK lists *without* a first prompt must patch too — the first version required one
-  and silently re-derived for exactly the big sessions it was for. `claudeListPatchSmoke.ts` compares
-  every step with the SDK's own `listSessions` and counts derives (seven mutations verified).
-- **A 5s list poll reads a change feed, not the store** (`lib/claudeCorpusFeed.ts`). The "1-2ms" sweep above
-  is one stat per transcript, but it is also a readdir of every project folder: 1,200 folders and 700
-  transcripts were ~1,900 file calls per poll and about half of an idle TUI's CPU. One recursive `fs.watch`
-  now marks which folders moved and a poll re-reads only those. **Only a poll uses it** (`ListParams.poll`,
-  set by the root's interval); an explicit refresh always sweeps, and so does the feed every 60s, on a watch
-  error and on an event that names nothing. Linux has no recursive watch, so it always sweeps. 30s idle:
-  1.17-1.34s of CPU → 0.60-0.68s. `scripts/claudeCorpusFeedSmoke.ts` compares feed and sweep.
+- **The Claude list is refreshed from its newest entries, and only the SDK is asked** (`lib/claudeSessionListCache.ts`).
+  A full `listSessions` is ~105ms and ~250ms of CPU here; the newest 20 are ~15ms and ~75ms. The list is ordered by
+  last write and every listed field comes from a write, so a refresh reads that head and keeps the cached page from
+  the first entry both have unchanged. **Do not stat, read or watch Claude's folder here**: it used to, and the user
+  asked for it to go. The head cannot show a session that left from below it, so a full listing is taken for an
+  explicit TUI refresh (`ListParams.freshness: 'full'`; a delete happens in the other isolate), a session the page
+  did not have (one continued from another removes the other), this process's own delete, and every 5 minutes. A delete by
+  another process can therefore show for up to 5 minutes. After three polls with no change the TUI's poll asks every
+  ~15s, so a session started elsewhere can take that long to appear. The last page is kept in
+  `.agent-viewer-data/claude-session-list.json`: a new process opens on it plus a head, and lists in full within 30s.
+  `claudeListHeadSmoke.ts` compares every step with the SDK's own listing.
 - **A transcript read made on the render thread is answered by the worker** (`lib/sessionReadDelegate.ts`,
   installed by `tui/opentui/workerSessionReads.ts`; the web daemon installs none). Any code reaching
   `lib/sessionReads.ts` from the main isolate (plan review did, on every selection) parsed and indexed the

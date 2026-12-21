@@ -69,7 +69,7 @@ export async function readTuiSessions(provider: ProviderSelection, providerInsta
     offset: 0,
     includeWorktrees: true,
     provider,
-    poll,
+    freshness: poll ? 'poll' : 'full',
     ...(instanceId ? { providerInstanceId: instanceId } : { everyInstance: true }),
   })
 }

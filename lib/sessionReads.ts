@@ -35,7 +35,7 @@ import type {
   SessionModelInfo,
   SubagentSummary,
 } from './types'
-import type { MessageListParams, SessionMessageWindow } from './adapters/types'
+import type { ListFreshness, MessageListParams, SessionMessageWindow } from './adapters/types'
 import { getSessionAdapter, unsupported } from './adapters/registry'
 import { getLoadedProviderRuntime } from './extensions/providers/registry'
 import { delegateForInfo, delegateForMessages } from './sessionReadDelegate'
@@ -74,8 +74,7 @@ export type ListParams = {
   providerInstanceId?: string
   /** A named provider and no instance means all of its instances, not the default one. */
   everyInstance?: boolean
-  /** A periodic refresh: a provider may answer from a change feed it reconciles, instead of re-checking its store. */
-  poll?: boolean
+  freshness?: ListFreshness
 }
 
 export type ViewSessionModels = {
