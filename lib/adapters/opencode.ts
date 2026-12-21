@@ -41,6 +41,7 @@ import {
   readOpenCodeRevertMessageId,
   openCodeData,
   openCodeDirectoryQuery,
+  readAtOpenCodeSessionLocation,
   readOpenCodeTranscriptVerification,
   touchOpenCodeTranscriptVerification,
 } from '../opencodeSessions'
@@ -221,10 +222,7 @@ export const opencodeAdapter: SessionAdapter = {
     const client = await getOpenCodeClient()
     const session = await getOpenCodeSession(sessionId)
     const [configResponse, messages] = await Promise.all([
-      client.config.providers({
-        ...OPENCODE_OPTIONS,
-        query: openCodeDirectoryQuery(session),
-      }),
+      readAtOpenCodeSessionLocation(session, (query) => client.config.providers({ ...OPENCODE_OPTIONS, query })),
       getOpenCodeSessionMessages(sessionId),
     ])
     const models = mapOpenCodeModelsToSessionModels(openCodeData(configResponse))
@@ -241,11 +239,10 @@ export const opencodeAdapter: SessionAdapter = {
   async readComposerOptions(sessionId) {
     try {
       const session = await getOpenCodeSession(sessionId)
-      const query = openCodeDirectoryQuery(session)
       const selectedAgent = (session as OpenCodeSession & { openCode2Agent?: string }).openCode2Agent
       const authoritativeAgent = typeof selectedAgent === 'string' && selectedAgent.trim() ? selectedAgent : null
       const [project, messages] = await Promise.all([
-        getOpenCodeProjectDiagnostics(query?.directory),
+        readAtOpenCodeSessionLocation(session, (query) => getOpenCodeProjectDiagnostics(query?.directory)),
         authoritativeAgent ? Promise.resolve([] as OpenCodeMessageBundle[])
           : getOpenCodeSessionMessages(sessionId).catch(() => [] as OpenCodeMessageBundle[]),
       ])
@@ -283,10 +280,9 @@ export const opencodeAdapter: SessionAdapter = {
   async readSlashCommands(sessionId) {
     try {
       const session = await getOpenCodeSession(sessionId).catch(() => null)
-      const query = session ? openCodeDirectoryQuery(session) : undefined
       // Routed through the harness cache — every keystroke in the
       // composer was previously firing a fresh command.list HTTP call.
-      const project = await getOpenCodeProjectDiagnostics(query?.directory)
+      const project = await readAtOpenCodeSessionLocation(session, (query) => getOpenCodeProjectDiagnostics(query?.directory))
       return project.commands.map((command) => ({
         command: command.name.startsWith('/') ? command.name : `/${command.name}`,
         description: command.description ?? '',
@@ -305,7 +301,7 @@ export const opencodeAdapter: SessionAdapter = {
     // those reads through the harness cache. The remaining session-specific
     // calls fan out as before.
     const [project, messages, children] = await Promise.all([
-      getOpenCodeProjectDiagnostics(query?.directory),
+      readAtOpenCodeSessionLocation(session, (location) => getOpenCodeProjectDiagnostics(location?.directory)),
       getOpenCodeSessionMessages(sessionId),
       client.session.children({
         ...OPENCODE_OPTIONS,

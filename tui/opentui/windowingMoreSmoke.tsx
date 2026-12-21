@@ -1023,7 +1023,10 @@ console.log('A grid of six: the reader and two panes on top, three below.')
     runtime.set('windowSplitTree', arrangePaneTree(['claude:win-alpha', 'claude:win-bravo', 'surface:terminal'], false, 'columns'))
     runtime.set('splitFocusIndex', null); runtime.set('surfacePanelOpen', false)
     setup.resize(360, 54)
-  }); await settle(300)
+  })
+  // Every frame of it: a surface window drawn from its slot's last frame is a frame behind, and stays
+  // there, unclickable, when nothing renders again.
+  for (let step = 0; step < 12; step += 1) { checkSurfaceAlignment(`frame ${step} after a resize`); await settle(25) }
   await act(async () => { setup.mockInput.pressKey(']', { ctrl: true }) }); await settle(100)
   const bravoVisible = () => {
     const pane = windowFrame(1)

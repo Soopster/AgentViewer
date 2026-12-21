@@ -67,6 +67,19 @@ export function openCodeDirectoryQuery(session: OpenCodeSession): { directory?: 
   return session.directory ? { directory: session.directory } : undefined
 }
 
+/** Reads project-level facts (models, agents, commands) where a session ran. A session outlives its
+ *  folder: once a worktree is removed the server refuses the location, and the session's own
+ *  transcript is still readable, so those facts come from the server's default location instead. */
+export async function readAtOpenCodeSessionLocation<T>(session: OpenCodeSession | null, read: (query: { directory?: string } | undefined) => Promise<T>): Promise<T> {
+  const query = session ? openCodeDirectoryQuery(session) : undefined
+  try {
+    return await read(query)
+  } catch (error) {
+    if (!query || !/location not found/i.test(error instanceof Error ? error.message : String(error))) throw error
+    return read(undefined)
+  }
+}
+
 // OpenCode events invalidate transcript mappings immediately, but the event
 // stream is only an optimization: a startup/reconnect race must not leave an
 // empty or partial transcript authoritative forever. Revalidate against the

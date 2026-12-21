@@ -73,6 +73,7 @@ mock.module('../../lib/tui/service', () => ({
 const store = await import('./spacesStore')
 let controller: InstanceType<typeof store.SpacesController> | null = null
 mock.module('./spacesStore', () => ({ ...store, SpacesController: class extends store.SpacesController { constructor() { super(); controller = this } } }))
+const { FULLSCREEN_EXIT_LABEL } = await import('./app/PromptNavigation')
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 220, height: 46, kittyKeyboard: process.env.AV_WINDOW_CONTROLS_LEGACY !== '1' })
 const settle = async (ms = 150) => {
@@ -423,7 +424,7 @@ check(presentation()?.target === 'surface:browser', 'floating browser could not 
 await chordKey('w'); await key('f')
 check(presentation()?.mode === 'fullscreen', 'floating browser could not enter fullscreen')
 check(setup.renderer.root.findDescendantById('surface-frame:browser') === floatingInstance, 'floating fullscreen remounted browser')
-check(setup.captureCharFrame().includes('FULLSCREEN'), 'floating fullscreen hides the restore control')
+check(setup.captureCharFrame().includes(FULLSCREEN_EXIT_LABEL.trim()), 'floating fullscreen hides the restore control')
 const restoreButton = frame('presentation-restore')!
 await click(restoreButton.x + 2, restoreButton.y)
 check(!presentation(), 'floating fullscreen restore button is not clickable')

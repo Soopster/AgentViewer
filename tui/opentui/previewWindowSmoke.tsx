@@ -58,6 +58,9 @@ mock.module('./sessionDetailWorkerClient', () => ({
 const metadataClient = await import('./metadataWorkerClient')
 mock.module('./metadataWorkerClient', () => ({ ...metadataClient, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
 
+const spacesStore = await import('./spacesStore')
+let spacesController: InstanceType<typeof spacesStore.SpacesController> | null = null
+mock.module('./spacesStore', () => ({ ...spacesStore, SpacesController: class extends spacesStore.SpacesController { constructor() { super(); spacesController = this } } }))
 const { default: OpenTuiApp, readRootRenderCount } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 140, height: 44, kittyKeyboard: true })
 const settle = async (ms: number, sample?: () => void) => {
@@ -90,5 +93,26 @@ if (new RegExp(`preview-window-(?!${shown})\\d says`).test(frame)) fail(`more th
 if (framesWithoutStrip) fail(`the tab strip closed for ${framesWithoutStrip} frames while browsing`)
 if (areaTops.size !== 1) fail(`the transcript moved between rows ${[...areaTops].join(', ')} while browsing`)
 if (perSelection > 10) fail(`the root rendered ${perSelection} times per selection`)
-console.log(`Preview window smoke passed (one window handed from session to session, strip steady, ${perSelection} root renders per selection)`)
+
+// With a tool window focused last, the preview's own window still takes the next session, in its place.
+const runtime = spacesController!.runtime(spacesController!.activeWorkspace()!)
+const { arrangePaneTree } = await import('./windowSplitTree')
+const previewed = String(runtime.values.get('selectedSessionKey'))
+const beside = [previewed, 'surface:files']
+await act(async () => {
+  runtime.set('windowSurfaces', ['files']); runtime.set('windowOrder', beside)
+  runtime.set('windowSplitTree', arrangePaneTree(beside, false, 'columns'))
+})
+await settle(500)
+const windowKeys = () => (runtime.values.get('windowSplitTree') as { keys: string[] }).keys
+if (windowKeys().join() !== beside.join()) fail(`the two windows did not open: ${windowKeys().join()}`)
+const tool = setup.renderer.root.findDescendantById('surface-frame:files')!
+await act(async () => { await setup.mockMouse.click(tool.x + 5, tool.y + tool.height - 3) }); await settle(300)
+if (runtime.values.get('splitFocusIndex') !== 1) fail('the tool window did not take the focus')
+await act(async () => { runtime.set('splitFocusIndex', null); runtime.set('focusedPane', 'sessions') }); await settle(300)
+act(() => { setup.mockInput.pressKey('j') }); await settle(900)
+const next = String(runtime.values.get('selectedSessionKey'))
+if (next === previewed) fail('the selection did not move to another session')
+if (windowKeys().join() !== [next, 'surface:files'].join()) fail(`the preview's window did not take the next session in place: ${windowKeys().join()}`)
+console.log(`Preview window smoke passed (one window handed from session to session, in place beside a tool window, strip steady, ${perSelection} root renders per selection)`)
 process.exit(0)

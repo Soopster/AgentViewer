@@ -8,7 +8,7 @@
 // credentials; reports SKIP without one.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -24,7 +24,7 @@ execFileSync('git', ['init', '-q'], { cwd: dir })
 writeFileSync(path.join(dir, 'opencode.json'), JSON.stringify({ $schema: 'https://opencode.ai/config.json', permission: { bash: 'ask' } }))
 process.chdir(dir)
 
-const { createNewViewSession, runViewSessionAction, streamViewSessionTurn } = await import('../lib/sessionBackend')
+const { createNewViewSession, deleteViewSession, runViewSessionAction, streamViewSessionTurn } = await import('../lib/sessionBackend')
 
 const created = await createNewViewSession({ provider: 'opencode', cwd: dir })
 const controller = new AbortController()
@@ -66,6 +66,10 @@ while (Date.now() < deadline) {
   }
 }
 controller.abort()
+// Leave nothing behind: a session outlives its folder in OpenCode's store, and the folder is ours.
+await deleteViewSession(chatSessionId, 'opencode').catch((error) => console.warn(`could not delete ${chatSessionId}: ${error}`))
+process.chdir(tmpdir())
+rmSync(dir, { recursive: true, force: true })
 
 assert.ok(answered, `the subagent's permission ask never reached the chat's stream:\n${raw.slice(-1500)}`)
 assert.ok(ended, `the turn did not finish after the subagent's permission was answered:\n${raw.slice(-1500)}`)

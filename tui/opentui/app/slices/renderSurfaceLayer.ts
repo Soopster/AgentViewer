@@ -36,7 +36,6 @@ export type UseRenderSurfaceLayerGroupContext = {
   splitReaderLast: boolean
   fittedWindowKeys: string[]
   zoomedIndex: number | null
-  rectOf: (id: string) => { x: number; y: number; width: number; height: number; } | null
   windowSurfaces: string[]
   liveWindowStacks: WindowStack[]
   floatingKey: string | null
@@ -118,7 +117,7 @@ export type UseRenderSurfaceLayerGroupContext = {
 export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContext) {
   const {
     readerAreaWidth, windowAreaHeight, treeGeometry, visibleSplitPaneCount, fittedWindows,
-    splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, rectOf, windowSurfaces,
+    splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, windowSurfaces,
     liveWindowStacks, floatingKey, windowSurfacePeek, renderSurfaceWindow, floatingWindow,
     fullscreenMode, windowStackFor, zooming, selectedSessionKey, chromeWindowIndex,
     windowNumberOffset, primaryLeaf, effectiveFocus, splitFocusIndex, composerActive,
@@ -140,7 +139,7 @@ export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContex
 
   const renderSurfaceLayer = () => runRenderSurfaceLayer({
     readerAreaWidth, windowAreaHeight, treeGeometry, visibleSplitPaneCount, fittedWindows,
-    splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, rectOf, windowSurfaces,
+    splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, windowSurfaces,
     liveWindowStacks, floatingKey, windowSurfacePeek, renderSurfaceWindow, floatingWindow,
     fullscreenMode, windowStackFor, zooming,
   })

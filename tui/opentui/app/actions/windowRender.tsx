@@ -451,7 +451,6 @@ export type RenderSurfaceLayerContext = {
   splitReaderLast: boolean
   fittedWindowKeys: string[]
   zoomedIndex: number | null
-  rectOf: (id: string) => { x: number; y: number; width: number; height: number; } | null
   windowSurfaces: string[]
   liveWindowStacks: WindowStack[]
   floatingKey: string | null
@@ -466,7 +465,7 @@ export type RenderSurfaceLayerContext = {
 export function runRenderSurfaceLayer(ctx: RenderSurfaceLayerContext) {
   const {
     readerAreaWidth, windowAreaHeight, treeGeometry, visibleSplitPaneCount, fittedWindows,
-    splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, rectOf, windowSurfaces,
+    splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, windowSurfaces,
     liveWindowStacks, floatingKey, windowSurfacePeek, renderSurfaceWindow, floatingWindow,
     fullscreenMode, windowStackFor, zooming,
   } = ctx
@@ -476,11 +475,8 @@ export function runRenderSurfaceLayer(ctx: RenderSurfaceLayerContext) {
     const index = fittedWindowKeys.indexOf(key)
     if (index < 0) return null
     if (zoomedIndex === index) return { index, rect: { x: 0, y: 0, ...area } }
-    const parent = rectOf('window-area')
-    const slot = rectOf(`split-pane:${index}`)
-    if (parent && slot && slot.width > 0 && slot.height > 0) {
-      return { index, rect: { x: slot.x - parent.x, y: slot.y - parent.y, width: slot.width, height: slot.height } }
-    }
+    // Never read from the laid-out slot: during a render that is still the last frame's, and with no
+    // later render the window stays there, drawn and clickable where its slot no longer is.
     const rect = rects[index + 1]
     return rect ? { index, rect } : null
   }

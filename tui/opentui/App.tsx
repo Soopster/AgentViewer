@@ -7501,7 +7501,7 @@ function OpenTuiWorkspace({
     popoverTabAt, tabAt,
   } = useRenderSurfaceLayerGroup({
     readerAreaWidth, windowAreaHeight, treeGeometry, visibleSplitPaneCount, fittedWindows,
-    splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, rectOf, windowSurfaces,
+    splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, windowSurfaces,
     liveWindowStacks, floatingKey, windowSurfacePeek, renderSurfaceWindow, floatingWindow,
     fullscreenMode, windowStackFor, zooming, selectedSessionKey, chromeWindowIndex,
     windowNumberOffset, primaryLeaf, effectiveFocus, splitFocusIndex, composerActive,

@@ -123,6 +123,9 @@ and the SSE pumps stay untouched — they all key on v1 event and part shapes.
   its output for the model's next turn, so no idle arrived and the send stream hung until its
   30s watchdog. `session.shell.ended` is the turn's idle — unless an execution is running, since
   a shell started inside one is the agent's own. Pinned in `opencode2CompatSmoke.ts`.
+- **A session outlives its folder.** After a worktree is removed the server answers `Location not found`, so project-level
+  reads (models, agents, commands, diagnostics) go through `readAtOpenCodeSessionLocation`, which asks again without the
+  location. `opencodeMissingFolderSmoke.ts`.
 - **Todos have no v2 endpoint**: the `todowrite` tool call is the only record, read live off the
   event and cold off the transcript.
 - **A 2.x server needs the 2.x coordinator plugin.** A 1.x plugin is a file exporting a hook
@@ -1479,6 +1482,9 @@ drawn in have one source; `windowLayoutSmoke.ts` checks every arrangement tiles 
   polling like any open one. The flow and the layer must agree cell for cell, which
   `checkSurfaceAlignment` in `windowingMoreSmoke.tsx` asserts after moves. Moving between the side
   panel and a window still remounts (a different parent).
+- **A surface window's place comes from this render's geometry, never from its laid-out slot.** During a render the
+  slot still has the last frame's position, so a resize left the window a frame behind, and with no later render it
+  stayed there: painted, but a press on its title hit the empty slot under it.
 - **Dragging, beyond panes and tabs**: the reader drags by its title (onto a session pane it swaps,
   onto its own far edge it changes side — `readerDropAction` labels it), a surface let go over the
   reader floats there (`floatSurfaceAt`), and a floating window let go on a title row becomes a tab,
