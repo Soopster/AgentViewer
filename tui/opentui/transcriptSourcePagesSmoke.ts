@@ -14,7 +14,7 @@ import { buildInputPerfMessages } from './inputPerfFixture'
 import { rewindCandidate, rewindCandidates } from './rewindTargets'
 import { hasCardCode, hasCardImages, hasCardPatch, packedLineCount, packedMarkdownLength } from './transcriptBodies'
 import {
-  coldTranscriptFingerprint, installTranscriptSource, packTranscriptSource,
+  coldTranscriptFingerprint, matchesColdTranscript, installTranscriptSource, packTranscriptSource,
   sourcePageMetrics,
 } from './transcriptSourcePages'
 
@@ -95,6 +95,16 @@ const changed = structuredClone(raw)
 changed[301]!.message.content = 'changed in the middle'
 assert.notEqual(coldTranscriptFingerprint(raw), coldTranscriptFingerprint(changed))
 assert.notEqual(coldTranscriptFingerprint(raw), coldTranscriptFingerprint(raw.slice(0, -1)))
+const fingerprint = coldTranscriptFingerprint(raw)
+assert.ok(matchesColdTranscript(structuredClone(raw), fingerprint))
+assert.ok(!matchesColdTranscript(changed, fingerprint))
+assert.ok(!matchesColdTranscript(raw.slice(1), fingerprint))
+const recent = raw.slice()
+recent[recent.length - 1] = { ...raw.at(-1)!, uuid: 'live-edit' }
+let inspectedOldest = false
+Object.defineProperty(recent, 0, { get() { inspectedOldest = true; return raw[0] } })
+assert.ok(!matchesColdTranscript(recent, fingerprint))
+assert.equal(inspectedOldest, false, 'a tail edit should reject the baseline without visiting old messages')
 const large = structuredClone(raw)
 large[8]!.message.content = 'x'.repeat(1024 * 1024)
 const split = structuredClone(packTranscriptSource(large, thread, cards))

@@ -31,7 +31,7 @@ import {
 } from '../sessionReads'
 import { rememberSessionInstances } from '../sessionInstances'
 import { listViewRunningSessions, readViewRuntimeActivity } from '../sessionActivity'
-import { encodeSessionPath, isRemoteAttached, providerQuery, remoteJson } from './remote'
+import { encodeSessionPath, getAttachBaseUrl, isRemoteAttached, providerQuery, remoteJson, remoteValidatedJson } from './remote'
 import type {
   AgentProvider,
   ContextUsage,
@@ -128,52 +128,100 @@ async function withTuiEarlierHistory(session: Session, tail: SessionMessage[]): 
   return { messages, earlierCount: messages.length - tail.length }
 }
 
+// Held alongside a delivery token, never alongside another copy of the messages.
+export type HistoryValidation = {
+  daemon: string
+  path: string
+  etag: string
+  externalWriter?: boolean
+}
+
+type HistoryPoll = { validation?: HistoryValidation; raw?: SessionMessage[] }
+
 // Use provider order, including repeated prompts. Overlap one message so a
 // daemon can reject a cursor invalidated by a rewind or compaction. Never
 // publish a partial read as a shorter replacement for the current transcript.
-async function attachedHistory(session: Session, target: URLSearchParams, tailLimit?: number) {
+async function attachedHistory(session: Session, target: URLSearchParams, tailLimit?: number, poll?: HistoryPoll) {
   const query = new URLSearchParams(target)
   query.set('limit', String(tailLimit ?? ATTACHED_BATCH))
   query.set(tailLimit ? 'tail' : 'all', '1')
-  const read = (offset: number) => {
+  const daemon = getAttachBaseUrl()
+  const pathAt = (offset: number) => {
     query.set('offset', String(offset))
-    return remoteJson<SessionMessageWindow>(
-      encodeSessionPath(session.sessionId, `/messages?${query}`))
+    return encodeSessionPath(session.sessionId, `/messages?${query}`)
   }
+  if (tailLimit) return { window: await remoteJson<SessionMessageWindow>(pathAt(0)) }
+
+  const path = pathAt(0) + '&history=1'
+  const cached = poll?.validation?.daemon === daemon && poll?.validation?.path === path ? poll : undefined
   for (let attempt = 0; attempt < 2; attempt++) {
+    const prior = attempt === 0 ? cached : undefined
     query.delete('expectUuid')
-    const first = await read(0)
-    if (tailLimit) return first
+    const response = poll
+      ? await remoteValidatedJson<SessionMessageWindow>(path, prior?.validation?.etag, !!prior?.raw)
+      : { value: await remoteJson<SessionMessageWindow>(pathAt(0)), etag: null }
+    if (!response) return null
+    const first = response.value
+    if (first.offset) {
+      // Only a matching daemon checkpoint may authorize prefix reuse.
+      if (!response.etag || !prior?.raw || !Number.isSafeInteger(first.offset)
+        || first.offset < 0 || first.offset > prior.raw.length) continue
+      const joined = prior.raw.slice(0, first.offset)
+      for (const row of first.messages) joined.push(row)
+      first.messages = joined
+      first.offset = 0
+    }
     // Older daemons can return a bare message list without window metadata.
-    if (first.total === undefined && !first.offset) return first
+    if (first.total === undefined && !first.offset) return { window: first }
     const { messages, total } = first
     if (first.offset || !Number.isSafeInteger(total) || messages.length > total) break
     // Fix the requested length at the first response. A busy session may
     // keep appending faster than a client can fetch pages.
+    let etag = response.etag
     while (messages.length < total) {
       const last = messages.at(-1)
       if (!last) throw new Error('Empty initial history page')
       const offset = messages.length - 1
       query.set('expectUuid', last.uuid)
-      const next = await read(offset)
-      if (next.replace || next.offset !== offset || next.total === undefined || next.total < total
+      // A mixed snapshot must never become a validator for future polls.
+      // Compare the daemon version on every continuation, even when the
+      // overlap UUID is unchanged. Older servers retain ordinary paging.
+      let next: SessionMessageWindow
+      if (etag) {
+        const page = await remoteValidatedJson<SessionMessageWindow>(pathAt(offset) + '&history=1')
+        if (!page) break
+        if (page.etag !== etag) etag = null
+        next = page.value
+      } else next = await remoteJson<SessionMessageWindow>(pathAt(offset))
+      if (!next || next.replace || next.offset !== offset || next.total === undefined || next.total < total
         || next.messages[0]?.uuid !== last.uuid) break
       if (next.messages.length < 2) throw new Error('History page did not advance')
       first.externalWriter ||= next.externalWriter
       messages[offset] = next.messages[0]!
       for (let i = 1; i < next.messages.length && messages.length < total; i++) messages.push(next.messages[i]!)
     }
-    if (messages.length === total) return first
+    if (messages.length === total) {
+      const validation = daemon && etag
+        ? { daemon, path, etag, externalWriter: first.externalWriter } : undefined
+      return { window: first, validation }
+    }
   }
   throw new Error('Session history changed during retrieval')
 }
 
-export async function readTuiSessionDetailSource(session: Session, tailLimit?: number): Promise<{
+type DetailSource = {
+  validation?: HistoryValidation
   info: SessionInfo | null
   rawMessages: SessionMessage[]
   externalWriter?: boolean
   earlierCount?: number
-}> {
+}
+type UnchangedSource = { rawMessages: null; info: SessionInfo | null; externalWriter?: boolean }
+export function readTuiSessionDetailSource(session: Session, tailLimit?: number): Promise<DetailSource>
+export function readTuiSessionDetailSource(session: Session, poll: HistoryPoll): Promise<DetailSource | UnchangedSource>
+export async function readTuiSessionDetailSource(session: Session, mode?: number | HistoryPoll): Promise<DetailSource | UnchangedSource> {
+  const tailLimit = typeof mode === 'number' ? mode : undefined
+  const poll = typeof mode === 'object' && !earlierHistoryWanted.has(earlierKey(session)) ? mode : undefined
   if (isRemoteAttached()) {
     const target = new URLSearchParams()
     if (session.provider) target.set('provider', session.provider)
@@ -181,10 +229,13 @@ export async function readTuiSessionDetailSource(session: Session, tailLimit?: n
     const [infoResult, windowResult] = await Promise.all([
       remoteJson<{ info: SessionInfo | null }>(encodeSessionPath(session.sessionId, `?${target}`))
         .catch(() => ({ info: null })),
-      attachedHistory(session, target, tailLimit),
+      attachedHistory(session, target, tailLimit, poll),
     ])
-    const { messages, earlierCount } = await withTuiEarlierHistory(session, windowResult.messages)
-    return { info: infoResult.info, rawMessages: messages, externalWriter: windowResult.externalWriter, earlierCount }
+    if (!windowResult) return { info: infoResult.info, rawMessages: null, externalWriter: poll?.validation?.externalWriter }
+    const { window, validation } = windowResult
+    const { messages, earlierCount } = await withTuiEarlierHistory(session, window.messages)
+    return { info: infoResult.info, rawMessages: messages, externalWriter: window.externalWriter, earlierCount,
+      validation: earlierHistoryWanted.has(earlierKey(session)) ? undefined : validation }
   }
   noteTuiSessionInstance(session)
   const [info, window] = await Promise.all([

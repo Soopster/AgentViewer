@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { withCooperativeInbox } from '@/lib/agentCoordination'
 import { isAgentProvider } from '@/lib/provider'
 import { withProviderRequest } from '@/lib/providerRequest'
+import { tuiHistoryResponse } from '@/lib/web/tuiHistory'
 import { jsonWithEtag } from '@/lib/web/etagJson'
 import { SESSION_INITIAL_TAIL_LIMIT } from '@/lib/sessionMessageWindow'
 import { slimForWire, wireMedia } from '@/lib/web/wireMessages'
@@ -29,6 +30,11 @@ export async function GET(
   const provider = isAgentProvider(providerParam) ? providerParam : undefined
 
   try {
+    if (searchParams.get('history') === '1' && !tail && !searchParams.has('media')) {
+      const source = await withProviderRequest(request, provider, undefined, () =>
+        listViewSessionMessageWindow(sessionId, { limit: Number.MAX_SAFE_INTEGER, offset: 0 }, provider))
+      return tuiHistoryResponse(request, { ...source, offset }, limit)
+    }
     const window = await withProviderRequest(request, provider, undefined, async () => {
       const page = await listViewSessionMessageWindow(sessionId, { limit, offset, tail, expectUuid }, provider)
       // The web replaces its whole transcript with this, so a page is not enough.

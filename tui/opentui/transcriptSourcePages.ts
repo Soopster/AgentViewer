@@ -25,18 +25,33 @@ const jsc: {
 // Verify every field, including undefined, key order and nested tool input.
 // Chunking bounds scratch space and avoids constructing a second full wire
 // representation just to check an idle poll.
-export function coldTranscriptFingerprint(rows: SessionMessage[]) {
+// Fingerprints live only for the lifetime of this worker. Store the tail
+// first so same-length live edits can reject the snapshot in one chunk.
+function coldChunks(rows: SessionMessage[], expected?: string) {
   if (jsc && bun?.hash?.xxHash64) {
     try {
       let result = 'jsc'
-      for (let start = 0; start < rows.length; start += 256) {
-        const data = jsc.serialize(rows.slice(start, start + 256))
-        result += ':' + data.byteLength + '.' + bun.hash.xxHash64(data).toString(36)
+      let position = result.length
+      if (expected !== undefined && !expected.startsWith(result)) return compactStableFingerprint(rows)
+      for (let end = rows.length; end > 0; end -= 256) {
+        const data = jsc.serialize(rows.slice(Math.max(0, end - 256), end))
+        const chunk = ':' + data.byteLength + '.' + bun.hash.xxHash64(data).toString(36)
+        if (expected === undefined) result += chunk
+        else if (!expected.startsWith(chunk, position)) return null
+        position += chunk.length
       }
-      return result
+      return expected === undefined ? result : position === expected.length ? expected : null
     } catch { /* A provider extension may be outside the supported clone types. */ }
   }
   return compactStableFingerprint(rows)
+}
+
+export function coldTranscriptFingerprint(rows: SessionMessage[]) {
+  return coldChunks(rows)!
+}
+
+export function matchesColdTranscript(rows: SessionMessage[], expected: string) {
+  return coldChunks(rows, expected) === expected
 }
 
 type Field = 'content' | 'blocks' | 'body'

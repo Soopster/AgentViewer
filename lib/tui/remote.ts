@@ -126,18 +126,29 @@ export async function readDaemonStatus(): Promise<DaemonStatus | null> {
 
 /** JSON request against the daemon; throws with the daemon's error message. */
 export async function remoteJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await remoteResponse(path, init)
+  return await response.json().catch(() => null) as T
+}
+
+/** Keep the validator separate from the JSON. A 304 has no body to parse. */
+export async function remoteValidatedJson<T>(path: string, etag?: string, resume = false) {
+  const response = await remoteResponse(path, etag ? { headers: { 'If-None-Match': etag, 'X-Tui-Resume': resume ? '1' : '0' } } : undefined, !!etag)
+  if (response.status === 304) return null
+  return { value: await response.json() as T, etag: response.headers.get('x-tui-history') === '1' ? response.headers.get('etag') : null }
+}
+
+async function remoteResponse(path: string, init?: RequestInit, conditional = false) {
   const base = getAttachBaseUrl()
   if (!base) throw new Error('Not attached to a daemon (AGENT_VIEWER_ATTACH is unset)')
   const response = await fetch(`${base}${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   })
-  if (!response.ok) {
+  if (!response.ok && !(conditional && response.status === 304)) {
     const errorPayload = await response.json().catch(() => null)
     throw new Error(extractError(errorPayload, response.status))
   }
-  const payload = await response.json().catch(() => null)
-  return payload as T
+  return response
 }
 
 /**

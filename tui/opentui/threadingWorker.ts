@@ -9,7 +9,7 @@ import { installLocalPluginBlocks } from '../../lib/plugins/blockContributionsLo
 import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
 import { SessionCacheBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
-import { coldTranscriptFingerprint, packTranscriptSource, sourceDeliveryPrefix, type SourceDelivery } from './transcriptSourcePages'
+import { coldTranscriptFingerprint, matchesColdTranscript, packTranscriptSource, sourceDeliveryPrefix, type SourceDelivery } from './transcriptSourcePages'
 import { TranscriptWorkerLeases } from './transcriptWorkerLeases'
 import { workerTranscriptBytes } from './transcriptPayloadSize'
 import {
@@ -35,6 +35,7 @@ import type { ContextUsage, ProviderSelection, Session, SessionInfo, SessionMess
 // every provider client, harness and SDK — for ~72MB of footprint against
 // ~16MB here. Keep this import off service.ts.
 import {
+  type HistoryValidation,
   readTuiComposerOptions,
   readTuiSessionDetailSource,
   wantTuiEarlierHistory,
@@ -217,6 +218,7 @@ const leases = new TranscriptWorkerLeases(sessionBudget, trimSessionBudget)
 // counts in WorkerResponse. These hold references into threadingCacheByKey /
 // cardCacheByKey content, so the marginal memory is three array spines.
 type LastSentDetail = {
+  validation?: HistoryValidation & { parserVersion: number }
   requestId: number
   raw: SessionMessage[]
   threaded: ThreadedMessage[]
@@ -343,7 +345,7 @@ function cacheKey(session: Session): string {
 // An open pane still owns the delivered arrays after a worker eviction.
 // Keep just enough to validate that delivery on a subsequent idle poll.
 // Never keep raw messages, cards or per-message fingerprints here.
-type ColdDelivery = Pick<LastSentDetail, 'deliveryToken' | 'requestId' | 'cardsVariant' | 'estimatedRetainedBytes'> & {
+type ColdDelivery = Pick<LastSentDetail, 'validation' | 'deliveryToken' | 'requestId' | 'cardsVariant' | 'estimatedRetainedBytes'> & {
   parserVersion: number
   count: number
   fingerprint: string
@@ -355,6 +357,7 @@ function evictWorkerSession(key: string) {
   const cached = threadingCacheByKey.get(key)
   if (delivery && cached && cached.threaded === delivery.threaded && leases.hasReader(key)) {
     coldDeliveries.set(key, {
+      validation: delivery.validation,
       deliveryToken: delivery.deliveryToken,
       requestId: delivery.requestId,
       cardsVariant: delivery.cardsVariant,
@@ -429,15 +432,20 @@ function threadMessages(
   if (cached) {
     const previous = cached.messages
     const limit = Math.min(messages.length, previous.length)
-    let prefix = 0
+    // Resumed history already points at the previous immutable messages.
+    // Align only the newly deserialized part of the delivery.
+    const identical = sharedIdentityPrefix(messages, previous)
+    let prefix = identical
     while (prefix < limit && sameSessionMessageContent(messages[prefix], previous[prefix])) prefix++
     if (prefix === previous.length && prefix === messages.length) {
       touchThreadingCache(key, cached)
       return { threaded: cached.threaded, messages: previous }
     }
     if (prefix > 0) {
-      cacheMessages = messages.slice()
-      for (let i = 0; i < prefix; i++) cacheMessages[i] = previous[i]
+      if (identical < prefix) {
+        cacheMessages = messages.slice()
+        for (let i = identical; i < prefix; i++) cacheMessages[i] = previous[i]!
+      }
       if (prefix === previous.length) threaded = buildThreadedMessagesIncremental(cacheMessages, cached)
     }
   }
@@ -838,10 +846,32 @@ self.onmessage = async (event) => {
     }
     // Foreground reads can observe a rewind or a live turn before the list revision advances.
     pages.invalidate(cacheKey(data.session))
-    const { info, rawMessages, externalWriter } = await readTuiSessionDetailSource(data.session)
-    localPluginDiscovery()
     const sessionCacheKey = cacheKey(data.session)
     const separateTurnDurations = data.separateTurnDurations === true
+    const cardsVariant = cardsVariantKey(data.density, data.showToolCalls, separateTurnDurations)
+    const baseline = lastSentByKey.get(sessionCacheKey) ?? coldDeliveries.get(sessionCacheKey)
+    const validator = baseline && baseline.deliveryToken === data.previousDeliveryToken
+      && baseline.cardsVariant === cardsVariant && baseline.validation?.parserVersion === blockParsersVersion()
+      ? baseline.validation : undefined
+    let source = await readTuiSessionDetailSource(data.session, {
+      validation: validator, raw: lastSentByKey.get(sessionCacheKey)?.raw,
+    })
+    localPluginDiscovery()
+    if (source.rawMessages === null) {
+      // The worker may have evicted the arrays, or a newer poll may have
+      // replaced the delivery while the daemon was checking its pages.
+      const current = lastSentByKey.get(sessionCacheKey) ?? coldDeliveries.get(sessionCacheKey)
+      if (current && validator && current.validation === validator && validator.parserVersion === blockParsersVersion()
+        && current.requestId <= data.id) {
+        current.requestId = data.id
+        self.postMessage({ id: data.id, ok: true, info: source.info, unchanged: true, deliveryToken: current.deliveryToken,
+          estimatedRetainedBytes: current.estimatedRetainedBytes, externalWriter: source.externalWriter })
+        return
+      }
+      source = await readTuiSessionDetailSource(data.session)
+    }
+    const { info, rawMessages, externalWriter } = source
+    const validation = source.validation && { ...source.validation, parserVersion: blockParsersVersion() }
     const cold = coldDeliveries.get(sessionCacheKey)
     if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? cold?.requestId ?? -1) > data.id) {
       // A slow source read still answers its caller, but cannot replace the
@@ -860,10 +890,10 @@ self.onmessage = async (event) => {
       })
       return
     }
-    const cardsVariant = cardsVariantKey(data.density, data.showToolCalls, separateTurnDurations)
     if (cold && data.previousDeliveryToken === cold.deliveryToken && cold.cardsVariant === cardsVariant
       && cold.parserVersion === blockParsersVersion() && cold.count === rawMessages.length
-      && cold.fingerprint === coldTranscriptFingerprint(rawMessages)) {
+      && matchesColdTranscript(rawMessages, cold.fingerprint)) {
+      cold.validation = validation
       cold.requestId = data.id
       // Only the freshly read source is temporary. Ask Bun to collect it
       // asynchronously in this worker before more large polls pile up.
@@ -893,7 +923,7 @@ self.onmessage = async (event) => {
       && alignedMessages === prev.raw
       && threadedMessages === prev.threaded
     ) {
-      if (prev.requestId <= data.id) lastSentByKey.set(sessionCacheKey, { ...prev, requestId: data.id })
+      if (prev.requestId <= data.id) lastSentByKey.set(sessionCacheKey, { ...prev, requestId: data.id, validation })
       self.postMessage({
         id: data.id,
         ok: true,
@@ -937,6 +967,7 @@ self.onmessage = async (event) => {
     if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? cold?.requestId ?? -1) <= data.id) {
       coldDeliveries.delete(sessionCacheKey)
       lastSentByKey.set(sessionCacheKey, {
+        validation,
         requestId: data.id,
         raw: alignedMessages,
         threaded: threadedMessages,
