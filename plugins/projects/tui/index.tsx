@@ -1,5 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // The Projects panel: the conversation with the coordinator, beside its threads, context, schedules, usage and settings.
+import { homedir } from 'node:os'
+import { resolve } from 'node:path'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { RGBA, SyntaxStyle, TextAttributes, type ScrollBoxRenderable, type TextareaRenderable } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
@@ -17,7 +19,12 @@ type Pane = 'chat' | 'side'
 const cells = (globalThis as unknown as { Bun: { stringWidth: (text: string) => number } }).Bun.stringWidth
 /** Numbered answers to one question the panel asks. */
 type Choice = { label: string; options: { label: string; detail?: string; run: () => unknown }[]; cancel?: () => void }
-type Ask = { label: string; initial?: string; long?: boolean; submit: (text: string) => Promise<unknown> | unknown }
+type Ask = { label: string; initial?: string; long?: boolean; /** An empty answer counts. */ empty?: boolean; submit: (text: string) => Promise<unknown> | unknown; cancel?: () => void }
+type NewProject = { name: string; goal: string; attach: string[]; repositories: string[]; coordinator?: ReturnType<typeof parseAgent> }
+
+/** Paths as a person types them: `~` is home, and a relative one starts at the repository. */
+const pathOf = (text: string, base: string) => resolve(base, text.trim().replace(/^~(?=\/|$)/, homedir()))
+const pathLines = (text: string, base: string) => [...new Set(text.split('\n').filter(line => line.trim()).map(line => pathOf(line, base)))]
 
 const clip = (text: string, lines: number) => { const all = text.split('\n'); return all.length > lines ? `${all.slice(0, lines).join('\n')}\n… ${all.length - lines} more lines` : text }
 
@@ -138,6 +145,8 @@ function ProjectsSurface({ services, theme, width, height, placement, zIndex, fo
 
   useEffect(() => { if (row && !reading) scroll.current?.scrollChildIntoView(`project-row-${row.id}`) }, [row?.id, Boolean(reading)])
   useEffect(() => { setCapture(focused && (ask || writing) ? 'input' : false); return () => setCapture(false) }, [focused, ask, writing, setCapture])
+  // A line that is already filled in is added to, not typed in front of.
+  useEffect(() => { if (ask?.initial && !ask.long) input.current?.gotoBufferEnd() }, [ask])
   // Which box to write in once the conversation just asked for is on screen.
   const writeNext = useRef<Pane | null>(null)
   useEffect(() => { setWriting(writeNext.current); if (writeNext.current) setPane(writeNext.current); writeNext.current = null; setSearch('') }, [project?.id, view.reading])
@@ -177,13 +186,30 @@ function ProjectsSurface({ services, theme, width, height, placement, zIndex, fo
     ...(current?.cwd ? [{ label: 'Bring in the open session', run: () => view.fromSession() }] : []),
     ...(project ? [{ label: `${project.status === 'active' ? 'Pause' : 'Resume'} ${project.name}`, run: () => run({ type: project.status === 'active' ? 'pause' as const : 'resume' as const, project: id }) }] : [])] })
   const pickUp = () => { view.setNotice('Reading recent sessions'); void services.projects!.recent(id).then(sessions => { view.setNotice(sessions.length ? '' : 'No recent session to pick up here'); if (sessions.length) setChoice({ label: 'Pick up recent work: the coordinator reads the session and goes on from it', options: sessions.map(({ title, at: when, ...session }) => ({ label: title, detail: `${session.provider} · ${age(when, Date.now())}`, run: () => run({ type: 'pick-up', project: id, session: { ...session, title } }) })) }) }, error => view.setNotice(error instanceof Error ? error.message : String(error))) }
-  const create = (): void => setAsk({ label: `New project (in ${repository})`, submit: name => {
-    const make = (explore: boolean) => { writeNext.current = explore ? null : 'chat'; return run({ type: 'create', name, repositories: [repository], ...(explore ? { explore } : {}) }).then(made => { if (!made) writeNext.current = null }) }
-    setChoice({ label: `Create ${name}`, options: [
+  /** Everything a new project can start with, on one menu: only the name is asked for first. */
+  const createMenu = (draft: NewProject): void => {
+    const again = (patch: Partial<NewProject>) => createMenu({ ...draft, ...patch })
+    const edit = (label: string, initial: string, save: (text: string) => Partial<NewProject>) => setAsk({ label, initial, empty: true, cancel: () => createMenu(draft), submit: text => {
+      try { again(save(text)) } catch (error) { view.setNotice(error instanceof Error ? error.message : String(error)); createMenu(draft) }
+    } })
+    const make = (explore: boolean) => {
+      writeNext.current = explore ? null : 'chat'
+      const { name, goal, repositories, attach, coordinator } = draft
+      return run({ type: 'create', name, repositories, ...(goal ? { goal } : {}), ...(attach.length ? { attach } : {}), ...(coordinator ? { coordinator } : {}), ...(explore ? { explore } : {}) })
+        // What was filled in is not lost to a mistake in it.
+        .then(made => { if (!made) { writeNext.current = null; createMenu(draft) } })
+    }
+    const listed = (paths: string[]) => paths.map(shortPath).join(', ')
+    setChoice({ label: `Create ${draft.name}`, options: [
       { label: 'Have the coordinator look it over first', detail: 'It proposes a setup and threads; uses its model.', run: () => make(true) },
       { label: 'Start empty', detail: 'It waits for your first message.', run: () => make(false) },
+      { label: `Goal: ${draft.goal.replace(/\s+/g, ' ') || 'none'}`, run: () => edit('Goal: what this work is for', draft.goal, goal => ({ goal: goal.trim() })) },
+      { label: `Files and folders: ${listed(draft.attach) || 'none'}`, run: () => edit('Files (copied) and folders (read in place), one path per line (^J)', draft.attach.join('\n'), text => ({ attach: pathLines(text, repository) })) },
+      { label: `Repositories: ${listed(draft.repositories) || 'none'}`, run: () => edit('Repositories, one path per line (^J)', draft.repositories.join('\n'), text => ({ repositories: pathLines(text, repository) })) },
+      { label: `Coordinator: ${agentText(draft.coordinator ?? { provider: 'claude' })}`, run: () => edit('Coordinator: provider[:account] [model] [effort]', agentText(draft.coordinator ?? { provider: 'claude' }), text => ({ coordinator: text.trim() ? parseAgent(text) : undefined })) },
     ] })
-  } })
+  }
+  const create = (): void => setAsk({ label: `New project (in ${repository})`, submit: name => createMenu({ name: name.trim(), goal: '', attach: [], repositories: [repository] }) })
   const respond = (value: { response?: 'once' | 'always' | 'reject'; answers?: Record<string, string[]> }) => pending && run({ type: 'answer', project: id, ...(thread ? { thread: thread.id } : {}), answer: { ask: pending.id, token: pending.token, ...value } })
   /** Goes through an agent's questions one at a time, then sends all the answers together. */
   const answerQuestions = (index = 0, answers: Record<string, string[]> = {}) => {
@@ -238,6 +264,7 @@ function ProjectsSurface({ services, theme, width, height, placement, zIndex, fo
       }
       case 'icon': return setAsk({ label: 'Icon: a character or emoji', initial: project.icon ?? '', submit: icon => patch({ icon }) })
       case 'running': return setAsk({ label: `Threads that may work at once, 1 to ${RUNNING_MAX}`, initial: String(project.maxRunning), submit: text => patch({ maxRunning: Number(text) }) })
+      case 'setup': return setAsk({ label: 'Setup command, run in each new worktree ($AGENT_VIEWER_REPOSITORY is your checkout; empty for none)', initial: project.setupCommand ?? '', long: true, submit: setupCommand => patch({ setupCommand }) })
       case 'alerts': return void patch({ alerts: ALERTS[(ALERTS.findIndex(([value]) => value === project.alerts) + 1) % ALERTS.length]![0] })
       case 'explore': return void run({ type: 'explore', project: id })
       case 'restart': return twice('restart', () => { void run({ type: 'restart-coordinator', project: id }) })
@@ -269,7 +296,7 @@ function ProjectsSurface({ services, theme, width, height, placement, zIndex, fo
   }
   const add = () => {
     if (!project) return
-    if (tab === 'context') setAsk({ label: 'Attach a file (copied) or folder (read in place): absolute path', submit: path => run({ type: 'attach', project: id, path }) })
+    if (tab === 'context') setAsk({ label: 'Attach a file (copied) or folder (read in place): its path', submit: path => run({ type: 'attach', project: id, path: pathOf(path, repository) }) })
     else if (tab === 'schedules') setAsk({ label: 'when | name | prompt, such as: every weekday at 9am | Digest | What needs me today?', submit: text => {
       const [when = '', name = '', ...prompt] = text.split('|').map(part => part.trim())
       return run({ type: 'schedule', project: id, when, name, prompt: prompt.join(' | '), enabled: true })
@@ -279,10 +306,10 @@ function ProjectsSurface({ services, theme, width, height, placement, zIndex, fo
       return run({ type: 'start-thread', project: id, title: title.slice(0, 120), task: task.join('\n').trim() || title })
     } })
   }
-  const addRepository = () => project && setAsk({ label: 'Add a repository: absolute path', initial: project.repositories.includes(repository) ? '' : repository, submit: path => run({ type: 'update', project: id, patch: { repositories: [...project.repositories, path] } }) })
+  const addRepository = () => project && setAsk({ label: 'Add a repository: its path', initial: project.repositories.includes(repository) ? '' : repository, submit: path => run({ type: 'update', project: id, patch: { repositories: [...project.repositories, pathOf(path, repository)] } }) })
   const submit = () => {
     const text = input.current?.plainText ?? ''
-    if (!ask || (!ask.long && !text.trim())) return
+    if (!ask || (!ask.long && !ask.empty && !text.trim())) return
     setAsk(null)
     void ask.submit(text)
   }
@@ -291,7 +318,7 @@ function ProjectsSurface({ services, theme, width, height, placement, zIndex, fo
     registerKeys(key => {
       if (!focused) return false
       if (ask) {
-        if (key.name === 'escape') { setAsk(null); return true }
+        if (key.name === 'escape') { setAsk(null); ask.cancel?.(); return true }
         if ((key.name === 'return' && !ask.long && !key.shift && !key.meta) || (key.ctrl && key.name === 's')) { submit(); return true }
         return false
       }

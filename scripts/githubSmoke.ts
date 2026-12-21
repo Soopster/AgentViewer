@@ -23,7 +23,7 @@ case "$1 $2" in
   "api repos/octo/repo/assignees?per_page=50") echo '["ann","me"]' ;;
   "label list") echo '[{"name":"bug","color":"d73a4a","description":"Broken"}]' ;;
   "pr list") echo '[{"number":7,"title":"Fix","state":"OPEN","isDraft":false,"url":"u","author":{"login":"a"},"headRefName":"f","baseRefName":"main","updatedAt":"t","reviewDecision":"APPROVED","labels":[{"name":"bug"}],"statusCheckRollup":[{"status":"COMPLETED","conclusion":"SUCCESS"},{"status":"IN_PROGRESS"}]}]' ;;
-  "api graphql") if echo "$*" | grep -q resolveReviewThread; then exit 0; fi; echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[{"id":"PRRT_abc12345","isResolved":false,"isOutdated":false,"path":"a.ts","line":4,"comments":{"totalCount":3,"nodes":[{"author":{"login":"rev"},"body":"nit\\u001b[0m"}]}}]}}}}}' ;;
+  "api graphql") if echo "$*" | grep -q resolveReviewThread; then exit 0; fi; if echo "$*" | grep -q isInMergeQueue && [ -n "$FAKE_GH_OLD" ]; then echo "Field 'isInMergeQueue' doesn't exist on type 'PullRequest'" >&2; exit 1; fi; echo '{"data":{"repository":{"pullRequest":{"isInMergeQueue":true,"reviewThreads":{"nodes":[{"id":"PRRT_abc12345","isResolved":false,"isOutdated":false,"path":"a.ts","line":4,"comments":{"totalCount":3,"nodes":[{"author":{"login":"rev"},"body":"nit\\u001b[0m"}]}}]}}}}}' ;;
   "release list") echo '[{"tagName":"v1.0.0","name":"One","isDraft":false,"isPrerelease":false,"isLatest":true,"publishedAt":"t"}]' ;;
   "release view") echo '{"tagName":"v1.0.0","name":"One","isDraft":false,"isPrerelease":false,"publishedAt":"t","body":"notes","author":{"login":"ann"},"assets":[{"name":"a.zip","size":10,"downloadCount":2}],"url":"ru"}' ;;
   "release create") echo "https://github.com/octo/repo/releases/tag/v2" ;;
@@ -180,6 +180,12 @@ const prs = await fetchGithubPrs(dir)
 assert.equal(prs[0].checks, 'pending'); assert.equal(prs[0].reviewDecision, 'APPROVED'); assert.deepEqual(prs[0].labels, ['bug'])
 process.env.GH_FAKE_PR = JSON.stringify({ number: 7, title: 'Fix', state: 'OPEN', statusCheckRollup: [{ name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'x' }], reviews: [{ author: { login: 'rev' }, state: 'APPROVED', body: 'ok', submittedAt: 't' }], reviewRequests: [{ login: 'bob' }], assignees: [], commits: [{ oid: 'abcdef123456', messageHeadline: 'c', authors: [{ login: 'ann' }] }], files: [{ path: 'a.ts', additions: 2, deletions: 1 }], comments: [], body: 'b' })
 const pr = await fetchGithubPr(dir, 7)
+assert.equal(pr.inMergeQueue, true)
+{
+  process.env.FAKE_GH_OLD = '1'; clearGithubCache()
+  assert.equal((await fetchGithubPr(dir, 7)).threads.length, 1, 'a server without merge queues still gives its review threads')
+  delete process.env.FAKE_GH_OLD; clearGithubCache()
+}
 assert.equal(pr.checkRuns[0].state, 'failure'); assert.deepEqual(pr.reviewRequests, ['bob']); assert.equal(pr.files[0].path, 'a.ts')
 assert.equal(pr.threads[0].body, 'nit', 'thread text scrubbed'); assert.equal(pr.threads[0].replies, 2); assert.equal(pr.threads[0].resolved, false)
 

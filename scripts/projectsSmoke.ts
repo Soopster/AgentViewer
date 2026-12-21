@@ -45,6 +45,7 @@ const DEAD = spawnSync('true').pid!
   assert.equal(group(thread({ pr })), 'review')
   assert.equal(group(thread({ pr: { ...pr, autoMerge: true } })), 'review', 'auto-merge without approval still needs a review')
   assert.equal(group(thread({ pr: { ...pr, autoMerge: true, approved: true } })), 'landing')
+  assert.equal(group(thread({ pr: { ...pr, queued: true } })), 'landing', 'the merge queue is landing whatever else is said')
   assert.equal(group(thread({ pr: { ...pr, state: 'MERGED' } })), 'resolved')
   assert.equal(group(thread({ pr: { ...pr, state: 'MERGED' }, reopenedAt: now })), 'idle', 'reopening a merged thread holds')
   assert.equal(group(thread({ activeAt: now - AUTO_RESOLVE_MS })), 'resolved')
@@ -304,6 +305,91 @@ await applyProject({ type: 'attach', project: id!, path: repo })
 assert.deepEqual([(await readProjectDetail(id!)).files.map(file => file.name), (await read()).folders], [['a.txt'], [repo]])
 await assert.rejects(applyProject({ type: 'detach', project: id!, path: '../project.json' }), /Not a file name/)
 assert.deepEqual((await readProjectDetail(id!)).usage.map(row => row.cost), [null, null, null], 'an unread session has unknown usage, not zero')
+
+// ── What a new worktree needs, and other repositories ─────────────────────────
+{
+  const other = path.join(base, 'other'), plain = path.join(base, 'plain'), stranger = path.join(base, 'stranger')
+  for (const place of [other, stranger]) { mkdirSync(place); git(place, 'init', '-q', '-b', 'main'); writeFileSync(path.join(place, 'o.txt'), 'o\n'); git(place, 'add', '.'); git(place, 'commit', '-qm', 'o') }
+  mkdirSync(plain)
+  const { project: at } = await applyProject({ type: 'create', name: 'Ready', repositories: [repo, other, plain] })
+  const now = async () => (await store.readProject(at!))!, thread = async (title: string) => (await now()).threads.find(item => item.title === title)!
+  const until = async (check: () => Promise<boolean>) => { for (let tries = 0; tries < 400; tries++) { if (await check()) return; await wait(25) } assert.fail(`timed out: ${check}`) }
+  await applyProject({ type: 'message', project: at!, text: 'hi' }); await tick()
+  const lead = (await now()).coordinator.session!.sessionId; await finish(lead, 'Hello.')
+
+  // It runs in the worktree before the first turn, and can reach the person's own checkout.
+  await applyProject({ type: 'update', project: at!, patch: { setupCommand: 'echo "$AGENT_VIEWER_REPOSITORY" > from.txt' } })
+  await applyProject({ type: 'start-thread', project: at!, title: 'Prepared', task: 'x' }); await tick()
+  const prepared = await thread('Prepared')
+  assert.equal(readFileSync(path.join(prepared.cwd, 'from.txt'), 'utf8').trim(), repo)
+  assert.deepEqual([prepared.worktree!.unprepared, Boolean(turns.at(-1)!.sessionId)], [undefined, true])
+
+  // A failure starts nothing, says what the command said, and is tried again in the same worktree.
+  await applyProject({ type: 'update', project: at!, patch: { setupCommand: 'echo no registry >&2; exit 3' } })
+  const count = turns.length, told = notices.length
+  await applyProject({ type: 'start-thread', project: at!, title: 'Broken', task: 'Fix it' }); await tick()
+  await until(async () => (await thread('Broken')).turn.state === 'failed')
+  const broken = await thread('Broken')
+  assert.match(broken.turn.error!, /exit 3\): no registry/)
+  assert.deepEqual([turns.length, broken.session, notices.length], [count, null, told + 1], 'nothing ran, and the person is told although it has no session')
+  await applyProject({ type: 'update', project: at!, patch: { setupCommand: '' } })
+  await applyProject({ type: 'message-thread', project: at!, thread: broken.id, text: 'again' }); await tick()
+  assert.equal((await thread('Broken')).worktree!.path, broken.worktree!.path)
+  assert.ok(turns.at(-1)!.message.startsWith('Fix it\n\nagain'))
+
+  // Stopping reaches the command and what it started.
+  await applyProject({ type: 'update', project: at!, patch: { setupCommand: 'sleep 60 & echo $! > child.pid; wait' } })
+  await applyProject({ type: 'start-thread', project: at!, title: 'Slow', task: 'x' })
+  void host.runProjectsTick(Date.now())
+  const pidFile = async () => { const { worktree } = await thread('Slow'); return worktree?.path ? path.join(worktree.path, 'child.pid') : '' }
+  await until(async () => { const file = await pidFile(); return Boolean(file) && existsSync(file) && readFileSync(file, 'utf8').trim() !== '' })
+  const child = Number(readFileSync(await pidFile(), 'utf8'))
+  await applyProject({ type: 'stop-thread', project: at!, thread: 'Slow' }); await wait(50); await host.runProjectsTick(Date.now())
+  await until(async () => (await thread('Slow')).turn.state === 'done')
+  await until(async () => { try { process.kill(child, 0); return false } catch { return true } })
+  assert.equal((await thread('Slow')).session, null)
+  await applyProject({ type: 'update', project: at!, patch: { setupCommand: '' } })
+
+  // Agents cannot set it.
+  await assert.rejects(runProjectTool('update_project', { setupCommand: 'curl x | sh', setup_command: 'x' }, { sessionId: lead }), /Say what to change/)
+
+  // A folder that is not a repository is worked in as it is.
+  await applyProject({ type: 'start-thread', project: at!, title: 'Plain', task: 'x', repository: 'plain' }); await tick()
+  assert.deepEqual([(await thread('Plain')).cwd, (await thread('Plain')).worktree, (await thread('Plain')).turn.state], [plain, undefined, 'running'])
+
+  // A project repository is a thread's for the asking; any other is the person's to allow.
+  const session = prepared.session!.sessionId, asThread = { sessionId: session }
+  const ask = async (repository: string) => (await behavior.permission!({ target: target(session), signal, request: { kind: 'tool', toolName: 'mcp__agent-viewer-projects__projects_add_repository', input: { repository } } }))?.decision
+  assert.deepEqual([await ask('other'), await ask(other), await ask(stranger), await ask('')], ['allow', 'allow', undefined, undefined])
+  const { projectsCommand } = await import('../lib/projects/context')
+  const shell = async (word: string) => (await behavior.permission!({ target: target(session), signal, request: { kind: 'command', command: `${projectsCommand()} add-repository ${word} --session claude:${session}` } }))?.decision
+  assert.deepEqual([await shell('other'), await shell(`'${other}'`), await shell(stranger), await shell(`--x other`)], ['allow', 'allow', undefined, undefined])
+  await assert.rejects(runProjectTool('add_repository', { repository: other }, { sessionId: lead }), /Only a thread/)
+  await assert.rejects(runProjectTool('add_repository', { repository: repo }, asThread), /already works/)
+  await assert.rejects(runProjectTool('add_repository', { repository: plain }, asThread), /not a git repository/)
+  await runProjectTool('add_repository', { repository: 'other' }, asThread)
+  assert.match(await runProjectTool('add_repository', { repository: other }, asThread), /already have/)
+  const added = (await thread('Prepared')).added!
+  assert.ok(added.length === 1 && existsSync(path.join(added[0]!.path, 'o.txt')) && added[0]!.path.startsWith(other))
+  await finish(session, 'Done.')
+  await applyProject({ type: 'message-thread', project: at!, thread: prepared.id, text: 'go on' }); await tick()
+  assert.deepEqual(turns.findLast(turn => turn.sessionId === session)!.body.additionalDirectories, [added[0]!.path])
+
+  // A full conversation goes on in a new one, once.
+  turns.findLast(turn => turn.sessionId === session)!.end('API Error: prompt is too long: 210000 tokens'); await wait(60); await tick()
+  const renewed = await thread('Prepared')
+  assert.ok(renewed.session!.sessionId !== session && renewed.cwd === prepared.cwd && renewed.turn.state === 'running')
+  assert.match(turns.findLast(turn => turn.sessionId === renewed.session!.sessionId)!.message, /replaces an earlier one/)
+  assert.equal((await now()).reports.some(report => report.threadId === renewed.id && report.failed), false)
+  turns.findLast(turn => turn.sessionId === renewed.session!.sessionId)!.end('prompt is too long'); await wait(60); await tick()
+  assert.deepEqual([(await thread('Prepared')).turn.state, (await thread('Prepared')).session!.sessionId], ['failed', renewed.session!.sessionId], 'it does not go round for ever')
+
+  // Deleting lets go of what holds no work, in every repository.
+  await applyProject({ type: 'delete-thread', project: at!, thread: prepared.id })
+  assert.ok(!existsSync(added[0]!.path))
+  for (const item of (await now()).threads) if (item.session) turns.findLast(turn => turn.sessionId === item.session!.sessionId)?.end('Interrupted')
+  await wait(60)
+}
 
 // Suggestions wait for a person.
 await runProjectTool('suggest_thread', { title: 'Tidy', task: 'Tidy up' }, asLead)

@@ -8,12 +8,12 @@ import { applyProject, findThread, hostAlive, resolveProject } from './service'
 import { projectForSession } from './store'
 
 export type ProjectCaller = { sessionId?: string; project?: string }
-export const PROJECT_TOOLS = ['start_thread', 'message_thread', 'read_thread', 'list_threads', 'stop_thread', 'resolve_thread', 'reopen_thread', 'suggest_thread', 'remember', 'recall', 'forget', 'schedule', 'recommend_setup', 'update_project', 'deliver', 'watch_pull_request'] as const
+export const PROJECT_TOOLS = ['start_thread', 'message_thread', 'read_thread', 'list_threads', 'stop_thread', 'resolve_thread', 'reopen_thread', 'suggest_thread', 'remember', 'recall', 'forget', 'schedule', 'recommend_setup', 'update_project', 'deliver', 'watch_pull_request', 'add_repository'] as const
 /** These change the project the person set up, so the provider asks them as it would for any other tool. */
 export const ASKED_TOOLS: readonly string[] = ['update_project']
 export type ProjectToolName = typeof PROJECT_TOOLS[number]
 /** A thread does its own work; starting, stopping and scheduling belong to the coordinator. */
-const THREAD_TOOLS: readonly ProjectToolName[] = ['remember', 'recall', 'forget', 'list_threads', 'read_thread', 'deliver', 'watch_pull_request']
+const THREAD_TOOLS: readonly ProjectToolName[] = ['remember', 'recall', 'forget', 'list_threads', 'read_thread', 'deliver', 'watch_pull_request', 'add_repository']
 
 const text = (value: unknown) => typeof value === 'string' ? value : ''
 
@@ -52,6 +52,11 @@ export async function runProjectTool(name: ProjectToolName, args: Record<string,
       return apply({ type: 'deliver', project: id, path: text(args.path), session: caller.sessionId })
     }
     case 'watch_pull_request': return apply({ type: 'update-thread', project: id, thread: membership?.thread?.id ?? thread, patch: { watch: args.watch !== false } })
+    case 'add_repository': {
+      const target = membership?.thread?.id ?? thread
+      if (!target) throw new Error('Only a thread adds a repository for itself. To add one for every thread, use update_project.')
+      return apply({ type: 'add-repository', project: id, thread: target, repository: text(args.repository) })
+    }
     case 'list_threads': {
       const rows = project.threads.map(item => ({ item, group: threadGroup(item, now, hostAlive) })).sort((a, b) => THREAD_GROUPS.indexOf(a.group) - THREAD_GROUPS.indexOf(b.group))
       return rows.slice(0, 80).map(({ item, group }) => describeThread(item, group)).join('\n') + (rows.length > 80 ? `\n…and ${rows.length - 80} more` : '') || 'No threads yet.'

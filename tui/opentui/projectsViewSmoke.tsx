@@ -2,6 +2,7 @@
 // The Projects panel over a stand-in service: grouping, keys, the mouse, two-press deletes, the
 // message box, seeds from commands, and a narrow terminal.
 import assert from 'node:assert/strict'
+import { homedir } from 'node:os'
 import { useState } from 'react'
 import { act, testRender } from './testRender'
 import { DARK_THEME } from '../theme'
@@ -19,6 +20,7 @@ const project = (id: string, name: string, patch: Partial<ProjectView> = {}): Pr
 const first = project('one', 'Checkout', { threads: [thread('a', 'Build API', { turn: { state: 'running', hostPid: 1, at: now } }), thread('b', 'Pick a database', { turn: { state: 'done', hostPid: 1, at: now, asked: true }, lastReply: 'I looked at two.\nPostgres or SQLite?' })], groups: { a: 'working', b: 'waiting' }, waiting: 1, suggestions: [{ id: 'sug', title: 'Tidy', task: 'Tidy up' }] })
 let talk: import('../../lib/projects/model').ProjectConversation = { entries: [], tasks: [], cut: false, doing: null }
 const applied: ProjectOperation[] = [], opened: string[] = []
+let refuse = false
 let projects = [first, project('two', 'Second')]
 const services = {
   repository: { cwd: '/r', sessionId: null }, session: { session: { provider: 'pi', sessionId: 'mine', cwd: '/r', summary: 'My chat' } }, 'session-navigation': { open: (ref: { sessionId: string }) => { opened.push(ref.sessionId) } },
@@ -27,7 +29,7 @@ const services = {
     conversation: async () => talk,
     recent: async () => [{ provider: 'codex' as const, sessionId: 'old', cwd: '/r', title: 'Old work', at: now }],
     detail: async () => ({ filesPath: '/p/files', notes: [{ name: 'MEMORY.md', title: 'Index', content: '- x', sha256: '1' }, { name: 'db.md', title: 'Database', content: '# Database', sha256: '2' }], files: [], schedules: [], usage: [{ label: 'Coordinator', provider: 'claude', tokens: 1200, cost: 0.5 }, { label: 'Build API', provider: 'codex', tokens: null, cost: null }] }),
-    apply: async (operation: ProjectOperation) => { applied.push(operation); return { message: `did ${operation.type}` } },
+    apply: async (operation: ProjectOperation) => { if (refuse) throw new Error('refused'); applied.push(operation); return { message: `did ${operation.type}` } },
   },
 }
 let keys: (key: any) => boolean | void = () => false
@@ -159,6 +161,8 @@ await press('z'); assert.ok(!frame().includes('Waiting on you ·') && frame().in
 await press('R', { shift: true }); await press('R', { shift: true }); assert.deepEqual(applied.at(-1), { type: 'restart-coordinator', project: 'one' })
 await press('z'); assert.ok(frame().includes('Waiting on you ·'))
 await press('5'); await click('Pull requests'); await press('return'); assert.deepEqual(applied.at(-1), { type: 'update', project: 'one', patch: { pullRequests: 'ready' } })
+await click('Setup command'); await press('return'); await act(async () => { await t.mockInput.typeText('npm ci') }); await settle(); await press('s', { ctrl: true })
+assert.deepEqual(applied.at(-1), { type: 'update', project: 'one', patch: { setupCommand: 'npm ci' } })
 await act(async () => { t.renderer.destroy() })
 
 // Empty.
@@ -168,5 +172,16 @@ assert.ok(frame().includes('n new project here'))
 await press('n'); await act(async () => { await t.mockInput.typeText('Fresh') }); await settle(); await press('return')
 assert.ok(frame().includes('1 Have the coordinator look it over first')); await press('2')
 assert.deepEqual(applied.at(-1), { type: 'create', name: 'Fresh', repositories: ['/r'] })
+// The same menu takes a goal, files, repositories and the coordinator; Esc in one goes back to it, and a refusal keeps it all.
+projects = []; stored.clear()
+await act(async () => { t.renderer.destroy() }); t = await mount(100, 30); await settle(150)
+const fill = async (option: string, text: string) => { await press(option); await act(async () => { await t.mockInput.typeText(text) }); await settle(); await press('return') }
+await press('n'); await act(async () => { await t.mockInput.typeText('Full') }); await settle(); await press('return')
+await fill('3', 'Ship it'); assert.ok(frame().includes('3 Goal: Ship it'))
+await fill('4', '~/notes.md'); await fill('4', '\ndocs'); assert.ok(frame().includes('notes.md'))
+await press('3'); await press('escape'); assert.ok(frame().includes('3 Goal: Ship it') && frame().includes('1 Have the coordinator'), 'Esc goes back to the menu')
+refuse = true; await press('1'); assert.ok(frame().includes('3 Goal: Ship it') && frame().includes('refused'), 'what was filled in is kept')
+refuse = false; await press('1')
+assert.deepEqual(applied.at(-1), { type: 'create', name: 'Full', repositories: ['/r'], goal: 'Ship it', attach: [`${homedir()}/notes.md`, '/r/docs'], explore: true })
 console.log('projects view smoke passed')
 process.exit(0)

@@ -173,6 +173,7 @@ export type GithubPrDetail = GithubPrSummary & {
   changedFiles: number
   /** Auto-merge is on: GitHub merges it once its requirements are met. */
   autoMerge?: boolean
+  inMergeQueue?: boolean
   mergeable: string
   mergeStateStatus: string
   reviewRequests: string[]

@@ -5,10 +5,11 @@
 import type { SessionMessage } from '../types'
 import { PROJECT_CONTEXT_TAG, REPORTS_MESSAGE, coordinatorContext, threadContext } from './context'
 import { conversationText } from './conversation'
-import { REPORT_MAX_CHARS, threadGroup, type Project, type ProjectAgentChoice, type ProjectAnswer, type ProjectAsk, type ProjectReport, type ProjectSessionRef, type ProjectThread, type ProjectTurn } from './model'
+import { REPORT_MAX_CHARS, threadGroup, type Project, type ProjectAgentChoice, type ProjectAnswer, type ProjectAsk, type ProjectReport, type ProjectSessionRef, type ProjectThread, type ProjectTurn, type ProjectWorktree } from './model'
 import { filesDirectory, listFiles, memoryDirectory, readMemoryIndex } from './memory'
-import { hostAlive, restartCoordinator, restartThread, retargetSchedules } from './service'
+import { hostAlive, restartCoordinator, restartThread, retargetSchedules, watchPullRequest } from './service'
 import { anyProjects, listProjects, projectForSession, readProject, updateProject } from './store'
+import { createThreadWorktree, runSetupCommand } from './worktrees'
 
 export const REPORT_SETTLE_MS = 2_500
 /** How long the settled-turn hook has before the runner records the end itself. */
@@ -21,6 +22,8 @@ const LOST_TURN_MS = 30_000
 /** How long a report waits for work its turn left running, and how long that work is believed without news. */
 const BACKGROUND_HOLD_MS = 5 * 60_000
 const BACKGROUND_MAX_MS = 60 * 60_000
+/** What providers say when a conversation no longer fits its model. */
+const CONTEXT_FULL = /prompt is too long|input is too long|context[ _-]?(?:window|length|limit)|contextWindowExceeded|ran out of (?:room|context)|maximum context/i
 const CONTINUE_MESSAGE = 'The usage limit has reset. Continue where you left off.'
 
 type RunningTurn = { sessionId: string; provider: string; asks: ProjectAsk[] }
@@ -35,9 +38,12 @@ export type ProjectHostDeps = {
   running: () => Promise<RunningTurn[]>
   readMessages: (session: ProjectSessionRef, limit: number) => Promise<SessionMessage[]>
   setTitle: (session: ProjectSessionRef, title: string) => Promise<void>
-  createWorktree: (repoRoot: string, title: string, base?: string) => Promise<{ path: string; branch: string; repoRoot: string }>
-  removeWorktree: (worktree: { path: string; branch: string; repoRoot: string }) => Promise<void>
-  readPullRequest: (cwd: string, number: number, repo: string) => Promise<{ state: string; approved: boolean; autoMerge: boolean }>
+  /** Null when the folder cannot have one. */
+  createWorktree: (repoRoot: string, title: string, base?: string) => Promise<ProjectWorktree | null>
+  removeWorktree: (worktree: ProjectWorktree) => Promise<void>
+  /** Why it failed, or null. */
+  runSetup: (command: string, worktree: ProjectWorktree, signal: AbortSignal) => Promise<string | null>
+  readPullRequest: (cwd: string, number: number, repo: string) => Promise<{ state: string; approved: boolean; autoMerge: boolean; queued?: boolean }>
   linkPullRequest: (session: ProjectSessionRef, pr: { url: string; number: number; repo: string }, cwd: string) => Promise<void>
   /** When this account's exhausted limit resets, if the provider says. */
   limitResetsAt: (session: ProjectSessionRef, error: string) => Promise<number | null>
@@ -65,19 +71,6 @@ async function pendingAsks(item: { sessionId: string; provider: ProjectSessionRe
     ...(ask.elicitation?.mode === 'url' || ask.questions?.some(question => question.secret || question.externalUrl) ? { inChat: true } : {}),
   }))
   return asks.length ? asks : [{ id: 'unknown', token: '', title: 'It needs an answer', inChat: true }]
-}
-
-/** Where a thread's branch starts: the repository's default branch, not whatever happens to be checked out. */
-export async function defaultBranch(repoRoot: string): Promise<string | undefined> {
-  const { execFile } = await import('node:child_process')
-  const git = (...args: string[]) => new Promise<string | null>(resolve => execFile('git', args, { cwd: repoRoot, timeout: 15_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? 'ssh -oBatchMode=yes' } }, (error, stdout) => resolve(error ? null : stdout.trim())))
-  const remote = await git('rev-parse', '--abbrev-ref', 'origin/HEAD')
-  const name = remote?.startsWith('origin/') ? remote.slice(7) : null
-  if (!name) { for (const branch of ['main', 'master']) if (await git('rev-parse', '--verify', '--quiet', `refs/heads/${branch}`)) return branch; return undefined }
-  // Offline, or with no credentials at hand, the last fetched state stands.
-  await git('fetch', '--quiet', 'origin', name)
-  // Commits not pushed yet are part of what the person has.
-  return await git('merge-base', '--is-ancestor', `origin/${name}`, `refs/heads/${name}`) === null ? `origin/${name}` : name
 }
 
 const nativeDeps: ProjectHostDeps = {
@@ -110,7 +103,8 @@ const nativeDeps: ProjectHostDeps = {
     } })
     if (result.ok === false) throw new Error('The provider did not take the answer')
   },
-  createWorktree: async (repoRoot, title, base) => { const task = await (await import('../worktreeTasks')).createWorktreeTask(repoRoot, title, base ?? await defaultBranch(repoRoot)); return { path: task.path, branch: task.branch, repoRoot: task.repoRoot } },
+  createWorktree: createThreadWorktree,
+  runSetup: runSetupCommand,
   removeWorktree: async worktree => {
     const { listWorktreeTasks, removeWorktreeTask } = await import('../worktreeTasks')
     const task = (await listWorktreeTasks(worktree.repoRoot)).find(item => item.branch === worktree.branch)
@@ -118,7 +112,7 @@ const nativeDeps: ProjectHostDeps = {
   },
   readPullRequest: async (cwd, number, repo) => {
     const pr = await (await import('../github/prs')).fetchGithubPr(cwd, number, repo)
-    return { state: pr.state, approved: pr.reviewDecision === 'APPROVED', autoMerge: pr.autoMerge === true }
+    return { state: pr.state, approved: pr.reviewDecision === 'APPROVED', autoMerge: pr.autoMerge === true, queued: pr.inMergeQueue === true }
   },
   linkPullRequest: async (session, pr, cwd) => {
     const [{ updateSessionInboxState }, { findPrWatch, startPrWatch }] = await Promise.all([import('../sessionInbox'), import('../github/watchStore')])
@@ -166,6 +160,9 @@ const turnBody = (agent: ProjectAgentChoice & { permissionMode?: string }, cwd: 
   ...(agent.permissionMode && agent.provider === 'claude' ? { permissionMode: agent.permissionMode } : {}),
 })
 
+/** Setup commands under way here, so a thread can be stopped before it has a session. */
+const setups = new Map<string, AbortController>()
+
 async function runThread(project: Project, thread: ProjectThread, texts: string[]): Promise<void> {
   let failure: string | null = null
   let session = thread.session
@@ -173,25 +170,43 @@ async function runThread(project: Project, thread: ProjectThread, texts: string[
     let isPending = false
     if (!session) {
       let { cwd } = thread, worktree = thread.worktree
+      let made = false
       if (worktree && !worktree.path) {
-        worktree = await deps.createWorktree(worktree.repoRoot, thread.title, worktree.base)
-        cwd = worktree.path
+        const created = await deps.createWorktree(worktree.repoRoot, thread.title, worktree.base)
+        // Nothing to branch from: it works in the folder itself.
+        cwd = created?.path ?? worktree.repoRoot
+        worktree = created ? { ...created, ...(project.setupCommand ? { unprepared: true } : {}) } : undefined
+        made = created !== null
+      }
+      if (worktree?.unprepared) {
+        const recorded = worktree
+        // Kept from here on, so another try goes on in the same worktree.
+        await changeThread(project.id, thread.id, value => { value.cwd = cwd; value.worktree = recorded })
+        made = false
+        if (project.setupCommand) {
+          const key = `${project.id}:${thread.id}`, stop = new AbortController()
+          setups.set(key, stop)
+          const failed = await deps.runSetup(project.setupCommand, recorded, stop.signal).finally(() => setups.delete(key))
+          if (failed) throw new Error(`${failed}\nFix it in Settings, then message this thread to try again.`)
+        }
+        const { unprepared: _done, ...ready } = recorded
+        worktree = ready
       }
       try {
         const created = await deps.createSession(thread.agent, cwd, thread.title)
         ;({ isPending } = created)
         session = created.session
       } catch (error) {
-        if (worktree && !thread.worktree?.path) await deps.removeWorktree(worktree).catch(() => {})
+        if (worktree && made) await deps.removeWorktree(worktree).catch(() => {})
         throw error
       }
       // Recorded before the turn is sent: the turn's own hook looks the session up here.
-      await changeThread(project.id, thread.id, value => { value.session = session; value.cwd = cwd; if (worktree) value.worktree = worktree })
+      await changeThread(project.id, thread.id, value => { value.session = session; value.cwd = cwd; if (worktree) value.worktree = worktree; else delete value.worktree })
       // A restarted thread's pull request is followed from its new session.
       if (thread.pr?.state === 'OPEN' && !thread.unwatched) await deps.linkPullRequest(session, thread.pr, cwd).catch(() => {})
       thread = { ...thread, cwd, session }
     }
-    failure = await deps.runTurn(session!, turnBody(thread.agent, thread.cwd, texts.join('\n\n'), isPending))
+    failure = await deps.runTurn(session!, { ...turnBody(thread.agent, thread.cwd, texts.join('\n\n'), isPending), ...(thread.added?.length && thread.agent.provider === 'claude' ? { additionalDirectories: thread.added.map(item => item.path) } : {}) })
   } catch (error) { failure = message(error) }
   await finish(project.id, thread.id, session, failure)
 }
@@ -234,14 +249,26 @@ type Settlement = { error?: string; reply?: string; pr?: { url: string; number: 
 async function settle(projectId: string, threadId: string | null, outcome: Settlement, now = Date.now()): Promise<boolean> {
   let recorded = false
   let note: { session: ProjectSessionRef; title: string; detail: string } | null = null
+  let renewed: ProjectThread | null = null
   await updateProject(projectId, project => {
     const owner = threadId ? project.threads.find(item => item.id === threadId) : project.coordinator
     if (!owner || owner.turn.state !== 'running' || owner.turn.hostPid !== process.pid) return false
     recorded = true
+    // A full conversation cannot take another message; a new one, told how this ended, can. Once, or it could go round for ever.
+    const full = threadId ? project.threads.find(item => item.id === threadId)! : null
+    if (full?.session && !full.renewed && !full.restart && !owner.turn.stopped && outcome.error && !outcome.continueAt && CONTEXT_FULL.test(outcome.error)) {
+      delete full.stopRequested; delete full.answers
+      restartThread(full, now)
+      full.renewed = true
+      renewed = { ...full, session: full.previous ?? null }
+      return
+    }
     // A turn a person is having with it tells them nothing new.
     const speaks = threadId ? project.alerts === 'turns' : project.autoWakes > 0
-    if (owner.session && !owner.turn.stopped && project.alerts !== 'off' && (outcome.error || speaks))
-      note = { session: owner.session, title: `${project.name}: ${threadId ? `${(owner as ProjectThread).title} ` : 'the coordinator '}${outcome.error ? 'stopped with an error' : threadId ? 'finished' : 'has an update'}`, detail: (outcome.error ?? outcome.reply ?? '').slice(0, 600) }
+    // A thread that never got a session is spoken for by its coordinator.
+    const speaker = owner.session ?? project.coordinator.session
+    if (speaker && !owner.turn.stopped && project.alerts !== 'off' && (outcome.error || speaks))
+      note = { session: speaker, title: `${project.name}: ${threadId ? `${(owner as ProjectThread).title} ` : 'the coordinator '}${outcome.error ? 'stopped with an error' : threadId ? 'finished' : 'has an update'}`, detail: (outcome.error ?? outcome.reply ?? '').slice(0, 600) }
     if (owner.turn.stopped) outcome = { ...outcome, error: undefined, continueAt: null, background: undefined, reply: 'Stopped before it finished, on request.' }
     const reply = outcome.reply?.trim() ?? ''
     owner.turn = { state: outcome.error ? 'failed' : 'done', hostPid: process.pid, at: now, ...(outcome.error ? { error: outcome.error } : {}), ...(!outcome.error && reply.endsWith('?') ? { asked: true } : {}), ...(!outcome.error && outcome.background ? { background: outcome.background } : {}) }
@@ -254,12 +281,14 @@ async function settle(projectId: string, threadId: string | null, outcome: Settl
     if (!threadId) { if (project.coordinator.restart) restartCoordinator(project); return }
     const thread = owner as ProjectThread
     thread.activeAt = now
+    if (!outcome.error) delete thread.renewed
     if (thread.restart) { restartThread(thread, now); return }
     if (outcome.pr && thread.pr?.url !== outcome.pr.url) thread.pr = { ...outcome.pr, state: 'OPEN', approved: false, autoMerge: false }
     const text = (outcome.error ? thread.turn.error! : reply || 'The turn ended without a reply.').slice(0, REPORT_MAX_CHARS)
     const report: ProjectReport = { threadId, at: now, text, ...(outcome.error ? { failed: true } : {}), ...(thread.turn.background ? { holdUntil: now + BACKGROUND_HOLD_MS } : {}) }
     project.reports = [...project.reports.filter(item => item.threadId !== threadId), report]
   }, now)
+  if (renewed) await watchPullRequest(renewed, false).catch(() => {})
   if (note) { const { session, title, detail } = note as { session: ProjectSessionRef; title: string; detail: string }; await deps.notify(session, title, detail).catch(() => {}) }
   return recorded
 }
@@ -280,7 +309,8 @@ export async function settleSession(session: ProjectSessionRef, read?: (limit: n
   // Claude can answer a spent limit with an ordinary-looking reply rather than a failed turn.
   const continueAt = reply.length < 500 ? await deps.limitResetsAt(session, reply).catch(() => null) : null
   const left = await deps.background(session).catch(() => null)
-  if (!await settle(project.id, thread?.id ?? null, continueAt ? { error: reply, continueAt } : { reply, pr, ...(thread && left?.live ? { background: left.at } : {}) })) return
+  const full = reply.length < 200 && /^\s*(?:API Error[^\n]*)?prompt is too long/i.test(reply)
+  if (!await settle(project.id, thread?.id ?? null, continueAt ? { error: reply, continueAt } : full ? { error: reply } : { reply, pr, ...(thread && left?.live ? { background: left.at } : {}) })) return
   if (thread && pr && thread.pr?.url !== pr.url && !thread.unwatched) await deps.linkPullRequest(session, pr, thread.cwd).catch(() => {})
   // Some providers have nothing to rename until the first turn has been written.
   const owner = thread ?? project.coordinator
@@ -376,7 +406,12 @@ async function followBackground(project: Project, now: number): Promise<void> {
 
 async function followOwnTurns(project: Project, running: RunningTurn[], now: number): Promise<void> {
   for (const [threadId, owner] of [[null, project.coordinator], ...project.threads.map(thread => [thread.id, thread] as const)] as const) {
-    if (owner.turn.state !== 'running' || owner.turn.hostPid !== process.pid || !owner.session) continue
+    if (owner.turn.state !== 'running' || owner.turn.hostPid !== process.pid) continue
+    if (!owner.session) {
+      const setup = owner.stopRequested ? setups.get(`${project.id}:${threadId}`) : undefined
+      if (setup) { await updateProject(project.id, value => { const item = ownerOf(value, threadId); if (!item) return false; delete item.stopRequested; item.turn.stopped = true }); setup.abort() }
+      continue
+    }
     const session = owner.session
     const live = running.find(item => item.sessionId === session.sessionId && item.provider === session.provider)
     if (owner.stopRequested && live) {
@@ -463,7 +498,7 @@ async function refreshPullRequests(project: Project, now: number): Promise<void>
     // Unreadable is not closed: the last known state stands.
     const next = await deps.readPullRequest(thread.cwd, pr.number, pr.repo).catch(() => null)
     if (!next || !['OPEN', 'CLOSED', 'MERGED'].includes(next.state)) continue
-    if (next.state === pr.state && next.approved === pr.approved && next.autoMerge === pr.autoMerge) continue
+    if (next.state === pr.state && next.approved === pr.approved && next.autoMerge === pr.autoMerge && Boolean(next.queued) === Boolean(pr.queued)) continue
     await changeThread(project.id, thread.id, value => { if (value.pr?.url === pr.url) Object.assign(value.pr, next); if (next.state === 'MERGED') delete value.reopenedAt })
   }
 }

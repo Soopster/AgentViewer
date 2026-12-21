@@ -31,13 +31,13 @@ export function SessionContextMenu({ menu, onClose, onOpen, onRename }: {
   }, [onClose])
   const { session } = menu
   useDisabledPlugins()
-  // Plugin commands about this session: the ones the session toolbar offers. The session is opened first and the
+  // Plugin commands about this session: the ones the session toolbar offers, and any that ask to be here. The session is opened first and the
   // command then runs in its view, which resolves the target itself. A repository command (`sessionMenu`) is not
   // offered here: the app host runs those against the folder in view, which is the old one until the open settles.
   const pluginItems = listPluginCommands('web')
     .filter(command => !command.webDashboard && !command.webReader && isPluginEnabled(command.pluginId)
       && (!command.providers || command.providers.includes(session.provider ?? LEGACY_SESSION_PROVIDER))
-      && command.requires === 'session' && command.webToolbarLabel)
+      && command.requires === 'session' && (command.webToolbarLabel || command.sessionMenu))
     .map(command => ({ label: command.webToolbarLabel ?? command.label, run: () => { onOpen(session); dispatchPluginCommandWhenShown(command.id, session) } }))
   const inbox = currentSessionInbox(session)
   const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}) }

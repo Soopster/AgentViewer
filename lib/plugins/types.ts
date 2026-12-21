@@ -115,7 +115,7 @@ type PluginCommandCommon = {
   readonly webViewMenuLabel?: string
   /** Expose an application settings overlay from View Studio's Plugins section. */
   readonly viewStudio?: { readonly label: string; readonly description: string }
-  /** Also offered in a session's context menu when the session has a working directory (a repository-scoped command about that session's folder). Session-scoped commands are always offered there. */
+  /** Also offered in a session's context menu when the session has a working directory (a repository-scoped command about that session's folder). Session-scoped commands are always offered there in the terminal; on the Web this asks for one without a toolbar button. */
   readonly sessionMenu?: boolean
   /** A composer action button which dispatches this command through the host. */
   readonly webComposerLabel?: string

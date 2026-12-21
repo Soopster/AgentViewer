@@ -12,6 +12,7 @@ const USAGE = `Usage: agent-viewer project <verb> [options]
   message --project id --text "..."            write to the coordinator
   pause | resume | archive | delete --project id     (delete needs --yes)
   explore | stop-coordinator | restart-coordinator --project id
+  set-setup "npm ci" --project id               run in each new worktree before its thread starts ("" for none)
   answer <thread|coordinator> allow|always|reject --project id     answer what it is asking
   delete-thread <id> --yes
   restart-thread <id> --project id             go on in a new session, in the same folder
@@ -21,6 +22,7 @@ const USAGE = `Usage: agent-viewer project <verb> [options]
   stop-thread <id>                 resolve-thread <id>   reopen-thread <id>
   suggest-thread --title t --task t                 deliver <path>
   watch-pull-request <id> [--off]
+  add-repository <path or name> [--thread id]      a worktree of another repository, for that thread only
   recommend-setup --kind repository|schedule|instructions [--path p] [--name n] [--when w] [--text t] [--why w]
   update-project [--goal g] [--instructions i] [--add-repository p] [--remove-repository p]
   remember --title t --text t      recall [query]        forget <note>
@@ -76,6 +78,11 @@ async function main(argv: string[]): Promise<number> {
     out((await applyProject({ type: 'answer', project: project.id, ...(thread ? { thread: thread.id } : {}), answer: { ask: ask.id, token: ask.token, response: reply } })).message)
     return 0
   }
+  if (verb === 'set-setup') {
+    if (!flag('project') || rest.length !== 1) throw new UsageError('set-setup needs one quoted command and --project')
+    out((await applyProject({ type: 'update', project: flag('project')!, patch: { setupCommand: rest[0] } })).message)
+    return 0
+  }
   if (verb === 'delete-thread' || verb === 'restart-thread') {
     if (verb === 'delete-thread' && !flag('yes')) throw new UsageError('Deleting a thread cannot be undone. Add --yes to go ahead.')
     out((await applyProject({ type: verb, project: flag('project') ?? '', thread: rest[0] ?? '' })).message)
@@ -96,6 +103,7 @@ async function main(argv: string[]): Promise<number> {
   if (flag('no-worktree')) args.worktree = false
   if (tool.endsWith('_thread')) args.thread ??= rest[0]
   if (tool === 'watch_pull_request') { args.thread ??= rest[0]; if (flag('off')) args.watch = false }
+  if (tool === 'add_repository') args.repository = rest[0]?.startsWith('.') ? path.resolve(rest[0]) : rest[0]
   if (tool === 'deliver') args.path = path.resolve(rest[0] ?? '')
   if (tool === 'recall') args.query ??= rest.join(' ')
   if (tool === 'forget') args.note ??= rest[0]

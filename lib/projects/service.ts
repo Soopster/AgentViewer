@@ -166,7 +166,7 @@ async function sessionThread(from: ProjectSourceSession, now: number): Promise<P
 }
 
 /** Follow its pull request, or stop. A project that is not running wakes nobody. */
-async function watchPullRequest(thread: ProjectThread, on: boolean): Promise<void> {
+export async function watchPullRequest(thread: ProjectThread, on: boolean): Promise<void> {
   if (!thread.session || !thread.pr) return
   const { findPrWatch, startPrWatch, stopPrWatch } = await import('../github/watchStore')
   const { provider, sessionId, providerInstanceId } = thread.session
@@ -211,14 +211,17 @@ const anyRunning = (project: Project) => [project.coordinator.turn, ...project.t
 /** Lets a removed thread go: nothing watches for it, and its worktree goes only if that loses nothing. Returns what was kept. */
 async function leaveThread(thread: ProjectThread): Promise<string | null> {
   await watchPullRequest(thread, false)
-  if (!thread.worktree?.path) return null
   const { listWorktreeTasks, removeWorktreeTask } = await import('../worktreeTasks')
-  const task = (await listWorktreeTasks(thread.worktree.repoRoot)).find(item => item.branch === thread.worktree!.branch)
-  if (!task) return null
-  const name = `${task.branch} (${task.path})`
-  // An open pull request's branch is kept even when it is level with this checkout.
-  if (task.dirtyFiles !== 0 || task.aheadCommits !== 0 || thread.pr?.state === 'OPEN') return name
-  return removeWorktreeTask(task).then(() => null, () => name)
+  const kept: string[] = []
+  for (const worktree of [thread.worktree, ...thread.added ?? []]) {
+    if (!worktree?.path) continue
+    const task = (await listWorktreeTasks(worktree.repoRoot)).find(item => item.branch === worktree.branch)
+    if (!task) continue
+    // An open pull request's branch is kept even when it is level with this checkout.
+    const wanted = task.dirtyFiles !== 0 || task.aheadCommits !== 0 || thread.pr?.state === 'OPEN'
+    if (wanted || !await removeWorktreeTask(task).then(() => true, () => false)) kept.push(`${task.branch} (${task.path})`)
+  }
+  return kept.join(', ') || null
 }
 
 /** Removes what is certainly unwanted and names the rest: a worktree with work in it is never deleted. */
@@ -272,7 +275,7 @@ export async function applyProject(operation: ProjectOperation, now = Date.now()
     await insertProject(project)
     const missed: string[] = []
     for (const path of operation.attach ?? []) await applyProject({ type: 'attach', project: id, path }, now).catch(error => missed.push(error instanceof Error ? error.message : String(error)))
-    return { message: `Created ${name}${missed.length ? `. Not attached: ${missed.join('; ')}` : ''}`, project: id }
+    return { message: `Created ${name}${missed.length ? `. Not attached: ${missed.join('; ')}` : ''}`, project: id, ...(missed.length ? { incomplete: true } : {}) }
   }
 
   const project = await resolveProject(operation.project)
@@ -291,6 +294,7 @@ export async function applyProject(operation: ProjectOperation, now = Date.now()
         if (patch.instructions !== undefined) value.instructions = optional(patch.instructions, 'Instructions', INSTRUCTIONS_MAX_CHARS)
         if (patch.repositories !== undefined) value.repositories = [...new Set(patch.repositories.map(directory))]
         if (patch.threadDefaults !== undefined) value.threadDefaults = { ...agentChoice(patch.threadDefaults), ...(patch.threadDefaults.permissionMode ? { permissionMode: patch.threadDefaults.permissionMode } : {}) }
+        if (patch.setupCommand !== undefined) value.setupCommand = optional(patch.setupCommand, 'The setup command', 4_000) || undefined
         if (patch.maxRunning !== undefined) { if (!Number.isInteger(patch.maxRunning) || patch.maxRunning < 1 || patch.maxRunning > RUNNING_MAX) throw new Error(`Threads at once is a number from 1 to ${RUNNING_MAX}`); value.maxRunning = patch.maxRunning }
         if (patch.alerts !== undefined) { if (!['attention', 'turns', 'off'].includes(patch.alerts)) throw new Error('Alerts are attention, turns or off'); value.alerts = patch.alerts }
         if (patch.pullRequests !== undefined) { if (!['asked', 'ready'].includes(patch.pullRequests)) throw new Error('Pull requests are opened when asked or when ready'); value.pullRequests = patch.pullRequests }
@@ -458,6 +462,17 @@ export async function applyProject(operation: ProjectOperation, now = Date.now()
       })
       if (patch.watch !== undefined) await watchPullRequest(thread!, patch.watch && project.status === 'active')
       return done(patch.watch === undefined ? `Changed [${thread!.id}] ${thread!.title}; it applies from the next turn` : patch.watch ? 'It follows its pull request again' : 'It no longer follows its pull request', thread!.id)
+    }
+    case 'add-repository': {
+      active(project)
+      const thread = findThread(project, operation.thread)
+      const wanted = project.repositories.find(item => item === operation.repository || path.basename(item) === operation.repository) ?? directory(operation.repository)
+      if (wanted === (thread.worktree?.repoRoot ?? thread.cwd)) throw new Error('This thread already works in that repository')
+      const known = thread.added?.find(item => item.repoRoot === wanted)
+      const made = known ?? await (await import('./worktrees')).createThreadWorktree(wanted, thread.title)
+      if (!made) throw new Error(`${wanted} is not a git repository with a commit to branch from`)
+      if (!known) await change(value => { const item = findThread(value, thread.id); item.added = [...item.added ?? [], { ...made, repoRoot: wanted }] })
+      return done(`${known ? 'You already have' : 'Added'} ${wanted} to this thread only: work in ${made.path}, on branch ${made.branch}. Read its CLAUDE.md or AGENTS.md before you change anything; its dependencies are not installed.`, thread.id)
     }
     case 'recommend': {
       const { item } = operation

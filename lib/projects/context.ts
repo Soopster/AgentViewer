@@ -23,16 +23,17 @@ export function projectsCommand(env: NodeJS.ProcessEnv = process.env): string {
 
 const WORD = `(?:[\\w./:@=+,%-]+|'[^']*'|"[^"$\`\\\\!]*")`
 /**
- * A shell command that is exactly one call of this session's own project verbs: nothing can follow it
- * or be substituted into it, and it cannot name another session or project.
+ * The words of a shell command that is exactly one call of this session's own project verbs, else null:
+ * nothing can follow it or be substituted into it, and it cannot name another session or project.
  */
-export function isProjectCommand(command: string, session: { provider: string; sessionId: string }, verbs: readonly string[], env: NodeJS.ProcessEnv = process.env): boolean {
+export function projectCommandWords(command: string, session: { provider: string; sessionId: string }, verbs: readonly string[], env: NodeJS.ProcessEnv = process.env): string[] | null {
   const prefix = `${projectsCommand(env)} `, text = command.trim()
-  if (!text.startsWith(prefix) || !new RegExp(`^${WORD}(?: +${WORD})*$`).test(text.slice(prefix.length))) return false
+  if (!text.startsWith(prefix) || !new RegExp(`^${WORD}(?: +${WORD})*$`).test(text.slice(prefix.length))) return null
   const words: string[] = text.slice(prefix.length).match(new RegExp(WORD, 'g')) ?? []
   const own = words.indexOf('--session')
-  return verbs.includes(words[0]!) && own > 0 && words[own + 1] === `${session.provider}:${session.sessionId}`
+  const allowed = verbs.includes(words[0]!) && own > 0 && words[own + 1] === `${session.provider}:${session.sessionId}`
     && words.filter(word => /^['"]?--(session|project)/.test(word)).length === 1
+  return allowed ? words.map(word => word.replace(/^(['"])([\s\S]*)\1$/, '$2')) : null
 }
 
 type Paths = { memory: string; files: string; attached: readonly string[] }
@@ -90,6 +91,7 @@ export function coordinatorContext(input: ContextInput): string {
       '- Never merge a pull request unless the user asked for it. Suggest threads the user may want instead of starting unrequested work.',
       '- Remember decisions and facts later threads will need, and how the user likes this project run (when to ask, how many threads, how long your updates are). Resolve a thread when its work is done and accepted.',
       '- When the user asks to change the project itself, use update-project. Your own ideas for its setup go through recommend-setup, which the user applies.',
+      '- A new worktree holds only what is committed. If threads lack dependencies or local files such as .env, ask the user to set a setup command in [Settings](#project-settings); you cannot set it.',
       `- At most ${project.maxRunning} threads work at once; the others wait for a place.`,
     ].join('\n'),
     earlier(input),
@@ -114,10 +116,12 @@ export function threadContext(input: ContextInput): string | null {
     'If something the work needs is missing (a login, a tool, a file, a decision), say exactly what and stop there. Do not put a mock, a guess or a different approach in its place.',
     thread.worktree ? `You are in your own worktree on branch ${thread.worktree.branch}. Commit there. ${project.pullRequests === 'ready' ? 'When a concrete change is done and checked, push the branch and open a pull request, unless the task says otherwise; investigation and unfinished work get none' : 'Open a pull request only if the task or the project instructions ask for one'}. Never merge it. Once it is open you are woken when its checks fail or a review arrives; watch-pull-request --off stops that.` : '',
     'Hand over a write-up, report or other file the user should have with deliver: it appears in the project and other threads can read it. Keep code in your branch.',
-    others.length ? `The project's other repositories, to read when the work needs them:\n${others.map(item => `- ${item}`).join('\n')}\nRead a repository's own CLAUDE.md or AGENTS.md before you rely on it. Change one only if the task asks for it, in a git worktree you make there, never in its checkout.` : '',
+    others.length ? `The project's other repositories, to read when the work needs them:\n${others.map(item => `- ${item}`).join('\n')}\nRead a repository's own CLAUDE.md or AGENTS.md before you rely on it. Never change one in that checkout: add-repository gives you a worktree of it on your own branch.` : '',
+    thread.added?.length ? `Repositories you added, to this thread only:\n${thread.added.map(item => `- ${item.repoRoot}: work in ${item.path}, on branch ${item.branch}`).join('\n')}` : '',
+    thread.worktree ? '' : 'You have no worktree of your own: other threads may be working in this folder, so touch only what your task needs.',
     `Your task:\n${thread.task}`,
     input.handover ? `${earlier(input)}\nGo on from there; do not start over.` : '',
     ...shared(input),
-    toolLine('remember --title --text; recall [query]; forget <note>; deliver <path>; watch-pull-request [--off]', input),
+    toolLine('remember --title --text; recall [query]; forget <note>; deliver <path>; watch-pull-request [--off]; add-repository <path or name>, for a repository your task turns out to need', input),
   ])
 }

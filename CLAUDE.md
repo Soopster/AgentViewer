@@ -3222,6 +3222,11 @@ in its own worktree. See `docs/projects.md`. It does not sync with claude.ai.
   has `holdUntil` (5 min), and the later reply replaces it. Before this, the coordinator was woken by "I'll report when it finishes".
 - **A plugin added while a dev server runs needs a new behavior host.** The host lives on `globalThis` through reloads; it is
   rebuilt when the bundled manifests differ. A stale one gave a coordinator no briefing, no reports and "no tool projects_…".
+- **The setup command is a person's to set** (`setupCommand`; `update_project` ignores it). It runs in the new worktree before
+  a session exists, so stopping it goes through `setups` in `host.ts`. A failed one keeps the worktree (`unprepared`) for the next try.
+- **`add_repository` is approved unasked only for the project's own repositories** (`plugins/projects/server.ts` reads the tool's
+  input or the command's words). Such worktrees are in `thread.added`, are cleaned up with the thread, and reach Claude as `additionalDirectories`.
+- A failure that means a full conversation restarts the thread once (`renewed`, cleared by a turn that ends well).
 - Restarting a thread keeps its worktree, `previous` (read once as a handover) and `replaced` (still counted in Usage).
 - Schedules are held by id, with no `source`: `syncDeclaredSchedules` deletes sources no manifest declares.
 

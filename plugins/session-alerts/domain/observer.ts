@@ -1,4 +1,5 @@
 import type { PluginApplicationContext } from '../../../lib/plugins/application'
+import { isSessionViewed } from '../../../lib/plugins/viewedSessions'
 import { createSessionAlertTracker, sessionAlertDelivery, sessionAlertText, type SessionAlertMode } from './alerts'
 
 export function createAlertObserver(context: PluginApplicationContext, readMode: () => SessionAlertMode) {
@@ -10,7 +11,7 @@ export function createAlertObserver(context: PluginApplicationContext, readMode:
       for (const alert of alerts) {
         const session = snapshot.sessions.find(entry => entry.key === alert.key)
         const title = session?.title ?? 'A session'
-        const delivery = sessionAlertDelivery(readMode(), snapshot.selectedKey === alert.key, snapshot.focused)
+        const delivery = sessionAlertDelivery(readMode(), snapshot.selectedKey === alert.key || Boolean(session?.target && isSessionViewed(session.target)), snapshot.focused)
         const text = sessionAlertText(alert.kind, title)
         // A session waiting on the person is never held by a focus block; a finished turn may be.
         const options = { urgent: alert.kind === 'needs-input', ...(session?.target ? { target: session.target } : {}) }

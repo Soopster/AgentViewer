@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PluginProjectsService } from '../../lib/plugins/projects'
 import type { ProjectConversation, ProjectDetail, ProjectOperation, ProjectResult, ProjectView, ProjectSessionRef, ProjectsSnapshot, ThreadGroup } from '../../lib/projects/model'
+import { setViewedSessions } from '../../lib/plugins/viewedSessions'
 import { membershipOf, type ProjectTab } from './model'
 import { subscribeProjectSeed, takeProjectSeed, type ProjectSeed } from './seed'
 
@@ -59,13 +60,21 @@ export function useProjects({ service, useViewState, session, repository, visibl
     setBusy(true)
     try {
       const result = await service.apply(operation)
-      setNotice(result.message); setPassing(result.message)
+      setNotice(result.message); setPassing(result.incomplete ? '' : result.message)
       if (operation.type === 'create' && result.project) { setSelected(result.project); setReading(null) }
       await Promise.all([refresh(), refreshDetail()])
       return result
     } catch (error) { setNotice(error instanceof Error ? error.message : String(error)); return null }
     finally { setBusy(false) }
   }, [service, refresh, refreshDetail, setSelected, setReading])
+
+  // This panel already says what its sessions need.
+  const shown = project ? [project.coordinator.session, ...project.threads.map(thread => thread.session)].flatMap(item => item ? [`${item.provider}:${item.sessionId}`] : []).join(' ') : ''
+  const panel = useRef({}).current
+  useEffect(() => {
+    setViewedSessions(panel, visible && shown ? shown.split(' ').map(item => { const at = item.indexOf(':'); return { provider: item.slice(0, at) as ProjectSessionRef['provider'], sessionId: item.slice(at + 1) } }) : [])
+    return () => setViewedSessions(panel, [])
+  }, [panel, visible, shown])
 
   const home = session ? membershipOf(snapshot?.projects ?? [], session.sessionId) : null
   const fromSession = () => {

@@ -79,7 +79,8 @@ export function fetchGithubPrs(cwd: string, filters: GithubPrFilters = {}): Prom
   })
 }
 
-const THREADS_QUERY = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:50){nodes{id isResolved isOutdated path line comments(first:1){totalCount nodes{author{login} body}} latest:comments(last:1){nodes{author{login} body}}}}}}}'
+/** GitHub Enterprise before merge queues refuses the whole query over an unknown field. */
+const threadsQuery = (queue: boolean) => `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){${queue ? 'isInMergeQueue ' : ''}reviewThreads(first:50){nodes{id isResolved isOutdated path line comments(first:1){totalCount nodes{author{login} body}} latest:comments(last:1){nodes{author{login} body}}}}}}}`
 
 export function toThread(raw: Record<string, unknown>): GithubPrThread {
   const comments = raw.comments as { totalCount?: unknown; nodes?: Array<{ author?: { login?: unknown } | null; body?: unknown }> } | null
@@ -98,15 +99,18 @@ export function toThread(raw: Record<string, unknown>): GithubPrThread {
   }
 }
 
-async function readThreads(cwd: string, number: number, repoArgument?: string): Promise<GithubPrThread[]> {
+async function readThreads(cwd: string, number: number, repoArgument?: string): Promise<{ threads: GithubPrThread[]; inMergeQueue: boolean }> {
   const segments = repoArgument?.split('/') ?? (await fetchGithubRepoOverview(cwd)).repo.split('/')
   const [owner, name] = segments.slice(-2)
   const host = segments.length > 2 ? ['--hostname', segments[0]!] : []
-  const result = await runGh(cwd, ['api', 'graphql', ...host, '-f', `query=${THREADS_QUERY}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `number=${number}`])
+  const read = (queue: boolean) => runGh(cwd, ['api', 'graphql', ...host, '-f', `query=${threadsQuery(queue)}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `number=${number}`])
+  let result = await read(true)
+  if (result.code !== 0 && /isInMergeQueue/.test(`${result.stdout}${result.stderr}`)) result = await read(false)
   // Threads are an enrichment; the summary is still useful without them.
-  if (result.code !== 0) return []
-  const parsed = parseJson<{ data?: { repository?: { pullRequest?: { reviewThreads?: { nodes?: Array<Record<string, unknown>> } } } } }>(result.stdout, {})
-  return (parsed.data?.repository?.pullRequest?.reviewThreads?.nodes ?? []).map(toThread)
+  if (result.code !== 0) return { threads: [], inMergeQueue: false }
+  const parsed = parseJson<{ data?: { repository?: { pullRequest?: { isInMergeQueue?: boolean; reviewThreads?: { nodes?: Array<Record<string, unknown>> } } } } }>(result.stdout, {})
+  const pr = parsed.data?.repository?.pullRequest
+  return { threads: (pr?.reviewThreads?.nodes ?? []).map(toThread), inMergeQueue: pr?.isInMergeQueue === true }
 }
 
 const TRUNKS = ['main', 'master', 'trunk', 'develop']
@@ -136,7 +140,7 @@ export function fetchGithubPr(cwd: string, number: number, repo?: string): Promi
   let repoFlags: string[]
   try { repoFlags = githubRepoFlags(repo) } catch (error) { return Promise.reject(error) }
   return cachedGithubRead(githubCacheKey(cwd, 'prs', 'view', number, repo ?? ''), PRS_TTL_MS, async () => {
-    const [view, threads] = await Promise.all([runGh(cwd, ['pr', 'view', String(number), ...repoFlags, '--json', DETAIL_FIELDS]), readThreads(cwd, number, repo)])
+    const [view, { threads, inMergeQueue }] = await Promise.all([runGh(cwd, ['pr', 'view', String(number), ...repoFlags, '--json', DETAIL_FIELDS]), readThreads(cwd, number, repo)])
     if (view.code !== 0) throw ghFailure(view, `Unable to read pull request #${number}.`)
     const raw = parseJson<Record<string, unknown>>(view.stdout, {})
     const stack = await readStack(cwd, raw, number, repo)
@@ -152,6 +156,7 @@ export function fetchGithubPr(cwd: string, number: number, repo?: string): Promi
       deletions: Number(raw.deletions ?? 0),
       changedFiles: Number(raw.changedFiles ?? 0),
       autoMerge: Boolean(raw.autoMergeRequest),
+      inMergeQueue,
       mergeable: String(raw.mergeable ?? ''),
       mergeStateStatus: String(raw.mergeStateStatus ?? ''),
       reviewRequests: logins(raw.reviewRequests),

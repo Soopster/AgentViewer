@@ -41,6 +41,21 @@ applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
 await host.publish(event({ 'claude@work:same': 'needs-input' }))
 assert.equal(notices.length, 1, 're-enable baselines current state without replay')
 host.dispose()
+{
+  // A surface that shows a session beside the selected one keeps its in-app notice quiet, and only that.
+  const { setViewedSessions } = await import('../lib/plugins/viewedSessions')
+  const said: string[] = [], away: string[] = [], panel = {}
+  const observer = createAlertObserver({ signal: new AbortController().signal, services: { notifications: { ...services.notifications, notice: (text: string) => said.push(text), desktop: (title: string) => away.push(title) } } } as never, () => 'desktop')
+  const at = (state: 'running' | 'needs-input', focused: boolean) => { const base = event({ 'claude@work:same': state }); return { ...base, focused, sessions: base.sessions.map(item => ({ ...item, target: { provider: 'claude' as const, sessionId: item.key } })) } as never }
+  setViewedSessions(panel, [{ provider: 'claude', sessionId: 'claude@work:same' }])
+  observer.onSessionActivity(at('running', true)); observer.onSessionActivity(at('needs-input', true))
+  assert.deepEqual([said, away], [[], []], 'it is on screen')
+  observer.onSessionActivity(at('running', false)); observer.onSessionActivity(at('needs-input', false))
+  assert.equal(away.length, 1, 'somebody who left is still called back')
+  setViewedSessions(panel, [])
+  observer.onSessionActivity(at('running', true)); observer.onSessionActivity(at('needs-input', true))
+  assert.equal(said.length, 1, 'a closed panel shows nothing')
+}
 
 // Bounded/latest snapshots while loading; disabled in-flight generations cannot activate.
 let resolveModule!: (module: PluginApplicationModule) => void

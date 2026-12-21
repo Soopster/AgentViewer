@@ -87,6 +87,7 @@ export function threadNote(project: ProjectView, thread: ProjectThread, doing?: 
   if (thread.turn.answerError && thread.turn.needsInput) return `your answer did not go through: ${thread.turn.answerError}`
   if (thread.turn.needsInput) return askLine(thread.turn)
   if (thread.turn.error) return thread.turn.error
+  if (thread.worktree?.unprepared && thread.turn.state === 'running') return 'running the setup command'
   if (thread.turn.state === 'queued') return runningCount(project) >= project.maxRunning ? `waiting for a place: ${project.maxRunning} thread${project.maxRunning === 1 ? '' : 's'} may work at once` : project.status === 'active' ? 'starting' : `starts when the project resumes`
   if (thread.queue.length) return `${thread.queue.length} message${thread.queue.length === 1 ? '' : 's'} waiting for its turn to end`
   const last = thread.lastReply?.split('\n').map(line => line.trim()).filter(Boolean)
@@ -126,7 +127,7 @@ export type RowAction =
   | { kind: 'thread'; thread: ProjectThread }
   | { kind: 'group'; group: ThreadGroup }
   | { kind: 'suggestion' | 'setup'; id: string }
-  | { kind: 'field'; field: 'name' | 'goal' | 'instructions' | 'coordinator' | 'threads' | 'icon' | 'permission' | 'continue' | 'running' | 'alerts' | 'explore' | 'restart' | 'pulls' }
+  | { kind: 'field'; field: 'name' | 'goal' | 'instructions' | 'coordinator' | 'threads' | 'icon' | 'permission' | 'continue' | 'running' | 'alerts' | 'explore' | 'restart' | 'pulls' | 'setup' }
   | { kind: 'repository' | 'file'; path: string }
   | { kind: 'note'; name: string }
   | { kind: 'schedule'; id: string }
@@ -163,7 +164,7 @@ export function projectRows(project: ProjectView, detail: ProjectDetail | null, 
       heading('Coordinator'), field('coordinator', 'Runs on', agentText(project.coordinator), project.coordinator.session ? 'Its provider is fixed now that it has started.' : 'provider[:account] [model] [effort]'), field('explore', 'Look the project over and propose a setup'),
       ...(project.coordinator.session ? [field('restart', 'Restart it', undefined, 'A new conversation; threads, memory and schedules carry over.')] : []),
       heading('Threads'), field('threads', 'Run on', agentText(project.threadDefaults), 'The coordinator can choose another for a thread.'), field('permission', 'Permissions', permissionLabel(project.threadDefaults.permissionMode), 'Claude threads only.'),
-      field('running', 'At once', String(project.maxRunning), 'The rest wait their turn.'), field('pulls', 'Pull requests', PULL_REQUESTS.find(([id]) => id === project.pullRequests)?.[1], 'They never merge one.'), field('continue', 'After a usage limit', project.continueOnLimitReset ? 'continue by themselves' : 'wait for me', 'Claude only.'),
+      field('setup', 'Setup command', project.setupCommand ? one(project.setupCommand) : 'none', 'Runs in each new worktree before its thread starts.'), field('running', 'At once', String(project.maxRunning), 'The rest wait their turn.'), field('pulls', 'Pull requests', PULL_REQUESTS.find(([id]) => id === project.pullRequests)?.[1], 'They never merge one.'), field('continue', 'After a usage limit', project.continueOnLimitReset ? 'continue by themselves' : 'wait for me', 'Claude only.'),
     ]
   }
   if (!detail) return [{ id: 'loading', text: 'Loading…', tone: 'muted' }]
