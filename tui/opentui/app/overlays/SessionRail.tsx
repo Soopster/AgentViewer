@@ -93,7 +93,8 @@ export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainCont
             titleColor={theme.cyan}
           >
             <PaneResizeHandle kind="sidebar" extent={sidebarWidth} edge="right" inset={-1} color={effectiveFocus === 'sessions' ? theme.border2 : theme.border} />
-            {sections ? sections.heading : <box id="sidebar-tabs" height={1} flexShrink={0} paddingRight={1} flexDirection="row" overflow="hidden">
+            {/* Coordinator already has its heading and run count on the frame. */}
+            {sections ? (sidebarView === 'coordinator' ? null : sections.heading) : <box id="sidebar-tabs" height={1} flexShrink={0} paddingRight={1} flexDirection="row" overflow="hidden">
               {SIDEBAR_VIEWS.map(view => <box key={view} id={`sidebar-tab:${view}`} height={1} flexShrink={0}
                 backgroundColor={sidebarView === view ? theme.surface3 : theme.surface}
                 onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); onViewChange(view) } }}>

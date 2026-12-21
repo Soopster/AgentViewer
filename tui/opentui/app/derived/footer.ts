@@ -47,7 +47,7 @@ export function runFooterSegments(ctx: FooterSegmentsContext) {
         // when narrow — the least-reached last.
         ...(effectiveFocus === 'sessions'
           ? sidebarView === 'coordinator'
-            ? [[['j/k', 'select'], ['↵', 'open'], ['tab', 'focus']], [['a', 'sessions']]] as Array<Array<[string, string]>>
+            ? [[['j/k', 'select'], ['↵', 'open'], ['←/→', 'fold/expand'], ['tab', 'focus']], [['e', 'all runs'], ['a', 'sessions']]] as Array<Array<[string, string]>>
             : [
                 [['j/k', 'select'], ['↵', 'open'], ['x', 'settle'], ['tab', 'focus']],
                 [['e', 'date groups'], ['/', 'search'], ['⌃R', 'rename']],

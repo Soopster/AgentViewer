@@ -99,6 +99,11 @@ while (Date.now() < pushDeadline && !captureCharFrame().includes('Sidebar Orion'
   })
 }
 frame = captureCharFrame()
+const roster = frame.split('\n').filter(line => /Sidebar (Lead|Nova|Orion)/.test(line))
+if (roster.length !== 3 || !frame.includes(roster.join('\n'))) {
+  console.error(`expected consecutive agent rows:\n${frame}`)
+  process.exit(1)
+}
 if (!frame.includes('Sidebar Orion')) {
   console.error(`Coordinator sidebar did not react to the pushed run change:\n${frame}`)
   process.exit(1)
@@ -209,6 +214,45 @@ act(() => { setup.mockInput.pressKey('e') })
 frame = await settle((f) => f.includes('Finished Lead'), 'e did not open every folded run')
 act(() => { setup.mockInput.pressKey('e') })
 frame = await settle((f) => !f.includes('Finished Lead'), 'e did not restore the defaults')
+
+// Walk past NEEDS YOU, collapse the only bucket, then reach the stopped run by keyboard.
+const { getCoordinatorState } = await import('./coordinatorStore')
+async function navigate(key: 'up' | 'down' | 'left' | 'right' | 'return' | 'g' | 'j' | 'k', expected: string) {
+  await act(async () => {
+    if (key === 'return') setup.mockInput.pressEnter()
+    else if (key === 'g' || key === 'j' || key === 'k') setup.mockInput.pressKey(key)
+    else setup.mockInput.pressArrow(key)
+    await setup.flush()
+  })
+  const { selectedKey } = getCoordinatorState()
+  if (!selectedKey?.startsWith(expected)) {
+    console.error(`After ${key}, expected ${expected}, got ${selectedKey}\n${captureCharFrame()}`)
+    process.exit(1)
+  }
+}
+const activeKey = `run:${leadResult.participant.runId}`
+const stoppedKey = `run:${finished.participant.runId}`
+await navigate('g', 'needs:')
+await navigate('down', 'date:Today')
+await navigate('left', 'date:Today')
+await settle(f => f.includes('▸ Today') && !f.includes('Sidebar Lead'), 'left did not fold Today')
+await navigate('return', 'date:Today')
+const stoppedFirst = getCoordinatorState().entries.find(row => row.type === 'run')?.key === stoppedKey
+await navigate('right', stoppedFirst ? stoppedKey : activeKey)
+if (!stoppedFirst) {
+  await navigate('return', activeKey)
+  await navigate('j', stoppedKey)
+}
+await navigate('right', stoppedKey)
+await navigate('down', 'run-agent:')
+await settle(f => f.includes('▎  ◆ Finished Lead'), 'could not select the previously hidden lead')
+await navigate('up', stoppedKey)
+await navigate('left', stoppedKey)
+await navigate(stoppedFirst ? 'j' : 'k', activeKey)
+if (!stoppedFirst) await navigate('return', activeKey)
+await navigate('right', 'run-agent:')
+await navigate('left', activeKey)
+await navigate('k', stoppedFirst ? stoppedKey : 'date:Today')
 
 // / searches agents by name or task; Esc clears it and lists everyone again.
 act(() => { setup.mockInput.pressKey('/') })

@@ -4,7 +4,7 @@ import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import React from 'react'
 import { type TuiSidebarSort } from '../../../../lib/tui/service'
-import { cycleCoordinatorFilter, toggleAllCoordinatorFolds } from '../../coordinatorStore'
+import { cycleCoordinatorFilter, navigateCoordinatorTree, toggleAllCoordinatorFolds } from '../../coordinatorStore'
 import { type SidebarEntry, type PaneFocus, type NoticeTone } from '../types'
 
 /** Returns true when one of these branches handled the key. */
@@ -57,6 +57,18 @@ export function handleSidebarKeys({
         })
       })
       return true
+    }
+
+    if (effectiveFocus === 'sessions' && sidebarView === 'coordinator' && !key.ctrl && !key.meta && !key.shift) {
+      const name = key.name
+      if (name === 'left' || name === 'right') {
+        handled(() => navigateCoordinatorTree(name))
+        return true
+      }
+      if (name === 'home' || name === 'end') {
+        handled(() => jumpCoordinatorSelection(name === 'home' ? 'first' : 'last'))
+        return true
+      }
     }
 
     if (effectiveFocus === 'sessions' && sidebarView === 'coordinator' && (key.name === 'j' || key.name === 'down')) {

@@ -53,6 +53,7 @@ export type CoordinatorState = {
   readonly stateCounts: Readonly<Record<CoordinatorPickerState, number>>
   /** Derived here so `getSnapshot` is stable and every reader agrees. */
   readonly entries: readonly CoordinatorSidebarEntry[]
+  readonly navigationEntries: readonly Extract<CoordinatorSidebarEntry, { type: 'agent' | 'date' | 'run' }>[]
   readonly agentEntries: readonly Extract<CoordinatorSidebarEntry, { type: 'agent' }>[]
 }
 
@@ -271,27 +272,19 @@ function derive(
   foldToggles: ReadonlySet<string> = state?.foldToggles ?? new Set(),
 ): CoordinatorState {
   const entries = buildCoordinatorEntries(runs, snapshots, filter, reviewedForRun, machines, query, foldToggles)
+  const agentEntries = entries.filter(entry => entry.type === 'agent')
+  // Search forces all matches open, so only the matching agents are actionable.
+  const navigationEntries = query.trim() ? agentEntries
+    : entries.filter(entry => entry.type === 'agent' || entry.type === 'date' || entry.type === 'run')
+  const other = selectedKey?.startsWith('needs:') ? selectedKey.slice('needs:'.length) : `needs:${selectedKey}`
+  const retained = selectedKey && navigationEntries.find(entry => entry.key === selectedKey || entry.key === other)
   return {
-    runs,
-    snapshots,
-    // An agent lifted into NEEDS YOU (or put back) changes key; the selection follows it.
-    selectedKey: followSelection(entries, selectedKey),
-    machines,
-    filter,
-    query,
-    foldToggles,
+    runs, snapshots, machines, filter, query, foldToggles,
+    // Follow an agent into or out of NEEDS YOU, and never leave a hidden cursor.
+    selectedKey: retained ? retained.key : agentEntries[0]?.key ?? navigationEntries[0]?.key ?? null,
     stateCounts: countStates(runs, snapshots, machines),
-    entries,
-    agentEntries: entries.filter(
-      (entry): entry is Extract<CoordinatorSidebarEntry, { type: 'agent' }> => entry.type === 'agent',
-    ),
+    entries, agentEntries, navigationEntries,
   }
-}
-
-function followSelection(entries: readonly CoordinatorSidebarEntry[], selectedKey: string | null): string | null {
-  if (!selectedKey || entries.some((entry) => entry.key === selectedKey)) return selectedKey
-  const other = selectedKey.startsWith('needs:') ? selectedKey.slice('needs:'.length) : `needs:${selectedKey}`
-  return entries.some((entry) => entry.key === other) ? other : selectedKey
 }
 
 let state: CoordinatorState = derive([], EMPTY_SNAPSHOTS, null, 'all', [], '', new Set())
@@ -331,25 +324,45 @@ export function cycleCoordinatorFilter(): CoordinatorPickerFilter {
 
 export function setCoordinatorFilter(filter: CoordinatorPickerFilter): void {
   if (state.filter === filter) return
-  const next = derive(state.runs, state.snapshots, state.selectedKey, filter)
-  const selectionVisible = next.agentEntries.some((entry) => entry.key === next.selectedKey)
-  commit(selectionVisible ? next : { ...next, selectedKey: next.agentEntries[0]?.key ?? null })
+  commit(derive(state.runs, state.snapshots, state.selectedKey, filter))
 }
 
 /** The rail's search. Like the filter, the selection follows to the first match when its row is searched away. */
 export function setCoordinatorQuery(query: string): void {
   if (state.query === query) return
-  const next = derive(state.runs, state.snapshots, state.selectedKey, state.filter, state.machines, query)
-  const selectionVisible = next.agentEntries.some((entry) => entry.key === next.selectedKey)
-  commit(selectionVisible ? next : { ...next, selectedKey: next.agentEntries[0]?.key ?? null })
+  commit(derive(state.runs, state.snapshots, state.selectedKey, state.filter, state.machines, query))
 }
 
 /** Fold or unfold one run's agents, or one date bucket's runs, under its heading. */
 export function toggleCoordinatorFold(runKey: string): void {
+  if (state.query.trim()) return
   const toggles = new Set(state.foldToggles)
   if (toggles.has(runKey)) toggles.delete(runKey)
   else toggles.add(runKey)
-  commitFolds(toggles)
+  commit(derive(state.runs, state.snapshots, runKey, state.filter, state.machines, state.query, toggles))
+}
+
+export function navigateCoordinatorTree(direction: 'left' | 'right' | 'return'): void {
+  const rows = state.navigationEntries
+  const index = rows.findIndex(row => row.key === state.selectedKey)
+  const row = rows[index]
+  if (!row || state.query.trim() || row.key.startsWith('needs:')) return
+  if (row.type !== 'agent' && (direction === 'return' || row.folded === (direction === 'right'))) {
+    toggleCoordinatorFold(row.key)
+  } else if (direction === 'right') {
+    const child = rows[index + 1]
+    if ((row.type === 'date' && child?.type === 'run') || (row.type === 'run' && child?.type === 'agent')) {
+      setCoordinatorSelectedKey(child.key)
+    }
+  } else if (direction === 'left' && row.type !== 'date') {
+    const parentType = row.type === 'agent' ? 'run' : 'date'
+    for (let i = index - 1; i >= 0; i--) {
+      if (rows[i]?.type === parentType) {
+        setCoordinatorSelectedKey(rows[i]!.key)
+        break
+      }
+    }
+  }
 }
 
 /** `e`: unfold every run while any is folded, otherwise put every run back to its default. */
@@ -366,9 +379,7 @@ export function toggleAllCoordinatorFolds(): 'expanded' | 'defaults' {
 }
 
 function commitFolds(toggles: ReadonlySet<string>) {
-  const next = derive(state.runs, state.snapshots, state.selectedKey, state.filter, state.machines, state.query, toggles)
-  const selectionVisible = next.agentEntries.some((entry) => entry.key === next.selectedKey)
-  commit(selectionVisible ? next : { ...next, selectedKey: next.agentEntries[0]?.key ?? null })
+  commit(derive(state.runs, state.snapshots, state.selectedKey, state.filter, state.machines, state.query, toggles))
 }
 
 /** Reset for tests; the app keeps one feed for the process lifetime. */

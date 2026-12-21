@@ -83,7 +83,7 @@ function CoordinatorRow({ entry, selected, first, afterAgent, theme, innerWidth,
 
   if (entry.type === 'date') {
     return <SidebarGroupHeading id={`sidebar:${entry.key}`} label={entry.label} count={entry.count} width={innerWidth}
-      dateGroup inset={1} disclosure={entry.folded ? '▸ ' : '▾ '} first={first} density={density} theme={theme}
+      dateGroup selected={selected} inset={1} disclosure={entry.folded ? '▸ ' : '▾ '} first={first} density={density} theme={theme}
       onPress={() => toggleCoordinatorFold(entry.key)} />
   }
 
@@ -101,9 +101,9 @@ function CoordinatorRow({ entry, selected, first, afterAgent, theme, innerWidth,
     const shown = fitText(title, Math.max(labelWidth - 2, 1)).trimEnd()
     const rule = labelWidth - shown.length > 1 ? ` ${'─'.repeat(labelWidth - shown.length - 1)}` : ' '.repeat(Math.max(labelWidth - shown.length, 0))
     return (
-      <box id={`sidebar:${entry.key}`} paddingLeft={2} paddingRight={1} marginTop={first || !afterAgent ? 0 : 1} flexDirection="row" height={1} flexShrink={0} backgroundColor={theme.surface}
+      <box id={`sidebar:${entry.key}`} paddingLeft={2} paddingRight={1} marginTop={first || !afterAgent ? 0 : 1} flexDirection="row" height={1} flexShrink={0} backgroundColor={selected ? theme.surface3 : theme.surface}
         onMouseDown={(event) => { if (event.button === 0) { event.stopPropagation(); toggleCoordinatorFold(entry.key) } }}>
-        <text fg={quiet} wrapMode="none" selectable={false}>{disclosure}</text>
+        <text fg={selected ? theme.cyan : quiet} wrapMode="none" selectable={false}>{disclosure}</text>
         <text fg={status.color} wrapMode="none" selectable={false}>{`${status.glyph} `}</text>
         <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none" selectable={false}>{shown}</text>
         <text fg={mixHexColor(quiet, theme.surface, 0.55) ?? theme.border} wrapMode="none" selectable={false}>{rule}</text>
@@ -143,7 +143,8 @@ function CoordinatorRow({ entry, selected, first, afterAgent, theme, innerWidth,
       paddingX={1}
       flexDirection="row"
       backgroundColor={selected ? theme.surface3 : theme.surface}
-      marginBottom={density === 'comfortable' ? 1 : 0}
+      height={1}
+      flexShrink={0}
       onMouseDown={(event) => {
         if (event.button !== 0) return
         event.stopPropagation()
@@ -172,7 +173,7 @@ export const CoordinatorSidebar = memo(function CoordinatorSidebar(props: Coordi
   const scroll = useRef<ScrollBoxRenderable | null>(null)
   useEffect(() => {
     if (state.selectedKey) scroll.current?.scrollChildIntoView(`sidebar:${state.selectedKey}`)
-  }, [state.selectedKey])
+  }, [state.selectedKey, state.entries.findIndex(entry => entry.key === state.selectedKey)])
 
   if (state.entries.length === 0) {
     const empty = state.query.trim() ? 'No runs or agents match the search'
@@ -197,10 +198,11 @@ export const CoordinatorSidebar = memo(function CoordinatorSidebar(props: Coordi
           entry={entry}
           first={index === 0}
           afterAgent={state.entries[index - 1]?.type === 'agent'}
-          selected={entry.type === 'agent' && entry.key === state.selectedKey}
+          selected={entry.key === state.selectedKey}
           theme={props.theme}
           innerWidth={props.innerWidth}
-          density={props.density}
+          // Agent rows have no trailing gap, so headings supply the spacing.
+          density={props.density === 'comfortable' ? 'balanced' : props.density}
         />
       ))}
     </scrollbox>
@@ -219,9 +221,11 @@ export const CoordinatorFilters = memo(function CoordinatorFilters({ theme, icon
 }) {
   const state = useSyncExternalStore(subscribeCoordinator, getCoordinatorState, getCoordinatorState)
   return <box flexShrink={0} flexDirection="column">
-    <SidebarSearchRow idPrefix="coordinator" theme={theme} icon={tuiIcon(iconSet, 'index-search', '⌕')} placeholder="Search runs and agents  /" query={state.query}
-      focused={searchFocused} onFocus={onSearchFocus} onQuery={setCoordinatorQuery} onSubmit={onSubmit} />
-    <box flexShrink={0} flexDirection="row" paddingX={1}>
+    <box height={1} flexShrink={0} flexDirection="row" paddingRight={1}>
+      <box flexGrow={1} flexBasis={0} minWidth={0} overflow="hidden">
+        <SidebarSearchRow idPrefix="coordinator" theme={theme} icon={tuiIcon(iconSet, 'index-search', '⌕')} placeholder="Search runs and agents  /" query={state.query}
+          focused={searchFocused} onFocus={onSearchFocus} onQuery={setCoordinatorQuery} onSubmit={onSubmit} />
+      </box>
       <box id="coordinator-filter" height={1} flexShrink={0} backgroundColor={state.filter !== 'all' ? theme.surface3 : undefined} onMouseDown={event => {
         if (event.button !== 0) return
         event.stopPropagation()
@@ -272,7 +276,7 @@ export const CoordinatorRailStatus = memo(function CoordinatorRailStatus({ theme
   return <CoordinatorStatus theme={theme} shown={state.agentEntries.length} counts={state.stateCounts} />
 })
 
-/** The rail's box title: what the list is, in the sessions rail's form. Filter state is the chip under the
+/** The rail's box title: what the list is, in the sessions rail's form. Filter state is the chip beside the
  *  search, and the agent counts are in the bottom border. */
 export function coordinatorSidebarHeaderText(runCount: number): string {
   return `COORDINATOR · ${runCount} run${runCount === 1 ? '' : 's'}`

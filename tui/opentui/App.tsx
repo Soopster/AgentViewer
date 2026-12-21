@@ -236,6 +236,7 @@ import './slotRegistrations'
 import { coordinatorSidebarHeaderText, CoordinatorFilters } from './CoordinatorSidebar'
 import {
   getCoordinatorState,
+  navigateCoordinatorTree,
   setCoordinatorSelectedKey,
   subscribeCoordinator,
   cycleCoordinatorFilter,
@@ -1795,25 +1796,29 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     () => '0',
   )
   const moveCoordinatorSelection = useStableEvent((delta: number) => {
-    const { agentEntries, selectedKey } = getCoordinatorState()
-    if (agentEntries.length === 0) return
-    const currentPos = agentEntries.findIndex((entry) => entry.key === selectedKey)
-    const nextPos = clamp((currentPos >= 0 ? currentPos : 0) + delta, 0, agentEntries.length - 1)
-    setCoordinatorSelectedKey(agentEntries[nextPos]?.key ?? null)
+    const { navigationEntries, selectedKey } = getCoordinatorState()
+    if (navigationEntries.length === 0) return
+    const currentPos = navigationEntries.findIndex((entry) => entry.key === selectedKey)
+    const nextPos = clamp((currentPos >= 0 ? currentPos : 0) + delta, 0, navigationEntries.length - 1)
+    setCoordinatorSelectedKey(navigationEntries[nextPos]?.key ?? null)
   })
   const jumpCoordinatorSelection = useStableEvent((edge: 'first' | 'last') => {
-    const { agentEntries } = getCoordinatorState()
-    const target = edge === 'first' ? agentEntries[0] : agentEntries.at(-1)
+    const { navigationEntries } = getCoordinatorState()
+    const target = edge === 'first' ? navigationEntries[0] : navigationEntries.at(-1)
     if (target) setCoordinatorSelectedKey(target.key)
   })
   const openSelectedCoordinatorAgent = useStableEvent(() => {
-    const { agentEntries, selectedKey: coordinatorSelectedKey } = getCoordinatorState()
-    const selected = agentEntries.find((entry) => entry.key === coordinatorSelectedKey)
+    const { navigationEntries, selectedKey: coordinatorSelectedKey } = getCoordinatorState()
+    const selected = navigationEntries.find((entry) => entry.key === coordinatorSelectedKey)
+    if (selected?.type !== 'agent') {
+      navigateCoordinatorTree('return')
+      return
+    }
     if (selected?.machine) {
       setRemoteCoordinatorTarget({ machine: selected.machine, runId: selected.runId, agentId: selected.agent.id, sessionId: selected.agent.sessionId, provider: selected.agent.provider })
       return
     }
-    if (selected) openCoordinationAgentSession(selected.agent)
+    openCoordinationAgentSession(selected.agent)
   })
   const composerDraftShapeRef = useRef<ComposerDraftShape | null>(null)
   const composerDraftLines = composerDraftLineCount(composerDraft, composerTextareaRef.current?.plainText === composerDraft ? composerTextareaRef.current.editorView.getTotalVirtualLineCount() : null)
