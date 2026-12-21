@@ -84,11 +84,13 @@ const after = cells()
 // Dimming alone scales every channel alike and leaves saturation where it was,
 // so the two are measured separately.
 let compared = 0
+const topRow = frame.split('\n')[0]!
 let coloured = 0
 for (let x = 0; x < 120; x += 1) {
   const was = before[0]?.[x]
   const now = after[0]?.[x]
-  if (!was || !now || light(was.fg) === 0) continue
+  // The top-center island drops under the bar while a modal is up, so its text is gone from the row.
+  if (!was || !now || light(was.fg) === 0 || !topRow.includes(was.text.trim())) continue
   compared += 1
   if (light(now.fg) >= light(was.fg)) fail(`cell ${x},0 behind the modal was not dimmed (${hex(was.fg)} → ${hex(now.fg)})`)
 }
