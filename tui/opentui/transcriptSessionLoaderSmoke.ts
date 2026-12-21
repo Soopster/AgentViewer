@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { registerBlockParser } from '../../lib/blockRegistry'
 import type { Session } from '../../lib/types'
 import type { TuiSessionDetail } from '../../lib/tui/service'
-import { TranscriptSessionLoader } from './transcriptSessionLoader'
+import { TranscriptSessionLoader, type TranscriptObserver } from './transcriptSessionLoader'
 const session = { provider: 'claude', sessionId: 'one' } as Session
 const pending: { resolve: (value: TuiSessionDetail) => void; reject: (error: Error) => void }[] = []
 const loader = new TranscriptSessionLoader(() => new Promise((resolve, reject) => pending.push({ resolve, reject })), 2)
@@ -64,3 +64,59 @@ assert.ok(bounded.peek(session, 'balanced', true))
 const otherWorkspace = new TranscriptSessionLoader(async () => oldDetail)
 assert.equal(otherWorkspace.peek(session, 'balanced', true), undefined, 'workspace instances must not share payloads')
 console.log('Transcript session loader: bounded cache and workspace isolation passed')
+
+// Two adjacent tabs exceed the byte limit together. A fresh mount can still
+// find the previous detail while another consumer holds it.
+const a = { ...oldDetail, estimatedRetainedBytes: 60 }
+const b = { ...newDetail, estimatedRetainedBytes: 60 }
+const tabs = new TranscriptSessionLoader(async target => target === session ? a : b, 8, 100)
+const observer: TranscriptObserver = {
+  session, density: 'balanced' as const, tools: true, revision: () => 1,
+  active: () => false, priority: () => 0, shouldYield: () => false,
+  onDetail: () => {}, onError: error => { throw error },
+}
+async function alternate() {
+  await tabs.read(session, 'balanced', true, 1)
+  await tabs.read(second, 'balanced', true, 1)
+  assert.equal(tabs.peek(session, 'balanced', true), undefined)
+  assert.equal(tabs.stats.estimatedBytes, 60)
+}
+function mount(options: Partial<TranscriptObserver>, expected?: TuiSessionDetail) {
+  const seen: TuiSessionDetail[] = []
+  const stop = tabs.observe({ ...observer, ...options, onDetail: detail => seen.push(detail) })
+  stop()
+  assert.deepEqual(seen, expected ? [expected] : [])
+  assert.equal(tabs.stats.estimatedBytes, 60)
+}
+await alternate()
+mount({}, a)
+assert.equal(tabs.peek(second, 'balanced', true), undefined)
+mount({ session: second }, b)
+for (const options of [{ active: () => true }, { revision: () => 2 }, { revision: () => undefined }, { tools: false }, { density: 'dense' as const },
+  { session: { ...session, providerInstanceId: 'other' } }]) {
+  await alternate()
+  mount(options)
+}
+await alternate()
+tabs.invalidate(session)
+mount({})
+
+await alternate()
+const unregister = registerBlockParser({ id: 'tab-handoff', find: () => [] })
+try { mount({}) } finally { unregister() }
+
+// A third tab can displace the second before the first one remounts.
+await alternate()
+await tabs.read(third, 'balanced', true, 1)
+mount({}, a)
+await alternate()
+const inFlight = tabs.read(session, 'balanced', true, 2)
+mount({})
+await inFlight
+
+const expired = new TranscriptSessionLoader(async () => a, 8, 100, 0)
+await expired.read(session, 'balanced', true, 1)
+await expired.read(second, 'balanced', true, 1)
+const stop = expired.observe({ ...observer, onDetail: () => assert.fail('expired snapshot was reused') })
+stop()
+console.log('Adjacent tab handoff preserves the byte cap, revision, expiry and variant isolation')

@@ -51,7 +51,9 @@ const detailFor = (session: Session) => {
   reads.push(session.sessionId)
   const index = sessions.findIndex((candidate) => candidate.sessionId === session.sessionId)
   assert.ok(index >= 0 && index < details.length, 'fixture accesses only its three distinct prepared transcripts')
-  return details[index]
+  // Keep the immutable fixture arrays, but let GC reclaim evicted deliveries.
+  // Returning a fixture-owned wrapper would guarantee every weak lookup hits.
+  return scenario === 'tabs' ? { ...details[index]! } : details[index]
 }
 const specifier: string = 'bun:test'
 const { mock } = await import(specifier) as { mock: { module(name: string, factory: () => unknown): void } }
