@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { prWatchFile } from '../github/watchStore'
+import { projectsDirectory } from '../projects/store'
 import { nextTriggerFire } from './cron'
 import { drainTurnStream } from './turnOutcome'
 import { appendRun, readScheduleState, schedulesFile, updateScheduleState } from './store'
@@ -165,6 +166,8 @@ export async function runScheduleTick(nowMs: number = Date.now(), clock: () => n
   // Watched pull requests share the lease. Loaded only when there is one, and never awaited:
   // reading GitHub must not delay a due schedule.
   if (existsSync(prWatchFile())) void import('../github/watchEngine').then(watch => watch.runPrWatchTick(nowMs)).catch(() => {})
+  // Project work whose own process is gone waits for this one; a live process keeps its own.
+  if (existsSync(projectsDirectory())) void import('../projects/host').then(host => host.runProjectsTick()).catch(() => {})
   const due: Schedule[] = []
   const skipped: Schedule[] = []
   const handled: string[] = []

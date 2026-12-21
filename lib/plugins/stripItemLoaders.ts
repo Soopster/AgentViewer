@@ -6,4 +6,5 @@ import { createBarItemRegistry } from './barItems'
 export const stripItemPlugins = createBarItemRegistry({
   'composer-strip': async () => (await import('../../plugins/composer-strip/stripItems')).stripItems,
   'focus-mode': async () => (await import('../../plugins/focus-mode/stripItems')).stripItems,
+  projects: async () => (await import('../../plugins/projects/stripItems')).stripItems,
 }, PLUGIN_MANIFESTS, 'stripItems')

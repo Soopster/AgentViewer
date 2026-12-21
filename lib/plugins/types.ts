@@ -400,6 +400,7 @@ export type PluginServiceId =
   | 'chief-of-staff'
   /** A repository's dependency-aware issues (Beads): read, change, dispatch, hand to a team. */
   | 'beads'
+  | 'projects'
   /** pstack's bundled skills and the user's model roles. */
   | 'pstack'
   /** Matt Pocock's bundled skills and the repository's setup for them. */

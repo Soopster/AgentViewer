@@ -49,6 +49,7 @@ export type WebPluginServices = {
   'spec-kit'?: import('../../lib/plugins/specKit').PluginSpecKitService
   compound?: import('../../lib/plugins/compound').PluginCompoundService
   beads?: import('../../lib/plugins/beads').PluginBeadsService
+  projects?: import('../../lib/plugins/projects').PluginProjectsService
   'chief-of-staff'?: import('../../lib/plugins/chiefOfStaff').PluginChiefOfStaffService
   'activity-control'?: import('../../lib/plugins/activityControl').PluginActivityControl
   'workspace-navigation'?: import('../../lib/plugins/workspaceNavigation').PluginWorkspaceNavigation

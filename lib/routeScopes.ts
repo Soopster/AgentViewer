@@ -121,6 +121,7 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/spec-kit': { GET: 'read', POST: 'write' },
   '/api/compound': { GET: 'read', POST: 'write' },
   '/api/beads': { GET: 'read', POST: 'write' },
+  '/api/projects': { GET: 'read', POST: 'write', PUT: 'write' },
   '/api/chief-of-staff': { GET: 'read', POST: 'write' },
   '/api/web/startup': { GET: 'read' },
   '/api/sidebar-preferences': { GET: 'read', PATCH: 'write' },

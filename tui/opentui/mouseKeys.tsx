@@ -132,10 +132,9 @@ export function fitHintSegments(segments: HintPiece[][], width: number, separato
   return kept
 }
 
-function HintPieceText({ piece, fg, keyFg, hoverFg, hoverBg, dispatch }: { piece: HintPiece; fg: string; keyFg: string; hoverFg: string; hoverBg: string; dispatch: KeyDispatch }) {
+function HintPieceText({ piece, isKey = /\S $/.test(piece.text) || !piece.text.includes(' '), fg, keyFg, hoverFg, hoverBg, dispatch }: { piece: HintPiece; isKey?: boolean; fg: string; keyFg: string; hoverFg: string; hoverBg: string; dispatch: KeyDispatch }) {
   const [hovered, setHovered] = useState(false)
   if (!piece.key) return <text fg={fg} wrapMode="none" selectable={false} flexShrink={0}>{piece.text}</text>
-  const isKey = /\S $/.test(piece.text) || !piece.text.includes(' ')
   return (
     <text
       fg={hovered ? hoverFg : isKey ? keyFg : fg}
@@ -183,7 +182,9 @@ export const KeyHints = memo(function KeyHints({ hint, theme, width, fg, keyFg, 
       {segment.map((piece, pieceIndex) => {
         const last = pieceIndex === segment.length - 1 && index < segments.length - 1
         const text = last ? `${piece.text}${separator}` : piece.text
-        return <HintPieceText key={pieceIndex} piece={{ ...piece, text }} fg={base} keyFg={accent} hoverFg={theme.text} hoverBg={theme.surface3} dispatch={dispatch} />
+        // What follows the key is its label, which only the text before the separator can say.
+        const isKey = pieceIndex === 0 || !segment[pieceIndex - 1]!.text.endsWith(' ') || segment[pieceIndex - 1]!.key === null
+        return <HintPieceText key={pieceIndex} isKey={isKey} piece={{ ...piece, text }} fg={base} keyFg={accent} hoverFg={theme.text} hoverBg={theme.surface3} dispatch={dispatch} />
       })}
     </box>
   ))

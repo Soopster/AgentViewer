@@ -31,6 +31,14 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'projects', added: '2026-12-21', title: 'Projects: one conversation, many threads',
+    area: 'Agents', plugin: 'projects', command: 'projects',
+    summary: 'Talk to one coordinator about a piece of work. It hands parts to threads, each a full session on its own branch with any provider, and shows which of them need you.',
+    tui: ['Run “Projects” from the command palette, press n to name one, then m to tell the coordinator what you want.', 'The conversation stays on the left. Threads sits beside it, grouped by what they need: ⏎ reads one there, t replies, o opens its session, x resolves it, R twice goes on in a new session. ? lists every key.', 'Type /project <message> in any chat to write to the selected project, or start a project from the session you are in.'],
+    web: ['Open Projects from the toolbar or command palette, create a project, then write to its coordinator. Threads appear beside the conversation; click one to read it and reply.', 'Context holds instructions, repositories, files and shared memory; Schedules, Usage and Settings have their own tabs. The button beside Close puts the side away.'],
+    notes: ['It runs on this machine and does not sync with projects on claude.ai.', 'Agent Viewer must be running for threads to start and report.', 'Deleting a project keeps sessions, pull requests and any worktree with work in it.'],
+  },
+  {
     id: 'earlier-history', added: '2026-12-12', title: 'Read Claude history from before a compaction',
     area: 'Review', command: 'earlier-history',
     summary: 'Claude sessions normally show only what follows their newest compaction. Load earlier history brings back the conversation before it.',

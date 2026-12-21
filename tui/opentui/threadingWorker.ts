@@ -2,6 +2,7 @@ import { buildDisplayRows, ensureAnsiForTranscript, ensureMermaidForTranscript }
 import { compileColdDisplay } from './transcriptCompilerClient'
 import { TranscriptPages, type PageRange, type PageQuery } from './transcriptPages'
 import { blockParsersVersion, patternBlockParser, registerBlockParser } from '../../lib/blockRegistry'
+import { PROJECT_BLOCK } from '../../lib/projects/block'
 import { SPEC_KIT_BLOCK } from '../../lib/specKit/block'
 import { COMPOUND_BLOCK } from '../../lib/compound/block'
 import { applyPluginSettings, type PluginSettings } from '../../lib/plugins/enablement'
@@ -206,6 +207,7 @@ function sendSource(message: WorkerResponse & SourceDelivery) {
 // itself and the prefetch becomes a pure cost.
 // The worker threads transcripts, so it knows the mods' block patterns too.
 installLocalPluginBlocks()
+registerBlockParser(patternBlockParser('projects.context', PROJECT_BLOCK, 'projects')!)
 registerBlockParser(patternBlockParser('spec-kit.context', SPEC_KIT_BLOCK, 'spec-kit')!)
 registerBlockParser(patternBlockParser('compound-engineering.context', COMPOUND_BLOCK, 'compound-engineering')!)
 

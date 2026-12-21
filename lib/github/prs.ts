@@ -15,7 +15,7 @@ export const PRS_TTL_MS = 30_000
 const DEFAULT_LIMIT = 40
 const MAX_LIMIT = 100
 const LIST_FIELDS = 'number,title,state,isDraft,url,author,headRefName,baseRefName,updatedAt,reviewDecision,labels,statusCheckRollup'
-const DETAIL_FIELDS = `${LIST_FIELDS},body,additions,deletions,changedFiles,mergeable,mergeStateStatus,reviewRequests,assignees,reviews,commits,files,comments`
+const DETAIL_FIELDS = `${LIST_FIELDS},body,additions,deletions,changedFiles,mergeable,mergeStateStatus,reviewRequests,assignees,reviews,commits,files,comments,autoMergeRequest`
 
 const FAILING = ['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR']
 const PENDING = ['IN_PROGRESS', 'QUEUED', 'PENDING', 'WAITING', 'EXPECTED']
@@ -151,6 +151,7 @@ export function fetchGithubPr(cwd: string, number: number, repo?: string): Promi
       additions: Number(raw.additions ?? 0),
       deletions: Number(raw.deletions ?? 0),
       changedFiles: Number(raw.changedFiles ?? 0),
+      autoMerge: Boolean(raw.autoMergeRequest),
       mergeable: String(raw.mergeable ?? ''),
       mergeStateStatus: String(raw.mergeStateStatus ?? ''),
       reviewRequests: logins(raw.reviewRequests),

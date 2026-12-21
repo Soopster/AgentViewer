@@ -201,6 +201,7 @@ Modes:
   pair       Mint a pairing code for a phone against a running web daemon
   machines   List, add or remove other machines whose teams the TUI shows
   review     Inspect and annotate live code reviews (read/apply)
+  project    Coordinator conversations and the threads they hand work to
   beads      Dependency-aware issues for this repository: ready, claim, close, graph
   why        The sessions and prompts behind a file's lines or a commit
   import     Import a Claude.ai or ChatGPT data export
@@ -698,6 +699,15 @@ if (command === '-h' || command === '--help' || command === 'help') {
   if (!bunLauncher.command) failMissingBun()
   else {
     const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-beads.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
+    child.on('error', error => { throw error })
+    forwardSignals(child)
+    trackExit(child)
+  }
+} else if (command === 'project') {
+  const bunLauncher = resolveBunLauncher()
+  if (!bunLauncher.command) failMissingBun()
+  else {
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-project.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
     child.on('error', error => { throw error })
     forwardSignals(child)
     trackExit(child)

@@ -44,6 +44,7 @@ export type TuiPluginServices = {
   'spec-kit'?: import('../../../lib/plugins/specKit').PluginSpecKitService
   compound?: import('../../../lib/plugins/compound').PluginCompoundService
   beads?: import('../../../lib/plugins/beads').PluginBeadsService
+  projects?: import('../../../lib/plugins/projects').PluginProjectsService
   'chief-of-staff'?: import('../../../lib/plugins/chiefOfStaff').PluginChiefOfStaffService
   /** The worktree task dialogs: naming a new task, and confirming a merge or discard. The host runs the git work. */
   'worktree-tasks'?: {

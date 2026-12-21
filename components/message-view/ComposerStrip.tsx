@@ -16,9 +16,10 @@ import { useStripItems } from '@/lib/plugins/useStripItems'
 import { modAppStore } from '@/lib/plugins/modApp'
 import { webBeads } from '@/components/shell/beadsService'
 import { webFocus } from '@/components/shell/focusService'
+import { webProjects } from '@/components/shell/projectsService'
 import { webSchedules } from '@/components/shell/schedulesService'
 
-const STRIP_ITEM_SERVICES = { beads: webBeads, schedules: webSchedules, 'focus-mode': webFocus } as const
+const STRIP_ITEM_SERVICES = { beads: webBeads, schedules: webSchedules, 'focus-mode': webFocus, projects: webProjects } as const
 
 type Entry = { text: string; fg: string; part: ComposerStripPart; urgent?: boolean; percent?: number; tightest?: boolean; title?: string; statRow?: boolean; command?: string; popover?: ReadingPopover }
 

@@ -349,6 +349,7 @@ import { tuiHandoff } from './shell/handoffService'
 import { tuiBookmarks } from './shell/bookmarksService'
 import { tuiSchedules } from './shell/schedulesService'
 import { tuiBeads } from './shell/beadsService'
+import { tuiProjects } from './shell/projectsService'
 import { tuiChiefOfStaff } from './shell/chiefOfStaffService'
 import { tuiPstack } from './shell/pstackService'
 import { tuiMattSkills } from './shell/mattSkillsService'
@@ -510,7 +511,7 @@ import { PaneResizeProvider, usePaneResize } from './paneResize'
 import { ResizeReadout } from './ResizeReadout'
 
 /** What a plugin's strip item may read, shared with the Omni bar's items. */
-const STRIP_ITEM_SERVICES = { beads: tuiBeads, schedules: tuiSchedules, 'focus-mode': tuiFocus } as const
+const STRIP_ITEM_SERVICES = { beads: tuiBeads, schedules: tuiSchedules, 'focus-mode': tuiFocus, projects: tuiProjects } as const
 
 const HOST_PALETTE_COMMAND_IDS: ReadonlySet<string> = new Set(COMMANDS.map((command) => command.id))
 // The View Studio's side-panel choices: every surface the panel can open, plugins' included.
@@ -5870,6 +5871,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     bookmarks: tuiBookmarks,
     schedules: tuiSchedules,
     beads: tuiBeads,
+    projects: tuiProjects,
     'chief-of-staff': tuiChiefOfStaff,
     pstack: tuiPstack,
     'matt-skills': tuiMattSkills,

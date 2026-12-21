@@ -22,6 +22,8 @@ const SETTLE_DELAY_MS = 2_000
 
 type BehaviorState = {
   host: ReturnType<typeof createPluginBehaviorHost> | null
+  /** The bundled plugins the host was built from. A dev reload can add one while the host lives on. */
+  bundled?: string
   installed: boolean
   followUps: Map<string, number>
   /** The directory each session's last sent turn ran in. */
@@ -39,6 +41,7 @@ const BUNDLED_BEHAVIORS: Record<string, () => Promise<PluginBehaviorModule>> = {
   'analytics': async () => (await import('../../plugins/analytics/server')).behavior,
   'web-results': async () => (await import('../../plugins/web-results/server')).behavior,
   beads: async () => (await import('../../plugins/beads/server')).behavior,
+  projects: async () => (await import('../../plugins/projects/server')).behavior,
   'project-memory': async () => (await import('../../plugins/project-memory/server')).behavior,
   corrections: async () => (await import('../../plugins/corrections/server')).behavior,
   'code-graph': async () => (await import('../../plugins/code-graph/server')).behavior,
@@ -71,12 +74,16 @@ export function pluginBehaviorHost() {
   return host()
 }
 
+const BUNDLED = JSON.stringify((PLUGIN_MANIFESTS as readonly PluginManifest[]).map(manifest => [manifest.id, manifest.behavior, manifest.tools?.map(tool => tool.name)]))
+
 function host() {
   const current = state()
+  if (current.host && current.bundled !== BUNDLED) { current.host.dispose(); current.host = null }
   if (!current.host) {
     // Local plugins (the user's mods) join the bundled behaviors in one ordered pipeline.
     const local = localPluginDiscovery().plugins.map(plugin => plugin.manifest).filter(manifest => manifest.behavior || manifest.tools?.length)
     current.host = createPluginBehaviorHost([...(PLUGIN_MANIFESTS as readonly PluginManifest[]), ...local], { ...BUNDLED_BEHAVIORS, ...localBehaviorLoaders() })
+    current.bundled = BUNDLED
   }
   return current.host
 }
