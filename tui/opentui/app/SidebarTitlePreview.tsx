@@ -3,7 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { useKeyboard, type BoxProps } from '@opentui/react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import type { TuiThemePalette } from '../../theme'
-import { layoutDiffText } from '../gitDiffText'
+import { diffTextHeight, layoutDiffText } from '../gitDiffText'
 
 type TitleDetail = { key: string; title: string; width: number }
 const PreviewContext = createContext({
@@ -33,8 +33,13 @@ export function SidebarTitlePreview({ theme, width, height, enabled, children }:
   }, [])
   const context = React.useMemo(() => ({ hover, select }), [hover, select])
   const detail = hovered ?? selected
-  const visible = enabled && detail && detail.key !== dismissed && layoutDiffText(detail.title, Math.max(1, detail.width), 4, true).length > 1
-  const lines = visible ? layoutDiffText(detail.title, Math.max(1, width - 4), 4, true).map(line => line.map(span => span.text).join('')) : []
+  const title = enabled && detail && detail.key !== dismissed ? detail.title : ''
+  const titleWidth = detail?.width ?? 1
+  const lines = React.useMemo(() => {
+    if (!title || diffTextHeight(title, titleWidth, 4, true) <= 1) return []
+    return layoutDiffText(title, width - 4, 4, true).map(line => line.map(span => span.text).join(''))
+  }, [title, titleWidth, width])
+  const visible = !!detail && lines.length > 0
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0 }, [detail?.key, visible])
   useEffect(() => { if (!enabled) { clearExit(); setHovered(null) } }, [enabled, clearExit])
   useKeyboard(key => {

@@ -1263,7 +1263,10 @@ export function TranscriptCardInner({
             </box>
           ) : null}
           {shouldRenderSyntaxMarkdown && card.markdownContent && syntaxStyle && isPlainMarkdownParagraph(card.markdownContent) ? (
-            <box paddingX={1}>
+            // Keyed apart from the fallback branch: both are a box holding one <text>, and a reused
+            // text loses its `content` prop when the fallback (children) replaces it, which
+            // OpenTUI 0.6.6 resets to undefined and refuses to paint.
+            <box key="md-paragraph" paddingX={1}>
               {/* One plain paragraph: drawn identically without <markdown> — see isPlainMarkdownParagraph. */}
               <text content={paragraphContent(card.markdownContent, theme, bubbleTextColor)}
                 fg={bubbleTextColor} width={markdownWidth} wrapMode="word" selectable {...selectionColors} />
@@ -1281,7 +1284,7 @@ export function TranscriptCardInner({
               />
             </box>
           ) : markdownFallbackLines ? (
-            <box paddingX={1}>
+            <box key="md-fallback" paddingX={1}>
               <text fg={bubbleTextColor} selectable {...selectionColors}>
                 {markdownFallbackLines.map((line, lineIndex) => (
                   <React.Fragment key={lineIndex}>

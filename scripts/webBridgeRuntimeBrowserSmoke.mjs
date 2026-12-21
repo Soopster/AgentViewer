@@ -62,9 +62,24 @@ try {
   }, base)
   await page.goto(`${base}/?provider=claude`, { waitUntil: 'domcontentloaded' })
   const message = page.getByRole('textbox', { name: 'Message', exact: true })
+  // The composer's plugin commands sit in its ＋ "Add to message" menu.
+  const ids = { 'CLI bridge': 'open-channel-bridge', 'IDE bridge': 'open-ide-bridge' }
+  const openComposerCommand = async name => {
+    await page.getByRole('button', { name: 'Add to message', exact: true }).click()
+    // The fixture page has no Tailwind, so the unstyled menu can sit under the composer card.
+    await page.locator(`[data-plugin-command="${ids[name]}"]`).dispatchEvent('click')
+  }
+  const composerCommandCount = async name => {
+    await page.getByRole('button', { name: 'Add to message', exact: true }).click()
+    await page.locator('.av-web-composer-add-menu').waitFor()
+    const count = await page.locator(`[data-plugin-command="${ids[name]}"]`).count()
+    await page.keyboard.press('Escape')
+    await page.locator('.av-web-composer-add-menu').waitFor({ state: 'detached' })
+    return count
+  }
   await message.waitFor()
   assert.equal(streams.channel.size + streams.ide.size, 0, 'closed presentation and unrouted composer own no connection')
-  await page.getByRole('button', { name: 'CLI bridge', exact: true }).click()
+  await openComposerCommand('CLI bridge')
   const channel = page.getByRole('region', { name: 'Live CLI bridge', exact: true })
   await channel.waitFor()
   await eventually(() => streams.channel.size === 1)
@@ -93,7 +108,7 @@ try {
   await eventually(() => deliveries.some(delivery => delivery.kind === 'channel' && delivery.body.text === 'Send through retained bridge'))
   assert.equal(providerSends.length, 0, 'routing uses the bridge instead of provider SDK submission')
   await page.getByRole('button', { name: 'Disable bridges', exact: true }).click()
-  assert.equal(await page.getByRole('button', { name: 'CLI bridge', exact: true }).count(), 0)
+  assert.equal(await composerCommandCount('CLI bridge'), 0)
   assert.equal(streams.channel.size, 1, 'disabling presentation does not drop composer routing')
   await page.getByRole('button', { name: 'Toggle CLI route command', exact: true }).click()
   assert.equal(await page.evaluate(() => localStorage.getItem('agentviewer:channel-bridge-route-composer')), '1')
@@ -101,7 +116,7 @@ try {
   await page.getByRole('button', { name: 'Toggle CLI route command', exact: true }).click()
   await page.waitForFunction(() => localStorage.getItem('agentviewer:channel-bridge-route-composer') === '0')
   await eventually(() => streams.channel.size === 0)
-  await page.getByRole('button', { name: 'IDE bridge', exact: true }).click()
+  await openComposerCommand('IDE bridge')
   const ide = page.getByRole('region', { name: 'IDE bridge', exact: true })
   await ide.waitFor()
   await eventually(() => streams.ide.size === 1)
@@ -117,8 +132,8 @@ try {
   await eventually(() => streams.ide.size === 0)
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' })
   await message.waitFor()
-  assert.equal(await page.getByRole('button', { name: 'CLI bridge', exact: true }).count(), 0)
-  assert.equal(await page.getByRole('button', { name: 'IDE bridge', exact: true }).count(), 0)
+  assert.equal(await composerCommandCount('CLI bridge'), 0)
+  assert.equal(await composerCommandCount('IDE bridge'), 0)
   assert.deepEqual(errors, [])
   console.log('Web bridge runtime: PASS (real MessageView/hooks, actual SSE transport, account-switch isolation, view leases, retained routing, composer delivery, command routing and provider availability)')
 

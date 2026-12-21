@@ -21,8 +21,8 @@ for (const [kind, want] of Object.entries(expected)) {
   assert.equal(surfaceKindShortcut(kind as never), want.shortcut, `${kind} shortcut`)
   assert.equal(surfaceKindDescription(kind as never), want.summary, `${kind} summary`)
 }
-assert.deepEqual([...MULTI_INSTANCE_SURFACES].sort(), ['browser', 'files', 'terminal'])
-assert.deepEqual([...SURFACE_POPOVER_KINDS].sort(), ['diff', 'files', 'pull-request'])
+assert.deepEqual([...MULTI_INSTANCE_SURFACES].sort(), ['browser', 'files', 'terminal', 'time-machine'])
+assert.deepEqual([...SURFACE_POPOVER_KINDS].sort(), ['diff', 'files', 'pull-request', 'time-machine'])
 assert.equal(isMultiInstanceSurface('agents' as never), false)
 
 // Built-in transcript views: one table feeds the menu, labels, descriptions, validation and base list.

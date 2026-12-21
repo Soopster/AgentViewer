@@ -17,6 +17,12 @@ for (const line of ['', 'a', 'a\tb\t', '\t\tword', 'x'.repeat(127), 'a\t界😀'
     const runtime = globalThis as typeof globalThis & { Bun: { stringWidth(text: string): number } }
     assert.equal(diffTextWidth(line, tabs), runtime.Bun.stringWidth(cells))
     for (const width of [1, 2, 7, 40]) {
+      for (const wrap of [true, false]) {
+        for (const offset of [0, 3, line.length + 2]) {
+          assert.deepEqual(layoutDiffText(line, width, tabs, wrap, offset),
+            layoutDiffText(line, width, tabs, wrap, offset, [{ text: line }]))
+        }
+      }
       assert.equal(diffTextHeight(line, width, tabs, true), layoutDiffText(line, width, tabs, true).length)
     }
   }

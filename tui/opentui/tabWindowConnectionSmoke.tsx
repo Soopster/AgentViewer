@@ -159,7 +159,7 @@ try {
   act(() => { setup.mockInput.pressKey('Z', { shift: true }) })
   await waitFor('fullscreen without a tab connector', () => {
     const restore = rectOf('presentation-restore')
-    return Boolean(restore && row(restore.y).includes('FULLSCREEN') && !row(restore.y).includes('╭'))
+    return Boolean(restore && row(restore.y).includes('exit fullscreen') && !row(restore.y).includes('╭'))
   })
   act(() => { setup.mockInput.pressKey('Z', { shift: true }) })
   await waitFor('the original tab row restored', () => Boolean(strip() && rectOf('transcript-reader') && strip()!.y + 1 === rectOf('transcript-reader')!.y))

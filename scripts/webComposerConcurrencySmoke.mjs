@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 const origin = process.env.WEB_COMPOSER_ORIGIN ?? 'http://127.0.0.1:3118'
 assert.ok(['127.0.0.1', 'localhost'].includes(new URL(origin).hostname))
 const sessions = ['alpha', 'beta'].map((sessionId, i) => ({ sessionId, provider: 'claude', summary: `Composer ${sessionId}`, firstPrompt: `Composer ${sessionId}`, cwd: '/synthetic/composer', lastModified: Date.now() - i * 1000 }))
-const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE })
+const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
 let page
 let alphaPersisted = false
 try {

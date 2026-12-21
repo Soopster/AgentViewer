@@ -131,6 +131,20 @@ export function transcriptSearchMatches(cards: readonly TuiTranscriptCard[], que
   if (!query) return noMatches
   const previous = lastSearch.get(cards)
   if (previous?.query === query) return previous.matches
+  // Streaming replaces the open turn. Reuse the settled hits without
+  // extending the lifetime of the lowercase history on every token.
+  const prefix = projectedPrefix(cards)
+  if (prefix) {
+    const settled = transcriptSearchMatches(prefix, query)
+    let matches = settled
+    for (let index = prefix.length; index < cards.length; index++) {
+      if (!searchHaystack(cards[index]!).includes(query)) continue
+      if (matches === settled) matches = settled.slice()
+      matches.push(index)
+    }
+    lastSearch.set(cards, { query, matches })
+    return matches
+  }
   haystacks ??= new WeakMap()
   clearTimeout(searchExpiry)
   searchExpiry = setTimeout(releaseTranscriptSearchCache, 15_000)

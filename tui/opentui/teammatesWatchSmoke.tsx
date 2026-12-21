@@ -160,6 +160,10 @@ const chord = async (key: string) => {
 await chord('w')
 act(() => { setup.mockInput.pressKey('s') })
 await settle(180)
+// `s` names the save before writing it.
+await act(async () => { await setup.mockInput.typeText('Team') })
+act(() => { setup.mockInput.pressEnter() })
+await settle(180)
 const { listSavedWindowLayouts } = await import('./windowLayoutStore')
 const saved = listSavedWindowLayouts(CWD)[0]!
 if (saved?.coordinatorRunId !== lead.runId) fail('saving lost the run binding')

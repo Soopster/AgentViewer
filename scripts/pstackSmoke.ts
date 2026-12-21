@@ -58,7 +58,9 @@ try {
   for (const file of [`${pstackDir()}/adapter.md`, pstackSkillFile('poteto-mode')]) assert(plain.includes(file) && existsSync(file), file)
   assert(plain.includes('every role runs on your current model') && PSTACK_ROLES.length === 9)
   assert((await send('/pstack /interrogate this branch')).message?.toString().includes('skill="interrogate"'))
-  assert.equal((await send('about /pstack in prose')).message, 'about /pstack in prose')
+  // Other plugins (the Advisor) may append their own briefing; this pack must leave prose alone.
+  const prose = (await send('about /pstack in prose')).message as string
+  assert(prose.startsWith('about /pstack in prose') && !prose.includes('<pstack_context'), prose.slice(0, 200))
   assert.equal((await send('/pstacked')).message, '/pstacked')
   await assert.rejects(send('/pstack'), /Usage/)
   await assert.rejects(send('/pstack /nothing here'), /no skill "nothing"/)

@@ -279,7 +279,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
                         {...fieldMouse(() => setCoordModalFocus('pool'), [], dispatch)}
                         onMouseUp={() => setTimeout(() => pickByArrows(coordProviderPoolIndex, index, 'space', dispatch, 16, 'horizontal'), 16)}
                       >
-                        {runtimePaneWidth < 77 ? `${selected ? '●' : '○'}${providerName.toUpperCase()} ` : `${cursor ? '›' : ' '}${selected ? '[x]' : '[ ]'}${providerName.toUpperCase()}${cursor ? '‹' : ' '} `}
+                        {runtimePaneWidth < 77 ? `${cursor ? '›' : ''}${selected ? '●' : '○'}${providerName.toUpperCase()}${cursor ? '‹' : ' '}` : `${cursor ? '›' : ' '}${selected ? '[x]' : '[ ]'}${providerName.toUpperCase()}${cursor ? '‹' : ' '} `}
                       </text>
                     )
                   })}

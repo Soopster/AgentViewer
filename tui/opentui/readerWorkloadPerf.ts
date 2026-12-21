@@ -6,6 +6,7 @@ import { formatTranscriptCards } from '../format'
 import { buildInputPerfMessages } from './inputPerfFixture'
 import { groupStreamToolCards, historicalTurnSummaries } from './app/transcriptRows'
 import { releaseTranscriptSearchCache, transcriptSearchMatches } from './app/transcriptIndex'
+import { projectLiveSuffix, withLiveSuffix } from './app/liveProjection'
 import { scrollMarkerTargets } from './app/ScrollMarkers'
 import { toolOutputPreview } from './app/toolOutputPreview'
 import { createTaskMessageMerge } from './app/slices/taskPanelMessages'
@@ -70,6 +71,17 @@ measure('Search open after expiry', () => {
   transcriptSearchMatches([...cards], 's')
 })
 measure('Search typing', () => { for (const query of queries) transcriptSearchMatches(cards, query) })
+
+const variant = {}
+const project = (part: typeof cards) => part
+const history = cards.concat(cards.find(card => card.role === 'user')!)
+measure('Search across 20 live updates', () => {
+  for (let i = 0; i < 20; i++) {
+    const tail = { ...tools[0]!, searchHaystackLower: i % 2 ? 'session' : 'pending' }
+    const rows = projectLiveSuffix(withLiveSuffix(history, history.length, [tail]), variant, project)
+    transcriptSearchMatches(rows, 'session')
+  }
+})
 
 const { promptNavigationState } = await import('./app/PromptNavigation')
 const { resolveExpandedCardKeys } = await import('./app/transcriptRows')

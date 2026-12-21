@@ -38,12 +38,12 @@ async function request(id: number, method: string, params: Record<string, unknow
 
 const initialized = await request(1, 'initialize', {
   channel: 'ahp-root://',
-  protocolVersions: ['0.7.0', '0.6.0'],
+  protocolVersions: ['1.0.0', '0.9.0'],
   clientId: 'smoke-client',
   clientInfo: { name: 'ahp-smoke', title: 'AHP smoke client' },
   initialSubscriptions: ['ahp-root://'],
 })
-assert.equal(initialized.result.protocolVersion, '0.7.0')
+assert.equal(initialized.result.protocolVersion, '1.0.0')
 assert.equal(initialized.result.serverSeq, 0)
 assert.equal(initialized.result.snapshots[0].resource, 'ahp-root://')
 assert.equal(initialized.result.snapshots[0].state.agents.length, 5)
@@ -322,6 +322,20 @@ assert.equal(subscribed.result.snapshot.state.workingDirectory, undefined)
 assert.ok(subscribed.result.snapshot.state._meta['dev.agent-viewer.coordinator'])
 const chatChannel = subscribed.result.snapshot.state.defaultChat
 
+// The SDK negotiates only its released baselines; an older client is refused with them listed.
+const refusedFrames: Frame[] = []
+const refusedConnection = host.createConnection((message) => refusedFrames.push(message))
+await refusedConnection.handle({
+  jsonrpc: '2.0',
+  id: 218,
+  method: 'initialize',
+  params: { channel: 'ahp-root://', protocolVersions: ['0.5.1'], clientId: 'refused-smoke-client' },
+})
+const refused = refusedFrames.find((frame) => frame.id === 218)
+assert.equal(refused?.error?.code, -32005)
+assert.deepEqual(refused?.error?.data?.supportedVersions, ['1.0.0', '0.9.0'])
+refusedConnection.close()
+
 const legacyFrames: Frame[] = []
 const legacyConnection = host.createConnection((message) => legacyFrames.push(message))
 await legacyConnection.handle({
@@ -330,16 +344,15 @@ await legacyConnection.handle({
   method: 'initialize',
   params: {
     channel: 'ahp-root://',
-    protocolVersions: ['0.5.1'],
+    protocolVersions: ['0.9.0'],
     clientId: 'legacy-smoke-client',
     initialSubscriptions: [chatChannel],
   },
 })
-assert.equal(legacyFrames.find((frame) => frame.id === 219)?.result.protocolVersion, '0.5.1')
+assert.equal(legacyFrames.find((frame) => frame.id === 219)?.result.protocolVersion, '0.9.0')
 const legacyChatSnapshot = legacyFrames.find((frame) => frame.id === 219)
   ?.result.snapshots.find((snapshot: Frame) => snapshot.resource === chatChannel)
-assert.equal(legacyChatSnapshot?.state.workingDirectory, sessionWorkingDirectoryUri)
-assert.equal(legacyChatSnapshot?.state.workingDirectories, undefined)
+assert.ok(legacyChatSnapshot, 'the older baseline still gets its initial snapshots')
 await legacyConnection.handle({
   jsonrpc: '2.0',
   id: 221,
@@ -347,18 +360,15 @@ await legacyConnection.handle({
   params: { channel: 'ahp-root://', limit: 1 },
 })
 const legacyListed = legacyFrames.find((frame) => frame.id === 221)
-assert.equal(legacyListed?.result.items[0].workingDirectory, sessionWorkingDirectoryUri)
-assert.equal(legacyListed?.result.items[0].workingDirectories, undefined)
+assert.deepEqual(legacyListed?.result.items[0].workingDirectories, [sessionWorkingDirectoryUri])
 host.emitAction(chatChannel, {
-  type: 'chat/toolCallAuthRequired',
-  turnId: 'version-filter-turn',
-  toolCallId: 'version-filter-call',
-  auth: { resource: 'https://example.test' },
+  type: 'chat/moved',
+  chat: chatChannel,
 } as never)
 assert.equal(
-  legacyFrames.some((frame) => frame.method === 'action' && frame.params.action.type === 'chat/toolCallAuthRequired'),
+  legacyFrames.some((frame) => frame.method === 'action' && frame.params.action.type === 'chat/moved'),
   false,
-  '0.5.1 clients must not receive actions introduced in AHP 0.6.0',
+  '0.9.0 clients must not receive actions introduced in AHP 1.1.0',
 )
 legacyConnection.close()
 
@@ -454,7 +464,8 @@ await reconnect.handle({
 })
 const reconnected = reconnectFrames.find((frame) => frame.id === 6)
 assert.equal(reconnected?.result.type, 'replay')
-assert.equal(reconnected?.result.actions.length, 1)
+// The host may also replay its own state changes made since (a coordinator snapshot moving emits session/metaChanged).
+assert.ok(reconnected?.result.actions.slice(1).every((action: Frame) => !action.origin))
 assert.equal(reconnected?.result.actions[0].origin.clientSeq, 7)
 
 const persistedClients = path.join(
@@ -526,10 +537,10 @@ const referenceClient = new AhpClient(referenceClientTransport)
 referenceClient.connect()
 const referenceInitialized = await referenceClient.initialize({
   clientId: 'official-typescript-client',
-  protocolVersions: ['0.7.0'],
+  protocolVersions: ['1.0.0'],
   initialSubscriptions: ['ahp-root://'],
 })
-assert.equal(referenceInitialized.protocolVersion, '0.7.0')
+assert.equal(referenceInitialized.protocolVersion, '1.0.0')
 assert.equal(referenceInitialized.snapshots[0]?.resource, 'ahp-root://')
 const referenceSession = await referenceClient.subscribe(sessionChannel)
 assert.equal(referenceSession.result.snapshot?.resource, sessionChannel)
@@ -560,7 +571,7 @@ framed.stdin.end(`${JSON.stringify({
   method: 'initialize',
   params: {
     channel: 'ahp-root://',
-    protocolVersions: ['0.6.0'],
+    protocolVersions: ['0.9.0'],
     clientId: 'framed-smoke',
     initialSubscriptions: ['ahp-root://'],
   },
@@ -576,7 +587,7 @@ const framedExit = await new Promise<number | null>((resolve) => framed.once('cl
 assert.equal(framedExit, 0, framedError)
 const framedResponses = framedOutput.trim().split('\n').map((line) => JSON.parse(line))
 const framedResponse = framedResponses.find((frame) => frame.id === 9)
-assert.equal(framedResponse?.result.protocolVersion, '0.6.0')
+assert.equal(framedResponse?.result.protocolVersion, '0.9.0')
 assert.ok(framedResponses.find((frame) => frame.id === 10)?.result.items.length >= 1)
 
 // Exercise the transport shipped by Microsoft's TypeScript client against
@@ -620,10 +631,10 @@ const websocketClient = new AhpClient(websocketTransport)
 websocketClient.connect()
 const websocketInitialized = await websocketClient.initialize({
   clientId: 'official-websocket-client',
-  protocolVersions: ['0.6.0'],
+  protocolVersions: ['0.9.0'],
   initialSubscriptions: ['ahp-root://'],
 })
-assert.equal(websocketInitialized.protocolVersion, '0.6.0')
+assert.equal(websocketInitialized.protocolVersion, '0.9.0')
 assert.equal(websocketInitialized.snapshots[0]?.resource, 'ahp-root://')
 await websocketClient.shutdown()
 

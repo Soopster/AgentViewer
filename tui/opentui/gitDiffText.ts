@@ -4,14 +4,30 @@ const runtime = globalThis as typeof globalThis & { Bun: { stringWidth: (text: s
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 const ascii = /^[\x20-\x7e\t]*$/
 
+function* unicodeGraphemes(text: string) {
+  // A clipped line only needs the graphemes through its right edge.
+  for (const item of segmenter.segment(text)) yield item.segment
+}
+
 function graphemes(text: string): Iterable<string> {
-  return ascii.test(text) ? text : Array.from(segmenter.segment(text), item => item.segment)
+  return ascii.test(text) ? text : unicodeGraphemes(text)
 }
 
 /** Lay out terminal cells identically for row measurement and painted syntax spans. */
 export function layoutDiffText(text: string, columns: number, tabWidth: number, wrap: boolean, offset = 0, spans?: TuiRenderSpan[]): TuiRenderSpan[][] {
   columns = Math.max(1, columns)
   tabWidth = Math.max(1, tabWidth)
+  // Unstyled printable ASCII has one cell per code unit. Slice whole rows
+  // instead of growing the same span one character at a time.
+  if (!spans && Number.isSafeInteger(columns) && Number.isSafeInteger(offset) && offset >= 0
+    && /^[\x20-\x7e]*$/.test(text)) {
+    const rows: TuiRenderSpan[][] = []
+    for (let start = wrap ? 0 : offset; start < text.length; start += columns) {
+      rows.push([{ text: text.slice(start, start + columns), fg: undefined, bg: undefined }])
+      if (!wrap) break
+    }
+    return rows.length ? rows : [[]]
+  }
   const lines: TuiRenderSpan[][] = [[]]
   let sourceColumn = 0
   let paintedColumn = 0

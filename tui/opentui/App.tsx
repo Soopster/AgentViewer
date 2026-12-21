@@ -4376,8 +4376,12 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
 
   useEffect(() => {
     if (selectedSession || sessions.length === 0) return
+    // A closed reader leaves no selected session but keeps its key as the rail's cursor. Replacing
+    // that key here overrode the focus-follow selection made in the same commit, and the closed
+    // session was put straight back on screen; only a key that names no session needs a fallback.
+    if (selectedSessionKey && sessions.some(session => sessionKey(session) === selectedSessionKey)) return
     setSelectedSessionKey(sessionKey(sessions[0]))
-  }, [selectedSession, sessions])
+  }, [selectedSession, selectedSessionKey, sessions])
 
   useEffect(() => {
     if (!bootstrapped) return undefined
@@ -7622,6 +7626,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     },
   })
 
+  const modalScrimOpen = Boolean(worktreeModalOpen || worktreeConfirm  || (pluginOverlay && getPluginSurface(pluginOverlay).scrim) || teammatesModalOpen || remoteCoordinatorTarget || (fileHistoryPath && gitRepoCwd) || windowPickerOpen || pluginManagerOpen)
   // Popovers that take the whole screen from its top row, which the spaces bars must not paint over.
   const fullScreenPopoverOpen = Boolean(pluginOverlay && getPluginSurface(pluginOverlay).fullScreen) || folderPickerForNewSession
   return (
@@ -7630,7 +7635,10 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
     <BordersContext.Provider value={showBorders}>
     <PaneResizeProvider value={paneResize.context}>
     <box width={terminalWidth} height={terminalHeight} flexDirection="column" backgroundColor={theme.bg}>
-    <PluginWidgetHost slot="top-center" theme={theme} width={terminalWidth} height={terminalHeight} zIndex={TOP_CENTER_WIDGET_Z_INDEX}
+    {/* The scrim lives in the workspace body and dims everything painted before it, but z-index only
+        ranks siblings: at its own index this island painted after the body and stayed bright behind a modal.
+        Below the body it is painted first, so it is dimmed (or covered by the Omni bar row) while one is up. */}
+    <PluginWidgetHost slot="top-center" theme={theme} width={terminalWidth} height={terminalHeight} zIndex={modalScrimOpen ? -1 : TOP_CENTER_WIDGET_Z_INDEX}
       runCommand={runPaletteCommand} reserveRows={reserveTopCenter} onRowsChange={setTopCenterRows} />
     {topBarRows ? <TopBarWidgetHost widgets={topBarWidgets} theme={theme} width={terminalWidth} height={topBarLimit}
       services={topBarServices} onRowsChange={setTopBarHeight} /> : null}
@@ -8439,7 +8447,7 @@ function OpenTuiWorkspace({ pendingStartupCommand }: { pendingStartupCommand: Re
       <ChordHelpOverlay chordHelp={chordHelp} width={width} height={height} areaHeight={height} composerDockHeight={0} composerStatusBlockHeight={0} toasts={toasts} theme={theme} mouse={chordHelpMouse} />
       <PluginWidgetHost slot="viewport" theme={theme} width={width} height={height} zIndex={remoteCoordinatorTarget || contextMenu || windowSwitcherOpen || windowControlMode ? MODAL_SCRIM_Z_INDEX - 3 : 80} />
 
-      {worktreeModalOpen || worktreeConfirm  || (pluginOverlay && getPluginSurface(pluginOverlay).scrim) || teammatesModalOpen || remoteCoordinatorTarget || (fileHistoryPath && gitRepoCwd) || windowPickerOpen || pluginManagerOpen ? (
+      {modalScrimOpen ? (
         <box
           position="absolute"
           top={0}

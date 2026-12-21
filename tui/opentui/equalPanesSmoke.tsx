@@ -318,7 +318,14 @@ await waitFor('first session tabbed', () => panes().length === 1 && (freshRuntim
 // Undo restores both windows and redo returns to a tab group.
 await chordKey('u'); await waitFor('first-session tab undo', () => panes().length === 2)
 await chordKey('U'); await waitFor('first-session tab redo', () => panes().length === 1)
-// Starting from an empty workspace creates an ordinary pane immediately.
+// Starting from an empty workspace creates an ordinary pane immediately. A session another
+// workspace has open is revealed there instead (revealInOtherWorkspace), so delta is closed elsewhere.
+await act(async () => {
+  for (const workspace of controller!.activeSpace()!.workspaces) {
+    const other = controller!.runtime(workspace)
+    other.set('openTabSessions', (other.get<Session[]>('openTabSessions', [], true)).filter((session) => session.sessionId !== 'win-delta'))
+  }
+}); await settle(100)
 await act(async () => { controller!.addWorkspace(controller!.activeSpace()!.id) }); await settle(250)
 const emptyRow = railRow('delta'); await click(emptyRow.x + 1, emptyRow.y)
 await waitFor('new ordinary session', () => panes().length === 1 && paneName(0) === 'delta')

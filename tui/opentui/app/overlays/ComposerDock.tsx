@@ -128,7 +128,9 @@ export function ComposerDock(props: ComposerDockProps) {
   )
   return (
     !composerWindowOpen && !composerHidden && !presentationHidesComposer && !embeddedComposer ? (
-      <box flexDirection="column" flexShrink={0}>
+      // Sized to the dock, not the row: stretched to the full width, this box sat over the
+      // bottom rows of a right-hand panel and took every click meant for them.
+      <box flexDirection="column" flexShrink={0} alignSelf="flex-start">
         <SectionFrame
           id="composer-dock"
           theme={theme}

@@ -13,6 +13,8 @@ import { chromium, type Browser } from 'playwright-core'
 const repo = process.cwd()
 const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'web-code-graph-')))
 process.env.AGENT_VIEWER_CODE_GRAPH_DIR = path.join(directory, 'index')
+// The user's own plugin switches (Code Graph may be disabled there) must not change what this tests.
+process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(directory, 'plugins.json')
 const project = path.join(directory, 'project')
 for (const [file, text] of Object.entries({
   'a.ts': 'export class Order { place() { return validate(1) } }\nexport function validate(n: number) { return n }\n',

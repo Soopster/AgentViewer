@@ -85,6 +85,8 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   // Reports, rescans, secret findings and gist export: never for a read-only device.
   '/api/archive': { POST: 'write' },
   '/api/panels': { POST: 'write' },
+  // Time Machine reads history but also branches and restores checkpoints, in one POST.
+  '/api/time-machine': { POST: 'write' },
   '/api/comprehension': { GET: 'read', POST: 'write' },
   // Being present is part of reading a session; commenting is writing.
   '/api/multiplayer/presence': { GET: 'read', POST: 'read' },

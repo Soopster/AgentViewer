@@ -8,6 +8,8 @@ import path from 'node:path'
 
 const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'beads-')))
 process.env.AGENT_VIEWER_BEADS_DIR = path.join(dir, 'home')
+// The user's own plugin switches (beads may be disabled there) must not change what this tests.
+process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(dir, 'plugins.json')
 const repo = path.join(dir, 'repo')
 execFileSync('git', ['init', '-q', repo])
 

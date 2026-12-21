@@ -116,3 +116,6 @@ for (const session of sessions) {
 }
 
 console.log('copilot persisted-read smoke passed')
+// The client's CLI subprocess keeps the event loop alive; stop it so the smoke exits.
+await Promise.race([client.stop().catch(() => []), new Promise((resolve) => setTimeout(resolve, 5_000))])
+process.exit(0)

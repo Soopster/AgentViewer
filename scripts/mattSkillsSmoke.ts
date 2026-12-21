@@ -56,7 +56,9 @@ try {
   writeFileSync(path.join(repo, 'docs', 'agents', 'issue-tracker.md'), '# tracker\n')
   const named = (await send('/matt /tdd the parser')).message as string
   assert(named.includes('skill="tdd"') && named.includes('Repository setup: done'))
-  assert.equal((await send('see /matt in prose')).message, 'see /matt in prose')
+  // Other plugins (the Advisor) may append their own briefing; this pack must leave prose alone.
+  const prose = (await send('see /matt in prose')).message as string
+  assert(prose.startsWith('see /matt in prose') && !prose.includes('<matt_skills_context'), prose.slice(0, 200))
   assert.equal((await send('/mattress')).message, '/mattress')
   await assert.rejects(send('/matt'), /Usage/)
   await assert.rejects(send('/matt /nothing here'), /no skill "nothing"/)

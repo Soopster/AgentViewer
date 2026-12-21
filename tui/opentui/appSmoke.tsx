@@ -475,13 +475,14 @@ for (let index = 0; index < 2; index += 1) {
   await act(async () => { await setup.flush() })
 }
 coordinationFrame = captureCharFrame()
-if (!coordinationFrame.includes('›[x]CLAUDE‹')) {
+// A narrow form draws membership as ●/○ instead of [x]/[ ]; the cursor is marked either way.
+if (!coordinationFrame.includes('›[x]CLAUDE‹') && !coordinationFrame.includes('›●CLAUDE‹')) {
   throw new Error(`Provider pool did not mark its keyboard cursor:\n${coordinationFrame}`)
 }
 act(() => { setup.mockInput.pressArrow('right') })
 await act(async () => { await setup.flush() })
 coordinationFrame = captureCharFrame()
-if (!coordinationFrame.includes('›[ ]CODEX‹')) {
+if (!coordinationFrame.includes('›[ ]CODEX‹') && !coordinationFrame.includes('›○CODEX‹')) {
   throw new Error(`Provider pool cursor did not move independently of membership:\n${coordinationFrame}`)
 }
 

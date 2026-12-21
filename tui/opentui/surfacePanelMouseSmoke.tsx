@@ -127,7 +127,7 @@ try {
   console.log('A program that asks for the mouse is sent it.')
 
   // Hint buttons and tabs: leave the shell, run a command, switch between them.
-  await click('⌃]', 0)
+  await click('⌃] leaves the shell', 0)
   assert(!setup.captureCharFrame().includes('typing into the shell'), 'the ⌃] hint did not hand the keys back')
   await click('+ command')
   await act(async () => { await setup.mockInput.typeText('echo from-a-click') })

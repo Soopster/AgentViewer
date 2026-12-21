@@ -6,9 +6,9 @@ import { buildThreadedMessages } from '../../lib/threading'
 import { formatTranscriptCards, type TuiTranscriptCard } from '../format'
 import { BUILTIN_VIEW_SPECS } from '../viewSpec'
 import { buildInputPerfMessages } from './inputPerfFixture'
-import { projectedPrefix, withLiveSuffix } from './app/liveProjection'
+import { projectLiveSuffix, projectedPrefix, withLiveSuffix } from './app/liveProjection'
 import { lightweightTranscriptRows, visibleCardsForTranscriptView } from './app/transcriptRows'
-import { createLazyTranscriptIndexLookup, firstCardIndex, promptIndex } from './app/transcriptIndex'
+import { createLazyTranscriptIndexLookup, firstCardIndex, promptIndex, releaseTranscriptSearchCache, transcriptSearchMatches } from './app/transcriptIndex'
 import { RowHeightIndex } from './rowHeightIndex'
 import { scrollMarkerTargets } from './app/ScrollMarkers'
 import { latestTaskStrip } from './app/todoStripModel'
@@ -28,6 +28,9 @@ for (const project of [
     const rows = project(input)
     const expected = project(input.slice())
     assert.deepEqual(rows, expected)
+    for (const query of ['s', 'session', 'missing-string', '', 's']) {
+      assert.deepEqual(transcriptSearchMatches(rows, query), transcriptSearchMatches(expected, query))
+    }
     assert.deepEqual(promptIndex(rows), promptIndex(expected))
     assert.deepEqual(latestTaskStrip(rows), latestTaskStrip(expected))
     const track = { lead: 2, cards: new RowHeightIndex(rows.length, i => i % 7 + 1), trail: 1, top: 0, viewport: 32 }
@@ -47,6 +50,23 @@ for (const project of [
   check(90, [answer])
   check(2, [tool])
 }
+
+// Expiry drops lowercase strings. An unchanged query still has exact offsets.
+let historyReads = 0
+const searchHistory = Array.from({ length: 80 }, (_, i) => ({
+  ...user, key: String(i), get searchHaystackLower() { historyReads++; return i === 0 ? 'needle' : '' },
+}))
+const variant = {}
+const revision = (text: string) => projectLiveSuffix(
+  withLiveSuffix(searchHistory, searchHistory.length, [{ ...answer, searchHaystackLower: text }]), variant, part => part)
+const settledHits = transcriptSearchMatches(revision('waiting'), 'needle')
+assert.deepEqual(settledHits, [0])
+releaseTranscriptSearchCache()
+historyReads = 0
+assert.deepEqual(transcriptSearchMatches(revision('needle'), 'needle'), [0, searchHistory.length])
+assert.equal(transcriptSearchMatches(revision('removed'), 'needle'), settledHits)
+assert.deepEqual(settledHits, [0])
+assert.equal(historyReads, 0)
 
 const raw = buildInputPerfMessages('realistic', 220, 'stream-test').map((message, i) =>
   i % 7 === 0 ? { ...message, ephemeral: true } : message)
