@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
-// "Load earlier history" in the palette: a compacted Claude session shows only
-// what followed its newest compaction until asked, and then shows the rest.
+// A compacted Claude session shows only what followed its newest compaction,
+// with a strip above it that loads the rest; the palette command does the same.
 import React from 'react'
 import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
@@ -9,6 +9,9 @@ import path from 'node:path'
 import { buildThreadedMessages } from '../../lib/threading'
 import { formatTranscriptCards } from '../format'
 import type { Session, SessionMessage } from '../../lib/types'
+import { wantTuiEarlierHistory } from '../../lib/tui/reads'
+import { buildDisplayRows } from './transcriptDisplay'
+import { TranscriptPages } from './transcriptPages'
 import { testRender, act } from './testRender'
 
 process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-earlier-history-')))
@@ -22,6 +25,22 @@ const tail = [
   row('p', 'user', 'NEWEST PROMPT'), row('r', 'assistant', 'newest reply'),
 ]
 let loaded = false
+
+// An unfocused window reads pages, not the transcript, so the pages have to say it.
+const page = async (messages: SessionMessage[], provider: Session['provider'], count: number | 'all') => {
+  const query = { session: { ...session, provider }, revision: 1, generation: 0, density: 'balanced' as const, showToolCalls: true, count,
+    scrollback: count === 'all' ? undefined : { showThinking: true, showSubagents: true } }
+  const pages = new TranscriptPages()
+  const read = () => pages.read('k', query, () => buildDisplayRows(messages, query))
+  const flags = [Boolean((await read()).earlierHidden), Boolean((await read()).earlierHidden)]
+  pages.clear()
+  return flags
+}
+for (const count of ['all', 1] as const) {
+  assert.deepEqual(await page(tail, 'claude', count), [true, true], `a page of ${count} hid that earlier messages exist`)
+  assert.deepEqual(await page(earlier, 'claude', count), [false, false], 'an uncompacted session was marked')
+  assert.deepEqual(await page(tail, 'codex', count), [false, false], 'another provider was marked')
+}
 const detailOf = (rawMessages: SessionMessage[]) => {
   const threadedMessages = buildThreadedMessages(rawMessages)
   return { info: session, rawMessages, threadedMessages, transcriptCards: formatTranscriptCards(threadedMessages),
@@ -37,8 +56,16 @@ mock.module('./sessionDetailWorkerClient', () => ({ ...client,
 }))
 const threading = await import('./threadingWorkerClient')
 const asked: string[] = []
+let failing = true
 mock.module('./threadingWorkerClient', () => ({ ...threading,
-  loadTuiEarlierHistoryAsync: async (target: Session) => { asked.push(target.sessionId); loaded = true; return earlier.length },
+  loadTuiEarlierHistoryAsync: async (target: Session) => {
+    asked.push(target.sessionId)
+    if (failing) throw new Error('store unreadable')
+    await new Promise(resolve => setTimeout(resolve, 400))
+    wantTuiEarlierHistory(target)
+    loaded = true
+    return earlier.length
+  },
 }))
 const metadata = await import('./metadataWorkerClient')
 mock.module('./metadataWorkerClient', () => ({ ...metadata, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
@@ -62,6 +89,7 @@ const frame = () => setup.captureCharFrame()
 await settle(1800)
 assert(frame().includes('NEWEST PROMPT'), frame())
 assert(!frame().includes('OLDEST PROMPT'), 'earlier history showed before it was asked for')
+if (process.env.SHOW) console.log(frame())
 
 await act(async () => { setup.mockInput.pressKey('?') })
 await settle(300)
@@ -70,10 +98,27 @@ for (const letter of 'Load earlier') await act(async () => { setup.mockInput.pre
 await settle(300)
 assert(frame().includes('Load earlier history'), `the command is not listed:\n${frame()}`)
 await act(async () => { setup.mockInput.pressEnter() })
-await settle(1500)
+await settle(500)
 assert.deepEqual(asked, ['earlier-history'], 'the command did not ask for the history')
+assert(!frame().includes('OLDEST PROMPT'))
+
+// The failure left the strip, so it can be tried again there.
+const press = async () => {
+  const button = setup.renderer.root.findDescendantById('earlier-history-load')
+  assert(button, `no control to load earlier messages:\n${frame()}`)
+  await act(async () => { await setup.mockMouse.click(button.x + 3, button.y) })
+}
+assert(frame().includes('Load earlier messages'), frame())
+failing = false
+await press()
+await settle(150)
+assert(frame().includes('Loading earlier messages…'), `nothing says it is loading:\n${frame()}`)
+await settle(1800)
+assert.equal(asked.length, 2, 'the click did not ask for the history')
 assert(frame().includes('OLDEST PROMPT'), `the earlier history did not appear:\n${frame()}`)
 assert(frame().includes('NEWEST PROMPT'), 'the newest prompt went away')
+assert(!setup.renderer.root.findDescendantById('earlier-history-strip'), 'the strip stayed after everything was loaded')
+if (process.env.SHOW) console.log(frame())
 await act(async () => { setup.renderer.destroy() })
 console.log('earlierHistorySmoke: OK')
 process.exit(0)

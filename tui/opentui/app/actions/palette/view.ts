@@ -9,7 +9,7 @@ import { SIDEBAR_RESIZE_STEP } from '../../layoutConstants'
 import { sessionKey } from '../../sessionList'
 import { cycleDensityValue } from '../../viewHelpers'
 import { openSelectedWindowOutline } from '../../windowCardActions'
-import { loadTuiEarlierHistoryAsync } from '../../../threadingWorkerClient'
+import { loadEarlierHistory } from '../earlierHistory'
 
 registerHostCommand(['turn-outline'], (ctx) => {
     if (!openSelectedWindowOutline()) ctx.setError('No transcript window to outline')
@@ -22,13 +22,7 @@ registerHostCommand(['earlier-history'], (ctx, _id, locals) => {
     if (!session || session.isPending) { showNotice('info', 'Select a session first'); return }
     if ((session.provider ?? 'claude') !== 'claude') { showNotice('info', 'Only Claude sessions drop earlier history when they compact'); return }
     showNotice('info', 'Loading earlier history…')
-    void loadTuiEarlierHistoryAsync(session).then(async (added) => {
-      if (added === 0) { showNotice('info', 'Nothing earlier: this conversation has not been compacted'); return }
-      sessionDetailMtimeRef.current.delete(sessionKey(session))
-      loader.invalidate(session)
-      await refreshSelectedSessionDetail(session, true)
-      showNotice('info', `Loaded ${added} earlier messages`)
-    }).catch((error) => showNotice('error', error instanceof Error ? error.message : 'Could not load earlier history'))
+    void loadEarlierHistory({ loader, refreshSelectedSessionDetail, selectedSession, sessionDetailMtimeRef, showNotice }, session)
 })
 
 registerHostCommand(['transcript-pager'], (ctx, id, locals) => {

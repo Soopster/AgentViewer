@@ -85,7 +85,7 @@ export type UseRenderSurfaceLayerGroupContext = {
   composerLiveText: string
   composerActivitySessionKey: string | null
   focusSplitPane: (paneIndex: number) => void
-  splitPaneActions: { close: (paneIndex: number) => void; promote: (session: Session) => void; openLayout: () => void; fullscreen: () => void; sessionMenu: (session: Session, source: 'rail' | 'tab' | 'pane', point: MenuPoint, paneIndex?: number) => void; }
+  splitPaneActions: { close: (paneIndex: number) => void; promote: (session: Session) => void; loadEarlier: (session: Session) => Promise<void>; openLayout: () => void; fullscreen: () => void; sessionMenu: (session: Session, source: 'rail' | 'tab' | 'pane', point: MenuPoint, paneIndex?: number) => void; }
   stickyHeaders: boolean
   lightweightWindows: boolean
   noteTranscriptLinkPress: (event: MouseEvent) => void

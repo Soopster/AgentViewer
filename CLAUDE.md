@@ -450,7 +450,9 @@ compact boundary has none). "Load earlier history" on the web reads the rest thr
 the same entries, handed back to the SDK through a session store with each boundary joined to its
 `logicalParentUuid` and renamed (the SDK cuts on the subtype). It is kept apart from the live window, whose
 offsets count from the compaction. A resync replaces the web's transcript with a whole tail, never one page.
-The TUI has the same through the palette ("Load earlier history", `tui/opentui/earlierHistorySmoke.tsx`):
+The TUI has the same through a strip above a compacted transcript ("↑ Load earlier messages", `EarlierHistoryStrip.tsx`) and the palette
+("Load earlier history"), both running `app/actions/earlierHistory.ts` (`tui/opentui/earlierHistorySmoke.tsx`). It is opt-in on purpose.
+An unfocused window reads pages rather than the transcript, so `PageRange.earlierHidden` tells it to draw the strip.
 `loadTuiEarlierHistoryAsync` tells the worker and the main isolate (`wantTuiEarlierHistory` in `lib/tui/reads.ts`),
 which then put the history in front of the tail for that session, read once per compaction. The command must
 `loader.invalidate` before it refreshes, or the cached detail is shown again and nothing changes.

@@ -61,6 +61,8 @@ import { readerRowCard, findReaderCard, findToolRow, paintReaderHover } from './
 import { groupStreamToolCards, agentToolCardsFor, stickyPromptText, lightweightTranscriptRows, visibleCardsForTranscriptView, resolveExpandedCardKeys, cardFoldsByDefault, scrollbackParkedCursorKey } from './transcriptRows'
 import { type ReaderScrollFixup, type ReaderWindowGauge, type ReaderWindowOutput, type TranscriptWindowInputs, useReaderWindowSliding, TranscriptWindowBody } from './TranscriptWindowBody'
 import { SectionFrame } from './borders'
+import { EarlierHistoryStrip } from './EarlierHistoryStrip'
+import { hasUnloadedEarlierHistory } from '../../../lib/tui/reads'
 
 // A side-panel surface, or a popover broken out into a window (popoverWindows.ts).
 // A surface window's id is its kind, or `kind#n` for a further one of a kind
@@ -323,6 +325,8 @@ export type SplitTranscriptPaneProps = {
   onPromotePane: (session: Session) => void
   /** The title bar's ⊞ layout: the window layout menu. */
   onOpenLayout: () => void
+  /** Loads what a compaction dropped; settles when it is shown or has failed. */
+  onLoadEarlier: (session: Session) => Promise<void>
   onContextMenu: (session: Session, source: 'pane', point: { x: number; y: number }, paneIndex: number) => void
   stickyHeaders: boolean
   /** Lightweight windows: the current view drawn the old pane's way (see `lightView`). */
@@ -395,6 +399,7 @@ export function SplitTranscriptPaneInner({
   onClosePane,
   onPromotePane,
   onOpenLayout,
+  onLoadEarlier,
   onContextMenu,
   stickyHeaders,
   lightweight,
@@ -1144,7 +1149,15 @@ export function SplitTranscriptPaneInner({
   const navigationRows = viewSpec.promptNavigation && allPaneCards.length ? promptNavigationRows(Math.max(20, innerWidth - (frameless ? FULLSCREEN_EXIT_WIDTH : 0))) : 0
   const subagents = useMemo(() => latestTurnSubagents(allPaneCards, running), [allPaneCards, running])
   const subagentRows = subagents.length ? 1 : 0
-  const bodyRows = Math.max(calculateSplitPaneBodyRows(height + 2 - frameExtent, statusRowCount) - headerRows - footerRows - stripRows - navigationRows - subagentRows, 1)
+  const [earlierLoading, setEarlierLoading] = useState(false)
+  const earlierRaw = persistedPaneDetail?.rawMessages
+  const earlierRows = useMemo(() => range?.earlierHidden || (earlierRaw && hasUnloadedEarlierHistory(session, earlierRaw)),
+    [range, earlierRaw, session, earlierLoading]) || earlierLoading ? 1 : 0
+  const loadEarlierMessages = useStableEvent(() => {
+    setEarlierLoading(true)
+    void onLoadEarlier(session).finally(() => setEarlierLoading(false))
+  })
+  const bodyRows = Math.max(calculateSplitPaneBodyRows(height + 2 - frameExtent, statusRowCount) - headerRows - footerRows - stripRows - navigationRows - subagentRows - earlierRows, 1)
   const windowGaugeRef = useRef<ReaderWindowGauge>({ start: 0, end: 0, total: 0, settled: true })
   // The window holding the selected transcript reports its card window, which
   // is what `tui:inputperf`'s cards column reads.
@@ -1338,6 +1351,7 @@ export function SplitTranscriptPaneInner({
       {navigationRows ? <PromptNavigation cards={allPaneCards} currentKey={stickyKey ?? cursorKey} following={followTail} width={innerWidth} reserveRight={frameless ? FULLSCREEN_EXIT_WIDTH : 0} theme={theme} onOutline={openOutline}
         onJump={cardKey => { onActivate(paneIndex); navigationHandle.current?.jumpToKey(cardKey, false) }}
         onLatest={() => { onActivate(paneIndex); const last = allPaneCards.at(-1); if (last) navigationHandle.current?.jumpToKey(last.key, true) }} /> : null}
+      {earlierRows ? <EarlierHistoryStrip width={innerWidth} theme={theme} loading={earlierLoading} onLoad={loadEarlierMessages} /> : null}
       {subagentRows ? <SubagentStrip entries={subagents} width={innerWidth} theme={theme} onOpen={openStripEntry} glyphs={viewSpec.subagentGlyphs} iconSet={viewSpec.transcriptIconSet ?? viewSpec.iconSet} /> : null}
       <box flexGrow={1} paddingX={1} overflow="hidden">
         {status === 'error' ? (

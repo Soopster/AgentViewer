@@ -25,6 +25,7 @@ mock.module('../../lib/tui/reads', () => ({
   readTuiSubagentSummaries: async () => [],
   readTuiSubagentMessages: async () => [],
   wantTuiEarlierHistory: () => {},
+  hasUnloadedEarlierHistory: () => false,
 }))
 await import('./threadingWorker')
 for (const event of waiting.splice(0)) scope.onmessage(event)

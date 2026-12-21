@@ -24,7 +24,8 @@ export type PageQuery = {
   skip?: number // projected rows after the requested range
 }
 export type PageRow = { packed?: PackedBody; card: TuiTranscriptCard; blocks?: ThreadedMessage['blocks'] }
-export type DisplayRows = Iterable<PageRow> & { length: number }
+/** `earlierHidden`: a compaction dropped what came before, and it has not been loaded. */
+export type DisplayRows = Iterable<PageRow> & { length: number; earlierHidden?: boolean }
 export type PageRange = {
   directory?: ScrollbackIndex
   directoryId?: string
@@ -32,6 +33,7 @@ export type PageRange = {
   start: number
   total: number
   cardCount: number
+  earlierHidden?: boolean
   errorVersion: string | null
   version: string
 }
@@ -184,7 +186,7 @@ export class TranscriptPages {
       if (!Array.isArray(rows)) throw new Error('Expected complete display')
       const summary = activity(rows.length, rows.at(-1), rows.findLast(hasError))
       await packColdBodies(rows, signal)
-      return { rows, total: rows.length, start: 0, ...summary }
+      return { rows, total: rows.length, start: 0, earlierHidden: (rows as DisplayRows).earlierHidden, ...summary }
     }
     if (!Number.isSafeInteger(query.count) || query.count < 1 || !Number.isSafeInteger(query.skip ?? 0) || (query.skip ?? 0) < 0) {
       throw new RangeError('Invalid transcript range')
@@ -375,7 +377,7 @@ export class TranscriptPages {
     const directory = index?.finish()
     if (stored && directory) stored = store(-1, serialize(directory))
     const sheet: Sheet = { id: 0, owner: '', pages, bytes: bytesWritten,
-      summary: { total, directoryId: directory?.id, ...activity(source.length, last, error) } }
+      summary: { total, directoryId: directory?.id, earlierHidden: source.earlierHidden, ...activity(source.length, last, error) } }
     function range(start: number, end: number) {
       const rows: PageRow[] = []
       for (let i = start; i < end; i++) for (const row of window[i % capacity]!) rows.push(row)

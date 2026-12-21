@@ -58,6 +58,7 @@ export function useWindowGestureState() {
   const splitPaneActionsRef = useRef({
     close: (_paneIndex: number) => {},
     promote: (_session: Session) => {},
+    loadEarlier: async (_session: Session): Promise<void> => {},
     fullscreen: () => {},
     sessionMenu: (_session: Session, _source: 'rail' | 'tab' | 'pane', _point: MenuPoint, _paneIndex?: number) => {},
   })

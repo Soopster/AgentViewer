@@ -405,6 +405,7 @@ import { VIEW_STUDIO_WIDTH } from './app/viewStudioLayout'
 import { CUSTOM_VIEW_NAME_MAX, VIEW_SPEC_BASES, builtinDraftId, isPluginViewId, newCustomViewId, registerViewSidePanelSurfaces, viewTabDisplay, type CustomView } from '../viewSpec'
 import { handleModalDialogKeys } from './app/keys/dialogKeys'
 import { handleWindowControlKeys } from './app/keys/windowControlKeys'
+import { loadEarlierHistory } from './app/actions/earlierHistory'
 import { openModelPicker as openModelPickerAction } from './app/actions/modelPicker'
 import { cancelComposerSend as cancelComposerSendAction, runPasteFilePathToComposer, runInsertMentionAtCursor, composerAttachmentsForDisplay, runPrepareComposerSubmission, runActiveComposerPromptPartRanges, runMoveComposerHistory, runRestoreComposerPromptPartExtmarks, runInsertComposerPasteMarker, runBuildComposerStatsSegments, runFetchComposerAffordances } from './app/actions/composer'
 import { runSendComposerMessage } from './app/actions/sendComposerMessage'
@@ -6433,6 +6434,7 @@ function OpenTuiWorkspace({
   splitPaneActionsRef.current = {
     close: (paneIndex) => closeSplitPane(paneIndex),
     promote: (session) => { const index = windowItems.findIndex(item => item.kind === 'session' && sessionKey(item.session) === sessionKey(session)); if (index >= 0) toggleWindowZoom(index) },
+    loadEarlier: (session) => loadEarlierHistory({ loader, refreshSelectedSessionDetail, selectedSession, sessionDetailMtimeRef, showNotice }, session),
     fullscreen: () => toggleFullscreenMode(),
     sessionMenu: (session, source, point, paneIndex) => openSessionMenu(session, source, point, paneIndex),
   }

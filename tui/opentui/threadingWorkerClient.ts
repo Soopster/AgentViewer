@@ -624,7 +624,7 @@ export function loadTuiEarlierHistoryAsync(session: Session): Promise<number> {
   const id = ++requestCounter
   const w = ensureWorker()
   return new Promise<number>((resolve, reject) => {
-    pending.set(id, { kind: 'earlier', resolve, reject })
+    pending.set(id, { kind: 'earlier', resolve, reject: error => { wantTuiEarlierHistory(session, false); reject(error) } })
     w.postMessage({ kind: 'earlier', id, session })
   })
 }

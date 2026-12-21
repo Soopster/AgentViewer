@@ -696,7 +696,12 @@ self.onmessage = async (event) => {
       pages.clear()
       earlierRequested.add(cacheKey(data.session))
       wantTuiEarlierHistory(data.session)
-      const { earlierCount } = await readTuiSessionDetailSource(data.session)
+      const { earlierCount } = await readTuiSessionDetailSource(data.session).catch(error => {
+        // Left wanted, every later read of this session would fail with it.
+        earlierRequested.delete(cacheKey(data.session))
+        wantTuiEarlierHistory(data.session, false)
+        throw error
+      })
       self.postMessage({ id: data.id, ok: true, earlierCount: earlierCount ?? 0 })
       return
     }

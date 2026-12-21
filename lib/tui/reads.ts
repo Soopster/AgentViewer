@@ -99,6 +99,11 @@ export function wantTuiEarlierHistory(session: Session, wanted = true): void {
   else { earlierHistoryWanted.delete(earlierKey(session)); earlierHistoryRead.delete(earlierKey(session)) }
 }
 
+/** The transcript starts at a compaction, and what came before it has not been asked for. */
+export function hasUnloadedEarlierHistory(session: Session, messages: SessionMessage[]): boolean {
+  return (session.provider ?? 'claude') === 'claude' && !earlierHistoryWanted.has(earlierKey(session)) && !!compactionSummary(messages)
+}
+
 async function readEarlierMessages(session: Session): Promise<SessionMessage[]> {
   if (isRemoteAttached()) {
     const target = new URLSearchParams()

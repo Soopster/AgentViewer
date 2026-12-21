@@ -42,7 +42,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     id: 'earlier-history', added: '2026-12-12', title: 'Read Claude history from before a compaction',
     area: 'Review', command: 'earlier-history',
     summary: 'Claude sessions normally show only what follows their newest compaction. Load earlier history brings back the conversation before it.',
-    tui: ['Open the command palette and run “Load earlier history (before compactions)” on a Claude session. It reports how many messages it added, or that the conversation was never compacted.'],
+    tui: ['Click “↑ Load earlier messages” above a compacted transcript, or run “Load earlier history (before compactions)” from the command palette. It reports how many messages it added, or that the conversation was never compacted.'],
     web: ['Press “Load earlier history” at the top of a compacted Claude transcript.'],
     notes: ['Claude only; other providers keep their full transcript. Earlier messages are read once per compaction and kept apart from the live window.'],
   },
