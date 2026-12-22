@@ -148,7 +148,7 @@ components. The pattern for moving a host modal out, which these three followed:
   Its key handler returns `true` only for keys it uses, so typing reaches a focused
   `<input>`; the host consumes the event only then (`handled(...)`).
 - A service that varies with state is rebuilt in the `pluginServices` memo in
-  `App.tsx`: add what it reads to that memo's dependency list.
+  `tui/opentui/app/workspace/services.tsx`: add what it reads to that memo's dependency list.
 - Shared building blocks reach the plugin through `tui/opentui/shell/sdk*.ts`
   (`sdkThemes.ts`, `sdkViews.ts`), never by importing the root.
 - Smokes: `themePickerSmoke.tsx`, `viewStudioSmoke.tsx`, `worktreeDialogsSmoke.tsx`.

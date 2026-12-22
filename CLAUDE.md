@@ -914,10 +914,11 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   (prices, prompts, tasks, whether it was compacted); per transcript, the pull request it opened. A new question becomes a header
   and a getter on `RawDocument` / `ThreadDocument`; `.array()` in an open path is the bug. `transcriptSourcePagesSmoke.ts` counts pages decoded.
   Slowest tenth of root renders while browsing: 4.6-7.5 → about 3ms.
-- **Rank root costs in the real app, not the harness.** With React's production build a root render is ~1.3ms, and hooks are little
-  of it. The worst (~20ms, about every 8s of browsing) are JSC compiling the root again after a full collection dropped its code: it
-  is one function of ~195KB of bytecode, above the size the engine optimises. A third of that is variables handed to and from
-  the `use…Group` hooks, so code moved out of the root shortens them only if its variables go too. `BUN_JSC_*` options did not help.
+- **Rank root costs in the real app, not the harness.** With React's production build a root render is ~1.5-2ms, and hooks are little
+  of it. The worst (~20-25ms, about every 8s of browsing) follow a full collection: the engine clears what it learnt about all the code, and the
+  whole root runs cold. Splitting the root into sections did not shorten them. Timed per section, a cold render is about ten times
+  slower in every one of them, and it stays so with `BUN_JSC_forceCodeBlockLiveness=1`, with unlinked code kept and with `BUN_GC_TIMER_DISABLE=1`.
+  Only less root code run per render, or fewer root renders, shortens them.
 - **The app-state file for outside readers is written at most every 2s** (`PUBLISH_EVERY_MS` in `lib/plugins/useModAppHost.ts`): it is encoded and
   written on the render thread, and was written for each session passed. Plugin views still see each change at once.
 - **A Claude session's model comes from the transcript read** (`withTranscriptModel` in `lib/tui/reads.ts`). Claude's
@@ -1583,7 +1584,7 @@ from `computeWindowLayout`'s sizes, so the widths cards are laid out at and the 
 drawn in have one source; `windowLayoutSmoke.ts` checks every arrangement tiles the area exactly.
 
 - **Overlays in the workspace body convert screen cells to body cells** (`bodyOrigin`, `bodyRectOf`,
-  `bodyWindowAreaRect` in App.tsx). The body sits under the Omni bar row, an absolute child is placed
+  `bodyWindowAreaRect` in `app/workspace/arrangement.tsx`). The body sits under the Omni bar row, an absolute child is placed
   relative to its parent, and renderable geometry and pointer events are in screen cells: the layout
   preview, drop zones, dividers, the float-dock hint, floating windows and context menus all drew a
   row low while the bar was on. Anything new positioned from `rectOf`, a ref's `.y` or `event.y`
@@ -2900,10 +2901,10 @@ output, and allocator arenas.
 
 - **The root's callbacks are `useStableEvent`, never `useCallback`** (`tui/opentui/useStableEvent.ts`).
   A memoized closure keeps the render scope it was made in, and in the root that scope holds
-  every variable of a 20,000-line component, including that render's `sessionDetail`. Two
+  every variable of its section, including that render's `sessionDetail`. Two
   callbacks recreated at different renders each keep a scope holding the other's older copy, so
   every past render stays reachable: browsing ~42 sessions retained one transcript per session,
-  heap 1,052MB against 262MB once the ladder was broken (`sidebar-walk`, below). The heap snapshot
+  heap 1,052MB against 262MB once the ladder was broken (`sidebar-walk`, below). It came back unseen (2,050MB) and went when the root became sections, whose scopes hold less (249MB); `browseMemorySmoke.ts` now fails on it. The heap snapshot
   showed one chain alternating `buildSidebarRow` and `jumpToTranscriptIndex` 42 times. A
   `useStableEvent` wrapper is made once outside the component's scope and keeps only the latest
   closure. `useMemo` values that hold closures or JSX can form the same ladder.
@@ -3931,8 +3932,9 @@ A handful of files dominate the codebase. **Don't `Read` these without `offset`/
 
 | File | Lines | What lives there |
 |---|---:|---|
-| `tui/opentui/App.tsx` | ~6700 | OpenTUI root: `OpenTuiApp` and the `OpenTuiWorkspace` composition root — it calls the state hooks, wires events/effects/memos to their extracted implementations, and returns the JSX shell. Domain code lives in `tui/opentui/app/` (below) |
-| `tui/opentui/app/*` | ~26,000 total | Everything extracted from App.tsx, ~110 modules: top level (`TranscriptCard.tsx`, `SplitTranscriptPane.tsx`, `TranscriptWindowBody.tsx`, `transcriptRows.ts`, `liveStream.ts`, `inlineText.tsx`, `clipboard.ts`, `themes.ts`, `commands.ts`, `types.ts`, …); `keys/` (the key handler, one module per group of branches, called in order from `useKeyboard`); `overlays/` (overlay and chrome components); `actions/` (`sendComposerMessage`, `commandPalette`, `windows`, `sessionData`, …); `effects/`; `derived/` (memos and render-time values); `state/` and `slices/` (custom hooks holding runs of `useState`/`useRef`/event/memo declarations) |
+| `tui/opentui/App.tsx` | ~185 | `OpenTuiApp`, `WorkspaceSelection` and `OpenTuiWorkspace`, which only calls its sections in order |
+| `tui/opentui/app/workspace/*` | ~11,400 total | The workspace root, 28 sections (`shell`, `selection`, `composer`, `geometry`, `keys`, `layout`, …), each a hook owning one area; `layout.tsx` (~1370) is the JSX |
+| `tui/opentui/app/*` | ~26,000 total | What the sections use, ~110 modules: top level (`TranscriptCard.tsx`, `SplitTranscriptPane.tsx`, `TranscriptWindowBody.tsx`, `transcriptRows.ts`, `liveStream.ts`, `inlineText.tsx`, `clipboard.ts`, `themes.ts`, `commands.ts`, `types.ts`, …); `keys/` (the key handler, one module per group of branches, called in order from `useKeyboard`); `overlays/` (overlay and chrome components); `actions/` (`sendComposerMessage`, `commandPalette`, `windows`, `sessionData`, …); `effects/`; `derived/` (memos and render-time values); `state/` and `slices/` (custom hooks holding runs of `useState`/`useRef`/event/memo declarations) |
 | `components/MessageView.tsx` | ~2480 | Web timeline root: `MessageViewInner` wires state hooks, the virtual-scroll handlers (`handleTimelineScroll`, row measurement — kept inline, they run per scroll event) and the JSX shell. The rest lives in `components/message-view/` (below) |
 | `components/message-view/*` | ~9,000 total | Extracted from MessageView.tsx: `types.ts`, `constants.ts`, `liveStream.ts`, `heightEstimate.ts`, `timelineRows.ts`, row/card components (`TimelineMessageRow`, `VirtualTimelineRow`, `PlanApprovalCard`, `AskUserQuestionPicker`), the big JSX blocks (`ComposerShell`, `TimelineBody`, `MessageViewTopBar`), `actions/` (`sendMessage`, composer, permissions, session actions), `effects/`, and `slices/` (hook groups). Same context-object pattern and pitfalls as `tui/opentui/app/` |
 | `components/MessageItem.tsx` | ~6750 | Renderer for every threaded block — all tool cards (bash/edit/read/grep/glob/agent/etc.) live here |
@@ -3950,7 +3952,14 @@ A handful of files dominate the codebase. **Don't `Read` these without `offset`/
 | `tui/format.ts` | ~2915 | `formatTranscriptCards` / `formatMessageExpanded` (shared by both TUIs) |
 | `tui/theme.ts` | ~990 | LIGHT/DARK/CYBER palettes + `getProviderAccent` |
 
-**How the component was split (and how to keep it split).** Each extracted event, effect, memo, key branch group and overlay takes a context object holding exactly the variables it used from `OpenTuiWorkspace`; the call site rebuilds that object from the current render's closure, so semantics match the inline code. Three things are not safe to move blindly: (1) a **memo or render-time value** whose callbacks reach a variable declared *later* in the component — building the context object reads it eagerly and throws a TDZ `ReferenceError` on first render (`pluginServices` stayed inline for this reason); (2) a **hook run** with the same problem; (3) **narrowing** — a prop typed from a variable that control flow had narrowed inside the original block must be passed with `!`/`as` at the call site. Typechecks do not catch (1) and (2): run a boot smoke (`composerStatusRowSmoke`) after every move. Cost measured on the full split: JS heap about +13% (more modules and context objects), tab-switch p95 about +1.5ms; composer typing and root render counts are unchanged.
+**The workspace root is a list of sections.** `OpenTuiWorkspace` calls one hook per area (`app/workspace/<section>.tsx`), in order; each takes the
+section objects it reads (`{ shell, selection, later }`), destructures what it needs at the top, and returns what later ones use. New state, callbacks and
+effects go in the section that owns the area, after everything they read; the root itself declares nothing (`pluginBoundarySmoke.ts`, which also
+limits a section to 1,400 lines). A callback that needs something declared further down reads it from `later` (`later.ts`), at call time only: during render it is
+still undefined, and a typecheck does not catch that. `later` is new each render, so async work keeps the values of the render it began in; do not make it a ref.
+A type in `later.ts` that depends on itself is written out by hand.
+
+**How the component was split (and how to keep it split).** Each extracted event, effect, memo, key branch group and overlay takes a context object holding exactly the variables it used from the root; the call site rebuilds that object from the current render's closure, so semantics match the inline code. Three things are not safe to move blindly: (1) a **memo or render-time value** whose callbacks reach a variable declared *later* in the component — building the context object reads it eagerly and throws a TDZ `ReferenceError` on first render (`pluginServices` stayed inline for this reason); (2) a **hook run** with the same problem; (3) **narrowing** — a prop typed from a variable that control flow had narrowed inside the original block must be passed with `!`/`as` at the call site. Typechecks do not catch (1) and (2): run a boot smoke (`composerStatusRowSmoke`) after every move. Cost measured on the full split: JS heap about +13% (more modules and context objects), tab-switch p95 about +1.5ms; composer typing and root render counts are unchanged.
 
 `tui/opentui/app/` modules must never import `App.tsx` (no cycles). Module singletons (`perf.ts` render counter, `transcriptStyle.tsx` turn-summary opener, `diffCache.ts`, `clipboard.ts`) live in exactly one module and are written through functions (`noteRootRender`, `registerTurnSummaryOpener`), because an importer cannot assign to another module's `let`. Smokes still import a few names from `./App`, which re-exports them.
 
@@ -3959,7 +3968,7 @@ Recommended access patterns:
 - Tool card rendering for tool `X` → `Grep "X" components/MessageItem.tsx` then read the matched range.
 - Provider X behavior in the backend → `lib/extensions/providers/X/runtime.ts` (send) and `lib/adapters/X.ts` (read).
 - A theme variable → `Grep "--<var>" app/globals.css`; each theme block is contiguous.
-- OpenTUI key handling, scrollbox, or memos → `Grep` for the keyword in `tui/opentui/App.tsx` (`useKeyboard`, `cardDisplayData`, `scrollbox`, `followTail`, `setSessionDetail`).
+- OpenTUI key handling, scrollbox, or memos → `Grep` for the keyword in `tui/opentui/app/` (`useKeyboard`, `cardDisplayData`, `scrollbox`, `followTail`, `setSessionDetail`).
 - `Explore` agent is worth it for cross-file searches that would otherwise need 3+ Greps; for a single known symbol, just Grep directly.
 
 Also: never `Read` `package-lock.json` (~573 KB), `pnpm-lock.yaml` (~360 KB), or `bun.lock` (~248 KB) directly — `grep` them for the package name instead.
@@ -3976,7 +3985,7 @@ Concrete recipes for typical asks. Each lists every file you usually need to tou
 - **Change polling cadence** → `app/page.tsx` (5s sessions list, 2s active-session messages with `offset` delta).
 - **Add a session-level API action** → new folder under `app/api/sessions/[sessionId]/<action>/route.ts`; add a host entry point on `lib/sessionBackend.ts` that dispatches to a `ProviderRuntime` method (`lib/extensions/providers/types.ts`), implemented per extension; reflect via a `SessionCapabilities` flag in `lib/provider.ts` if the UI gates it; thread it through `lib/tui/service.ts` if the TUIs need it too.
 - **Touch persistent search behavior** → `lib/sessionPersistence.ts` (SQL + aggregation), then the routes under `app/api/session-index/`. Don't import `node:sqlite` statically — use the existing `(0, eval)('import("node:sqlite")')` indirection.
-- **Add an OpenTUI keybinding or modal** → `tui/opentui/App.tsx`; grep for `useKeyboard`. Heavy work belongs in a new `tui/opentui/<thing>Worker.ts` + `<thing>WorkerClient.ts` pair, not on the render thread.
+- **Add an OpenTUI keybinding or modal** → `tui/opentui/app/keys/` for the key, `tui/opentui/app/workspace/layout.tsx` for the modal. Heavy work belongs in a new `tui/opentui/<thing>Worker.ts` + `<thing>WorkerClient.ts` pair, not on the render thread.
 
 - **Handle a new Claude SDK message type** → `lib/claudeMapper.ts` (`normalizeSystemMessage` for `type:'system'` subtypes, `normalizeClaudeEventAsSystem` for top-level event types — the live-stream path passes the record flat, the history path nests it under `.message`, so both shapes must enrich); then the accent color + badges in `components/MessageItem.tsx`'s `ClaudeSystemCard`, and both `formatBlock`/`formatBlockExpanded` in `tui/format.ts`. Pin it in `scripts/claudeSdkSurfaceSmoke.ts`.
 

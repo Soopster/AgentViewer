@@ -103,13 +103,23 @@ for (const file of walk(pluginsDir)) {
 // A value one component draws is a cell (tui/opentui/cell.ts). Lower this as state moves out; raise it only for
 // something the root itself lays out from.
 const ROOT_STATE_LIMIT = 130
+const SECTION_LINE_LIMIT = 1400
 {
   const app = path.join(root, 'tui/opentui/app')
-  const sources = ['state', 'slices', 'effects'].flatMap((folder) => [...walk(path.join(app, folder))]).map((file) => readFileSync(file, 'utf8'))
-  const workspace = readFileSync(path.join(root, 'tui/opentui/App.tsx'), 'utf8')
-  sources.push(workspace.slice(workspace.indexOf('function OpenTuiWorkspace(')))
+  const sources = ['state', 'slices', 'effects', 'workspace'].flatMap((folder) => [...walk(path.join(app, folder))]).map((file) => readFileSync(file, 'utf8'))
+  const file = readFileSync(path.join(root, 'tui/opentui/App.tsx'), 'utf8')
+  const workspace = file.slice(file.indexOf('function OpenTuiWorkspace('))
+  sources.push(workspace)
   const held = sources.reduce((count, source) => count + (source.match(/const \[\w+(?:, *\w+)?\] = use\w+/g)?.length ?? 0), 0)
   if (held > ROOT_STATE_LIMIT) violations.push(`the workspace root holds ${held} state values, over its ${ROOT_STATE_LIMIT}: keep what one component draws in a cell (useCell, tui/opentui/cell.ts)`)
+  // The root is a list of sections (tui/opentui/app/workspace/); anything it declares itself belongs in one of them.
+  for (const line of workspace.slice(workspace.indexOf('{\n') + 2, workspace.indexOf('\n}\n')).split('\n')) {
+    if (!/^  (const later = \{\} as Later|const \w+ = use\w+\(\{[\w, ]+\}\)|return useWorkspaceLayout\(\{[\w, ]+\}\))$/.test(line)) violations.push(`OpenTuiWorkspace does more than call its sections: ${line.trim().slice(0, 80)}`)
+  }
+  for (const section of walk(path.join(app, 'workspace'))) {
+    const lines = readFileSync(section, 'utf8').split('\n').length
+    if (lines > SECTION_LINE_LIMIT) violations.push(`${rel(section)} is ${lines} lines, over ${SECTION_LINE_LIMIT}: split it by what it owns`)
+  }
 }
 
 // A <span> in a <text> mounts two fibers and a text node to say what colour a run is; <SpanText> mounts none.
