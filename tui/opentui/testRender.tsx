@@ -1,4 +1,5 @@
 // @jsxImportSource @opentui/react
+import * as React from 'react'
 import { act as reactAct, useMemo, type ReactNode } from 'react'
 import { SyntaxStyle } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
@@ -50,6 +51,20 @@ async function settleScreen(setup: TestSetup): Promise<void> {
   await untilDrained(setup.captureCharFrame)
 }
 
+type ActTask = (didTimeout: boolean) => unknown
+const reactInternals = (React as unknown as Record<string, { actQueue: ActTask[] | null }>).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE!
+
+/** Runs what React has scheduled so far. An open `act` holds all of it until it closes. */
+function runScheduled(): void {
+  for (let task = reactInternals.actQueue?.shift(); task; task = reactInternals.actQueue?.shift()) {
+    let next: unknown = task
+    while (typeof next === 'function') next = next(false)
+  }
+}
+
+/** A smoke that waits inside `act` is watching the app run, where a scheduled render does not wait for the smoke. */
+const SCHEDULED_EVERY_MS = 4
+
 /**
  * React's `act`, for a renderer that paints a frame after it commits. A smoke reads the screen right
  * after `await act(...)`, which under 0.5 was already painted; under 0.6 it is the frame before the
@@ -57,10 +72,11 @@ async function settleScreen(setup: TestSetup): Promise<void> {
  * nothing to await, and its caller follows it with a flush.
  */
 export const act: typeof reactAct = ((callback: Parameters<typeof reactAct>[0]) => {
+  const running = setInterval(runScheduled, SCHEDULED_EVERY_MS)
   const result = reactAct(callback as never) as unknown
-  if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') return result
+  if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') { clearInterval(running); return result }
   // React's act hands back a bare thenable whose `then` returns nothing, so it is wrapped in a real promise.
-  return new Promise((resolve, reject) => (result as PromiseLike<unknown>).then(resolve, reject)).then(async (value) => {
+  return new Promise((resolve, reject) => (result as PromiseLike<unknown>).then(resolve, reject)).finally(() => clearInterval(running)).then(async (value) => {
     if (latestSetup) await settleScreen(latestSetup)
     return value
   })

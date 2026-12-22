@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 // A list panel in the terminal: rows, a search line and the panel's actions.
+import { SpanText } from '../SpanText'
 import { useEffect, useRef, useState } from 'react'
 import type { PanelAction, PanelDocument, PanelId } from '../../../lib/panels/types'
 import { fitText, KeyHints, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps } from './sdk'
@@ -119,7 +120,7 @@ export function PanelView({ panel, services, theme, accent, width, height, place
             return (
               <box key={row.id} id={`panel-row:${first + index}`} height={perRow} flexDirection="column" backgroundColor={selected ? theme.surface3 : theme.surface}
                 onMouseDown={() => { setCursor(first + index); if (selected && row.body) setOpen(0) }}>
-                <text wrapMode="none" selectable={false}><span fg={theme.cyan}>{selected ? '▎ ' : '  '}</span><span fg={theme.text}>{fitText(row.label, Math.max(innerW - 4 - (row.right?.length ?? 0), 8))}</span><span fg={theme.muted}>{row.right ? `  ${row.right}` : ''}</span></text>
+                <SpanText wrapMode="none" selectable={false}><span fg={theme.cyan}>{selected ? '▎ ' : '  '}</span><span fg={theme.text}>{fitText(row.label, Math.max(innerW - 4 - (row.right?.length ?? 0), 8))}</span><span fg={theme.muted}>{row.right ? `  ${row.right}` : ''}</span></SpanText>
                 <text fg={theme.dim} wrapMode="none" selectable={false}>{`  ${fitText(row.detail ?? '', innerW - 2)}`}</text>
               </box>
             )

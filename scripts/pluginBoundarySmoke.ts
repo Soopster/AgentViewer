@@ -99,5 +99,16 @@ for (const file of walk(pluginsDir)) {
   if (/modAppStore\.subscribe,\s*modAppStore\.getSnapshot/.test(source)) violations.push(`plugins/${name} subscribes to the whole app snapshot: use useAppValue (lib/plugins/useAppValue.ts)`)
 }
 
+// A <span> in a <text> mounts two fibers and a text node to say what colour a run is; <SpanText> mounts none.
+for (const file of [...walk(path.join(root, 'tui/opentui')), ...walk(pluginsDir)]) {
+  if (/Smoke\.tsx?$/.test(file) || /\/(web|vendor)\//.test(file) || path.basename(file) === 'SpanText.tsx') continue
+  const source = readFileSync(file, 'utf8')
+  // A transition starts over whenever another update lands while it renders: during a busy turn it showed 6s late.
+  if (/\bstartTransition\(|\buseTransition\(/.test(source)) violations.push(`${rel(file)} uses a transition: updates made together already commit together`)
+  for (const [text] of source.matchAll(/<text(?=[\s>])[^]*?(?:<\/text>|\/>)/g)) {
+    if (/<span[\s>]|renderInlineTextSegments\(/.test(text)) violations.push(`${rel(file)} puts spans in <text>: use <SpanText> (tui/opentui/SpanText.tsx): ${text.slice(0, 60)}`)
+  }
+}
+
 assert.deepEqual(violations, [], `plugin boundaries:\n${violations.join('\n')}`)
 console.log(`plugin boundaries: PASS (${walk(pluginsDir).length} plugin files)`)

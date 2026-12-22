@@ -3,6 +3,7 @@
 // is doing, whether it needs you, its project and how long since it moved —
 // over the same `session-fleet` service the Web dashboard reads. Keys: j/k or
 // ↑↓ move, ⏎ opens the run, f cycles the filter, Esc closes. Rows are clickable.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useMemo, useState } from 'react'
 import { useTuiIcons, KeyHints, useKeyDispatch, wheelKeys } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
@@ -89,7 +90,7 @@ function RunDashboard({ services, theme, accent, width, height, placement, regis
       {...(docked ? {} : { border: true, borderStyle: 'single' as const, borderColor: theme.border2 })}
       backgroundColor={theme.surface} flexDirection="column" title={docked ? undefined : ' Run dashboard '} titleColor={accent}>
       <box paddingX={1} backgroundColor={theme.surface2}>
-        <text wrapMode="none">
+        <SpanText wrapMode="none">
           <span fg={theme.text}>{`${fleet.sessions.length} runs`}</span>
           <span fg={theme.dim}>{'  ·  '}</span>
           <span fg={counts.active ? theme.green : theme.dim}>{`${counts.active} active`}</span>
@@ -97,7 +98,7 @@ function RunDashboard({ services, theme, accent, width, height, placement, regis
           <span fg={counts.needs ? theme.amber : theme.dim}>{`${counts.needs} need you`}</span>
           <span fg={theme.dim}>{`  ·  ${counts.day} in 24h  ·  filter `}</span>
           <span fg={theme.cyan}>{filter}</span>
-        </text>
+        </SpanText>
       </box>
       <box height={bodyRows} flexDirection="column" paddingX={1} {...wheel}>
         {rows.length === 0 ? <text fg={theme.dim}>{filter === 'all' ? 'No sessions in scope.' : 'No run matches this filter · f cycles it'}</text>
@@ -107,7 +108,7 @@ function RunDashboard({ services, theme, accent, width, height, placement, regis
             const isSelected = index === selected
             return (
               <box key={row.key} id={`run-row:${row.key}`} flexDirection="row" backgroundColor={isSelected ? theme.surface3 : theme.surface} onMouseDown={() => { setCursor(index); open(index) }}>
-                <text wrapMode="none" selectable={false}>
+                <SpanText wrapMode="none" selectable={false}>
                   <span fg={accent}>{isSelected ? '▎' : ' '}</span>
                   <span fg={style.color}>{`${style.glyph} ${style.label.padEnd(9)} `}</span>
                   <span fg={isSelected ? theme.text : theme.muted}>{fitText(title(row.session), titleW).padEnd(titleW)}</span>
@@ -115,7 +116,7 @@ function RunDashboard({ services, theme, accent, width, height, placement, regis
                   <span fg={theme.dim}>{` ${fitText(project(row.session.cwd), 14).padEnd(14)}`}</span>
                   <span fg={theme.dim}>{` ${age(row.lastModified).padStart(4)}`}</span>
                   <span fg={theme.amber}>{row.alerts ? ` !${String(row.alerts).padEnd(2)}` : ''}</span>
-                </text>
+                </SpanText>
               </box>
             )
           })}

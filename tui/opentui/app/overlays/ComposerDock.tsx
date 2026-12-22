@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../SpanText'
 import type { ViewWorkingAnimation } from '../../../viewSpec'
 import type { TuiThemePalette } from '../../../theme'
 import type { Dispatch } from 'react'
@@ -107,14 +108,14 @@ export function ComposerDock(props: ComposerDockProps) {
     <box width={composerDockFooterHintWidth} minWidth={0} flexShrink={0} overflow="hidden" backgroundColor={fullscreenMode || dockBorderRules ? undefined : composerDockBackground}>
       {!dockShowsStatusBar && !composerDockSendingHintSegments
         ? <KeyHints hint={composerDockFooterHint} theme={theme} fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} keyFg={theme.text} width={composerDockFooterHintWidth} />
-        : <text fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none"
+        : <SpanText fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none"
           {...inlineSegmentPressProps(dockShowsStatusBar ? footerSegments : composerDockSendingHintSegments ?? [], composerDockFooterHintWidth)}>
           {dockShowsStatusBar
             ? renderInlineTextSegments(footerSegments, composerDockFooterHintWidth, theme.dim)
             : composerDockSendingHintSegments
             ? renderInlineTextSegments(composerDockSendingHintSegments, composerDockFooterHintWidth, theme.dim)
             : fitHintText(composerDockFooterHint, composerDockFooterHintWidth)}
-        </text>}
+        </SpanText>}
     </box>
   ) : null
   const statusRowContent = (
@@ -208,7 +209,7 @@ export function ComposerDock(props: ComposerDockProps) {
           })}
           {stripStatRow ? (
             <box id="composer-dock-strip-stats" height={1} flexShrink={0} overflow="hidden">
-              <text fg={theme.dim} wrapMode="none" selectable={false}>{renderInlineTextSegments(stripStatRow, composerDockTextareaWidth, theme.dim)}</text>
+              <SpanText fg={theme.dim} wrapMode="none" selectable={false}>{renderInlineTextSegments(stripStatRow, composerDockTextareaWidth, theme.dim)}</SpanText>
             </box>
           ) : null}
           {/* Stats and key hints sit *in* the bottom border rather than on a

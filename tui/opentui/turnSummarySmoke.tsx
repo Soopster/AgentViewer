@@ -164,15 +164,16 @@ const frame = () => setup.captureCharFrame()
 const fail = (message: string): never => {
   throw new Error(`${message}\n${frame()}`)
 }
-const waitFor = async (description: string, predicate: () => boolean, timeoutMs = 6000) => {
+const waitFor = async (description: string, predicate: () => boolean, timeoutMs = 6000, every = 150) => {
   const deadline = Date.now() + timeoutMs
-  while (!predicate() && Date.now() < deadline) await settle(150)
+  while (!predicate() && Date.now() < deadline) await settle(every)
   if (!predicate()) fail(description)
 }
 const rowsWith = (text: string) => frame().split('\n').filter((row) => row.includes(text))
 
 try {
-  await settle(2500)
+  // Enter as soon as the row is there: its window opens a moment later, and must still get the focus.
+  await waitFor('The session is not listed', () => rowsWith('Turn summary smoke').length > 0, 6000, 10)
   act(() => { setup.mockInput.pressEnter() })
   await settle(800)
   if (process.env.DUMP_FRAME) console.log(frame())

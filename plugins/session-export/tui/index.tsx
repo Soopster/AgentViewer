@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 // TUI entry for Session export: pick a destination; publishing takes two presses.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { KeyHints, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps, fitText } from '../../../tui/opentui/shell/sdk'
@@ -69,7 +70,7 @@ function SessionExport({ services, target, theme, accent, width, height, placeme
         {EXPORT_CHOICES.map((choice, index) => (
           <box key={choice.id} id={`export-choice:${choice.id}`} height={1} backgroundColor={index === cursor ? theme.surface3 : theme.surface}
             onMouseDown={() => { setCursor(index); void run(index) }}>
-            <text wrapMode="none" selectable={false}><span fg={theme.cyan}>{index === cursor ? '▎ ' : '  '}</span><span fg={armed === choice.id ? theme.amber : theme.text}>{choice.label}</span></text>
+            <SpanText wrapMode="none" selectable={false}><span fg={theme.cyan}>{index === cursor ? '▎ ' : '  '}</span><span fg={armed === choice.id ? theme.amber : theme.text}>{choice.label}</span></SpanText>
           </box>
         ))}
         <box height={1} />

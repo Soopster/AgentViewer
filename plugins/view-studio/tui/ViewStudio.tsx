@@ -4,6 +4,7 @@
 // is drawn with the draft, so every change is seen on the real conversation,
 // and the specimen at the bottom shows the style fields on a fixed sample even
 // when the open session has no prompt, thinking or tool call to show them on.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import { isStripStat, orderStripGroups, shapeStripSegments, stripBadgeSegment, stripFolderLabel, stripSeparatorText, type ComposerStripPart } from '../../../tui/opentui/shell/sdkViews'
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -251,7 +252,7 @@ export function ViewStudioOverlay(props: Props) {
         <text fg={theme.muted} wrapMode="word">{focused ? `${focused.help}${spec[focused.key] !== base[focused.key] ? ` Was ${viewSpecValueLabel(base, focused.key)}.` : ''}` : ''}</text>
       </box>
       <box id="view-studio-changes" height={2} paddingX={1}>
-        <text fg={theme.dim} wrapMode="word">
+        <SpanText fg={theme.dim} wrapMode="word">
           {changes.length === 0
             ? <span fg={theme.dim}>{draft.builtin ? `${draft.name} as it ships. Changed fields are listed here.` : `Same as ${TRANSCRIPT_VIEW_LABELS[draft.base]}. Changed fields are listed here.`}</span>
             : <>
@@ -262,7 +263,7 @@ export function ViewStudioOverlay(props: Props) {
                   </span>
                 ))}
               </>}
-        </text>
+        </SpanText>
       </box>
       <Rule theme={theme} width={inner} label={focused ? `preview · ${focused.label.toLowerCase()} marked ▎` : 'preview'} />
       <box id="view-studio-specimen" height={specimenRows} overflow="hidden" flexDirection="column" paddingX={1}>
@@ -426,7 +427,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
   const toolbarCaps = iconSetSegmentCaps(toolbarIcons)
   const railIcons = spec.railIconSet ?? spec.iconSet
   const composerIcons = spec.composerIconSet ?? spec.iconSet
-  const composerRow = <text fg={theme.muted} wrapMode="none">{`${tuiIcon(composerIcons, 'prompt', '›')} `}<span fg={theme.dim}>Ask about this session…</span></text>
+  const composerRow = <SpanText fg={theme.muted} wrapMode="none">{`${tuiIcon(composerIcons, 'prompt', '›')} `}<span fg={theme.dim}>Ask about this session…</span></SpanText>
   const column = (title: string, lines: string[], r: MockRegion, w: number) => (
     <box flexDirection="column" width={w} border={['left']} borderColor={marked(r) ? theme.amber : theme.border2} paddingLeft={1}>
       <text fg={theme.cyan} wrapMode="none">{title}</text>
@@ -436,11 +437,11 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
   return (
     <box flexDirection="column" flexShrink={0}>
       {marked('icons') ? <MockRow theme={theme} marked>
-        <text id="view-studio-icon-sample" fg={theme.text} wrapMode="none">
+        <SpanText id="view-studio-icon-sample" fg={theme.text} wrapMode="none">
           <span bg={toolbarCaps ? theme.surface3 : undefined}>{` ${tuiIcon(toolbarIcons, 'repository', '⎇')} Git `}</span>
           {toolbarCaps ? <span fg={theme.surface3}>{toolbarCaps.right}</span> : null}
           {` ${tuiIcon(toolbarIcons, 'files', '▤')} Files`}
-        </text>
+        </SpanText>
       </MockRow> : null}
       {marked('popup') || marked('window') ? <MockRow theme={theme} marked>
         <text fg={theme.text} wrapMode="none">{marked('popup')
@@ -453,7 +454,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
         <WorkspaceSwitcherSample spec={spec} theme={theme} />
       </MockRow> : marked('workspace') ? <Placeholder theme={theme} text="workspace switcher hidden" /> : null}
       {spec.fleetStrip
-        ? <MockRow theme={theme} marked={marked('fleet')}><text fg={theme.green} wrapMode="none">● 2 running <span fg={theme.dim}>· build · docs</span></text></MockRow>
+        ? <MockRow theme={theme} marked={marked('fleet')}><SpanText fg={theme.green} wrapMode="none">● 2 running <span fg={theme.dim}>· build · docs</span></SpanText></MockRow>
         : marked('fleet') ? <Placeholder theme={theme} text={spec.fleetStrip === false ? 'fleet strip hidden' : 'fleet strip: global'} /> : null}
       {tabsOn && !sideTabs
         ? <MockRow theme={theme} marked={marked('tabstrip')}><MockTabStrip spec={spec} theme={theme} indent={railWidth} /></MockRow>
@@ -466,8 +467,8 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
               {focus === 'railIconSet' ? <text fg={theme.muted} wrapMode="none">{`${tuiIcon(railIcons, 'index-search', '⌕')}  ${tuiIcon(railIcons, 'new-session', '+')} New`}</text> : null}
               {spec.railStyle === 'explorer' ? <>
                 <text fg={theme.text} wrapMode="none">▾ app</text>
-                <text fg={theme.text} wrapMode="none">│ <span fg={theme.amber}>CC </span>build</text>
-                <text fg={theme.muted} wrapMode="none">│ <span fg={theme.cyan}>CX </span>docs</text>
+                <SpanText fg={theme.text} wrapMode="none">│ <span fg={theme.amber}>CC </span>build</SpanText>
+                <SpanText fg={theme.muted} wrapMode="none">│ <span fg={theme.cyan}>CX </span>docs</SpanText>
               </> : <>
                 <text fg={theme.text} wrapMode="none">▸ build</text>
                 <text fg={theme.muted} wrapMode="none">  docs</text>
@@ -487,11 +488,11 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
             title={spec.borders !== false && !focusMode ? ` ${name} ` : undefined} titleColor={theme.cyan} flexDirection="row">
             <box flexDirection="column" width={columnWidth + 1} backgroundColor={railFillColor(theme, spec.transcriptFill)}>
               {spec.appTabs
-                ? <MockRow theme={theme} marked={marked('tabs')}><text fg={theme.muted} wrapMode="none"><span fg={theme.text} bg={theme.surface3}> Current </span>  Sessions  Agents</text></MockRow>
+                ? <MockRow theme={theme} marked={marked('tabs')}><SpanText fg={theme.muted} wrapMode="none"><span fg={theme.text} bg={theme.surface3}> Current </span>  Sessions  Agents</SpanText></MockRow>
                 : marked('tabs') ? <Placeholder theme={theme} text="app tabs off" /> : null}
               {spec.readerHeader && !focusMode
                 ? <MockRow theme={theme} marked={marked('header')}>
-                    <text fg={theme.cyan} wrapMode="none">{name.toUpperCase()}<span fg={theme.text}>{'  Why is the build slow?'}</span></text>
+                    <SpanText fg={theme.cyan} wrapMode="none">{name.toUpperCase()}<span fg={theme.text}>{'  Why is the build slow?'}</span></SpanText>
                     <text fg={theme.dim} wrapMode="none">ctx 12% · 4 messages · claude</text>
                   </MockRow>
                 : marked('header') ? <Placeholder theme={theme} text={focusMode ? 'focus mode hides the header' : 'reader header off'} /> : null}
@@ -503,7 +504,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
                 ? <MockRow theme={theme} marked={marked('hint')}><text fg={theme.dim} wrapMode="none">{streamLandmarkText(hint, columnWidth, viewPlainTurnSummary(spec))}</text></MockRow>
                 : marked('hint') ? <Placeholder theme={theme} text="turn-done hint off" /> : null}
               {spec.liveReasoning
-                ? <MockRow theme={theme} marked={marked('reasoning')}><text fg={theme.muted} attributes={TextAttributes.ITALIC} wrapMode="none">∴ checking lockfile hashes… <span fg={theme.dim}>(thinking)</span></text></MockRow>
+                ? <MockRow theme={theme} marked={marked('reasoning')}><SpanText fg={theme.muted} attributes={TextAttributes.ITALIC} wrapMode="none">∴ checking lockfile hashes… <span fg={theme.dim}>(thinking)</span></SpanText></MockRow>
                 : marked('reasoning') ? <Placeholder theme={theme} text="live reasoning off" /> : null}
               {spec.idleTicker
                 ? <MockRow theme={theme} marked={marked('ticker')}><text fg={theme.dim} wrapMode="none">{`◦ ${IDLE_TICKER_PHRASES[2]} (idle)`}</text></MockRow>
@@ -547,7 +548,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
       {marked('sidepanel') && !sidePanel ? <Placeholder theme={theme} text={spec.sidePanel === 'closed' ? 'side panel closed on entering' : 'side panel left as is'} /> : null}
       {marked('taskpanel') && !taskPanel ? <Placeholder theme={theme} text={spec.taskPanel === 'closed' ? 'task panel closed on entering' : 'task panel left as is'} /> : null}
       {spec.liveText
-        ? <MockRow theme={theme} marked={marked('livetext')}><text fg={theme.text} wrapMode="none">The cache is cold after… <span fg={theme.dim}>(streaming)</span></text></MockRow>
+        ? <MockRow theme={theme} marked={marked('livetext')}><SpanText fg={theme.text} wrapMode="none">The cache is cold after… <span fg={theme.dim}>(streaming)</span></SpanText></MockRow>
         : marked('livetext') ? <Placeholder theme={theme} text="live reply drawn in the transcript" /> : null}
       <MockRow theme={theme} marked={marked('status')}>
         <box backgroundColor={spec.composerStatus === 'rail' ? theme.surface2 : undefined}>
@@ -607,13 +608,13 @@ function MockStrip({ spec, theme, width }: { spec: ViewSpec; theme: TuiThemePale
   // Two rows: the preview is narrower than a dock.
   return (
     <box flexDirection="column">
-      <text id="view-studio-strip-sample" wrapMode="char" width={width} height={4}>
+      <SpanText id="view-studio-strip-sample" wrapMode="char" width={width} height={4}>
         {segments.map((segment, index) => <span key={index} fg={segment.fg} bg={segment.bg} attributes={segment.attributes}>{segment.text}</span>)}
-      </text>
+      </SpanText>
       {spec.stripRows === 'two' ? (
-        <text wrapMode="char" width={width} height={2}>
+        <SpanText wrapMode="char" width={width} height={2}>
           {statRow.map((segment, index) => <span key={index} fg={segment.fg}>{`${index ? separator : ''}${segment.text}`}</span>)}
-        </text>
+        </SpanText>
       ) : null}
       <text fg={theme.dim} wrapMode="none">{spec.stripHints ? '⏎ send · ⌃R search · ⌃O expand' : '┄ idle key hints hidden'}</text>
     </box>
@@ -632,7 +633,7 @@ function WorkspaceSwitcherSample({ spec, theme }: { spec: ViewSpec; theme: TuiTh
   const close = tuiIcon(icons, 'error', '×')
   const active = mixHexColor(theme.cyan, theme.surface, 0.32) ?? theme.surface3
   const inactive = theme.surface2
-  return <text fg={theme.text} wrapMode="none">
+  return <SpanText fg={theme.text} wrapMode="none">
     {caps ? <>
       <span fg={active}>{caps.left}</span><span bg={active}>{` Build ${close} `}</span>
       <span fg={active} bg={caps.joined ? inactive : undefined}>{caps.right}</span>
@@ -640,7 +641,7 @@ function WorkspaceSwitcherSample({ spec, theme }: { spec: ViewSpec; theme: TuiTh
       <span bg={inactive}>{` Docs ${close} `}</span><span fg={inactive}>{caps.right}</span>
     </> : `[ Build ${close} ] [ Docs ${close} ]`}
     {`  ${tuiIcon(icons, 'new-session', '+')}`}
-  </text>
+  </SpanText>
 }
 
 /** The tab strip as the view's Tabs fields draw it, on three sample sessions. */
@@ -663,7 +664,7 @@ function MockTabStrip({ spec, theme, indent }: { spec: ViewSpec; theme: TuiTheme
   const underline = spec.tabStyle === 'underline' ? `${' '.repeat(indent + 1)}${'━'.repeat(parts[0]!.text.length + 2)}` : null
   return (
     <>
-      <text fg={theme.muted} wrapMode="none">
+      <SpanText fg={theme.muted} wrapMode="none">
         {' '.repeat(indent)}
         {parts.map((part, index) => {
           if (caps) {
@@ -684,7 +685,7 @@ function MockTabStrip({ spec, theme, indent }: { spec: ViewSpec; theme: TuiTheme
           return <span key={index}>{body}{index < parts.length - 1 && !(active || parts[index + 1]!.active) ? <span fg={theme.border2}>{sep}</span> : ' '}</span>
         })}
         {spec.tabStyle === 'windows' ? <span fg={theme.dim}>{' +  ▾'}</span> : <span fg={theme.dim}> +</span>}
-      </text>
+      </SpanText>
       {underline ? <text fg={theme.cyan} wrapMode="none">{underline}</text> : null}
     </>
   )

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from './SpanText'
 import { useTuiPopupTitle } from './iconContext'
 // The window layout menu: macOS's "Move & Resize / Fill & Arrange", for the
 // focused pane and its neighbours, plus the layouts saved for this project. Each
@@ -307,10 +308,10 @@ export function WindowLayoutPicker({
                   }}
                 >
                   {choice.icon.map((row, rowIndex) => (
-                    <text key={rowIndex} wrapMode="none">
+                    <SpanText key={rowIndex} wrapMode="none">
                       <span>{' '}</span>
                       {[...row].map((char, charIndex) => <span key={charIndex}>{iconCell(char, lit)}</span>)}
-                    </text>
+                    </SpanText>
                   ))}
                   <text fg={lit ? theme.bg : selected ? theme.text : theme.muted} wrapMode="none">{fitText(` ${choice.short}`, ICON_WIDTH - 2)}</text>
                 </box>

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../SpanText'
 import { addedLinesOfDiff, useCodeSeen } from '../../../lib/comprehension/useCodeSeen'
 import { cardFilePaths } from './cardFiles'
 import { nestedViewCardStyle, type ViewCardStyle, type ViewToolWidth } from '../../viewSpec'
@@ -174,7 +175,7 @@ export function renderCardMarkdownBody(opts: {
     return (
       <box flexDirection="column">
         {/* One text for every line — see groupLinesByBackground. */}
-        <text fg={fg} wrapMode="none" selectable {...selectionColors}>
+        <SpanText fg={fg} wrapMode="none" selectable {...selectionColors}>
           {markdownFallbackLines.map((line, index) => (
             <React.Fragment key={index}>
               {index > 0 ? '\n' : null}
@@ -183,7 +184,7 @@ export function renderCardMarkdownBody(opts: {
                 : fitText(line, width)}
             </React.Fragment>
           ))}
-        </text>
+        </SpanText>
       </box>
     )
   }
@@ -630,7 +631,7 @@ export function TranscriptCardInner({
             {streamAskUserCard ? (
               <box flexDirection="column">
                 {streamAskUserLines.map((line, lineIndex) => (
-                  <text
+                  <SpanText
                     key={`${card.key}:stream-ask-user:${lineIndex}`}
                     fg={transcriptColor(line, theme)}
                     wrapMode="none"
@@ -653,7 +654,7 @@ export function TranscriptCardInner({
                             linkCwd,
                           )
                         : fitText(line.text, agentBodyWidth)}
-                  </text>
+                  </SpanText>
                 ))}
               </box>
             ) : rendersCollapsedStreamTools ? (
@@ -661,14 +662,14 @@ export function TranscriptCardInner({
                 width={agentBodyWidth} syntaxStyle={syntaxStyle} operationFailed={operationFailed} operationRunning={operationRunning}
                 pendingToolActive={pendingToolActive} hasCursor={hasCursor} expanded={agentToolExpandedKeys} />
             ) : streamMode && (!activityLog || toolCards.length > 1) ? (
-              <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
+              <SpanText fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
                 {renderInlineTextSegments([
                   { text: hasCursor ? `${styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')} ` : `${statusDisplayMarker(streamGroupMarker, viewStyle)} `, fg: hasCursor ? theme.text : streamStatusColor(streamGroupMarker, theme) },
                   // Key hints belong to the card the cursor is on, like every
                   // other hint in this branch; a cursor-less view shows none.
                   { text: hasCursor && viewStyle.toolHints ? `${headerLabel}  ·  e collapse  ·  j/k select` : headerLabel, fg: theme.dim },
                 ], agentBodyWidth, theme.dim)}
-              </text>
+              </SpanText>
             ) : null}
             {expandedToolDisplays.length > 0 ? (
               <box flexDirection="column" marginTop={streamMode ? 0 : 1}>
@@ -738,7 +739,7 @@ export function TranscriptCardInner({
                   key={`${card.key}:agent-line:${lineIndex}`}
                   backgroundColor={!streamMode && toolLine ? theme.surface2 : undefined}
                 >
-                  <text fg={transcriptColor(line, theme)} width={agentBodyWidth} wrapMode={wrapProse ? 'word' : 'none'} selectable {...selectionColors}>
+                  <SpanText fg={transcriptColor(line, theme)} width={agentBodyWidth} wrapMode={wrapProse ? 'word' : 'none'} selectable {...selectionColors}>
                     {toolLine
                       ? renderInlineTextSegments(transcriptToolLineSegments(line.text, theme, streamMode ? tree.last : '› ', theme.dim, streamMode), agentBodyWidth, theme.dim)
                       : operationalCard && highlightedToolOutput(card, line, theme, syntaxStyle)
@@ -748,7 +749,7 @@ export function TranscriptCardInner({
                         : hasInlineSpans(line.text)
                           ? renderInlineMarkdownClipped(line.text, theme, transcriptColor(line, theme), agentBodyWidth, `${card.key}:agent-md:${lineIndex}`, linkCwd)
                           : fitText(line.text, agentBodyWidth)}
-                  </text>
+                  </SpanText>
                 </box>
               )
             })}
@@ -980,17 +981,17 @@ export function TranscriptCardInner({
           backgroundColor={streamBg}
         >
         {compaction ? (
-          <text fg={theme.dim} width={streamLandmarkWidth} wrapMode="none" selectable {...selectionColors}>
+          <SpanText fg={theme.dim} width={streamLandmarkWidth} wrapMode="none" selectable {...selectionColors}>
             {viewStyle.turnRuleGlyph.repeat(compactionLeft)}
             <span fg={theme.muted}>{compactionLabel}</span>
             {viewStyle.turnRuleGlyph.repeat(Math.max(streamLandmarkWidth - compactionLeft - compactionLabel.length, 0))}
-          </text>
+          </SpanText>
         ) : streamDiffHeaderSegments ? (
           <>
             <box id={`collapsed-diff-header:${card.key}`} width={streamTextWidth}>
-              <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
+              <SpanText fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
                 {renderInlineTextSegments(streamDiffHeaderSegments, streamTextWidth, theme.dim)}
-              </text>
+              </SpanText>
             </box>
             {streamDiffPreview ? <StreamDiffPreview
               card={card}
@@ -1019,15 +1020,15 @@ export function TranscriptCardInner({
         ) : (
         <>
         {activityToolHeader ? (
-          <text fg={theme.muted} wrapMode="none" selectable {...selectionColors}>
+          <SpanText fg={theme.muted} wrapMode="none" selectable {...selectionColors}>
             {renderInlineTextSegments(activityToolHeader, streamLandmarkWidth, theme.muted)}
-          </text>
+          </SpanText>
         ) : firstLine ? (
           <box flexDirection="row" {...subagentMouseProps(card.key, firstLine)}>
             <text fg={streamMarkerColor} width={streamMarkerWidth} wrapMode="none" selectable {...selectionColors}>
               {`${streamMarker} `}
             </text>
-            <text
+            <SpanText
               fg={streamFirstLineColor}
               width={streamTextWidth}
               wrapMode={firstLine.tone === 'tool' || compactReasoning ? 'none' : 'word'}
@@ -1044,7 +1045,7 @@ export function TranscriptCardInner({
                 : hasInlineSpans(firstLine.text)
                   ? renderInlineMarkdownSpans(firstLine.text, theme, streamFirstLineColor, `${card.key}:f`, linkCwd)
                   : firstLine.text}
-            </text>
+            </SpanText>
             {timeText ? (
               <text fg={theme.dim} width={copilotTimeWidth} wrapMode="none" selectable {...selectionColors}>
                 {timeText}
@@ -1073,7 +1074,7 @@ export function TranscriptCardInner({
               <text fg={theme.dim} width={continuationMarker.length} wrapMode="none" selectable {...selectionColors}>
                 {continuationMarker}
               </text>
-              <text
+              <SpanText
                 {...selectionColors}
                 fg={plainPrompt ? theme.cyan : lineColor}
                 attributes={italicThinking(line, viewStyle) ? TextAttributes.ITALIC : undefined}
@@ -1088,7 +1089,7 @@ export function TranscriptCardInner({
                   : hasInlineSpans(lineText)
                     ? renderInlineMarkdownSpans(lineText, theme, lineColor, `${card.key}:s:${lineIndex}`, linkCwd)
                     : lineText}
-              </text>
+              </SpanText>
             </box>
           )
         })}
@@ -1127,12 +1128,12 @@ export function TranscriptCardInner({
         )}
         {turnFooter && streamHasBody ? (
           <box marginTop={1} paddingLeft={continuousInset}>
-            <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
+            <SpanText fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
               {renderInlineTextSegments([
                 { text: getAssistantDisplayName(card.provider), fg: accent },
                 { text: ` · ${turnFooter}`, fg: theme.dim },
               ], streamTextWidth, theme.dim)}
-            </text>
+            </SpanText>
           </box>
         ) : null}
       </box>
@@ -1216,7 +1217,7 @@ export function TranscriptCardInner({
   const shownBodyLines = outputBelowDiff.length > 0 ? visibleBodyLines.filter(line => !line.belowDiff) : visibleBodyLines
   const renderBodyLines = (lines: TuiTranscriptCardLine[], part: string) => groupLinesByBackground(lines, (line) => transcriptBackground(line, theme) ?? cardBg).map((group) => (
     <box key={`${card.key}:${part}:${group.start}`} paddingX={1} backgroundColor={group.background}>
-      <text fg={bubbleTextColor} wrapMode="none" selectable {...selectionColors}>
+      <SpanText fg={bubbleTextColor} wrapMode="none" selectable {...selectionColors}>
         {group.lines.map((line, offset) => {
           const lineIndex = group.start + offset
           const lineColor = imessageUserBubble ? bubbleTextColor : transcriptColor(line, theme)
@@ -1235,7 +1236,7 @@ export function TranscriptCardInner({
             </React.Fragment>
           )
         })}
-      </text>
+      </SpanText>
     </box>
   ))
   return (
@@ -1282,11 +1283,11 @@ export function TranscriptCardInner({
         <box flexDirection="column" paddingLeft={densityState.bodyIndent} paddingBottom={densityState.bodyPad}>
           {expandedDiffLabel ? (
             <box id={`expanded-diff-header:${card.key}`} width={bodyInnerWidth + 1} paddingLeft={1}>
-              <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none" selectable {...selectionColors}>
+              <SpanText fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none" selectable {...selectionColors}>
                 <span fg={theme.cyan}>{'▾ '}</span>
                 {fitText(expandedDiffLabel, expandedPathWidth).trimEnd()}
                 {expandedDiffSuffix ? <span fg={theme.muted}>{expandedDiffSuffix}</span> : null}
-              </text>
+              </SpanText>
             </box>
           ) : null}
           {shouldRenderSyntaxMarkdown && card.markdownContent && syntaxStyle && isPlainMarkdownParagraph(card.markdownContent) ? (
@@ -1312,7 +1313,7 @@ export function TranscriptCardInner({
             </box>
           ) : markdownFallbackLines ? (
             <box key="md-fallback" paddingX={1}>
-              <text fg={bubbleTextColor} selectable {...selectionColors}>
+              <SpanText fg={bubbleTextColor} selectable {...selectionColors}>
                 {markdownFallbackLines.map((line, lineIndex) => (
                   <React.Fragment key={lineIndex}>
                     {lineIndex > 0 ? '\n' : null}
@@ -1321,7 +1322,7 @@ export function TranscriptCardInner({
                       : fitText(line, markdownWidth)}
                   </React.Fragment>
                 ))}
-              </text>
+              </SpanText>
             </box>
           ) : (
             <>
@@ -1400,7 +1401,7 @@ export function TranscriptCardInner({
 
           {card.category === 'diff' && diffPlain ? (
             <box paddingX={1} marginTop={1}>
-              <text fg={theme.text} wrapMode="none" selectable {...selectionColors}>
+              <SpanText fg={theme.text} wrapMode="none" selectable {...selectionColors}>
                 {rawDiffLines.map((line, index) => {
                   const fg = line.startsWith('+') && !line.startsWith('+++')
                     ? theme.green
@@ -1418,12 +1419,12 @@ export function TranscriptCardInner({
                     </React.Fragment>
                   )
                 })}
-              </text>
+              </SpanText>
               {diffFooterSegments ? (
                 <box marginTop={1}>
-                  <text fg={theme.cyan} selectable {...selectionColors}>
+                  <SpanText fg={theme.cyan} selectable {...selectionColors}>
                     {renderInlineTextSegments(diffFooterSegments, bodyInnerWidth, theme.dim)}
-                  </text>
+                  </SpanText>
                 </box>
               ) : null}
             </box>
@@ -1479,7 +1480,7 @@ export function TranscriptCardInner({
                         <text fg={diffGutterBar(row, theme)} wrapMode="none">▎</text>
                         {/* Line numbers, indicator and code are one text (spans per part): a
                             row was seven renderables, and a diff card mounts dozens of rows. */}
-                        <text fg={diffRowColor(row, theme)} wrapMode="none" selectable {...selectionColors}>
+                        <SpanText fg={diffRowColor(row, theme)} wrapMode="none" selectable {...selectionColors}>
                           {diffShowLineNumbers ? (
                             <span fg={theme.dim}>
                               {`${fitText(formatDiffLineNumber(row.oldLine, diffGutterWidth), diffGutterWidth)} ${fitText(formatDiffLineNumber(row.newLine, diffGutterWidth), diffGutterWidth)}`}
@@ -1487,7 +1488,7 @@ export function TranscriptCardInner({
                           ) : null}
                           {fitText(`${isSelectedDiffRow ? '▶' : ' '} ${diffIndicatorFor(row, viewStyle.diffMarkers)} `, 3)}
                           {fitText(row.text, Math.max(diffTextWidth, 12))}
-                        </text>
+                        </SpanText>
                         {isHovered ? (
                           <box
                             id={`diff-note-add:${card.key}:${rowIndex}`}
@@ -1528,9 +1529,9 @@ export function TranscriptCardInner({
               ) : null}
               {diffFooterSegments ? (
                 <box marginTop={1}>
-                  <text fg={theme.cyan} selectable {...selectionColors}>
+                  <SpanText fg={theme.cyan} selectable {...selectionColors}>
                     {renderInlineTextSegments(diffFooterSegments, bodyInnerWidth, theme.dim)}
-                  </text>
+                  </SpanText>
                 </box>
               ) : null}
             </box>
@@ -1652,9 +1653,9 @@ export function TranscriptCardInner({
               ) : null}
               {diffFooterSegments ? (
                 <box marginTop={1}>
-                  <text fg={theme.cyan} selectable {...selectionColors}>
+                  <SpanText fg={theme.cyan} selectable {...selectionColors}>
                     {renderInlineTextSegments(diffFooterSegments, bodyInnerWidth, theme.dim)}
-                  </text>
+                  </SpanText>
                 </box>
               ) : null}
             </box>

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useWindowSnapshot } from '../../../tui/opentui/shell/sdkTerminal'
 import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useWorkspaceContext, useWorkspaceState, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
@@ -446,10 +447,10 @@ export function ProcessPane({
                 if (entry.id !== activeId) setTerminalMode(false)
               }}
             >
-              <text wrapMode="none">
+              <SpanText wrapMode="none">
                 <span fg={entry.color}>{` ${entry.glyph}`}</span>
                 <span fg={entry.id === activeId ? theme.text : theme.dim}>{` ${entry.name} `}</span>
-              </text>
+              </SpanText>
             </box>
           ))
         )}
@@ -521,7 +522,7 @@ export function ProcessPane({
         ) : (
           // One text for the window: a renderable per log line is what a
           // repaint ten times a second would otherwise cost.
-          <text wrapMode="none">
+          <SpanText wrapMode="none">
             {visible.map((line, offset) => {
               const index = firstVisible + offset
               const inTrace = traceRange !== null && index >= traceRange.start && index <= traceRange.finish
@@ -540,7 +541,7 @@ export function ProcessPane({
                 </span>
               )
             })}
-          </text>
+          </SpanText>
         )}
       </box>
 
@@ -558,11 +559,11 @@ export function ProcessPane({
               onMouseDown={(event: TuiMouseEvent) => { if (event.button === 0) action.run?.() }}
             >
               {/* One text per entry: a row of texts drops each one's leading space. */}
-              <text wrapMode="none">
+              <SpanText wrapMode="none">
                 <span fg={theme.dim}>{index > 0 ? ' · ' : ''}</span>
                 <span fg={action.run ? theme.cyan : theme.dim}>{action.key}</span>
                 <span fg={theme.dim}>{` ${action.label}`}</span>
-              </text>
+              </SpanText>
             </box>
           ))}
         </box>

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useState } from 'react'
 import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
@@ -79,12 +80,12 @@ function TurnList({ state, theme, width, rows, focused }: { state: SecondOpinion
       const record = latestReviewFor(state.snapshot, turn.sha)
       const selected = turn.sha === state.turn?.sha
       const status = record ? icons.g(record.status === 'running' ? '◌' : record.status === 'done' ? (record.stale ? '◇' : '◆') : '✖') : ' '
-      return <text key={turn.sha} wrapMode="none" onMouseDown={() => state.selectTurn(turn.sha)}
+      return <SpanText key={turn.sha} wrapMode="none" onMouseDown={() => state.selectTurn(turn.sha)}
         fg={selected ? (focused ? theme.cyan : theme.text) : theme.text}>
         <span fg={selected ? theme.cyan : theme.dim}>{selected ? '›' : ' '}</span>
         <span fg={recordColor(theme, record)}>{status}</span>
         {fitText(` ${turnAge(turn.createdAt).padStart(3)} ${turn.label || '(no prompt)'}`, Math.max(1, width - 2))}
-      </text>
+      </SpanText>
     })}
   </scrollbox>
 }
@@ -109,11 +110,11 @@ function Findings({ state, theme, width, rows, focused }: { state: SecondOpinion
     {state.findings.map(finding => {
       const selected = finding.id === state.finding?.id
       return <box key={finding.id} flexDirection="column" marginTop={1} onMouseDown={() => state.selectFinding(finding.id)}>
-        <text wrapMode="word" fg={theme.text}>
+        <SpanText wrapMode="word" fg={theme.text}>
           <span fg={selected && focused ? theme.cyan : theme.dim}>{selected ? '› ' : '  '}</span>
           <span fg={severityColor(theme, finding.severity)}>{`${secondOpinionGlyph(finding.severity)} ${finding.severity} `}</span>
           {finding.title}
-        </text>
+        </SpanText>
         {selected ? <>
           {finding.why ? <text fg={theme.text} wrapMode="word">{finding.why}</text> : null}
           {finding.suggestion ? <text fg={theme.muted} wrapMode="word">{`Suggested: ${finding.suggestion}`}</text> : null}
@@ -154,10 +155,10 @@ function SecondOpinion(props: TuiPluginViewProps) {
   return <box {...popoverRootProps(!overlay, { top: 2, left: Math.max(0, Math.floor((width - w) / 2)), width: w, height: h }, 50)}
     {...(overlay ? { border: true, borderColor: theme.border2, title: ' Second opinion ' } : {})} backgroundColor={theme.surface} flexDirection="column" paddingX={1}>
     {overlay && detach ? <PopoverDetachButton theme={theme} onPress={detach} /> : null}
-    <text fg={theme.text} wrapMode="none">
+    <SpanText fg={theme.text} wrapMode="none">
       {fitText(`Second opinion · ${cwd.split('/').filter(Boolean).slice(-2).join('/')} · ${state.scopedToSession ? 'this session' : 'all turns'}`, Math.max(1, inner - 16))}
       <span fg={auto ? theme.amber : theme.dim}>{auto ? '  auto-review on' : ''}</span>
-    </text>
+    </SpanText>
     {state.error || state.notice ? <text fg={state.error ? theme.red : state.armed ? theme.amber : theme.muted} wrapMode="none">{state.error ?? state.notice}</text> : null}
     <box flexDirection={split ? 'row' : 'column'} height={bodyRows} gap={split ? 2 : 0}>
       <box flexDirection="column" width={split ? TURN_PANE_WIDTH : inner} height={turnRows + 1}>

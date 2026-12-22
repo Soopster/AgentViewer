@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import { focusActive, formatFocusRemaining, type FocusHeldItem } from '../../../lib/plugins/focusMode'
@@ -76,11 +77,11 @@ function Focus({ services, theme, width, height, placement, registerKeys, close,
     <text fg={theme.dim} wrapMode="none">{active ? 'HELD SO FAR' : state?.last ? 'HELD LAST BLOCK' : 'NOTHING HELD'}</text>
     <scrollbox height={listRows} width={inner}>
       {!items.length ? <text fg={theme.muted}>{active ? 'Nothing has needed holding yet.' : 'Start a block with 1, 2 or 3, or type /focus 45m in the composer.'}</text> : null}
-      {items.map((item, index) => <text key={item.id} wrapMode="none" fg={index === cursor ? theme.cyan : theme.text} onMouseDown={() => setCursor(index)}>
+      {items.map((item, index) => <SpanText key={item.id} wrapMode="none" fg={index === cursor ? theme.cyan : theme.text} onMouseDown={() => setCursor(index)}>
         <span fg={index === cursor ? theme.cyan : theme.dim}>{index === cursor ? '› ' : '  '}</span>
         <span fg={theme.muted}>{`${clock(item.at)} ${CHANNEL_LABEL[item.channel].padEnd(6)} `}</span>
         {fitText(`${item.title}${item.detail ? ` — ${item.detail.replace(/\s+/g, ' ')}` : ''}`, Math.max(1, inner - 16))}
-      </text>)}
+      </SpanText>)}
     </scrollbox>
     <KeyHints hint={hints.join(' · ')} theme={theme} width={inner} />
   </box>

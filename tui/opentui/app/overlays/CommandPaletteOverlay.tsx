@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../SpanText'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BoxRenderable } from '@opentui/core'
 import { registerTabPaintOccluder } from '../../SessionTabConnection'
@@ -101,7 +102,7 @@ export function CommandPaletteOverlay({ commandPaletteOpen, width, height, filte
         }}
       >
         <box paddingX={1} paddingTop={1} paddingBottom={1} backgroundColor={theme.surface2}>
-          <text wrapMode="none" selectable={false}>
+          <SpanText wrapMode="none" selectable={false}>
             {renderInlineTextSegments([
               { text: `${tuiIcon(icons, 'index-search', '>')} `, fg: theme.dim },
               { text: commandPaletteQuery || 'type to filter', fg: commandPaletteQuery ? theme.text : theme.dim },
@@ -109,7 +110,7 @@ export function CommandPaletteOverlay({ commandPaletteOpen, width, height, filte
               { text: '  j/k · wheel · ⏎ or click run · esc', fg: theme.dim },
               { text: positionHint, fg: theme.muted },
             ], paletteW - 4, theme.dim)}
-          </text>
+          </SpanText>
         </box>
         {hiddenAbove > 0 ? (
           <box id="command-palette-more-above" paddingX={1} onMouseDown={(event: MouseLike) => { event.stopPropagation?.(); if ((event.button ?? 0) === 0) scrollBy(-commandPaletteBodyRows) }}>

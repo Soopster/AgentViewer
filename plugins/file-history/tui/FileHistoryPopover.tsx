@@ -5,6 +5,7 @@
 // prompt. Any one hunk of any step can be undone against the file as it is
 // now, the file can be put back to how it was before a step, and a step can be
 // handed to an agent with the prompt that produced it.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
@@ -327,7 +328,7 @@ export function FileHistoryPopover({
         </text>
         <box flexDirection="row" height={1}>
           {step ? (
-            <text wrapMode="none">
+            <SpanText wrapMode="none">
               <span fg={statusColor}>{step.status === 'A' ? 'created' : step.status === 'D' ? 'deleted' : 'modified'}</span>
               <span fg={theme.dim}>{'  ·  '}</span>
               <span fg={theme.green}>{`+${step.additions}`}</span>
@@ -340,7 +341,7 @@ export function FileHistoryPopover({
                 formatAge(step.checkpoint.createdAt, now),
                 step.until ? 'until the next turn' : 'until now',
               ].filter(Boolean).join(' · ')}</span>
-            </text>
+            </SpanText>
           ) : <text> </text>}
         </box>
       </box>
@@ -370,7 +371,7 @@ export function FileHistoryPopover({
             // line of a long diff as its own renderable.
             groupByHunk(bodyLines, hunkIndex).map((group) => (
               <box key={group.start} backgroundColor={group.current ? theme.surface3 : theme.surface}>
-              <text wrapMode="none">
+              <SpanText wrapMode="none">
                 {group.lines.map((line, offset) => (
                   <span
                     key={offset}
@@ -382,7 +383,7 @@ export function FileHistoryPopover({
                     {`${fit(line.text, innerW) || ' '}${offset < group.lines.length - 1 ? '\n' : ''}`}
                   </span>
                 ))}
-              </text>
+              </SpanText>
               </box>
             ))
           )}

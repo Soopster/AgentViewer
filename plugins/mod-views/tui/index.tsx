@@ -2,6 +2,7 @@
 // TUI entry for Mod views. Keys: ←/→ or Tab switch view, ↑/↓ or j/k select a
 // row or button, Enter runs it, r refreshes, Esc closes. Rows and buttons are
 // clickable too.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { recordModDiagnostic } from '../../../lib/plugins/modDiagnostics'
 import React, { useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
@@ -156,11 +157,11 @@ function ModViewPanel({ theme, accent, width, height, placement, registerKeys, s
                 }
                 return (
                   <box key={index} id={`mod-view-item:${block.id ?? index}`} flexDirection="row" backgroundColor={selected ? theme.surface3 : theme.surface} onMouseDown={block.action ? run : undefined}>
-                    <text wrapMode="none" selectable={false}>
+                    <SpanText wrapMode="none" selectable={false}>
                       <span fg={theme.cyan}>{selected ? '▎' : ' '}</span>
                       <span fg={block.action ? theme.text : theme.muted}>{block.label}</span>
                       <span fg={theme.dim}>{block.detail ? `  ${block.detail}` : ''}</span>
-                    </text>
+                    </SpanText>
                   </box>
                 )
               })]}

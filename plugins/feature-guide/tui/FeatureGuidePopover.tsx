@@ -2,6 +2,7 @@
 // What's new in Agent Viewer: recent features as the list, how to use the
 // selected one as the detail. `/` searches, `f` narrows to an area, `o` runs the
 // feature's own command. Narrow panels show one pane at a time with a way back.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, ShortcutHelp, popoverFrameCells, popoverRootProps, type ShortcutHelpGroup, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -200,7 +201,7 @@ export function FeatureGuidePopover({ theme, accentColor, width, height, onClose
           return (
             <box key={row.key} height={layout.height} flexDirection="column" flexShrink={0} backgroundColor={selected ? theme.surface2 : undefined}
               onMouseDown={() => { selectRow(row.key); setPane(wide ? 'list' : 'detail') }}>
-              <text fg={theme.text} wrapMode="none">
+              <SpanText fg={theme.text} wrapMode="none">
                 {layout.lines.map((line, lineIndex) => (
                   <span key={lineIndex}>
                     <span fg={accentColor}>{selected ? '▌' : ' '}</span>
@@ -209,7 +210,7 @@ export function FeatureGuidePopover({ theme, accentColor, width, height, onClose
                     {lineIndex < layout.lines.length - 1 ? '\n' : ''}
                   </span>
                 ))}
-              </text>
+              </SpanText>
               <text fg={theme.dim} wrapMode="none">{fit(`      ${row.entry.area}${row.isNew ? ' · new' : ''}`, listW - 2)}</text>
             </box>
           )

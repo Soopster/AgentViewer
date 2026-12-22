@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useRef, type ComponentType } from 'react'
 import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { TextareaRenderable } from '@opentui/core'
@@ -22,7 +23,7 @@ export function BetterAccessory(props: TuiComposerAccessoryProps) {
     {(state.busy || state.notice || state.error) && <box height={state.busy || state.notice?.startsWith('The improved prompt') ? 2 : 1} marginLeft={props.marginLeft} width={props.width} flexDirection="column">
       {state.busy && progress ? <>
         <box height={1} flexDirection="row">
-          <text>{Array.from({ length: 6 }, (_, i) => <span key={i} fg={i === progress.stage && Math.floor(state.now / 500) % 2 ? theme.dim : theme.cyan}>{i <= progress.stage ? '▰' : '▱'}</span>)}</text>
+          <SpanText>{Array.from({ length: 6 }, (_, i) => <span key={i} fg={i === progress.stage && Math.floor(state.now / 500) % 2 ? theme.dim : theme.cyan}>{i <= progress.stage ? '▰' : '▱'}</span>)}</SpanText>
           <text fg={theme.text} wrapMode="none">{`  ${fitText(BETTER_STAGES[progress.stage], Math.max(0, props.width - suffix.length - 10))}  ${suffix}`}</text>
         </box>
         <text fg={progress.failed ? theme.amber : theme.muted} wrapMode="none">{`${fitText(recent, Math.max(0, props.width - toolCount.length - 3))}   ${toolCount}`}</text>

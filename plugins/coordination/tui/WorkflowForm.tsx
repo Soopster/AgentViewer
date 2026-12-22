@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import type { AgentProvider } from '../../../lib/types'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import React from 'react'
@@ -396,7 +397,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
                 </>
               ) : (
                 <>
-                  <text fg={theme.dim} wrapMode="none">
+                  <SpanText fg={theme.dim} wrapMode="none">
                     {renderInlineTextSegments([
                       { text: `workspace ${workspaceLabel}`, fg: theme.text },
                       { text: '  ·  ', fg: theme.dim },
@@ -412,7 +413,7 @@ export function WorkflowForm({ docked = false, onDetach, focused, cwd, zIndex, a
                       { text: '  ·  ', fg: theme.dim },
                       { text: `${parseCoordContractLines(coordAcceptanceDraft).length} acceptance checks`, fg: coordAcceptanceDraft.trim() ? theme.cyan : theme.dim },
                     ], sidePaneWidth - 2, theme.dim)}
-                  </text>
+                  </SpanText>
                   {!compact ? <text fg={theme.dim} wrapMode="none">{fitText(`Brief: ${briefPreview}`, sidePaneWidth - 2)}</text> : null}
                 </>
               )}

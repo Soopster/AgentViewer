@@ -3,6 +3,7 @@
 // and the files each change touched. Revisions and their highlights are the list;
 // the selected one is the detail, with the files it changed. Narrow panels show
 // one pane at a time with a way back.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, ShortcutHelp, popoverFrameCells, popoverRootProps, type ShortcutHelpGroup, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
@@ -196,7 +197,7 @@ export function WhatsNewPopover({ theme, accentColor, width, height, read, onClo
           return (
             <box key={row.key} height={layout.height} flexDirection="column" flexShrink={0} backgroundColor={selected ? theme.surface2 : undefined}
               onMouseDown={() => { selectRow(row.key); setPane(wide ? 'list' : 'detail') }}>
-              <text fg={fg} wrapMode="none">
+              <SpanText fg={fg} wrapMode="none">
                 {layout.lines.map((line, lineIndex) => (
                   <span key={lineIndex}>
                     <span fg={selected ? accentColor : theme.dim}>{lineIndex === 0 ? (selected ? '▌' : ' ') : (selected ? '▌' : ' ')}</span>
@@ -207,7 +208,7 @@ export function WhatsNewPopover({ theme, accentColor, width, height, read, onClo
                     {lineIndex < layout.lines.length - 1 ? '\n' : ''}
                   </span>
                 ))}
-              </text>
+              </SpanText>
               <text fg={theme.dim} wrapMode="none">{fit(`${pad}${row.meta}`, listW - 2)}</text>
             </box>
           )
@@ -230,16 +231,16 @@ export function WhatsNewPopover({ theme, accentColor, width, height, read, onClo
             <text fg={kindColor(detail.kind)} wrapMode="word" width={detailW}>{detail.title}</text>
             <text fg={theme.muted} wrapMode="word" width={detailW}>{detail.subtitle}</text>
             {detail.note ? <text fg={theme.muted} wrapMode="word" width={detailW}>{detail.note}</text> : null}
-            <text fg={theme.dim} wrapMode="none">
+            <SpanText fg={theme.dim} wrapMode="none">
               {`Files changed · ${detail.files.length + detail.hiddenFiles}  `}
               <span fg={theme.green}>{`+${detail.added}`}</span>
               <span fg={theme.red}>{` −${detail.removed}`}</span>
-            </text>
+            </SpanText>
           </box>
           <scrollbox ref={detailRef} flexGrow={1} minHeight={0} scrollY scrollbarOptions={{ trackOptions: { foregroundColor: theme.dim, backgroundColor: theme.surface } }}>
             {detail.files.length === 0 ? <text fg={theme.dim}>No files changed (lockfiles are not counted).</text> : (
               // One text for the whole list, as the daily summary does: a revision can touch hundreds of files.
-              <text wrapMode="none">
+              <SpanText wrapMode="none">
                 {detail.files.map((file, index) => {
                   const { dir, name } = splitWhatsNewPath(file.path)
                   // The scrollbar takes a column of its own; a row that reaches it loses its last digits.
@@ -269,7 +270,7 @@ export function WhatsNewPopover({ theme, accentColor, width, height, read, onClo
                   )
                 })}
                 {detail.hiddenFiles > 0 ? <span fg={theme.dim}>{`and ${detail.hiddenFiles} more file${detail.hiddenFiles === 1 ? '' : 's'}`}</span> : null}
-              </text>
+              </SpanText>
             )}
           </scrollbox>
         </>

@@ -3,6 +3,7 @@
 // for a phone, and list and revoke paired devices — against the running daemon
 // (pairing is with the server a phone can reach). Keys: e on/off, p new code,
 // r read-only code, j/k select a device, x revoke it, X revoke all, c copy URL.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useState } from 'react'
 import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
@@ -70,10 +71,10 @@ function RemoteAccess({ services, theme, accent, width, height, placement, regis
       {...(docked ? {} : { border: true, borderStyle: 'single' as const, borderColor: theme.border2 })}
       backgroundColor={theme.surface} flexDirection="column" title={docked ? undefined : ' Remote access '} titleColor={accent}>
       <box paddingX={1} backgroundColor={theme.surface2}>
-        <text wrapMode="none">
+        <SpanText wrapMode="none">
           <span fg={state?.enabled ? theme.green : theme.dim}>{state ? (state.enabled ? `${icons.g('●')} on` : `${icons.g('○')} off`) : '…'}</span>
           <span fg={theme.dim}>{fitText(`  ${service?.daemonUrl ?? ''}${busy ? '  working…' : ''}`, innerW - 6)}</span>
-        </text>
+        </SpanText>
       </box>
       <scrollbox height={Math.max(popH - frame - 2, 3)} scrollY backgroundColor={theme.surface}>
         <box paddingX={1} flexDirection="column">

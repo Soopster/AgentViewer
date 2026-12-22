@@ -7,7 +7,7 @@ import type { TranscriptSessionLoader } from '../../transcriptSessionLoader'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import { liveMessageSessionKey } from '../../liveTranscriptState'
-import React, { startTransition } from 'react'
+import React from 'react'
 import { noteTuiNavLatency } from '../../metricsLogger'
 import { TranscriptDetailCache } from '../../transcriptDetailCache'
 import { type ThreadedMessage } from '../../../../lib/threading'
@@ -239,7 +239,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
       if (persistedTurnArrived) {
         const liveAssistantVisible = Boolean(pendingLiveTextRef.current.trim())
           || hasLiveAssistantMessage(liveTranscriptStore.latest(), cacheKeyForGuards)
-        // Applied inside the transition below, with the detail that replaces
+        // Applied in the commit below, with the detail that replaces
         // it: dropping the live overlay as an urgent update committed a frame
         // before the persisted rows, and the reply blinked out between them.
         const turnLanded = awaitingPersistedTurnRef.current
@@ -269,7 +269,8 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
             }
       }
     }
-    startTransition(() => {
+    // One commit: updates made together are rendered together.
+    {
       reconcileLiveOverlay?.()
       const displayedDetail = sessionDetailRef.current
       // Identity first: a fork's transcript is message-for-message its
@@ -294,7 +295,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
         setContextUsage(detail.contextUsage)
         setContextUsageStatus('ready')
       }
-    })
+    }
 
     // Session detail is the transcript-critical path. If it could not report
     // a model, fill only that composer metadata in the background; context
@@ -426,11 +427,11 @@ export function runRefreshSessionMetadata(ctx: RefreshSessionMetadataContext, se
           pinnedKeys,
         )
         if (includeContextUsage && foreground && isStillSelectedTab) {
-          startTransition(() => setContextUsageStatus('unavailable'))
+          setContextUsageStatus('unavailable')
         }
         return
       }
-      startTransition(() => {
+      {
         if (includeContextUsage && metadata.contextUsage) {
           touchMapEntry(sessionContextUsageCacheRef.current, cacheKey, metadata.contextUsage)
           if (isStillSelectedTab) {
@@ -478,7 +479,7 @@ export function runRefreshSessionMetadata(ctx: RefreshSessionMetadataContext, se
         if (includeContextUsage && !metadata.contextUsage && isStillSelectedTab) {
           setContextUsageStatus('unavailable')
         }
-      })
+      }
     })
     .catch(() => {
       setTuiReportedModelByKey((prev) => (
@@ -487,7 +488,7 @@ export function runRefreshSessionMetadata(ctx: RefreshSessionMetadataContext, se
           : { ...prev, [cacheKey]: null }
       ))
       if (includeContextUsage && foreground && cacheKey === selectedSessionKeyRef.current) {
-        startTransition(() => setContextUsageStatus('unavailable'))
+        setContextUsageStatus('unavailable')
       }
     })
     .finally(() => {
@@ -554,16 +555,16 @@ export async function runRefreshSessions(ctx: RefreshSessionsContext, nextProvid
     }
     const nextSessions = withPendingInboxEdits(lifted.length ? [...ownSessions, ...lifted] : ownSessions, pendingInboxEditsRef.current)
     if (requestId !== sessionRequestRef.current) return
-    // Avoid scheduling a transition at all when a background poll returns
+    // Schedule nothing at all when a background poll returns
     // the same list and the current selection is still valid. React will
-    // usually bail out from the state setters below, but the transition
+    // usually bail out from the state setters below, but the update
     // itself still walks the root and can collide with a held sidebar key.
     const currentSelectedKey = selectedSessionKeyRef.current
     const selectionStillValid = currentSelectedKey === null
       ? nextSessions.length === 0
       : nextSessions.some((session) => sessionKey(session) === currentSelectedKey)
     if (!foreground && sessionsShallowEqual(sessionsRef.current, nextSessions) && selectionStillValid) return
-    startTransition(() => {
+    {
       setSessions((prev) => sessionsShallowEqual(prev, nextSessions) ? prev : nextSessions)
       setSelectedSessionKey((current) => {
         // Draft sessions (pending provider sessions after N, or any session that's
@@ -584,7 +585,7 @@ export async function runRefreshSessions(ctx: RefreshSessionsContext, nextProvid
         }
         return sessionKey(nextSessions[0])
       })
-    })
+    }
   } catch (err) {
     if (requestId !== sessionRequestRef.current) return
     setError(err instanceof Error ? err.message : 'Failed to load sessions')

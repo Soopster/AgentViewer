@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 // TUI Beads: board, dependency graph, epic tree and timeline over one cursor.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BoxRenderable, ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
@@ -257,7 +258,7 @@ function Beads(props: TuiPluginViewProps) {
     const peak = Math.max(1, ...days.map(day => day.open + day.done))
     const bar = Math.max(10, Math.min(50, mainWidth - 30))
     return <scrollbox ref={body} flexGrow={1} minHeight={1} paddingX={1}>
-      <text fg={theme.muted}>Burn-up, 14 days   <span fg={theme.green}>█ done</span>  <span fg={theme.cyan}>▓ open</span>   +new -closed</text>
+      <SpanText fg={theme.muted}>Burn-up, 14 days   <span fg={theme.green}>█ done</span>  <span fg={theme.cyan}>▓ open</span>   +new -closed</SpanText>
       {days.map(day => { const done = Math.round(day.done / peak * bar), open = Math.round(day.open / peak * bar); return <box key={day.day} height={1} flexShrink={0} flexDirection="row">
         <text fg={theme.dim}>{`${day.day.slice(5)} `}</text><text fg={theme.green}>{'█'.repeat(done)}</text><text fg={theme.cyan}>{'▓'.repeat(open)}</text>
         <text fg={theme.muted}>{`${' '.repeat(Math.max(0, bar - done - open))} ${day.created ? `+${day.created} ` : ''}${day.closed ? `-${day.closed}` : ''}`}</text>

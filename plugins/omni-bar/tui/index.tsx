@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { ClockCells, useBeatValue, useTuiIcons, useWindowVisible, KeyHints, wheelKeys } from '../../../tui/opentui/shell/sdk'
 import { mixHexColor, railFillColor } from '../../../tui/opentui/shell/sdkViews'
@@ -90,11 +91,11 @@ export function OmniBar({ services, theme, width, height }: TuiPluginWidgetProps
         backgroundColor={backgrounds[index]}
         onMouseOver={() => setHovered(segment.action)} onMouseOut={() => setHovered(current => current === segment.action ? null : current)}
         onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); if (segment.disabled) return; if (segment.action === 'stop') stopArm.press(() => runOmniAction(overview, 'stop')); else runOmniAction(overview, segment.action) } }}>
-        <text fg={color} wrapMode="none" selectable={false}>
+        <SpanText fg={color} wrapMode="none" selectable={false}>
           {cells > 1 && caps && backgrounds[index] !== nextFill
             ? <>{fitText(` ${segment.text}`, cells - 1)}<span fg={backgrounds[index]} bg={nextFill}>{caps.right}</span></>
             : fitText(` ${segment.text} `, cells)}
-        </text>
+        </SpanText>
         {time && segment.text.length + 2 <= cells ? <ClockCells text={time} read={elapsed} fg={color} active={windowVisible} left={1 + segment.text.length - time.length} /> : null}
       </box>
     })}

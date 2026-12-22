@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from './SpanText'
 import { KeyHints, keyFromLabel, rowMouse } from './mouseKeys'
 import { useTuiPopupTitle } from './iconContext'
 import { isProviderEnabled } from '../../lib/plugins/providerPlugins'
@@ -110,13 +111,13 @@ export function NewSessionModal({
     return (
       <box height={1} flexDirection="row" paddingX={1} backgroundColor={active ? theme.surface3 : undefined}
         {...rowMouse({ index: ROWS.indexOf(which), selected: active, select: () => setRow(which), activate: () => handleKey(keyFromLabel(which === 'folder' ? 'b' : which === 'provider' ? '→' : 'space')! as never) })}>
-        <text wrapMode="none">
+        <SpanText wrapMode="none">
           <span fg={active ? theme.cyan : theme.dim}>{`${active ? '›' : ' '} `}</span>
           <span fg={active ? theme.text : theme.muted}>{label.padEnd(labelW)}</span>
           {/* Leave room for the hint, or it paints over the path's tail — the
               part that says which folder this is. */}
           <span fg={active ? theme.cyan : theme.text}>{fitText(value, Math.max(8, valueW - (active ? hint.length + 1 : 0)))}</span>
-        </text>
+        </SpanText>
         <box flexGrow={1} />
         {active ? <KeyHints hint={hint} theme={theme} onKey={handleKey as never} /> : null}
       </box>

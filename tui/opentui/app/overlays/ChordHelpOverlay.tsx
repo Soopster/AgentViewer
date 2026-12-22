@@ -6,6 +6,7 @@
 // Two modes. Opened with `?` (dismissOnKey) it owns the keyboard like the
 // palette. Revealed by hesitating on a prefix, its keys still belong to the
 // pending chord — so there the mouse is how to use it as a palette.
+import { SpanText } from '../../SpanText'
 import { KeyHints } from '../../mouseKeys'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BoxRenderable } from '@opentui/core'
@@ -187,7 +188,7 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
         </box>
         {chordHelp.dismissOnKey ? (
           <box paddingX={1} paddingTop={1} paddingBottom={1} backgroundColor={theme.surface2}>
-            <text wrapMode="none" selectable={false}>
+            <SpanText wrapMode="none" selectable={false}>
               {renderInlineTextSegments([
                 { text: '> ', fg: theme.dim },
                 { text: chordHelp.query || 'type to filter', fg: chordHelp.query ? theme.text : theme.dim },
@@ -195,7 +196,7 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
                 { text: view.entries.length ? `  ${view.index + 1}/${view.entries.length}` : '', fg: theme.muted },
                 { text: '  j/k move', fg: theme.dim },
               ], overlayW - 4, theme.dim)}
-            </text>
+            </SpanText>
           </box>
         ) : null}
         <box flexDirection="row">

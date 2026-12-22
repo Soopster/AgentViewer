@@ -574,6 +574,10 @@ app's behaviour changed, but four things in how it is built and tested did:
   re-ran its load whenever the turn list arrived (the callback is rebuilt), resetting `data` to null
   right after the first load; 0.5's timing hid it. It now keys on `sourceKey`.
 
+- **Since 0.9.19 each key commits before the next is handled**, so a handler sees the render the last key caused. And a smoke that waits
+  inside `await act(...)` has its scheduled renders run while it waits (`runScheduled` in `testRender.tsx`), as the app does: React
+  holds them until the act ends, and a key pressed then met an app that had not loaded.
+
 On 0.6.6 the whole `tui:smoke:run` chain passes. It ends with `tui:surfaces:smoke`, the TUI smokes that no script ran until
 December 2026; **a smoke in no script is not run by anyone**, so wire a new one in. 0.6.6 also changed two things a
 component can lean on: removing a style prop now restores its default (0.6.5 and earlier kept the
@@ -801,6 +805,15 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   whole card window, and it was the largest share of main-thread samples while a session sat open.
   It now compares scrollTop, content height, viewport height and child count with its last run
   first. With a transcript growing once a second: 2.28s → 0.99s of process CPU per 31s.
+- **No `startTransition` in the terminal UI.** From OpenTUI 0.9.19 a transition is a real one: it renders in slices and starts over
+  whenever another update lands meanwhile, so an opened transcript could show up to ~6s late while a turn streamed (before, it ran at
+  once). Updates made in one callback already commit together, which is all it was used for; `pluginBoundarySmoke.ts` refuses it.
+- **Coloured runs are read, not mounted: `<SpanText>`, never `<span>` in a `<text>`** (`tui/opentui/SpanText.tsx`). Each span
+  was two React fibers and an OpenTUI text node, walked again on every change, and a transcript held more of them than of all else
+  together: on the streaming fixture text nodes and their strings 1,408 → 290. (Fewer objects, not faster frames: render time per press was level in the six `tui:inputperf` scenarios compared.) It takes the same children, builds the runs from the
+  elements and sets them as `content`, keeping the old object when nothing differs; a component among the children falls back to
+  `<text>`. A plain string on a hot path goes in `content=`. `spanTextSmoke.tsx` compares both cell for cell;
+  `pluginBoundarySmoke.ts` refuses new spans in core and plugins.
 - **A reader card's body lines share one `<text>` per background** (`groupLinesByBackground`).
   Each line was a box and a text, and mounting renderables is what a window slide spends its time on
   (`createInstance` was a quarter of the samples). Spans carry each line's colour and `<a>` links

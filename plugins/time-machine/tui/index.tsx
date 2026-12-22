@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
@@ -500,12 +501,12 @@ function Machine({
                     onMouseDown={() => choose(m)}
                   >
                     {roomy && (
-                      <text wrapMode="none" fg={t.dim}>
+                      <SpanText wrapMode="none" fg={t.dim}>
                         <span fg={on ? accent : t.dim}>{on ? ' ▶ ' : '   '}</span>
                         <span fg={badge(m)}>{fitText(kind(m), 8)}</span>
                         {new Date(m.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) + '  ' + time}
                         <span fg={t.amber}>{h.a?.id === m.id ? '  A' : h.b?.id === m.id ? '  B' : ''}</span>
-                      </text>
+                      </SpanText>
                     )}
                     <text wrapMode="none" fg={on ? accent : t.text}>
                       {fitText((roomy ? '   ' : time + ' ' + kind(m) + ' ') + m.label, left - 2)}
@@ -549,13 +550,13 @@ function Machine({
                       action('files')
                     }}
                   >
-                    <text wrapMode="none">
+                    <SpanText wrapMode="none">
                       <span fg={f.status === 'A' ? t.green : f.status === 'D' ? t.red : t.amber}>
                         {' ' + f.status + ' '}
                       </span>
                       <span fg={h.active === f ? accent : t.text}>{fitText(path, len)}</span>
                       <span fg={t.muted}>{' ' + stats}</span>
-                    </text>
+                    </SpanText>
                   </box>
                 )
               })}

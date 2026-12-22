@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { BoxRenderable, ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
@@ -282,7 +283,7 @@ function AdaptiveUi(props: TuiPluginViewProps) {
           </box> : null}
           <scrollbox ref={detailScroll} flexGrow={1} minHeight={1} paddingX={1}>
             {body.map((line, index) => line.parts
-              ? <text key={index} wrapMode="none">{line.parts.map(([text, tone], part) => <span key={part} fg={sampleToneColor(theme, tone)}>{text}</span>)}</text>
+              ? <SpanText key={index} wrapMode="none">{line.parts.map(([text, tone], part) => <span key={part} fg={sampleToneColor(theme, tone)}>{text}</span>)}</SpanText>
               : <text key={index} fg={toneColor(theme, line.tone ?? 'text')} wrapMode="word">{line.text || ' '}</text>)}
           </scrollbox>
           {changing ? <box flexShrink={0} flexDirection="column" backgroundColor={theme.surface2} paddingX={1}>

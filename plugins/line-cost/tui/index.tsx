@@ -2,6 +2,7 @@
 // TUI entry for Cost of code: every edited file in the repository with what it
 // cost to write and how much of that is still in it; `d` groups by directory,
 // `m` by model, `s` changes the order, ⏎ opens a file.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useMemo, useState } from 'react'
 import { costLabel, coverageNote, keptShare, sortFileCosts, SORT_LABELS, type LineCostSort } from '../../../lib/lineCost/format'
 import { groupFiles } from '../../../lib/lineCost/groups'
@@ -107,12 +108,12 @@ function LineCost({ services, theme, accent, width, height, placement, registerK
               ? `${costLabel(row.spent).padStart(9)}${keptShare(row.surviving, row.spent).padStart(6)}${costLabel(row.discarded).padStart(9)}${String(row.rewrites || '').padStart(6)}`
               : `${'no usage'.padStart(9)}${''.padStart(21)}`
             return <box key={row.key} id={`line-cost-row:${index}`} backgroundColor={selected ? theme.surface3 : theme.surface} onMouseDown={() => { if (selected) open(index); else setCursor(index) }}>
-              <text wrapMode="none" selectable={false}>
+              <SpanText wrapMode="none" selectable={false}>
                 <span fg={theme.cyan}>{selected ? '▎' : ' '}</span>
                 <span fg={row.path || mode !== 'files' ? theme.text : theme.dim}>{fitText(row.label, innerW - numbers - 1).padEnd(innerW - numbers - 1)}</span>
                 <span fg={priced ? theme.text : theme.dim}>{figures}</span>
                 <span fg={theme.muted}>{`  ${fitText(row.model ?? '', Math.max(numbers - 32, 4))}`}</span>
-              </text>
+              </SpanText>
             </box>
           })}
       </box>

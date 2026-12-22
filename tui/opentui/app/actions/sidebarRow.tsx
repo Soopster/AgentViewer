@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../SpanText'
 import path from 'node:path'
 import { sidebarQuietColor } from '../SidebarChrome'
 import { tuiGlyph } from '../../icons'
@@ -151,13 +152,9 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
           }
         }}
       >
-        <text fg={selected ? accent : theme.muted} wrapMode="none">
-          {fitText(`${selected ? selectedBar : ' '} ${'↪'.repeat(Math.min(entry.depth, 3))} ${label}`, sidebarInnerWidth - 2)}
-        </text>
+        <text fg={selected ? accent : theme.muted} wrapMode="none" content={fitText(`${selected ? selectedBar : ' '} ${'↪'.repeat(Math.min(entry.depth, 3))} ${label}`, sidebarInnerWidth - 2)} />
         {detail && (
-          <text fg={selected ? accent : theme.muted} wrapMode="none">
-            {fitText(`${selected ? selectedBar : ' '}   ${detail}`, sidebarInnerWidth - 2)}
-          </text>
+          <text fg={selected ? accent : theme.muted} wrapMode="none" content={fitText(`${selected ? selectedBar : ' '}   ${detail}`, sidebarInnerWidth - 2)} />
         )}
       </SidebarSessionRow>
     )
@@ -214,7 +211,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   const teamMark = team ? (team.waiting > 0 ? ` !${team.waiting}` : ` ✓${team.finished}`) : ''
   const heldBeads = beadMarks?.get(sessionKey(entry.session))
   const beadMark = heldBeads ? ` ${heldBeads}` : ''
-  const beadText = beadMark ? <text id={`sidebar-beads:${sessionKey(entry.session)}`} fg={theme.cyan} wrapMode="none" selectable={false}>{beadMark}</text> : null
+  const beadText = beadMark ? <text id={`sidebar-beads:${sessionKey(entry.session)}`} fg={theme.cyan} wrapMode="none" selectable={false} content={beadMark} /> : null
   // Comfortable keeps a separate metadata row; balanced and dense align
   // activity and age alongside the title to fit more sessions.
   const singleRow = (Boolean(explorer) || density !== 'comfortable') && sessionKey(entry.session) !== renameSessionKey
@@ -241,7 +238,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   // The cursor row is the transcript on screen.
   const openMark = selected ? 'here' : ctx.openSessionMarks.get(sessionKey(entry.session))
   const openGlyph = openMark === 'here' ? tuiIcon(iconSet, 'open-here', '▣') : openMark === 'elsewhere' ? tuiIcon(iconSet, 'open-elsewhere', '▢') : null
-  const openMarkText = openGlyph ? <text id={`sidebar-open:${openMark}:${sessionKey(entry.session)}`} fg={openMark === 'here' ? theme.cyan : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{` ${openGlyph}${glyphGap}`}</text> : null
+  const openMarkText = openGlyph ? <text id={`sidebar-open:${openMark}:${sessionKey(entry.session)}`} fg={openMark === 'here' ? theme.cyan : sidebarQuietColor(theme)} wrapMode="none" selectable={false} content={` ${openGlyph}${glyphGap}`} /> : null
   const rowTitleWidth = Math.max(
     innerWidth - 3 - subagentDisclosureWidth - pinWidth - (rowMeta ? rowMeta.length + 1 : 0) - teamMark.length - beadMark.length - (rowGlyph ? 2 + glyphGap.length : 0) - (openGlyph ? 2 + glyphGap.length : 0) - (pr ? 2 : 0),
     4,
@@ -292,48 +289,45 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
       ) : (
         <box paddingX={1} flexDirection="row">
           {explorer ? <>
-            <text fg={explorerGuideColor(theme)} wrapMode="none" selectable={false}>{guide}</text>
-            {badge ? <text fg={sessionAccent} attributes={TextAttributes.BOLD} wrapMode="none" selectable={false}>{badge}</text> : null}
-          </> : <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? selectedBar : ' '}</text>}
+            <text fg={explorerGuideColor(theme)} wrapMode="none" selectable={false} content={guide} />
+            {badge ? <text fg={sessionAccent} attributes={TextAttributes.BOLD} wrapMode="none" selectable={false} content={badge} /> : null}
+          </> : <text fg={sessionAccent} wrapMode="none" selectable={false} content={selected ? selectedBar : ' '} />}
           {(childrenByParentId.get(sessionKey(entry.session))?.length ?? 0) > 0 ? <text
             id={`sidebar-subagents-toggle:${sessionKey(entry.session)}`} fg={sessionAccent} selectable={false}
-            onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); toggleSidebarSubagents(entry.session) } }}
-          >{explorer ? `${explorerChevron(iconSet, collapsedSubagentSet.has(sessionKey(entry.session)))} ` : `${railFoldGlyph(collapsedSubagentSet.has(sessionKey(entry.session)), iconSet, glyphs)} `}</text> : null}
+            onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); toggleSidebarSubagents(entry.session) } }} content={explorer ? `${explorerChevron(iconSet, collapsedSubagentSet.has(sessionKey(entry.session)))} ` : `${railFoldGlyph(collapsedSubagentSet.has(sessionKey(entry.session)), iconSet, glyphs)} `} /> : null}
           {/* Keep the title readable; provider identity belongs to the rail. */}
           {/* An explorer colours a file's name by its state, as it does a changed or ignored one. */}
-          <text fg={explorer && activity ? (activity === 'needs-input' ? theme.amber : theme.green) : settled && !activity ? theme.muted : theme.text} attributes={selected && !explorer ? TextAttributes.BOLD : undefined} wrapMode="none" selectable={false}>
-            {fitText(retitleCoordinatorSession(formatSessionTitle(entry.session), ctx.coordinatorRunGoals), singleRow ? rowTitleWidth : innerWidth - 3 - subagentDisclosureWidth - pinWidth)}
-          </text>
+          <text fg={explorer && activity ? (activity === 'needs-input' ? theme.amber : theme.green) : settled && !activity ? theme.muted : theme.text} attributes={selected && !explorer ? TextAttributes.BOLD : undefined} wrapMode="none" selectable={false} content={fitText(retitleCoordinatorSession(formatSessionTitle(entry.session), ctx.coordinatorRunGoals), singleRow ? rowTitleWidth : innerWidth - 3 - subagentDisclosureWidth - pinWidth)} />
           {showPin ? <text id={`sidebar-pin:${sessionKey(entry.session)}`} width={3} fg={pinned ? sessionAccent : sidebarQuietColor(theme)} wrapMode="none" selectable={false}
             onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); ctx.toggleSessionPin?.(entry.session) } }}
-            onMouseUp={event => event.stopPropagation()}>{` ${railPinGlyph(pinned, iconSet, glyphs)} `}</text> : null}
+            onMouseUp={event => event.stopPropagation()} content={` ${railPinGlyph(pinned, iconSet, glyphs)} `} /> : null}
           {singleRow ? (
             <>
               {openMarkText}
-              {teamMark ? <text fg={team!.waiting > 0 ? theme.amber : theme.green} wrapMode="none" selectable={false}>{teamMark}</text> : null}
+              {teamMark ? <text fg={team!.waiting > 0 ? theme.amber : theme.green} wrapMode="none" selectable={false} content={teamMark} /> : null}
               {beadText}
-              {pr ? <text fg={pullRequestColor(pr.state, theme)} wrapMode="none" selectable={false}>{` ${PR_STATE_GLYPH}`}</text> : null}
-              {rowGlyph ? <text fg={activity ? activityColor : snoozed ? theme.dim : theme.green} wrapMode="none" selectable={false}>{` ${rowGlyph}${glyphGap}`}</text> : null}
-              {rowMeta ? <text fg={activity === 'needs-input' ? theme.amber : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{` ${rowMeta}`}</text> : null}
+              {pr ? <text fg={pullRequestColor(pr.state, theme)} wrapMode="none" selectable={false} content={` ${PR_STATE_GLYPH}`} /> : null}
+              {rowGlyph ? <text fg={activity ? activityColor : snoozed ? theme.dim : theme.green} wrapMode="none" selectable={false} content={` ${rowGlyph}${glyphGap}`} /> : null}
+              {rowMeta ? <text fg={activity === 'needs-input' ? theme.amber : sidebarQuietColor(theme)} wrapMode="none" selectable={false} content={` ${rowMeta}`} /> : null}
             </>
           ) : null}
         </box>
       )}
       {singleRow ? null : (
       <box paddingX={1} flexDirection="row">
-        <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? selectedBar : ' '}</text>
-        <text fg={activity === 'needs-input' ? theme.amber : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>
+        <text fg={sessionAccent} wrapMode="none" selectable={false} content={selected ? selectedBar : ' '} />
+        <SpanText fg={activity === 'needs-input' ? theme.amber : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>
           {/* The opening prompt, as the web row previews it, when it says more than the title.
               fitText pads to its width, so the age is fitted only when nothing follows it. */}
           {preview && metaLine.length + 6 < metaWidth ? metaLine : fitText(metaLine, metaWidth)}
           {preview && metaLine.length + 6 < metaWidth
             ? <span fg={theme.muted}>{fitText(` · ${preview}`, metaWidth - metaLine.length)}</span>
             : null}
-        </text>
-        {teamMark ? <text fg={team!.waiting > 0 ? theme.amber : theme.green} wrapMode="none" selectable={false}>{teamMark}</text> : null}
+        </SpanText>
+        {teamMark ? <text fg={team!.waiting > 0 ? theme.amber : theme.green} wrapMode="none" selectable={false} content={teamMark} /> : null}
         {beadText}
-        {pr ? <text fg={pullRequestColor(pr.state, theme)} wrapMode="none" selectable={false}>{` ${PR_STATE_GLYPH}`}</text> : null}
-        {activityGlyph ? <text fg={activityColor} wrapMode="none" selectable={false}>{` ${activityGlyph}${glyphGap}`}</text> : null}
+        {pr ? <text fg={pullRequestColor(pr.state, theme)} wrapMode="none" selectable={false} content={` ${PR_STATE_GLYPH}`} /> : null}
+        {activityGlyph ? <text fg={activityColor} wrapMode="none" selectable={false} content={` ${activityGlyph}${glyphGap}`} /> : null}
         {openMarkText}
       </box>
       )}
@@ -343,8 +337,8 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
       {/* Comfortable density retains the session recap below its compact row. */}
       {explorer || density !== 'comfortable' || !entry.session.recap ? null : (
         <box paddingX={1} flexDirection="row">
-          <text fg={sessionAccent} wrapMode="none" selectable={false}>{selected ? selectedBar : ' '}</text>
-          <text fg={theme.muted} wrapMode="none" selectable={false}>{fitText(entry.session.recap.text, innerWidth - 3)}</text>
+          <text fg={sessionAccent} wrapMode="none" selectable={false} content={selected ? selectedBar : ' '} />
+          <text fg={theme.muted} wrapMode="none" selectable={false} content={fitText(entry.session.recap.text, innerWidth - 3)} />
         </box>
       )}
     </SidebarSessionRow>

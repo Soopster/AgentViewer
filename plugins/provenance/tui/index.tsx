@@ -2,6 +2,7 @@
 // TUI entry for Code provenance: the files this session wrote and how much of
 // each still traces back to it; Enter blames a file (which sessions wrote its
 // current lines), and Enter on a run of lines opens the session at that edit.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { ProvenanceBlameResult, SessionProvenanceResult } from '../../../lib/provenance'
@@ -108,11 +109,11 @@ function Provenance({ services, theme, accent, width, height, placement, registe
             const selected = index === cursor
             const surviving = file.linesSurviving === null ? 'gone' : `${file.linesSurviving}/${file.totalFileLines ?? '?'} lines`
             return <box key={index} id={`provenance-file:${index}`} backgroundColor={selected ? theme.surface3 : theme.surface} onMouseDown={() => { setCursor(index); void openFile(index) }}>
-              <text wrapMode="none" selectable={false}>
+              <SpanText wrapMode="none" selectable={false}>
                 <span fg={theme.cyan}>{selected ? '▎' : ' '}</span>
                 <span fg={file.exists ? theme.text : theme.dim}>{fitText(displayPath(file.filePath, summary?.cwd ?? session?.cwd ?? null), Math.max(innerW - 34, 10))}</span>
                 <span fg={theme.dim}>{`  ${surviving} · ${file.edits} edit${file.edits === 1 ? '' : 's'} · ${age(file.lastEditAt)}`}</span>
-              </text>
+              </SpanText>
             </box>
           })}
       </box>

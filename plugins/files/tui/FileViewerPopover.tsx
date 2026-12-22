@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { PopoverDetachButton } from '../../../tui/opentui/shell/sdk'
 import { useWorkspaceState } from '../../../tui/opentui/shell/sdk'
 import { displayHighlightClient } from '../../../tui/opentui/shell/sdkHighlight'
@@ -557,7 +558,7 @@ export function FileViewerPopover({
               const selected = entry.path === directory
               const icon = entryIcon(entry)
               return (
-                <text key={entry.path} id={`files-parent:${entry.name}`} selectable={false} wrapMode="none" onMouseDown={event => {
+                <SpanText key={entry.path} id={`files-parent:${entry.name}`} selectable={false} wrapMode="none" onMouseDown={event => {
                   if (event.button !== 0) return
                   event.stopPropagation()
                   if (entry.kind === 'directory') browseDirectory(entry.path)
@@ -566,7 +567,7 @@ export function FileViewerPopover({
                   <span fg={selected ? theme.cyan : theme.dim}>{`${selected ? '›' : ' '} `}</span>
                   <span fg={iconColor(icon, theme)}>{`${icon.glyph} `}</span>
                   <span fg={selected ? theme.text : entry.kind === 'directory' ? theme.cyan : theme.muted}>{fitText(entry.name, leftW - 6)}</span>
-                </text>
+                </SpanText>
               )
             })}
           </scrollbox>
@@ -582,11 +583,11 @@ export function FileViewerPopover({
                 return (
                   <box key={entry.path} id={`files-entry:${entry.name}`} height={1} flexShrink={0} flexDirection="row" backgroundColor={selected ? theme.surface3 : undefined}
                     onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); clickEntry(entry, index) } }}>
-                    <text wrapMode="none" selectable={false}>
+                    <SpanText wrapMode="none" selectable={false}>
                       <span fg={selected ? theme.cyan : theme.dim}>{`${selected ? '›' : ' '} `}</span>
                       <span fg={iconColor(icon, theme)}>{`${icon.glyph} `}</span>
                       <span fg={selected ? theme.text : entry.kind === 'directory' ? theme.cyan : theme.text}>{fitText(entry.name, nameWidth)}</span>
-                    </text>
+                    </SpanText>
                     <box flexGrow={1} />
                     <text fg={theme.dim} selectable={false}>{meta}</text>
                   </box>
@@ -601,14 +602,14 @@ export function FileViewerPopover({
               {preview.entries.map((entry) => {
                 const icon = entryIcon(entry)
                 return (
-                  <text key={entry.path} id={`files-preview-entry:${entry.name}`} wrapMode="none" selectable={false} onMouseDown={event => {
+                  <SpanText key={entry.path} id={`files-preview-entry:${entry.name}`} wrapMode="none" selectable={false} onMouseDown={event => {
                     if (event.button !== 0 || !selectedEntry) return
                     event.stopPropagation()
                     browseDirectory(selectedEntry.path, entry.path)
                   }}>
                     <span fg={iconColor(icon, theme)}>{`${icon.glyph} `}</span>
                     <span fg={entry.kind === 'directory' ? theme.cyan : theme.muted}>{fitText(entry.name, previewW - 5)}</span>
-                  </text>
+                  </SpanText>
                 )
               })}
             </scrollbox>
@@ -687,7 +688,7 @@ export function FileViewerPopover({
         }}><text fg={theme.cyan} selectable={false} wrapMode="none">{label}</text></box>)}
       </box>
       <box height={1} paddingX={1} backgroundColor={theme.surface2}>
-        <text wrapMode="none">
+        <SpanText wrapMode="none">
           <span fg={filterMode ? theme.amber : theme.cyan}>{filterMode ? `/${filter}` : 'j/k'}</span>
           <span fg={theme.muted}>{filterMode
             ? '  type to filter · enter accept · esc clear'
@@ -695,7 +696,7 @@ export function FileViewerPopover({
               ? ` move  l open  enter choose dir  o choose here  / filter  . hidden  q cancel`
               : ` move  h/l open  / filter  . hidden  s sort  tab preview  e ${previewExpanded ? 'restore' : 'expand'}  E edit  V velocity  q close`}</span>
           {!filterMode ? <span fg={velocityScrollEnabled ? theme.green : theme.dim}>{`  [${sortMode} · vel ${velocityScrollEnabled ? 'on' : 'off'}]`}</span> : null}
-        </text>
+        </SpanText>
       </box>
       <box height={1} paddingX={1}>
         <text fg={theme.dim} wrapMode="none">

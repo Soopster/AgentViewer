@@ -61,7 +61,7 @@ export type LiveTranscriptStore = ReturnType<typeof createLiveTranscriptStore>
 export function createLiveTranscriptStore(commit: Dispatch<SetStateAction<ThreadedMessage[]>>, settleMs = LIVE_SETTLE_MS, burst = turnBurst) {
   let latest: ThreadedMessage[] = []
   // The newest version of each message. A removed message keeps its entry until the root's copy
-  // has dropped it too: that removal may still be waiting in a transition, and falling back to the
+  // has dropped it too: that removal may still be waiting to commit, and falling back to the
   // older copy would take back text already on screen.
   const newest = new Map<string, ThreadedMessage>()
   const listeners = new Set<() => void>()
@@ -84,7 +84,7 @@ export function createLiveTranscriptStore(commit: Dispatch<SetStateAction<Thread
     if (!waiting.length) return
     const updates = waiting
     waiting = []
-    // An updater, applied to the root's own copy in order, so a removal queued in a transition
+    // An updater, applied to the root's own copy in order, so a removal still queued
     // stays queued with it; the content is then brought up to date by key.
     commit((messages) => current(updates.reduce((held, apply) => apply(held), messages)))
   }
@@ -100,7 +100,7 @@ export function createLiveTranscriptStore(commit: Dispatch<SetStateAction<Thread
       if (onlyContentGrew(before, after)) {
         timer ??= setTimeout(settle, settleMs)
       } else {
-        // A removal is the handover to the saved transcript, and must commit in its caller's transition: what waits
+        // A removal is the handover to the saved transcript, and must commit with its caller's updates: what waits
         // goes first, on its own.
         const added = onlyAdded(before, after)
         if (!added) commitShape()

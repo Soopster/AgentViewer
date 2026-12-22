@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // The terminal view of an archive report, shared by the plugins that read one:
 // report tabs, a time range, project scope, and rows that open their session.
+import { SpanText } from '../SpanText'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent, ScrollBoxRenderable } from '@opentui/core'
 import { setColorBlindSafe } from '../../../lib/archive/colors'
@@ -357,9 +358,9 @@ export function ArchiveReportView({ report, services, theme, accent, width, heig
                     setCursor(index)
                     if (line.control || line.toggle || selected) activate(index)
                   } : undefined}>
-                  <text id={line.control ? `archive-panel-control:${line.control}` : undefined} wrapMode="none" selectable={!actionable}>
+                  <SpanText id={line.control ? `archive-panel-control:${line.control}` : undefined} wrapMode="none" selectable={!actionable}>
                     {line.spans.map((part, at) => <span key={at} fg={toneColor(theme, accent, part.tone)}>{part.text}</span>)}
-                  </text>
+                  </SpanText>
                 </box>
               )
             })}

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useState } from 'react'
 import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
@@ -52,11 +53,11 @@ function Picker({ services, theme, width, height, placement, registerKeys, close
     <text fg={theme.muted} wrapMode="none">{fitText('Transcript links, Engineering, Files and changed files open here, at the line.', inner)}</text>
     {rows.map((row, index) => {
       const selected = index === cursor
-      return <text key={row.id} wrapMode="none" fg={!row.available ? theme.dim : selected ? theme.cyan : theme.text} onMouseDown={() => { setCursor(index); pick(row) }}>
+      return <SpanText key={row.id} wrapMode="none" fg={!row.available ? theme.dim : selected ? theme.cyan : theme.text} onMouseDown={() => { setCursor(index); pick(row) }}>
         <span fg={selected ? theme.cyan : theme.dim}>{selected ? '› ' : '  '}</span>
         <span fg={row.id === current ? theme.green : theme.dim}>{row.id === current ? `${icons.g('✓')} ` : '  '}</span>
         {fitText(row.label, 20).padEnd(20)}<span fg={theme.muted}>{fitText(`  ${row.detail}`, Math.max(1, inner - 24))}</span>
-      </text>
+      </SpanText>
     })}
     {extra ? <text fg={theme.muted} wrapMode="word">No GUI editor found on PATH. In VS Code: ⇧⌘P “Shell Command: Install ‘code’ command”; Cursor and Windsurf have the same.</text> : null}
     {message ? <text fg={error ? theme.red : theme.muted} wrapMode="none">{fitText(message, inner)}</text> : null}

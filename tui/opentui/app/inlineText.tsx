@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../SpanText'
 import { dispatchRootKey, keyFromLabel, type SyntheticKey } from '../mouseKeys'
 import type { ComposerStripPart } from '../../../lib/composerStrip'
 import { parseColor, StyledText, TextAttributes, type TextChunk } from '@opentui/core'
@@ -39,7 +40,7 @@ export function inlineSegmentActionAt(segments: readonly InlineTextSegment[], wi
 /**
  * A click on a row drawn by renderInlineTextSegments: presses the key of the
  * segment under the pointer, if it names one. Spread `onMouseDown` from this
- * onto the <text> that draws the row.
+ * onto the element that draws the row.
  */
 export function inlineSegmentPressProps(segments: readonly InlineTextSegment[], width: number) {
   return {
@@ -377,10 +378,10 @@ export function LivePreviewCard({
         titleAlignment="left"
       >
         {lines.map((line, index) => (
-          <text key={`${index}:${line}`} wrapMode="none">
+          <SpanText key={`${index}:${line}`} wrapMode="none">
             <span fg={bodyColor}>{line || ' '}</span>
             {index === lastLineIndex ? <span fg={accentColor}> ▌</span> : null}
-          </text>
+          </SpanText>
         ))}
       </box>
     </box>

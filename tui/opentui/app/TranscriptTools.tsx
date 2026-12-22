@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../SpanText'
 import React from 'react'
 import { TextAttributes, type SyntaxStyle } from '@opentui/core'
 import type { TuiTranscriptCard, TuiTranscriptCardLine } from '../../format'
@@ -38,13 +39,13 @@ function RunningToolRow({ card, theme, width, active, marker }: {
   const detail = agentsToolSummaryLine(card).text.replace(/^tool\s+/i, '').replace(/\s+/g, ' ').trim()
   const words = active ? 'Running' : 'Awaiting result'
   return <CellHost>
-    <text fg={theme.muted} wrapMode="none" selectable {...terminalSelectionColors(theme)}>
+    <SpanText fg={theme.muted} wrapMode="none" selectable {...terminalSelectionColors(theme)}>
       {renderInlineTextSegments([
         { text: `${frames?.[0]!.text ?? '○'} ${words}`, fg: theme.amber },
         ...(elapsed ? [{ text: ` · ${elapsed}`, fg: theme.dim }] : []),
         { text: ` · ${detail}`, fg: theme.muted },
       ], width, theme.muted)}
-    </text>
+    </SpanText>
     {frames ? <AnimatedCells frames={frames.map(({ text, fg }) => ({ text: `${text} ${words}`, fg }))} periodMs={period} active width={width} selectable /> : null}
     <ElapsedCells startedAt={startedAt} elapsed={elapsed} fg={theme.dim} left={words.length + 5} width={width} selectable />
   </CellHost>

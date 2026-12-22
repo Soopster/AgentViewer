@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // TUI entry for the Code Graph: Status, Hot spots (most depended-on symbols, with how much an agent wrote) and Search.
 // ⏎ opens a symbol's report; `c` callers, `l` callees, `i` impact, `n` the symbol itself, `o` opens its file.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useRef, useState } from 'react'
 import type { TextareaRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
@@ -159,9 +160,9 @@ function CodeGraph({ services, theme, accent, width, height, placement, register
               {reportLines.slice(scrollTop, scrollTop + reportRows).map((line, index) => {
                 const numbered = /^(\s*\d+)(\s{1,3})(.*)$/.exec(line)
                 const heading = /^(Product code|Tests|Callers of|Callees of|members|Reaches|Changing|\d+ hops|used by)/.test(line) || /^[A-Za-z_$][\w$.]* \[\w+\]$/.test(line)
-                return <text key={index} wrapMode="none" fg={line.startsWith('~') || /^\s+~/.test(line) ? theme.amber : heading ? theme.cyan : theme.text} attributes={heading ? 1 : 0}>
+                return <SpanText key={index} wrapMode="none" fg={line.startsWith('~') || /^\s+~/.test(line) ? theme.amber : heading ? theme.cyan : theme.text} attributes={heading ? 1 : 0}>
                   {numbered ? <><span fg={theme.dim}>{numbered[1]}{numbered[2]}</span>{fitText(numbered[3]!, listW - numbered[1]!.length - numbered[2]!.length)}</> : fitText(line, listW)}
-                </text>
+                </SpanText>
               })}
             </box>
             <Track total={reportLines.length} visible={reportRows} offset={scrollTop} rows={reportRows} thumb={theme.cyan} rail={theme.border} />
@@ -186,10 +187,10 @@ function CodeGraph({ services, theme, accent, width, height, placement, register
                     const whereW = Math.max(room - name.length - kind.length - 2, 0)
                     const where = fitText(short(`${row.path}:${row.line}`, whereW), whereW)
                     return <box key={row.id} backgroundColor={active ? theme.surface3 : theme.surface} onMouseDown={() => { if (active) open('node'); else setCursor(index) }}>
-                      <text wrapMode="none" selectable={false}>
+                      <SpanText wrapMode="none" selectable={false}>
                         <span fg={accent}>{active ? '▌' : ' '}</span><span fg={active ? theme.text : theme.text} attributes={active ? 1 : 0}>{name}</span><span fg={theme.muted}>{` ${kind}`}</span><span fg={theme.dim}>{where}</span><span>{' '.repeat(Math.max(room - name.length - kind.length - 1 - where.length, 0))}</span>
                         {spot ? <><span fg={theme.cyan}>{'▰'.repeat(barCells)}</span><span fg={theme.border}>{'▱'.repeat(5 - barCells)}</span><span fg={theme.text}>{String(spot.dependents).padStart(5)}</span><span fg={theme.muted}>{String(spot.files).padStart(6)}</span><span fg={spot.agentShare ? theme.amber : theme.dim}>{agent.padStart(6)}</span></> : null}
-                      </text>
+                      </SpanText>
                     </box>
                   })}
                 </box>

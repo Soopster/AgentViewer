@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from './SpanText'
 import { KeyHints } from './mouseKeys'
 import { useTuiPopupTitle } from './iconContext'
 // The plugin manager: every bundled feature plugin, what it adds, and whether
@@ -165,11 +166,11 @@ export function PluginManagerPopover({ theme, width, height, context, onOpenComm
         return (
           <box key={manifest.id} id={`plugin-row:${manifest.id}`} flexDirection="column" flexShrink={0} backgroundColor={active ? theme.surface2 : undefined} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); setCursor(index); toggle(manifest) } }}>
             <box flexDirection="row">
-              <text flexGrow={1} flexShrink={1} minWidth={0} wrapMode="word" selectable={false}>
+              <SpanText flexGrow={1} flexShrink={1} minWidth={0} wrapMode="word" selectable={false}>
                 <span fg={on ? theme.green : theme.dim}>{on ? '●' : '○'} </span>
                 <span fg={theme.text}>{manifest.title}</span>
                 <span fg={on ? theme.green : theme.muted}>{on ? '  on' : '  off'}</span>
-              </text>
+              </SpanText>
               {command ? <box id={`plugin-open:${manifest.id}`} height={1} flexShrink={0} paddingX={1}
                 onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); open(command.id) } }}>
                 <text fg={theme.cyan} wrapMode="none" selectable={false}>↵ Open</text>
@@ -185,7 +186,7 @@ export function PluginManagerPopover({ theme, width, height, context, onOpenComm
       ))}
       {refused.map(entry => (
         <box key={`refused:${entry.dir}`} flexDirection="column" flexShrink={0}>
-          <text width="100%" wrapMode="word" selectable={false}><span fg={theme.red}>✕ </span><span fg={theme.text}>{entry.id ?? entry.dir}</span><span fg={theme.red}>  not loaded</span></text>
+          <SpanText width="100%" wrapMode="word" selectable={false}><span fg={theme.red}>✕ </span><span fg={theme.text}>{entry.id ?? entry.dir}</span><span fg={theme.red}>  not loaded</span></SpanText>
           <text fg={theme.muted} width="100%" wrapMode="word" selectable={false}>{`  ${entry.problems.join('; ')}`}</text>
         </box>
       ))}

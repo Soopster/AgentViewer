@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from './SpanText'
 import { useDistinctState } from './useDistinctState'
 import { rawDocument } from './rawTranscript'
 import { VirtualSidebarRows } from './app/VirtualSidebarRows'
@@ -2518,10 +2519,18 @@ function OpenTuiWorkspace({
   useEffect(() => {
     if (effectiveFocus !== 'messages' || splitFocusIndex !== null || hasPrimaryFrame || composerActive) return
     if (selectedWindowIndex === FLOATING_PANE_INDEX) { focusSplitPane(FLOATING_PANE_INDEX); return }
-    if (!windowItems.length) { if (showRail && !floatingKey) setFocusedPane('sessions'); return }
+    if (!windowItems.length) return
     const shown = windowItems.findIndex(item => item.kind === 'session' && sessionKey(item.session) === selectedSessionKey)
     focusSplitPane(shown >= 0 ? shown : Math.min(lastFocusedSplitPaneRef.current, windowItems.length - 1))
   })
+  // With no window at all it goes back to the rail, once the selection's own has had time to open: Enter can come first.
+  const focusHasNoWindow = effectiveFocus === 'messages' && splitFocusIndex === null && !hasPrimaryFrame && !composerActive
+    && selectedWindowIndex !== FLOATING_PANE_INDEX && !windowItems.length && showRail && !floatingKey
+  useEffect(() => {
+    if (!focusHasNoWindow) return
+    const timer = setTimeout(() => setFocusedPane('sessions'), DETAIL_OPEN_DELAY_MS * 2)
+    return () => clearTimeout(timer)
+  }, [focusHasNoWindow])
   // A popover tab in the reader's place takes the keys while the reader is focused.
   const popoverTabFocused = Boolean(shownPopoverTab) && splitFocusIndex === null && !windowSurfacePeek && effectiveFocus === 'messages'
   const focusedWindowSurface: WindowSurfaceId | null = windowSurfacePeek ?? (focusedWindowItem?.kind === 'surface' ? focusedWindowItem.surface : null) ?? (popoverTabFocused ? shownPopoverTab : null)
@@ -8087,7 +8096,7 @@ function OpenTuiWorkspace({
       {!searchMode && !fullscreenMode && !statusBarInDock ? (
         <box backgroundColor={theme.surface2} marginLeft={composerAreaOffset} width={composerAreaWidth} paddingX={1} height={1} flexShrink={0} flexDirection="row" overflow="hidden">
           <box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-            <text wrapMode="none" {...inlineSegmentPressProps(footerSegments, Math.max(composerAreaWidth - 2, 20))}>{renderInlineTextSegments(footerSegments, Math.max(composerAreaWidth - 2, 20), theme.dim)}</text>
+            <SpanText wrapMode="none" {...inlineSegmentPressProps(footerSegments, Math.max(composerAreaWidth - 2, 20))}>{renderInlineTextSegments(footerSegments, Math.max(composerAreaWidth - 2, 20), theme.dim)}</SpanText>
           </box>
           <TeammatesAttention inline theme={theme} width={Math.floor(composerAreaWidth / 3)} session={selectedSession} />
         </box>

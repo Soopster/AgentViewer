@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../SpanText'
 import { displayHighlightClient } from '../displayHighlightClient'
 import { SyntaxStyle } from '@opentui/core'
 import React from 'react'
@@ -77,15 +78,15 @@ export function StreamDiffPreview({
   return (
     <box flexDirection="column" paddingLeft={2} marginTop={0}>
       {changeParts.length > 0 ? (
-        <text fg={theme.text} wrapMode="none" selectable {...selectionColors}>
+        <SpanText fg={theme.text} wrapMode="none" selectable {...selectionColors}>
           <span fg={theme.dim}>{'└  '}</span>
           {changeParts.join(', ')}
-        </text>
+        </SpanText>
       ) : null}
       <box flexDirection="row" height={preview.rows.length}>
         {/* Each column is one text, a span per row — see groupLinesByBackground. */}
         <box width={gutterWidth} flexDirection="column">
-          <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
+          <SpanText fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
             {preview.rows.map((row, index) => (
               <React.Fragment key={`${row.key}:gutter`}>
                 {index > 0 ? '\n' : null}
@@ -94,7 +95,7 @@ export function StreamDiffPreview({
                 </span>
               </React.Fragment>
             ))}
-          </text>
+          </SpanText>
         </box>
         {syntaxStyle ? (
           <code
@@ -109,14 +110,14 @@ export function StreamDiffPreview({
             width={codeWidth} />
         ) : (
           <box width={codeWidth} flexDirection="column">
-            <text fg={theme.text} wrapMode="none" selectable {...selectionColors}>
+            <SpanText fg={theme.text} wrapMode="none" selectable {...selectionColors}>
               {preview.rows.map((row, index) => (
                 <React.Fragment key={`${row.key}:plain`}>
                   {index > 0 ? '\n' : null}
                   <span fg={diffRowColor(row, theme)}>{fitText(row.text, codeWidth)}</span>
                 </React.Fragment>
               ))}
-            </text>
+            </SpanText>
           </box>
         )}
       </box>

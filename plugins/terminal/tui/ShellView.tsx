@@ -2,6 +2,7 @@
 // One interactive shell's screen, painted from its emulator. It subscribes to
 // the shell store itself, so a shell redrawing sixty times a second re-renders
 // this view and nothing above it.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { getShells, resizeShell, shellTerminal, subscribeShells, useWindowSnapshot } from '../../../tui/opentui/shell/sdkTerminal'
 import { useEffect, useMemo } from 'react'
 
@@ -42,7 +43,7 @@ export function ShellView({
   return (
     <box height={height} width={width} overflow="hidden">
       {/* One text for the screen: a renderable per row is what a redraw per keystroke would cost. */}
-      <text wrapMode="none">
+      <SpanText wrapMode="none">
         {runs.map((row, index) => (
           <span key={index}>
             {row.length === 0 ? ' ' : row.map((run, part) => (
@@ -51,7 +52,7 @@ export function ShellView({
             {index < runs.length - 1 ? '\n' : ''}
           </span>
         ))}
-      </text>
+      </SpanText>
     </box>
   )
 }

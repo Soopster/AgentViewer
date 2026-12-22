@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../SpanText'
 import { isBriefWording } from '../chromeText'
 import type { ViewWorkingAnimation } from '../../../viewSpec'
 import type { TuiThemePalette } from '../../../theme'
@@ -106,13 +107,13 @@ return {
 
     {!presentationFocusMode && !isStreamView && contextUsage ? (
       <box paddingX={1}>
-        <text wrapMode="none">
+        <SpanText wrapMode="none">
           {renderInlineTextSegments(
             contextBarSegments(contextUsage.totalTokens, contextUsage.maxTokens, contextUsage.percentage, theme),
             chromeWidth - 4,
             theme.dim,
           )}
-        </text>
+        </SpanText>
       </box>
     ) : !presentationFocusMode && !isStreamView && selectedSession?.provider === 'claude' && contextUsageStatus === 'loading' ? (
       <box paddingX={1}>
@@ -126,9 +127,9 @@ return {
 
     {fleetStripVisible ? (
       <box paddingX={1} flexDirection="row" overflow="hidden">
-        <text wrapMode="none">
+        <SpanText wrapMode="none">
           {renderInlineTextSegments(fleetStripSegments, chromeWidth - 4, theme.dim)}
-        </text>
+        </SpanText>
       </box>
     ) : null}
 
@@ -273,7 +274,7 @@ return !composerWindowOpen && !composerHidden && !presentationHidesComposer && e
         </box>
         {stripStatRow ? (
           <box id="chat-composer-strip-stats" height={1} flexShrink={0} overflow="hidden" paddingX={1}>
-            <text fg={theme.dim} wrapMode="none" selectable={false}>{renderInlineTextSegments(stripStatRow, Math.max(chatComposerStatusWidth - 2, 1), theme.dim)}</text>
+            <SpanText fg={theme.dim} wrapMode="none" selectable={false}>{renderInlineTextSegments(stripStatRow, Math.max(chatComposerStatusWidth - 2, 1), theme.dim)}</SpanText>
           </box>
         ) : null}
         <box
@@ -296,11 +297,11 @@ return !composerWindowOpen && !composerHidden && !presentationHidesComposer && e
           </box>
           <box flexGrow={1} />
           <box width={chatComposerHintWidth} minWidth={0} flexShrink={0} overflow="hidden" backgroundColor={theme.surface2}>
-            <text fg={chatComposerFocused && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none">
+            <SpanText fg={chatComposerFocused && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none">
               {chatComposerFocused && composerDockSendingHintSegments
                 ? renderInlineTextSegments(composerDockSendingHintSegments, chatComposerHintWidth, theme.dim)
                 : chatComposerHintFitted}
-            </text>
+            </SpanText>
           </box>
           <ComposerStatusWidgetHost theme={theme} width={Math.min(chatComposerStatusWidth, chromeWidth)} hintWidth={chatComposerHintWidth} runCommand={runWidgetCommand} />
         </box>

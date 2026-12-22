@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from './SpanText'
 import { steady } from '../../lib/plugins/steady'
 import { KeyHints } from './mouseKeys'
 import { sidebarQuietColor } from './app/SidebarChrome'
@@ -83,7 +84,7 @@ function SpacesRailView({ theme, width, onManage, iconSet = 'standard', under = 
       const row = <box key={space.id} id={`space:${space.id}`} height={1} flexShrink={0} paddingX={1} flexDirection="row" backgroundColor={current ? theme.surface3 : theme.surface}
         onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); context.controller.activate(space.id) } else if (event.button === 2) { event.stopPropagation(); onManage(space.id) } }}>
         <text fg={theme.cyan} flexShrink={0} wrapMode="none" selectable={false}>{current ? ` ${tuiIcon(iconSet, 'prompt', '▸')} ` : '   '}</text>
-        <text fg={current ? theme.cyan : resting} attributes={current ? TextAttributes.BOLD : TextAttributes.NONE} wrapMode="none">{name}{detail ? <span fg={quiet} attributes={TextAttributes.NONE}>{`  ${detail}`}</span> : null}</text>
+        <SpanText fg={current ? theme.cyan : resting} attributes={current ? TextAttributes.BOLD : TextAttributes.NONE} wrapMode="none">{name}{detail ? <span fg={quiet} attributes={TextAttributes.NONE}>{`  ${detail}`}</span> : null}</SpanText>
         <box flexGrow={1} />
         <text fg={badgeColor(badge, theme)} wrapMode="none" selectable={false}>{badge ? ` ${badge}` : ''}</text>
       </box>
@@ -165,7 +166,7 @@ function WorkspaceTabsView({ theme, width, onManage, under = false, style, iconS
           ? <text fg={background} bg={caps.joined && offset > 0 ? background : theme.surface}>{caps.joined && offset > 0 ? ' ' : caps.left}</text>
           : <text fg={selected ? theme.cyan : theme.border}>[</text>}
         {/* Center across the whole interior; the close control takes no layout space. */}
-        <text width={tabWidth - 2} textAlign="center" fg={caps ? theme.text : selected ? theme.cyan : theme.muted} wrapMode="none">{selected ? <b>{title}</b> : title}</text>
+        <SpanText width={tabWidth - 2} textAlign="center" fg={caps ? theme.text : selected ? theme.cyan : theme.muted} wrapMode="none">{selected ? <b>{title}</b> : title}</SpanText>
         {caps
           ? <text fg={background} bg={caps.joined && index + 1 < end ? fill(index + 1) : theme.surface}>{caps.right}</text>
           : <text fg={selected ? theme.cyan : theme.border}>]</text>}

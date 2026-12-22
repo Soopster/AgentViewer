@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // The session rail split into sections, picked from an editor-style activity bar
 // (`railSections`): one thing on screen at a time, with a count where something waits.
+import { SpanText } from '../SpanText'
 import React, { useState } from 'react'
 import { TextAttributes } from '@opentui/core'
 import type { TuiThemePalette } from '../../theme'
@@ -52,7 +53,7 @@ export function RailActivityBar({ section, sections, badges, onSelect, width, th
           backgroundColor={current || hover === entry.id ? theme.surface3 : theme.surface}
           onMouseOver={() => setHover(entry.id)} onMouseOut={() => setHover(previous => previous === entry.id ? null : previous)}
           onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); onSelect(entry.id) } }}>
-          <text fg={current ? theme.cyan : quiet} wrapMode="none" selectable={false}>{icon}{mark ? <span fg={badge!.urgent ? theme.amber : theme.cyan} attributes={TextAttributes.BOLD}>{mark}</span> : null}</text>
+          <SpanText fg={current ? theme.cyan : quiet} wrapMode="none" selectable={false}>{icon}{mark ? <span fg={badge!.urgent ? theme.amber : theme.cyan} attributes={TextAttributes.BOLD}>{mark}</span> : null}</SpanText>
         </box>
       })}
     </box>

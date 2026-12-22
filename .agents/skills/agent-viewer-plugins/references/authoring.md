@@ -291,6 +291,8 @@ the services you draw: each one is a reason to render. What is left to the plugi
 - Hold other re-read data in `useSteadyState`: equal data is no change.
 - Read one part of the app with `useAppValue(app => app.cwd)` (`lib/plugins/useAppValue.ts`),
   never the whole `modAppStore` snapshot, which changes with every selection.
+- Coloured runs go in `<SpanText>` (terminal sdk), written as `<text>` is with `<span>`s inside; a plain
+  string goes in `<text content={…} />`. Spans in a `<text>` are each mounted, and `pluginBoundarySmoke.ts` refuses them.
 - A clock or a moving marker writes its own cells (`ClockCells`, `AnimatedCells`).
 
 `scripts/pluginBoundarySmoke.ts` refuses a new timer, a whole-snapshot subscription, or a

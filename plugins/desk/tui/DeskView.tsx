@@ -16,6 +16,7 @@
 // What renders here is cheap to re-render and isolated from the root: the clock
 // and the tape own their timers, so neither ticks the root or the panels; the
 // panels repaint on a 30s `now` and on their inputs.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { CellHost, ClockCells, keyFromLabel, LiveCells, useBeatValue, useWindowVisible, type CellSpan } from '../../../tui/opentui/shell/sdk'
 import { popoverRootProps } from '../../../tui/opentui/shell/sdk'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -145,10 +146,10 @@ const DeskClock = memo(function DeskClock() {
   const time = clockTime()
   return (
     <CellHost>
-      <text wrapMode="none" bg={DESK_COLORS.redBar}>
+      <SpanText wrapMode="none" bg={DESK_COLORS.redBar}>
         <span fg={DESK_COLORS.white} attributes={BOLD}>{time}</span>
         <span fg={DESK_COLORS.white}>{date}</span>
-      </text>
+      </SpanText>
       <ClockCells text={time} read={clockTime} fg={DESK_COLORS.white} bold active={windowVisible} />
     </CellHost>
   )
@@ -192,11 +193,11 @@ const DeskTape = memo(function DeskTape({ entries, width, running }: { entries: 
   }
   return (
     <box height={1} width={width} backgroundColor={DESK_COLORS.chrome}>
-      <text wrapMode="none">
+      <SpanText wrapMode="none">
         {visible().map((segment, index) => (
           <span key={index} fg={segment.fg} attributes={segment.bold ? BOLD : undefined}>{segment.text}</span>
         ))}
-      </text>
+      </SpanText>
       <LiveCells read={visible} periodMs={TAPE_STEP_MS} active={windowVisible && running} width={width} onBeat={() => { offset.current += 1 }} />
     </box>
   )
@@ -212,7 +213,7 @@ function CellsLine({ cells, widths, aligns, bg, selected }: {
   selected: boolean
 }) {
   return (
-    <text wrapMode="none" bg={bg}>
+    <SpanText wrapMode="none" bg={bg}>
       {cells.map((cell, index) => (
         <span
           key={index}
@@ -223,7 +224,7 @@ function CellsLine({ cells, widths, aligns, bg, selected }: {
           {`${deskFit(cell.text, widths[index] ?? 0, aligns[index])}${index < cells.length - 1 ? ' ' : ''}`}
         </span>
       ))}
-    </text>
+    </SpanText>
   )
 }
 
@@ -233,24 +234,24 @@ function PanelTitle({ index, fn, width, focused, right }: { index: number; fn: D
   const title = ` ${meta.title.toUpperCase()}`
   const rest = Math.max(0, width - chip.length - title.length - right.length - 1)
   return (
-    <text wrapMode="none" bg={DESK_COLORS.chrome}>
+    <SpanText wrapMode="none" bg={DESK_COLORS.chrome}>
       <span fg="#000000" bg={focused ? DESK_COLORS.yellow : DESK_COLORS.amber} attributes={BOLD}>{chip}</span>
       <span fg={DESK_COLORS.white} bg={DESK_COLORS.chrome} attributes={BOLD}>{deskFit(title, title.length + rest)}</span>
       <span fg={DESK_COLORS.dim} bg={DESK_COLORS.chrome}>{`${right} `}</span>
-    </text>
+    </SpanText>
   )
 }
 
 function SummaryLine({ cells, width }: { cells: DeskCell[]; width: number }) {
   let used = 0
   return (
-    <text wrapMode="none" bg={DESK_COLORS.panel}>
+    <SpanText wrapMode="none" bg={DESK_COLORS.panel}>
       {cells.map((cell, index) => {
         const text = cell.text.slice(0, Math.max(0, width - used))
         used += text.length
         return <span key={index} fg={TONE_COLOR[cell.tone ?? 'text']} attributes={cell.bold ? BOLD : undefined}>{text}</span>
       })}
-    </text>
+    </SpanText>
   )
 }
 
@@ -300,13 +301,13 @@ const DeskPanel = memo(function DeskPanel({ index, rect, fn, focused, cursor, ta
       <PanelTitle index={index} fn={fn} width={innerWidth} focused={focused} right={position} />
       {table?.summary ? <SummaryLine cells={table.summary} width={innerWidth} /> : null}
       {table ? (
-        <text wrapMode="none" bg={DESK_COLORS.header}>
+        <SpanText wrapMode="none" bg={DESK_COLORS.header}>
           {table.columns.map((column, columnIndex) => (
             <span key={column.title} fg={DESK_COLORS.amber} bg={DESK_COLORS.header} attributes={BOLD}>
               {`${deskFit(column.title, widths[columnIndex] ?? 0, column.align)}${columnIndex < table.columns.length - 1 ? ' ' : ''}`}
             </span>
           ))}
-        </text>
+        </SpanText>
       ) : null}
       {rows.length === 0 ? (
         <text wrapMode="word" fg={DESK_COLORS.dim} width={innerWidth}>{table?.empty ?? ''}</text>
@@ -353,11 +354,11 @@ function DeskChartBody({ input, width, height }: { input: DeskTableInput; width:
     <box flexDirection="column">
       <SummaryLine cells={summary} width={width} />
       {chart.plot.map((line, row) => (
-        <text key={row} wrapMode="none">
+        <SpanText key={row} wrapMode="none">
           <span fg={DESK_COLORS.up}>{line.slice(0, chart.lastColumn)}</span>
           <span fg={DESK_COLORS.yellow}>{line.slice(chart.lastColumn)}</span>
           <span fg={DESK_COLORS.amber}>{` ${deskFit(chart.axisLabels[row] ?? '', axisWidth - 1, 'right')}`}</span>
-        </text>
+        </SpanText>
       ))}
       <text wrapMode="none" fg={DESK_COLORS.dim}>{'─'.repeat(plotWidth)}</text>
       <text wrapMode="none" fg={DESK_COLORS.flat}>{chart.timeAxis}</text>
@@ -661,28 +662,28 @@ export function DeskView({
   return (
     <box {...popoverRootProps(docked, { top: 0, left: 0, width, height }, 60)} backgroundColor={DESK_COLORS.bg} flexDirection="column">
       <box height={1} width={width} flexDirection="row" backgroundColor={DESK_COLORS.redBar}>
-        <text wrapMode="none" bg={DESK_COLORS.redBar}>
+        <SpanText wrapMode="none" bg={DESK_COLORS.redBar}>
           <span fg={DESK_COLORS.white} attributes={BOLD}>{titleLeft}</span>
           <span fg={DESK_COLORS.amber} bg={DESK_COLORS.redBar}>{' '.repeat(titleRest)}</span>
           <span fg={DESK_COLORS.white}>{width >= 90 ? actions : ''}</span>
-        </text>
+        </SpanText>
         <box flexGrow={1} />
         <DeskClock />
       </box>
 
       <box height={1} width={width} flexDirection="row" backgroundColor={DESK_COLORS.bg}>
-        <text wrapMode="none">
+        <SpanText wrapMode="none">
           <span fg="#000000" bg={DESK_COLORS.amber} attributes={BOLD}>{prompt}</span>
           <span fg={DESK_COLORS.white} attributes={BOLD}>{` ${typed}`}</span>
           <span fg={DESK_COLORS.amber} attributes={BOLD}>█</span>
           <span fg={message ? TONE_COLOR[message.tone] : DESK_COLORS.dim}>
             {deskFit(command ? '  <GO>' : `  ${message?.text ?? 'TYPE A FUNCTION · HELP <GO> · ⏎ GO · ESC CANCEL'}`, Math.max(0, commandWidth - typed.length - 2))}
           </span>
-        </text>
+        </SpanText>
         <box flexGrow={1} />
-        <text wrapMode="none">
+        <SpanText wrapMode="none">
           <span fg={DESK_COLORS.yellow} bg={DESK_COLORS.security} attributes={BOLD}>{deskFit(security, securityWidth)}</span>
-        </text>
+        </SpanText>
       </box>
 
       <DeskTape entries={tape} width={width} running={tapeRunning} />
@@ -726,11 +727,11 @@ export function DeskView({
             const label = suggestion.kind === 'function' ? deskFit(suggestion.label, 6) : deskFit(suggestion.label, 11)
             const kind = suggestion.kind === 'function' ? 'FUNC ' : 'EQUITY '
             return (
-              <text key={`${suggestion.kind}:${suggestion.label}:${index}`} wrapMode="none" bg={active ? DESK_COLORS.amber : DESK_COLORS.chrome} onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); applySuggestion(suggestion) }}>
+              <SpanText key={`${suggestion.kind}:${suggestion.label}:${index}`} wrapMode="none" bg={active ? DESK_COLORS.amber : DESK_COLORS.chrome} onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); applySuggestion(suggestion) }}>
                 <span fg={active ? '#000000' : DESK_COLORS.amber} attributes={BOLD}>{` ${label} `}</span>
                 <span fg={active ? '#000000' : DESK_COLORS.text}>{deskFit(suggestion.detail, Math.max(0, innerWidth - label.length - kind.length - 3))}</span>
                 <span fg={active ? '#000000' : DESK_COLORS.dim}>{kind}</span>
-              </text>
+              </SpanText>
             )
           })}
         </box>

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useLayoutEffect, useMemo, useState, useRef } from 'react'
 import { extend } from '@opentui/react'
 import { SliderRenderable, type MouseEvent } from '@opentui/core'
@@ -167,12 +168,12 @@ export function Timeline({ h, width, theme: t, accent, roomy, lanes, openCluster
   const lane = (label: string) => (margin ? fitText(' ' + label, margin) : '')
   const pinRow = (name: 'A' | 'B', x: number, color: string) => (
     <box height={1} {...events(name)}>
-      <text wrapMode="none" fg={color}>
+      <SpanText wrapMode="none" fg={color}>
         {lane(name === 'A' ? 'A start' : 'B end')}
         <span fg={t.dim}>{'─'.repeat(x < 0 ? size : x)}</span>
         {x >= 0 ? '◆' : ''}
         <span fg={t.dim}>{x >= 0 ? '─'.repeat(size - 1 - x) : ''}</span>
-      </text>
+      </SpanText>
     </box>
   )
   return (
@@ -183,16 +184,16 @@ export function Timeline({ h, width, theme: t, accent, roomy, lanes, openCluster
       {roomy && pinRow('A', a, t.cyan)}
       <box height={roomy ? 2 : 1} {...events('playhead')}>
         {roomy && (
-          <text wrapMode="none" fg={t.muted}>
+          <SpanText wrapMode="none" fg={t.muted}>
             {lane('Activity')}
             {cells.map((c, i) => (
               <span key={i} fg={i === head ? accent : c.items.length > 1 ? t.amber : t.cyan}>
                 {c.items.length ? '▁▂▃▄▅▆▇█'[Math.floor(7 * Math.sqrt(c.items.length / peak))] : ' '}
               </span>
             ))}
-          </text>
+          </SpanText>
         )}
-        <text wrapMode="none" fg={t.muted}>
+        <SpanText wrapMode="none" fg={t.muted}>
           {lane('Moments')}
           {cells.map((c, i) => {
             const m = c.items[0]
@@ -226,7 +227,7 @@ export function Timeline({ h, width, theme: t, accent, roomy, lanes, openCluster
               </span>
             )
           })}
-        </text>
+        </SpanText>
       </box>
       {lanes.map((name, index) => {
         const color = [t.cyan, t.violet, t.amber, t.green, t.pink][index % 5]

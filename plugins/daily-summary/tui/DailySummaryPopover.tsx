@@ -3,6 +3,7 @@
 // repository — the prompts, files, commits and pull requests, and what is still
 // waiting on the user. It renders the same markdown it copies, so what is on
 // screen is exactly what lands in a standup or a chat.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -190,13 +191,13 @@ export function DailySummaryPopover({
           ) : (
             // One text for the whole document: a summary of a busy week runs to
             // hundreds of lines, and a renderable per line is what that would cost.
-            <text wrapMode="none">
+            <SpanText wrapMode="none">
               {lines.map((line, index) => (
                 <span key={index} fg={toneColor(dailySummaryLineTone(line))}>
                   {`${fit(line.replace(/^\*\*(.*)\*\*$/, '$1').replace(/^_(.*)_$/, '$1'), innerW) || ' '}${index < lines.length - 1 ? '\n' : ''}`}
                 </span>
               ))}
-            </text>
+            </SpanText>
           )}
         </box>
       </scrollbox>

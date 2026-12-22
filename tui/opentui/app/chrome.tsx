@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../SpanText'
 import React, { useState, useEffect } from 'react'
 import type { ViewSpinnerFrames, ViewWorkingAnimation } from '../../viewSpec'
 import { mixHexColor } from './transcriptStyle'
@@ -120,10 +121,10 @@ export function Spinner({
   const visible = useWindowVisible()
   return (
     <CellHost>
-      <text wrapMode="none">
+      <SpanText wrapMode="none">
         <span fg={fg}>{frames[0]}</span>
         <span fg={labelFg}>{` ${label}`}</span>
-      </text>
+      </SpanText>
       <AnimatedCells frames={glyphFrames(frames, fg)} periodMs={intervalMs} active={visible} />
     </CellHost>
   )
@@ -198,10 +199,10 @@ export function ComposerWaitingStatus({
     const metadata = [elapsed, suffix].filter(Boolean).join(' · ')
     const words = messageOverride ?? 'Working'
     return <CellHost>
-      <text wrapMode="none">{renderInlineTextSegments([
+      <SpanText wrapMode="none">{renderInlineTextSegments([
         { text: words, fg: theme.text },
         ...(metadata ? [{ text: ` (${metadata})`, fg: theme.dim }] : []),
-      ], width, theme.dim)}</text>
+      ], width, theme.dim)}</SpanText>
       <ElapsedCells startedAt={startedAt} elapsed={elapsed} fg={theme.dim} left={words.length + 2} width={width} />
     </CellHost>
   }
@@ -243,7 +244,7 @@ export function ComposerWaitingStatus({
       }
     }
   }
-  const line = <text wrapMode="none">{renderInlineTextSegments(segs, width, theme.dim)}</text>
+  const line = <SpanText wrapMode="none">{renderInlineTextSegments(segs, width, theme.dim)}</SpanText>
   return (
     <CellHost>
       {line}

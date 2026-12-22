@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../SpanText'
 import type { ViewWorkingAnimation } from '../../../viewSpec'
 import { dispatchRootKey, keyFromLabel, KeyHints } from '../../mouseKeys'
 import type { AgentProvider } from '../../../../lib/types'
@@ -149,7 +150,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
           flexDirection="row"
         >
           <text fg={runningToolsOnly ? theme.amber : theme.green} wrapMode="none">{`${statusMarker ?? (dotStatus ? '●' : '▌')} `}</text>
-          <text wrapMode="none">
+          <SpanText wrapMode="none">
             {renderInlineTextSegments([
               ...(toolsLabel === 'none' ? [] : [{ text: toolsLabel === 'running' || (toolsLabel === 'default' && runningToolsOnly) ? 'Running  ' : 'tools  ', fg: runningToolsOnly ? theme.amber : theme.dim }]),
               ...(toolsCount
@@ -160,7 +161,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
                     ...(runningToolsOnly || toolsMarks === 'none' ? [] : [{ text: toolsMarks === 'ascii' ? (a.status === 'running' ? ' *' : ' +') : (a.status === 'running' ? ' ●' : ' ✓'), fg: a.status === 'running' ? theme.green : theme.dim }]),
                   ])),
             ], Math.max(width - 6, 16), theme.dim)}
-          </text>
+          </SpanText>
         </box>
       ) : null}
 

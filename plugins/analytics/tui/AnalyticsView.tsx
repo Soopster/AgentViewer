@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
@@ -282,7 +283,7 @@ function HealthBlock({ health, theme, width }: { health: HealthReport; theme: Tu
   return (
     <box flexDirection="column" marginBottom={1} width={width} border borderStyle="single" borderColor={theme.border} paddingX={1}>
       <box flexDirection="row">
-        <text wrapMode="none"><span fg={theme.cyan}>┄ Session health  </span><span fg={color}>{gradeText}</span></text>
+        <SpanText wrapMode="none"><span fg={theme.cyan}>┄ Session health  </span><span fg={color}>{gradeText}</span></SpanText>
       </box>
       <box marginTop={0}>
         <text fg={theme.dim} wrapMode="none">{`  ${archetypeLabel(health.archetype)} · outcome: ${health.outcome.outcome}`}</text>
@@ -315,7 +316,7 @@ function SummaryPane({ a, health, theme, width }: { a: Analytics; health: Health
   return (
     <box flexDirection="column" paddingX={1} width={width}>
       <box marginBottom={1}>
-        <text wrapMode="none"><span fg={theme.cyan}>┄ Session totals</span><span fg={theme.dim}>{`  ${a.provider ?? '—'} · ${a.model}`}</span></text>
+        <SpanText wrapMode="none"><span fg={theme.cyan}>┄ Session totals</span><span fg={theme.dim}>{`  ${a.provider ?? '—'} · ${a.model}`}</span></SpanText>
       </box>
 
       {a.compacted ? <text fg={theme.amber}>Counts only what came after the last compaction. The Health tab has the whole session.</text> : null}
@@ -539,7 +540,7 @@ function TokensPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette;
 
       {a.cost > 0 ? (
         <box marginTop={1} flexDirection="column">
-          <text wrapMode="none"><span fg={theme.cyan}>┄ Cumulative cost</span><span fg={theme.dim}>{`  ${fmtCost(a.cost)} total`}</span></text>
+          <SpanText wrapMode="none"><span fg={theme.cyan}>┄ Cumulative cost</span><span fg={theme.dim}>{`  ${fmtCost(a.cost)} total`}</span></SpanText>
           <Sparkline values={a.cumulativeCost} width={chartW} height={chartH / 2} theme={theme}
                      colors={[theme.green, theme.amber]} />
         </box>
@@ -744,7 +745,7 @@ function ActivityPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
       {/* Latency histogram */}
       {latencies.length > 0 ? (
         <box flexDirection="column" width={width} marginTop={1}>
-          <text wrapMode="none"><span fg={theme.cyan}>┄ Response latency distribution</span><span fg={theme.dim}>{`  ${latencies.length} paired turns`}</span></text>
+          <SpanText wrapMode="none"><span fg={theme.cyan}>┄ Response latency distribution</span><span fg={theme.dim}>{`  ${latencies.length} paired turns`}</span></SpanText>
           <LatencyHistogram latencies={latencies} theme={theme} width={width - 4} />
         </box>
       ) : null}

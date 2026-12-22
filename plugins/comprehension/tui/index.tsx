@@ -3,6 +3,7 @@
 // person has had on screen. ⏎ opens a file at its longest unread run (the
 // editor records what you then read), `r` twice marks a file read, `d` groups
 // by directory.
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useMemo, useState } from 'react'
 import { groupComprehension, unseenShare, type ComprehensionReport } from '../../../lib/comprehension/model'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
@@ -114,14 +115,14 @@ function Comprehension({ services, theme, accent, width, height, placement, regi
             const share = row.agentLines ? row.unseenLines / row.agentLines : 0
             const tone = row.unseenLines === 0 ? theme.green : share >= 0.75 ? theme.red : share >= 0.25 ? theme.amber : theme.text
             return <box key={row.key} id={`comprehension-row:${index}`} backgroundColor={selected ? theme.surface3 : theme.surface} onMouseDown={() => { if (selected) open(index); else setCursor(index) }}>
-              <text wrapMode="none" selectable={false}>
+              <SpanText wrapMode="none" selectable={false}>
                 <span fg={theme.cyan}>{selected ? '▎' : ' '}</span>
                 <span fg={theme.text}>{fitText(row.label, innerW - numbers - 1).padEnd(innerW - numbers - 1)}</span>
                 <span fg={tone}>{String(row.unseenLines).padStart(9)}</span>
                 <span fg={theme.muted}>{String(row.agentLines).padStart(8)}</span>
                 <span fg={tone}>{unseenShare(row.unseenLines, row.agentLines).padStart(7)}</span>
                 <span fg={theme.muted}>{row.age.padStart(9)}</span>
-              </text>
+              </SpanText>
             </box>
           })}
       </box>

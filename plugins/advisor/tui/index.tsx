@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect } from 'react'
 import { KeyHints, PopoverDetachButton, fitText, popoverRootProps, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
@@ -50,12 +51,12 @@ function Advisor(props: TuiPluginViewProps) {
       {proposal ? <text fg={theme.amber} wrapMode="word">{`Agent suggests ${proposal.setting} = ${proposal.value}: “${proposal.reason}” (y accepts, n dismisses${state.snapshot!.proposals.length > 1 ? `, ${state.snapshot!.proposals.length - 1} more` : ''})`}</text> : null}
       {state.rows.map((row, index) => {
         const selected = index === state.row
-        return <text key={row.id} wrapMode="none" onMouseDown={() => { state.selectRow(index); void state.change(index, 1) }}>
+        return <SpanText key={row.id} wrapMode="none" onMouseDown={() => { state.selectRow(index); void state.change(index, 1) }}>
           <span fg={selected && focused ? theme.cyan : theme.dim}>{selected ? '› ' : '  '}</span>
           <span fg={theme.text}>{fitText(row.label, labelWidth)}</span>
           <span fg={row.value === 'off' ? theme.dim : theme.cyan}>{fitText(` ${row.value}`, 22)}</span>
           <span fg={theme.dim}>{fitText(selected ? ` ${row.hint}` : '', Math.max(0, inner - labelWidth - 24))}</span>
-        </text>
+        </SpanText>
       })}
       {state.snapshot ? <>
         <text fg={theme.muted} wrapMode="none"> </text>

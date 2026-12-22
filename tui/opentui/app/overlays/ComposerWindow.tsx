@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { SpanText } from '../../SpanText'
 import type { TuiThemePalette } from '../../../theme'
 import type { QuietWorkspaceState } from '../../workspaceContext'
 import React from 'react'
@@ -90,9 +91,9 @@ export function ComposerWindow(props: ComposerWindowProps) {
             flexDirection="row"
             alignItems="center"
           >
-            <text fg={theme.dim} wrapMode="none">
+            <SpanText fg={theme.dim} wrapMode="none">
               {renderInlineTextSegments(composerWindowMetaSegments, composerWindowContentWidth, theme.dim)}
-            </text>
+            </SpanText>
           </box>
 
           <box
@@ -135,11 +136,11 @@ export function ComposerWindow(props: ComposerWindowProps) {
             </box>
             <box flexGrow={1} />
             <box width={composerWindowFooterHintWidth} minWidth={0} flexShrink={0} overflow="hidden">
-              <text fg={theme.dim} wrapMode="none">
+              <SpanText fg={theme.dim} wrapMode="none">
                 {composerWindowSendingHintSegments
                   ? renderInlineTextSegments(composerWindowSendingHintSegments, composerWindowFooterHintWidth, theme.dim)
                   : fitHintText(composerWindowFooterHint, composerWindowFooterHintWidth)}
-              </text>
+              </SpanText>
             </box>
             <ComposerStatusWidgetHost theme={theme} width={composerWindowContentWidth} hintWidth={composerWindowFooterHintWidth} runCommand={runWidgetCommand} />
           </box>
