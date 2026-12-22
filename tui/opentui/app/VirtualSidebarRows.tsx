@@ -6,7 +6,11 @@ import { TranscriptViewportContext, VirtualTranscriptRows, type RevealRow } from
 import { sidebarEntrySessionKey } from './sessionList'
 import type { SidebarEntry } from './types'
 
-export const SIDEBAR_WINDOW_THRESHOLD = 160
+/**
+ * Rows kept mounted past each edge. A workspace switch mounts the rail again, so every row here is
+ * paid for on each one; a viewport of them each way (the default) mounted most sessions people have.
+ */
+const SIDEBAR_OVERSCAN_ROWS = 8
 type Build = (entry: SidebarEntry, selected: boolean) => React.ReactNode
 
 const SidebarRow = React.memo(function SidebarRow({ build, entry, selected }: {
@@ -25,7 +29,7 @@ export function VirtualSidebarRows({ entries, selectedKey, build, density, explo
   reveal: React.RefObject<RevealRow | null>
 }) {
   return <TranscriptViewportContext.Provider value={scroll}>
-    <VirtualTranscriptRows rows={entries} threshold={0} documentKey="sidebar" revealRef={reveal}
+    <VirtualTranscriptRows rows={entries} threshold={0} overscanRows={SIDEBAR_OVERSCAN_ROWS} documentKey="sidebar" revealRef={reveal}
       geometryKey={explorer ? 'explorer' : density} rowKey={entry => entry.key}
       estimateHeight={(entry, index) => {
         if (entry.type === 'subagent') return 2

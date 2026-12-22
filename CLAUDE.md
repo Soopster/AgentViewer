@@ -711,7 +711,13 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   is equal — a fresh empty array is a root re-render. The surface-geometry epoch bumps only while a
   surface window exists. Measured with `INPUT_SCENARIO=workspace-switch` (`INPUT_COUNT_PROPS=<Component>`
   names the props that changed): commits per switch 16 → 10, frames over budget 18-22 → 11-12 for
-  18 switches. What remains is the mount itself (~35ms render on the fixture).
+  18 switches. What remains is the mount itself: ~17ms of render on the fixture. The 60-80ms outliers are full
+  garbage collections of the harness's heap (`BUN_JSC_logGC=1` prints one beside each), so do not judge a change by
+  the worst render.
+- **The session rail always mounts a window of its rows** (`VirtualSidebarRows`), with 8 rows past each edge. It used to
+  mount every row up to 160 sessions, and beyond that a whole viewport each way, so each workspace switch built ~110 of
+  120 rows; now ~40. **A virtual list must not sync before its first layout** (viewport height 0): it dropped the rows it
+  had just mounted and built them again on the layout event, transcripts included. `virtualSidebarSmoke.tsx`.
 - **`tui.json` is on the save path of every session visit**, so reader states are kept small:
   default states are not stored and the rest are capped (`MAX_TUI_SESSION_READER_STATES`), merged
   inside the synchronous read-modify-write (`tuiStateSmoke.ts`).

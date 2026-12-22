@@ -34,7 +34,8 @@ const settle = async () => {
 }
 await settle()
 assert.equal(scroll.current!.scrollHeight, entries.length)
-assert.ok(builds < 100)
+// A workspace switch mounts the rail again: it pays for the rows in view and a few more, once each.
+assert.ok(builds <= 40, `${builds} rows built for a 20-row rail`)
 builds = 0
 await act(async () => { select(1) })
 await settle()

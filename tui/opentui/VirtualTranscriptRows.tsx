@@ -56,7 +56,9 @@ export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geome
   const sync = useStableEvent(() => {
     const sb = viewport?.current
     const block = root.current
-    if (!virtual || !visible || !sb || !block) return
+    // Before its first layout the viewport is 0 rows tall: syncing to that drops the rows just
+    // mounted, to build them again a moment later. The layout event syncs once there is a height.
+    if (!virtual || !visible || !sb || !block || sb.viewport.height <= 0) return
     let relativeTop = sb.scrollTop - (block.y - sb.content.y)
     const request = restoring?.current
     if (request && (restoreLookup.current?.id !== request.id || restoreLookup.current.model !== model)) {

@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { rawDocument } from './rawTranscript'
-import { VirtualSidebarRows, SIDEBAR_WINDOW_THRESHOLD } from './app/VirtualSidebarRows'
+import { VirtualSidebarRows } from './app/VirtualSidebarRows'
 import type { RevealRow } from './VirtualTranscriptRows'
 import { createCachedLookup } from './app/cachedLookup'
 import { markStartupReady } from './shell/startupReady'
@@ -318,7 +318,7 @@ import { contextBarColor, formatContextUsageChip, formatLiveOutputTokens, fmtTok
 import { formatModelChipValue, timeAgo } from './app/format'
 import { Spinner, TAB_SPINNER_FRAMES, TAB_SPINNER_INTERVAL_MS, ComposerWaitingStatus, IdleTicker, setSpinnerFramesStyle } from './app/chrome'
 import { isLiveAssistantTextMessage, hasLiveAssistantMessage, persistedTurnSettled, hasPersistedAssistantAfterBaseline, hasPersistedUserAfterBaseline, completeCodexQuestionLiveMessage, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractOpenCodeLiveToolThread, extractOpenCodeLiveSubagent, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractCopilotFinalAssistantMessage, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, liveAssistantTextKey, extractSseFrames } from './app/liveStream'
-import { mergeCoordinatorGroups, liftNeedsInput, liftSidebarGroup, PINNED_SESSIONS_KEY, RUNNING_SESSIONS_KEY, isCollapsedByDefaultProject, sessionKey, sessionActivityMs, groupSidebarDates, buildSidebarEntries, sidebarEntrySession, withPendingInboxEdits, sessionsShallowEqual, sessionDetailOwnerKeys, sidebarEntrySessionKey, isSessionRecentlyTouched, createSidebarRowElements, PENDING_INBOX_EDIT_MS } from './app/sessionList'
+import { mergeCoordinatorGroups, liftNeedsInput, liftSidebarGroup, PINNED_SESSIONS_KEY, RUNNING_SESSIONS_KEY, isCollapsedByDefaultProject, sessionKey, sessionActivityMs, groupSidebarDates, buildSidebarEntries, sidebarEntrySession, withPendingInboxEdits, sessionsShallowEqual, sessionDetailOwnerKeys, isSessionRecentlyTouched, PENDING_INBOX_EDIT_MS } from './app/sessionList'
 import { registerSubagentRowOpener } from './app/windowCardActions'
 import { handleTurnOutlineKey } from './app/turnOutline'
 import { subagentName } from '../../lib/subagentActivity'
@@ -522,7 +522,6 @@ const HOST_PALETTE_COMMAND_IDS: ReadonlySet<string> = new Set(COMMANDS.map((comm
 registerViewSidePanelSurfaces(RIGHT_PANEL_SURFACE_KINDS.map((kind) => ({ kind, label: surfaceKindLabel(kind) })))
 export { readRootRenderCount } from './app/perf'
 export { TAB_SPINNER_FRAMES, IDLE_TICKER_PHRASES } from './app/chrome'
-export { createSidebarRowElements } from './app/sessionList'
 export { buildSyntaxStyle } from './app/transcriptStyle'
 export { terminalSelectionCopyDestination, type TerminalSelectionCopyDestination } from './app/terminalSelection'
 export { isPlainMarkdownParagraph, selectTranscriptCardVariants, type TranscriptCardSelectionVariants } from './app/TranscriptCard'
@@ -4094,26 +4093,12 @@ function OpenTuiWorkspace({
   }, entry, selected), [sidebarEntries, explorerBadges, explorerFolders, openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, railGlyphs, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, openRailSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, beadMarks, sessionDragHandlers, splitPaneActions])
 
 
-  // Per-row element cache. Moving the selection highlight only changes TWO rows
-  // (the de-selected and newly-selected), but the memo re-runs on every
-  // selectedIndex change. Rebuilding all N rows — each doing getProviderAccent /
-  // timeAgo / fitText / formatSessionTitle — was O(sessions) per scrub step;
-  // fast scrubbing through a large list backed the render queue up and got
-  // progressively slower. Reuse the cached element for any row whose inputs are
-  // unchanged so only the two flipped rows actually rebuild.
-  const windowSidebar = sidebarEntries.length > SIDEBAR_WINDOW_THRESHOLD
-  const sidebarRowCache = useMemo(() => windowSidebar ? null
-    : createSidebarRowElements<SidebarEntry, React.ReactNode>(sidebarEntrySessionKey), [windowSidebar])
   const revealSidebarRow = useRef<RevealRow | null>(null)
   const sidebarRowElements = useMemo(() => {
     const selected = selectedIndex >= 0 ? sessions[selectedIndex] : null
-    const key = sidebarSubagentCursor ?? (selected ? sessionKey(selected) : null)
-    if (!sidebarRowCache) {
-      return <VirtualSidebarRows entries={sidebarEntries} selectedKey={key} build={buildSidebarRow}
-        density={density} explorer={railExplorer} scroll={sidebarScrollRef} reveal={revealSidebarRow} />
-    }
-    return sidebarRowCache(sidebarEntries, key, buildSidebarRow)
-  }, [sidebarRowCache, sidebarEntries, selectedIndex, sessions, sidebarSubagentCursor, buildSidebarRow, density, railExplorer, sidebarScrollRef])
+    return <VirtualSidebarRows entries={sidebarEntries} selectedKey={sidebarSubagentCursor ?? (selected ? sessionKey(selected) : null)} build={buildSidebarRow}
+      density={density} explorer={railExplorer} scroll={sidebarScrollRef} reveal={revealSidebarRow} />
+  }, [sidebarEntries, selectedIndex, sessions, sidebarSubagentCursor, buildSidebarRow, density, railExplorer, sidebarScrollRef])
 
   // Stable scrollbar config objects so the two long-lived <scrollbox>
   // renderables don't see a fresh prop reference on every render.
