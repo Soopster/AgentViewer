@@ -11,12 +11,23 @@
 //   NAV_STEPS=40 AGENT_VIEWER_PROVIDER=all bun tui/opentui/navPerf.tsx
 import React from 'react'
 import { testRender, act } from './testRender'
-import { mkdtempSync, readFileSync } from 'fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
+import { createWorkspace, spacesFile, type SpacesState } from '../../lib/spaces/state'
 
 const dataDir = mkdtempSync(path.join(tmpdir(), 'agent-viewer-nav-perf-'))
 process.chdir(dataDir)
+// The rail opens on the current project, and a scratch directory has no sessions. List every
+// project instead, or the walk has nothing to walk and reports a single sample.
+const workspace = createWorkspace()
+workspace.values = { workspaceLaunched: true, workspaceHasSession: true, allProjects: true }
+const spaces: SpacesState = {
+  version: 1, activeSpaceId: 'nav',
+  spaces: [{ id: 'nav', name: 'nav', cwd: process.cwd(), workspaces: [workspace], activeWorkspaceId: workspace.id }],
+}
+mkdirSync(path.join(dataDir, '.agent-viewer-data'), { recursive: true })
+writeFileSync(spacesFile(dataDir), JSON.stringify(spaces))
 const metricsPath = path.join(dataDir, 'nav-metrics.jsonl')
 process.env.AGENT_VIEWER_TUI_METRICS = '1'
 process.env.AGENT_VIEWER_TUI_METRICS_INTERVAL = '5'

@@ -687,8 +687,10 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   waits, with its tab, until the next session takes its place. Root renders per selection 10 → 5 (`sidebar-walk`).
   **Anything derived from the pins must tolerate a pin that is neither a tab nor the selection.**
   `previewWindowSmoke.tsx` samples every frame between, because the settled frame is identical.
-- **The idle ticker stops while the terminal reports it is blurred** (`useTerminalBlurred`): it is decoration and
-  each step repaints the scene. Spinners that say work is running keep moving, since a blurred terminal can
+- **The idle ticker stops while the terminal is blurred, and after 30s without a key, click or wheel step**
+  (`useTerminalWatched`): it is decoration and each step repaints the scene. On a quiet session it was 50 of the 53
+  frames drawn every 20s, and idle CPU there went ~690 → ~475ms per 20s once it rested. Input is read from
+  `renderer.stdin`, because OpenTUI consumes mouse events before its input handlers. What is left is mostly the session list. Spinners that say work is running keep moving, since a blurred terminal can
   still be on screen.
 - **Browsing must not start send-path runtimes that selection does not need.** Composer
   affordances (slash commands, options) read on the main isolate where they share a warm runtime
@@ -812,7 +814,7 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
 - **Measure with `npm run tui:navperf`** (`tui/opentui/navPerf.tsx`) before changing any of this. It
   mounts the real root against your local sessions and reports the metrics logger's `nav.*` rollup:
   `select-to-open` (debounce), `open-to-detail` (worker read), `detail-to-paint`, and
-  `select-to-paint` — the number the user feels. `NAV_PATTERN=down|pingpong|scrub|tabs` covers
+  `select-to-paint` — the number the user feels. It lists every project; scoped to its scratch folder it had one session and reported `n=1`. `NAV_PATTERN=down|pingpong|scrub|tabs` covers
   first visits, cached revisits, fly-by scrubbing, and switching between open tabs. Current settled navigation is ~50–85ms p50, from
   ~210ms. The harness flushes on a frame cadence on purpose: React's scheduler is driven by `act()`
   under the test renderer, so a single flush followed by a long sleep reports every state update as
@@ -2854,6 +2856,11 @@ output, and allocator arenas.
   I/O-bound: it awaits a provider round-trip and yields immediately, so it interleaves with a detail
   read rather than queueing behind one. That is what separates it from a `warm` prefetch, which is
   CPU-bound and must stay off the critical path.
+- **Discarded transcripts are collected after 8MB, not after a cache's worth** (`DiscardedTranscripts` in
+  `sessionCacheBudget.ts`, one tally per isolate). The limit used to be the cache size: the main isolate compared each
+  single eviction with 32MB, so with ordinary sessions it never cleaned up at all. Settled footprint after browsing 24
+  sessions, three interleaved pairs: 133-140 → 116-125MB, with `tui:navperf` unchanged and nothing evicted earlier. A cleanup is
+  one ~25ms pause on the render thread, 1.25s after navigation stops. Shrinking the cache itself to 8MB saved no more.
 - **Evict every per-session cache together.** `lastFormattedByKey` (in both the worker and its
   client) is keyed by `${sessionKey}|${cardsVariant}`, not by session, so evicting a session from
   the threading cache used to leave its threaded transcript *and* its card array pinned. With four

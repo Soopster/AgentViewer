@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mainTranscriptBudget, SessionCacheBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
+import { DISCARDED_TRANSCRIPT_BYTES, mainTranscriptBudget, SessionCacheBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
 import { retainTranscriptSession } from './threadingWorkerClient'
 import { sessionIdentityKey } from './sessionIdentity'
 import { TranscriptDetailCache } from './transcriptDetailCache'
@@ -82,6 +82,24 @@ try {
   await delay(750)
   assert.equal(shrinks, 2, 'continuous navigation must not defer cleanup indefinitely')
   closeLast()
+
+  // Ordinary sessions are a few MB each: no single eviction is large, and together they are.
+  await delay(1500)
+  shrinks = 0
+  mainTranscriptBudget.touch('visible', TRANSCRIPT_CACHE_BYTES)
+  mainTranscriptBudget.retain('visible')
+  const evictSmall = () => {
+    const small = { ...large, sessionId: 'small' }
+    const close = retainTranscriptSession(small)
+    mainTranscriptBudget.touch(sessionIdentityKey(small), DISCARDED_TRANSCRIPT_BYTES * 0.4)
+    close()
+  }
+  evictSmall(); evictSmall()
+  await delay(1500)
+  assert.equal(shrinks, 0, 'a little garbage is not worth a collection')
+  evictSmall()
+  await delay(1500)
+  assert.equal(shrinks, 1, 'small evictions add up to one cleanup')
 } finally {
   runtime.shrink = originalShrink
 }

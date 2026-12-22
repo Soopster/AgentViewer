@@ -9,7 +9,7 @@ import { applyPluginSettings, type PluginSettings } from '../../lib/plugins/enab
 import { installLocalPluginBlocks } from '../../lib/plugins/blockContributionsLocal'
 import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
-import { SessionCacheBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
+import { DiscardedTranscripts, SessionCacheBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
 import { coldTranscriptFingerprint, matchesColdTranscript, packTranscriptSource, sourceDeliveryPrefix, type SourceDelivery } from './transcriptSourcePages'
 import { TranscriptWorkerLeases } from './transcriptWorkerLeases'
 import { workerTranscriptBytes } from './transcriptPayloadSize'
@@ -384,18 +384,16 @@ function evictWorkerSession(key: string) {
 
 let cacheHeadroom = TRANSCRIPT_CACHE_BYTES
 let collectionPending = false
-let discardedBytes = 0
+const discarded = new DiscardedTranscripts()
 function trimSessionBudget() {
   const released = sessionBudget.trim(evictWorkerSession, cacheHeadroom)
-  // Large session switches can leave several discarded transcripts in the
+  // Session switches can leave several discarded transcripts in the
   // worker heap before Bun collects. Wait until the reply and its local
   // references are gone. Keep ordinary trims and the renderer off this path.
-  discardedBytes += released
-  if (discardedBytes < TRANSCRIPT_CACHE_BYTES || collectionPending) return
+  if (!discarded.add(released) || collectionPending) return
   collectionPending = true
   setImmediate(() => {
     collectionPending = false
-    discardedBytes = 0
     const bun = (globalThis as { Bun?: { gc(sync: boolean): void } }).Bun
     bun?.gc(true)
   })

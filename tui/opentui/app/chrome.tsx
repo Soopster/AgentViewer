@@ -9,7 +9,7 @@ import { type InlineTextSegment, renderInlineTextSegments } from './inlineText'
 import { useWindowVisible, WindowVisibleContext } from '../windowActivity'
 import { ANIMATION_STEP_MS, useAnimationBeat } from './animationClock'
 import { idleTickerPeriod } from './behavior'
-import { useTerminalBlurred } from '../terminalBlur'
+import { useTerminalWatched } from '../terminalBlur'
 
 const SPINNER_FRAMES = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷']
 // A tab for a session with a turn in flight spins, so work you are not looking
@@ -130,9 +130,9 @@ export function Spinner({
     </text>
   )
 }
-export function IdleTicker({ seed, theme }: { seed: string; theme: TuiThemePalette} ) {
+export function IdleTicker({ seed, theme, restAfterMs }: { seed: string; theme: TuiThemePalette; restAfterMs?: number }) {
   // Every step repaints the whole scene, so nobody watching means no steps.
-  const watched = !useTerminalBlurred()
+  const watched = useTerminalWatched(restAfterMs)
   const visible = useWindowVisible() && watched
   const hash = stableHash(seed)
   const spinnerFrames = spinnerFramesFor(hash, IDLE_TICKER_SPINNER_VARIANTS)

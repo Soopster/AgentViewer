@@ -87,6 +87,7 @@ detail locally, so inactive workspace state cannot bypass cache eviction.
 Read-ahead defaults to off. Views can still warm one or two sessions on
 each side. Inactive workspace listings reuse recent reads for the same
 provider instance and back off to 30 seconds while quiet.
+`DiscardedTranscripts` tallies evictions in each isolate and asks for a collection every 8 MiB.
 
 These are warm-cache limits, not hard process RSS limits: visible data can exceed
 them, and native allocations are separate. Payload estimates travel from the

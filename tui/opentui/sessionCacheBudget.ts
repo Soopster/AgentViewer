@@ -60,6 +60,21 @@ export class SessionCacheBudget {
   }
 }
 
+/** Discarded transcripts stay in the heap until a collection. How much may pile up is its own
+ * limit: tied to the cache size, the garbage could grow as large as the cache it came from.
+ */
+export const DISCARDED_TRANSCRIPT_BYTES = 8 * 1024 * 1024
+export class DiscardedTranscripts {
+  private bytes = 0
+  /** Adds an eviction, however small. True once enough has built up to be worth collecting. */
+  add(released: number): boolean {
+    this.bytes += released
+    if (this.bytes < DISCARDED_TRANSCRIPT_BYTES) return false
+    this.bytes = 0
+    return true
+  }
+}
+
 /** Shared by the main-thread delivery layer, workspace loaders and view caches. */
 export const TRANSCRIPT_CACHE_BYTES = 32 * 1024 * 1024
 export const mainTranscriptBudget = new SessionCacheBudget(TRANSCRIPT_CACHE_BYTES)

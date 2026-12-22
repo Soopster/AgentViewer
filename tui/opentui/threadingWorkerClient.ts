@@ -5,7 +5,7 @@ import { installPackedBody, prepareBodyDecoder } from './transcriptBodies'
 import type { PageQuery, PageRange } from './transcriptPages'
 import { sharedSessionListRead } from './sessionListPoll'
 import { sessionIdentityKey, sessionVariantKey, sessionVariantParts } from './sessionIdentity'
-import { mainTranscriptBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
+import { DiscardedTranscripts, mainTranscriptBudget, TRANSCRIPT_CACHE_BYTES } from './sessionCacheBudget'
 import type { ThreadedMessage } from '../../lib/threading'
 import { deferTranscriptCardSearchText, withTranscriptCardPreview, type TuiTranscriptCard } from '../format'
 import type { TuiDensity } from '../theme'
@@ -360,6 +360,7 @@ const TRANSCRIPT_SETTLE_MS = 1250
 const MAX_DEFERRED_EVICTIONS = 3
 let shrinkTimer: ReturnType<typeof setTimeout> | undefined
 let largeEvictions = 0
+const discarded = new DiscardedTranscripts()
 function trimSessionBudget() {
   const released = sessionBudget.trim()
   while (threadingCacheByKey.size > THREADING_CACHE_LIMIT) {
@@ -367,7 +368,7 @@ function trimSessionBudget() {
     if (oldestKey === undefined) break
     sessionBudget.evictSession(oldestKey)
   }
-  if (released >= TRANSCRIPT_CACHE_BYTES) scheduleHeapShrink()
+  if (discarded.add(released)) scheduleHeapShrink()
 }
 
 function scheduleHeapShrink() {
