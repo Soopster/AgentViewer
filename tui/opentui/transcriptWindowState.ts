@@ -26,6 +26,21 @@ export function useTranscriptWindowPositions() {
   return useWorkspaceRef(useEngineeringStateKey('readerPositions'), new Map<string, TranscriptWindowPosition>(), true)
 }
 
+/** Positions kept per workspace. They are part of the spaces file, which every save writes whole. */
+export const MAX_TRANSCRIPT_WINDOW_POSITIONS = 80
+
+/** Past the limit the oldest goes, one that was following the tail first: it opens there anyway. */
+export function rememberTranscriptWindowPosition(positions: Map<string, TranscriptWindowPosition>, key: string, position: TranscriptWindowPosition): void {
+  positions.delete(key)
+  positions.set(key, position)
+  for (const following of [true, false]) {
+    for (const [oldest, saved] of positions) {
+      if (positions.size <= MAX_TRANSCRIPT_WINDOW_POSITIONS) return
+      if (oldest !== key && saved.state.followTail === following) positions.delete(oldest)
+    }
+  }
+}
+
 export function transcriptViewportPosition(sb: ScrollBoxRenderable) {
   const scrollTop = sb.scrollTop
   const nodes: Renderable[] = [...sb.content.getChildren()].reverse()

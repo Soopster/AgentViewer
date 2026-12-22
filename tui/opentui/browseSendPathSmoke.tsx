@@ -36,6 +36,14 @@ const root = mkdtempSync(path.join(tmpdir(), 'agent-viewer-browse-send-path-'))
 mkdirSync(path.join(root, '.agent-viewer-data'), { recursive: true })
 writeFileSync(path.join(root, '.agent-viewer-data', 'provider.json'), JSON.stringify({ provider: 'codex', providerInstanceId: 'codex' }))
 process.chdir(root)
+// The pet reads its state at every launch, so it is part of what a launch may load.
+process.env.AGENT_VIEWER_TAMAGOTCHI_DIR = root
+process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(root, 'plugins.json')
+const { DEFAULT_PLUGIN_SETTINGS, applyPluginSettings, withPluginEnabled } = await import('../../lib/plugins/enablement')
+const { writePluginSettingsFile } = await import('../../lib/plugins/settingsFile')
+const settings = withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'tamagotchi', true)
+writePluginSettingsFile(settings)
+applyPluginSettings(settings)
 
 const sessions: Session[] = Array.from({ length: 4 }, (_, index) => ({
   sessionId: `browse-send-path-${index}`,
@@ -89,6 +97,16 @@ await settle(1500)
 if (!setup.captureCharFrame().includes('Browse fixture')) {
   console.error(`the fixture sessions never rendered:\n${setup.captureCharFrame()}`)
   process.exit(1)
+}
+// Bare package imports never reach onResolve, so these are read from what was evaluated.
+const evaluated = Object.keys(require.cache)
+if (!evaluated.some(file => file.endsWith('lib/tamagotchi/store.ts'))) {
+  console.error('the pet never loaded, so the package check below proves nothing')
+  process.exit(1)
+}
+for (const file of evaluated) {
+  const heavy = /node_modules\/(zod|@anthropic-ai\/claude-agent-sdk)\//.exec(file.replaceAll('\\', '/'))
+  if (heavy) resolved.add(heavy[1]!)
 }
 if (resolved.size > 0) {
   console.error(`browsing loaded the send path: ${[...resolved].join(', ')}`)

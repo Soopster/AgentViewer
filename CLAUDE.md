@@ -1785,6 +1785,12 @@ popover, Esc closes it, disabling the plugin removes it).
   win, additions from both are kept. `checkDisk` (1s stat poll in `spacesBackground.ts`) picks up a
   Web change between saves. A synchronous flush during our own timed save skips the lock — that
   save is awaiting on this thread and is stopped by the generation bump instead.
+- **A TUI save serialises the state once, on the render thread, and parses nothing it wrote itself.** It runs up to
+  every 350ms while navigating or typing. The file is compared and kept as bytes (`lastDisk`), and only a file
+  another process changed is parsed. It used to serialise twice and re-parse its own output: worst stall per save
+  ~10 → ~5ms on a 550KB file. **A worker would not help**: cloning the state to one costs what serialising it does
+  (0.3-0.5ms against 0.5ms warm), and the file operations are already asynchronous. Keep what goes in `values` small
+  instead; reading positions are capped (`rememberTranscriptWindowPosition`). `spacesSaveSmoke.ts`.
 - **Which space is active is per app.** The file's `activeSpaceId` is the TUI's; the Web keeps its
   own in `localStorage` (`agentViewer:activeSpace`) and never writes it, so switching in one app
   never moves the other.
@@ -2864,6 +2870,11 @@ output, and allocator arenas.
   idle footprint with a session open 157-160MB → 118-130MB, with idle CPU and frame times unchanged.
   `npm run tui` does not set it (`${VAR:-0}` breaks `cmd.exe`); export it to measure from source.
   A bundled+minified build (`bun build --production`) was also tried and measured no better than source.
+- **Launching and browsing load neither the Claude SDK nor zod on the main isolate** (~13MB and ~3.5MB on their own).
+  Session info goes to the worker for every provider until this isolate has loaded a runtime (`delegateForInfo`).
+  Code a launch or a selection reaches checks its input by hand and imports a schema only to act
+  (`lib/plan-review/service.ts`, `lib/tamagotchi/store.ts`). `browseSendPathSmoke.tsx` pins it. Real app at launch,
+  interleaved: 134-147 → 125-127MB in one round; a noisier second round had one pair level.
 - **Two things that look like levers and are not:** a full `Bun.gc(true)` in both isolates frees
   nothing measurable from the settled footprint (the retained arena is high-water, not garbage), and
   `--smol` changes nothing either. JSC's wasm tier flags (`BUN_JSC_useBBQJIT=0`) do shrink the

@@ -25,7 +25,7 @@ import { closeTurnOutline, openTurnOutline, turnOutlineRows } from './turnOutlin
 import { TurnOutlinePanel } from './TurnOutlinePanel'
 import { useSinceYouLeft } from './useSinceYouLeft'
 import { openSubagent, registerTranscriptWindow } from './windowCardActions'
-import { transcriptViewportPosition, useTranscriptWindowPositions } from '../transcriptWindowState'
+import { rememberTranscriptWindowPosition, transcriptViewportPosition, useTranscriptWindowPositions } from '../transcriptWindowState'
 import { useWorkspaceContext } from '../workspaceContext'
 import { registerTuiMetricsGauge } from '../metricsLogger'
 import { type SelectedLineRange } from '@pierre/diffs'
@@ -925,7 +925,7 @@ export function SplitTranscriptPaneInner({
     const previous = positions.current.get(key)
       ?? (sb ? { ...transcriptViewportPosition(sb), windowStart: windowGaugeRef.current.start, state: { followTail, cursorKey, topKey: null, expandedKeys: [], collapsedKeys: [] } } : null)
     if (!previous) return
-    positions.current.set(key, {
+    rememberTranscriptWindowPosition(positions.current, key, {
       ...previous,
       state: { ...previous.state, followTail, cursorKey, expandedKeys: [...expandedCardKeys], collapsedKeys: [...collapsedCardKeys] },
       scrollbackExpanded,
@@ -941,7 +941,7 @@ export function SplitTranscriptPaneInner({
       if (!visible || !sb || sb.viewport.height <= 0 || sb.viewport.width <= 0 || status === 'loading' || !hasCards || (!followTail && !paneRestored.current && initialScrollTop !== null)) return
       const viewport = transcriptViewportPosition(sb)
       const previous = positions.current.get(key)
-      positions.current.set(key, {
+      rememberTranscriptWindowPosition(positions.current, key, {
         ...previous, ...viewport,
         state: {
           followTail: followTail && sb.scrollTop >= Math.max(0, sb.scrollHeight - sb.viewport.height) - 1,

@@ -30,7 +30,10 @@ export function delegateForMessages(provider: AgentProvider, params: MessageList
   return provider === 'claude' || !runtimeLoaded ? delegate : null
 }
 
-/** Claude's info is a header read (~3ms); every other provider's can start its server. */
-export function delegateForInfo(provider: AgentProvider, runtimeLoaded: boolean): SessionReadDelegate | null {
-  return provider !== 'claude' && !runtimeLoaded ? delegate : null
+/**
+ * Reading it here would load the provider's adapter, and with it its SDK (Claude's is ~13MB), into
+ * an isolate that may never run a turn. Once the runtime is loaded both are here already.
+ */
+export function delegateForInfo(runtimeLoaded: boolean): SessionReadDelegate | null {
+  return runtimeLoaded ? null : delegate
 }

@@ -2,7 +2,6 @@ import { readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { explicitPlan, latestPlan, makePlanAnchor, messageText, planApproved, planFeedback, planPendingNotes, type PlanOpen, type PlanReviewService, type PlanSource, type PlanTarget, type PlanSend, type PlanReview } from '../plugins/planReview'
 import { changePlan, publishPlan, readPlan, readPlans, digest, planSourceKey } from './store'
-import { planMutationSchema, planSendSchema, planSourceSchema, planTargetSchema } from './schema'
 import { withProviderInstance } from '../providerInstances'
 import { listViewSessionMessages, readViewSessionInfo } from '../sessionReads'
 import { listPendingProviderPermissionPayloads } from '../sessionControlPlane'
@@ -11,6 +10,16 @@ import { coordinatorPermissionToken } from '../coordinatorNativePermission'
 import { getRunningSession } from '../sessionRuntime'
 import type { SessionMessage } from '../types'
 import { isPluginEnabled } from '../plugins/enablement'
+import { isAgentProvider } from '../provider'
+
+// The terminal app reads plans for whichever session is selected, so what a read needs is checked
+// by hand: the schemas bring in all of zod, which only acting on a plan is worth.
+const schemas = () => import('./schema')
+const shortText = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 512
+function planTarget(raw: PlanTarget): PlanTarget {
+  if (!isAgentProvider(raw?.provider) || !shortText(raw.sessionId) || (raw.providerInstanceId !== undefined && !shortText(raw.providerInstanceId))) throw new Error('Invalid plan target')
+  return { provider: raw.provider, sessionId: raw.sessionId, ...(raw.providerInstanceId === undefined ? {} : { providerInstanceId: raw.providerInstanceId }) }
+}
 function requireEnabled() { if (!isPluginEnabled('plan-review')) throw new Error('Plan Review is disabled') }
 const scoped = <T>(target: PlanTarget, run: () => Promise<T>): Promise<T> => withProviderInstance(target.providerInstanceId ?? target.provider, target.provider, run)
 async function checkTarget(cwd: string, target: PlanTarget) {
@@ -51,7 +60,7 @@ export async function discoverPlans(cwd: string, target: PlanTarget, messages: r
 }
 async function openPlan(cwd: string, input: PlanOpen, signal?: AbortSignal): Promise<PlanReview> {
   requireEnabled()
-  const source = planSourceSchema.parse(input.source) as PlanSource
+  const source = (await schemas()).planSourceSchema.parse(input.source) as PlanSource
   await checkTarget(cwd, source.target)
   signal?.throwIfAborted()
   let text: string
@@ -76,7 +85,7 @@ class RefusedDelivery extends Error {}
 /** Injectable transport keeps persistence/delivery tests independent of live providers. */
 export async function deliverPlan(cwd: string, raw: PlanSend, transport: PlanDeliveryTransport, preflight?: (source: PlanSource, action: PlanSend['action']) => Promise<void>): Promise<PlanReview> {
   requireEnabled()
-  const input = planSendSchema.parse(raw)
+  const input = (await schemas()).planSendSchema.parse(raw)
   const current = await readPlan(cwd, input.reviewId), revision = latestPlan(current)
   const prior = current.deliveries.find(receipt => receipt.id === input.requestId)
   if (prior) return current
@@ -150,7 +159,7 @@ export const nativePlanReview: PlanReviewService = {
   async read(cwd, rawTarget, signal) {
     signal?.throwIfAborted()
     if (rawTarget) {
-      const target = planTargetSchema.parse(rawTarget) as PlanTarget
+      const target = planTarget(rawTarget)
       const info = await checkTarget(cwd, target)
       // A pending gate needs no transcript, and a running turn's transcript is never scanned.
       if ((await pendingPlans(target)).length) await discoverPlans(cwd, target, [], signal)
@@ -168,7 +177,7 @@ export const nativePlanReview: PlanReviewService = {
     return { reviews: await readPlans(cwd) }
   },
   async messages(rawTarget, signal) {
-    const target = planTargetSchema.parse(rawTarget) as PlanTarget
+    const target = planTarget(rawTarget)
     const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 200 }, target.provider))
     signal?.throwIfAborted()
     return messages.filter(item => item.type === 'assistant' && messageText(item).trim()).map(item => ({ id: item.uuid, text: messageText(item) }))
@@ -185,7 +194,7 @@ export const nativePlanReview: PlanReviewService = {
     return reconcilePlanDelivery(cwd, reviewId, deliveryId, messages)
   },
   async mutate(cwd, raw) {
-    const input = planMutationSchema.parse(raw)
+    const input = (await schemas()).planMutationSchema.parse(raw)
     // Closing/disabling may flush a previously authored draft; it never dispatches agent work.
     if (input.operation.type !== 'draft') requireEnabled()
     return changePlan(cwd, input.reviewId, input.operation.type === 'draft' ? undefined : input.revision, input.operation.type === 'draft' ? undefined : input.sequence, input.requestId, review => {

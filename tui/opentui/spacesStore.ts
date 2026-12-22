@@ -100,9 +100,12 @@ export class SpacesController {
   readonly file: string
   readonly migrated: boolean
   private healthy = true
-  private lastWritten: string | null = null
-  /** The file's text as this process last read or wrote it: the merge base. */
-  private lastDisk: string | null = null
+  private lastWritten: Buffer | null = null
+  /**
+   * The file as this process last read or wrote it, always a valid state: the merge base. Bytes,
+   * because a string of it takes twice the room and comparing files needs no decoding.
+   */
+  private lastDisk: Buffer | null = null
   private lastStamp: string | null = null
   // The timed save writes off the render thread; a synchronous flush (exit or
   // durable queue mutation) bumps the generation so an older write in flight never lands over it.
@@ -118,7 +121,7 @@ export class SpacesController {
     this.healthy = !read.invalid || read.state !== null
     this.migrated = !read.state && !read.invalid
     this.recoveredFromBackup = read.fromBackup
-    this.lastDisk = read.text
+    this.lastDisk = read.text !== null ? Buffer.from(read.text) : null
     this.lastStamp = read.text !== null ? spacesFileStamp(this.file) : null
     this.state = read.state ?? defaultSpacesState(launchCwd)
     if (read.state) return
@@ -186,19 +189,21 @@ export class SpacesController {
   private snapshotState(): SpacesState {
     return { ...this.state, spaces: this.state.spaces.map(space => ({ ...space, workspaces: space.workspaces.map(workspace => ({ ...workspace, values: this.runtimes.get(workspace.id)?.snapshot() ?? workspace.values })) })) }
   }
-  private serialize(): string { return serializeSpacesState(this.snapshotState()) }
+  private serialize(): Buffer { return Buffer.from(serializeSpacesState(this.snapshotState())) }
+  /** Whether the file still holds what this process last read or wrote, which also makes it known to be valid. */
+  private isLastDisk(disk: Buffer): boolean { return this.lastDisk !== null && disk.equals(this.lastDisk) }
   /**
    * Merges another writer's file into this process's state. Objects are kept and updated in
    * place, so a renamed space is the same space to everything holding it; a workspace removed
    * elsewhere is disposed and its terminals stopped, and if it was active its neighbour is.
    */
-  private reconcile(text: string): void {
-    const theirs = parseSpacesState(text)
+  private reconcile(disk: Buffer): void {
+    const theirs = parseSpacesState(disk.toString())
     if (!theirs) return
-    const base = this.lastDisk !== null ? parseSpacesState(this.lastDisk) : null
+    const base = this.lastDisk !== null ? parseSpacesState(this.lastDisk.toString()) : null
     const mine = this.snapshotState()
     const merged = mergeSpacesState(base, mine, theirs)
-    this.lastDisk = text
+    this.lastDisk = disk
     if (serializeSpacesState(merged) === serializeSpacesState(mine)) return
     const spaces = new Map(this.state.spaces.map(space => [space.id, space]))
     const workspaces = new Map(this.state.spaces.flatMap(space => space.workspaces).map(workspace => [workspace.id, workspace]))
@@ -246,12 +251,12 @@ export class SpacesController {
     try {
       const stamp = await diskStamp(this.file)
       if (stamp === null || stamp === this.lastStamp || stale()) return
-      const text = await readFile(this.file, 'utf8').catch(() => null)
-      if (text === null || stale()) return
+      const disk = await readFile(this.file).catch(() => null)
+      if (disk === null || stale()) return
       this.lastStamp = stamp
-      if (text === this.lastDisk) return
-      this.reconcile(text)
-      if (this.serialize() !== text) this.scheduleSave()
+      if (this.isLastDisk(disk)) return
+      this.reconcile(disk)
+      if (!this.serialize().equals(disk)) this.scheduleSave()
     } finally {
       this.checking = false
     }
@@ -269,22 +274,23 @@ export class SpacesController {
     const generation = ++this.generation
     this.writing = true
     try {
-      if (this.serialize() === this.lastWritten && await diskStamp(this.file) === this.lastStamp) return
+      // Serialised once: anything that changes after this has scheduled a save of its own.
+      let data = this.serialize()
+      if (this.lastWritten?.equals(data) && await diskStamp(this.file) === this.lastStamp) return
       if (generation !== this.generation) return
       await mkdir(path.dirname(this.file), { recursive: true })
       await withFileLock(this.file, async () => {
-        const disk = await readFile(this.file, 'utf8').catch(() => null)
+        const disk = await readFile(this.file).catch(() => null)
         if (generation !== this.generation) return
-        if (disk !== null && disk !== this.lastDisk) this.reconcile(disk)
-        const data = this.serialize()
+        if (disk && !this.isLastDisk(disk)) { this.reconcile(disk); data = this.serialize() }
         const remember = async () => {
           const stamp = await diskStamp(this.file)
           if (generation !== this.generation) return
           this.lastDisk = this.lastWritten = data
           this.lastStamp = stamp
         }
-        if (data === disk) return remember()
-        if (disk !== null && parseSpacesState(disk)) {
+        if (disk?.equals(data)) return remember()
+        if (disk && this.isLastDisk(disk)) {
           await writeFile(`${this.file}.bak.async.tmp`, disk)
           if (generation !== this.generation) return
           await rename(`${this.file}.bak.async.tmp`, `${this.file}.bak`)
@@ -306,14 +312,14 @@ export class SpacesController {
     if (!this.healthy) return
     // Saves run every 350ms while anything persistent changes, so an unchanged state
     // over an unchanged file writes nothing.
-    if (this.serialize() === this.lastWritten && spacesFileStamp(this.file) === this.lastStamp) return
+    let data = this.serialize()
+    if (this.lastWritten?.equals(data) && spacesFileStamp(this.file) === this.lastStamp) return
     this.generation += 1
     const work = () => {
-      let disk: string | null = null
-      try { disk = readFileSync(this.file, 'utf8') } catch { /* none yet */ }
-      if (disk !== null && disk !== this.lastDisk) this.reconcile(disk)
-      const data = this.serialize()
-      if (data !== disk) writeSpacesFileSync(this.file, data, disk !== null && parseSpacesState(disk) ? disk : null)
+      let disk: Buffer | null = null
+      try { disk = readFileSync(this.file) } catch { /* none yet */ }
+      if (disk && !this.isLastDisk(disk)) { this.reconcile(disk); data = this.serialize() }
+      if (!disk?.equals(data)) writeSpacesFileSync(this.file, data, disk && this.isLastDisk(disk) ? disk : null)
       this.lastDisk = this.lastWritten = data
       this.lastStamp = spacesFileStamp(this.file)
     }

@@ -2,35 +2,67 @@ import { createHash, randomInt, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { z } from 'zod'
 import { withFileLock } from '../fileLock'
 import type { PluginTurnTarget } from '../plugins/behavior'
 import { CARE_COOLDOWN, CHECK_KINDS, CHECK_REACTIONS, INTERACTION_COOLDOWN, PAT_WINDOW, type CareAction, type CheckKind, type PetSnapshot } from './model'
 import { EMPTY_TRAITS } from './traits'
 
-const timestamp = z.number().int().nonnegative()
-const digestSchema = z.string().regex(/^[a-f0-9]{64}$/)
-const stateSchema = z.object({
-  version: z.literal(1),
-  hatchedAt: timestamp,
-  xp: timestamp,
-  lastReaction: z.object({
-    kind: z.enum(['hatch', 'feed', 'play', 'turn', 'interaction', 'pass', 'fail', 'recovery']),
-    at: timestamp,
-    check: z.enum(CHECK_KINDS).optional(),
-  }),
-  nextFeedAt: timestamp,
-  nextPlayAt: timestamp,
-  profileSeed: z.number().int().min(0).max(0xffffff).optional(),
-  muted: z.boolean().optional(),
-  lastPatAt: timestamp.optional(),
-  traits: z.object({ company: timestamp, curiosity: timestamp, craft: timestamp, grit: timestamp, bond: timestamp }).optional(),
-  lastCheck: z.object({ kind: z.enum(CHECK_REACTIONS), at: timestamp, check: z.enum(CHECK_KINDS) }).optional(),
-  lastInteractionAt: timestamp,
-  receipts: z.array(digestSchema).max(1024),
-  failedChecks: z.array(digestSchema).max(256),
-})
-type State = z.infer<typeof stateSchema>
+const REACTIONS = ['hatch', 'feed', 'play', 'turn', 'interaction', 'pass', 'fail', 'recovery'] as const
+type State = {
+  version: 1
+  hatchedAt: number
+  xp: number
+  lastReaction: { kind: (typeof REACTIONS)[number]; at: number; check?: CheckKind }
+  nextFeedAt: number
+  nextPlayAt: number
+  profileSeed?: number
+  muted?: boolean
+  lastPatAt?: number
+  traits?: Record<keyof typeof EMPTY_TRAITS, number>
+  lastCheck?: { kind: (typeof CHECK_REACTIONS)[number]; at: number; check: CheckKind }
+  lastInteractionAt: number
+  receipts: string[]
+  failedChecks: string[]
+}
+
+// Checked by hand: the pet is read at every launch, and a schema would load all of zod for it.
+type Fields = Record<string, unknown>
+function valid<T>(value: unknown, field: string, ok: boolean): T {
+  if (!ok) throw new Error(`Invalid pet state: ${field}`)
+  return value as T
+}
+const fields = (value: unknown, field: string) => valid<Fields>(value, field, typeof value === 'object' && value !== null && !Array.isArray(value))
+const count = (from: Fields, key: string, max = Number.MAX_SAFE_INTEGER) =>
+  valid<number>(from[key], key, Number.isSafeInteger(from[key]) && (from[key] as number) >= 0 && (from[key] as number) <= max)
+const oneOf = <T extends string>(from: Fields, key: string, allowed: readonly T[]) => valid<T>(from[key], key, allowed.includes(from[key] as T))
+const digests = (from: Fields, key: string, max: number) => {
+  const list = from[key]
+  return valid<string[]>(list, key, Array.isArray(list) && list.length <= max && list.every(item => typeof item === 'string' && /^[a-f0-9]{64}$/.test(item)))
+}
+
+function parseState(raw: unknown): State {
+  const from = fields(raw, 'state')
+  const has = (key: string) => from[key] !== undefined
+  const reaction = fields(from.lastReaction, 'lastReaction')
+  const check = has('lastCheck') ? fields(from.lastCheck, 'lastCheck') : null
+  const traits = has('traits') ? fields(from.traits, 'traits') : null
+  return {
+    version: valid<1>(from.version, 'version', from.version === 1),
+    hatchedAt: count(from, 'hatchedAt'),
+    xp: count(from, 'xp'),
+    lastReaction: { kind: oneOf(reaction, 'kind', REACTIONS), at: count(reaction, 'at'), ...(reaction.check === undefined ? {} : { check: oneOf(reaction, 'check', CHECK_KINDS) }) },
+    nextFeedAt: count(from, 'nextFeedAt'),
+    nextPlayAt: count(from, 'nextPlayAt'),
+    ...(has('profileSeed') ? { profileSeed: count(from, 'profileSeed', 0xffffff) } : {}),
+    ...(has('muted') ? { muted: valid<boolean>(from.muted, 'muted', typeof from.muted === 'boolean') } : {}),
+    ...(has('lastPatAt') ? { lastPatAt: count(from, 'lastPatAt') } : {}),
+    ...(traits ? { traits: { company: count(traits, 'company'), curiosity: count(traits, 'curiosity'), craft: count(traits, 'craft'), grit: count(traits, 'grit'), bond: count(traits, 'bond') } } : {}),
+    ...(check ? { lastCheck: { kind: oneOf(check, 'kind', CHECK_REACTIONS), at: count(check, 'at'), check: oneOf(check, 'check', CHECK_KINDS) } } : {}),
+    lastInteractionAt: count(from, 'lastInteractionAt'),
+    receipts: digests(from, 'receipts', 1024),
+    failedChecks: digests(from, 'failedChecks', 256),
+  }
+}
 export type ObservedCheck = { kind: CheckKind; command: string; passed: boolean }
 export type ObservedTurn = { id: string; startedAt: number; checks: readonly ObservedCheck[] }
 
@@ -45,7 +77,7 @@ function snapshot(state: State | null): PetSnapshot {
 
 export function createPetStore(file: string, now = Date.now) {
   async function read(): Promise<State | null> {
-    try { return stateSchema.parse(JSON.parse(await readFile(file, 'utf8'))) }
+    try { return parseState(JSON.parse(await readFile(file, 'utf8'))) }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
       throw error

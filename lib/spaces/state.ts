@@ -76,7 +76,7 @@ export function validSpacesState(value: any): value is SpacesState {
   return value.activeSpaceId === null ? value.spaces.length === 0 : value.spaces.some((space: Space) => space.id === value.activeSpaceId)
 }
 
-export function serializeSpacesState(state: SpacesState): string { return `${JSON.stringify(state, encodeSpaceValue, 2)}\n` }
+export function serializeSpacesState(state: SpacesState): string { return `${JSON.stringify(state, encodeSpaceValue)}\n` }
 /** `null` when the text is not a valid state. */
 export function parseSpacesState(text: string): SpacesState | null {
   try { const parsed = JSON.parse(text, decodeSpaceValue); return validSpacesState(parsed) ? parsed : null } catch { return null }
@@ -105,7 +105,7 @@ export function readSpacesFile(file: string): SpacesFileRead {
 }
 
 /** Writes `data`, keeping the file it replaces as the backup when that file was valid. */
-export function writeSpacesFileSync(file: string, data: string, previous: string | null): void {
+export function writeSpacesFileSync(file: string, data: string | Uint8Array, previous: string | Uint8Array | null): void {
   mkdirSync(path.dirname(file), { recursive: true })
   const prior = previous ?? (() => { try { const old = readFileSync(file, 'utf8'); return parseSpacesState(old) ? old : null } catch { return null } })()
   if (prior !== null && prior !== data) { writeFileSync(`${file}.bak.tmp`, prior); renameSync(`${file}.bak.tmp`, `${file}.bak`) }

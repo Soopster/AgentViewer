@@ -56,14 +56,14 @@ if (process.argv[2] !== 'child') {
   assert.match(text(await reads.listViewSessionMessageWindow(personalId, window, 'claude')), /reply in personal/)
   assert.match(text(await reads.listViewSessionMessageWindow(workId, window, 'claude', 'work')), /reply in work/, 'the named instance did not reach the worker')
   assert.match(text(await withProviderInstance('work', 'claude', () => reads.listViewSessionMessageWindow(workId, window, 'claude'))), /reply in work/, 'the instance the call runs under did not reach the worker')
+  assert.equal((await reads.readViewSessionInfo(personalId, 'claude'))?.sessionId, personalId)
   assert.deepEqual(loaded, [], 'a transcript was read on the render thread')
 
   // A provider with live turns in this isolate is read here; Claude's file is the same from either.
-  assert.ok(delegateForMessages('codex', window, false) && delegateForInfo('codex', false))
+  assert.ok(delegateForMessages('codex', window, false) && delegateForInfo(false))
   assert.equal(delegateForMessages('codex', window, true), null)
-  assert.equal(delegateForInfo('codex', true), null)
+  assert.equal(delegateForInfo(true), null)
   assert.ok(delegateForMessages('claude', window, true))
-  assert.equal(delegateForInfo('claude', false), null)
 
   // A whole-archive scan does not hold the worker.
   assert.match(text(await reads.listViewSessionMessageWindow(personalId, { limit: DELEGATED_WINDOW_MAX + 1, offset: 0 }, 'claude')), /reply in personal/)

@@ -417,7 +417,7 @@ function chosenInstanceId(provider: AgentProvider): string | undefined {
 
 export async function readViewSessionInfo(sessionId: string, providerOverride?: AgentProvider, providerInstanceId?: string): Promise<SessionInfo | null> {
   const provider = await resolveProvider(providerOverride)
-  const delegate = delegateForInfo(provider, !!getLoadedProviderRuntime(provider))
+  const delegate = delegateForInfo(!!getLoadedProviderRuntime(provider))
   if (delegate) return delegate.readInfo(sessionId, provider, providerInstanceId ?? chosenInstanceId(provider))
   const adapter = await getSessionAdapter(provider)
   if (!adapter.readSessionInfo) return null
