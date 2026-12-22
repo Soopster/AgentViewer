@@ -1697,7 +1697,7 @@ function OpenTuiWorkspace({
     : listActivity === 'open' ? [...otherSpaceOpenSessions, ...openTabSessions, ...(selectedSession ? [selectedSession] : [])] : null,
   [railSectionsOn, railSection, listActivity, otherSpaceOpenSessions, openTabSessions, selectedSession])
   const {
-    toggleSidebarSort, resolvedExpandedKeys, normalizedSearchQueryCell, 
+    toggleSidebarSort, resolvedExpandedKeys, normalizedSearchQueryCell,
     searchMatchesCell, readCursorIndex, unreadBoundaryIndex, readerTitle, readerModel, gitRepoCwd,
     gitSessionId, shouldEnableSyntaxHighlighting, syntaxStyle, handoffBriefSyntaxStyle,
     normalizedSessionQueryCell, spaceSessionsCell, isLiftedFromOtherSpaceCell, scratchFilterCell, settledFilterCell,

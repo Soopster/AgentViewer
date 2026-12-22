@@ -116,7 +116,7 @@ export function useOpenMoveWorkspaceMenuGroup(ctx: UseOpenMoveWorkspaceMenuGroup
     pluginOverlay, attentionOpen,
     fileHistoryPath, gitRepoCwd, teammatesModalOpen, windowedPopoverKinds,
     pendingPermissions, contextMenuCell, windowPickerOpen, windowSwitcherOpenCell, windowBroadcastOpenCell,
-    spacesMenuOpenCell, exitConfirmOpenCell, worktreeConfirm, worktreeModalOpen, 
+    spacesMenuOpenCell, exitConfirmOpenCell, worktreeConfirm, worktreeModalOpen,
     remoteCoordinatorTargetCell, commandPaletteOpenCell, newSessionModalOpen, providerMenuOpenCell,
     modelPickerOpenCell, themeMenuOpen, transcriptViewMenuOpenCell, renameSessionKeyCell,
     composerHistoryOpenCell, composerStashOpenCell, searchMode, sessionSearchMode,

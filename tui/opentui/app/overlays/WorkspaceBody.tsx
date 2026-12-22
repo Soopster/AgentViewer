@@ -142,8 +142,8 @@ type WorkspaceBodyProps = {
 export function WorkspaceBody(props: WorkspaceBodyProps) {
   const {
     surfacePanelAtBottom, mainContentHeight, theme,
-   
-   
+
+
     workspacesEnabled, fullScreenPopoverOpen,
     sessions,
     showTabs, verticalTabsWidth, tabOptions, activeStripIndex,

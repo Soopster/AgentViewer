@@ -57,7 +57,7 @@ export function useLastBridgeChatIdRefGroup(ctx: UseLastBridgeChatIdRefGroupCont
   })
   const [expandedCardKeys, setExpandedCardKeys] = useEngineeringWorkspaceState<Set<string>>('expandedCardKeys', () => new Set())
   const [collapsedCardKeys, setCollapsedCardKeys] = useEngineeringWorkspaceState<Set<string>>('collapsedCardKeys', () => new Set())
-  // Bookmarked message uuids (== card keys) for the active session. 
+  // Bookmarked message uuids (== card keys) for the active session.
   const bookmarkKeysCell = useCell<Set<string>>(() => new Set()), setBookmarkKeys = bookmarkKeysCell.set
 
   return {
