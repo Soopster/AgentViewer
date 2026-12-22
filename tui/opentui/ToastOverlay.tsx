@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/react */
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import { getLoadingProviders, getServerLoadingProviders, providerLoadingLabel, subscribeLoadingProviders } from '../../lib/providerLoading'
 import type { TuiThemePalette } from '../theme'
+import { ANIMATION_STEP_MS, useAnimationBeat } from './app/animationClock'
 import { dismissToast, getToasts, subscribeToasts, type Toast, type ToastKind } from './toastStore'
 
 // Read the module-level toast store. getToasts returns the same array reference
@@ -71,13 +72,7 @@ export function ToastOverlay({
   zIndex?: number
 }) {
   const providers = useSyncExternalStore(subscribeLoadingProviders, getLoadingProviders, getServerLoadingProviders)
-  const [frame, setFrame] = useState(0)
-  const loading = providers.length > 0
-  useEffect(() => {
-    if (!loading) return
-    const timer = setInterval(() => setFrame(value => (value + 1) % 4), 160)
-    return () => clearInterval(timer)
-  }, [loading])
+  const frame = useAnimationBeat(ANIMATION_STEP_MS, providers.length > 0)
   const items: Toast[] = [
     ...toasts,
     ...providers.map((provider, index) => ({ id: -index - 1, kind: 'info' as const, message: providerLoadingLabel(provider) })),
@@ -108,7 +103,7 @@ export function ToastOverlay({
             onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0 || toastItem.id < 0) return; event.stopPropagation?.(); dismissToast(toastItem.id) }}
           >
             <text fg={accent} wrapMode="char">
-              {`${toastItem.id < 0 ? ['◐', '◓', '◑', '◒'][frame] : ICON[toastItem.kind]} ${toastItem.message}`}
+              {`${toastItem.id < 0 ? ['◐', '◓', '◑', '◒'][frame % 4] : ICON[toastItem.kind]} ${toastItem.message}`}
             </text>
           </box>
         )

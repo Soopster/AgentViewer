@@ -25,7 +25,7 @@ export type UseComposerKeysTargetTurnGroupContext = {
   visibleAwaitingPersistedTurn: boolean
   embeddedComposer: boolean
   activeQueuedComposerSends: QueuedComposerSend[]
-  visibleComposerLiveText: string
+  visibleLiveText: boolean
   steeredSendNotice: string | null
   pendingPermissions: PendingPermission[]
   questionFocusIndex: number
@@ -47,7 +47,7 @@ export type UseComposerKeysTargetTurnGroupContext = {
   hideLiveText: boolean
   liveAssistantTextCardVisible: boolean
   liveStatus: 'requesting' | 'compacting' | 'retrying' | null
-  composerLiveReasoning: string
+  hasLiveReasoning: boolean
   hideLiveReasoning: boolean
   composerTargetSession: Session | null
   sessionDetail: TuiSessionDetail | null
@@ -87,13 +87,13 @@ export type UseComposerKeysTargetTurnGroupContext = {
 export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGroupContext) {
   const {
     visibleComposerSending, reattachedRunning, visibleComposerError, visibleAwaitingPersistedTurn,
-    embeddedComposer, activeQueuedComposerSends, visibleComposerLiveText, steeredSendNotice,
+    embeddedComposer, activeQueuedComposerSends, visibleLiveText, steeredSendNotice,
     pendingPermissions, questionFocusIndex, questionOptionIndex, height, workspaceSwitcherVisible,
     searchMode, sessionSearchMode, composerDockHeight, composerPopoverHeight,
     presentationHidesComposer, composerTurnStatusInBorder, composerActivityVisible,
     hasSubagentTail, visibleLiveToolActivities, visibleRunningToolCount, livePromptSuggestion,
     composerSendState, hideLiveText, liveAssistantTextCardVisible, liveStatus,
-    composerLiveReasoning, hideLiveReasoning, composerTargetSession, sessionDetail, width,
+    hasLiveReasoning, hideLiveReasoning, composerTargetSession, sessionDetail, width,
     composerWindowOpen, composerHidden, fullscreenMode, surfacePanelOpen, surfacePanelPlacement,
     surfacePanelExpanded, surfacePanelRows, taskPanelOpen, showRail, sidebarWidthPreference,
     taskPanelExpanded, taskPanelWidth, surfacePanelWidth, openTabSessions, popoverTabs,
@@ -113,7 +113,7 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
     // for one turn.
     || (visibleAwaitingPersistedTurn && !embeddedComposer)
     || activeQueuedComposerSends.length > 0
-    || (visibleComposerSending && Boolean(visibleComposerLiveText))
+    || (visibleComposerSending && Boolean(visibleLiveText))
     // Steered notices render while a turn runs, owned or reattached — count
     // them even before the turn streams any output.
     || (steeredSendNotice && (visibleComposerSending || reattachedRunning))
@@ -172,8 +172,8 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
     presentationHidesComposer, visibleComposerSending, embeddedComposer,
     composerTurnStatusInBorder, composerActivityVisible, hasSubagentTail,
     visibleLiveToolActivities, visibleRunningToolCount, livePromptSuggestion, composerSendState,
-    hasComposerStatusMessage, visibleComposerLiveText, visibleComposerError, hideLiveText,
-    liveAssistantTextCardVisible, visibleAwaitingPersistedTurn, liveStatus, composerLiveReasoning,
+    hasComposerStatusMessage, visibleLiveText, visibleComposerError, hideLiveText,
+    liveAssistantTextCardVisible, visibleAwaitingPersistedTurn, liveStatus, hasLiveReasoning,
     hideLiveReasoning, reattachedRunning, composerTargetSession, sessionDetail, pendingPermissions,
     questionPickerPlan, width,
   })

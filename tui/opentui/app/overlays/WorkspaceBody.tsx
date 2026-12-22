@@ -164,7 +164,6 @@ type WorkspaceBodyProps = {
   visibleTranscriptCards: TuiTranscriptCard[]
   jumpToTranscriptIndex: (index: number) => void
   taskPanelTab: 'agents' | 'tasks'
-  liveSubagentText: Record<string, string>
   surfacePanelOnRight: boolean
   surfacePanelElement: React.ReactNode
   themeMode: TuiThemeMode
@@ -253,7 +252,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
     renderSurfaceLayer, selectedWindowHandleRef, selectedSessionKey, windowControlsBlocked,
     shownPopoverTab, taskPanelVisible, effectiveTaskPanelWidth, effectiveSurfacePanelWidth,
     surfacePanelHeight, taskPanelMessages, composerLiveTodos, visibleTranscriptCards,
-    jumpToTranscriptIndex, taskPanelTab, liveSubagentText, surfacePanelOnRight,
+    jumpToTranscriptIndex, taskPanelTab, surfacePanelOnRight,
     surfacePanelElement, themeMode, providerMenuOpen, closeProviderMenu, presentationFocusMode, providerOptions,
     providerMenuIndex, setProviderMenuIndex, chooseProvider, modelPickerOpen, width, height,
     composerAccentColor, modelPickerTarget, modelPickerPermissionLabel, modelPickerOptions,
@@ -542,7 +541,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
         {/* Reserve the task-panel column in flow, then extend its frame through
             the docked composer so both share the right-hand column. */}
         {taskPanelVisible ? <box width={effectiveTaskPanelWidth} /> : null}
-        <TaskSidePanelFrame taskPanelVisible={taskPanelVisible} effectiveSurfacePanelWidth={effectiveSurfacePanelWidth} effectiveTaskPanelWidth={effectiveTaskPanelWidth} surfacePanelHeight={surfacePanelHeight} taskPanelMessages={taskPanelMessages} composerLiveTodos={composerLiveTodos} selectedSession={selectedSession} theme={theme} visibleTranscriptCards={visibleTranscriptCards} jumpToTranscriptIndex={jumpToTranscriptIndex} taskPanelTab={taskPanelTab} liveSubagentText={liveSubagentText} />
+        <TaskSidePanelFrame taskPanelVisible={taskPanelVisible} effectiveSurfacePanelWidth={effectiveSurfacePanelWidth} effectiveTaskPanelWidth={effectiveTaskPanelWidth} surfacePanelHeight={surfacePanelHeight} taskPanelMessages={taskPanelMessages} composerLiveTodos={composerLiveTodos} selectedSession={selectedSession} theme={theme} visibleTranscriptCards={visibleTranscriptCards} jumpToTranscriptIndex={jumpToTranscriptIndex} taskPanelTab={taskPanelTab} />
 
         {/* Width reservation only — the panel itself is positioned absolutely
             below so it can share the full-height right-hand column. */}

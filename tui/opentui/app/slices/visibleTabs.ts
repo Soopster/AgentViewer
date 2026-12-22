@@ -4,13 +4,9 @@ import { orderTabs } from '../../tabOrder'
 import { useDisabledPlugins } from '../../../../lib/plugins/useDisabledPlugins'
 import { useMemo } from 'react'
 import { type Session } from '../../../../lib/types'
-import { wrapLivePreviewTail, LIVE_PREVIEW_BODY_LINES } from '../inlineText'
 import { sessionKey } from '../sessionList'
 
-export type UseLiveAssistantPreviewLinesGroupContext = {
-  composerLiveText: string
-  livePreviewContentWidth: number
-  composerLiveReasoning: string
+export type UseVisibleTabsGroupContext = {
   selectedSessionKey: string | null
   laidOutWindowKeys: Set<string>
   openTabSessions: Session[]
@@ -22,21 +18,12 @@ export type UseLiveAssistantPreviewLinesGroupContext = {
   heldPreview: Session | null
 }
 
-export function useLiveAssistantPreviewLinesGroup(ctx: UseLiveAssistantPreviewLinesGroupContext) {
+export function useVisibleTabsGroup(ctx: UseVisibleTabsGroupContext) {
   const {
-    composerLiveText, livePreviewContentWidth, composerLiveReasoning, selectedSessionKey,
+    selectedSessionKey,
     laidOutWindowKeys, openTabSessions, selectedSession, fullscreenMode, tabsEnabled, popoverTabs,
     verticalTabsWidth, heldPreview,
   } = ctx
-
-  const liveAssistantPreviewLines = useMemo(
-    () => wrapLivePreviewTail(composerLiveText, livePreviewContentWidth, LIVE_PREVIEW_BODY_LINES),
-    [composerLiveText, livePreviewContentWidth],
-  )
-  const liveReasoningPreviewLines = useMemo(
-    () => wrapLivePreviewTail(composerLiveReasoning, livePreviewContentWidth, LIVE_PREVIEW_BODY_LINES),
-    [composerLiveReasoning, livePreviewContentWidth],
-  )
 
   const isPreviewMode = !!selectedSessionKey && laidOutWindowKeys.has(selectedSessionKey) && !openTabSessions.some((s) => sessionKey(s) === selectedSessionKey)
   // The Tab manager plugin keeps pinned tabs at the front.
@@ -59,7 +46,7 @@ export function useLiveAssistantPreviewLinesGroup(ctx: UseLiveAssistantPreviewLi
     : 0
 
   return {
-    liveAssistantPreviewLines, liveReasoningPreviewLines, isPreviewMode, visibleTabSessions,
+    isPreviewMode, visibleTabSessions,
     showTabs, showHorizontalTabs, pinnedRowCount,
   }
 }

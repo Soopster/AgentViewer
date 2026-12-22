@@ -1,6 +1,7 @@
 import type { ComposerSessions } from '../../../../lib/composerSessions'
 /** @jsxImportSource @opentui/react */
-import { useComposerSessionState } from '../../../../lib/composerSessions'
+import { useComposerSessionSelect, useComposerSessionState } from '../../../../lib/composerSessions'
+import { NO_SUBAGENT_TEXT, speakingSubagents } from '../../liveTurn'
 import React, { useRef, useState } from 'react'
 import { type TuiLiveToolActivity, type TuiEffort, type TuiPermissionMode, type TuiCodexApproval } from '../types'
 
@@ -16,7 +17,7 @@ export function useLiveTurnState(ctx: UseLiveTurnStateContext) {
 
   const [livePromptSuggestion, setLivePromptSuggestion] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'livePromptSuggestion', null)
   const [liveStatus, setLiveStatus] = useComposerSessionState<'requesting' | 'compacting' | 'retrying' | null>(composerSessions, composerOwnerKey, 'liveStatus', null)
-  const [liveSubagentText, setLiveSubagentText] = useComposerSessionState<Record<string, string>>(composerSessions, composerOwnerKey, 'liveSubagentText', {})
+  const [speakingSubagentIds, setLiveSubagentText] = useComposerSessionSelect<Record<string, string>, string>(composerSessions, composerOwnerKey, 'liveSubagentText', NO_SUBAGENT_TEXT, speakingSubagents)
   const [liveOutputTokens, setLiveOutputTokens] = useComposerSessionState(composerSessions, composerOwnerKey, 'liveOutputTokens', 0)
   const [liveToolActivities, setLiveToolActivities] = useComposerSessionState<TuiLiveToolActivity[]>(composerSessions, composerOwnerKey, 'liveToolActivities', [])
   const [taskBudgetTokens, setTaskBudgetTokens] = useState<number | null>(null)
@@ -36,7 +37,7 @@ export function useLiveTurnState(ctx: UseLiveTurnStateContext) {
   const tuiAddedDirsByKeyRef = useRef(tuiAddedDirsByKey)
 
   return {
-    livePromptSuggestion, setLivePromptSuggestion, liveStatus, setLiveStatus, liveSubagentText,
+    livePromptSuggestion, setLivePromptSuggestion, liveStatus, setLiveStatus, speakingSubagentIds,
     setLiveSubagentText, liveOutputTokens, setLiveOutputTokens, liveToolActivities,
     setLiveToolActivities, taskBudgetTokens, composerEnableWorkflow, setComposerEnableWorkflow,
     tuiEffort, setTuiEffort, tuiPermissionModeByKey, setTuiPermissionModeByKey,

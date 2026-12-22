@@ -18,7 +18,7 @@ export type UseComposerMentionVisibleCountGroupContext = {
   composerSlashOpen: boolean
   composerHistoryOpen: boolean
   composerStashOpen: boolean
-  liveSubagentText: Record<string, string>
+  speakingSubagentIds: string
   liveToolActivities: TuiLiveToolActivity[]
   composerActivitySessionKey: string | null
   selectedSessionIdentity: string | null
@@ -29,7 +29,7 @@ export function useComposerMentionVisibleCountGroup(ctx: UseComposerMentionVisib
   const {
     composerMentionResults, composerSlashCommands, sentHistory, composerStash, composerRewindItems,
     presentationHidesComposer, composerWindowOpen, composerActive, composerMention,
-    composerSlashOpen, composerHistoryOpen, composerStashOpen, liveSubagentText,
+    composerSlashOpen, composerHistoryOpen, composerStashOpen, speakingSubagentIds,
     liveToolActivities, composerActivitySessionKey, selectedSessionIdentity, composerSendState,
   } = ctx
 
@@ -54,10 +54,7 @@ export function useComposerMentionVisibleCountGroup(ctx: UseComposerMentionVisib
   // *between* the scrollbox and the composer. They each take fixed rows when
   // visible — we must subtract them from mainContentHeight so the transcript
   // shrinks instead of pushing the composer off-screen.
-  const hasSubagentTail = useMemo(
-    () => Object.values(liveSubagentText).some((t) => t.trim().length > 0),
-    [liveSubagentText],
-  )
+  const hasSubagentTail = speakingSubagentIds.length > 0
   const activeRunningToolCount = useMemo(
     () => liveToolActivities.reduce((n, a) => (a.status === 'running' ? n + 1 : n), 0),
     [liveToolActivities],

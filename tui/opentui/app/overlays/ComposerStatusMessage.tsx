@@ -2,19 +2,18 @@
 import type { AgentProvider } from '../../../../lib/types'
 import type { TuiThemePalette } from '../../../theme'
 import { fitText } from '../../textLayout'
-import { LivePreviewCard } from '../inlineText'
+import { LiveReplyPreview } from './LiveTurnPreviews'
 import { Spinner } from '../chrome'
 
-export function ComposerStatusMessage({ composerStatusMessage, visibleComposerSending, visibleComposerLiveText, visibleComposerError, hideLiveText, liveAssistantTextCardVisible, composerProvider, liveAssistantPreviewLines, composerAccentColor, theme, visibleAwaitingPersistedTurn, width }: {
+export function ComposerStatusMessage({ composerStatusMessage, visibleComposerSending, visibleLiveText, visibleComposerError, hideLiveText, liveAssistantTextCardVisible, composerProvider, composerAccentColor, theme, visibleAwaitingPersistedTurn, width }: {
   composerStatusMessage: string | null
   visibleComposerSending: boolean
-  visibleComposerLiveText: string
+  visibleLiveText: boolean
   visibleComposerError: string | null
   /** The view draws the streaming reply in the transcript, not above the composer. */
   hideLiveText: boolean
   liveAssistantTextCardVisible: boolean
   composerProvider: AgentProvider | null
-  liveAssistantPreviewLines: string[]
   composerAccentColor: string
   theme: TuiThemePalette
   visibleAwaitingPersistedTurn: boolean
@@ -22,15 +21,9 @@ export function ComposerStatusMessage({ composerStatusMessage, visibleComposerSe
 }) {
   return (
     composerStatusMessage ? (
-        visibleComposerSending && visibleComposerLiveText && !visibleComposerError ? (
+        visibleComposerSending && visibleLiveText && !visibleComposerError ? (
           hideLiveText || liveAssistantTextCardVisible ? null : (
-            <LivePreviewCard
-              title={`● ASSISTANT · ${String(composerProvider ?? 'agent').toUpperCase()} · STREAMING`}
-              lines={liveAssistantPreviewLines}
-              accentColor={composerAccentColor}
-              bodyColor={theme.text}
-              theme={theme}
-            />
+            <LiveReplyPreview provider={composerProvider} accentColor={composerAccentColor} theme={theme} width={width} />
           )
         ) : visibleAwaitingPersistedTurn && !visibleComposerError ? (
           // Reconciling a still-running turn (stall recovery or the brief

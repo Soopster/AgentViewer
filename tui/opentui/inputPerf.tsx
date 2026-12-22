@@ -63,6 +63,7 @@ import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
 import type { TuiDensity, TuiTranscriptView } from '../theme'
 import { sessionIdentityKey } from './sessionIdentity'
+import { installRenderCounts } from './renderCounts'
 import { buildInputPerfMessages, resolveInputPerfFixtureKind } from './inputPerfFixture'
 import { formatTuiFrameBudgetMs, summarizeFrameTimes, TUI_FRAME_BUDGET_MS, TUI_TARGET_FPS } from './performanceBudget'
 
@@ -381,86 +382,8 @@ const path = await import('path')
 // the app's own cost. The check runs once, when the reconciler loads.
 // INPUT_REACT_TRACKS=1 keeps it.
 if (process.env.INPUT_REACT_TRACKS !== '1') (console as { timeStamp?: unknown }).timeStamp = undefined
-// INPUT_COUNT_RENDERS=1: which components render during the timed window, and
-// which state hooks of the components named in INPUT_COUNT_HOOKS changed. A
-// fiber rendered in a commit when it was visited after the previous commit and
-// its props or hooks are new objects.
-type CountFiber = {
-  tag: number; type: unknown; child: CountFiber | null; sibling: CountFiber | null; alternate: CountFiber | null
-  memoizedProps: unknown; memoizedState: unknown; actualStartTime?: number; _debugHookTypes?: string[] | null
-}
-const renderCounts = new Map<string, number>()
-const hookCounts = new Map<string, number>()
-let countRendersNow = false
-let countedCommits = 0
-if (process.env.INPUT_COUNT_RENDERS === '1') {
-  const hookNames = new Set((process.env.INPUT_COUNT_HOOKS ?? '').split(',').filter(Boolean))
-  const propNames = new Set((process.env.INPUT_COUNT_PROPS ?? '').split(',').filter(Boolean))
-  let lastCommitAt = -1
-  let traceCommits = Number(process.env.INPUT_COUNT_TRACE ?? 0)
-  let traceLine: string[] = []
-  const nameOf = (type: unknown): string | null => {
-    const t = type as { displayName?: string; name?: string; type?: unknown; render?: unknown } | null
-    if (typeof type === 'function') return (t?.displayName ?? t?.name) || null
-    if (t && typeof t === 'object') return nameOf(t.type ?? t.render)
-    return null
-  }
-  const countHooks = (name: string, fiber: CountFiber) => {
-    type Hook = { memoizedState: unknown; queue: unknown; next: Hook | null } | null
-    let hook = fiber.memoizedState as Hook
-    let previous = fiber.alternate?.memoizedState as Hook
-    for (let index = 0; hook; index += 1) {
-      if (hook.queue && previous && hook.memoizedState !== previous.memoizedState) {
-        const value = hook.memoizedState
-        const shape = Array.isArray(value) ? `array(${value.length})`
-          : value instanceof Set ? `set(${value.size})`
-          : value instanceof Map ? `map(${value.size})`
-          : typeof value === 'object' && value && 'runtime' in value && 'key' in value ? `ws:${String((value as { key: unknown }).key)}`
-          : typeof value === 'object' && value ? `{${Object.keys(value).slice(0, 4).join(',')}}`
-          : String(JSON.stringify(value)).slice(0, 40)
-        const key = `${name}#${index} ${fiber._debugHookTypes?.[index] ?? ''} ${shape}`
-        hookCounts.set(key, (hookCounts.get(key) ?? 0) + 1)
-        if (traceCommits > 0) traceLine.push(key.replace(`${name}#`, '#'))
-      }
-      hook = hook.next
-      previous = previous?.next ?? null
-    }
-  }
-  const walk = (fiber: CountFiber | null) => {
-    for (let node = fiber; node; node = node.sibling) {
-      const visited = (node.actualStartTime ?? -1) >= lastCommitAt
-      if (visited && (node.tag === 0 || node.tag === 11 || node.tag === 14 || node.tag === 15)) {
-        const alt = node.alternate
-        if (!alt || alt.memoizedProps !== node.memoizedProps || alt.memoizedState !== node.memoizedState) {
-          const name = nameOf(node.type) ?? '(anonymous)'
-          renderCounts.set(name, (renderCounts.get(name) ?? 0) + 1)
-          if (alt && hookNames.has(name)) countHooks(name, node)
-          // INPUT_COUNT_PROPS=Name: which props of that component changed when it re-rendered.
-          if (alt && propNames.has(name) && alt.memoizedProps !== node.memoizedProps) {
-            const before = alt.memoizedProps as Record<string, unknown>, after = node.memoizedProps as Record<string, unknown>
-            const changed = Object.keys({ ...before, ...after }).filter(key => before?.[key] !== after?.[key])
-            const key = `${name} props ${changed.join(',') || '(same values, new object)'}`
-            hookCounts.set(key, (hookCounts.get(key) ?? 0) + 1)
-          }
-        }
-      }
-      if (visited) walk(node.child)
-    }
-  }
-  ;(globalThis as unknown as { __REACT_DEVTOOLS_GLOBAL_HOOK__: unknown }).__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
-    supportsFiber: true, renderers: new Map(), inject: () => 1, checkDCE() {},
-    onScheduleFiberRoot() {}, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {},
-    onCommitFiberRoot(_id: number, root: { current: CountFiber }) {
-      if (countRendersNow) {
-        countedCommits += 1
-        traceLine = []
-        walk(root.current)
-        if (traceCommits > 0) { traceCommits -= 1; console.log(`TRACE commit ${countedCommits}: ${traceLine.join(' | ') || '(no root state changed)'}`) }
-      }
-      lastCommitAt = performance.now()
-    },
-  }
-}
+// Hooks React before anything imports it; see renderCounts.ts for the INPUT_COUNT_* settings.
+const renderCounter = installRenderCounts()
 const React = (await import('react')).default
 const { act } = await import('react')
 const { testRender } = await import('./testRender')
@@ -899,7 +822,7 @@ if (process.env.INPUT_FOCUS_TRACE === '1') {
   console.log('FOCUS TRACE distance-from-bottom per frame:', samples.join(','))
 }
 profileWindowOpen = true
-countRendersNow = true
+renderCounter?.start()
 terminalOutput.counting = true
 let pressesSent = 0
 while (monotonicNow() < until) {
@@ -931,12 +854,8 @@ while (monotonicNow() < until) {
 }
 profileWindowOpen = false
 terminalOutput.counting = false
-countRendersNow = false
-if (process.env.INPUT_COUNT_RENDERS === '1') {
-  console.log(`RENDERS ${countedCommits} commits for ${pressesSent} presses (${(countedCommits / Math.max(pressesSent, 1)).toFixed(2)}/press)`)
-  for (const [name, count] of [...renderCounts].sort((a, b) => b[1] - a[1]).slice(0, Number(process.env.INPUT_COUNT_TOP ?? 30))) console.log(`  ${String(count).padStart(7)}  ${name}`)
-  for (const [key, count] of [...hookCounts].sort((a, b) => b[1] - a[1])) console.log(`  hook ${String(count).padStart(6)}  ${key}`)
-}
+renderCounter?.stop()
+renderCounter?.report(pressesSent, 'press')
 if (scenario.scrolls && moved === 0) skip('the transcript never moved during the timed window')
 const cardsCrossed = Number.isFinite(minCardIndex) ? maxCardIndex - minCardIndex : 0
 if (!useRealSessions && scenario.minCardsCrossed && cardsCrossed < scenario.minCardsCrossed) {

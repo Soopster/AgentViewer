@@ -7,7 +7,7 @@ import { type TuiTranscriptCard } from '../../../format'
 import { type ThreadedMessage } from '../../../../lib/threading'
 import { type Session } from '../../../../lib/types'
 
-export function TaskSidePanelFrame({ taskPanelVisible, effectiveSurfacePanelWidth, effectiveTaskPanelWidth, surfacePanelHeight, taskPanelMessages, composerLiveTodos, selectedSession, theme, visibleTranscriptCards, jumpToTranscriptIndex, taskPanelTab, liveSubagentText }: {
+export function TaskSidePanelFrame({ taskPanelVisible, effectiveSurfacePanelWidth, effectiveTaskPanelWidth, surfacePanelHeight, taskPanelMessages, composerLiveTodos, selectedSession, theme, visibleTranscriptCards, jumpToTranscriptIndex, taskPanelTab }: {
   taskPanelVisible: boolean
   effectiveSurfacePanelWidth: number
   effectiveTaskPanelWidth: number
@@ -19,7 +19,6 @@ export function TaskSidePanelFrame({ taskPanelVisible, effectiveSurfacePanelWidt
   visibleTranscriptCards: TuiTranscriptCard[]
   jumpToTranscriptIndex: (index: number) => void
   taskPanelTab: 'agents' | 'tasks'
-  liveSubagentText: Record<string, string>
 }) {
   return (
     taskPanelVisible ? (
@@ -46,7 +45,6 @@ export function TaskSidePanelFrame({ taskPanelVisible, effectiveSurfacePanelWidt
                 if (idx >= 0) jumpToTranscriptIndex(idx)
               }}
               tab={taskPanelTab}
-              liveSubagentText={liveSubagentText}
             />
           </box>
         ) : null

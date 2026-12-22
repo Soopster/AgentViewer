@@ -81,7 +81,7 @@ export type UseRenderSurfaceLayerGroupContext = {
   watchedCoordinator: ProtocolRunSnapshot | null
   reportWindowActivity: (key: string, version: string, errorVersion: string | null) => void
   composerSendState: SendState
-  composerLiveText: string
+  hasLiveText: boolean
   composerActivitySessionKey: string | null
   focusSplitPane: (paneIndex: number) => void
   splitPaneActions: { close: (paneIndex: number) => void; promote: (session: Session) => void; loadEarlier: (session: Session) => Promise<void>; openLayout: () => void; fullscreen: () => void; sessionMenu: (session: Session, source: 'rail' | 'tab' | 'pane', point: MenuPoint, paneIndex?: number) => void; }
@@ -127,7 +127,7 @@ export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContex
     agentToolCursorByGroupKey, selectAgentTool, thinkingMode, diffLayout, imessageStyle,
     transcriptWidth, transcriptView, viewSpec, splitPaneLiveMessages, liveTranscriptBaselineRef,
     splitPaneRunningKeys, badgeForWindow, watchedCoordinator, reportWindowActivity,
-    composerSendState, composerLiveText, composerActivitySessionKey, focusSplitPane,
+    composerSendState, hasLiveText, composerActivitySessionKey, focusSplitPane,
     splitPaneActions, stickyHeaders, lightweightWindows, noteTranscriptLinkPress,
     openTranscriptLinkAt, openCardAsyncQuestions, floatGestureHandlers, sessionDragHandlers,
     splitPaneShouldYield, sessionDragImplRef, activateWindowTab, windowKeyTitle, closeWindowTab,
@@ -153,7 +153,7 @@ export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContex
     syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls, agentToolCursorByGroupKey,
     selectAgentTool, thinkingMode, diffLayout, imessageStyle, transcriptWidth, transcriptView, viewSpec,
     splitPaneLiveMessages, liveTranscriptBaselineRef, splitPaneRunningKeys, badgeForWindow,
-    watchedCoordinator, reportWindowActivity, composerSendState, composerLiveText,
+    watchedCoordinator, reportWindowActivity, composerSendState, hasLiveText,
     composerActivitySessionKey, focusSplitPane, splitPaneActions, stickyHeaders,
     lightweightWindows, noteTranscriptLinkPress, openTranscriptLinkAt, openCardAsyncQuestions,
     floatGestureHandlers, sessionDragHandlers, splitPaneShouldYield, renderWindowTabs,

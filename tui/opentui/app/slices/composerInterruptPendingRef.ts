@@ -66,7 +66,6 @@ export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPen
     sequenceFingerprint: string
     startedAt: number
   }>())
-  const liveTranscriptMessagesRef = useRef<ThreadedMessage[]>([])
   const awaitingPersistedTurnRef = composerSessions.ref(composerOwnerKey, 'awaitingPersistedTurnRef', false)
   const liveTextFlushTimerRef = composerSessions.ref<ReturnType<typeof setTimeout> | null>(composerOwnerKey, 'liveTextFlushTimerRef', null)
   const pendingLiveTextRef = composerSessions.ref(composerOwnerKey, 'pendingLiveTextRef', '')
@@ -130,7 +129,7 @@ export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPen
   return {
     composerInterruptPendingRef, composerTextareaRef, composerPastePartTypeIdRef,
     composerCursorOffsetRef, terminalSelectionRef, liveToolIndexesRef, liveToolInputJsonRef,
-    liveTranscriptBaselineRef, liveTranscriptMessagesRef, awaitingPersistedTurnRef,
+    liveTranscriptBaselineRef, awaitingPersistedTurnRef,
     liveTextFlushTimerRef, pendingLiveTextRef, pendingLiveReasoningRef, liveTextTargetSessionRef,
     loadingDetailRef, foregroundLoadInFlightRef, pendingForegroundLoadRef, navSelectStartRef,
     navPaintedKeyRef, navDetailSetAtRef, backgroundRefreshInFlightRef, sessionDetailMtimeRef,

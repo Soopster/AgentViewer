@@ -34,6 +34,7 @@ npm run tui:dev                # OpenTUI with --watch
 npm run tui:check              # type-check OpenTUI surface (tsc --noEmit via tsconfig.opentui.json)
 npm run tui:navperf            # session-navigation latency against your real local sessions
 npm run tui:inputperf          # per-keystroke render cost for each navigation surface
+npm run tui:streamperf         # CPU and render cost while a turn streams (reply, subagent, tool input)
 npm run tui:ink                # legacy Ink TUI
 ```
 
@@ -658,6 +659,19 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   both `readerWindowSmoke` views pass unchanged, which is what says the restore anchors survive.
   The harnesses cannot resolve a few ms against their own variance; profile, below, and A/B
   interleaved.
+- **A streaming turn is shape in the root and content in `tui/opentui/liveTurn.tsx`.** The root holds which live
+  messages exist, whether a tool has its result and whether there is any text yet (`hasLiveText`,
+  `hasLiveReasoning`, `speakingSubagentIds`); the text itself is in a store only the window or preview drawing it
+  reads (`useLiveContent`, `useLiveComposerValue`, both paced to the flush interval). The root's copy catches up
+  every `LIVE_SETTLE_MS`, for search, the outline and copy. Held in root state, each flush re-rendered the whole
+  workspace, and subagent text and tool input were not batched at all. **Do not put streamed text back in root
+  state or pass it down as a prop.** A structural change still commits through a functional updater, so a removal
+  queued in a transition stays with the persisted reply that replaces it. `npm run tui:streamperf` at 100 deltas/s,
+  root renders per second: reply 83 → 8, subagent 101 → 0.6, tool input 200 → 8; CPU ms/s 622 → 515, 505 → 236,
+  773 → 527. `liveTurnSmoke.tsx` pins it.
+- **Everything that moves steps on one clock** (`app/animationClock.ts`, `useAnimationBeat`). A step is a commit and
+  a terminal frame, so two spinners on their own timers cost two of each. Beats fall on multiples of their period, so
+  use a multiple of `ANIMATION_STEP_MS`. Never `setInterval` a frame counter. Waiting on a turn: 140 → 93 CPU ms/s.
 - **An idle app must not re-render its root, and must not animate fast.** The live-turn registry
   poll (every 1.5s from boot) stored fresh `waiting`/`attention` arrays per poll, re-rendering the
   root — mounted transcript included — 20 times per 30s idle with nothing changing; equal arrays

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { LiveTranscriptStore } from '../../liveTurn'
 import type { RefObject } from 'react'
 import type { MutableRefObject } from 'react'
 import type { TranscriptSessionLoader } from '../../transcriptSessionLoader'
@@ -75,7 +76,7 @@ export type RefreshSelectedSessionDetailContext = {
   sessionContextUsageCacheRef: React.RefObject<Map<string, ContextUsage | null>>
   sessionMetadataFetchedAtRef: React.RefObject<Map<string, number>>
   pendingLiveTextRef: React.MutableRefObject<string>
-  liveTranscriptMessagesRef: React.RefObject<ThreadedMessage[]>
+  liveTranscriptStore: LiveTranscriptStore
   ownsComposerStream: (key: string) => boolean
   setLiveTranscriptMessages: React.Dispatch<React.SetStateAction<ThreadedMessage[]>>
   liveToolIndexesRef: React.MutableRefObject<Map<number, string>>
@@ -94,7 +95,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
     selectedSessionKeyRef, setContextUsage, setContextUsageStatus, refreshSessionMetadata,
     setError, refreshSelectedSessionDetail, detailRequestRef, openTabSessionsRef,
     sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, pendingLiveTextRef,
-    liveTranscriptMessagesRef, ownsComposerStream, setLiveTranscriptMessages, liveToolIndexesRef,
+    liveTranscriptStore, ownsComposerStream, setLiveTranscriptMessages, liveToolIndexesRef,
     liveToolInputJsonRef, setComposerLiveText, setAwaitingPersistedTurn, sessionDetailRef,
   } = ctx
   if (foreground === undefined) foreground = true
@@ -236,7 +237,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
         || progress.summary.sequenceFingerprint !== liveBaseline.sequenceFingerprint
       if (persistedTurnArrived) {
         const liveAssistantVisible = Boolean(pendingLiveTextRef.current.trim())
-          || hasLiveAssistantMessage(liveTranscriptMessagesRef.current, cacheKeyForGuards)
+          || hasLiveAssistantMessage(liveTranscriptStore.latest(), cacheKeyForGuards)
         // Applied inside the transition below, with the detail that replaces
         // it: dropping the live overlay as an urgent update committed a frame
         // before the persisted rows, and the reply blinked out between them.

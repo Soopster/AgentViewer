@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { LiveTranscriptStore } from '../../liveTurn'
 import type { RefObject } from 'react'
 import type { MutableRefObject } from 'react'
 import type { TranscriptSessionLoader } from '../../transcriptSessionLoader'
@@ -52,7 +53,7 @@ export type UseRefreshSelectedSessionDetailGroupContext = {
   sessionContextUsageCacheRef: React.RefObject<Map<string, ContextUsage | null>>
   sessionMetadataFetchedAtRef: React.RefObject<Map<string, number>>
   pendingLiveTextRef: React.MutableRefObject<string>
-  liveTranscriptMessagesRef: React.RefObject<ThreadedMessage[]>
+  liveTranscriptStore: LiveTranscriptStore
   ownsComposerStream: (key: string) => boolean
   setLiveTranscriptMessages: React.Dispatch<React.SetStateAction<ThreadedMessage[]>>
   liveToolIndexesRef: React.MutableRefObject<Map<number, string>>
@@ -117,7 +118,7 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     showToolCallsRef, sessionDetailCacheRef, navDetailSetAtRef, setSessionDetail, setLoadingDetail,
     selectedSessionKeyRef, setContextUsage, setContextUsageStatus, refreshSessionMetadata,
     setError, detailRequestRef, openTabSessionsRef, sessionContextUsageCacheRef,
-    sessionMetadataFetchedAtRef, pendingLiveTextRef, liveTranscriptMessagesRef, ownsComposerStream,
+    sessionMetadataFetchedAtRef, pendingLiveTextRef, liveTranscriptStore, ownsComposerStream,
     setLiveTranscriptMessages, liveToolIndexesRef, liveToolInputJsonRef, setComposerLiveText,
     setAwaitingPersistedTurn, sessionDetailRef, visibleTranscriptCards, jumpToTranscriptIndex,
     setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKey,
@@ -141,7 +142,7 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     selectedSessionKeyRef, setContextUsage, setContextUsageStatus, refreshSessionMetadata,
     setError, refreshSelectedSessionDetail, detailRequestRef, openTabSessionsRef,
     sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, pendingLiveTextRef,
-    liveTranscriptMessagesRef, ownsComposerStream, setLiveTranscriptMessages, liveToolIndexesRef,
+    liveTranscriptStore, ownsComposerStream, setLiveTranscriptMessages, liveToolIndexesRef,
     liveToolInputJsonRef, setComposerLiveText, setAwaitingPersistedTurn, sessionDetailRef,
   }, session, foreground), [refreshSessionMetadata, loader])
 

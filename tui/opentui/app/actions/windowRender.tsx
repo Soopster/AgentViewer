@@ -82,7 +82,6 @@ export type RenderSurfaceBodyInnerContext = {
   selectedSession: Session | null
   visibleTranscriptCards: TuiTranscriptCard[]
   jumpToTranscriptIndex: (index: number) => void
-  liveSubagentText: Record<string, string>
   attentionItems: AttentionItem[]
   attentionRespondingId: string | null
   respondToAttentionItem: (item: AttentionItem, response: PermissionResponse) => Promise<void>
@@ -105,7 +104,7 @@ export function runRenderSurfaceBodyInner(ctx: RenderSurfaceBodyInnerContext, ki
     fileHistoryPath, editorInitialPath, editorInitialLine, theme, composerAccentColor,
     surfacePluginKeyRef, surfacePluginCaptureChange, runCommandForPlugin, readPanelMessages,
     composerLiveTodos, selectedSession, visibleTranscriptCards, jumpToTranscriptIndex,
-    liveSubagentText, attentionItems, attentionRespondingId, respondToAttentionItem,
+    attentionItems, attentionRespondingId, respondToAttentionItem,
     openAttentionSession, dismissAttentionItem,
     showNotice, sessionDetail, pinnedSessionOf, bookmarkKeys,
     renderer, appendDiffCommentPromptToComposer,
@@ -175,7 +174,6 @@ export function runRenderSurfaceBodyInner(ctx: RenderSurfaceBodyInnerContext, ki
             if (idx >= 0) jumpToTranscriptIndex(idx)
           }}
           tab="agents"
-          liveSubagentText={liveSubagentText}
         />
       )
     // Popovers in windows: `close` there leaves the window (Esc, q), so the
@@ -231,7 +229,7 @@ export type RenderSplitPaneContext = {
   watchedCoordinator: ProtocolRunSnapshot | null
   reportWindowActivity: (key: string, version: string, errorVersion: string | null) => void
   composerSendState: SendState
-  composerLiveText: string
+  hasLiveText: boolean
   composerActivitySessionKey: string | null
   focusSplitPane: (paneIndex: number) => void
   splitPaneActions: { close: (paneIndex: number) => void; promote: (session: Session) => void; loadEarlier: (session: Session) => Promise<void>; openLayout: () => void; fullscreen: () => void; sessionMenu: (session: Session, source: 'rail' | 'tab' | 'pane', point: MenuPoint, paneIndex?: number) => void; }
@@ -255,7 +253,7 @@ export function runRenderSplitPane(ctx: RenderSplitPaneContext, splitSession: Se
     syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls, agentToolCursorByGroupKey,
     selectAgentTool, thinkingMode, diffLayout, imessageStyle, transcriptWidth, transcriptView, viewSpec,
     splitPaneLiveMessages, liveTranscriptBaselineRef, splitPaneRunningKeys, badgeForWindow,
-    watchedCoordinator, reportWindowActivity, composerSendState, composerLiveText,
+    watchedCoordinator, reportWindowActivity, composerSendState, hasLiveText,
     composerActivitySessionKey, focusSplitPane, splitPaneActions, stickyHeaders,
     lightweightWindows, noteTranscriptLinkPress, openTranscriptLinkAt, openCardAsyncQuestions,
     floatGestureHandlers, sessionDragHandlers, splitPaneShouldYield, renderWindowTabs,
@@ -314,13 +312,12 @@ return (
       onActivity={reportWindowActivity}
       // Streaming text belongs to whichever session the composer is
       // sending to; show it in the pane when that's this pane.
-      liveText={
+      hasLiveText={
         composerSendState === 'sending'
-        && composerLiveText
+        && hasLiveText
         && composerActivitySessionKey === sessionKey(splitSession)
         && !(splitPaneLiveMessages.get(sessionKey(splitSession)) ?? []).some(isLiveAssistantTextMessage)
-          ? composerLiveText
-          : null
+
       }
       onActivate={focusSplitPane}
       onClosePane={splitPaneActions.close}

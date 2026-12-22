@@ -43,6 +43,16 @@ export function createComposerSessions() {
 }
 export type ComposerSessions = ReturnType<typeof createComposerSessions>
 
+/** The setter, with only what `select` picks out of the value: a caller that needs to know whether
+ * there is streamed text, not what it says, does not render again as it grows. */
+export function useComposerSessionSelect<T, S extends string | number | boolean>(store: ComposerSessions, key: string, name: string, initial: T, select: (value: T) => S): [S, Dispatch<SetStateAction<T>>] {
+  const subscribe = useCallback((listener: () => void) => store.subscribe(key, name, listener), [store, key, name])
+  const read = () => select(store.get(key, name, initial))
+  const value = useSyncExternalStore(subscribe, read, read)
+  const set = useCallback((action: SetStateAction<T>) => store.set(key, name, initial, action), [store, key, name])
+  return [value, set]
+}
+
 export function useComposerSessionState<T>(store: ComposerSessions, key: string, name: string, initial: T | (() => T)): [T, Dispatch<SetStateAction<T>>] {
   const read = () => store.get(key, name, initial)
   const subscribe = useCallback((listener: () => void) => store.subscribe(key, name, listener), [store, key, name])

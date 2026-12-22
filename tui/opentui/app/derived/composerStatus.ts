@@ -151,13 +151,13 @@ export type ComposerStatusBlockHeightContext = {
   livePromptSuggestion: string | null
   composerSendState: SendState
   hasComposerStatusMessage: boolean
-  visibleComposerLiveText: string
+  visibleLiveText: boolean
   visibleComposerError: string | null
   hideLiveText: boolean
   liveAssistantTextCardVisible: boolean
   visibleAwaitingPersistedTurn: boolean
   liveStatus: 'requesting' | 'compacting' | 'retrying' | null
-  composerLiveReasoning: string
+  hasLiveReasoning: boolean
   hideLiveReasoning: boolean
   reattachedRunning: boolean
   composerTargetSession: Session | null
@@ -172,8 +172,8 @@ export function runComposerStatusBlockHeight(ctx: ComposerStatusBlockHeightConte
     presentationHidesComposer, visibleComposerSending, embeddedComposer,
     composerTurnStatusInBorder, composerActivityVisible, hasSubagentTail,
     visibleLiveToolActivities, visibleRunningToolCount, livePromptSuggestion, composerSendState,
-    hasComposerStatusMessage, visibleComposerLiveText, visibleComposerError, hideLiveText,
-    liveAssistantTextCardVisible, visibleAwaitingPersistedTurn, liveStatus, composerLiveReasoning,
+    hasComposerStatusMessage, visibleLiveText, visibleComposerError, hideLiveText,
+    liveAssistantTextCardVisible, visibleAwaitingPersistedTurn, liveStatus, hasLiveReasoning,
     hideLiveReasoning, reattachedRunning, composerTargetSession, sessionDetail, pendingPermissions,
     questionPickerPlan, width,
   } = ctx
@@ -189,14 +189,14 @@ return (() => {
   if (visibleLiveToolActivities.length > 0 && visibleRunningToolCount > 0) rows += 2
   if (livePromptSuggestion && composerSendState !== 'sending') rows += 2
   if (hasComposerStatusMessage) {
-    const streamingResponse = visibleComposerSending && visibleComposerLiveText && !visibleComposerError
+    const streamingResponse = visibleComposerSending && visibleLiveText && !visibleComposerError
     rows += streamingResponse
       ? hideLiveText || liveAssistantTextCardVisible ? 0 : LIVE_PREVIEW_HEIGHT
       : 2
   }
   if (visibleAwaitingPersistedTurn && !embeddedComposer) rows += 2
   if ((liveStatus === 'retrying' || liveStatus === 'compacting') && visibleComposerSending) rows += 2
-  if (visibleComposerSending && composerLiveReasoning.trim() && !hideLiveReasoning) rows += composerTargetSession?.provider === 'codex' ? 3 : LIVE_PREVIEW_HEIGHT
+  if (visibleComposerSending && hasLiveReasoning && !hideLiveReasoning) rows += composerTargetSession?.provider === 'codex' ? 3 : LIVE_PREVIEW_HEIGHT
   // Reattached-turn banner (rendered when a turn runs without an owned stream).
   if (!visibleComposerSending && reattachedRunning && !visibleAwaitingPersistedTurn && !embeddedComposer) rows += 2
   // Codex external-writer banner — another Codex client owns the rollout,

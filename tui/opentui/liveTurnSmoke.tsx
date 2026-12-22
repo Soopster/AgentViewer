@@ -1,0 +1,124 @@
+/** @jsxImportSource @opentui/react */
+// A streaming turn is shape in the root and content in its own store (liveTurn.tsx), and every
+// moving decoration steps on one clock (animationClock.ts). Pins what neither shows on screen:
+// growth does not commit the root, a queued removal keeps the newest text, content is pruned,
+// readers are paced, and related beats land together.
+import assert from 'assert'
+import React, { useState } from 'react'
+import { testRender, act } from './testRender'
+import type { ThreadedMessage } from '../../lib/threading'
+import { createLiveTranscriptStore, LiveTurnProvider, onlyContentGrew, paced, useLiveContent } from './liveTurn'
+import { ANIMATION_STEP_MS, runningAnimationBeats, subscribeAnimationBeat, useAnimationBeat } from './app/animationClock'
+import { createComposerSessions } from '../../lib/composerSessions'
+
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const text = (uuid: string, value: string): ThreadedMessage => ({ uuid, role: 'assistant', provider: 'claude', blocks: [{ type: 'text', text: value }] }) as unknown as ThreadedMessage
+const tool = (uuid: string, input: string, result?: string): ThreadedMessage => ({
+  uuid, role: 'assistant', provider: 'claude',
+  blocks: [{ type: 'tool_thread', toolUse: { type: 'tool_use', id: 't', name: 'Bash', input: { command: input } }, ...(result ? { result: { type: 'tool_result', tool_use_id: 't', content: result } } : {}) }],
+}) as unknown as ThreadedMessage
+
+assert(onlyContentGrew([text('a', 'x')], [text('a', 'xy')]), 'more text is growth')
+assert(onlyContentGrew([tool('b', 'l')], [tool('b', 'ls')]), 'more tool input is growth')
+assert(!onlyContentGrew([text('a', '')], [text('a', 'x')]), 'the first text is a change of shape')
+assert(!onlyContentGrew([tool('b', 'ls')], [tool('b', 'ls', 'done')]), 'a result is a change of shape')
+assert(!onlyContentGrew([text('a', 'x')], [text('a', 'x'), text('b', 'y')]), 'a new message is a change of shape')
+assert(!onlyContentGrew([text('a', 'x')], [text('b', 'x')]), 'another message is a change of shape')
+
+// The root's state, committed by hand, so a commit can be held back as a transition holds it.
+let root: ThreadedMessage[] = []
+let commits = 0
+let queued: Array<(messages: ThreadedMessage[]) => ThreadedMessage[]> | null = null
+const store = createLiveTranscriptStore((action) => {
+  commits += 1
+  const apply = typeof action === 'function' ? action : () => action
+  if (queued) queued.push(apply)
+  else root = apply(root)
+}, 60)
+const shown = (messages: ThreadedMessage[]) => messages.map(message => `${message.uuid}:${(message.blocks[0] as { text: string }).text}`).join(' ')
+
+store.publish([text('a', 'one')])
+assert.strictEqual(commits, 1)
+for (const value of ['one two', 'one two three']) store.publish(messages => messages.map(message => message.uuid === 'a' ? text('a', value) : message))
+assert.strictEqual(commits, 1, 'growing text does not commit the root')
+assert.strictEqual(shown(root), 'a:one')
+assert.strictEqual(shown(store.current(root)), 'a:one two three', 'a reader sees the newest text')
+await wait(90)
+assert.strictEqual(commits, 2, 'the root catches up once')
+assert.strictEqual(shown(root), 'a:one two three')
+
+// The reply's removal waits with the persisted transcript that replaces it.
+store.publish(messages => messages.map(message => text(message.uuid, 'one two three four')))
+queued = []
+store.publish([])
+assert.strictEqual(shown(store.current(root)), 'a:one two three four', 'a removal still queued does not take back text on screen')
+store.prune(root)
+assert.strictEqual(shown(store.current(root)), 'a:one two three four', 'nor does a prune before it lands')
+const removal = queued
+queued = null
+// A new message commits at once, and must not carry the queued removal with it.
+store.publish(messages => [...messages, text('b', 'next')])
+assert.strictEqual(shown(root), 'a:one two three four b:next')
+for (const apply of removal) root = apply(root)
+assert.deepStrictEqual(root, [])
+store.publish([])
+store.prune(root)
+assert.strictEqual(store.size(), 0, 'content goes with its message')
+store.dispose()
+
+// Readers are paced: at once when quiet, then once per interval, with the last one delivered.
+let calls = 0
+const pace = paced(() => { calls += 1 }, () => 40)
+for (let i = 0; i < 20; i++) pace.notify()
+assert.strictEqual(calls, 1, 'the first is immediate and the rest wait')
+await wait(70)
+assert.strictEqual(calls, 2, 'the rest arrive as one')
+pace.notify(); pace.notify(); pace.cancel()
+const held = calls
+await wait(60)
+assert.strictEqual(calls, held, 'a cancelled reader is not called')
+
+// Beats of related periods land in the same step.
+const at: Record<string, number[]> = { slow: [], fast: [] }
+const stopFast = subscribeAnimationBeat(40, () => at.fast!.push(performance.now()))
+await wait(13)
+const stopSlow = subscribeAnimationBeat(80, () => at.slow!.push(performance.now()))
+await wait(500)
+stopFast(); stopSlow()
+assert.strictEqual(runningAnimationBeats(), 0, 'nobody watching means no timer')
+const onGrid = at.fast!.filter(time => Math.abs(time - Math.round(time / 40) * 40) < 9).length
+assert(onGrid > at.fast!.length * 0.6, `beats sit on multiples of their period (${onGrid} of ${at.fast!.length})`)
+const stopped = at.fast!.length
+assert(at.slow!.length >= 3, 'the slow beat runs')
+for (const time of at.slow!) assert(at.fast!.some(other => Math.abs(other - time) < 2), 'a slow beat shares its instant with a fast one')
+await wait(60)
+assert.strictEqual(at.fast!.length, stopped, 'nobody watching means no steps')
+
+// In the tree: the window drawing the text re-renders, the component holding the shape does not.
+let shapeRenders = 0
+let publish: ReturnType<typeof createLiveTranscriptStore>['publish'] = () => {}
+const sessions = createComposerSessions()
+function Content({ messages }: { messages: ThreadedMessage[] }) {
+  return <text>{shown(useLiveContent(messages)) || 'empty'}</text>
+}
+const Beat = ({ active }: { active: boolean }) => <text>{`beat ${useAnimationBeat(ANIMATION_STEP_MS, active) > 0 ? 'moved' : 'still'}`}</text>
+function Shape() {
+  shapeRenders += 1
+  const [messages, commit] = useState<ThreadedMessage[]>([])
+  const [live] = useState(() => createLiveTranscriptStore(commit, 10_000))
+  publish = live.publish
+  return <LiveTurnProvider transcript={live} sessions={sessions} ownerKey="s"><box flexDirection="column"><Content messages={messages} /><Beat active={messages.length > 0} /></box></LiveTurnProvider>
+}
+const setup = await testRender(<Shape />, { width: 60, height: 6 })
+await act(async () => { publish([text('a', 'hello')]); await wait(30) })
+assert(setup.captureCharFrame().includes('a:hello') )
+const before = shapeRenders
+for (let i = 0; i < 10; i++) await act(async () => { publish([text('a', `hello ${i}`)]); await wait(25) })
+await act(async () => { await wait(150) })
+const frame = setup.captureCharFrame()
+assert(frame.includes('a:hello 9'), `the window shows the newest text:\n${frame}`)
+assert(frame.includes('beat moved'))
+assert.strictEqual(shapeRenders, before, 'text that grew did not render the component holding the shape')
+
+console.log('liveTurnSmoke: ok')
+process.exit(0)

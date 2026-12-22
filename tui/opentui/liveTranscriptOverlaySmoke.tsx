@@ -37,7 +37,7 @@ function StreamingOverlay() {
       selectedSessionTarget: { ...session },
       sessionDetail: { info: null, rawMessages, threadedMessages: persisted, contextUsage: null },
       liveTranscriptBaselineRef: baseline,
-      composerLiveText: 'Streaming reply', liveTranscriptMessages: messages,
+      hasLiveText: true, liveTranscriptMessages: messages,
       liveTranscriptMessagesForSession: visibleComposerMessages(messages, persistedIndex),
       awaitingPersistedTurn: false, ownsComposerStream: () => true,
       setLiveTranscriptMessages: update => { cleanupUpdates++; setMessages(update) },

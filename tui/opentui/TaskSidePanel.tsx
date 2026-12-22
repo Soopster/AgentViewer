@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useLiveSubagentText } from './liveTurn'
 import { ClickableTabs, dispatchRootKey, KeyHints, keyFromLabel } from './mouseKeys'
 import { useMemo } from 'react'
 import type { TuiThemePalette } from '../theme'
@@ -25,7 +26,6 @@ type Props = {
   session?: Session | null
   onSelectTask: (eventUuid: string) => void
   tab: 'tasks' | 'agents'
-  liveSubagentText?: Record<string, string>
 }
 
 const STATUS_GLYPH: Record<TaskState['status'], string> = {
@@ -183,8 +183,8 @@ export function TaskSidePanel({
   todos: liveTodos,
   onSelectTask,
   tab,
-  liveSubagentText,
 }: Props) {
+  const liveSubagentText = useLiveSubagentText()
   // ── Tasks ────────────────────────────────────────────────────────────────
   const registry = useMemo(() => {
     const r = buildTaskRegistry(messages)
@@ -229,7 +229,7 @@ export function TaskSidePanel({
           id: block.toolUse.id,
           description: compactText(input.description ?? input.prompt ?? ''),
           subagentType: input.subagent_type ?? '',
-          liveText: liveSubagentText?.[block.toolUse.id] ?? '',
+          liveText: liveSubagentText[block.toolUse.id] ?? '',
           status: task ? agentStatusFromTask(task, resultStatus) : resultStatus,
           totalTokens: task?.totalTokens,
           toolUses: task?.toolUses,

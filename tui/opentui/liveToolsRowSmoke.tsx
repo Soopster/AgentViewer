@@ -12,13 +12,13 @@ const acts = [
 async function frame(extra: Record<string, unknown>, list = acts) {
   const base: any = {
     presentationHidesComposer: false, liveStatus: null, visibleComposerSending: true, theme: DARK_THEME, width: 80,
-    composerLiveReasoning: '', hideLiveReasoning: true, composerProvider: 'claude', tuiEffort: 'off', composerThinkingTokens: 0, codexThinking: false,
-    liveReasoningPreviewLines: [], embeddedComposer: false, composerTurnStatusInBorder: false, dotStatus: true, hideLiveText: true,
+    hasLiveReasoning: false, hideLiveReasoning: true, composerProvider: 'claude', tuiEffort: 'off', codexThinking: false,
+    embeddedComposer: false, composerTurnStatusInBorder: false, dotStatus: true, hideLiveText: true,
     densityState: { bodyIndent: 2 }, composerSendStartedAt: null, composerWaitingStatusSeed: 0, composerWaitingSuffix: '',
     workingAnimation: 'static', composerWaitingOnUser: false, reattachedRunning: false, visibleAwaitingPersistedTurn: false,
     composerTargetSession: null, externalWriter: false, visibleLiveToolActivities: list, visibleRunningToolCount: list.filter(a => a.status === 'running').length,
-    composerActivityVisible: true, liveSubagentText: {}, livePromptSuggestion: '', composerSendState: 'idle', composerStatusMessage: null,
-    visibleComposerLiveText: '', visibleComposerError: null, liveAssistantTextCardVisible: false, liveAssistantPreviewLines: [], composerAccentColor: '#fff',
+    composerActivityVisible: true, livePromptSuggestion: '', composerSendState: 'idle', composerStatusMessage: null,
+    visibleLiveText: false, visibleComposerError: null, liveAssistantTextCardVisible: false, composerAccentColor: '#fff',
     ...extra,
   }
   const t = await testRender(<ComposerStatusStack {...base} />, { width: 80, height: 6 })

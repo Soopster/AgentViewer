@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import { useLiveContent } from '../liveTurn'
+import { LiveReplyLine } from './overlays/LiveTurnPreviews'
 import { scrollbackPositions } from '../scrollbackPositions'
 import { scrollbackCards } from '../scrollbackDocument'
 import { projectedPrefix, withLiveSuffix } from './liveProjection'
@@ -317,7 +319,8 @@ export type SplitTranscriptPaneProps = {
   agentToolCursorByGroupKey: Record<string, string>
   onSelectAgentTool: (groupKey: string, toolKey: string) => void
   onActivity: (key: string, version: string, errorVersion: string | null) => void
-  liveText: string | null
+  /** The composer's running turn answers here and its text has no live card yet. */
+  hasLiveText: boolean
   registerHandle: (paneIndex: number, handle: SplitPaneHandle | null, expected?: SplitPaneHandle) => void
   onActivate: (paneIndex: number) => void
   /** Title bar actions target this window. */
@@ -384,7 +387,7 @@ export function SplitTranscriptPaneInner({
   frameless = false,
   searchQuery,
   activeSearchKey,
-  liveMessages,
+  liveMessages: liveShape,
   liveBaselineCount,
   running,
   attentionBadge,
@@ -393,7 +396,7 @@ export function SplitTranscriptPaneInner({
   diffControls,
   agentToolCursorByGroupKey,
   onSelectAgentTool,
-  liveText,
+  hasLiveText,
   registerHandle,
   onActivate,
   onClosePane,
@@ -432,7 +435,7 @@ export function SplitTranscriptPaneInner({
   })
 
   const [foldedTurns, setFoldedTurns] = useState<ReadonlySet<string>>(() => new Set())
-  const active = running || liveMessages.length > 0 || Boolean(liveText)
+  const active = running || liveShape.length > 0 || hasLiveText
   const background = process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS !== '0' && !selected && !searchQuery && !focused && !active
   const indexed = background && !lightweight && !foldedTurns.size && viewSpec.flow === 'stream'
     && viewSpec.cursor === 'none' && viewSpec.cardFilter === 'no-system' && viewSpec.toolGrouping === 'stream'
@@ -465,7 +468,8 @@ export function SplitTranscriptPaneInner({
   const visible = useWindowVisible()
   // An idle pane has no provider echoes to reconcile. Building this index
   // otherwise scans every persisted message and block on every tab open.
-  const hasLiveMessages = visible && liveMessages.length > 0
+  const hasLiveMessages = visible && liveShape.length > 0
+  const liveMessages = useLiveContent(liveShape, visible)
   const paneMessageIndex = useMemo(() => {
     if (!hasLiveMessages) return null
     return persistedPaneDetail ? getComposerHistoryIndex(persistedPaneDetail, liveBaselineCount) : indexComposerMessages([])
@@ -541,14 +545,15 @@ export function SplitTranscriptPaneInner({
 
   const persistedError = lastPersistedError(cards)
   const activityReport = useMemo(() => {
-    if (range && !liveCards.length && !liveText && status === 'ready') return { version: range.version, errorVersion: range.errorVersion }
+    if (range && !liveCards.length && !hasLiveText && status === 'ready') return { version: range.version, errorVersion: range.errorVersion }
     const last = liveCards.at(-1) ?? cards.at(-1)
     const errorCard = liveCards.findLast(card => card.lines.some(line => line.tone === 'result_error')) ?? persistedError
     return {
-      version: compactStableFingerprint([cards.length, last?.key, last?.searchText, liveText]),
+      version: compactStableFingerprint([cards.length, last?.key, last?.searchText, hasLiveText]),
       errorVersion: status === 'error' ? `load:${compactStableFingerprint(error)}` : errorCard ? compactStableFingerprint([errorCard.key, errorCard.searchText]) : null,
     }
-  }, [cards, range, persistedError, liveCards, liveText, status, error])
+  // Keyed on the turn's shape, not its text: a badge does not need every flush, and each report is a commit.
+  }, [cards, range, persistedError, liveShape, hasLiveText, status, error])
   useEffect(() => {
     if (status !== 'loading') onActivity(key, activityReport.version, activityReport.errorVersion)
   }, [onActivity, key, status, activityReport])
@@ -1128,7 +1133,7 @@ export function SplitTranscriptPaneInner({
   const frameExtent = frameless ? 0 : 2
   const innerWidth = Math.max(width - 2 - frameExtent, 12)
   const showRunningRow = running && allPaneCards.length > 0 && !(selected && viewSpec.workingAnimation === 'status-text')
-  const statusRowCount = liveText || showRunningRow ? 1 : 0
+  const statusRowCount = hasLiveText || showRunningRow ? 1 : 0
   // Exact row budget, or the frame shrinks: border (2) + meta row (1) + the
   // body box's own paddingBottom (1) + the optional live row + one action row.
   // The action row is reserved in every pane so focus never changes viewport
@@ -1400,9 +1405,9 @@ export function SplitTranscriptPaneInner({
         <TurnOutlinePanel owner={key} width={innerWidth} rows={bodyRows} theme={theme} />
       </box>
       {taskStrip ? <TaskStrip state={taskStrip} open={taskStripOpen} onToggle={() => setTaskStripOpen((value) => !value)} theme={theme} accent={accent} width={innerWidth} /> : null}
-      {liveText ? (
+      {hasLiveText ? (
         <box paddingX={1} height={1}>
-          <text fg={accent} wrapMode="none">{fitText(`● ${liveText.replace(/\s+/g, ' ')}`, innerWidth)}</text>
+          <LiveReplyLine accent={accent} width={innerWidth} />
         </box>
       ) : showRunningRow ? (
         <box paddingX={1} height={1}>

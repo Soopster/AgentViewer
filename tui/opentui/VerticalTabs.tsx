@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { LayoutEvents, type MouseEvent, type ScrollBoxRenderable, type TabSelectOption } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
 import type { TuiThemePalette } from '../theme'
@@ -7,6 +7,7 @@ import { fitText } from './textLayout'
 import { tabStripLabel } from './tabStrip'
 import type { ViewIconSet } from '../viewSpec'
 import { tuiIcon } from './icons'
+import { ANIMATION_STEP_MS, useAnimationBeat } from './app/animationClock'
 import { SectionFrame } from './app/borders'
 
 const FRAMES = ['◐', '◓', '◑', '◒']
@@ -32,12 +33,7 @@ export const VerticalTabs = memo(function VerticalTabs({ options, activeIndex, r
 }) {
   const scroll = useRef<ScrollBoxRenderable>(null)
   const renderer = useRenderer()
-  const [frame, setFrame] = useState(0)
-  useEffect(() => {
-    if (!running.size) return
-    const timer = setInterval(() => setFrame(value => (value + 1) % FRAMES.length), 120)
-    return () => clearInterval(timer)
-  }, [running.size])
+  const frame = useAnimationBeat(ANIMATION_STEP_MS, running.size > 0)
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     const reveal = () => {
@@ -67,7 +63,7 @@ export const VerticalTabs = memo(function VerticalTabs({ options, activeIndex, r
           onMouseDown={event => onPress(index, event)} onMouseDrag={onDrag} onMouseUp={onRelease}>
           <text fg={active ? theme.cyan : theme.dim} width={2} selectable={false}>{active ? '▸ ' : '  '}</text>
           <box width={Math.max(width - 6, 1)}>
-            <text fg={active ? theme.cyan : theme.text} wrapMode="none" selectable={false}>{fitText(`${busy ? `${FRAMES[frame]} ` : ''}${label}`, Math.max(width - 6, 1))}</text>
+            <text fg={active ? theme.cyan : theme.text} wrapMode="none" selectable={false}>{fitText(`${busy ? `${FRAMES[frame % FRAMES.length]} ` : ''}${label}`, Math.max(width - 6, 1))}</text>
           </box>
           <box id={`vertical-tab-close:${index}`} width={3} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); onClose(index) } }}>
             <text fg={active ? theme.cyan : theme.dim} selectable={false}>{` ${tuiIcon(iconSet, 'error', '×')} `}</text>

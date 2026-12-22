@@ -44,7 +44,7 @@ export type UseFooterSegmentsGroupContext = {
   turnRunningForComposer: boolean
   steeredSendNotice: string | null
   visibleComposerSending: boolean
-  visibleComposerLiveText: string
+  visibleLiveText: boolean
   composerPaneTargetKey: string | null
   composerTargetSession: Session | null
   composerAutoTargetingRunning: boolean
@@ -76,7 +76,7 @@ export function useFooterSegmentsGroup(ctx: UseFooterSegmentsGroupContext) {
     width, statusBarInDock, composerDockTextareaWidth, splitFocusIndex, visibleComposerError,
     activeQueuedComposerSends, composerQueueDurable, visibleAwaitingPersistedTurn,
     embeddedComposer, turnRunningForComposer, steeredSendNotice, visibleComposerSending,
-    visibleComposerLiveText, composerPaneTargetKey, composerTargetSession,
+    visibleLiveText, composerPaneTargetKey, composerTargetSession,
     composerAutoTargetingRunning, composerConfig, sentHistory, sidebarWidth, maxSidebarWidth,
     setSidebarWidthPreference, setError, taskPanelOpen, taskPanelWidth, maxTaskPanelWidth,
     setTaskPanelExpanded, setTaskPanelWidth, selectedSession, setSessions, pendingInboxEditsRef,
@@ -111,7 +111,7 @@ export function useFooterSegmentsGroup(ctx: UseFooterSegmentsGroupContext) {
           // "Using N tools" is not repeated here: the pinned turn-status row
           // and the tool-activity row above already carry it, and a third copy
           // just steals transcript rows.
-          ? visibleComposerLiveText
+          ? visibleLiveText
             ? 'Streaming assistant response.'
             : null
           // Plain reattached state renders as its own banner row (counted in

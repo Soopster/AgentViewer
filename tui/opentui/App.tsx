@@ -481,7 +481,9 @@ import { useFooterSegmentsGroup } from './app/slices/footerSegments'
 import { useRefreshSelectedSessionDetailGroup } from './app/slices/refreshSelectedSessionDetail'
 import { useActiveStripIndexGroup } from './app/slices/activeStripIndex'
 import { useTranscriptViewportRowsGroup } from './app/slices/transcriptViewportRows'
-import { useLiveAssistantPreviewLinesGroup } from './app/slices/liveAssistantPreviewLines'
+import { useVisibleTabsGroup } from './app/slices/visibleTabs'
+import { LiveTurnProvider } from './liveTurn'
+import { openReasoning } from './app/overlays/LiveTurnPreviews'
 import { useSplitPaneRunningKeysGroup } from './app/slices/splitPaneRunningKeys'
 import { useFloatingItemGroup } from './app/slices/floatingItem'
 import { useStackedPanesVisibleGroup } from './app/slices/stackedPanesVisible'
@@ -940,14 +942,14 @@ function OpenTuiWorkspace({
     setQuestionFocusIndex, questionOptionIndex, setQuestionOptionIndex, questionSelections,
     setQuestionSelections, questionFreeformAnswers, setQuestionFreeformAnswers,
     questionFreeformEditing, setQuestionFreeformEditing, questionPermissionIdRef,
-    composerWaitingSeed, setComposerWaitingSeed, composerError, setComposerError, composerLiveText,
-    setComposerLiveText, composerLiveReasoning, setComposerLiveReasoning, composerThinkingTokens,
-    setComposerThinkingTokens, liveTranscriptMessages, setLiveTranscriptMessages,
+    composerWaitingSeed, setComposerWaitingSeed, composerError, setComposerError, hasLiveText,
+    setComposerLiveText, hasLiveReasoning, setComposerLiveReasoning,
+    setComposerThinkingTokens, liveTranscriptMessages, setLiveTranscriptMessages, liveTranscriptStore,
     localCommandOutputs, setLocalCommandOutputs, queuedComposerSends, setQueuedComposerSends,
     queuedComposerSendsRef, composerQueueDurable, runningRegistryReady, setRunningRegistryReady,
     commitQueuedComposerSends, activeComposerTurnRequestIdRef, steeredSendNotice,
     setSteeredSendNotice, steeredEchoCounterRef, steeredComposerSendsRef, livePromptSuggestion,
-    setLivePromptSuggestion, liveStatus, setLiveStatus, liveSubagentText, setLiveSubagentText,
+    setLivePromptSuggestion, liveStatus, setLiveStatus, speakingSubagentIds, setLiveSubagentText,
     liveOutputTokens, setLiveOutputTokens, liveToolActivities, setLiveToolActivities,
     taskBudgetTokens, composerEnableWorkflow, setComposerEnableWorkflow, tuiEffort, setTuiEffort,
     tuiPermissionModeByKey, setTuiPermissionModeByKey, tuiPermissionModeByKeyRef,
@@ -994,7 +996,7 @@ function OpenTuiWorkspace({
   const {
     composerInterruptPendingRef, composerTextareaRef, composerPastePartTypeIdRef,
     composerCursorOffsetRef, terminalSelectionRef, liveToolIndexesRef, liveToolInputJsonRef,
-    liveTranscriptBaselineRef, liveTranscriptMessagesRef, awaitingPersistedTurnRef,
+    liveTranscriptBaselineRef, awaitingPersistedTurnRef,
     liveTextFlushTimerRef, pendingLiveTextRef, pendingLiveReasoningRef, liveTextTargetSessionRef,
     loadingDetailRef, foregroundLoadInFlightRef, pendingForegroundLoadRef, navSelectStartRef,
     navPaintedKeyRef, navDetailSetAtRef, backgroundRefreshInFlightRef, sessionDetailMtimeRef,
@@ -1018,7 +1020,6 @@ function OpenTuiWorkspace({
   useEffect(() => { composerActiveRef.current = composerActive }, [composerActive])
   useEffect(() => { composerDraftRef.current = composerDraft })
   useEffect(() => { tuiPermissionModeByKeyRef.current = tuiPermissionModeByKey }, [tuiPermissionModeByKey])
-  useEffect(() => { liveTranscriptMessagesRef.current = liveTranscriptMessages }, [liveTranscriptMessages])
   useEffect(() => { searchModeRef.current = searchMode }, [searchMode])
   useEffect(() => { sessionSearchModeRef.current = sessionSearchMode }, [sessionSearchMode])
   useEffect(() => { exitConfirmOpenRef.current = exitConfirmOpen }, [exitConfirmOpen])
@@ -1451,8 +1452,7 @@ function OpenTuiWorkspace({
     for (let index = liveTranscriptMessages.length - 1; index >= 0; index--) {
       const message = liveTranscriptMessages[index]
       if (liveMessageSessionKey(message) !== key) continue
-      const thinking = message.blocks.find(block => block.type === 'thinking' && block.reasoning && !block.reasoning.completed && block.reasoning.completedAt === undefined)
-      if (thinking?.type === 'thinking') return thinking
+      if (openReasoning(message)) return message
     }
     return undefined
   }, [liveTranscriptMessages, selectedSessionTarget])
@@ -1499,11 +1499,11 @@ function OpenTuiWorkspace({
   { messages: liveTranscriptMessagesForSession }, observesSelected ? taskSnapshot : undefined)
 
   useLayoutEffect(() => runLiveTranscriptOverlayEffect({
-    selectedSessionTarget, sessionDetail, liveTranscriptBaselineRef, composerLiveText,
+    selectedSessionTarget, sessionDetail, liveTranscriptBaselineRef, hasLiveText,
     liveTranscriptMessages, liveTranscriptMessagesForSession, awaitingPersistedTurn, ownsComposerStream,
     setLiveTranscriptMessages, persistedComposerMessages, liveToolIndexesRef, liveToolInputJsonRef,
     setComposerLiveText, setAwaitingPersistedTurn,
-  }), [awaitingPersistedTurn, composerLiveText, liveTranscriptMessages, liveTranscriptMessagesForSession, selectedSessionIdentity, selectedSessionTarget, sessionDetail])
+  }), [awaitingPersistedTurn, hasLiveText, liveTranscriptMessages, liveTranscriptMessagesForSession, selectedSessionIdentity, selectedSessionTarget, sessionDetail])
 
   // Escape hatch mirroring the web composer: if the persisted rows for a
   // completed turn never arrive, force-reveal the polled transcript after a
@@ -1688,7 +1688,7 @@ function OpenTuiWorkspace({
     setSidebarSort, setError, visibleTranscriptCards, transcriptView, isChatLikeView,
     expandedCardKeys, collapsedCardKeys, searchQuery, followTail, readTranscriptCursorKey,
     transcriptIndexByKey, unreadBoundaryKey, sessionDetail, selectedSession,
-    focusedSplitPaneSession, workspaceCwd, sessions, composerSendState, composerLiveText, theme,
+    focusedSplitPaneSession, workspaceCwd, sessions, composerSendState, hasLiveText, theme,
     renderer, sessionSearchQuery: railQuery, allProjects, worktreePaths: includeWorktrees ? worktreePaths : NO_WORKTREES, sidebarTag: railFixed ? null : sidebarTag, hideScratch: listActivity === 'settled' || listActivity === 'open' ? false : hideScratch, openOnly: openOnlySessions, otherSpaceOpenSessions, selectedSessionKey,
     liftAcrossSpaces: liftAcrossSpaces && workspacesEnabled, sidebarPinnedKeys,
     sidebarSessionActivity, recentlyWrittenSessions, teamAttention, showSettled: showSettled || listActivity === 'settled' || listActivity === 'open',
@@ -2306,12 +2306,12 @@ function OpenTuiWorkspace({
   } = useComposerMentionVisibleCountGroup({
     composerMentionResults, composerSlashCommands, sentHistory, composerStash, composerRewindItems,
     presentationHidesComposer, composerWindowOpen, composerActive, composerMention,
-    composerSlashOpen, composerHistoryOpen, composerStashOpen, liveSubagentText,
+    composerSlashOpen, composerHistoryOpen, composerStashOpen, speakingSubagentIds,
     liveToolActivities, composerActivitySessionKey, selectedSessionIdentity, composerSendState,
   })
   const composerTurnStatusInBorder = visibleComposerSending && !embeddedComposer && !fullscreenMode && !composerWindowOpen && !composerHidden && !presentationHidesComposer
   const visibleAwaitingPersistedTurn = composerActivityVisible && awaitingPersistedTurn
-  const visibleComposerLiveText = composerActivityVisible ? composerLiveText : ''
+  const visibleLiveText = composerActivityVisible && hasLiveText
   const visibleComposerError = composerActivityVisible ? composerError : null
   const visibleLiveToolActivities = composerActivityVisible ? liveToolActivities : []
   const visibleRunningToolCount = composerActivityVisible ? activeRunningToolCount : 0
@@ -2351,13 +2351,13 @@ function OpenTuiWorkspace({
     accessoryRows: composerAccessoryRows,
     tabBarHeight: TAB_BAR_HEIGHT,
     visibleComposerSending, reattachedRunning, visibleComposerError, visibleAwaitingPersistedTurn,
-    embeddedComposer, activeQueuedComposerSends, visibleComposerLiveText, steeredSendNotice,
+    embeddedComposer, activeQueuedComposerSends, visibleLiveText, steeredSendNotice,
     pendingPermissions, questionFocusIndex, questionOptionIndex, height, workspaceSwitcherVisible,
     searchMode, sessionSearchMode, composerDockHeight, composerPopoverHeight,
     presentationHidesComposer, composerTurnStatusInBorder, composerActivityVisible,
     hasSubagentTail, visibleLiveToolActivities: toolsRowActivities, visibleRunningToolCount, livePromptSuggestion,
     composerSendState, hideLiveText: !viewSpec.liveText, liveAssistantTextCardVisible, liveStatus,
-    composerLiveReasoning, hideLiveReasoning: !viewSpec.liveReasoning, composerTargetSession, sessionDetail, width,
+    hasLiveReasoning, hideLiveReasoning: !viewSpec.liveReasoning, composerTargetSession, sessionDetail, width,
     composerWindowOpen, composerHidden, fullscreenMode, surfacePanelOpen, surfacePanelPlacement,
     surfacePanelExpanded, surfacePanelRows, taskPanelOpen, showRail, sidebarWidthPreference,
     taskPanelExpanded, taskPanelWidth, surfacePanelWidth, openTabSessions, popoverTabs,
@@ -2671,12 +2671,11 @@ function OpenTuiWorkspace({
     4,
     composerWindowHeight - composerWindowHeaderHeight - composerWindowFooterHeight - composerWindowSuggestionHeight - 2,
   )
-  const livePreviewContentWidth = Math.max(width - 8, 14)
   const {
-    liveAssistantPreviewLines, liveReasoningPreviewLines, isPreviewMode, visibleTabSessions,
+    isPreviewMode, visibleTabSessions,
     showTabs, showHorizontalTabs, pinnedRowCount,
-  } = useLiveAssistantPreviewLinesGroup({
-    composerLiveText, livePreviewContentWidth, composerLiveReasoning, selectedSessionKey,
+  } = useVisibleTabsGroup({
+    selectedSessionKey,
     laidOutWindowKeys, openTabSessions, selectedSession, fullscreenMode, tabsEnabled, popoverTabs,
     verticalTabsWidth, heldPreview,
   })
@@ -2774,7 +2773,7 @@ function OpenTuiWorkspace({
     showToolCallsRef, sessionDetailCacheRef, navDetailSetAtRef, setSessionDetail, setLoadingDetail,
     selectedSessionKeyRef, setContextUsage, setContextUsageStatus, refreshSessionMetadata,
     setError, detailRequestRef, openTabSessionsRef, sessionContextUsageCacheRef,
-    sessionMetadataFetchedAtRef, pendingLiveTextRef, liveTranscriptMessagesRef, ownsComposerStream,
+    sessionMetadataFetchedAtRef, pendingLiveTextRef, liveTranscriptStore, ownsComposerStream,
     setLiveTranscriptMessages, liveToolIndexesRef, liveToolInputJsonRef, setComposerLiveText,
     setAwaitingPersistedTurn, sessionDetailRef, visibleTranscriptCards, jumpToTranscriptIndex,
     setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKey,
@@ -4699,7 +4698,7 @@ function OpenTuiWorkspace({
     width, statusBarInDock, composerDockTextareaWidth, splitFocusIndex, visibleComposerError,
     activeQueuedComposerSends, composerQueueDurable, visibleAwaitingPersistedTurn,
     embeddedComposer, turnRunningForComposer, steeredSendNotice, visibleComposerSending,
-    visibleComposerLiveText, composerPaneTargetKey, composerTargetSession,
+    visibleLiveText, composerPaneTargetKey, composerTargetSession,
     composerAutoTargetingRunning, composerConfig, sentHistory, sidebarWidth, maxSidebarWidth,
     setSidebarWidthPreference, setError, taskPanelOpen, taskPanelWidth, maxTaskPanelWidth,
     setTaskPanelExpanded, setTaskPanelWidth, selectedSession, setSessions, pendingInboxEditsRef,
@@ -7516,7 +7515,7 @@ function OpenTuiWorkspace({
     agentToolCursorByGroupKey, selectAgentTool, thinkingMode, diffLayout, imessageStyle,
     transcriptWidth, transcriptView, viewSpec, splitPaneLiveMessages, liveTranscriptBaselineRef,
     splitPaneRunningKeys, badgeForWindow, watchedCoordinator, reportWindowActivity,
-    composerSendState, composerLiveText, composerActivitySessionKey, focusSplitPane,
+    composerSendState, hasLiveText, composerActivitySessionKey, focusSplitPane,
     splitPaneActions, stickyHeaders, lightweightWindows, noteTranscriptLinkPress,
     openTranscriptLinkAt, openCardAsyncQuestions, floatGestureHandlers, sessionDragHandlers,
     splitPaneShouldYield, sessionDragImplRef, activateWindowTab, windowKeyTitle, closeWindowTab,
@@ -7543,7 +7542,7 @@ function OpenTuiWorkspace({
     fileHistoryPath, editorInitialPath, editorInitialLine, theme, composerAccentColor,
     surfacePluginKeyRef, surfacePluginCaptureChange, runCommandForPlugin, readPanelMessages,
     composerLiveTodos, selectedSession, visibleTranscriptCards, jumpToTranscriptIndex,
-    liveSubagentText, attentionItems, attentionRespondingId, respondToAttentionItem,
+    attentionItems, attentionRespondingId, respondToAttentionItem,
     openAttentionSession, dismissAttentionItem,
     showNotice, sessionDetail, pinnedSessionOf, bookmarkKeys,
     renderer, appendDiffCommentPromptToComposer,
@@ -7601,7 +7600,7 @@ function OpenTuiWorkspace({
     surfacePanelVisible, surfacePanel, theme, surfacePanelAtBottom, readerAreaWidth,
     effectiveSurfacePanelWidth, surfacePanelExpanded, surfacePanelPlacement,
     effectiveSurfacePanelRows, surfacePanelHeight, surfacePanelFocused, gitRepoCwd,
-    liveSubagentText, setSurfacePanel, setSurfacePanelFocused, toggleSurfacePanelPlacement,
+    speakingSubagentIds, setSurfacePanel, setSurfacePanelFocused, toggleSurfacePanelPlacement,
     openSurfaceWindow, setSurfacePanelExpanded, setSurfacePanelOpen, surfacePanelResizeFromRef,
     setSurfacePanelResizing, surfacePanelKeyHandlerRef, surfacePluginKeyRef, renderSurfaceBody, resizeSurfacePanelBy,
   })
@@ -7662,6 +7661,7 @@ function OpenTuiWorkspace({
     <TuiIconSetContext.Provider value={viewSpec.windowIconSet ?? viewSpec.iconSet}>
     <BordersContext.Provider value={showBorders}>
     <PaneResizeProvider value={paneResize.context}>
+    <LiveTurnProvider transcript={liveTranscriptStore} sessions={composerSessions} ownerKey={composerOwnerKey}>
     <box width={terminalWidth} height={terminalHeight} flexDirection="column" backgroundColor={theme.bg}>
     {/* The scrim lives in the workspace body and dims everything painted before it, but z-index only
         ranks siblings: at its own index this island painted after the body and stayed bright behind a modal.
@@ -7842,7 +7842,6 @@ function OpenTuiWorkspace({
         visibleTranscriptCards={taskPanelVisible ? visibleTranscriptCards : NO_PANEL_CARDS}
         jumpToTranscriptIndex={jumpToTranscriptIndex}
         taskPanelTab={taskPanelTab}
-        liveSubagentText={liveSubagentText}
         surfacePanelOnRight={surfacePanelOnRight}
         surfacePanelElement={surfacePanelElement}
         themeMode={themeMode}
@@ -7961,13 +7960,11 @@ function OpenTuiWorkspace({
           visibleComposerSending={visibleComposerSending}
           theme={theme}
           width={composerAreaWidth}
-          composerLiveReasoning={composerLiveReasoning}
+          hasLiveReasoning={hasLiveReasoning}
           hideLiveReasoning={!viewSpec.liveReasoning}
           composerProvider={composerProvider}
           tuiEffort={tuiEffort}
-          composerThinkingTokens={composerThinkingTokens}
           codexThinking={codexThinking}
-          liveReasoningPreviewLines={liveReasoningPreviewLines}
           embeddedComposer={embeddedComposer}
           composerTurnStatusInBorder={composerTurnStatusInBorder}
           dotStatus={viewSpec.composerStatus === 'dot'}
@@ -7991,14 +7988,12 @@ function OpenTuiWorkspace({
           toolsSeparator={viewSpec.toolsSeparator}
           visibleRunningToolCount={visibleRunningToolCount}
           composerActivityVisible={composerActivityVisible}
-          liveSubagentText={liveSubagentText}
           livePromptSuggestion={livePromptSuggestion}
           composerSendState={composerSendState}
           composerStatusMessage={composerStatusMessage}
-          visibleComposerLiveText={visibleComposerLiveText}
+          visibleLiveText={visibleLiveText}
           visibleComposerError={visibleComposerError}
           liveAssistantTextCardVisible={liveAssistantTextCardVisible}
-          liveAssistantPreviewLines={liveAssistantPreviewLines}
           composerAccentColor={composerAccentColor}
         />
       </box>
@@ -8589,6 +8584,7 @@ function OpenTuiWorkspace({
     </EngineeringFrame>
     </box>
     {paneResize.layer}
+    </LiveTurnProvider>
     </PaneResizeProvider>
     </BordersContext.Provider>
     </TuiIconSetContext.Provider>

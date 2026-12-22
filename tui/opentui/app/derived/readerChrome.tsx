@@ -425,7 +425,7 @@ export type SurfacePanelElementContext = {
   surfacePanelHeight: number
   surfacePanelFocused: boolean
   gitRepoCwd: string
-  liveSubagentText: Record<string, string>
+  speakingSubagentIds: string
   setSurfacePanel: React.Dispatch<React.SetStateAction<SurfacePanelState>>
   setSurfacePanelFocused: React.Dispatch<React.SetStateAction<boolean>>
   toggleSurfacePanelPlacement: () => void
@@ -445,7 +445,7 @@ export function runSurfacePanelElement(ctx: SurfacePanelElementContext) {
     surfacePanelVisible, surfacePanel, theme, surfacePanelAtBottom, readerAreaWidth,
     effectiveSurfacePanelWidth, surfacePanelExpanded, surfacePanelPlacement,
     effectiveSurfacePanelRows, surfacePanelHeight, surfacePanelFocused, gitRepoCwd,
-    liveSubagentText, setSurfacePanel, setSurfacePanelFocused, toggleSurfacePanelPlacement,
+    speakingSubagentIds, setSurfacePanel, setSurfacePanelFocused, toggleSurfacePanelPlacement,
     openSurfaceWindow, setSurfacePanelExpanded, setSurfacePanelOpen, surfacePanelResizeFromRef,
     setSurfacePanelResizing, surfacePanelKeyHandlerRef, surfacePluginKeyRef, renderSurfaceBody, resizeSurfacePanelBy,
   } = ctx
@@ -471,7 +471,7 @@ return surfacePanelVisible ? (
       diff: 'Available for Git repositories.',
       'pull-request': 'Available when a project is open.',
     }}
-    liveAgentCount={Object.values(liveSubagentText).filter((text) => text.trim().length > 0).length}
+    liveAgentCount={speakingSubagentIds ? speakingSubagentIds.split('\u0000').length : 0}
     onOpenSurface={(kind) => setSurfacePanel((current) => openSurfaceIn(current, kind))}
     onCloseSurface={(id) => setSurfacePanel((current) => closeSurfaceIn(current, id))}
     onCycleSurface={(delta) => setSurfacePanel((current) => cycleSurfaceIn(current, delta))}

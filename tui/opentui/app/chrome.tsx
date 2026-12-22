@@ -7,6 +7,7 @@ import { contextBarColor } from './contextMeter'
 import { stableHash, formatElapsedClock } from './format'
 import { type InlineTextSegment, renderInlineTextSegments } from './inlineText'
 import { useWindowVisible, WindowVisibleContext } from '../windowActivity'
+import { ANIMATION_STEP_MS, useAnimationBeat } from './animationClock'
 import { idleTickerPeriod } from './behavior'
 import { useTerminalBlurred } from '../terminalBlur'
 
@@ -112,7 +113,7 @@ export class TuiErrorBoundary extends React.Component<
   }
 }
 export function Spinner({
-  label, fg, labelFg = fg, frames = SPINNER_FRAMES, intervalMs = 80,
+  label, fg, labelFg = fg, frames = SPINNER_FRAMES, intervalMs = ANIMATION_STEP_MS,
 }: {
   label: string
   fg: string
@@ -121,12 +122,7 @@ export function Spinner({
   intervalMs?: number
 }) {
   const visible = useWindowVisible()
-  const [frame, setFrame] = useState(0)
-  useEffect(() => {
-    if (!visible) return
-    const id = setInterval(() => setFrame((f) => (f + 1) % frames.length), intervalMs)
-    return () => clearInterval(id)
-  }, [visible, frames, intervalMs])
+  const frame = useAnimationBeat(intervalMs, visible)
   return (
     <text wrapMode="none">
       <span fg={fg}>{frames[frame % frames.length]}</span>
@@ -195,19 +191,12 @@ export function ComposerWaitingStatus({
   preview?: boolean
 }) {
   const visible = useWindowVisible()
-  const [frame, setFrame] = useState(0)
   const elapsed = useVisibleElapsed(startedAt) ?? (preview ? '12s' : animation === 'spinner' ? '0s' : null)
   const hash = stableHash(seed)
   const frames = spinnerFramesFor(hash, COMPOSER_WAITING_SPINNER_FRAMES)
   const message = preview ? 'Working' : messageOverride ?? COMPOSER_WAITING_MESSAGES[hash % COMPOSER_WAITING_MESSAGES.length] ?? COMPOSER_WAITING_MESSAGES[0]
   const animate = visible && (animation === 'spinner' || (animation === 'pulse' || animation === 'flash') && !messageOverride)
-
-  useEffect(() => {
-    if (!animate) return
-    const interval = animation === 'flash' ? 650 : animation === 'pulse' ? 180 : 120
-    const id = setInterval(() => setFrame(current => current + 1), interval)
-    return () => clearInterval(id)
-  }, [animate, animation, seed])
+  const frame = useAnimationBeat(animation === 'flash' ? 650 : animation === 'pulse' ? 180 : ANIMATION_STEP_MS, animate)
 
   if (animation === 'status-text') {
     const metadata = [elapsed, suffix].filter(Boolean).join(' · ')

@@ -102,7 +102,7 @@ export type LiveTranscriptOverlayEffectContext = {
   selectedSessionTarget: Session | null
   sessionDetail: TuiSessionDetail | null
   liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
-  composerLiveText: string
+  hasLiveText: boolean
   liveTranscriptMessages: ThreadedMessage[]
   liveTranscriptMessagesForSession: ThreadedMessage[]
   awaitingPersistedTurn: boolean
@@ -117,7 +117,7 @@ export type LiveTranscriptOverlayEffectContext = {
 
 export function runLiveTranscriptOverlayEffect(ctx: LiveTranscriptOverlayEffectContext) {
   const {
-    selectedSessionTarget, sessionDetail, liveTranscriptBaselineRef, composerLiveText,
+    selectedSessionTarget, sessionDetail, liveTranscriptBaselineRef, hasLiveText,
     liveTranscriptMessages, liveTranscriptMessagesForSession, awaitingPersistedTurn, ownsComposerStream,
     setLiveTranscriptMessages, persistedComposerMessages, liveToolIndexesRef, liveToolInputJsonRef,
     setComposerLiveText, setAwaitingPersistedTurn,
@@ -132,7 +132,7 @@ export function runLiveTranscriptOverlayEffect(ctx: LiveTranscriptOverlayEffectC
     || progress.summary.lastFingerprint !== baseline.lastFingerprint
     || progress.summary.sequenceFingerprint !== baseline.sequenceFingerprint
   if (!persistedTurnArrived) return
-  const liveAssistantVisible = Boolean(composerLiveText.trim())
+  const liveAssistantVisible = hasLiveText
     || hasLiveAssistantMessage(liveTranscriptMessagesForSession, key)
   const turnLanded = awaitingPersistedTurn
     ? progress.settled

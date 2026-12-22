@@ -41,7 +41,7 @@ export type UseToggleSidebarSortGroupContext = {
   workspaceCwd: string
   sessions: Session[]
   composerSendState: SendState
-  composerLiveText: string
+  hasLiveText: boolean
   theme: TuiThemePalette
   renderer: CliRenderer
   sessionSearchQuery: string
@@ -70,7 +70,7 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
     setSidebarSort, setError, visibleTranscriptCards, transcriptView, isChatLikeView,
     expandedCardKeys, collapsedCardKeys, searchQuery, followTail, readTranscriptCursorKey,
     transcriptIndexByKey, unreadBoundaryKey, sessionDetail, selectedSession,
-    focusedSplitPaneSession, workspaceCwd, sessions, composerSendState, composerLiveText, theme,
+    focusedSplitPaneSession, workspaceCwd, sessions, composerSendState, hasLiveText, theme,
     renderer, sessionSearchQuery, allProjects, worktreePaths, sidebarTag, hideScratch, openOnly, otherSpaceOpenSessions, selectedSessionKey,
     liftAcrossSpaces, sidebarPinnedKeys,
     sidebarSessionActivity, recentlyWrittenSessions, teamAttention, showSettled,
@@ -130,7 +130,7 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
     () => new Set(sessions.map((session) => formatSessionProject(session))).size,
     [sessions],
   )
-  const liveSyntaxActive = composerSendState === 'sending' && Boolean(composerLiveText)
+  const liveSyntaxActive = composerSendState === 'sending' && Boolean(hasLiveText)
   const { foldedTechnicalCount, expandedSyntaxActive } = useMemo(() => {
     let foldedTechnicalCount = 0
     let expandedSyntaxActive = false
