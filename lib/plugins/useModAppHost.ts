@@ -6,6 +6,8 @@ import { isPluginEnabled, subscribePluginEnablement } from './enablement'
 import { readLocalModDiagnostics, readModDiagnostics, subscribeModDiagnostics } from './modDiagnostics'
 
 type Publication = { revision: number; app: ModAppSnapshot; mods: { id: string; title: string; enabled: boolean }[]; diagnostics: ReturnType<typeof readModDiagnostics> }
+/** Readers outside the app take a snapshot up to 15s old, and each one is encoded and written on the thread that draws. */
+const PUBLISH_EVERY_MS = 2_000
 let publisher: ((value: Publication) => void | Promise<void>) | null = null
 export function setModInspectionPublisher(next: NonNullable<typeof publisher>): void { publisher = next }
 export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceId' | 'commands'>, actions: Parameters<typeof modAppStore.bind>[0] & { readFocus?: () => boolean | null }): void {
@@ -14,7 +16,7 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
   const latest = useRef({ value, readFocus: actions.readFocus })
   latest.current = { value, readFocus: actions.readFocus }
   useEffect(() => modAppStore.bind(actions), [actions])
-  // Views see a change at once; the inspection file is written once per burst of them.
+  // Views see a change at once; the inspection file is written once per burst of them, and no more often than it is worth.
   const soon = useRef<() => void>(() => {})
   useEffect(() => {
     instance.current ||= `${value.renderer}-${globalThis.crypto.randomUUID()}`
@@ -22,6 +24,7 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
     let pending = false
     let dirty = false
     let sent: { app: ModAppSnapshot; signature: string } | undefined
+    let sentAt = -Infinity
     const publish = async (heartbeat = false) => {
       if (stopped) return
       if (pending) { dirty = true; return }
@@ -36,6 +39,7 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
         if (heartbeat || body.app !== sent?.app || signature !== sent.signature) {
           await publisher?.({ revision: ++revision.current, ...body })
           sent = { app: body.app, signature }
+          sentAt = performance.now()
         }
       } catch { /* inspection failures never interrupt the app */ }
       finally { pending = false; if (dirty) { dirty = false; queueMicrotask(() => { void publish() }) } }
@@ -43,7 +47,7 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
     let debounce: ReturnType<typeof setTimeout> | undefined
     soon.current = () => {
       if (debounce !== undefined || stopped) return
-      debounce = setTimeout(() => { debounce = undefined; void publish() }, 250)
+      debounce = setTimeout(() => { debounce = undefined; void publish() }, Math.max(250, sentAt + PUBLISH_EVERY_MS - performance.now()))
     }
     // A selection just before a tick must not suppress that tick. Waiting for
     // the next one could leave the file stale for up to nine seconds.

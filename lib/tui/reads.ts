@@ -100,9 +100,9 @@ export function wantTuiEarlierHistory(session: Session, wanted = true): void {
   else { earlierHistoryWanted.delete(earlierKey(session)); earlierHistoryRead.delete(earlierKey(session)) }
 }
 
-/** The transcript starts at a compaction, and what came before it has not been asked for. */
-export function hasUnloadedEarlierHistory(session: Session, messages: SessionMessage[]): boolean {
-  return (session.provider ?? 'claude') === 'claude' && !earlierHistoryWanted.has(earlierKey(session)) && !!compactionSummary(messages)
+/** The transcript starts at a compaction, and what came before it has not been asked for. `compacted` is asked last: it may have to read the transcript. */
+export function hasUnloadedEarlierHistory(session: Session, compacted: () => boolean): boolean {
+  return (session.provider ?? 'claude') === 'claude' && !earlierHistoryWanted.has(earlierKey(session)) && compacted()
 }
 
 async function readEarlierMessages(session: Session): Promise<SessionMessage[]> {

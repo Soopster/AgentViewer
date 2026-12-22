@@ -68,6 +68,7 @@ import { type ReaderScrollFixup, type ReaderWindowGauge, type ReaderWindowOutput
 import { SectionFrame } from './borders'
 import { EarlierHistoryStrip } from './EarlierHistoryStrip'
 import { hasUnloadedEarlierHistory } from '../../../lib/tui/reads'
+import { rawDocument } from '../rawTranscript'
 
 // A side-panel surface, or a popover broken out into a window (popoverWindows.ts).
 // A surface window's id is its kind, or `kind#n` for a further one of a kind
@@ -1170,9 +1171,9 @@ export function SplitTranscriptPaneInner({
   const subagents = useMemo(() => latestTurnSubagents(allPaneCards, running), [allPaneCards, running])
   const subagentRows = subagents.length ? 1 : 0
   const [earlierLoading, setEarlierLoading] = useState(false)
-  const earlierRaw = persistedPaneDetail?.rawMessages
-  const earlierRows = useMemo(() => range?.earlierHidden || (earlierRaw && hasUnloadedEarlierHistory(session, earlierRaw)),
-    [range, earlierRaw, session, earlierLoading]) || earlierLoading ? 1 : 0
+  const earlierSource = persistedPaneDetail && rawDocument(persistedPaneDetail)
+  const earlierRows = useMemo(() => range?.earlierHidden || (earlierSource && hasUnloadedEarlierHistory(session, () => earlierSource.compacted)),
+    [range, earlierSource, session, earlierLoading]) || earlierLoading ? 1 : 0
   const loadEarlierMessages = useStableEvent(() => {
     setEarlierLoading(true)
     void onLoadEarlier(session).finally(() => setEarlierLoading(false))

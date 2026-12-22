@@ -16,13 +16,15 @@ export function compactionSummary(messages: SessionMessage[]): SessionMessage | 
 const summaries = new WeakMap<SessionMessage[], { found: SessionMessage | undefined }>()
 
 function findCompactionSummary(messages: SessionMessage[]): SessionMessage | undefined {
-  return messages.find(message => {
-    if (message.type !== 'user' || message.origin?.kind?.startsWith('subagent')) return false
-    const content = (message.message as { content?: unknown } | undefined)?.content
-    const text = typeof content === 'string' ? content
-      : Array.isArray(content) ? (content[0] as { text?: unknown } | undefined)?.text : undefined
-    return typeof text === 'string' && text.startsWith(COMPACTION_SUMMARY)
-  })
+  return messages.find(isCompactionSummary)
+}
+
+export function isCompactionSummary(message: SessionMessage): boolean {
+  if (message.type !== 'user' || message.origin?.kind?.startsWith('subagent')) return false
+  const content = (message.message as { content?: unknown } | undefined)?.content
+  const text = typeof content === 'string' ? content
+    : Array.isArray(content) ? (content[0] as { text?: unknown } | undefined)?.text : undefined
+  return typeof text === 'string' && text.startsWith(COMPACTION_SUMMARY)
 }
 
 export function withEarlierHistory(earlier: SessionMessage[], shown: SessionMessage[]): SessionMessage[] {

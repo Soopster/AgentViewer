@@ -52,6 +52,20 @@ assert.deepEqual(indexed.linkedPr(), findSessionPullRequest(thread))
 assert.deepEqual(indexed.taskRows(), thread.map(taskRegistryMessage).filter(row => row.blocks.length))
 
 for (const [i, summary] of wire.toolSummaries!) assert.deepEqual(deferredToolSummary(display[i]!), summary)
+// What every open asks is answered from page headers: whether the transcript was compacted, and the PR it opened.
+assert.equal(doc.compacted, false)
+const compactedRaw = raw.slice()
+compactedRaw[70] = { ...raw.find(row => row.type === 'user')!, uuid: 'compaction', message: { role: 'user', content: 'This session is being continued from a previous conversation that ran out of context.' } } as typeof raw[number]
+const compactedWire = structuredClone(packTranscriptSource(compactedRaw, [], []))
+const compactedDoc = RawDocument.build(compactedWire.rawMessages, installTranscriptSource(compactedWire, disk).raw)
+assert.equal(compactedDoc.compacted, true, 'a compaction in a packed page')
+assert.equal(RawDocument.build([], [], compactedDoc, 70, true).compacted, false, 'a rewind to before it, inside its page')
+assert.equal(RawDocument.build([], [], compactedDoc, 71, true).compacted, true)
+assert.equal(RawDocument.build([compactedRaw[70]!], [], doc, raw.length, true).compacted, true, 'a compaction in the loaded rows')
+for (const rows of [thread.slice(0, 20), []]) {
+  assert.notEqual(packTranscriptSource(raw, rows, []).pullRequest, undefined, 'the worker names the PR, or none, whatever the length')
+  assert.notEqual(packTranscriptSource(raw.slice(0, 20), rows, []).pullRequest, undefined)
+}
 assert.deepEqual(sourcePageMetrics.decoded, { content: 0, blocks: 0, body: 0 })
 
 const detail = withThreadDocument(withRawDocument({}, doc), indexed)

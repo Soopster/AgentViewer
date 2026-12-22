@@ -63,8 +63,11 @@ if (dock.height !== textarea.height + 2) {
 // With an enabled companion, its widget sits in the same status row and its
 // click is handled by the plugin command without requiring composer focus.
 await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'tamagotchi', true)) })
-await settle(350)
-const companion = setup.renderer.root.findDescendantById('plugin-widget-slot:composer-status')
+// The plugin is loaded when it is turned on, so how long that takes is the machine's business.
+const findCompanion = () => setup.renderer.root.findDescendantById('plugin-widget-slot:composer-status')
+for (let wait = 0; wait < 60 && !findCompanion(); wait++) await settle(100)
+await settle(100)
+const companion = findCompanion()
 assert(companion && companion.y === status.y, 'the companion shares the composer bottom-border row')
 assert(companion.x + companion.width <= status.x + status.width)
 const baselineHints = drawn.slice(drawn.indexOf('⌃K commands'), status.x + status.width).trimEnd()
@@ -141,8 +144,10 @@ if (chatStatus.y !== chatBorderRow) {
 if (chatStatus.x <= chatDock.x || chatStatus.x + chatStatus.width >= chatDock.x + chatDock.width) {
   throw new Error(`Chat status row ${chatStatus.x}..${chatStatus.x + chatStatus.width} overruns its border`)
 }
-const chatFrame = setup.captureCharFrame().split('\n')
-const chatDrawn = chatFrame[chatBorderRow] ?? ''
+// A notice ("Layout restored") may still be over the row, which is where notices go.
+const readChatRow = () => setup.captureCharFrame().split('\n')[chatBorderRow] ?? ''
+for (let wait = 0; wait < 60 && !/compose|send/.test(readChatRow()); wait++) await settle(250)
+const chatDrawn = readChatRow()
 if (!/compose|send/.test(chatDrawn)) {
   throw new Error(`Chat bottom border row does not carry the status text:\n${chatDrawn}`)
 }

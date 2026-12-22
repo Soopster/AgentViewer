@@ -6,7 +6,7 @@ import { parseLocalPluginManifest } from '../../lib/plugins/localManifest'
 import { registerLocalPluginManifests } from '../../lib/plugins/catalog'
 import { setModViewService } from '../../lib/plugins/modViews'
 import { modAppStore, type ModApp } from '../../lib/plugins/modApp'
-import { useModAppHost } from '../../lib/plugins/useModAppHost'
+import { setModInspectionPublisher, useModAppHost } from '../../lib/plugins/useModAppHost'
 import { getThemePalette } from '../theme'
 import type { TuiPluginViewProps } from './shell/pluginTypes'
 import { testRender, act } from './testRender'
@@ -44,11 +44,14 @@ function Fixture() {
   const props = { pluginId: manifest.id, surfaceId: 'native-mod.board', instanceId: 'fixture', placement: 'window', target: { sessionKey: null, cwd: '/fixture' }, services: {}, theme: getThemePalette('dark'), accent: '#00ffff', width: 70, height: 16, focused: true, useState: <T,>(_name: string, initial: T) => useState(initial), onDispose: () => () => {}, close: () => setVisible(false), registerKeys: (handler: unknown) => { if (handler) keys.set('board', handler as never) } } as unknown as TuiPluginViewProps
   return <box flexDirection="column">{visible ? <><Board {...props} /><MeterView {...props} surfaceId="native-mod.meter" registerKeys={handler => { if (handler) keys.set('meter', handler as never) }} /></> : <text>Closed</text>}</box>
 }
+const published: { at: number; activity: string }[] = []
+setModInspectionPublisher(({ app }) => { published.push({ at: performance.now(), activity: app.sessions[0]!.activity }) })
 const setup = await testRender(<Fixture />, { width: 100, height: 40 })
 const settle = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); await setup.flush() }) }
 try {
   await settle()
   assert.match(setup.captureCharFrame(), /Live board/)
+  while (!published.length) await settle()
   assert.match(setup.captureCharFrame(), /Meter 0 running/)
   await act(async () => { keys.get('meter')?.({ name: '+', sequence: '+', ctrl: false, shift: false }); update?.() })
   await settle()
@@ -58,6 +61,12 @@ try {
   await act(async () => { keys.get('meter')?.({ name: 'g', sequence: 'g', ctrl: false, shift: false }) })
   await savedApp!.openSession({ provider: 'claude', sessionId: 'same', providerInstanceId: 'two' })
   assert.deepEqual(calls, ['git', 'two'])
+  // Views saw the change at once; what is written for readers outside the app waits, then carries the newest.
+  for (let wait = 0; wait < 6; wait++) await settle()
+  assert.equal(published.length, 1, 'browsing must not write the inspection file for each session passed')
+  while (published.length < 2) await settle()
+  assert.ok(published[1]!.at - published[0]!.at >= 1_900)
+  assert.equal(published[1]!.activity, 'needs-input')
   await act(async () => { close?.() })
   await assert.rejects(savedApp!.commands.run('git'), /closed/)
   console.log('OpenTUI mod app: PASS (rendered live data and component updates, state retention, keyboard command, qualified navigation and closed-view rejection)')

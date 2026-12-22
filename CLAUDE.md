@@ -909,6 +909,17 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   messages: root renders 39 → 19, commits over budget 28 → 19, render time 496 → 414ms. **Measure it with
   `INPUT_FIXTURE_MESSAGES=600`**: the default 10,000-message fixture is larger than `TRANSCRIPT_CACHE_BYTES`, so it is
   evicted as its window unmounts and always reloads (real sessions here are 0-19MB). `previewWindowSmoke.tsx`.
+- **What an open asks of a whole transcript is answered from what the worker sent with it**, never by walking the messages
+  on the render thread: history is delivered packed, so one walk decodes every page. Per page, `rawHeaders` / `threadHeaders`
+  (prices, prompts, tasks, whether it was compacted); per transcript, the pull request it opened. A new question becomes a header
+  and a getter on `RawDocument` / `ThreadDocument`; `.array()` in an open path is the bug. `transcriptSourcePagesSmoke.ts` counts pages decoded.
+  Slowest tenth of root renders while browsing: 4.6-7.5 → about 3ms.
+- **Rank root costs in the real app, not the harness.** With React's production build a root render is ~1.3ms, and hooks are little
+  of it. The worst (~20ms, about every 8s of browsing) are JSC compiling the root again after a full collection dropped its code: it
+  is one function of ~195KB of bytecode, above the size the engine optimises. A third of that is variables handed to and from
+  the `use…Group` hooks, so code moved out of the root shortens them only if its variables go too. `BUN_JSC_*` options did not help.
+- **The app-state file for outside readers is written at most every 2s** (`PUBLISH_EVERY_MS` in `lib/plugins/useModAppHost.ts`): it is encoded and
+  written on the render thread, and was written for each session passed. Plugin views still see each change at once.
 - **A Claude session's model comes from the transcript read** (`withTranscriptModel` in `lib/tui/reads.ts`). Claude's
   model listing always answers null, so every session opened spent a worker request and a root render to show
   `model:auto`. The composer's own request is only for a target whose transcript nobody is reading. Root renders per

@@ -92,11 +92,13 @@ export function packTranscriptSource(
   rawMessages: SessionMessage[], threadedMessages: ThreadedMessage[], transcriptCards: TuiTranscriptCard[],
   fullThread = threadedMessages, fullRaw = rawMessages,
 ): SourceDelivery {
-  if (!jsc || !bun?.zstdCompressSync || !bun.zstdDecompressSync
-    || process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS === '0') return { rawMessages, threadedMessages, transcriptCards }
   // A patch can remove or replace the last PR, so summarize the complete
   // worker thread, including the part already delivered on an earlier read.
-  const pullRequest = fullThread.length >= minimumRows ? findSessionPullRequest(fullThread) : undefined
+  // Always, however short: left out, the renderer searches it on every open,
+  // decoding the pages when only the raw side was long enough to be packed.
+  const pullRequest = findSessionPullRequest(fullThread)
+  if (!jsc || !bun?.zstdCompressSync || !bun.zstdDecompressSync
+    || process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS === '0') return { rawMessages, threadedMessages, transcriptCards, pullRequest }
   if (Math.max(rawMessages.length, threadedMessages.length, transcriptCards.length) < minimumRows) {
     return { rawMessages, threadedMessages, transcriptCards, pullRequest }
   }
@@ -172,7 +174,7 @@ export function packTranscriptSource(
     const checkpoint = sourcePages.some(page => page.field === 'content') ? durableCheckpoint(fullRaw) : undefined
     return { rawMessages: raw, threadedMessages: threaded, transcriptCards: cards, checkpoint, sourcePages, toolSummaries, pullRequest }
   } catch {
-    return { rawMessages, threadedMessages, transcriptCards }
+    return { rawMessages, threadedMessages, transcriptCards, pullRequest }
   }
 }
 

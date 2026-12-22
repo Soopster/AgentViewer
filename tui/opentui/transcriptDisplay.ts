@@ -2,6 +2,7 @@ import { buildThreadedMessages, computeTurnDurationsMs, stripToolCallBlocks, typ
 import type { SessionMessage } from '../../lib/types'
 import { blocksNeedTuiAnsi, buildTranscriptTaskContext, ensureTuiAnsiHighlighter, ensureTuiMermaidRenderer, formatTranscriptCard, textNeedsTuiMermaid } from '../format'
 import { hasUnloadedEarlierHistory } from '../../lib/tui/reads'
+import { compactionSummary } from '../../lib/earlierHistory'
 import type { DisplayRows, PageQuery, PageRow } from './transcriptPages'
 
 /** Loads the Mermaid renderer only for a transcript that actually contains a
@@ -45,7 +46,7 @@ export async function buildDisplayRows(rawMessages: SessionMessage[], query: Pag
     const card = formatTranscriptCard(message, query.density, activeForms, taskRegistry, durations.get(message.uuid), true)
     return 'deferredTool' in card ? { card, blocks: message.blocks } : { card }
   }
-  const earlierHidden = hasUnloadedEarlierHistory(query.session, rawMessages)
+  const earlierHidden = hasUnloadedEarlierHistory(query.session, () => !!compactionSummary(rawMessages))
   if (!query.scrollback || query.count === 'all') return Object.assign(visible.map(format), { earlierHidden })
   // Pairing and durations need the whole thread. Only format the next
   // group when the page writer asks for it.

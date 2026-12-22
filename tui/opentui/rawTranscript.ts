@@ -1,5 +1,6 @@
 import { documentArray, getRow, joinPieces, type Piece, type PagePart } from './documentPieces'
 import type { SessionMessage } from '../../lib/types'
+import { isCompactionSummary } from '../../lib/earlierHistory'
 import { sessionMessageFingerprint, checkpointRange, durableCheckpoint, persistedTurnProgress, installDurableCheckpoint, seedAppendedMessages, advanceDurableCheckpoint } from './messageFingerprint'
 
 // Keep just enough information to answer common metadata queries without
@@ -11,12 +12,14 @@ export type RawHeaders = {
   prompts: [number, string][]
   owner: string | null
   priced: [number, UsageRow][]
+  compactions: number[]
 }
 
 export function rawHeaders(rows: SessionMessage[]): RawHeaders {
   const priced: RawHeaders['priced'] = []
   let owner: string | null = ''
   const prompts: RawHeaders['prompts'] = []
+  const compactions: number[] = []
   rows.forEach((row, index) => {
     if (row.session_id) {
       if (owner === '') owner = row.session_id
@@ -25,8 +28,9 @@ export function rawHeaders(rows: SessionMessage[]): RawHeaders {
     const { id, model, usage } = row.message as { id?: unknown; model?: unknown; usage?: unknown }
     if (row.type === 'assistant' && usage) priced.push([index, { type: 'assistant', message: { id, model, usage } }])
     if (row.type === 'user' && row.parent_tool_use_id == null) prompts.push([index, row.uuid])
+    if (isCompactionSummary(row)) compactions.push(index)
   })
-  return { count: rows.length, prompts, owner, priced }
+  return { count: rows.length, prompts, owner, priced, compactions }
 }
 
 export type RawPart = PagePart<SessionMessage, RawHeaders>
@@ -142,6 +146,15 @@ export class RawDocument {
       }
     }
     return result
+  }
+
+  private compactedAnswer?: boolean
+
+  /** Whether a compaction summary is in it. Every open asks, so it must not decode the pages. */
+  get compacted() {
+    return this.compactedAnswer ??= this.pieces.some(part => 'rows' in part
+      ? part.rows.some(isCompactionSummary)
+      : part.page.headers.compactions.some(index => index >= part.offset && index < part.offset + part.count))
   }
 
   belongsTo(id: string) {
