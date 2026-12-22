@@ -2759,10 +2759,12 @@ function OpenTuiWorkspace({
     if (!bootstrapped || !targetKey || composerCurrentModel || composerModelLookupSettled) return
     const target = composerTargetSessionRef.current
     if (!target || sessionKey(target) !== targetKey) return
+    // The selected session's transcript is being read, which brings its model or asks for it.
+    if (targetKey === selectedSessionKey && !target.isPending) return
     if (target.provider === 'claude-acp' || target.provider === 'codex-acp' || target.provider === 'acp') return
     const cached = sessionDetailCacheRef.current.get(targetKey) ?? null
     refreshSessionMetadata(target, false, cached ?? undefined, cached, false)
-  }, [bootstrapped, composerCurrentModel, composerModelLookupSettled, composerTargetSessionIdentity, refreshSessionMetadata])
+  }, [bootstrapped, composerCurrentModel, composerModelLookupSettled, composerTargetSessionIdentity, refreshSessionMetadata, selectedSessionKey])
   const {
     refreshSelectedSessionDetail, prefetchSessionDetail, jumpToTranscriptTail,
     jumpToUnreadBoundary, jumpToResumeMarker, focusSidebarEntry, moveSelection, moveCursor,

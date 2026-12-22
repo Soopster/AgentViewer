@@ -791,6 +791,10 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   window being closed). What was restored for a reader is a ref (`restoredReaderStateRef`), since only effects read
   it. Commits per switch 14.2 → 9.3, root renders 4 → 3 (`INPUT_COUNT_RENDERS=1`,
   tab-switch at 500ms a press). No smoke pins the count: a paused reader's own restore render hides the difference.
+- **A Claude session's model comes from the transcript read** (`withTranscriptModel` in `lib/tui/reads.ts`). Claude's
+  model listing always answers null, so every session opened spent a worker request and a root render to show
+  `model:auto`. The composer's own request is only for a target whose transcript nobody is reading. Root renders per
+  session browsed 4 → 3. `transcriptModelSmoke.ts`. It is for display and cost only; a turn still sends the override.
 - **`tui:inputperf`'s frame time leaves out `yieldFrame`.** OpenTUI's loop yields after each frame callback and React
   commits land there, so every commit was also counted as a slow frame: tab-switch read 41-48 frames over budget
   and has 3-4. Frame numbers recorded before December 22, 2026 carry that error; commit numbers do not.

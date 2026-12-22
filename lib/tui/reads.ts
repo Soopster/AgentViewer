@@ -222,6 +222,18 @@ type DetailSource = {
   externalWriter?: boolean
   earlierCount?: number
 }
+/**
+ * Claude reports no model for a session, but its transcript names the model behind every reply.
+ * Without it each session opened asked for the model separately, and was told there was none.
+ */
+export function withTranscriptModel(info: SessionInfo | null, messages: readonly SessionMessage[] | undefined): SessionInfo | null {
+  if (!info || info.currentModel || (info.provider ?? 'claude') !== 'claude') return info
+  const reply = messages?.findLast((message) => message.type === 'assistant' && !message.parent_tool_use_id
+    && !!(message.message as { model?: string } | undefined)?.model)
+  const model = (reply?.message as { model?: string } | undefined)?.model
+  return model ? { ...info, currentModel: model } : info
+}
+
 type UnchangedSource = { rawMessages: null; info: SessionInfo | null; externalWriter?: boolean }
 export function readTuiSessionDetailSource(session: Session, tailLimit?: number): Promise<DetailSource>
 export function readTuiSessionDetailSource(session: Session, poll: HistoryPoll): Promise<DetailSource | UnchangedSource>
@@ -237,10 +249,10 @@ export async function readTuiSessionDetailSource(session: Session, mode?: number
         .catch(() => ({ info: null })),
       attachedHistory(session, target, tailLimit, poll),
     ])
-    if (!windowResult) return { info: infoResult.info, rawMessages: null, externalWriter: poll?.validation?.externalWriter }
+    if (!windowResult) return { info: withTranscriptModel(infoResult.info, poll?.raw), rawMessages: null, externalWriter: poll?.validation?.externalWriter }
     const { window, validation } = windowResult
     const { messages, earlierCount } = await withTuiEarlierHistory(session, window.messages)
-    return { info: infoResult.info, rawMessages: messages, externalWriter: window.externalWriter, earlierCount,
+    return { info: withTranscriptModel(infoResult.info, messages), rawMessages: messages, externalWriter: window.externalWriter, earlierCount,
       validation: earlierHistoryWanted.has(earlierKey(session)) ? undefined : validation }
   }
   noteTuiSessionInstance(session)
@@ -257,7 +269,7 @@ export async function readTuiSessionDetailSource(session: Session, mode?: number
 
   const { messages, earlierCount } = await withTuiEarlierHistory(session, window.messages)
   return {
-    info,
+    info: withTranscriptModel(info, messages),
     rawMessages: messages,
     externalWriter: window.externalWriter,
     earlierCount,

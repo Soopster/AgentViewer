@@ -439,6 +439,7 @@ if (useRealSessions) {
   mock.module('../../lib/tui/service', () => ({ ...service, ...viewOverrides }))
 } else {
   const fixedTimestamp = Date.UTC(2026, 0, 1)
+  const fixtureModel = 'claude-opus-5-6'
   const provider = fixtureKind === 'trivial' ? 'codex' as const : 'claude' as const
   // INPUT_FIXTURE_DISTINCT=1: every read builds that session's own transcript,
   // and the harness keeps none of them, so what stays in memory afterwards is
@@ -500,7 +501,8 @@ if (useRealSessions) {
     return { rawMessages: own, threadedMessages: threaded, transcriptCards }
   }
   const detailFor = (session: Session, density: TuiDensity = 'balanced', showToolCalls = true) => ({
-    info: sessions.find((candidate) => candidate.sessionId === session.sessionId) ?? sessions[0],
+    // As a real read reports it: every Claude transcript names its model.
+    info: { ...(sessions.find((candidate) => candidate.sessionId === session.sessionId) ?? sessions[0]), currentModel: fixtureModel },
     ...ownTranscript(session, density),
     transcriptCardsDensity: density,
     transcriptCardsShowToolCalls: showToolCalls,
