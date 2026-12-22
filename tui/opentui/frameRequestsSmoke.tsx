@@ -2,22 +2,23 @@
 // A React commit that changed nothing on the screen draws no frame, and one that did still does.
 import assert from 'node:assert/strict'
 import React, { act, useState } from 'react'
-import { BoxRenderable, TextRenderable } from '@opentui/core'
+import { BoxRenderable, RGBA, TextRenderable } from '@opentui/core'
 import { testRender } from './testRender'
+import './borderThemes'
 import { useFrameOnChange } from './useFrameOnChange'
 
 let set: (next: Partial<State>) => void = () => {}
-type State = { unseen: number; label: string; row: boolean; top: boolean; painted: string }
+type State = { unseen: number; label: string; row: boolean; top: boolean; painted: string; side: 'top' | 'left' }
 
 function Painter({ look }: { look: string }) {
   useFrameOnChange(look)
   return null
 }
 function Fixture() {
-  const [state, setState] = useState<State>({ unseen: 0, label: 'one', row: false, top: false, painted: 'a' })
+  const [state, setState] = useState<State>({ unseen: 0, label: 'one', row: false, top: false, painted: 'a', side: 'top' })
   set = (next) => setState((previous) => ({ ...previous, ...next }))
   return <>
-    <box width={30} height={5} onMouseDown={() => { void state.unseen }}>
+    <box width={30} height={5} border={[state.side]} backgroundColor={RGBA.fromValues(0, 0, 0, 0)} onMouseDown={() => { void state.unseen }}>
       <text>{state.label}</text>
       {state.row ? <text>A new row</text> : null}
       <Painter look={state.painted} />
@@ -48,6 +49,8 @@ assert.ok(await commit({ row: false }) > 0 && !screen().includes('A new row'), '
 assert.ok(await commit({ top: true }) > 0 && screen().includes('Beside it'), 'added directly on the root')
 assert.ok(await commit({ top: false }) > 0 && !screen().includes('Beside it'), 'removed directly from the root')
 assert.ok(await commit({ painted: 'b' }) > 0, 'something drawn from refs asks for its own frame')
+
+assert.ok(await commit({ side: 'left' }) > 0 && screen().includes('│'), 'a border on another side')
 
 let detached!: BoxRenderable
 assert.equal(await framesOf(() => {

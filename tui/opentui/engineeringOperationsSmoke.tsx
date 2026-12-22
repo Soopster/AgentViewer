@@ -6,6 +6,8 @@ import { testRender, act } from './testRender'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import type { TuiTranscriptCard } from '../format'
 
 const fixtureDirectory = path.join(mkdtempSync(path.join(tmpdir(), 'agent-viewer-engineering-shell-')), 'agentViewer')
@@ -110,8 +112,12 @@ const tools: TuiTranscriptCard[] = Array.from({ length: 8 }, (_, index) => ({
     { text: index === 0 ? 'Recovery requires an explicit inspection before retry.' : `export const step${index} = true`, tone: 'default' },
   ],
 }))
+// The empty session gets a process of its own: an App keeps its open composer and draft for the
+// next one mounted, and the Enter that focuses the reader below would send that draft.
+const emptyOnly = process.env.ENGINEERING_EMPTY_CHILD === '1'
 DETAIL.transcriptCards = [USER_CARD, ...tools, PROSE_CARD]
 const { default: OpenTuiApp } = await import('./App')
+if (!emptyOnly) {
 const setup = await testRender(<OpenTuiApp />, { width: 120, height: 40, kittyKeyboard: true })
 const settle = async () => {
   await act(async () => { await setup.flush(); await new Promise(resolve => setTimeout(resolve, 500)) })
@@ -130,11 +136,20 @@ try {
   for (const card of tools) {
     if (!setup.renderer.root.findDescendantById(`card:${card.key}`)) fail(`Expanded group lost ${card.key}`)
   }
-  // The first nested operation is selected on expansion; inspect its output.
-  act(() => { setup.mockInput.pressKey('e') })
-  await settle()
   if (!frame().includes('invariant violated')) fail('Failed command output was inaccessible')
   writeFileSync('/tmp/engineering-error-120.json', JSON.stringify(setup.captureSpans(), null, 2))
+  // j picks the first tool: e folds and opens that tool alone, Enter the whole group.
+  const detail = 'Recovery requires an explicit inspection'
+  act(() => { setup.mockInput.pressKey('j') })
+  act(() => { setup.mockInput.pressKey('e') })
+  await settle()
+  if (frame().includes(detail) || !frame().includes('export const step1')) fail('e did not fold only the selected tool')
+  act(() => { setup.mockInput.pressKey('e') })
+  await settle()
+  if (!frame().includes(detail)) fail('e did not open the selected tool again')
+  act(() => { setup.mockInput.pressEnter() })
+  await settle()
+  if (frame().includes('export const step1')) fail('Enter did not fold the group')
   act(() => { setup.mockInput.pressKey('c') })
   await settle()
   await act(async () => { await setup.mockInput.typeText('Fix the recovery invariant') })
@@ -143,6 +158,11 @@ try {
   console.log('Engineering dense operations passed: collapsed failure, eight nested tools, error output, composer')
 } finally {
   act(() => { setup.renderer.destroy() })
+}
+const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, ENGINEERING_EMPTY_CHILD: '1' }, encoding: 'utf8' })
+if (child.status !== 0) { process.stderr.write(child.stdout + child.stderr); process.exit(child.status ?? 1) }
+console.log('Engineering empty session passed: visible start/help affordances and working composer')
+process.exit(0)
 }
 DETAIL.transcriptCards = []
 SESSION.sessionId = 'engineering-empty-session'
@@ -155,7 +175,7 @@ try {
   act(() => { empty.mockInput.pressEnter() })
   await settleEmpty()
   const emptyFrame = empty.captureCharFrame()
-  if (!emptyFrame.includes('Start an engineering task') || !emptyFrame.includes('Press c') || !emptyFrame.includes('? help')) {
+  if (!emptyFrame.includes('No messages yet') || !/c (compose|send)/.test(emptyFrame) || !emptyFrame.includes('? help')) {
     throw new Error(`Empty session lost its start/help affordances:\n${emptyFrame}`)
   }
   writeFileSync('/tmp/engineering-empty-100.json', JSON.stringify(empty.captureSpans(), null, 2))

@@ -255,7 +255,7 @@ export function handleGlobalChordKeys({
               case 'foldParent': {
                 const card = paneHandle?.getCursorCard()
                 if (card?.asyncQuestions?.length) openSelectedAsyncQuestionsOrFold()
-                else paneHandle?.toggleExpandedAtCursor()
+                else paneHandle?.toggleExpandedAtCursor('parent')
                 break
               }
               case 'tab': tabFromSplitPane(); break

@@ -223,7 +223,7 @@ export function runToggleExpansion(ctx: ToggleExpansionContext, scope?: 'selecte
     : null
   const targetCard = selectedAgentTool ?? card
   const isAgentToolTarget = selectedAgentTool !== null
-  const shouldAutoFold = cardFoldsByDefault(targetCard, transcriptView, isChatLikeView)
+  const shouldAutoFold = !isAgentToolTarget && cardFoldsByDefault(targetCard, transcriptView, isChatLikeView)
   const isExpanded = isAgentToolTarget
     ? agentToolCardIsExpanded(targetCard, expandedCardKeys, collapsedCardKeys)
     : resolvedExpandedKeys.has(targetCard.key)

@@ -563,7 +563,8 @@ app's behaviour changed, but four things in how it is built and tested did:
   re-ran its load whenever the turn list arrived (the callback is rebuilt), resetting `data` to null
   right after the first load; 0.5's timing hid it. It now keys on `sourceKey`.
 
-On 0.6.6 the whole `tui:smoke:run` chain (125 smokes) passes. 0.6.6 also changed two things a
+On 0.6.6 the whole `tui:smoke:run` chain passes. It ends with `tui:surfaces:smoke`, the TUI smokes that no script ran until
+December 2026; **a smoke in no script is not run by anyone**, so wire a new one in. 0.6.6 also changed two things a
 component can lean on: removing a style prop now restores its default (0.6.5 and earlier kept the
 old value, which is the "reused box keeps the padding" trap below), and `visible={null}` now shows
 a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
@@ -693,6 +694,8 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   each passing row had added frames. Wheel over a real transcript: 50 → 31 frames for 30 ticks. `frameRequestsSmoke.tsx`.
   `tui:streamperf` reports frames per second and how many changed nothing (`STREAM_DEBUG_FRAMES=1` says what asked): a turn that is
   only waiting draws none; a reply at 20 deltas/s, 43 → 24 unchanged of about 170-190.
+  `ThemedBoxRenderable` (`borderThemes.ts`, the app's `<box>`) also ignores a border or background equal to the one it has: OpenTUI compares
+  a border array by identity and a background not at all, so `border={['top']}` or an `RGBA` made in render asked for a frame every render.
 - **What moves writes its own cells and draws no frame** (`AnimatedCells` in `app/cellAnimation.tsx`; tab strip in
   `app/tabSpinner.ts`). OpenTUI has no partial repaint, so each step used to redraw the whole scene: on a quiet session 50 of
   the 53 frames drawn every 20s were the idle ticker's. A step writes the run straight to the terminal (`nativeSession.write`),
@@ -1443,6 +1446,8 @@ frameless under the restore row.
   protocol ⌃E arrives with `e` as its sequence, and the window's `e` folded a card instead of
   opening the editor. `isTranscriptLocalKey` must not claim `n`/`N` without search matches
   (Shift+N is new session).
+- **In an expanded tool group `e` folds the tool picked with j/k and Enter the group** (`toggleExpandedAtCursor(scope)`).
+  `engineeringOperationsSmoke.tsx`.
 - **Watching a team keeps the lead's window first** (`planTeammateWatch`, `watchCoordinatorRun`).
 - **Lightweight windows are a toggle on the current view, not a view** (Tab in the `v` menu, the
   palette; `lightweightWindows` in `tui.json`, which also reads an old `transcriptView: 'pane'`).

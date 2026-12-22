@@ -1,10 +1,45 @@
 /** @jsxImportSource @opentui/react */
-// Manual smoke for the GitPopover-style PR review popover. Non-hermetic: needs
-// `gh` auth and an open PR on this repo, so it is not part of `tui:smoke`.
+// The GitPopover-style PR review popover against a fake `gh` that serves one open PR.
 import React from 'react'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { testRender, act } from './testRender'
 import { DARK_THEME } from '../theme'
 import { PullRequestPopover } from '../../plugins/pull-requests/tui/PullRequestPopover'
+
+const dir = mkdtempSync(path.join(tmpdir(), 'pr-popover-smoke-'))
+process.chdir(dir)
+const listed = {
+  number: 7, title: 'Refine the parser', state: 'OPEN', url: 'https://github.com/octo/repo/pull/7', isDraft: false,
+  author: { login: 'ann' }, headRefName: 'parser', baseRefName: 'main', updatedAt: '2026-01-02T00:00:00Z',
+}
+const patch = (name: string, lines: number) => `@@ -1,1 +1,${lines + 1} @@\n const ${name} = 0\n${Array.from({ length: lines }, (_, i) => `+const ${name}${i} = ${i}`).join('\n')}`
+const files = ['alpha', 'beta', 'gamma'].map(name => ({ filename: `src/${name}.ts`, status: 'modified', additions: 40, deletions: 0, changes: 40, patch: patch(name, 40) }))
+const answers: Record<string, unknown> = {
+  list: [listed],
+  view: {
+    ...listed, body: 'Splits the parser.', additions: 120, deletions: 0, changedFiles: 3, mergeable: 'MERGEABLE', reviewDecision: '', headRefOid: 'abc123',
+    labels: [], reviews: [{ id: 'r1', author: { login: 'rev' }, body: 'Looks close', state: 'COMMENTED', submittedAt: '2026-01-02T00:00:00Z' }],
+    reviewRequests: [], commits: [], statusCheckRollup: [],
+  },
+  files,
+  comments: [],
+}
+for (const [name, value] of Object.entries(answers)) writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(value))
+writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
+case "$1 $2" in
+  "auth status") ;;
+  "repo view") echo octo/repo ;;
+  "api user") echo me ;;
+  "pr list") cat "${dir}/list.json" ;;
+  "pr view") cat "${dir}/view.json" ;;
+  "api repos/octo/repo/pulls/7/files") cat "${dir}/files.json" ;;
+  "api repos/octo/repo/"*) cat "${dir}/comments.json" ;;
+  *) echo "unexpected gh $*" >&2; exit 1 ;;
+esac
+`, { mode: 0o755 })
+process.env.PATH = `${dir}:${process.env.PATH}`
 
 type Key = { name: string; ctrl: boolean; shift: boolean; sequence: string }
 let handleKey: ((key: Key) => boolean) | null = null
@@ -71,11 +106,13 @@ try {
   frame = setup.captureCharFrame()
   if (readIndicator(frame).bottom !== initial.bottom) throw new Error(`g did not return to the top:\n${frame}`)
 
-  // Shift+J jumps to the next file.
-  await press('j', { shift: true })
-  await flush()
-  frame = setup.captureCharFrame()
-  if (!frame.includes('file 2/')) throw new Error(`Shift+J did not jump to file 2:\n${frame}`)
+  // } steps by hunk and carries on into the next file.
+  for (let step = 0; step < 2 && !frame.includes('file 2/'); step++) {
+    await press('}', { sequence: '}' })
+    await flush()
+    frame = setup.captureCharFrame()
+  }
+  if (!frame.includes('file 2/')) throw new Error(`} did not reach file 2:\n${frame}`)
 
   // z folds the current file.
   await press('z')
@@ -93,6 +130,8 @@ try {
   if (!frame.includes('Discussion')) throw new Error(`Discussion pane label missing:\n${frame}`)
 
   // Back to the diff; a on a code line opens the inline note composer (Esc cancels).
+  // The diff's own keys work from the Files section only.
+  await press('2', { sequence: '2' })
   await press('tab')
   await flush()
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -124,3 +163,4 @@ try {
 } finally {
   act(() => { setup.renderer.destroy() })
 }
+process.exit(0)

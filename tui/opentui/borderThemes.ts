@@ -1,4 +1,4 @@
-import { BoxRenderable, type BorderCharacters, type BoxOptions, type RenderContext, type Renderable } from '@opentui/core'
+import { BoxRenderable, parseColor, type ColorInput, type RGBA, type BorderCharacters, type BoxOptions, type RenderContext, type Renderable } from '@opentui/core'
 import { componentCatalogue, extend } from '@opentui/react'
 import type { ViewBorderTheme } from '../viewSpec'
 
@@ -15,6 +15,8 @@ import type { ViewBorderTheme } from '../viewSpec'
  * single-cell box-drawing (or ASCII) glyphs so no layout moves.
  */
 type NativeStyle = NonNullable<BoxOptions['borderStyle']>
+
+type BoxBorder = BoxRenderable['border']
 
 const chars = (corners: string, horizontal: string, vertical: string, joins: string): BorderCharacters => {
   const [topLeft, topRight, bottomLeft, bottomRight] = [...corners] as [string, string, string, string]
@@ -39,11 +41,35 @@ let current: ViewBorderTheme = 'square'
 class ThemedBoxRenderable extends BoxRenderable {
   private askedBorderStyle: NativeStyle | undefined
   private themedChars: BorderCharacters | undefined
+  /** False while the constructor runs: its first colour has nothing to compare with. */
+  private drawn = false
 
   constructor(ctx: RenderContext, options: BoxOptions) {
     super(ctx, options)
     this.askedBorderStyle = options.borderStyle
     this.applyBorderTheme()
+    this.drawn = true
+  }
+
+  override get border(): BoxBorder {
+    return super.border
+  }
+
+  /** `border={['top']}` is a new array on every render, and OpenTUI takes a new array for a new border: a frame per render. */
+  override set border(value: BoxBorder) {
+    const now = super.border
+    if (Array.isArray(value) && Array.isArray(now) && value.length === now.length && value.every((side, index) => side === now[index])) return
+    super.border = value
+  }
+
+  override get backgroundColor(): RGBA {
+    return super.backgroundColor
+  }
+
+  /** A transparent `RGBA` made in render is the same story: the colour it already has is not a change. */
+  override set backgroundColor(value: ColorInput | undefined) {
+    if (value !== undefined && this.drawn && parseColor(value).equals(super.backgroundColor)) return
+    super.backgroundColor = value as ColorInput
   }
 
   override get borderStyle(): NativeStyle {

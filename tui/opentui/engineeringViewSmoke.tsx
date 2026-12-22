@@ -127,6 +127,7 @@ mock.module('../../lib/tui/service', () => ({
 }))
 
 const { default: OpenTuiApp } = await import('./App')
+const { TRANSCRIPT_VIEWS } = await import('../viewSpec')
 
 const [width, height] = childSize.split('x').map(Number) as [number, number]
 const setup = await testRender(<OpenTuiApp />, { width, height, kittyKeyboard: true })
@@ -142,7 +143,9 @@ try {
   const originalReader = oldReader ? { x: oldReader.x, width: oldReader.width, height: oldReader.height } : null
   if (legacy.includes('ENGINEERING ·')) throw new Error('Engineering chrome leaked into Chat')
   await press('v')
-  for (let i = 0; i < 7; i++) await arrow('down')
+  // From Chat, by name: views have been added between the two before.
+  const steps = TRANSCRIPT_VIEWS.indexOf('engineering') - TRANSCRIPT_VIEWS.indexOf('chat')
+  for (let i = 0; i < steps; i++) await arrow('down')
   await act(async () => { setup.mockInput.pressEnter() })
   await settle()
   let frame = setup.captureCharFrame()
@@ -272,7 +275,7 @@ try {
   if (!setup.captureCharFrame().includes('ENGINEERING ·')) throw new Error('View preview cancellation lost Engineering')
   // Return to Chat and verify its inline composer and content survived.
   await press('v')
-  for (let i = 0; i < 7; i++) await arrow('up')
+  for (let i = 0; i < steps; i++) await arrow('up')
   await act(async () => { setup.mockInput.pressEnter() })
   await settle()
   frame = setup.captureCharFrame()

@@ -133,7 +133,8 @@ export type SplitPaneHandle = {
   // to re-implement clipboard, bookmarks or the composer.
   moveCursor: (delta: number) => void
   cursorToEdge: (edge: 'first' | 'last') => void
-  toggleExpandedAtCursor: () => void
+  /** `selected` is the tool picked inside an expanded group when there is one; `parent` is always the card. */
+  toggleExpandedAtCursor: (scope?: 'selected' | 'parent') => void
   /** Shows or clips the full tool output of the cursor card, or of the tool selected inside an expanded group. */
   toggleFullOutputAtCursor: () => void
   collapseAll: () => void
@@ -746,7 +747,7 @@ export function SplitTranscriptPaneInner({
         const selected = tools.find(tool => tool.key === nested.cursors[card.key])
         toggleFullToolOutput((selected ?? card).key)
       },
-      toggleExpandedAtCursor: () => {
+      toggleExpandedAtCursor: (scope = 'selected') => {
         const list = cardsRef.current
         const card = list[cursorIndexNow()]
         if (!card) return
@@ -778,6 +779,14 @@ export function SplitTranscriptPaneInner({
           if (add) next.add(card.key)
           else next.delete(card.key)
           return next
+        }
+        const nested = nestedToolRef.current
+        const tool = scope === 'selected' && isExpanded
+          ? agentToolCardsFor(card).find(item => item.key === nested.cursors[card.key]) : undefined
+        if (tool) {
+          // A tool in an expanded group is open unless it was folded by name.
+          setCollapsedCardKeys((current) => { const next = new Set(current); if (!next.delete(tool.key)) next.add(tool.key); return next })
+          return
         }
         reportCardToolInteraction(card, !isExpanded, sessionRef.current)
         if (cardFoldsByDefault(card, view, chatLike, foldAll, compactToolFailures)) {
