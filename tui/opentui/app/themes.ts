@@ -77,17 +77,18 @@ function sortThemeMenus(): void {
 export function registerTuiPluginTheme(spec: TuiPluginThemeSpec): () => void {
   if (!PLUGIN_THEME_ID.test(spec.id)) throw new Error(`Invalid theme id "${spec.id}"`)
   if (BUILTIN_THEME_IDS.has(spec.id)) throw new Error(`Theme "${spec.id}" is built in and cannot be replaced`)
-  let palette: TuiThemePalette
+  let palette: () => TuiThemePalette
   if (spec.palette) {
     const colors = Object.values(spec.palette)
     if (colors.length !== PALETTE_KEYS || !colors.every(color => HEX_COLOR.test(color))) throw new Error(`Theme "${spec.id}" palette must give ${PALETTE_KEYS} #rrggbb colours`)
-    palette = spec.palette
+    const given = spec.palette
+    palette = () => given
   } else if (spec.swatch) {
     const { bg, text, muted, accent, warm } = spec.swatch
     if (![bg, text, muted, accent, warm].every(color => HEX_COLOR.test(color))) throw new Error(`Theme "${spec.id}" swatches must be #rrggbb`)
-    palette = paletteFromSwatches(bg, text, muted, accent, warm, spec.category === 'light')
+    palette = () => paletteFromSwatches(bg, text, muted, accent, warm, spec.category === 'light')
   } else throw new Error(`Theme "${spec.id}" needs a palette or swatches`)
-  setPluginPalette(spec.id, readableTuiPalette(palette, spec.category))
+  setPluginPalette(spec.id, () => readableTuiPalette(palette(), spec.category))
   THEME_LABELS[spec.id] = spec.menuLabel ?? spec.label.toUpperCase()
   THEME_DESCRIPTIONS[spec.id] = spec.description ?? `Plugin theme · ${spec.label}`
   const known = THEMES.includes(spec.id)

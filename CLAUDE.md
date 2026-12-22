@@ -502,6 +502,7 @@ The host ships only `dark`, `light` (and the TUI's `terminal-palette`); every ot
 - **Registries are runtime, not unions.** `Theme` and `TuiThemeMode` are `string`. `registerTheme` (`lib/themes.ts`) and `registerTuiPluginTheme` (`tui/opentui/app/themes.ts`) mutate `THEMES`/`THEME_META`/`THEME_GROUPS` (and the TUI's light/dark/omz lists) in place; `lib/plugins/themeContributions.ts` and `tui/opentui/shell/pluginThemes.ts` keep them in step with enabled plugins (registered while enabled, removed on disable/unload, only what changed is touched). Built-in ids cannot be replaced.
 - **First paint uses a server stylesheet.** `app/themes.css/route.ts` serves every bundled theme (`lib/bundledThemeStyles.ts`), linked from `app/layout.tsx` under a content-hashed URL. The browser build drops the themes' `css`/`rules`/`tui` payloads from the manifests (`lib/build/strip-theme-payload-loader.cjs`; `css` becomes `SERVER_STYLED_THEME_CSS`), so client code must not read them. The layout's inline script sets `data-theme` and `data-theme-category`. Shared rules (`color-scheme`, native widgets) key on `[data-theme-category]`, never on lists of theme names — `applyTheme` sets it too.
 - **A stored theme outlives its plugin.** An id nothing provides resolves to the light default and stays in `localStorage`/`tui.json`, so the choice returns when the plugin does. `tui/viewSpec.ts` does the same for plugin transcript views (`<plugin>.<view>`).
+- **The TUI builds a plugin theme's palette the first time it is used** (`setPluginPalette` takes a function): correcting all of them at launch took 16ms, now 2ms.
 - **Every theme is held to a contrast floor when it is painted** (`lib/themeReadability.ts`): a text, accent or tool colour below its floor on the theme's own backgrounds is moved away from them (darker on light, lighter on dark, same hue), in the Web stylesheet and the TUI palette alike; colours that pass are untouched. Lines and layers are nudged the same way, light and dark (`structureFixes`): a border that vanishes, a neutral `--border-2` dark enough to read as text (a coloured one is a chosen accent and kept), a hover layer or TUI diff band the eye cannot find; `high-contrast-*` keeps its hard lines. The built-ins in `globals.css`/`tui/theme.ts` are painted as written and must pass as written. `npm run themes:contrast` checks all of it (`--raw` shows the palettes before the floor).
 - **Mod CSS is data, not code**: `css` is refused if it holds braces, `@`-rules, `url()`, backslashes or `<>`; mod theme ids are prefixed with the mod id; `rules` from a mod is ignored.
 - **The desk keeps its own colours** (`DESK_COLORS` in `plugins/desk/tui/DeskView.tsx`); `THEME <GO>` only switches to the Bloomberg themes when `themes-classic` is on.
@@ -2930,14 +2931,18 @@ output, and allocator arenas.
   frozen-store A/B for this round (three interleaved pairs, base = the commit before it): boot
   275-281 → 211-221MB, browse 242-251 → 187-192MB, git 270-285 → 214-225MB, settled 259-267 →
   211-215MB, and the analytics-close spike (290MB) gone.
-- **The allocator's purge delay is the lever that was.** Bun's mimalloc keeps freed pages resident
-  for ~100ms before returning them, and the TUI's churn (transcript reads, formatting) leaves most of
-  its footprint as that tail. `MIMALLOC_PURGE_DELAY=0` (set by `bin/agent-viewer.mjs`, overridable
-  by the caller; it is read at allocator init, so it cannot be set from inside `main.tsx`) measured, interleaved
-  against default: `tui:memrun` peak 179-206MB → 133-136MB and settled 174-184MB → 131-136MB (3 pairs),
-  idle footprint with a session open 157-160MB → 118-130MB, with idle CPU and frame times unchanged.
-  `npm run tui` does not set it (`${VAR:-0}` breaks `cmd.exe`); export it to measure from source.
+- **Freed memory the allocators keep is the largest cost, and only the launcher can stop it** (`lib/tuiAllocatorEnv.mjs`). Both
+  settings are read when the process starts, so every launcher sets them (`bin/agent-viewer.mjs`, which `npm run tui` goes through, and
+  `lib/terminalSession.ts`) and `main.tsx` then drops them, so shells and agents keep the user's environment.
+  `MIMALLOC_PURGE_DELAY=0`: Bun's allocator returns freed pages at once (settled 174-184 → 131-136MB when it was added).
+  `MallocLargeCache=0`: macOS keeps freed large blocks mapped for good, and reading one big transcript left 50MB there
+  (`vmmap -summary`, "Malloc Large (empty)"). Footprint after visiting eight workspaces of four tabs, four pairs: 196-217 → 157-170MB; eight
+  tabs in one: 199 → 139MB, peak 244 → 184MB; CPU unchanged. Collecting, `malloc_zone_pressure_relief` and mimalloc's other options free none of it.
+  The variable is undocumented; a macOS that drops it just ignores it. `npm run tui:dev` runs without either. `inheritedIdentitySmoke.ts`.
   A bundled+minified build (`bun build --production`) was also tried and measured no better than source.
+- **An open workspace or tab costs its transcript, and transcripts share one budget** (`mainTranscriptBudget`). A workspace's own state is
+  ~0.1MB, session list included; footprint levels off after the first few visited. Heaps are ~35-60MB main and ~30MB worker by then, so
+  compare `heapStats` with the footprint before looking for something retained.
 - **Launching and browsing load neither the Claude SDK nor zod on the main isolate** (~13MB and ~3.5MB on their own).
   Session info goes to the worker for every provider until this isolate has loaded a runtime (`delegateForInfo`).
   Code a launch or a selection reaches checks its input by hand and imports a schema only to act

@@ -16,6 +16,7 @@
 import type { ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { withTuiAllocatorEnv } from './tuiAllocatorEnv.mjs'
 import { hostedTerminalEnv } from './inheritedIdentityEnv.mjs'
 import { ConPtyProcess, PTY_SUPPORTED, resizePty, spawnPty } from './ptyBridge'
 
@@ -80,7 +81,7 @@ function spawnSession(id: string, cols: number, rows: number): Session {
   const payload = resolvePayload()
   let proc: ChildProcess
   try {
-    proc = spawnPty({ exec: payload.exec, args: payload.args, cols, rows, env: hostedTerminalEnv() })
+    proc = spawnPty({ exec: payload.exec, args: payload.args, cols, rows, env: withTuiAllocatorEnv(hostedTerminalEnv()) })
   } catch (err) {
     session.spawnError = `Could not prep PTY bridge: ${String(err)}`
     return session

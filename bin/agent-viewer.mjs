@@ -5,6 +5,7 @@ import { accessSync, constants as fsConstants, existsSync, readFileSync, statSyn
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CALLER_PROVIDER_ENV, callerAgentProvider, scrubInheritedAgentIdentity } from '../lib/inheritedIdentityEnv.mjs'
+import { withTuiAllocatorEnv } from '../lib/tuiAllocatorEnv.mjs'
 
 // Mirrors COORD_CLI_VERBS in agent-viewer-coord-cli.mjs (coordCliSmoke pins it):
 // importing that module here would load the tool contract on every launch.
@@ -946,12 +947,7 @@ Run \`agent-viewer coord <subcommand> --help\` for subcommand-specific options.`
     // allocates an Error per JSX element for owner stacks — ~6,000 per session
     // opened) but broke running the TUI, because NODE_ENV reaches far more than
     // React: everything else the app and its dependencies load reads it too.
-    const tuiEnv = { ...process.env }
-    // Bun's allocator (mimalloc) keeps freed pages resident for ~100ms before
-    // purging them, and the TUI's churn (transcript reads, formatting) leaves a
-    // large resident tail that way. Purging at once costs no measurable CPU and
-    // took physical footprint 157-160MB -> 118-130MB (interleaved A/B, 3 pairs).
-    tuiEnv.MIMALLOC_PURGE_DELAY ??= '0'
+    const tuiEnv = withTuiAllocatorEnv(process.env)
     if (attachUrl) tuiEnv.AGENT_VIEWER_ATTACH = attachUrl
     if (args.includes('--no-mouse')) tuiEnv.AGENT_VIEWER_DISABLE_MOUSE = '1'
     if (args.includes('--full-repaint')) tuiEnv.AGENT_VIEWER_FULL_REPAINT = '1'

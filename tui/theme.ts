@@ -173,10 +173,14 @@ export function isTerminalPaletteLight(): boolean {
   return terminalTheme !== null && relativeLuminance(terminalTheme.bg) > 0.4
 }
 
-const pluginPalettes = new Map<string, { palette: TuiThemePalette }>()
-/** The registry that owns plugin themes is tui/opentui/app/themes.ts; this holds only the palettes getThemePalette resolves. */
-export function setPluginPalette(id: string, palette: TuiThemePalette | null): void {
-  if (palette) pluginPalettes.set(id, { palette })
+const pluginPalettes = new Map<string, () => TuiThemePalette>()
+/**
+ * The registry that owns plugin themes is tui/opentui/app/themes.ts; this holds only the palettes getThemePalette resolves.
+ * A palette is built the first time it is asked for: over 200 themes are registered at launch and one is drawn.
+ */
+export function setPluginPalette(id: string, build: (() => TuiThemePalette) | null): void {
+  let palette: TuiThemePalette | undefined
+  if (build) pluginPalettes.set(id, () => palette ??= build())
   else pluginPalettes.delete(id)
 }
 /** The full palette every generated theme derives from five swatches. */
@@ -191,7 +195,7 @@ export function getThemePalette(mode: TuiThemeMode): TuiThemePalette {
     case 'dark': return DARK_THEME
     case 'light': return LIGHT_THEME
     // A plugin's theme, or the light default while its plugin is off or has not loaded yet.
-    default: return pluginPalettes.get(mode)?.palette ?? LIGHT_THEME
+    default: return pluginPalettes.get(mode)?.() ?? LIGHT_THEME
   }
 }
 

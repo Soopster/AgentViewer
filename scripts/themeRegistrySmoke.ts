@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { THEMES, THEME_GROUPS, THEME_META, isKnownTheme, registerTheme } from '../lib/themes'
 import { THEMES as TUI_THEMES, THEME_GROUPS as TUI_GROUPS, THEME_LABELS, registerTuiPluginTheme, isLightThemeMode } from '../tui/opentui/app/themes'
-import { getThemePalette } from '../tui/theme'
+import { getThemePalette, setPluginPalette } from '../tui/theme'
 import { getPluginViews, isPluginViewId, normalizePluginViews, setPluginViews, subscribePluginViews } from '../tui/viewSpec'
 import { PLUGIN_CATEGORIES, groupPluginEntries, pluginCategory } from '../lib/plugins/managerCategories'
 import { PLUGIN_MANIFESTS } from '../lib/plugins/catalog'
@@ -119,3 +119,15 @@ assert.equal(localManifestNeedsServer(packOnly), false)
 assert.equal(localManifestNeedsServer(withViews.manifest!), false)
 assert.equal(localManifestNeedsServer(parseLocalPluginManifest({ id: 'cmd', commands: [{ id: 'go' }] }, new Set()).manifest!), true)
 console.log('data-only mods ok')
+
+// Over 200 themes are registered at launch and one is drawn: a palette is built on first use, once.
+{
+  let built = 0
+  const drawn = getThemePalette('light')
+  setPluginPalette('aaa-lazy', () => { built++; return { ...drawn } })
+  assert.equal(built, 0, 'registering a theme built its palette')
+  assert.equal(getThemePalette('aaa-lazy'), getThemePalette('aaa-lazy'), 'a palette keeps its identity')
+  assert.equal(built, 1)
+  setPluginPalette('aaa-lazy', null)
+}
+console.log('palettes built on first use ok')

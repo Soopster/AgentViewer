@@ -9,6 +9,8 @@ set -u
 # NODE_ENV is left as the caller set it, which is what the shipped TUI runs
 # with — defaulting it here would measure a configuration nobody runs.
 WORK=${MEM_CWD:-$(mktemp -d)}
+# As the launcher starts it (lib/tuiAllocatorEnv.mjs).
+export MIMALLOC_PURGE_DELAY=${MIMALLOC_PURGE_DELAY:-0} MallocLargeCache=${MallocLargeCache:-0}
 MARKS=$(mktemp -d)/marks
 cd "$WORK" || exit 1
 # Phases: label:keys:reps:dwell

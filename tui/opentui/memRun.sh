@@ -6,6 +6,8 @@ export NODE_ENV=${2:-development}
 cd "$(mktemp -d)" || exit 1
 export AGENT_VIEWER_TUI_MEM=${AGENT_VIEWER_TUI_MEM:-0}
 export AGENT_VIEWER_TUI_MEM_LOG="$PWD/tui-mem.log"
+# As the launcher starts it (lib/tuiAllocatorEnv.mjs).
+export MIMALLOC_PURGE_DELAY=${MIMALLOC_PURGE_DELAY:-0} MallocLargeCache=${MallocLargeCache:-0}
 # KEYS overrides the drive sequence (one char per step, cycled). The default
 # 'j' walks the sidebar; 'j\t' also Tabs into the reader, which is what makes
 # the app fetch session metadata — plain sidebar navigation never does.
