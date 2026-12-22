@@ -1,5 +1,7 @@
 /** @jsxImportSource @opentui/react */
-import { KeyHints, menuRowMouse } from '../../mouseKeys'
+import type { Cell } from '../../cell'
+import { KeyHints } from '../../mouseKeys'
+import { ComposerListPanel } from '../overlays/ComposerListPanel'
 import type { AgentProvider } from '../../../../lib/types'
 import type { TuiThemePalette } from '../../../theme'
 import type { ProviderComposerConfig } from '../../../../lib/providerComposer'
@@ -7,7 +9,6 @@ import { fitText } from '../../textLayout'
 import { type SlashCommandSuggestion } from '../../../../lib/slashCommands'
 import { type ComposerDraftSnapshot } from '../types'
 import { composerSnapshotText, attachmentCountLabel, compactComposerEntryText, composerEntryLineCount } from '../composerInput'
-import { basename, join } from 'node:path'
 import { type TuiMentionResult } from '../types'
 import { type QueuedComposerSend } from '../types'
 import { queueEntryMarker } from '../chromeText'
@@ -19,11 +20,9 @@ import { composerKeyBindings } from '../composerInput'
 
 export type RenderComposerSlashPanelContext = {
   composerActive: boolean
-  composerSlashOpen: boolean
-  composerSlashVisibleCount: number
   composerMention: { start: number; query: string; } | null
   composerSlashCommands: SlashCommandSuggestion[]
-  composerSlashIndex: number
+  composerSlashIndex: Cell<number>
   theme: TuiThemePalette
   composerAccentColor: string
   composerConfig: ProviderComposerConfig
@@ -31,173 +30,96 @@ export type RenderComposerSlashPanelContext = {
 
 export function runRenderComposerSlashPanel(ctx: RenderComposerSlashPanelContext, panelWidth: number, rowWidth: number) {
   const {
-    composerActive, composerSlashOpen, composerSlashVisibleCount, composerMention,
+    composerActive, composerMention,
     composerSlashCommands, composerSlashIndex, theme, composerAccentColor, composerConfig,
   } = ctx
-  if (!composerActive || !composerSlashOpen || composerSlashVisibleCount <= 0 || composerMention) return null
+  if (!composerActive || composerSlashCommands.length === 0 || composerMention) return null
   const hasHint = composerSlashCommands.some((entry) => Boolean(entry.argumentHint))
-  const commandRatio = hasHint ? 0.45 : 0.3
-  const commandCap = hasHint ? 36 : 22
-  const commandWidth = Math.max(Math.min(commandCap, Math.floor(rowWidth * commandRatio)), 8)
-  const descWidth = Math.max(rowWidth - commandWidth - 4, 4)
-  const total = composerSlashCommands.length
-  const start = Math.max(0, Math.min(composerSlashIndex - Math.floor((composerSlashVisibleCount - 1) / 2), total - composerSlashVisibleCount))
-  const end = Math.min(total, start + composerSlashVisibleCount)
-  const hasMoreBelow = end < total
-  const hasMoreAbove = start > 0
+  const commandWidth = Math.max(Math.min(hasHint ? 36 : 22, Math.floor(rowWidth * (hasHint ? 0.45 : 0.3))), 8)
   return (
-    <box
-      width={panelWidth}
-      height={composerSlashVisibleCount + 3}
-      paddingX={1}
-      backgroundColor={theme.surface2}
-      border
-      borderStyle="single"
-      borderColor={theme.border2}
-      flexDirection="column"
-    >
-      <KeyHints theme={theme} fg={composerAccentColor} keyFg={theme.text} width={rowWidth} hint={`${composerConfig.label} commands · ↑↓ select · tab insert · esc cancel  (${composerSlashIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`} />
-      {composerSlashCommands.slice(start, end).map((entry, offset) => {
-        const index = start + offset
-        const active = index === composerSlashIndex
-        const commandText = entry.argumentHint
-          ? fitText(`${entry.command} ${entry.argumentHint}`, commandWidth)
-          : fitText(entry.command, commandWidth)
-        return (
-          <box key={entry.command} flexDirection="row" height={1} width={rowWidth} {...menuRowMouse(composerSlashIndex, index, 'tab')}>
-            <text fg={active ? composerAccentColor : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
-            <text fg={active ? composerAccentColor : theme.text} wrapMode="none">{commandText}</text>
-            <text fg={theme.dim} wrapMode="none">  </text>
-            <text fg={theme.dim} wrapMode="none">{fitText(entry.section === 'skills' ? `✦ ${entry.description}` : entry.description, descWidth)}</text>
-          </box>
-        )
-      })}
-    </box>
+    <ComposerListPanel selected={composerSlashIndex} items={composerSlashCommands} visible={Math.min(composerSlashCommands.length, 5)} press="tab"
+      width={panelWidth} rowWidth={rowWidth} theme={theme} accent={composerAccentColor} labelWidth={commandWidth} detailWidth={Math.max(rowWidth - commandWidth - 4, 4)}
+      hint={`${composerConfig.label} commands · ↑↓ select · tab insert · esc cancel`}
+      row={(entry) => ({
+        key: entry.command, label: entry.argumentHint ? `${entry.command} ${entry.argumentHint}` : entry.command,
+        detail: entry.section === 'skills' ? `✦ ${entry.description}` : entry.description,
+      })} />
   )
 }
 
 export type RenderComposerHistoryPanelContext = {
   composerActive: boolean
   composerHistoryOpen: boolean
-  composerHistoryVisibleCount: number
   composerMention: { start: number; query: string; } | null
   sentHistory: ComposerDraftSnapshot[]
   /** Which prompts are listed, and what ⌃S switches to. */
   composerHistoryScopeLabel: string
-  composerHistoryIndex: number
+  composerHistoryIndex: Cell<number>
   theme: TuiThemePalette
   composerAccentColor: string
 }
 
 export function runRenderComposerHistoryPanel(ctx: RenderComposerHistoryPanelContext, panelWidth: number, rowWidth: number) {
   const {
-    composerActive, composerHistoryOpen, composerHistoryVisibleCount, composerMention, sentHistory,
+    composerActive, composerHistoryOpen, composerMention, sentHistory,
     composerHistoryScopeLabel, composerHistoryIndex, theme, composerAccentColor,
   } = ctx
-  if (!composerActive || !composerHistoryOpen || composerHistoryVisibleCount <= 0 || composerMention) return null
-  const total = sentHistory.length
-  const start = Math.max(0, Math.min(composerHistoryIndex - Math.floor((composerHistoryVisibleCount - 1) / 2), total - composerHistoryVisibleCount))
-  const end = Math.min(total, start + composerHistoryVisibleCount)
-  const hasMoreBelow = end < total
-  const hasMoreAbove = start > 0
+  if (!composerActive || !composerHistoryOpen || sentHistory.length === 0 || composerMention) return null
   const metaWidth = Math.max(Math.min(22, Math.floor(rowWidth * 0.28)), 10)
-  const textWidth = Math.max(rowWidth - metaWidth - 4, 8)
   return (
-    <box
-      width={panelWidth}
-      height={composerHistoryVisibleCount + 3}
-      paddingX={1}
-      backgroundColor={theme.surface2}
-      border
-      borderStyle="single"
-      borderColor={theme.border2}
-      flexDirection="column"
-    >
-      <KeyHints theme={theme} fg={composerAccentColor} keyFg={theme.text} width={rowWidth} hint={`history: ${composerHistoryScopeLabel} · ⌃P older · ⌃N newer · tab/enter use · esc cancel  (${composerHistoryIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`} />
-      {sentHistory.slice().reverse().slice(start, end).map((entry, offset) => {
-        const index = start + offset
-        const active = index === composerHistoryIndex
+    <ComposerListPanel selected={composerHistoryIndex} items={sentHistory} newestFirst visible={Math.min(sentHistory.length, 6)} press="tab"
+      width={panelWidth} rowWidth={rowWidth} theme={theme} accent={composerAccentColor} labelWidth={Math.max(rowWidth - metaWidth - 4, 8)} detailWidth={metaWidth}
+      hint={`history: ${composerHistoryScopeLabel} · ⌃P older · ⌃N newer · tab/enter use · esc cancel`}
+      row={(entry, index) => {
         const text = composerSnapshotText(entry)
-        const compact = compactComposerEntryText(text)
         const lineCount = composerEntryLineCount(text)
         const attachmentLabel = attachmentCountLabel(entry.attachments)
-        const meta = `${lineCount} line${lineCount === 1 ? '' : 's'} · ${text.length} chars${attachmentLabel ? ` · ${attachmentLabel}` : ''}`
-        return (
-          <box key={`history:${total - 1 - index}:${text.length}:${offset}`} flexDirection="row" height={1} width={rowWidth} {...menuRowMouse(composerHistoryIndex, index, 'tab')}>
-            <text fg={active ? composerAccentColor : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
-            <text fg={active ? composerAccentColor : theme.text} wrapMode="none">{fitText(compact, textWidth)}</text>
-            <text fg={theme.dim} wrapMode="none">  </text>
-            <text fg={theme.dim} wrapMode="none">{fitText(meta, metaWidth)}</text>
-          </box>
-        )
-      })}
-    </box>
+        return {
+          key: `history:${index}:${text.length}`, label: compactComposerEntryText(text),
+          detail: `${lineCount} line${lineCount === 1 ? '' : 's'} · ${text.length} chars${attachmentLabel ? ` · ${attachmentLabel}` : ''}`,
+        }
+      }} />
   )
 }
 
 export type RenderComposerStashPanelContext = {
   composerActive: boolean
   composerStashOpen: boolean
-  composerStashVisibleCount: number
   composerMention: { start: number; query: string; } | null
   composerStash: ComposerDraftSnapshot[]
-  composerStashIndex: number
+  composerStashIndex: Cell<number>
   theme: TuiThemePalette
   composerAccentColor: string
 }
 
 export function runRenderComposerStashPanel(ctx: RenderComposerStashPanelContext, panelWidth: number, rowWidth: number) {
   const {
-    composerActive, composerStashOpen, composerStashVisibleCount, composerMention, composerStash,
+    composerActive, composerStashOpen, composerMention, composerStash,
     composerStashIndex, theme, composerAccentColor,
   } = ctx
-  if (!composerActive || !composerStashOpen || composerStashVisibleCount <= 0 || composerMention) return null
-  const total = composerStash.length
-  const start = Math.max(0, Math.min(composerStashIndex - Math.floor((composerStashVisibleCount - 1) / 2), total - composerStashVisibleCount))
-  const end = Math.min(total, start + composerStashVisibleCount)
-  const hasMoreBelow = end < total
-  const hasMoreAbove = start > 0
+  if (!composerActive || !composerStashOpen || composerStash.length === 0 || composerMention) return null
   const metaWidth = Math.max(Math.min(22, Math.floor(rowWidth * 0.28)), 10)
-  const textWidth = Math.max(rowWidth - metaWidth - 4, 8)
   return (
-    <box
-      width={panelWidth}
-      height={composerStashVisibleCount + 3}
-      paddingX={1}
-      backgroundColor={theme.surface2}
-      border
-      borderStyle="single"
-      borderColor={theme.border2}
-      flexDirection="column"
-    >
-      <KeyHints theme={theme} fg={composerAccentColor} keyFg={theme.text} width={rowWidth} hint={`stash · ⌃P older · ⌃N newer · tab/enter restore · esc close  (${composerStashIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`} />
-      {composerStash.slice().reverse().slice(start, end).map((entry, offset) => {
-        const index = start + offset
-        const active = index === composerStashIndex
+    <ComposerListPanel selected={composerStashIndex} items={composerStash} newestFirst visible={Math.min(composerStash.length, 6)} press="tab"
+      width={panelWidth} rowWidth={rowWidth} theme={theme} accent={composerAccentColor} labelWidth={Math.max(rowWidth - metaWidth - 4, 8)} detailWidth={metaWidth}
+      hint="stash · ⌃P older · ⌃N newer · tab/enter restore · esc close"
+      row={(entry, index) => {
         const text = composerSnapshotText(entry)
-        const compact = compactComposerEntryText(text)
         const lineCount = composerEntryLineCount(text)
         const attachmentLabel = attachmentCountLabel(entry.attachments)
-        const meta = `${lineCount} line${lineCount === 1 ? '' : 's'} · ${text.length} chars${attachmentLabel ? ` · ${attachmentLabel}` : ''}`
-        return (
-          <box key={`stash:${total - 1 - index}:${text.length}:${offset}`} flexDirection="row" height={1} width={rowWidth} {...menuRowMouse(composerStashIndex, index, 'tab')}>
-            <text fg={active ? composerAccentColor : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
-            <text fg={active ? composerAccentColor : theme.text} wrapMode="none">{fitText(compact, textWidth)}</text>
-            <text fg={theme.dim} wrapMode="none">  </text>
-            <text fg={theme.dim} wrapMode="none">{fitText(meta, metaWidth)}</text>
-          </box>
-        )
-      })}
-    </box>
+        return {
+          key: `stash:${index}:${text.length}`, label: compactComposerEntryText(text),
+          detail: `${lineCount} line${lineCount === 1 ? '' : 's'} · ${text.length} chars${attachmentLabel ? ` · ${attachmentLabel}` : ''}`,
+        }
+      }} />
   )
 }
 
 export type RenderComposerMentionPanelContext = {
   composerActive: boolean
   composerMention: { start: number; query: string; } | null
-  composerMentionVisibleCount: number
   composerMentionResults: TuiMentionResult[]
-  composerMentionIndex: number
+  composerMentionIndex: Cell<number>
   theme: TuiThemePalette
   composerAccentColor: string
   composerConfig: ProviderComposerConfig
@@ -206,48 +128,23 @@ export type RenderComposerMentionPanelContext = {
 
 export function runRenderComposerMentionPanel(ctx: RenderComposerMentionPanelContext, panelWidth: number, rowWidth: number) {
   const {
-    composerActive, composerMention, composerMentionVisibleCount, composerMentionResults,
+    composerActive, composerMention, composerMentionResults,
     composerMentionIndex, theme, composerAccentColor, composerConfig, composerProvider,
   } = ctx
-  if (!composerActive || !composerMention || composerMentionVisibleCount <= 0) return null
+  if (!composerActive || !composerMention || composerMentionResults.length === 0) return null
   const basenameWidth = Math.max(Math.min(28, Math.floor(rowWidth * 0.4)), 8)
-  const pathWidth = Math.max(rowWidth - basenameWidth - 4, 4)
-  const total = composerMentionResults.length
-  const start = Math.max(0, Math.min(composerMentionIndex - Math.floor((composerMentionVisibleCount - 1) / 2), total - composerMentionVisibleCount))
-  const end = Math.min(total, start + composerMentionVisibleCount)
-  const hasMoreBelow = end < total
-  const hasMoreAbove = start > 0
   return (
-    <box
-      width={panelWidth}
-      height={composerMentionVisibleCount + 3}
-      paddingX={1}
-      backgroundColor={theme.surface2}
-      border
-      borderStyle="single"
-      borderColor={theme.border2}
-      flexDirection="column"
-    >
-      <KeyHints theme={theme} fg={composerAccentColor} keyFg={theme.text} width={rowWidth} hint={`${composerConfig.label} ${composerProvider === 'opencode' ? 'files/agents' : 'files'} · ↑↓ select · tab insert · esc cancel  (${composerMentionIndex + 1}/${total})${hasMoreAbove ? ' ↑' : ''}${hasMoreBelow ? ' ↓' : ''}`} />
-      {composerMentionResults.slice(start, end).map((entry, offset) => {
-        const index = start + offset
-        const active = index === composerMentionIndex
-        const label = entry.kind === 'agent' ? `@${entry.name}` : entry.kind === 'terminal' ? `@${entry.handle}` : entry.kind === 'plugin' ? `@${entry.insert}` : entry.basename
-        const detail = entry.kind === 'agent'
-          ? [entry.mode, entry.description].filter(Boolean).join(' · ')
-          : entry.kind === 'terminal' ? `terminal · ${entry.detail}`
-          : entry.kind === 'plugin' ? [entry.provider, entry.detail ?? entry.name].join(' · ')
-          : entry.path
-        return (
-          <box key={entry.kind === 'agent' ? `agent:${entry.name}` : entry.kind === 'terminal' ? `terminal:${entry.handle}` : entry.kind === 'plugin' ? `plugin:${entry.provider}:${entry.insert}` : `file:${entry.path}`} flexDirection="row" height={1} width={rowWidth} {...menuRowMouse(composerMentionIndex, index, 'tab')}>
-            <text fg={active ? composerAccentColor : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
-            <text fg={active ? composerAccentColor : theme.text} wrapMode="none">{fitText(label, basenameWidth)}</text>
-            <text fg={theme.dim} wrapMode="none">  </text>
-            <text fg={theme.dim} wrapMode="none">{fitText(detail, pathWidth)}</text>
-          </box>
-        )
-      })}
-    </box>
+    <ComposerListPanel selected={composerMentionIndex} items={composerMentionResults} visible={Math.min(composerMentionResults.length, 5)} press="tab"
+      width={panelWidth} rowWidth={rowWidth} theme={theme} accent={composerAccentColor} labelWidth={basenameWidth} detailWidth={Math.max(rowWidth - basenameWidth - 4, 4)}
+      hint={`${composerConfig.label} ${composerProvider === 'opencode' ? 'files/agents' : 'files'} · ↑↓ select · tab insert · esc cancel`}
+      row={(entry) => {
+        switch (entry.kind) {
+          case 'agent': return { key: `agent:${entry.name}`, label: `@${entry.name}`, detail: [entry.mode, entry.description].filter(Boolean).join(' · ') }
+          case 'terminal': return { key: `terminal:${entry.handle}`, label: `@${entry.handle}`, detail: `terminal · ${entry.detail}` }
+          case 'plugin': return { key: `plugin:${entry.provider}:${entry.insert}`, label: `@${entry.insert}`, detail: [entry.provider, entry.detail ?? entry.name].join(' · ') }
+          default: return { key: `file:${entry.path}`, label: entry.basename, detail: entry.path }
+        }
+      }} />
   )
 }
 
@@ -300,43 +197,22 @@ export function runRenderComposerQueuePanel(ctx: RenderComposerQueuePanelContext
 export type RenderComposerRewindPanelContext = {
   composerActive: boolean
   composerRewindItems: RewindCandidate[] | null
-  composerRewindVisibleCount: number
-  composerRewindIndex: number
+  composerRewindIndex: Cell<number>
   theme: TuiThemePalette
   composerAccentColor: string
 }
 
 export function runRenderComposerRewindPanel(ctx: RenderComposerRewindPanelContext, panelWidth: number, rowWidth: number) {
   const {
-    composerActive, composerRewindItems, composerRewindVisibleCount, composerRewindIndex, theme,
+    composerActive, composerRewindItems, composerRewindIndex, theme,
     composerAccentColor,
   } = ctx
-  if (!composerActive || !composerRewindItems || composerRewindVisibleCount <= 0) return null
-  const total = composerRewindItems.length
-  const start = Math.max(0, Math.min(composerRewindIndex - Math.floor((composerRewindVisibleCount - 1) / 2), total - composerRewindVisibleCount))
-  const end = Math.min(total, start + composerRewindVisibleCount)
+  if (!composerActive || !composerRewindItems || composerRewindItems.length === 0) return null
   return (
-    <box
-      width={panelWidth}
-      height={composerRewindVisibleCount + 3}
-      paddingX={1}
-      backgroundColor={theme.surface2}
-      border
-      borderStyle="single"
-      borderColor={theme.border2}
-      flexDirection="column"
-    >
-      <KeyHints theme={theme} fg={composerAccentColor} keyFg={theme.text} width={rowWidth} hint={`rewind to before · ↑↓ choose · enter rewind · tab rewind + files · esc cancel  (${composerRewindIndex + 1}/${total})${start > 0 ? ' ↑' : ''}${end < total ? ' ↓' : ''}`} />
-      {composerRewindItems.slice(start, end).map((entry, offset) => {
-        const active = start + offset === composerRewindIndex
-        return (
-          <box key={`rewind:${entry.uuid}`} flexDirection="row" height={1} width={rowWidth} {...menuRowMouse(composerRewindIndex, start + offset, 'enter')}>
-            <text fg={active ? composerAccentColor : theme.dim} wrapMode="none">{active ? '▸ ' : '  '}</text>
-            <text fg={active ? composerAccentColor : theme.text} wrapMode="none">{fitText(compactComposerEntryText(entry.text), Math.max(rowWidth - 2, 8))}</text>
-          </box>
-        )
-      })}
-    </box>
+    <ComposerListPanel selected={composerRewindIndex} items={composerRewindItems} visible={Math.min(composerRewindItems.length, 6)} press="enter"
+      width={panelWidth} rowWidth={rowWidth} theme={theme} accent={composerAccentColor} labelWidth={Math.max(rowWidth - 2, 8)}
+      hint="rewind to before · ↑↓ choose · enter rewind · tab rewind + files · esc cancel"
+      row={(entry) => ({ key: `rewind:${entry.uuid}`, label: compactComposerEntryText(entry.text) })} />
   )
 }
 

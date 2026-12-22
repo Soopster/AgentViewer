@@ -1,15 +1,14 @@
 /** @jsxImportSource @opentui/react */
+import { useDerived, type Cell, useDerivedCell } from '../../cell'
 import type { RefObject } from 'react'
 import { type WindowPresentation } from '../../windowPresentation'
 import React, { useMemo } from 'react'
 import { TranscriptDetailCache } from '../../transcriptDetailCache'
 import { type TuiSessionDetail } from '../../../../lib/tui/service'
 import { type ContextUsage, type Session } from '../../../../lib/types'
-import { type ModelPickerOption } from '../types'
 import { CHAT_COMPOSER_MIN_HEIGHT, CHAT_COMPOSER_CHROME_HEIGHT, COMPOSER_MAX_HEIGHT, COMPOSER_MIN_HEIGHT } from '../layoutConstants'
 import { formatModelChipValue } from '../format'
 import { sessionKey } from '../sessionList'
-import { filterModelPickerOptions } from '../pickers'
 
 export type UseComposerHeightGroupContext = {
   composerHeightPreference?: number
@@ -32,11 +31,9 @@ export type UseComposerHeightGroupContext = {
   sessionDetail: TuiSessionDetail | null
   selectedSessionKey: string | null
   sessionDetailCacheRef: React.RefObject<TranscriptDetailCache>
-  tuiModelOverride: Record<string, string>
-  tuiReportedModelByKey: Record<string, string | null>
-  contextUsage: ContextUsage | null
-  modelPickerOptions: ModelPickerOption[]
-  modelPickerQuery: string
+  tuiModelOverrideCell: Cell<Record<string, string>>
+  tuiReportedModelByKeyCell: Cell<Record<string, string | null>>
+  contextUsageCell: Cell<ContextUsage | null>
 }
 
 export function useComposerHeightGroup(ctx: UseComposerHeightGroupContext) {
@@ -44,7 +41,7 @@ export function useComposerHeightGroup(ctx: UseComposerHeightGroupContext) {
     embeddedComposer, composerDraftLines, height, fullscreenMode, composerDockChromeHeight,
     windowPresentation, composerTargetSessionIdentity, composerWindowOpen, composerHidden,
     composerTargetSession, sessionDetail, selectedSessionKey, sessionDetailCacheRef,
-    tuiModelOverride, tuiReportedModelByKey, contextUsage, modelPickerOptions, modelPickerQuery,
+    tuiModelOverrideCell, tuiReportedModelByKeyCell, contextUsageCell,
   } = ctx
 
   const size = ctx.composerSize ?? 'auto'
@@ -92,7 +89,8 @@ export function useComposerHeightGroup(ctx: UseComposerHeightGroupContext) {
     }
     return sessionDetailCacheRef.current.get(targetKey)?.info ?? null
   }, [composerTargetSession, selectedSessionKey, sessionDetail])
-  const composerCurrentModel = useMemo(() => {
+  const composerCurrentModelCell = useDerivedCell([contextUsageCell, tuiModelOverrideCell, tuiReportedModelByKeyCell], () => {
+    const tuiModelOverride = tuiModelOverrideCell.get(), tuiReportedModelByKey = tuiReportedModelByKeyCell.get(), contextUsage = contextUsageCell.get()
     if (!composerTargetSession) return null
     const targetKey = sessionKey(composerTargetSession)
     const modelOverride = tuiModelOverride[targetKey]
@@ -103,19 +101,15 @@ export function useComposerHeightGroup(ctx: UseComposerHeightGroupContext) {
     if (!rawModel) return null
     const model = formatModelChipValue(rawModel)
     return model && model.toLowerCase() !== 'unknown' ? model : null
-  }, [composerTargetSession, composerTargetSessionInfo, contextUsage, selectedSessionKey, tuiModelOverride, tuiReportedModelByKey])
-  const composerModelLookupSettled = Boolean(
+  }, [composerTargetSession, composerTargetSessionInfo, selectedSessionKey])
+  const composerModelLookupSettled = useDerived([tuiReportedModelByKeyCell], () => Boolean(
     composerTargetSessionIdentity
-    && Object.prototype.hasOwnProperty.call(tuiReportedModelByKey, composerTargetSessionIdentity),
-  )
-  const filteredModelPickerOptions = useMemo(
-    () => filterModelPickerOptions(modelPickerOptions, modelPickerQuery),
-    [modelPickerOptions, modelPickerQuery],
-  )
+    && Object.prototype.hasOwnProperty.call(tuiReportedModelByKeyCell.get(), composerTargetSessionIdentity),
+  ))
+  const composerModelKnown = useDerived([composerCurrentModelCell], () => Boolean(composerCurrentModelCell.get()))
 
   return {
     presentationHidesComposer, composerDockHeight, composerDockTextareaHeight,
-    composerTargetSessionInfo, composerCurrentModel, composerModelLookupSettled,
-    filteredModelPickerOptions,
+    composerTargetSessionInfo, composerCurrentModelCell, composerModelLookupSettled, composerModelKnown,
   }
 }

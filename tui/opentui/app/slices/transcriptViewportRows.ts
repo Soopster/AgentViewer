@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { type Cell, drawn, type ReadableCell, useDerivedData } from '../../cell'
 import { usePinnedTabs } from '../../tabPinsStore'
 import { useDisabledPlugins } from '../../../../lib/plugins/useDisabledPlugins'
 import type { TeamAttention } from '../../teamAttentionStore'
@@ -18,9 +19,9 @@ export type UseTranscriptViewportRowsGroupContext = {
   visibleTabSessions: Session[]
   /** Leading tabs drawn on the dedicated pinned row, not in the strip. */
   pinnedRowCount: number
-  sidebarSessionActivity: Map<string, 'waiting' | 'needs-input' | 'running'>
-  attentionDone: { key: string; sessionId: string; provider: AgentProvider; sessionKey: string; title: string; createdAt: number; }[]
-  recentlyWrittenKeys: ReadonlySet<string>
+  sidebarSessionActivityCell: ReadableCell<Map<string, 'waiting' | 'needs-input' | 'running'>>
+  attentionDoneCell: Cell<{ key: string; sessionId: string; provider: AgentProvider; sessionKey: string; title: string; createdAt: number; }[]>
+  recentlyWrittenKeysCell: ReadableCell<ReadonlySet<string>>
   verticalTabsWidth: number
   readerAreaWidth: number
   popoverTabs: string[]
@@ -38,7 +39,7 @@ export type UseTranscriptViewportRowsGroupContext = {
 export function useTranscriptViewportRowsGroup(ctx: UseTranscriptViewportRowsGroupContext) {
   const {
     estimatedTranscriptViewportRows, selectedSessionKey, shownPopoverTab, visibleTabSessions, pinnedRowCount,
-    sidebarSessionActivity, attentionDone, recentlyWrittenKeys, verticalTabsWidth, readerAreaWidth,
+    sidebarSessionActivityCell, attentionDoneCell, recentlyWrittenKeysCell, verticalTabsWidth, readerAreaWidth,
     popoverTabs, splitPinnedKeys, splitPaneCount, teamAttention, coordinatorBadges, isPreviewMode,
     windowSurfaceMeta, openTabByKey, sessions, tabDisplay,
   } = ctx
@@ -56,34 +57,34 @@ export function useTranscriptViewportRowsGroup(ctx: UseTranscriptViewportRowsGro
   // Which visible tabs have a turn in flight. `running` alone: a tab that is
   // blocked on an answer is not working, and spinning at the user while it
   // waits for them is the opposite of what the spinner says.
-  const runningTabKeys = useMemo(() => {
+  const runningTabKeys = useDerivedData([sidebarSessionActivityCell], () => {
     const keys = new Set<string>()
     for (const s of visibleTabSessions) {
-      if (sidebarSessionActivity.get(sessionKey(s)) === 'running') keys.add(sessionKey(s))
+      if (sidebarSessionActivityCell.get().get(sessionKey(s)) === 'running') keys.add(sessionKey(s))
     }
     return keys
-  }, [visibleTabSessions, sidebarSessionActivity])
+  })
 
   // The sidebar's state glyphs, on the tabs: whether each open conversation is
   // waiting on you, finished unread, or being written by a CLI elsewhere. A turn
   // in flight is not here — the spinner below paints that one.
   const { iconSet } = tabDisplay
-  const tabStateGlyphs = useMemo(() => {
-    const doneKeys = new Set(attentionDone.map((done) => done.sessionKey))
+  const tabStateGlyphs = useDerivedData([attentionDoneCell, sidebarSessionActivityCell, recentlyWrittenKeysCell], () => {
+    const doneKeys = new Set(attentionDoneCell.get().map((done) => done.sessionKey))
     const glyphs = new Map<string, string>()
     for (const s of visibleTabSessions) {
       const key = sessionKey(s)
-      const activity = sidebarSessionActivity.get(key)
+      const activity = sidebarSessionActivityCell.get().get(key)
       const glyph = activity === 'needs-input' ? tuiIcon(iconSet, 'attention', '⚠')
         : activity === 'waiting' ? tuiIcon(iconSet, 'waiting', '◌')
         : activity === 'running' ? null
-        : recentlyWrittenKeys.has(key) ? tuiIcon(iconSet, 'updated', '●')
+        : recentlyWrittenKeysCell.get().has(key) ? tuiIcon(iconSet, 'updated', '●')
         : doneKeys.has(key) ? tuiIcon(iconSet, 'success', '✓')
         : null
       if (glyph) glyphs.set(key, glyph)
     }
     return glyphs
-  }, [attentionDone, iconSet, recentlyWrittenKeys, sidebarSessionActivity, visibleTabSessions])
+  })
 
   const tabWidth = useMemo(() => {
     if (verticalTabsWidth > 0) return verticalTabsWidth + 8

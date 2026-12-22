@@ -5,8 +5,10 @@ import { SyntaxStyle } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
 import { testRender as upstreamTestRender } from '@opentui/react/test-utils'
 import { installFrameRequests } from './frameRequests'
+import { guardRootReads, drawn } from './cell'
 
 installFrameRequests()
+guardRootReads()
 
 /**
  * OpenTUI 0.6 writes each frame to the terminal asynchronously, so a synchronous capture that lands

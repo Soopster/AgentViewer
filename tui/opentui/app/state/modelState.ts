@@ -1,48 +1,41 @@
 /** @jsxImportSource @opentui/react */
 import { useDistinctState } from '../../useDistinctState'
+import { useCell } from '../../cell'
+import { EMPTY_MODEL_PICKER } from '../modelPickerState'
 import { useRef,  } from 'react'
-import { useWorkspaceState } from '../../workspaceContext'
+import { useWorkspaceState, useWorkspaceCell } from '../../workspaceContext'
 import { readComposerSentHistory } from '../../../../lib/tuiComposerState'
-import { type ScrollBoxRenderable, type SelectOption } from '@opentui/core'
+import { type ScrollBoxRenderable } from '@opentui/core'
 import { type Session } from '../../../../lib/types'
-import { type ComposerDraftSnapshot, type ModelPickerOption, type TuiCopilotPermissionMode, type TuiCopilotContextTier, type ModelPickerFocus } from '../types'
+import { type ComposerDraftSnapshot, type TuiCopilotPermissionMode, type TuiCopilotContextTier } from '../types'
 
 export function useModelState() {
-  const [tuiCopilotPermissionModeByKey, setTuiCopilotPermissionModeByKey] = useDistinctState<Record<string, TuiCopilotPermissionMode>>({})
+  const tuiCopilotPermissionModeByKeyCell = useCell<Record<string, TuiCopilotPermissionMode>>({}), setTuiCopilotPermissionModeByKey = tuiCopilotPermissionModeByKeyCell.set
   // Mirrors web's CONTEXT selector (components/MessageView.tsx) — GitHub
   // Copilot's long-context tier. Toggled with ⌃L while the model picker is
   // open; only reachable when the selected model reports supportsLongContext.
-  const [tuiCopilotContextTierByKey, setTuiCopilotContextTierByKey] = useDistinctState<Record<string, TuiCopilotContextTier>>({})
-  const [tuiCopilotMode, setTuiCopilotMode] = useDistinctState<'interactive' | 'plan' | 'autopilot' | 'shell'>('interactive')
-  const [tuiOpenCodeAgent, setTuiOpenCodeAgent] = useDistinctState('')
-  const [tuiModelOverride, setTuiModelOverride] = useDistinctState<Record<string, string>>({})
+  const tuiCopilotContextTierByKeyCell = useCell<Record<string, TuiCopilotContextTier>>({}), setTuiCopilotContextTierByKey = tuiCopilotContextTierByKeyCell.set
+  const tuiCopilotModeCell = useCell<'interactive' | 'plan' | 'autopilot' | 'shell'>('interactive'), setTuiCopilotMode = tuiCopilotModeCell.set
+  const tuiOpenCodeAgentCell = useCell(''), setTuiOpenCodeAgent = tuiOpenCodeAgentCell.set
+  const tuiModelOverrideCell = useCell<Record<string, string>>({}), setTuiModelOverride = tuiModelOverrideCell.set
   // Provider-reported models are separate from explicit overrides: using the
   // latter for discovery would silently force a model on the next send. Keep
   // null as a settled "provider default" result so the footer cannot claim it
   // is loading forever after a completed lookup with no concrete model.
   // Kept by the workspace (not persisted), so a remount does not re-learn each session's model.
-  const [tuiReportedModelByKey, setTuiReportedModelByKey] = useWorkspaceState<Record<string, string | null>>('reportedModelByKey', {}, false)
-  const [modelPickerOpen, setModelPickerOpen] = useDistinctState(false)
-  const [modelPickerTarget, setModelPickerTarget] = useDistinctState<Session | null>(null)
-  const [modelPickerFocus, setModelPickerFocus] = useDistinctState<ModelPickerFocus>('model')
-  const [modelPickerOptions, setModelPickerOptions] = useDistinctState<ModelPickerOption[]>([])
-  const [modelPickerPermissionOptions, setModelPickerPermissionOptions] = useDistinctState<SelectOption[]>([])
-  const [modelPickerQuery, setModelPickerQuery] = useDistinctState('')
-  const [modelPickerIndex, setModelPickerIndex] = useDistinctState(0)
-  const [modelPickerEffortIndex, setModelPickerEffortIndex] = useDistinctState(0)
-  const [modelPickerPermissionIndex, setModelPickerPermissionIndex] = useDistinctState(0)
-  const [modelPickerLoading, setModelPickerLoading] = useDistinctState(false)
-  const [modelPickerError, setModelPickerError] = useDistinctState<string | null>(null)
-  const [sentHistory, setSentHistory] = useDistinctState<ComposerDraftSnapshot[]>(() =>
+  const tuiReportedModelByKeyCell = useWorkspaceCell<Record<string, string | null>>('reportedModelByKey', {}, false), setTuiReportedModelByKey = tuiReportedModelByKeyCell.set
+  const modelPickerOpenCell = useCell(false), setModelPickerOpen = modelPickerOpenCell.set
+  const modelPicker = useCell(EMPTY_MODEL_PICKER)
+  const sentHistoryCell = useCell<ComposerDraftSnapshot[]>(() =>
     readComposerSentHistory().map(({ text, session }) => ({ text, attachments: [], promptParts: [], sessionKey: session })),
-  )
-  const [historyIndex, setHistoryIndex] = useDistinctState(-1)
-  const [draftBeforeHistory, setDraftBeforeHistory] = useDistinctState<ComposerDraftSnapshot>({
+  ), setSentHistory = sentHistoryCell.set
+  const historyIndexCell = useCell(-1), setHistoryIndex = historyIndexCell.set
+  const draftBeforeHistoryCell = useCell<ComposerDraftSnapshot>({
     text: '',
     attachments: [],
     promptParts: [],
-  })
-  const [thinkingMode, setThinkingMode] = useDistinctState(false)
+  }), setDraftBeforeHistory = draftBeforeHistoryCell.set
+  const thinkingModeCell = useCell(false), setThinkingMode = thinkingModeCell.set
 
   // Store full Session objects so tabs retain provider context across
   // provider switches (looking them up in `sessions` loses other-provider tabs).
@@ -60,17 +53,11 @@ export function useModelState() {
   const scrollbackSyncedCursorKeyRef = useRef<string | null>(null)
 
   return {
-    tuiCopilotPermissionModeByKey, setTuiCopilotPermissionModeByKey, tuiCopilotContextTierByKey,
-    setTuiCopilotContextTierByKey, tuiCopilotMode, setTuiCopilotMode, tuiOpenCodeAgent,
-    setTuiOpenCodeAgent, tuiModelOverride, setTuiModelOverride, tuiReportedModelByKey,
-    setTuiReportedModelByKey, modelPickerOpen, setModelPickerOpen, modelPickerTarget,
-    setModelPickerTarget, modelPickerFocus, setModelPickerFocus, modelPickerOptions,
-    setModelPickerOptions, modelPickerPermissionOptions, setModelPickerPermissionOptions,
-    modelPickerQuery, setModelPickerQuery, modelPickerIndex, setModelPickerIndex,
-    modelPickerEffortIndex, setModelPickerEffortIndex, modelPickerPermissionIndex,
-    setModelPickerPermissionIndex, modelPickerLoading, setModelPickerLoading, modelPickerError,
-    setModelPickerError, sentHistory, setSentHistory, historyIndex, setHistoryIndex,
-    draftBeforeHistory, setDraftBeforeHistory, thinkingMode, setThinkingMode, openTabSessions,
+    tuiCopilotPermissionModeByKeyCell, setTuiCopilotPermissionModeByKey, tuiCopilotContextTierByKeyCell,
+    setTuiCopilotContextTierByKey, tuiCopilotModeCell, setTuiCopilotMode, tuiOpenCodeAgentCell,
+    setTuiOpenCodeAgent, tuiModelOverrideCell, setTuiModelOverride, tuiReportedModelByKeyCell,
+    setTuiReportedModelByKey, modelPickerOpenCell, setModelPickerOpen, modelPicker, sentHistoryCell, setSentHistory, historyIndexCell, setHistoryIndex,
+    draftBeforeHistoryCell, setDraftBeforeHistory, thinkingModeCell, setThinkingMode, openTabSessions,
     setOpenTabSessions, sidebarScrollRef, measuredWindowAreaHeight, setMeasuredWindowAreaHeight,
     scrollbackSyncedCursorKeyRef,
   }

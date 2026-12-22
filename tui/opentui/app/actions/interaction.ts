@@ -1,6 +1,7 @@
+/** @jsxImportSource @opentui/react */
+import type { Cell } from '../../cell'
 import type { QuestionResponseOptions } from '../../../../lib/claudeQuestionOutcomes'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
-/** @jsxImportSource @opentui/react */
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { RefObject } from 'react'
@@ -272,7 +273,7 @@ export function runToggleExpansion(ctx: ToggleExpansionContext, scope?: 'selecte
 export type CommitRenameContext = {
   renameSessionKey: string | null
   selectedSession: Session | null
-  renameDraftRef: React.RefObject<string>
+  renameDraft: string
   setRenameSessionKey: React.Dispatch<React.SetStateAction<string | null>>
   setRenameDraft: React.Dispatch<React.SetStateAction<string>>
   setSessions: React.Dispatch<React.SetStateAction<Session[]>>
@@ -285,15 +286,14 @@ export type CommitRenameContext = {
 
 export async function runCommitRename(ctx: CommitRenameContext) {
   const {
-    renameSessionKey, selectedSession, renameDraftRef, setRenameSessionKey, setRenameDraft,
+    renameSessionKey, selectedSession, renameDraft, setRenameSessionKey, setRenameDraft,
     setSessions, setOpenTabSessions, setSessionDetail, sessionDetailCacheRef, refreshSessions,
     provider,
   } = ctx
   if (!renameSessionKey || !selectedSession) return
-  const trimmed = renameDraftRef.current.trim()
+  const trimmed = renameDraft.trim()
   setRenameSessionKey(null)
   setRenameDraft('')
-  renameDraftRef.current = ''
   if (!trimmed) return
   setSessions((prev) => prev.map((session) => (
     sessionKey(session) === renameSessionKey
@@ -542,14 +542,14 @@ export type ToggleBookmarkForCursorContext = {
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   readCursorIndex: () => number
   visibleTranscriptCards: TuiTranscriptCard[]
-  bookmarkKeysRef: React.RefObject<Set<string>>
+  bookmarkKeysCell: Cell<Set<string>>
   setBookmarkKeys: React.Dispatch<React.SetStateAction<Set<string>>>
   readerTitle: string
 }
 
 export async function runToggleBookmarkForCursor(ctx: ToggleBookmarkForCursorContext) {
   const {
-    selectedSessionTarget, showNotice, readCursorIndex, visibleTranscriptCards, bookmarkKeysRef,
+    selectedSessionTarget, showNotice, readCursorIndex, visibleTranscriptCards, bookmarkKeysCell,
     setBookmarkKeys, readerTitle,
   } = ctx
   const target = selectedSessionTarget
@@ -559,7 +559,7 @@ export async function runToggleBookmarkForCursor(ctx: ToggleBookmarkForCursorCon
   if (!card) { showNotice('error', 'No message selected'); return }
   if (card.key.startsWith('live-')) { showNotice('error', 'Cannot bookmark a streaming message'); return }
   const uuid = card.key
-  const next = !bookmarkKeysRef.current.has(uuid)
+  const next = !bookmarkKeysCell.get().has(uuid)
   setBookmarkKeys((prev) => {
     const updated = new Set(prev)
     if (next) updated.add(uuid)

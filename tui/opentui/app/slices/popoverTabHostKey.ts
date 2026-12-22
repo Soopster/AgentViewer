@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import type { RefObject } from 'react'
 import type { Dispatch } from 'react'
@@ -27,9 +28,9 @@ export function usePopoverTabHostKeyGroup(ctx: UsePopoverTabHostKeyGroupContext)
   const {
     popoverTabHostKey, setPopoverTabHostKey, pendingSurfaceFocusRef, surfaceTitleClicksRef,
     windowOrder, setWindowOrder, windowStacks, setWindowStacks, floatingWindow, setFloatingWindow,
-    floatGestureRef, floatGesturing, setFloatGesturing, parkedWindowKeysRef, windowSurfaceKeysRef,
+    floatGestureRef, floatGesturingCell, setFloatGesturing, parkedWindowKeysRef, windowSurfaceKeysRef,
     windowSurfaceCaptureRef, windowShellSelectionRef, windowControlMode, setWindowControlMode,
-    windowResizeGroupRef, windowResizeCheckpointRef, contextMenu, setContextMenu,
+    windowResizeGroupRef, windowResizeCheckpointRef, contextMenuCell, setContextMenu,
     contextMenuKeyHandlerRef, presentationIndexRef,
   } = useWindowLayoutState()
   // Compatibility adapter for layout actions; presentation itself always owns a stable key.
@@ -39,11 +40,11 @@ export function usePopoverTabHostKeyGroup(ctx: UsePopoverTabHostKeyGroupContext)
     setWindowPresentation(target ? { mode: 'zoom', target } : null)
   })
   const {
-    windowPickerKeyHandlerRef, windowAreaRef, windowOverflowRef, sessionDrag, setSessionDrag,
-    sessionPressRef, sessionPressing, setSessionPressing, splitDividerDragging,
+    windowPickerKeyHandlerRef, windowAreaRef, windowOverflowRef, sessionDragCell, setSessionDrag,
+    sessionPressRef, sessionPressingCell, setSessionPressing, splitDividerDraggingCell,
     setSplitDividerDragging, splitSecondaryShare, setSplitSecondaryShare, splitBottomShare,
-    setSplitBottomShare, splitWeights, setSplitWeights, hoveredWindowBorder,
-    setHoveredWindowBorder, secondaryDividerHovered, setSecondaryDividerHovered, splitDividerPoint,
+    setSplitBottomShare, splitWeights, setSplitWeights, hoveredWindowBorderCell,
+    setHoveredWindowBorder, secondaryDividerHoveredCell, setSecondaryDividerHovered, splitDividerPointCell,
     setSplitDividerPoint, readerTitleClickRef, sessionDragImplRef, splitPaneActionsRef,
   } = useWindowGestureState()
   const splitPaneActions = useMemo(() => ({
@@ -73,17 +74,17 @@ export function usePopoverTabHostKeyGroup(ctx: UsePopoverTabHostKeyGroupContext)
     release: (event: { x: number; y: number }) => sessionDragImplRef.current.release(event),
   }), [])
   // tmux-style prefix state: true between ⌃B and the command key that follows.
-  const [splitChordPending, setSplitChordPending] = useDistinctState(false)
+  const splitChordPendingCell = useCell(false), setSplitChordPending = splitChordPendingCell.set
   // ⌃B ? opens the full chord reference. A toast can only ever show one
   // truncated line, and the chord namespace outgrew that.
   // Which chord's help is showing, and whether it was asked for. An overlay the
   // user opened deliberately is dismissed by the next key; one that revealed
   // itself while a chord is pending must NOT be, or it would swallow the very
   // keystroke it is advertising.
-  const [chordHelp, setChordHelp] = useDistinctState<ChordHelpState | null>(null)
+  const chordHelpCell = useCell<ChordHelpState | null>(null), setChordHelp = chordHelpCell.set
   // Portable command prefix for actions whose Ctrl+Shift shortcuts cannot be
   // distinguished from Ctrl on legacy/raw terminals (notably on Windows).
-  const [commandChordPending, setCommandChordPending] = useDistinctState(false)
+  const commandChordPendingCell = useCell(false), setCommandChordPending = commandChordPendingCell.set
   // Which split pane owns the keyboard (null = the reader does). Panes register
   // an imperative scroll handle here so the root dispatcher can drive the
   // focused one without every pane subscribing to the key stream.
@@ -92,18 +93,18 @@ export function usePopoverTabHostKeyGroup(ctx: UsePopoverTabHostKeyGroupContext)
   return {
     popoverTabHostKey, setPopoverTabHostKey, pendingSurfaceFocusRef, surfaceTitleClicksRef,
     windowOrder, setWindowOrder, windowStacks, setWindowStacks, floatingWindow, setFloatingWindow,
-    floatGestureRef, floatGesturing, setFloatGesturing, parkedWindowKeysRef, windowSurfaceKeysRef,
+    floatGestureRef, floatGesturingCell, setFloatGesturing, parkedWindowKeysRef, windowSurfaceKeysRef,
     windowSurfaceCaptureRef, windowShellSelectionRef, windowControlMode, setWindowControlMode,
-    windowResizeGroupRef, windowResizeCheckpointRef, contextMenu, setContextMenu,
+    windowResizeGroupRef, windowResizeCheckpointRef, contextMenuCell, setContextMenu,
     contextMenuKeyHandlerRef, presentationIndexRef, setWindowZoom, windowPickerKeyHandlerRef,
-    windowAreaRef, windowOverflowRef, sessionDrag, setSessionDrag, sessionPressRef,
-    sessionPressing, setSessionPressing, splitDividerDragging, setSplitDividerDragging,
+    windowAreaRef, windowOverflowRef, sessionDragCell, setSessionDrag, sessionPressRef,
+    sessionPressingCell, setSessionPressing, splitDividerDraggingCell, setSplitDividerDragging,
     splitSecondaryShare, setSplitSecondaryShare, splitBottomShare, setSplitBottomShare,
-    splitWeights, setSplitWeights, hoveredWindowBorder, setHoveredWindowBorder,
-    secondaryDividerHovered, setSecondaryDividerHovered, splitDividerPoint, setSplitDividerPoint,
+    splitWeights, setSplitWeights, hoveredWindowBorderCell, setHoveredWindowBorder,
+    secondaryDividerHoveredCell, setSecondaryDividerHovered, splitDividerPointCell, setSplitDividerPoint,
     readerTitleClickRef, sessionDragImplRef, splitPaneActionsRef, splitPaneActions,
-    floatGestureImplRef, floatGestureHandlers, sessionDragHandlers, splitChordPending,
-    setSplitChordPending, chordHelp, setChordHelp, commandChordPending, setCommandChordPending,
+    floatGestureImplRef, floatGestureHandlers, sessionDragHandlers, splitChordPendingCell,
+    setSplitChordPending, chordHelpCell, setChordHelp, commandChordPendingCell, setCommandChordPending,
     splitFocusIndex, setSplitFocusIndex,
   }
 }

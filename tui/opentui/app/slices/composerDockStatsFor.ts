@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import { type ReadableCell, type Cell, useDerived, drawn, useDerivedCell } from '../../cell'
+import type { ComposerSlashMenu } from './composerWaitingStatusSeed'
 import type { TuiThemePalette } from '../../../theme'
 import type { ProviderComposerConfig } from '../../../../lib/providerComposer'
 import type { Dispatch } from 'react'
@@ -21,13 +23,13 @@ export type UseComposerDockStatsForGroupContext = {
   buildComposerStatsSegments: (lineCount: number, draftLength: number) => InlineTextSegment[]
   composerVisualLineCount: number
   composerDraft: string
-  composerKnobSegments: InlineTextSegment[]
+  composerKnobSegmentsCell: ReadableCell<InlineTextSegment[]>
   stripSeparator: ViewSpec['stripSeparator']
   stripHints: boolean
   composerFill: ViewSpec['composerFill']
   stripOrder: ViewSpec['stripOrder']
   theme: TuiThemePalette
-  composerLocationSegments: InlineTextSegment[]
+  composerLocationSegmentsCell: ReadableCell<InlineTextSegment[]>
   composerWindowVisualLineCount: number
   composerAttachmentLabel: string | null
   composerActive: boolean
@@ -40,46 +42,49 @@ export type UseComposerDockStatsForGroupContext = {
   reattachedRunning: boolean
   composerDockTextareaWidth: number
   composerWindowWidth: number
-  interruptPressActive: boolean
+  interruptPressActiveCell: Cell<boolean>
   composerConfig: ProviderComposerConfig
   composerTargetSession: Session | null
-  visibleRunningToolCount: number
+  visibleRunningToolCountCell: ReadableCell<number>
   canUseChannelBridge: boolean
   canUseIdeBridge: boolean
   composerKeysTargetTurn: boolean
   composerIdleFooterHint: string
   statusBarInDock: boolean
-  commandChordPending: boolean
-  splitChordPending: boolean
+  commandChordPendingCell: Cell<boolean>
+  splitChordPendingCell: Cell<boolean>
   attentionNeedsInputCount: number
-  footerSegments: InlineTextSegment[]
+  footerSegmentsCell: ReadableCell<InlineTextSegment[]>
   rightPaneWidth: number
   composerSlashHint: string
   composerWindowContentWidth: number
-  composerRewindItems: RewindCandidate[] | null
-  composerRewindIndex: number
+  /** The chat composer, whose stats box is sized to its text. */
+  embeddedComposer: boolean
+  composerRewindItemsCell: Cell<RewindCandidate[] | null>
+  composerRewindIndex: Cell<number>
   setComposerRewindItems: React.Dispatch<React.SetStateAction<RewindCandidate[] | null>>
   rewindToPrompt: (chosen: RewindCandidate, options?: { restoreFiles?: boolean; }) => Promise<void>
-  composerSlashOpen: boolean
-  composerSlashCommands: SlashCommandSuggestion[]
-  composerFirstLine: string
-  composerSlashIndex: number
+  composerSlashCell: ReadableCell<ComposerSlashMenu>
+  composerSlashIndex: Cell<number>
   insertSlashAtCursor: (command: string) => void
 }
 
+/** What the dock's bottom row holds: the status bar or the composer's own hints, and how the width is shared. */
+export type DockFooter = { showsStatusBar: boolean; statusBar: InlineTextSegment[]; hintWidth: number; statsWidth: number }
+
 export function useComposerDockStatsForGroup(ctx: UseComposerDockStatsForGroupContext) {
   const {
-    buildComposerStatsSegments, composerVisualLineCount, composerDraft, composerKnobSegments,
-    theme, composerLocationSegments, composerWindowVisualLineCount, composerAttachmentLabel,
+    buildComposerStatsSegments, composerVisualLineCount, composerDraft, composerKnobSegmentsCell,
+    theme, composerLocationSegmentsCell, composerWindowVisualLineCount, composerAttachmentLabel,
     composerActive, composerFocusBlocked, fullscreenMode, composerAccentColor,
     routeComposerToBridge, routeComposerToIde, visibleComposerSending, reattachedRunning,
-    composerDockTextareaWidth, composerWindowWidth, interruptPressActive, composerConfig,
-    composerTargetSession, visibleRunningToolCount, canUseChannelBridge, canUseIdeBridge,
-    composerKeysTargetTurn, composerIdleFooterHint, statusBarInDock, commandChordPending,
-    splitChordPending, attentionNeedsInputCount, footerSegments, rightPaneWidth, composerSlashHint,
-    composerWindowContentWidth, composerRewindItems, composerRewindIndex, setComposerRewindItems,
-    rewindToPrompt, composerSlashOpen, composerSlashCommands, composerFirstLine,
-    composerSlashIndex, insertSlashAtCursor, stripSeparator, stripHints, stripOrder, composerFill,
+    composerDockTextareaWidth, composerWindowWidth, interruptPressActiveCell, composerConfig,
+    composerTargetSession, visibleRunningToolCountCell, canUseChannelBridge, canUseIdeBridge,
+    composerKeysTargetTurn, composerIdleFooterHint, statusBarInDock, commandChordPendingCell,
+    splitChordPendingCell, attentionNeedsInputCount, footerSegmentsCell, rightPaneWidth, composerSlashHint,
+    composerWindowContentWidth, composerRewindItemsCell, composerRewindIndex, setComposerRewindItems,
+    rewindToPrompt, composerSlashCell,
+    composerSlashIndex, insertSlashAtCursor, stripSeparator, stripHints, stripOrder, composerFill, embeddedComposer,
   } = ctx
 
   // The stats row shows the character count, which changes on every key; the rows that draw it
@@ -87,8 +92,8 @@ export function useComposerDockStatsForGroup(ctx: UseComposerDockStatsForGroupCo
   // repaints them without rendering the root. The array below is the draft as of this render, for
   // the widths and hit-tests that only need it when something else has already rendered.
   const composerDockStatsFor = (draftLength: number): InlineTextSegment[] => buildComposerStatsSegments(composerVisualLineCount, draftLength)
-  const composerDockStatsSegments = composerDockStatsFor(composerDraft.length)
-  const composerWindowMetaSegments = useMemo<InlineTextSegment[]>(() => {
+  const composerWindowMetaSegmentsCell = useDerivedCell<InlineTextSegment[]>([composerKnobSegmentsCell, composerLocationSegmentsCell], () => {
+    const composerKnobSegments = composerKnobSegmentsCell.get(), composerLocationSegments = composerLocationSegmentsCell.get()
     const segments: InlineTextSegment[] = []
     const divide = () => { if (segments.length > 0) segments.push({ text: stripSeparatorText(stripSeparator), fg: theme.dim }) }
     const [first, location, last] = orderStripGroups(stripOrder, composerKnobSegments, composerLocationSegments)
@@ -96,7 +101,9 @@ export function useComposerDockStatsForGroup(ctx: UseComposerDockStatsForGroupCo
     if (location.length > 0) { divide(); segments.push(...location) }
     for (const segment of last) { divide(); segments.push(segment) }
     return segments
-  }, [composerKnobSegments, composerLocationSegments, stripOrder, stripSeparator, theme.dim])
+  }, [stripOrder, stripSeparator, theme.dim])
+  // What the strip's rows are drawn from, for the components that draw them.
+  const composerStripCell = useDerivedCell([composerKnobSegmentsCell, composerLocationSegmentsCell], () => [composerKnobSegmentsCell.get(), composerLocationSegmentsCell.get()], [])
   const composerWindowDraftFor = (draftLength: number): InlineTextSegment[] => {
     const segments: InlineTextSegment[] = [
       { text: `${composerWindowVisualLineCount} line${composerWindowVisualLineCount === 1 ? '' : 's'}`, fg: theme.dim },
@@ -175,11 +182,11 @@ export function useComposerDockStatsForGroup(ctx: UseComposerDockStatsForGroupCo
   const composerWindowBorderTitle = composerWindowTitleGap > 0
     ? `${composerWindowTitleLeft}${'━'.repeat(composerWindowTitleGap)}${composerWindowHeaderStatus}`
     : fitText(`${composerWindowTitleLeft} · ${composerWindowHeaderStatus}`, composerWindowTitleWidth)
-  const sendingHintBase = interruptPressActive
+  const sendingHintBase = useDerived([interruptPressActiveCell, visibleRunningToolCountCell], () => interruptPressActiveCell.get()
     ? composerConfig.footerHintSending.replace('⌃C cancel', '⌃C again to interrupt')
-    : composerTargetSession?.provider === 'claude' && visibleRunningToolCount > 0
+    : composerTargetSession?.provider === 'claude' && visibleRunningToolCountCell.get() > 0
     ? `${composerConfig.footerHintSending} · ⌃B background`
-    : composerConfig.footerHintSending
+    : composerConfig.footerHintSending)
   const composerWorkflowFooterHint = composerTargetSession?.provider === 'claude' ? ' · ⌃W workflow' : ''
   const composerDockFooterHint = canUseChannelBridge && routeComposerToBridge
     ? '● → live CLI bridge · ⌃R off · ⇧C panel'
@@ -196,21 +203,25 @@ export function useComposerDockStatsForGroup(ctx: UseComposerDockStatsForGroupCo
   // chars) that truncated the full idle hint (~72 chars on most terminals).
   // The dock border carries the status bar whenever the composer is not what
   // the keys reach: the reader's keys, a pending chord, the attention badge.
-  const dockShowsStatusBar = statusBarInDock
-    && (commandChordPending || splitChordPending || (!composerActive && !composerKeysTargetTurn && !routeComposerToBridge && !routeComposerToIde))
-  // The attention badge rides the stats while the composer holds the hint slot:
-  // it must stay visible in every mode.
-  const dockFooterStatsFor = (draftLength: number): InlineTextSegment[] => statusBarInDock && !dockShowsStatusBar && attentionNeedsInputCount > 0
-    ? [{ text: `⚠ ${attentionNeedsInputCount} `, fg: theme.amber }, ...composerDockStatsFor(draftLength)]
-    : composerDockStatsFor(draftLength)
-  const dockStatusBarLength = dockShowsStatusBar ? footerSegments.reduce((n, segment) => n + segment.text.length, 0) : 0
   // A view may drop the idle key hints; a running turn's, a bridge's and the status bar stay.
   const idleHintsHidden = !stripHints && !composerKeysTargetTurn && !composerDockRouted
-  const composerDockFooterHintWidth = idleHintsHidden && !dockShowsStatusBar ? 0 : Math.max(
-    18,
-    Math.min((dockShowsStatusBar ? dockStatusBarLength : composerDockFooterHint.length) + 1, composerDockTextareaWidth - footerDockStatsReserve(composerDockTextareaWidth)),
-  )
-  const composerDockFooterStatsWidth = Math.max(composerDockTextareaWidth - composerDockFooterHintWidth - 1, 8)
+  // A pending chord changes who has the row, and so its widths: the dock follows it without the root.
+  const dockFooterCell = useDerivedCell([commandChordPendingCell, splitChordPendingCell, footerSegmentsCell], (): DockFooter => {
+    const commandChordPending = commandChordPendingCell.get(), splitChordPending = splitChordPendingCell.get(), footerSegments = footerSegmentsCell.get()
+    const showsStatusBar = statusBarInDock
+      && (commandChordPending || splitChordPending || (!composerActive && !composerKeysTargetTurn && !routeComposerToBridge && !routeComposerToIde))
+    const statusBarLength = showsStatusBar ? footerSegments.reduce((n, segment) => n + segment.text.length, 0) : 0
+    const hintWidth = idleHintsHidden && !showsStatusBar ? 0 : Math.max(
+      18,
+      Math.min((showsStatusBar ? statusBarLength : composerDockFooterHint.length) + 1, composerDockTextareaWidth - footerDockStatsReserve(composerDockTextareaWidth)),
+    )
+    return { showsStatusBar, statusBar: footerSegments, hintWidth, statsWidth: Math.max(composerDockTextareaWidth - hintWidth - 1, 8) }
+  }, [statusBarInDock, composerActive, composerKeysTargetTurn, routeComposerToBridge, routeComposerToIde, idleHintsHidden, composerDockFooterHint, composerDockTextareaWidth])
+  // The attention badge rides the stats while the composer holds the hint slot:
+  // it must stay visible in every mode.
+  const dockFooterStatsFor = (draftLength: number): InlineTextSegment[] => statusBarInDock && attentionNeedsInputCount > 0 && !dockFooterCell.get().showsStatusBar
+    ? [{ text: `⚠ ${attentionNeedsInputCount} `, fg: theme.amber }, ...composerDockStatsFor(draftLength)]
+    : composerDockStatsFor(draftLength)
   const composerWindowFooterHint = composerKeysTargetTurn
     ? `${sendingHintBase} · ⌃O dock`
     : `⏎ send · ⌥M settings · ⇧⏎ newline${composerWorkflowFooterHint} · ⌃O dock · Esc close`
@@ -236,10 +247,11 @@ export function useComposerDockStatsForGroup(ctx: UseComposerDockStatsForGroupCo
   // what is left, so a long key list still truncates before it can crowd them.
   // `||`, not `??`: the render picks between these two by truthiness, so an
   // empty slash hint must fall through to the stats segments here as well.
-  const chatComposerStatsText = composerSlashHint
-    || composerDockStatsSegments.map((segment) => segment.text).join('')
+  const stripLength = useDerived([composerStripCell], () => embeddedComposer
+    ? composerDockStatsFor(composerDraft.length).reduce((length, segment) => length + segment.text.length, 0) : 0)
+  const chatComposerStatsLength = composerSlashHint ? composerSlashHint.length : stripLength
   const chatComposerStatsWidth = Math.max(
-    Math.min(chatComposerStatsText.length, Math.max(
+    Math.min(chatComposerStatsLength, Math.max(
       Math.floor(chatComposerStatusWidth * 0.55),
       chatComposerStatusWidth - chatComposerFooterHint.length - 2,
     )),
@@ -266,18 +278,20 @@ export function useComposerDockStatsForGroup(ctx: UseComposerDockStatsForGroupCo
   // typed in full (with or without arguments) sends as usual. This lives in the
   // submit path because the textarea handles Enter before the app's key handler.
   const pickSlashInsteadOfSubmit = (): boolean => {
+    const composerRewindItems = composerRewindItemsCell.get()
     // The textarea takes Enter before the key handler, so an open /rewind
     // picker is answered here.
     if (composerRewindItems && composerRewindItems.length > 0) {
-      const chosen = composerRewindItems[composerRewindIndex]
+      const chosen = composerRewindItems[composerRewindIndex.get()]
       setComposerRewindItems(null)
       if (chosen) void rewindToPrompt(chosen)
       return true
     }
-    if (!composerSlashOpen || composerSlashCommands.length === 0) return false
-    const typed = composerFirstLine.trim().split(/\s/)[0]?.toLowerCase() ?? ''
+    const { open, line, commands: composerSlashCommands } = composerSlashCell.get()
+    if (!open || composerSlashCommands.length === 0) return false
+    const typed = line.trim().split(/\s/)[0]?.toLowerCase() ?? ''
     if (composerSlashCommands.some((entry) => entry.command.toLowerCase() === typed)) return false
-    const entry = composerSlashCommands[composerSlashIndex] ?? composerSlashCommands[0]
+    const entry = composerSlashCommands[composerSlashIndex.get()] ?? composerSlashCommands[0]
     // Only a completion of what was typed: a full command the menu does not
     // list (a CLI built-in such as /status) must send as typed, not be swapped
     // for a fuzzy match like /codex:status.
@@ -287,12 +301,11 @@ export function useComposerDockStatsForGroup(ctx: UseComposerDockStatsForGroupCo
   }
 
   return {
-    composerDockStatsFor, composerWindowMetaSegments, composerWindowDraftFor,
+    composerStripCell, composerDockStatsFor, composerWindowMetaSegmentsCell, composerWindowDraftFor,
     composerBaseTextareaStyle, composerDockTextareaStyle, chatComposerFocused,
     composerDockBackground, composerChatTextareaStyle, composerDockTitleWidth, composerDockRouted,
     composerDockEmphasized, composerDockBorderTitle, composerWindowBorderTitle,
-    composerDockFooterHint, composerDockSendingHintSegments, dockShowsStatusBar,
-    dockFooterStatsFor, composerDockFooterHintWidth, composerDockFooterStatsWidth,
+    composerDockFooterHint, composerDockSendingHintSegments, dockFooterCell, dockFooterStatsFor,
     composerWindowFooterHint, composerWindowSendingHintSegments, chatComposerStatusWidth,
     chatComposerStatsWidth, chatComposerHintFitted, chatComposerHintWidth,
     composerWindowFooterHintWidth, composerWindowFooterStatsWidth, pickSlashInsteadOfSubmit,

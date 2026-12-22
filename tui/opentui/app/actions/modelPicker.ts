@@ -5,28 +5,18 @@ import React from 'react'
 import { type SelectOption } from '@opentui/core'
 import { readTuiSessionMetadata, readTuiComposerOptions } from '../../../../lib/tui/service'
 import { type Session } from '../../../../lib/types'
-import { type ModelPickerOption, type TuiCopilotPermissionMode, type TuiCopilotContextTier, type ModelPickerFocus, type NoticeTone } from '../types'
+import { type ModelPickerOption, type TuiCopilotPermissionMode, type TuiCopilotContextTier, type NoticeTone } from '../types'
 import { sessionKey } from '../sessionList'
-import { keepEmpty } from '../collections'
+import { EMPTY_MODEL_PICKER, type ModelPickerCell, type ModelPickerState } from '../modelPickerState'
 
 export async function openModelPicker({
-  composerTargetSession, selectedSession, showNotice, setModelPickerTarget, setModelPickerFocus,
-  setModelPickerError, setModelPickerOptions, setModelPickerPermissionOptions, setModelPickerQuery,
-  setModelPickerIndex, setModelPickerPermissionIndex, setModelPickerLoading, setModelPickerOpen,
+  composerTargetSession, selectedSession, showNotice, modelPicker, setModelPickerOpen,
   setTuiCopilotPermissionModeByKey, tuiModelOverride, setTuiCopilotContextTierByKey
 }: {
   composerTargetSession: Session | null
   selectedSession: Session | null
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
-  setModelPickerTarget: React.Dispatch<React.SetStateAction<Session | null>>
-  setModelPickerFocus: React.Dispatch<React.SetStateAction<ModelPickerFocus>>
-  setModelPickerError: React.Dispatch<React.SetStateAction<string | null>>
-  setModelPickerOptions: React.Dispatch<React.SetStateAction<ModelPickerOption[]>>
-  setModelPickerPermissionOptions: React.Dispatch<React.SetStateAction<SelectOption[]>>
-  setModelPickerQuery: React.Dispatch<React.SetStateAction<string>>
-  setModelPickerIndex: React.Dispatch<React.SetStateAction<number>>
-  setModelPickerPermissionIndex: React.Dispatch<React.SetStateAction<number>>
-  setModelPickerLoading: React.Dispatch<React.SetStateAction<boolean>>
+  modelPicker: ModelPickerCell
   setModelPickerOpen: React.Dispatch<React.SetStateAction<boolean>>
   setTuiCopilotPermissionModeByKey: React.Dispatch<React.SetStateAction<Record<string, TuiCopilotPermissionMode>>>
   tuiModelOverride: Record<string, string>
@@ -37,15 +27,9 @@ export async function openModelPicker({
     showNotice('info', 'Pick a session first')
     return
   }
-  setModelPickerTarget(target)
-  setModelPickerFocus('model')
-  setModelPickerError(null)
-  setModelPickerOptions(keepEmpty)
-  setModelPickerPermissionOptions(keepEmpty)
-  setModelPickerQuery('')
-  setModelPickerIndex(0)
-  setModelPickerPermissionIndex(0)
-  setModelPickerLoading(true)
+  modelPicker.set({ ...EMPTY_MODEL_PICKER, target, loading: true })
+  // An answer for a session the picker has since left is not this picker's.
+  const update = (change: Partial<ModelPickerState>) => modelPicker.set((current) => current.target === target ? { ...current, ...change } : current)
   setModelPickerOpen(true)
   try {
     const [meta, composerOptions] = await Promise.all([
@@ -57,7 +41,7 @@ export async function openModelPicker({
       value: mode.value,
       description: mode.description ?? '',
     }))
-    setModelPickerPermissionOptions(permissionOptions)
+    update({ permissions: permissionOptions })
     const reportedPermissionMode = composerOptions.currentPermissionMode
     if (target.provider === 'copilot' && (reportedPermissionMode === 'off' || reportedPermissionMode === 'auto' || reportedPermissionMode === 'on')) {
       setTuiCopilotPermissionModeByKey((prev) => ({ ...prev, [sessionKey(target)]: reportedPermissionMode }))
@@ -74,25 +58,22 @@ export async function openModelPicker({
         supportsLongContext: m.supportsLongContext,
       }))
     if (options.length === 0) {
-      setModelPickerError('No models reported by provider')
-      setModelPickerOptions(keepEmpty)
-      setModelPickerIndex(0)
+      update({ error: 'No models reported by provider' })
       return
     }
     const currentValue = tuiModelOverride[sessionKey(target)] ?? meta.currentModel ?? options[0]!.value
     const idx = Math.max(0, options.findIndex((o) => o.value === currentValue))
-    setModelPickerOptions(options)
-    setModelPickerIndex(idx >= 0 ? idx : 0)
+    update({ models: options, modelIndex: idx })
     // The stored tier only means anything for a model that reports long-context
     // support — dropping to a model that doesn't clears a stale 'long_context'.
-    if (target.provider === 'copilot' && !options[idx >= 0 ? idx : 0]?.supportsLongContext) {
+    if (target.provider === 'copilot' && !options[idx]?.supportsLongContext) {
       setTuiCopilotContextTierByKey((prev) => (
         prev[sessionKey(target)] ? { ...prev, [sessionKey(target)]: 'default' } : prev
       ))
     }
   } catch (err) {
-    setModelPickerError(err instanceof Error ? err.message : 'Failed to load models')
+    update({ error: err instanceof Error ? err.message : 'Failed to load models' })
   } finally {
-    setModelPickerLoading(false)
+    update({ loading: false })
   }
 }

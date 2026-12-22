@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import { useRef } from 'react'
 import { toast } from '../../toastStore'
@@ -19,10 +20,10 @@ export function useWorkspaceContextGroup() {
   }
   const [workspaceLaunched, setWorkspaceLaunched] = useWorkspaceState('workspaceLaunched', false)
   const [workspaceHasSession, setWorkspaceHasSession] = useWorkspaceState('workspaceHasSession', false)
-  const [spacesMenuOpen, setSpacesMenuOpen] = useDistinctState(false)
-  const [spacesMenuSelection, setSpacesMenuSelection] = useDistinctState<string | undefined>()
-  const [spacesCloseId, setSpacesCloseId] = useDistinctState<string | undefined>()
-  const [spacesQuickSwitch, setSpacesQuickSwitch] = useDistinctState(false)
+  const spacesMenuOpenCell = useCell(false), setSpacesMenuOpen = spacesMenuOpenCell.set
+  const spacesMenuSelectionCell = useCell<string | undefined>(), setSpacesMenuSelection = spacesMenuSelectionCell.set
+  const spacesCloseIdCell = useCell<string | undefined>(), setSpacesCloseId = spacesCloseIdCell.set
+  const spacesQuickSwitchCell = useCell(false), setSpacesQuickSwitch = spacesQuickSwitchCell.set
   const spacesKeyRef = useRef<((key: { name: string; sequence: string; ctrl: boolean; shift: boolean }) => boolean) | null>(null)
   const openSpaces = (id?: string, close = false, quickSwitch = false) => {
     if (!workspacesEnabled && !quickSwitch) { toast.info('Enable workspaces with Ctrl+B, Shift+W'); return }
@@ -60,7 +61,7 @@ export function useWorkspaceContextGroup() {
   return {
     workspaceContext, workspaceId, workspaceCwd, spacesState, workspacesEnabled, toggleWorkspaces,
     workspaceLaunched, setWorkspaceLaunched, workspaceHasSession, setWorkspaceHasSession,
-    spacesMenuOpen, setSpacesMenuOpen, spacesMenuSelection, spacesCloseId, spacesQuickSwitch, spacesKeyRef,
+    spacesMenuOpenCell, setSpacesMenuOpen, spacesMenuSelectionCell, spacesCloseIdCell, spacesQuickSwitchCell, spacesKeyRef,
     openSpaces, allProjects, setAllProjects, readWorkspaceDraft, writeWorkspaceDraft,
     readWorkspaceDraftParts, writeWorkspaceDraftParts, includeWorktrees, setIncludeWorktrees, sidebarTag, setSidebarTag,
     liftAcrossSpaces, setLiftAcrossSpaces,

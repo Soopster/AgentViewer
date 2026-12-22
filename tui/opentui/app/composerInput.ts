@@ -43,7 +43,7 @@ export type ComposerDraftShape = {
   /** Wrapped line counts at the dock's and the expanded composer's widths. */
   dock: number
   window: number
-  /** The first line when it is a slash command (the menu filters on it), else empty. */
+  /** The first line when it is a slash command, else empty. The root does not draw it, so it is not compared. */
   slashLine: string
   shell: boolean
   /** Width of the character count, which sizes the stats row. */
@@ -76,7 +76,7 @@ export function computeComposerDraftShape(text: string, dockWidth: number, windo
   return { lines, dock, window, slashLine: firstLine.startsWith('/') ? firstLine : '', shell: text.startsWith('!'), digits: text.length === 0 ? 0 : String(text.length).length, attachments: '' }
 }
 export function sameComposerDraftShape(a: ComposerDraftShape | null, b: ComposerDraftShape): boolean {
-  return a !== null && a.lines === b.lines && a.dock === b.dock && a.window === b.window && a.slashLine === b.slashLine && a.shell === b.shell && a.digits === b.digits && a.attachments === b.attachments
+  return a !== null && a.lines === b.lines && a.dock === b.dock && a.window === b.window && a.shell === b.shell && a.digits === b.digits && a.attachments === b.attachments
 }
 export function detectMentionAtCursor(text: string, cursor: number): { start: number; query: string}  | null {
   if (cursor <= 0) return null

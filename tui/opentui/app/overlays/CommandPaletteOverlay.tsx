@@ -1,12 +1,13 @@
 /** @jsxImportSource @opentui/react */
 import { SpanText } from '../../SpanText'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BoxRenderable } from '@opentui/core'
 import { registerTabPaintOccluder } from '../../SessionTabConnection'
 import type { PaletteCommand } from '../types'
 import type { TuiThemePalette } from '../../../theme'
 import { fitText } from '../../textLayout'
-import { type PaletteRow } from '../types'
+import { useCellValue } from '../../cell'
+import { commandPaletteRows, filterPaletteCommands, type CommandPaletteCell } from '../commandPaletteState'
 import { clamp } from '../util'
 import { renderInlineTextSegments } from '../inlineText'
 import { MODAL_CONTENT_Z_INDEX } from '../../layers'
@@ -24,19 +25,26 @@ export type CommandPaletteMouse = {
 type MouseLike = { button?: number; stopPropagation?: () => void; scroll?: { direction?: string } }
 const WHEEL_ROWS = 3
 
-export function CommandPaletteOverlay({ commandPaletteOpen, width, height, filteredCommands, paletteDisplayRows, commandPaletteIndex, commandPaletteBodyRows, commandPaletteTopOffset, theme, commandPaletteQuery, mouse }: {
+type CommandPaletteProps = {
   commandPaletteOpen: boolean
   width: number
   height: number
-  filteredCommands: PaletteCommand[]
-  paletteDisplayRows: PaletteRow[]
-  commandPaletteIndex: number
-  commandPaletteBodyRows: number
-  commandPaletteTopOffset: 2 | 4
+  palette: CommandPaletteCell
+  commands: PaletteCommand[]
+  top: 2 | 4
   theme: TuiThemePalette
-  commandPaletteQuery: string
   mouse?: CommandPaletteMouse
-}) {
+}
+
+export const CommandPaletteOverlay = memo(function CommandPaletteOverlay({ commandPaletteOpen, ...props }: CommandPaletteProps) {
+  return commandPaletteOpen ? <CommandPalette {...props} /> : null
+})
+
+function CommandPalette({ width, height, palette, commands, top: commandPaletteTopOffset, theme, mouse }: Omit<CommandPaletteProps, 'commandPaletteOpen'>) {
+  const { query: commandPaletteQuery, index: commandPaletteIndex } = useCellValue(palette)
+  const filteredCommands = useMemo(() => filterPaletteCommands(commands, commandPaletteQuery), [commands, commandPaletteQuery])
+  const paletteDisplayRows = useMemo(() => commandPaletteRows(filteredCommands, commandPaletteQuery), [filteredCommands, commandPaletteQuery])
+  const commandPaletteBodyRows = Math.max(1, Math.min(paletteDisplayRows.length || 1, height - commandPaletteTopOffset - 7))
   // The wheel scrolls the list without moving the selection; moving the
   // selection (keys, hover, a new query) puts the window back on it.
   // A selection made by hovering is already on screen, so it never moves the
@@ -55,8 +63,7 @@ export function CommandPaletteOverlay({ commandPaletteOpen, width, height, filte
     if (hoveredIndex.current === commandPaletteIndex) return
     setWheelStart(null)
   }, [commandPaletteIndex])
-  useEffect(() => { hoveredIndex.current = null; setWheelStart(null) }, [commandPaletteQuery, commandPaletteOpen])
-  if (!commandPaletteOpen) return null
+  useEffect(() => { hoveredIndex.current = null; setWheelStart(null) }, [commandPaletteQuery])
 
   const paletteW = Math.min(width - 8, 76)
   const shortcutW = Math.max(8, Math.min(18, filteredCommands.reduce((longest, command) => Math.max(longest, command.key.length), 0)))

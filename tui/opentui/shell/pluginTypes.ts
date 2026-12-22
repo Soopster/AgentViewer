@@ -1,3 +1,4 @@
+import type { LiveService } from './liveServices'
 import type { ReactNode } from 'react'
 import type { SyntaxStyle } from '@opentui/core'
 import type { TuiSessionDetail } from '../../../lib/tui/service'
@@ -246,7 +247,9 @@ export type TuiFleetAlert = {
 }
 
 /** Services a host hands over as values; the transcript and repository it resolves itself. */
-export type TuiProvidedPluginServices = Omit<TuiPluginServices, 'session-transcript' | 'repository' | 'session' | 'live-transcript'>
+type HostServices = Omit<TuiPluginServices, 'session-transcript' | 'repository' | 'session' | 'live-transcript'>
+/** What the host offers. One that changes while the app runs is a `LiveService`, so the bag itself does not. */
+export type TuiProvidedPluginServices = { readonly [Id in keyof HostServices]: HostServices[Id] | LiveService<HostServices[Id]> }
 
 /** A key handler returns false for a key it did not use, so the host may route it on. */
 export type TuiPluginKeyHandler = (key: TuiPluginKeyEvent) => boolean | void

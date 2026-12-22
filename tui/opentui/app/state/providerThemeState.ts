@@ -1,8 +1,9 @@
 /** @jsxImportSource @opentui/react */
+import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import { useRef,  } from 'react'
 import { useEngineeringAppState } from '../../engineering/state'
-import { useWorkspaceState, useAppState } from '../../workspaceContext'
+import { useWorkspaceState, useAppState, useWorkspaceCell } from '../../workspaceContext'
 import { type TuiDensity, type TuiThemeMode, type TuiTranscriptView } from '../../../theme'
 import { type TuiProviderInstanceChoice, type TuiDiffLayout } from '../../../../lib/tui/service'
 import { type ProviderSelection } from '../../../../lib/types'
@@ -28,16 +29,16 @@ export function useProviderThemeState() {
   const themeSlotsRef = useRef<{ light: TuiThemeMode; dark: TuiThemeMode }>({ light: 'light', dark: 'dark' })
   const [density, setDensity] = useEngineeringAppState<TuiDensity>('density', 'balanced')
   const [diffLayout, setDiffLayout] = useEngineeringAppState<TuiDiffLayout>('diffLayout', 'stack')
-  const [transcriptDiffNotes, setTranscriptDiffNotes] = useWorkspaceState<Map<string, TranscriptDiffNote>>('transcriptDiffNotes', () => new Map())
-  const [transcriptDiffDraft, setTranscriptDiffDraft] = useDistinctState<TranscriptDiffNoteDraft | null>(null)
+  const transcriptDiffNotesCell = useWorkspaceCell<Map<string, TranscriptDiffNote>>('transcriptDiffNotes', () => new Map()), setTranscriptDiffNotes = transcriptDiffNotesCell.set
+  const transcriptDiffDraftCell = useCell<TranscriptDiffNoteDraft | null>(null), setTranscriptDiffDraft = transcriptDiffDraftCell.set
   const [pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt] = useDistinctState<{ target: string; prompt: string } | null>(null)
-  const [hoveredTranscriptDiffAnchor, setHoveredTranscriptDiffAnchor] = useDistinctState<string | null>(null)
-  const [transcriptDiffPlainCardKeys, setTranscriptDiffPlainCardKeys] = useDistinctState<Set<string>>(() => new Set())
-  const [transcriptDiffHiddenLineNumberCardKeys, setTranscriptDiffHiddenLineNumberCardKeys] = useDistinctState<Set<string>>(() => new Set())
-  const [transcriptDiffHiddenHunkHeaderCardKeys, setTranscriptDiffHiddenHunkHeaderCardKeys] = useDistinctState<Set<string>>(() => new Set())
-  const [transcriptDiffRowCursorByCardKey, setTranscriptDiffRowCursorByCardKey] = useDistinctState<Record<string, number>>({})
-  const [transcriptDiffSelectionAnchorByCardKey, setTranscriptDiffSelectionAnchorByCardKey] = useDistinctState<Record<string, number>>({})
-  const [agentToolCursorByGroupKey, setAgentToolCursorByGroupKey] = useDistinctState<Record<string, string>>({})
+  const hoveredTranscriptDiffAnchorCell = useCell<string | null>(null), setHoveredTranscriptDiffAnchor = hoveredTranscriptDiffAnchorCell.set
+  const transcriptDiffPlainCardKeysCell = useCell<Set<string>>(() => new Set()), setTranscriptDiffPlainCardKeys = transcriptDiffPlainCardKeysCell.set
+  const transcriptDiffHiddenLineNumberCardKeysCell = useCell<Set<string>>(() => new Set()), setTranscriptDiffHiddenLineNumberCardKeys = transcriptDiffHiddenLineNumberCardKeysCell.set
+  const transcriptDiffHiddenHunkHeaderCardKeysCell = useCell<Set<string>>(() => new Set()), setTranscriptDiffHiddenHunkHeaderCardKeys = transcriptDiffHiddenHunkHeaderCardKeysCell.set
+  const transcriptDiffRowCursorByCardKeyCell = useCell<Record<string, number>>({}), setTranscriptDiffRowCursorByCardKey = transcriptDiffRowCursorByCardKeyCell.set
+  const transcriptDiffSelectionAnchorByCardKeyCell = useCell<Record<string, number>>({}), setTranscriptDiffSelectionAnchorByCardKey = transcriptDiffSelectionAnchorByCardKeyCell.set
+  const agentToolCursorByGroupKeyCell = useCell<Record<string, string>>({}), setAgentToolCursorByGroupKey = agentToolCursorByGroupKeyCell.set
   const [transcriptView, setTranscriptView] = useAppState<TuiTranscriptView>('transcriptView', 'conversation')
 
   return {
@@ -45,13 +46,13 @@ export function useProviderThemeState() {
     providerInstances, setProviderInstances, themeMode, setThemeMode, themeFollowsTerminal,
     setThemeFollowsTerminal, showBorders, setShowBorders, terminalPaletteEpoch, setTerminalPaletteEpoch,
     themeFollowsTerminalRef, themeSlotsRef, density, setDensity, diffLayout, setDiffLayout,
-    transcriptDiffNotes, setTranscriptDiffNotes, transcriptDiffDraft, setTranscriptDiffDraft,
-    pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt, hoveredTranscriptDiffAnchor,
-    setHoveredTranscriptDiffAnchor, transcriptDiffPlainCardKeys, setTranscriptDiffPlainCardKeys,
-    transcriptDiffHiddenLineNumberCardKeys, setTranscriptDiffHiddenLineNumberCardKeys,
-    transcriptDiffHiddenHunkHeaderCardKeys, setTranscriptDiffHiddenHunkHeaderCardKeys,
-    transcriptDiffRowCursorByCardKey, setTranscriptDiffRowCursorByCardKey,
-    transcriptDiffSelectionAnchorByCardKey, setTranscriptDiffSelectionAnchorByCardKey,
-    agentToolCursorByGroupKey, setAgentToolCursorByGroupKey, transcriptView, setTranscriptView,
+    transcriptDiffNotesCell, setTranscriptDiffNotes, transcriptDiffDraftCell, setTranscriptDiffDraft,
+    pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt, hoveredTranscriptDiffAnchorCell,
+    setHoveredTranscriptDiffAnchor, transcriptDiffPlainCardKeysCell, setTranscriptDiffPlainCardKeys,
+    transcriptDiffHiddenLineNumberCardKeysCell, setTranscriptDiffHiddenLineNumberCardKeys,
+    transcriptDiffHiddenHunkHeaderCardKeysCell, setTranscriptDiffHiddenHunkHeaderCardKeys,
+    transcriptDiffRowCursorByCardKeyCell, setTranscriptDiffRowCursorByCardKey,
+    transcriptDiffSelectionAnchorByCardKeyCell, setTranscriptDiffSelectionAnchorByCardKey,
+    agentToolCursorByGroupKeyCell, setAgentToolCursorByGroupKey, transcriptView, setTranscriptView,
   }
 }

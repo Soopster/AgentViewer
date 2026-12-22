@@ -1,6 +1,7 @@
+/** @jsxImportSource @opentui/react */
+import { useCell, useDerivedCell, type ReadableCell, type Cell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import { hasCardCode, packedMarkdownLength } from '../../transcriptBodies'
-/** @jsxImportSource @opentui/react */
 import { sessionDisplayTitle } from '../../../../lib/sessionDisplayTitle'
 import { hideSettledSessions, openTranscriptSessions, sessionHasTag, sessionInProjectScope } from '../../../../lib/sessionSidebarModel'
 import type { Dispatch } from 'react'
@@ -13,7 +14,7 @@ import { createSidebarSessionSearch } from '../../sidebarSessionSearch'
 import { hideScratchSessions } from '../../scratchSessions'
 import React, { useCallback, useDeferredValue, useMemo, useRef,  } from 'react'
 import { canonicalSpacePathCached } from '../../../../lib/spaces/state'
-import { useWorkspaceState } from '../../workspaceContext'
+import { useWorkspaceCell } from '../../workspaceContext'
 import { formatSessionProject, type TuiTranscriptCard } from '../../../format'
 import { type TuiTranscriptView } from '../../../theme'
 import { writeTuiSidebarSort, type TuiSessionDetail, type TuiSidebarSort } from '../../../../lib/tui/service'
@@ -31,7 +32,7 @@ export type UseToggleSidebarSortGroupContext = {
   isChatLikeView: boolean
   expandedCardKeys: Set<string>
   collapsedCardKeys: Set<string>
-  searchQuery: string
+  searchQueryCell: Cell<string>
   followTail: boolean
   readTranscriptCursorKey: () => string | null
   transcriptIndexByKey: TranscriptIndexLookup
@@ -45,23 +46,24 @@ export type UseToggleSidebarSortGroupContext = {
   hasLiveText: boolean
   theme: TuiThemePalette
   renderer: CliRenderer
-  sessionSearchQuery: string
+  railQueryCell: ReadableCell<string>
   allProjects: boolean
   /** The project's other worktrees, when the rail includes them (else empty). */
-  worktreePaths: readonly string[]
+  worktreePathsCell: Cell<readonly string[]>
+  includeWorktrees: boolean
   /** The rail's tag chip, or null for any tag. */
   sidebarTag: string | null
   hideScratch: boolean
   /** Set while the rail shows only open transcripts: it starts from these instead of the listed sessions. */
-  openOnly: readonly Session[] | null
+  openOnlySessionsCell: ReadableCell<readonly Session[] | null>
   /** Transcripts open in other Spaces, while those are lifted into this rail. */
   otherSpaceOpenSessions: readonly Session[]
   /** Pinned, running and needs-input sessions of every Space join this rail's lifted groups. */
   liftAcrossSpaces: boolean
   sidebarPinnedKeys: ReadonlySet<string>
   selectedSessionKey: string | null
-  sidebarSessionActivity: Map<string, 'waiting' | 'needs-input' | 'running'>
-  recentlyWrittenSessions: { keys: ReadonlySet<string>; signature: string; nextExpiry: number | null; }
+  sidebarSessionActivityCell: ReadableCell<Map<string, 'waiting' | 'needs-input' | 'running'>>
+  recentlyWrittenSessionsCell: ReadableCell<{ keys: ReadonlySet<string>; signature: string; nextExpiry: number | null; }>
   teamAttention: TeamAttention
   showSettled: boolean
 }
@@ -69,12 +71,12 @@ export type UseToggleSidebarSortGroupContext = {
 export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext) {
   const {
     setSidebarSort, setError, visibleTranscriptCards, transcriptView, isChatLikeView,
-    expandedCardKeys, collapsedCardKeys, searchQuery, followTail, readTranscriptCursorKey,
+    expandedCardKeys, collapsedCardKeys, searchQueryCell, followTail, readTranscriptCursorKey,
     transcriptIndexByKey, unreadBoundaryKey, sessionDetail, selectedSession,
     focusedSplitPaneSession, workspaceCwd, sessions, composerSendState, hasLiveText, theme,
-    renderer, sessionSearchQuery, allProjects, worktreePaths, sidebarTag, hideScratch, openOnly, otherSpaceOpenSessions, selectedSessionKey,
+    renderer, railQueryCell, allProjects, worktreePathsCell, includeWorktrees, sidebarTag, hideScratch, openOnlySessionsCell, otherSpaceOpenSessions, selectedSessionKey,
     liftAcrossSpaces, sidebarPinnedKeys,
-    sidebarSessionActivity, recentlyWrittenSessions, teamAttention, showSettled,
+    sidebarSessionActivityCell, recentlyWrittenSessionsCell, teamAttention, showSettled,
   } = ctx
 
   const toggleSidebarSort = useCallback(() => {
@@ -90,12 +92,9 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
     [collapsedCardKeys, expandedCardKeys, visibleTranscriptCards, transcriptView, isChatLikeView],
   )
 
-  const normalizedSearchQuery = searchQuery.trim().toLowerCase()
-  // Deferred: search computation runs after user interactions, so typing stays instant.
-  const deferredSearchQuery = useDeferredValue(normalizedSearchQuery)
-  const searchMatches = useMemo(
-    () => transcriptSearchMatches(visibleTranscriptCards, deferredSearchQuery),
-    [deferredSearchQuery, visibleTranscriptCards],
+  const normalizedSearchQueryCell = useDerivedCell([searchQueryCell], () => searchQueryCell.get().trim().toLowerCase(), [])
+  const searchMatchesCell = useDerivedCell([normalizedSearchQueryCell], () => transcriptSearchMatches(visibleTranscriptCards, normalizedSearchQueryCell.get()),
+    [visibleTranscriptCards],
   )
 
   const readCursorIndex = () => {
@@ -152,38 +151,40 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
     () => syntaxStyle ?? buildSyntaxStyle(theme, renderer.nativeScene),
     [syntaxStyle, theme, renderer],
   )
-  const normalizedSessionQuery = sessionSearchQuery.trim().toLowerCase()
-  const projectScope = useMemo(() => {
+  const normalizedSessionQueryCell = useDerivedCell([railQueryCell], () => railQueryCell.get().trim().toLowerCase(), [])
+  const projectScopeCell = useDerivedCell([worktreePathsCell], () => {
+    const worktreePaths = worktreePathsCell.get()
     const project = canonicalSpacePathCached(workspaceCwd)
-    const worktrees = worktreePaths.map(canonicalSpacePathCached)
+    const worktrees = (includeWorktrees ? worktreePaths : []).map(canonicalSpacePathCached)
     return (session: Session) => !!session.cwd && sessionInProjectScope(canonicalSpacePathCached(session.cwd), project, worktrees)
-  }, [workspaceCwd, worktreePaths])
+  }, [workspaceCwd, includeWorktrees])
   const otherSpaceOpenKeys = useMemo(() => new Set(otherSpaceOpenSessions.map(sessionKey)), [otherSpaceOpenSessions])
   // Another Space's pinned, running, open and needs-input sessions stay reachable from here.
-  const isLiftedFromOtherSpace = useCallback((session: Session) => {
+  const isLiftedFromOtherSpaceCell = useDerivedCell([sidebarSessionActivityCell, projectScopeCell], () => (session: Session) => {
     if (!liftAcrossSpaces || allProjects) return false
     const key = sessionKey(session)
-    const activity = sidebarSessionActivity.get(key)
-    return (sidebarPinnedKeys.has(key) || otherSpaceOpenKeys.has(key) || activity === 'running' || activity === 'needs-input') && !projectScope(session)
-  }, [liftAcrossSpaces, allProjects, sidebarPinnedKeys, otherSpaceOpenKeys, sidebarSessionActivity, projectScope])
-  const spaceSessions = useMemo(() => {
+    const activity = sidebarSessionActivityCell.get().get(key)
+    return (sidebarPinnedKeys.has(key) || otherSpaceOpenKeys.has(key) || activity === 'running' || activity === 'needs-input') && !projectScopeCell.get()(session)
+  }, [liftAcrossSpaces, allProjects, sidebarPinnedKeys, otherSpaceOpenKeys])
+  const spaceSessionsCell = useDerivedCell([openOnlySessionsCell, isLiftedFromOtherSpaceCell, projectScopeCell], () => {
+    const openOnlySessions = openOnlySessionsCell.get(), isLiftedFromOtherSpace = isLiftedFromOtherSpaceCell.get()
     // Another Space's open transcript may be in no list here (its own provider or page).
     const listed = new Set(otherSpaceOpenSessions.length ? sessions.map(sessionKey) : [])
     const unlisted = otherSpaceOpenSessions.filter(session => !listed.has(sessionKey(session)))
-    const source = openOnly ? openTranscriptSessions(openOnly, sessions, sessionKey) : unlisted.length ? [...sessions, ...unlisted] : sessions
+    const source = openOnlySessions ? openTranscriptSessions(openOnlySessions, sessions, sessionKey) : unlisted.length ? [...sessions, ...unlisted] : sessions
     const tagged = sidebarTag ? source.filter(session => sessionHasTag(session, sidebarTag)) : source
     // What is open stays listed whichever project it belongs to.
-    if (allProjects || openOnly) return tagged
-    return tagged.filter(session => projectScope(session) || isLiftedFromOtherSpace(session))
-  }, [openOnly, otherSpaceOpenSessions, sessions, allProjects, sidebarTag, projectScope, isLiftedFromOtherSpace])
-  const searchSidebarSessions = useMemo(() => createSidebarSessionSearch(spaceSessions), [spaceSessions])
-  const searchedSessionsForSidebar = useMemo(
-    () => searchSidebarSessions(normalizedSessionQuery),
-    [searchSidebarSessions, normalizedSessionQuery],
+    if (allProjects || openOnlySessions) return tagged
+    return tagged.filter(session => projectScopeCell.get()(session) || isLiftedFromOtherSpace(session))
+  }, [otherSpaceOpenSessions, sessions, allProjects, sidebarTag])
+  const searchSidebarSessionsCell = useDerivedCell([spaceSessionsCell], () => createSidebarSessionSearch(spaceSessionsCell.get()), [])
+  const searchedSessionsForSidebarCell = useDerivedCell([searchSidebarSessionsCell, normalizedSessionQueryCell], () => searchSidebarSessionsCell.get()(normalizedSessionQueryCell.get()),
+    [],
   )
   // A search looks at everything: hiding scratch is about the resting list,
   // and a query that names a hidden session should still find it.
-  const scratchFilter = useMemo(() => {
+  const scratchFilterCell = useDerivedCell([normalizedSessionQueryCell, searchedSessionsForSidebarCell, sidebarSessionActivityCell, recentlyWrittenSessionsCell], () => {
+    const normalizedSessionQuery = normalizedSessionQueryCell.get(), searchedSessionsForSidebar = searchedSessionsForSidebarCell.get(), sidebarSessionActivity = sidebarSessionActivityCell.get(), recentlyWrittenSessions = recentlyWrittenSessionsCell.get()
     if (!hideScratch || normalizedSessionQuery) return { sessions: searchedSessionsForSidebar, hidden: 0 }
     return hideScratchSessions(searchedSessionsForSidebar, (session) => {
       const key = sessionKey(session)
@@ -192,19 +193,20 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
         || recentlyWrittenSessions.keys.has(key)
         || teamAttention.has(key)
     })
-  }, [hideScratch, normalizedSessionQuery, searchedSessionsForSidebar, selectedSessionKey, sidebarSessionActivity, recentlyWrittenSessions, teamAttention])
+  }, [hideScratch, selectedSessionKey, teamAttention])
   // Settled sessions are done: out of the resting list, like the web rail's ✓,
   // until shown again or found by a search. The selected one stays, so the row
   // just settled is still there to reopen with a second `x`; so do live ones.
-  const settledFilter = useMemo(() => {
+  const settledFilterCell = useDerivedCell([normalizedSessionQueryCell, recentlyWrittenSessionsCell, scratchFilterCell, sidebarSessionActivityCell], () => {
+    const scratchFilter = scratchFilterCell.get(), normalizedSessionQuery = normalizedSessionQueryCell.get(), sidebarSessionActivity = sidebarSessionActivityCell.get(), recentlyWrittenSessions = recentlyWrittenSessionsCell.get()
     const source = scratchFilter.sessions
     if (showSettled || normalizedSessionQuery) return { sessions: source, hidden: 0 }
     return hideSettledSessions(source, (session) => {
       const key = sessionKey(session)
       return key === selectedSessionKey || sidebarSessionActivity.has(key) || recentlyWrittenSessions.keys.has(key)
     })
-  }, [normalizedSessionQuery, recentlyWrittenSessions, scratchFilter.sessions, selectedSessionKey, showSettled, sidebarSessionActivity])
-  const filteredSessionsForSidebar = settledFilter.sessions
+  }, [selectedSessionKey, showSettled])
+  const filteredSessionsForSidebarCell = useDerivedCell([settledFilterCell], () => settledFilterCell.get().sessions, [])
   // Some providers expose subagents inside a parent transcript instead of as
   // durable child sessions. Fetch their lightweight summaries lazily for the
   // currently open session. Providers with real children (OpenCode/Codex) are
@@ -212,23 +214,23 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
   // Read in the transcript worker, which already holds the provider graph. A
   // session that turns out to have none is remembered outside state: most have
   // none, and a new map per selection rebuilt every sidebar row.
-  const [collapsedSubagentParents, setCollapsedSubagentParents] = useWorkspaceState<string[]>('collapsedSubagentParents', [])
-  const collapsedSubagentSet = useMemo(() => new Set(collapsedSubagentParents), [collapsedSubagentParents])
+  const collapsedSubagentParentsCell = useWorkspaceCell<string[]>('collapsedSubagentParents', []), setCollapsedSubagentParents = collapsedSubagentParentsCell.set
+  const collapsedSubagentSetCell = useDerivedCell([collapsedSubagentParentsCell], () => new Set(collapsedSubagentParentsCell.get()), [])
   const [subagentTranscriptSelection, setSubagentTranscriptSelection] = useDistinctState<{ parent: Session; agent: SubagentSummary } | null>(null)
   const toggleSidebarSubagents = useStableEvent((parent: Session) => {
     const key = sessionKey(parent)
     setCollapsedSubagentParents(previous => previous.includes(key) ? previous.filter(value => value !== key) : [...previous, key])
   })
-  const [providerSubagentSummaries, setProviderSubagentSummaries] = useDistinctState<Map<string, SubagentSummary[]>>(new Map())
+  const providerSubagentSummariesCell = useCell<Map<string, SubagentSummary[]>>(new Map()), setProviderSubagentSummaries = providerSubagentSummariesCell.set
   const subagentSummariesReadRef = useRef(new Set<string>())
 
   return {
-    toggleSidebarSort, resolvedExpandedKeys, normalizedSearchQuery, deferredSearchQuery,
-    searchMatches, readCursorIndex, unreadBoundaryIndex, readerTitle, readerModel, gitRepoCwd,
+    toggleSidebarSort, resolvedExpandedKeys, normalizedSearchQueryCell,
+    searchMatchesCell, readCursorIndex, unreadBoundaryIndex, readerTitle, readerModel, gitRepoCwd,
     gitSessionId, shouldEnableSyntaxHighlighting, syntaxStyle, handoffBriefSyntaxStyle,
-    normalizedSessionQuery, spaceSessions, isLiftedFromOtherSpace, scratchFilter, settledFilter,
-    filteredSessionsForSidebar, setCollapsedSubagentParents, collapsedSubagentSet,
+    normalizedSessionQueryCell, spaceSessionsCell, isLiftedFromOtherSpaceCell, scratchFilterCell, settledFilterCell,
+    filteredSessionsForSidebarCell, setCollapsedSubagentParents, collapsedSubagentSetCell,
     subagentTranscriptSelection, setSubagentTranscriptSelection, toggleSidebarSubagents,
-    providerSubagentSummaries, setProviderSubagentSummaries, subagentSummariesReadRef,
+    providerSubagentSummariesCell, setProviderSubagentSummaries, subagentSummariesReadRef,
   }
 }

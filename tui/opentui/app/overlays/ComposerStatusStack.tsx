@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { type ReadableCell } from '../../cell'
 import { SpanText } from '../../SpanText'
 import type { ViewWorkingAnimation } from '../../../viewSpec'
 import { dispatchRootKey, keyFromLabel, KeyHints } from '../../mouseKeys'
@@ -33,7 +34,7 @@ type ComposerStatusStackProps = {
   densityState: { cardGap: number; bodyIndent: number; bodyLines: number; headerRows: number; bodyPad: number; streamGap: number; streamUserGap: number; }
   composerSendStartedAt: number | null
   composerWaitingStatusSeed: string
-  composerWaitingSuffix: string | null
+  composerWaitingSuffixCell: ReadableCell<string | null>
   workingAnimation?: ViewWorkingAnimation
   composerWaitingOnUser: 'Waiting for your answer' | 'Waiting for your approval' | null
   reattachedRunning: boolean
@@ -62,7 +63,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
     presentationHidesComposer, liveStatus, visibleComposerSending, theme, width,
     hasLiveReasoning, hideLiveReasoning, composerProvider, tuiEffort, codexThinking,
     embeddedComposer, composerTurnStatusInBorder, dotStatus, statusMarker, hideLiveText,
-    densityState, composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix,
+    densityState, composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffixCell,
     workingAnimation, composerWaitingOnUser, reattachedRunning, visibleAwaitingPersistedTurn, composerTargetSession,
     externalWriter, visibleLiveToolActivities, visibleRunningToolCount, composerActivityVisible, runningToolsOnly,
     toolsCount, toolsLabel = 'default', toolsMarks = 'default', toolsSeparator = 'spaces',
@@ -107,7 +108,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
             <ComposerWaitingStatus
               startedAt={composerSendStartedAt}
               seed={composerWaitingStatusSeed}
-              suffix={composerWaitingSuffix}
+              suffix={composerWaitingSuffixCell}
               theme={theme}
               width={Math.max(width - 6, 16)}
               animation={workingAnimation}

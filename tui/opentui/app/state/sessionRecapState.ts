@@ -1,3 +1,4 @@
+import { useCellEffect, type ReadableCell } from '../../cell'
 import { useEffect, useRef } from 'react'
 import type { Session } from '../../../../lib/types'
 import { readTuiSessionRecapsEnabled } from '../../../../lib/tui/service'
@@ -20,20 +21,21 @@ export function useSessionRecapSuggestion(input: {
   session: Session | null
   draft: string
   sending: boolean
-  livePromptSuggestion: string | null
+  livePromptSuggestionCell: ReadableCell<string | null>
   setLivePromptSuggestion: (value: string | null) => void
 }) {
-  const { session, draft, sending, livePromptSuggestion, setLivePromptSuggestion } = input
+  const { session, draft, sending, livePromptSuggestionCell, setLivePromptSuggestion } = input
   const offeredRef = useRef(new Set<string>())
 
   useEffect(() => { void readTuiSessionRecapsEnabled().catch(() => undefined) }, [])
 
   const recap = session?.recap
   const offerKey = session && recap?.suggestion ? `${sessionKey(session)}|${recap.at}` : null
-  useEffect(() => {
+  useCellEffect([livePromptSuggestionCell], () => {
+    const livePromptSuggestion = livePromptSuggestionCell.get()
     if (!offerKey || !recap?.suggestion) return
     if (offeredRef.current.has(offerKey) || livePromptSuggestion || sending || draft.trim()) return
     offeredRef.current.add(offerKey)
     setLivePromptSuggestion(recap.suggestion)
-  }, [offerKey, recap?.suggestion, livePromptSuggestion, sending, draft, setLivePromptSuggestion])
+  }, [offerKey, recap?.suggestion, sending, draft, setLivePromptSuggestion])
 }

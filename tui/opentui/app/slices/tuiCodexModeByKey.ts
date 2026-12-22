@@ -1,6 +1,7 @@
+/** @jsxImportSource @opentui/react */
+import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
-/** @jsxImportSource @opentui/react */
 import React, { useCallback, useRef,  } from 'react'
 import { useTranscriptWindowPositions } from '../../transcriptWindowState'
 import { useTranscriptSessionLoader } from '../../useTranscriptSessionLoader'
@@ -20,25 +21,16 @@ export function useTuiCodexModeByKeyGroup(ctx: UseTuiCodexModeByKeyGroupContext)
     composerSessions, composerOwnerKey,
   } = ctx
 
-  const [tuiCodexModeByKey, setTuiCodexModeByKey] = useDistinctState<Record<string, 'plan' | 'default'>>({})
-  const tuiCodexModeByKeyRef = useRef(tuiCodexModeByKey)
+  const tuiCodexModeByKeyCell = useCell<Record<string, 'plan' | 'default'>>({}), setTuiCodexModeByKey = tuiCodexModeByKeyCell.set
   const setCodexCollaborationMode = useCallback((target: Session, mode: 'plan' | 'default') => {
-    const next = { ...tuiCodexModeByKeyRef.current, [sessionKey(target)]: mode }
-    tuiCodexModeByKeyRef.current = next
-    setTuiCodexModeByKey(next)
+    setTuiCodexModeByKey((current) => ({ ...current, [sessionKey(target)]: mode }))
   }, [])
   const {
-    tuiCopilotPermissionModeByKey, setTuiCopilotPermissionModeByKey, tuiCopilotContextTierByKey,
-    setTuiCopilotContextTierByKey, tuiCopilotMode, setTuiCopilotMode, tuiOpenCodeAgent,
-    setTuiOpenCodeAgent, tuiModelOverride, setTuiModelOverride, tuiReportedModelByKey,
-    setTuiReportedModelByKey, modelPickerOpen, setModelPickerOpen, modelPickerTarget,
-    setModelPickerTarget, modelPickerFocus, setModelPickerFocus, modelPickerOptions,
-    setModelPickerOptions, modelPickerPermissionOptions, setModelPickerPermissionOptions,
-    modelPickerQuery, setModelPickerQuery, modelPickerIndex, setModelPickerIndex,
-    modelPickerEffortIndex, setModelPickerEffortIndex, modelPickerPermissionIndex,
-    setModelPickerPermissionIndex, modelPickerLoading, setModelPickerLoading, modelPickerError,
-    setModelPickerError, sentHistory, setSentHistory, historyIndex, setHistoryIndex,
-    draftBeforeHistory, setDraftBeforeHistory, thinkingMode, setThinkingMode, openTabSessions,
+    tuiCopilotPermissionModeByKeyCell, setTuiCopilotPermissionModeByKey, tuiCopilotContextTierByKeyCell,
+    setTuiCopilotContextTierByKey, tuiCopilotModeCell, setTuiCopilotMode, tuiOpenCodeAgentCell,
+    setTuiOpenCodeAgent, tuiModelOverrideCell, setTuiModelOverride, tuiReportedModelByKeyCell,
+    setTuiReportedModelByKey, modelPickerOpenCell, setModelPickerOpen, modelPicker, sentHistoryCell, setSentHistory, historyIndexCell, setHistoryIndex,
+    draftBeforeHistoryCell, setDraftBeforeHistory, thinkingModeCell, setThinkingMode, openTabSessions,
     setOpenTabSessions, sidebarScrollRef, measuredWindowAreaHeight, setMeasuredWindowAreaHeight,
     scrollbackSyncedCursorKeyRef,
   } = useModelState()
@@ -63,18 +55,12 @@ export function useTuiCodexModeByKeyGroup(ctx: UseTuiCodexModeByKeyGroupContext)
   const composerRetryTimerRef = composerSessions.ref<ReturnType<typeof setTimeout> | null>(composerOwnerKey, 'composerRetryTimerRef', null)
 
   return {
-    tuiCodexModeByKey, tuiCodexModeByKeyRef, setCodexCollaborationMode,
-    tuiCopilotPermissionModeByKey, setTuiCopilotPermissionModeByKey, tuiCopilotContextTierByKey,
-    setTuiCopilotContextTierByKey, tuiCopilotMode, setTuiCopilotMode, tuiOpenCodeAgent,
-    setTuiOpenCodeAgent, tuiModelOverride, setTuiModelOverride, tuiReportedModelByKey,
-    setTuiReportedModelByKey, modelPickerOpen, setModelPickerOpen, modelPickerTarget,
-    setModelPickerTarget, modelPickerFocus, setModelPickerFocus, modelPickerOptions,
-    setModelPickerOptions, modelPickerPermissionOptions, setModelPickerPermissionOptions,
-    modelPickerQuery, setModelPickerQuery, modelPickerIndex, setModelPickerIndex,
-    modelPickerEffortIndex, setModelPickerEffortIndex, modelPickerPermissionIndex,
-    setModelPickerPermissionIndex, modelPickerLoading, setModelPickerLoading, modelPickerError,
-    setModelPickerError, sentHistory, setSentHistory, historyIndex, setHistoryIndex,
-    draftBeforeHistory, setDraftBeforeHistory, thinkingMode, setThinkingMode, openTabSessions,
+    tuiCodexModeByKeyCell, setCodexCollaborationMode,
+    tuiCopilotPermissionModeByKeyCell, setTuiCopilotPermissionModeByKey, tuiCopilotContextTierByKeyCell,
+    setTuiCopilotContextTierByKey, tuiCopilotModeCell, setTuiCopilotMode, tuiOpenCodeAgentCell,
+    setTuiOpenCodeAgent, tuiModelOverrideCell, setTuiModelOverride, tuiReportedModelByKeyCell,
+    setTuiReportedModelByKey, modelPickerOpenCell, setModelPickerOpen, modelPicker, sentHistoryCell, setSentHistory, historyIndexCell, setHistoryIndex,
+    draftBeforeHistoryCell, setDraftBeforeHistory, thinkingModeCell, setThinkingMode, openTabSessions,
     setOpenTabSessions, sidebarScrollRef, measuredWindowAreaHeight, setMeasuredWindowAreaHeight,
     scrollbackSyncedCursorKeyRef, tabReaderPositionsRef, velocityScrollStateRef, tabSelectRef,
     syncingTabSelectionRef, sessionRequestRef, detailRequestRef, backgroundMetadataCursorRef,

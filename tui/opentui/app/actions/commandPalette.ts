@@ -106,7 +106,7 @@ export type ExecuteCommandPaletteContext = {
   composerAgentOptions: SessionComposerAgentOption[]
   setTuiOpenCodeAgent: React.Dispatch<React.SetStateAction<string>>
   setTuiCopilotMode: React.Dispatch<React.SetStateAction<'shell' | 'interactive' | 'plan' | 'autopilot'>>
-  tuiCodexModeByKeyRef: React.RefObject<Record<string, 'plan' | 'default'>>
+  tuiCodexModeByKey: Record<string, 'plan' | 'default'>
   setCodexCollaborationMode: (target: Session, mode: 'plan' | 'default') => void
   cycleClaudeComposerPermissionMode: (target: Session | null | undefined) => void
   openModelPicker: () => Promise<void>
@@ -226,7 +226,7 @@ export function runExecuteCommandPalette(ctx: ExecuteCommandPaletteContext, id: 
     setStickyHeaders, setError, density, setDensity, diffLayout, setDiffLayout, railVisible,
     setRailVisible, focusedPane, resizeSidebar, focusMode, setFocusMode, toggleFullscreenMode,
     setShowToolCalls, toggleVelocityScroll, composerAgentOptions, setTuiOpenCodeAgent,
-    setTuiCopilotMode, tuiCodexModeByKeyRef, setCodexCollaborationMode,
+    setTuiCopilotMode, tuiCodexModeByKey, setCodexCollaborationMode,
     cycleClaudeComposerPermissionMode, openModelPicker, openTranscriptViewMenu, transcriptWidth,
     setTranscriptWidth, effectiveFocus, sidebarView, moveCoordinatorSelection, moveSelection,
     moveAgentToolCursor, moveCursor, jumpToTranscriptIndex, jumpToTranscriptTail, moveViewport,
@@ -314,7 +314,7 @@ export type RunTuiLocalCommandContext = {
   composerCurrentModel: string | null
   contextUsage: ContextUsage | null
   composerPermissionMode: 'plan' | 'default' | 'auto' | 'acceptEdits' | 'bypassPermissions' | 'dontAsk'
-  tuiAddedDirsByKeyRef: React.RefObject<Record<string, string[]>>
+  tuiAddedDirsByKey: Record<string, string[]>
   setTuiAddedDirsByKey: React.Dispatch<React.SetStateAction<Record<string, string[]>>>
   composerLiveSlashCommands: SlashCommandSuggestion[]
   setLocalCommandOutputs: React.Dispatch<React.SetStateAction<ThreadedMessage[]>>
@@ -330,7 +330,7 @@ export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Se
     handoffToProvider, composerTextareaRef, setComposerDraft, runPluginCommandId, openDiagnostics,
     setFocusedPane, setSessionSearchMode, setExitConfirmOpen, renderer, openModelPicker,
     switchComposerModel, composerCurrentModel, contextUsage, composerPermissionMode,
-    tuiAddedDirsByKeyRef, setTuiAddedDirsByKey, composerLiveSlashCommands, setLocalCommandOutputs,
+    tuiAddedDirsByKey, setTuiAddedDirsByKey, composerLiveSlashCommands, setLocalCommandOutputs,
     openEditorAt,
   } = ctx
   const match = /^\/(\S+)\s*([\s\S]*)$/.exec(text.trim())
@@ -484,7 +484,7 @@ export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Se
   if (command === 'add-dir') {
     const requested = match[2]!.trim()
     const key = sessionKey(target)
-    const current = tuiAddedDirsByKeyRef.current[key] ?? []
+    const current = tuiAddedDirsByKey[key] ?? []
     if (!requested) {
       showNotice('info', current.length ? `Added directories: ${current.join(', ')}` : 'Usage: /add-dir <path>', 8000)
       return true

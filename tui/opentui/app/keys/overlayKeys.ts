@@ -5,6 +5,8 @@ import type { SurfacePanelState } from '../../surfacePanelState'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { PaletteCommand } from '../types'
+import { modelPickerChoices, type ModelPickerCell } from '../modelPickerState'
+import { handleCommandPaletteKey, type CommandPaletteCell } from '../commandPaletteState'
 import React from 'react'
 import { type TuiPluginCapture } from '../../shell/pluginTypes'
 import { getPluginSurface, isPluginSurfaceId } from '../../../../lib/plugins/catalog'
@@ -18,7 +20,7 @@ import { type PendingPermission } from '../../../../lib/permissions'
 import { type ChordMap, type ChordHelpState } from '../../chordHelp'
 import { chordHelpView } from '../overlays/ChordHelpOverlay'
 import type { ChordHelpRow } from '../../chordHelp'
-import { type ModelPickerOption, type TuiCopilotContextTier, type ModelPickerFocus } from '../types'
+import { type TuiCopilotContextTier, type ModelPickerFocus } from '../types'
 import { SURFACE_PANEL_MIN_ROWS, SURFACE_PANEL_MIN_WIDTH, SURFACE_PANEL_ROW_STEP, SURFACE_PANEL_RESIZE_STEP, SURFACE_PANEL_MAX_WIDTH } from '../layoutConstants'
 import { clamp } from '../util'
 import { type ThemeMenuGroup, THEMES, THEME_GROUPS, filterThemeModes, themeGroupModes } from '../themes'
@@ -37,12 +39,11 @@ export function handleOverlayAndMenuKeys({
   chordHelp, setChordHelp, runChordHelpRow, isCtrl, attentionOpen,
   attentionKeyHandlerRef, renameSessionKey, setRenameSessionKey, setRenameDraft, commitRename,
   providerMenuOpen, closeProviderMenu, requestExit, modelPickerOpen, isModelEffortShortcut,
-  setModelPickerOpen, modelPickerFocus, setModelPickerFocus, setModelPickerIndex,
-  filteredModelPickerOptions, modelPickerTarget, modelPickerOptions, modelPickerIndex,
+  setModelPickerOpen, modelPicker,
   setTuiCopilotContextTierByKey, themeMenuOpen, themeMenuKeyHandlerRef,
   transcriptViewMenuOpen, closeTranscriptViewMenu,
-  toggleLightweightWindows, commandPaletteOpen, closeCommandPalette, setCommandPaletteIndex,
-  filteredCommands, commandPaletteIndex, executeCommandPalette, setCommandPaletteQuery,
+  toggleLightweightWindows, commandPaletteOpen, closeCommandPalette,
+  commandPalette, availablePaletteCommands, executeCommandPalette,
   transcriptDiffDraft, setTranscriptDiffDraft, setTranscriptDiffNotes, openModelPicker,
 }: {
   focusedWindowSurface: string | null
@@ -91,13 +92,7 @@ export function handleOverlayAndMenuKeys({
   modelPickerOpen: boolean
   isModelEffortShortcut: boolean
   setModelPickerOpen: React.Dispatch<React.SetStateAction<boolean>>
-  modelPickerFocus: ModelPickerFocus
-  setModelPickerFocus: React.Dispatch<React.SetStateAction<ModelPickerFocus>>
-  setModelPickerIndex: React.Dispatch<React.SetStateAction<number>>
-  filteredModelPickerOptions: ModelPickerOption[]
-  modelPickerTarget: Session | null
-  modelPickerOptions: ModelPickerOption[]
-  modelPickerIndex: number
+  modelPicker: ModelPickerCell
   setTuiCopilotContextTierByKey: React.Dispatch<React.SetStateAction<Record<string, TuiCopilotContextTier>>>
   themeMenuOpen: boolean
   themeMenuKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean | void) | null>
@@ -106,11 +101,9 @@ export function handleOverlayAndMenuKeys({
   toggleLightweightWindows: () => void
   commandPaletteOpen: boolean
   closeCommandPalette: () => void
-  setCommandPaletteIndex: React.Dispatch<React.SetStateAction<number>>
-  filteredCommands: PaletteCommand[]
-  commandPaletteIndex: number
+  commandPalette: CommandPaletteCell
+  availablePaletteCommands: PaletteCommand[]
   executeCommandPalette: (id: string) => void
-  setCommandPaletteQuery: React.Dispatch<React.SetStateAction<string>>
   transcriptDiffDraft: TranscriptDiffNoteDraft | null
   setTranscriptDiffDraft: React.Dispatch<React.SetStateAction<TranscriptDiffNoteDraft | null>>
   setTranscriptDiffNotes: React.Dispatch<React.SetStateAction<Map<string, TranscriptDiffNote>>>
@@ -281,6 +274,7 @@ export function handleOverlayAndMenuKeys({
     }
 
     if (modelPickerOpen) {
+      const { focus: modelPickerFocus, target: modelPickerTarget, models, modelIndex } = modelPicker.get()
       if (key.name === 'escape' || isModelEffortShortcut) {
         handled(() => setModelPickerOpen(false))
         return true
@@ -289,29 +283,24 @@ export function handleOverlayAndMenuKeys({
         key.name === 'tab'
         || (modelPickerFocus !== 'model' && (key.name === 'left' || key.name === 'right'))
       ) {
-        handled(() => setModelPickerFocus((current) => {
+        handled(() => {
           const order: ModelPickerFocus[] = ['model', 'effort', 'permissions']
           const direction = key.shift || key.name === 'left' ? -1 : 1
-          return order[(order.indexOf(current) + direction + order.length) % order.length]!
-        }))
+          modelPicker.set((picker) => ({ ...picker, focus: order[(order.indexOf(picker.focus) + direction + order.length) % order.length]! }))
+        })
         return true
       }
       if (modelPickerFocus === 'model' && (key.name === 'up' || key.name === 'down')) {
-        handled(() => {
-          setModelPickerIndex((current) => {
-            const lastIndex = filteredModelPickerOptions.length - 1
-            if (lastIndex < 0) return 0
-            return key.name === 'up'
-              ? Math.max(current - 1, 0)
-              : Math.min(current + 1, lastIndex)
-          })
-        })
+        handled(() => modelPicker.set((picker) => {
+          const last = Math.max(0, modelPickerChoices(picker).filtered.length - 1)
+          return { ...picker, modelIndex: Math.max(0, Math.min(last, picker.modelIndex + (key.name === 'up' ? -1 : 1))) }
+        }))
         return true
       }
       if (
         isCtrl('l')
         && modelPickerTarget?.provider === 'copilot'
-        && (modelPickerOptions[modelPickerIndex]?.supportsLongContext ?? false)
+        && (models[modelIndex]?.supportsLongContext ?? false)
       ) {
         handled(() => {
           const target = modelPickerTarget
@@ -355,49 +344,7 @@ export function handleOverlayAndMenuKeys({
     }
 
     if (commandPaletteOpen) {
-      if (key.name === 'escape' || sequence === '?') {
-        handled(closeCommandPalette)
-        return true
-      }
-      if (key.name === 'down' || (key.ctrl && key.name === 'j')) {
-        handled(() => setCommandPaletteIndex((i) => Math.min(i + 1, Math.max(0, filteredCommands.length - 1))))
-        return true
-      }
-      if (key.name === 'up' || (key.ctrl && key.name === 'k')) {
-        handled(() => setCommandPaletteIndex((i) => Math.max(i - 1, 0)))
-        return true
-      }
-      if (key.name === 'pagedown' || key.name === 'pageup' || key.name === 'home' || key.name === 'end') {
-        const page = 10
-        handled(() => setCommandPaletteIndex((i) => {
-          const last = Math.max(0, filteredCommands.length - 1)
-          if (key.name === 'home') return 0
-          if (key.name === 'end') return last
-          return Math.max(0, Math.min(last, i + (key.name === 'pagedown' ? page : -page)))
-        }))
-        return true
-      }
-      if (key.name === 'return') {
-        handled(() => {
-          const cmd = filteredCommands[commandPaletteIndex]
-          if (cmd) executeCommandPalette(cmd.id)
-        })
-        return true
-      }
-      if (key.name === 'backspace' || key.name === 'delete') {
-        handled(() => {
-          setCommandPaletteQuery((q) => q.slice(0, -1))
-          setCommandPaletteIndex(0)
-        })
-        return true
-      }
-      if (!key.ctrl && !key.meta && sequence.length === 1 && sequence >= ' ') {
-        handled(() => {
-          setCommandPaletteQuery((q) => q + sequence)
-          setCommandPaletteIndex(0)
-        })
-        return true
-      }
+      handled(() => handleCommandPaletteKey(key, sequence, { palette: commandPalette, commands: availablePaletteCommands, run: executeCommandPalette, close: closeCommandPalette }))
       return true
     }
 

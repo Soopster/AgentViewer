@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { type Cell, type ReadableCell } from '../../cell'
 import type { LiveTranscriptStore } from '../../liveTurn'
 import type { RefObject } from 'react'
 import type { MutableRefObject } from 'react'
@@ -67,27 +68,27 @@ export type UseRefreshSelectedSessionDetailGroupContext = {
   setPendingNewCount: React.Dispatch<React.SetStateAction<number>>
   setUnreadBoundaryKey: React.Dispatch<React.SetStateAction<string | null>>
   unreadBoundaryIndex: number
-  resumeMarkerKey: string | null
+  resumeMarkerKeyCell: Cell<string | null>
   transcriptIndexByKey: TranscriptIndexLookup
   setSidebarSubagentCursor: React.Dispatch<React.SetStateAction<string | null>>
   setSelectedSessionKey: React.Dispatch<React.SetStateAction<string | null>>
   setComposerPaneTargetKey: React.Dispatch<React.SetStateAction<string | null>>
-  sidebarEntries: SidebarEntry[]
-  selectedSidebarEntryIndex: number
-  sidebarSubagentCursor: string | null
+  sidebarEntriesCell: ReadableCell<SidebarEntry[]>
+  selectedSidebarEntryIndexCell: ReadableCell<number>
+  sidebarSubagentCursorCell: Cell<string | null>
   selectedSession: Session | null
   readCursorIndex: () => number
   setTranscriptCursorKey: (action: string | null | ((previous: string | null) => string | null)) => void
   groupedToolView: boolean
   resolvedExpandedKeys: Set<string>
-  agentToolCursorByGroupKey: Record<string, string>
+  agentToolCursorByGroupKeyCell: Cell<Record<string, string>>
   setAgentToolCursorByGroupKey: React.Dispatch<React.SetStateAction<Record<string, string>>>
   velocityScrollEnabled: boolean
   velocityScrollStateRef: React.RefObject<{ direction: -1 | 1; streakStart: number; lastEventTime: number; } | null>
   height: number
   focusMode: boolean
-  searchMatches: number[]
-  searchMatchIndex: number
+  searchMatchesCell: ReadableCell<number[]>
+  searchMatchIndexCell: Cell<number>
   setSearchMatchIndex: React.Dispatch<React.SetStateAction<number>>
   transcriptView: TuiTranscriptView
   isChatLikeView: boolean
@@ -121,12 +122,12 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     sessionMetadataFetchedAtRef, pendingLiveTextRef, liveTranscriptStore, ownsComposerStream,
     setLiveTranscriptMessages, liveToolIndexesRef, liveToolInputJsonRef, setComposerLiveText,
     setAwaitingPersistedTurn, sessionDetailRef, visibleTranscriptCards, jumpToTranscriptIndex,
-    setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKey,
+    setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKeyCell,
     transcriptIndexByKey, setSidebarSubagentCursor, setSelectedSessionKey,
-    setComposerPaneTargetKey, sidebarEntries, selectedSidebarEntryIndex, sidebarSubagentCursor, selectedSession,
+    setComposerPaneTargetKey, sidebarEntriesCell, selectedSidebarEntryIndexCell, sidebarSubagentCursorCell, selectedSession,
     readCursorIndex, setTranscriptCursorKey, groupedToolView, resolvedExpandedKeys,
-    agentToolCursorByGroupKey, setAgentToolCursorByGroupKey, velocityScrollEnabled,
-    velocityScrollStateRef, height, focusMode, searchMatches, searchMatchIndex,
+    agentToolCursorByGroupKeyCell, setAgentToolCursorByGroupKey, velocityScrollEnabled,
+    velocityScrollStateRef, height, focusMode, searchMatchesCell, searchMatchIndexCell,
     setSearchMatchIndex, transcriptView, isChatLikeView, expandedCardKeys, collapsedCardKeys,
     setCollapsedCardKeys, setExpandedCardKeys, setProviderMenuIndex, providerInstances, provider,
     providerInstanceId, setProviderMenuOpen, setProviderInstances, themeMenuOriginRef, themeMode,
@@ -198,6 +199,7 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
   })
 
   const jumpToResumeMarker = useStableEvent(() => {
+    const resumeMarkerKey = resumeMarkerKeyCell.get()
     const index = resumeMarkerKey ? (transcriptIndexByKey.get(resumeMarkerKey) ?? -1) : -1
     if (index >= 0) jumpToTranscriptIndex(index)
   })
@@ -213,6 +215,7 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     setError(null)
   })
   const moveSelection = useStableEvent((delta: number) => {
+    const sidebarEntries = sidebarEntriesCell.get(), sidebarSubagentCursor = sidebarSubagentCursorCell.get(), selectedSidebarEntryIndex = selectedSidebarEntryIndexCell.get()
     if (!sidebarEntries.length) return
     const current = sidebarSubagentCursor ?? (selectedSession ? sessionKey(selectedSession) : null)
     // The reveal index already locates the highlighted row. A closed reader
@@ -240,7 +243,7 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
 
   const moveAgentToolCursor = useStableEvent((delta: -1 | 1) => runMoveAgentToolCursor({
     groupedToolView, readCursorIndex, visibleTranscriptCards, resolvedExpandedKeys,
-    agentToolCursorByGroupKey, setAgentToolCursorByGroupKey,
+    agentToolCursorByGroupKey: agentToolCursorByGroupKeyCell.get(), setAgentToolCursorByGroupKey,
   }, delta))
 
   // Returns the number of cards to move for one j/k/↑/↓ tick. With velocity
@@ -281,6 +284,8 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
   })
 
   const jumpToSearchMatch = useStableEvent((matchOffset: number) => {
+    const searchMatches = searchMatchesCell.get()
+    const searchMatchIndex = searchMatchIndexCell.get()
     if (searchMatches.length === 0) return
     const nextMatchIndex = (searchMatchIndex + matchOffset + searchMatches.length) % searchMatches.length
     setSearchMatchIndex(nextMatchIndex)
@@ -289,7 +294,7 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
 
   const toggleExpansion = useStableEvent((scope: 'selected' | 'parent' = 'selected') => runToggleExpansion({
     readCursorIndex, visibleTranscriptCards, groupedToolView, resolvedExpandedKeys,
-    agentToolCursorByGroupKey, transcriptView, isChatLikeView, expandedCardKeys, collapsedCardKeys,
+    agentToolCursorByGroupKey: agentToolCursorByGroupKeyCell.get(), transcriptView, isChatLikeView, expandedCardKeys, collapsedCardKeys,
     setAgentToolCursorByGroupKey, setCollapsedCardKeys, setExpandedCardKeys,
   }, scope))
 

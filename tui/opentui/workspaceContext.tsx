@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useReducer, useRef, useState, useLayoutEffect, useSyncExternalStore } from 'react'
+import { createCell, createStoredCell, type Cell } from './cell'
+import { createContext, useCallback, useContext, useReducer, useMemo, useRef, useState, useLayoutEffect, useSyncExternalStore } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { Space, SpacesController, SpacesState, WorkspaceRuntime } from './spacesStore'
 export const WorkspaceViewContext = createContext('root')
@@ -50,6 +51,28 @@ export function useWorkspaceState<T>(key: string, initial: T | (() => T), persis
 }
 export function useAppState<T>(key: string, initial: T | (() => T)): [T, Dispatch<SetStateAction<T>>] {
   return useOwnedState(useWorkspaceContext()?.controller.preferences, key, initial, false)
+}
+function useOwnedCell<T>(runtime: WorkspaceRuntime | undefined, key: string, initial: T | (() => T), persist: boolean): Cell<T> {
+  const first = useRef(initial)
+  return useMemo(() => {
+    if (!runtime) return createCell(first.current)
+    return createStoredCell<T>(
+      () => runtime.get(key, first.current, persist),
+      // Reading first stores the initial value, which an updater is given.
+      (action) => { runtime.get(key, first.current, persist); runtime.set(key, action) },
+      (listener) => runtime.subscribe(key, listener),
+    )
+  }, [runtime, key, persist])
+}
+/** `useWorkspaceState` for a value this component does not draw: same storage, and it does not render when it changes. */
+export function useWorkspaceCell<T>(key: string, initial: T | (() => T), persist = true): Cell<T> {
+  const context = useWorkspaceContext()
+  const namespace = useContext(WorkspaceViewContext)
+  return useOwnedCell(context?.runtime, namespace === 'root' ? key : `${namespace}:${key}`, initial, persist)
+}
+/** `useAppState`, likewise. */
+export function useAppCell<T>(key: string, initial: T | (() => T)): Cell<T> {
+  return useOwnedCell(useWorkspaceContext()?.controller.preferences, key, initial, false)
 }
 export function useWorkspaceRef<T>(key: string, initial: T, persist = false): MutableRefObject<T> {
   const context = useWorkspaceContext()

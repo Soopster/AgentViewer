@@ -30,7 +30,7 @@ export class WorkspaceRuntime {
   private updateQueued = false
   disposed = false
   /** It shows something that ends when the workspace is left: a menu, a drag, a turn streaming to this client. */
-  passing = false
+  passing: () => boolean = () => false
   constructor(readonly workspace: Workspace, readonly onChange: () => void) {
     this.restoredKeys = new Set(Object.keys(workspace.values))
     for (const [key, value] of Object.entries(workspace.values)) this.values.set(key, value)

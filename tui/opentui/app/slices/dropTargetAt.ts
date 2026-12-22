@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { type Cell, drawn } from '../../cell'
 import type { CliRenderer } from '@opentui/core'
 import type { RefObject } from 'react'
 import type { Dispatch } from 'react'
@@ -57,9 +58,9 @@ export type UseDropTargetAtGroupContext = {
   floatingKey: string | null
   commitWindowKeys: (keys: string[], tree?: WindowSplitTree) => void
   setOverviewPendingTarget: React.Dispatch<React.SetStateAction<string | null>>
-  sessionDrag: { session: Session | null; surface?: WindowSurfaceId; tab?: string; reader?: boolean; fromPane: number | null; zone: WindowDropZone | null; pane: number | null; insert: WindowDropZone | null; title?: boolean; x: number; y: number; } | null
+  sessionDragCell: Cell<{ session: Session | null; surface?: WindowSurfaceId; tab?: string; reader?: boolean; fromPane: number | null; zone: WindowDropZone | null; pane: number | null; insert: WindowDropZone | null; title?: boolean; x: number; y: number; } | null>
   windowPickerOpen: boolean
-  windowLayoutPreview: string | null
+  windowLayoutPreviewCell: Cell<string | null>
   primaryLeaf: boolean
   splitArrangement: WindowArrangement
   splitPaneCount: number
@@ -72,7 +73,7 @@ export type UseDropTargetAtGroupContext = {
   selectedSessionKey: string | null
   pinIndexOfWindow: (index: number) => number
   splitPinnedKeys: string[]
-  savedWindowLayouts: SavedWindowLayout[]
+  savedWindowLayoutsCell: Cell<SavedWindowLayout[]>
   sessions: Session[]
   openTabSessions: Session[]
   surfaceRestorable: (surface: string) => boolean
@@ -88,10 +89,10 @@ export function useDropTargetAtGroup(ctx: UseDropTargetAtGroupContext) {
     fittedWindowKeys, windowItemKey, fittedWindows, readerAreaWidth, windowAreaHeight,
     splitOrientation, splitReaderLast, reconciledSplitTree, windowStackFor, shownPopoverTab,
     splitTreeLimits, showNotice, openTabByKey, setOpenTabSessions, setWindowStacks,
-    liveWindowStacks, floatingKey, commitWindowKeys, setOverviewPendingTarget, sessionDrag,
-    windowPickerOpen, windowLayoutPreview, primaryLeaf, splitArrangement, splitPaneCount,
+    liveWindowStacks, floatingKey, commitWindowKeys, setOverviewPendingTarget, sessionDragCell,
+    windowPickerOpen, windowLayoutPreviewCell, primaryLeaf, splitArrangement, splitPaneCount,
     splitReaderShare, splitSecondaryShare, splitBottomShare, splitWeights, windowSurfaces,
-    floatingWindow, selectedSessionKey, pinIndexOfWindow, splitPinnedKeys, savedWindowLayouts,
+    floatingWindow, selectedSessionKey, pinIndexOfWindow, splitPinnedKeys, savedWindowLayoutsCell,
     sessions, openTabSessions, surfaceRestorable, planPaneArrangement, windowBudgetHeight,
   } = ctx
 
@@ -156,22 +157,26 @@ export function useDropTargetAtGroup(ctx: UseDropTargetAtGroupContext) {
     commitWindowKeys(keys, plan.tree)
     setOverviewPendingTarget(movingKey)
   })
-  const dragMovingKey = sessionDrag?.tab ?? (sessionDrag?.surface ? surfaceWindowKey(sessionDrag.surface) : sessionDrag?.session ? sessionKey(sessionDrag.session) : null)
-  const nestedDragPreview = sessionDrag && dragMovingKey ? nestedDropPlan(dragMovingKey, sessionDrag) : null
+  const readNestedDragPreview = () => {
+    const sessionDrag = sessionDragCell.get()
+    const dragMovingKey = sessionDrag?.tab ?? (sessionDrag?.surface ? surfaceWindowKey(sessionDrag.surface) : sessionDrag?.session ? sessionKey(sessionDrag.session) : null)
+    return sessionDrag && dragMovingKey ? nestedDropPlan(dragMovingKey, sessionDrag) : null
+  }
 
   // Preview the same operation plan and geometry that applying it consumes.
   // This is read-only: hovering and dragging never rewrite the current layout.
-  const projectedWindowGeometry = runProjectedWindowGeometry({
-    windowPickerOpen, windowLayoutPreview, sessionDrag, primaryLeaf, splitArrangement,
+  // Read while the preview is drawn, so a drag or a hover renders the preview alone.
+  const readProjectedWindowGeometry = () => runProjectedWindowGeometry({
+    windowPickerOpen, windowLayoutPreview: windowLayoutPreviewCell.get(), sessionDrag: sessionDragCell.get(), primaryLeaf, splitArrangement,
     splitOrientation, splitReaderLast, splitPaneCount, splitReaderShare, splitSecondaryShare,
     splitBottomShare, splitWeights, windowSurfaces, floatingKey, floatingWindow,
-    selectedSessionKey, windowItems, pinIndexOfWindow, splitPinnedKeys, savedWindowLayouts,
+    selectedSessionKey, windowItems, pinIndexOfWindow, splitPinnedKeys, savedWindowLayouts: savedWindowLayoutsCell.get(),
     sessions, openTabSessions, surfaceRestorable, readerAreaWidth, windowAreaHeight,
     splitFocusIndex, planPaneArrangement, windowBudgetHeight, splitTreeLimits,
   })
 
   return {
     dropTargetAt, windowAreaRect, dropSessionInWindow, floatSurfaceAt, nestedDropPlan,
-    applyNestedDrop, nestedDragPreview, projectedWindowGeometry,
+    applyNestedDrop, readNestedDragPreview, readProjectedWindowGeometry,
   }
 }

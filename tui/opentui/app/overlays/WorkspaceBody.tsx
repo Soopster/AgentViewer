@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { drawn } from '../../cell'
 import type { TuiThemePalette } from '../../../theme'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -38,19 +39,16 @@ import { sessionKey } from '../sessionList'
 import { type WindowSurfaceId, type SplitPaneHandle } from '../SplitTranscriptPane'
 import { TranscriptViewMenuOverlay, type ViewMenuItem } from './TranscriptViewMenuOverlay'
 import type { TabDisplay, ViewIconSet } from '../../../viewSpec'
-import { SelectMenusOverlay } from './SelectMenusOverlay'
+import { ProviderMenuOverlay } from './ProviderMenuOverlay'
 import { SessionRail } from './SessionRail'
 import { TaskSidePanelFrame } from './TaskSidePanelFrame'
 
 type WorkspaceBodyProps = {
-  onSidebarViewChange: (view: 'sessions' | 'coordinator') => void
-  onSidebarFocus: () => void
-  sidebarControls?: ReactNode
-  sidebarOpenSessions?: ReactNode
-  sidebarExplorer?: boolean
-  sidebarSections?: React.ComponentProps<typeof SessionRail>['sections']
-  sidebarStatus?: ReactNode
-  coordinatorControls?: ReactNode
+  /** The session rail, which draws itself. */
+  rail: React.ReactNode
+  /** The provider, model and view menus. */
+  menus: React.ReactNode
+  taskPanel: React.ReactNode
   onNewSession: () => void
   /** The strip's ▾ (⌃K m): the tab list. Omitted when the Tab manager plugin is off. */
   onOpenTabManager?: () => void
@@ -58,37 +56,10 @@ type WorkspaceBodyProps = {
   surfacePanelAtBottom: boolean
   mainContentHeight: number
   theme: TuiThemePalette
-  showRail: boolean
-  sidebarWidth: number
-  sidebarExtraRows: number
-  sidebarView: 'sessions' | 'coordinator'
-  effectiveFocus: PaneFocus
-  coordinatorSidebarHeader: string
-  sidebarHeaderBaseText: string
-  toggleSidebarSort: () => void
-  showToggleOutcome: (label: string, outcome: string | boolean) => void
-  sidebarSort: TuiSidebarSort
-  sidebarHeaderPrefixWidth: number
-  sidebarProviderBadgeText: string
-  onProviderPress: () => void
-  sidebarProviderAccent: string
   workspacesEnabled: boolean
-  openSpaces: (id?: string, close?: boolean) => void
   fullScreenPopoverOpen: boolean
-  setAllProjects: React.Dispatch<React.SetStateAction<boolean>>
-  allProjects: boolean
-  sidebarInnerWidth: number
-  sidebarRowBudget: number
-  density: TuiDensity
-  sidebarScrollbarOptions: { trackOptions: { foregroundColor: string; backgroundColor: string; }; }
-  loadingSessions: boolean
   sessions: Session[]
-  sidebarEntries: SidebarEntry[]
-  sidebarScrollRef: React.RefObject<ScrollBoxRenderable | null>
-  sidebarRowElements: React.ReactNode
   /** The rail's palette (`railFill`); the app theme when absent. */
-  railTheme?: TuiThemePalette
-  railIconSet?: ViewIconSet
   showTabs: boolean
   verticalTabsWidth: number
   tabOptions: { name: string; description: string; value: string; }[]
@@ -159,114 +130,36 @@ type WorkspaceBodyProps = {
   effectiveTaskPanelWidth: number
   effectiveSurfacePanelWidth: number
   surfacePanelHeight: number
-  taskPanelMessages: ThreadedMessage[]
-  composerLiveTodos: OpenCodeTodo[]
-  visibleTranscriptCards: TuiTranscriptCard[]
-  jumpToTranscriptIndex: (index: number) => void
-  taskPanelTab: 'agents' | 'tasks'
   surfacePanelOnRight: boolean
   surfacePanelElement: React.ReactNode
-  themeMode: TuiThemeMode
-  providerMenuOpen: boolean
-  closeProviderMenu: () => void
-  presentationFocusMode: boolean
-  providerOptions: SelectOption[]
-  providerMenuIndex: number
-  setProviderMenuIndex: React.Dispatch<React.SetStateAction<number>>
-  chooseProvider: (nextProvider: ProviderSelection, targetSession?: Session | null, nextInstanceId?: string | null) => Promise<void>
-  modelPickerOpen: boolean
   width: number
   height: number
-  composerAccentColor: string
-  modelPickerTarget: Session | null
-  modelPickerPermissionLabel: 'APPROVALS' | 'PERMISSIONS'
-  modelPickerOptions: ModelPickerOption[]
-  modelPickerIndex: number
-  composerCopilotContextTier: TuiCopilotContextTier
-  modelPickerFocus: ModelPickerFocus
-  filteredModelPickerOptions: ModelPickerOption[]
-  modelPickerLoading: boolean
-  modelPickerError: string | null
-  modelPickerQuery: string
-  setModelPickerQuery: React.Dispatch<React.SetStateAction<string>>
-  setModelPickerIndex: React.Dispatch<React.SetStateAction<number>>
-  applyModelPickerOption: (selectedOption?: ModelPickerOption) => void
-  compactModelPickerEffortOptions: { name: string; value: any; description: string; }[]
-  modelPickerEffortIndex: number
-  setModelPickerEffortIndex: React.Dispatch<React.SetStateAction<number>>
-  applyModelPickerEffort: (value: string | undefined) => void
-  compactModelPickerPermissionOptions: { name: string; value: any; description: string; }[]
-  modelPickerPermissionIndex: number
-  setModelPickerPermissionIndex: React.Dispatch<React.SetStateAction<number>>
-  applyModelPickerPermission: (value: string | undefined) => void
-  modelPickerFocusedLabel: 'APPROVALS' | 'PERMISSIONS' | 'MODEL' | 'EFFORT'
-  modelPickerFocusedOption: SelectOption
-  modelPickerFocusedDescription: string
-  focusMode: boolean
   showBorders: boolean
-  transcriptViewMenuOpen: boolean
-  viewMenuItems: ViewMenuItem[]
   /** How the session tab strip draws (the view's Tabs settings). */
   tabDisplay: TabDisplay
-  editedBuiltinViews: ReadonlySet<string>
-  viewMenuOriginKey: string | null
-  transcriptViewMenuIndex: number
-  setTranscriptViewMenuIndex: React.Dispatch<React.SetStateAction<number>>
-  previewViewMenuItem: (item: ViewMenuItem) => void
-  chooseViewMenuItem: (item: ViewMenuItem) => void
-  lightweightWindows: boolean
-  commandPaletteOpen: boolean
-  filteredCommands: PaletteCommand[]
-  paletteDisplayRows: PaletteRow[]
-  commandPaletteIndex: number
-  commandPaletteBodyRows: number
-  commandPaletteTopOffset: 2 | 4
-  commandPaletteQuery: string
-  commandPaletteMouse?: import('./CommandPaletteOverlay').CommandPaletteMouse
-  chordHelpMouse?: import('./ChordHelpOverlay').ChordHelpMouse
-  chordHelp: ChordHelpState | null
-  composerDockHeight: number
-  composerStatusBlockHeight: number
-  toasts: Toast[]
 }
 
 export function WorkspaceBody(props: WorkspaceBodyProps) {
   const {
-    surfacePanelAtBottom, mainContentHeight, theme, showRail, sidebarWidth, sidebarExtraRows,
-    sidebarView, effectiveFocus, coordinatorSidebarHeader, sidebarHeaderBaseText,
-    toggleSidebarSort, showToggleOutcome, sidebarSort, sidebarHeaderPrefixWidth,
-    sidebarProviderBadgeText, sidebarProviderAccent, workspacesEnabled, openSpaces,
-    fullScreenPopoverOpen, setAllProjects, allProjects, sidebarInnerWidth, sidebarRowBudget,
-    density, sidebarScrollbarOptions, loadingSessions, sessions, sidebarEntries, sidebarScrollRef,
-    sidebarRowElements, showTabs, verticalTabsWidth, tabOptions, activeStripIndex, runningTabKeys,
-    visibleTabSessions, closeSessionTab, popoverTabs, closePopoverTab, setTabOrientation, setError,
-    splitPaneActions, openPopoverTabMenu, sessionDragHandlers, selectStripIndex, readerAreaWidth,
+    surfacePanelAtBottom, mainContentHeight, theme,
+   
+   
+    workspacesEnabled, fullScreenPopoverOpen,
+    sessions,
+    showTabs, verticalTabsWidth, tabOptions, activeStripIndex,
+    runningTabKeys, visibleTabSessions, closeSessionTab, popoverTabs, closePopoverTab, setTabOrientation,
+    setError, splitPaneActions, openPopoverTabMenu, sessionDragHandlers, selectStripIndex, readerAreaWidth,
     showHorizontalTabs, pinnedRowCount, TAB_BAR_HEIGHT, tabSelectRef, tabWidth, popoverTabAt, tabCloseHit,
     showPopoverTab, tabAt, selectTabSession, showPreviewBar, selectedSession, previewBarText,
     windowOverflowRows, windowOverflowRef, overflowWindowItems, badgeForWindow, pickWindowTarget,
     showNotice, windowAreaRef, workspaceLaunched, workspaceCwd, setWorkspaceLaunched,
-    setWorkspaceHasSession, setFocusedPane, setNewSessionCwd, setNewSessionModalOpen,
-    openSurfaceWindow, setWindowPickerOpen, windowSurfacePeek, readerFrameNode, hasPrimaryFrame,
-    orderedWindowKeys, treeGeometry, windowItems, windowHiddenByZoom, popoverHostSlot,
-    windowItemKey, zoomedIndex, windowAreaHeight, renderWindowItem, zoomAware, windowZoom, zooming,
-    renderSurfaceLayer, selectedWindowHandleRef, selectedSessionKey, windowControlsBlocked,
-    shownPopoverTab, taskPanelVisible, effectiveTaskPanelWidth, effectiveSurfacePanelWidth,
-    surfacePanelHeight, taskPanelMessages, composerLiveTodos, visibleTranscriptCards,
-    jumpToTranscriptIndex, taskPanelTab, surfacePanelOnRight,
-    surfacePanelElement, themeMode, providerMenuOpen, closeProviderMenu, presentationFocusMode, providerOptions,
-    providerMenuIndex, setProviderMenuIndex, chooseProvider, modelPickerOpen, width, height,
-    composerAccentColor, modelPickerTarget, modelPickerPermissionLabel, modelPickerOptions,
-    modelPickerIndex, composerCopilotContextTier, modelPickerFocus, filteredModelPickerOptions,
-    modelPickerLoading, modelPickerError, modelPickerQuery, setModelPickerQuery,
-    setModelPickerIndex, applyModelPickerOption, compactModelPickerEffortOptions,
-    modelPickerEffortIndex, setModelPickerEffortIndex, applyModelPickerEffort,
-    compactModelPickerPermissionOptions, modelPickerPermissionIndex, setModelPickerPermissionIndex,
-    applyModelPickerPermission, modelPickerFocusedLabel, modelPickerFocusedOption,
-    modelPickerFocusedDescription, focusMode, showBorders, transcriptViewMenuOpen, viewMenuItems, tabDisplay, editedBuiltinViews, viewMenuOriginKey,
-    transcriptViewMenuIndex, setTranscriptViewMenuIndex, previewViewMenuItem, chooseViewMenuItem,
-    lightweightWindows, commandPaletteOpen, filteredCommands, paletteDisplayRows,
-    commandPaletteIndex, commandPaletteBodyRows, commandPaletteTopOffset, commandPaletteQuery, commandPaletteMouse, chordHelpMouse,
-    chordHelp, composerDockHeight, composerStatusBlockHeight, toasts,
+    setWorkspaceHasSession, setFocusedPane, setNewSessionCwd, setNewSessionModalOpen, openSurfaceWindow,
+    setWindowPickerOpen, windowSurfacePeek, readerFrameNode, hasPrimaryFrame, orderedWindowKeys,
+    treeGeometry, windowItems, windowHiddenByZoom, popoverHostSlot, windowItemKey, zoomedIndex,
+    windowAreaHeight, renderWindowItem, zoomAware, windowZoom, zooming, renderSurfaceLayer,
+    selectedWindowHandleRef, selectedSessionKey, windowControlsBlocked, shownPopoverTab, taskPanelVisible,
+    effectiveTaskPanelWidth, effectiveSurfacePanelWidth, surfacePanelHeight, surfacePanelOnRight,
+    surfacePanelElement, rail, width, height, showBorders, tabDisplay, menus, taskPanel,
   } = props
   // The selected tab is on the pinned row: the strip below then highlights none of its own.
   const activeInPinnedRow = pinnedRowCount > 0 && activeStripIndex >= 0 && activeStripIndex < pinnedRowCount
@@ -309,7 +202,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
         flexDirection="row"
         backgroundColor={theme.bg}
       >
-        <SessionRail iconSet={props.railIconSet} onViewChange={props.onSidebarViewChange} onFocus={props.onSidebarFocus} controls={props.sidebarControls} openSessions={props.sidebarOpenSessions} explorer={props.sidebarExplorer} sections={props.sidebarSections} status={props.sidebarStatus} coordinatorControls={props.coordinatorControls} onNewSession={props.onNewSession} onProviderPress={props.onProviderPress} showRail={showRail} sidebarWidth={sidebarWidth} sidebarExtraRows={sidebarExtraRows} mainContentHeight={mainContentHeight} sidebarView={sidebarView} effectiveFocus={effectiveFocus} theme={props.railTheme ?? theme} coordinatorSidebarHeader={coordinatorSidebarHeader} sidebarHeaderBaseText={sidebarHeaderBaseText} toggleSidebarSort={toggleSidebarSort} showToggleOutcome={showToggleOutcome} sidebarSort={sidebarSort} sidebarHeaderPrefixWidth={sidebarHeaderPrefixWidth} sidebarProviderBadgeText={sidebarProviderBadgeText} sidebarProviderAccent={sidebarProviderAccent} workspacesEnabled={workspacesEnabled} openSpaces={openSpaces} fullScreenPopoverOpen={fullScreenPopoverOpen} setAllProjects={setAllProjects} allProjects={allProjects} sidebarInnerWidth={sidebarInnerWidth} sidebarRowBudget={sidebarRowBudget} density={density} sidebarScrollbarOptions={sidebarScrollbarOptions} loadingSessions={loadingSessions} sessions={sessions} sidebarEntries={sidebarEntries} sidebarScrollRef={sidebarScrollRef} sidebarRowElements={sidebarRowElements} previewEnabled={effectiveFocus === 'sessions' && !props.windowControlsBlocked} />
+        {rail}
 
         {showTabs && verticalTabsWidth > 0 ? <VerticalTabs
           options={tabOptions} activeIndex={activeStripIndex} running={runningTabKeys} iconSet={tabDisplay.iconSet}
@@ -541,7 +434,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
         {/* Reserve the task-panel column in flow, then extend its frame through
             the docked composer so both share the right-hand column. */}
         {taskPanelVisible ? <box width={effectiveTaskPanelWidth} /> : null}
-        <TaskSidePanelFrame taskPanelVisible={taskPanelVisible} effectiveSurfacePanelWidth={effectiveSurfacePanelWidth} effectiveTaskPanelWidth={effectiveTaskPanelWidth} surfacePanelHeight={surfacePanelHeight} taskPanelMessages={taskPanelMessages} composerLiveTodos={composerLiveTodos} selectedSession={selectedSession} theme={theme} visibleTranscriptCards={visibleTranscriptCards} jumpToTranscriptIndex={jumpToTranscriptIndex} taskPanelTab={taskPanelTab} />
+        {taskPanel}
 
         {/* Width reservation only — the panel itself is positioned absolutely
             below so it can share the full-height right-hand column. */}
@@ -566,14 +459,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
         ) : null}
 
 
-        <SelectMenusOverlay themeMode={themeMode} theme={theme} providerMenuOpen={providerMenuOpen} closeProviderMenu={closeProviderMenu} presentationFocusMode={presentationFocusMode} providerOptions={providerOptions} providerMenuIndex={providerMenuIndex} setProviderMenuIndex={setProviderMenuIndex} chooseProvider={chooseProvider} modelPickerOpen={modelPickerOpen} width={width} height={height} composerAccentColor={composerAccentColor} modelPickerTarget={modelPickerTarget} modelPickerPermissionLabel={modelPickerPermissionLabel} modelPickerOptions={modelPickerOptions} modelPickerIndex={modelPickerIndex} composerCopilotContextTier={composerCopilotContextTier} modelPickerFocus={modelPickerFocus} filteredModelPickerOptions={filteredModelPickerOptions} modelPickerLoading={modelPickerLoading} modelPickerError={modelPickerError} modelPickerQuery={modelPickerQuery} setModelPickerQuery={setModelPickerQuery} setModelPickerIndex={setModelPickerIndex} applyModelPickerOption={applyModelPickerOption} compactModelPickerEffortOptions={compactModelPickerEffortOptions} modelPickerEffortIndex={modelPickerEffortIndex} setModelPickerEffortIndex={setModelPickerEffortIndex} applyModelPickerEffort={applyModelPickerEffort} compactModelPickerPermissionOptions={compactModelPickerPermissionOptions} modelPickerPermissionIndex={modelPickerPermissionIndex} setModelPickerPermissionIndex={setModelPickerPermissionIndex} applyModelPickerPermission={applyModelPickerPermission} modelPickerFocusedLabel={modelPickerFocusedLabel} modelPickerFocusedOption={modelPickerFocusedOption} modelPickerFocusedDescription={modelPickerFocusedDescription} />
-
-
-        <TranscriptViewMenuOverlay transcriptViewMenuOpen={transcriptViewMenuOpen} width={width} height={height} viewMenuItems={viewMenuItems} editedBuiltinViews={editedBuiltinViews} viewMenuOriginKey={viewMenuOriginKey} focusMode={focusMode} theme={theme} transcriptViewMenuIndex={transcriptViewMenuIndex} setTranscriptViewMenuIndex={setTranscriptViewMenuIndex} previewViewMenuItem={previewViewMenuItem} chooseViewMenuItem={chooseViewMenuItem} lightweightWindows={lightweightWindows} />
-
-
-
-
+        {menus}
       </box>
 )
   )

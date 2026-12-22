@@ -33,7 +33,7 @@ export function KeptWorkspaces({ id, value, children, keepMs = KEEP_WORKSPACE_MS
   const [shown, left] = kept
   if (!shown || shown.id !== id || shown.value !== value || shown.width !== width || shown.height !== height) {
     const last = kept.find((entry) => entry.id === id)
-    const same = last && (last === shown || (last.width === width && last.height === height && !last.value.runtime.passing)) ? last : null
+    const same = last && (last === shown || (last.width === width && last.height === height && !last.value.runtime.passing())) ? last : null
     entries = [
       { id, key: same?.key ?? ++keys, visit: same ? same.visit + (same === shown ? 0 : 1) : 0, value, width, height },
       ...kept.filter((entry) => entry.id !== id && entry.width === width && entry.height === height),

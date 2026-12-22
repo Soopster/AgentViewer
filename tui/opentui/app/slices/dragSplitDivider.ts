@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { Cell } from '../../cell'
 import { useAppState } from '../../workspaceContext'
 import type { TuiTranscriptView } from '../../../theme'
 import type { Dispatch } from 'react'
@@ -16,11 +17,11 @@ import { SPLIT_PANE_MAX } from '../layoutConstants'
 import { runDragSplitDivider } from '../actions/windows'
 
 export type UseDragSplitDividerGroupContext = {
-  splitDividerPoint: { x: number; y: number; } | null
+  splitDividerPointCell: Cell<{ x: number; y: number; } | null>
   checkpointWindowLayout: () => void
   windowAreaRect: () => { x: number; y: number; width: number; height: number; } | null
   setSplitDividerPoint: React.Dispatch<React.SetStateAction<{ x: number; y: number; } | null>>
-  splitDividerDragging: 'primary' | 'secondary' | { group: WindowGroupKey; index: number; } | null
+  splitDividerDraggingCell: Cell<'primary' | 'secondary' | { group: WindowGroupKey; index: number; } | null>
   fittedWindows: WindowLayout
   rectOf: (id: string) => { x: number; y: number; width: number; height: number; } | null
   setSplitWeights: React.Dispatch<React.SetStateAction<Partial<Record<WindowGroupKey, number[]>>>>
@@ -49,8 +50,8 @@ export type UseDragSplitDividerGroupContext = {
 export function useDragSplitDividerGroup(ctx: UseDragSplitDividerGroupContext) {
   const [view] = useAppState<TuiTranscriptView>('transcriptView', 'conversation')
   const {
-    splitDividerPoint, checkpointWindowLayout, windowAreaRect, setSplitDividerPoint,
-    splitDividerDragging, fittedWindows, rectOf, setSplitWeights, splitSecondaryShare,
+    splitDividerPointCell, checkpointWindowLayout, windowAreaRect, setSplitDividerPoint,
+    splitDividerDraggingCell, fittedWindows, rectOf, setSplitWeights, splitSecondaryShare,
     setSplitSecondaryShare, stackedSplit, splitReaderLast, splitReaderShare, setSplitReaderShare,
     setSplitDividerDragging, splitArrangement, splitBottomShare, splitWeights, splitPaneCount,
     applySplitPaneCount, splitCandidateSessions, showNotice, splitOrientation, setSplitOrientation,
@@ -59,11 +60,12 @@ export function useDragSplitDividerGroup(ctx: UseDragSplitDividerGroupContext) {
 
   // The divider between the reader and its panes, dragged to a new share.
   const dragSplitDivider = useStableEvent((event: { x: number; y: number }) => runDragSplitDivider({
-    splitDividerPoint, checkpointWindowLayout, windowAreaRect, setSplitDividerPoint,
-    splitDividerDragging, fittedWindows, rectOf, setSplitWeights, splitSecondaryShare,
+    splitDividerPoint: splitDividerPointCell.get(), checkpointWindowLayout, windowAreaRect, setSplitDividerPoint,
+    splitDividerDragging: splitDividerDraggingCell.get(), fittedWindows, rectOf, setSplitWeights, splitSecondaryShare,
     setSplitSecondaryShare, stackedSplit, splitReaderLast, splitReaderShare, setSplitReaderShare,
   }, event))
   const endSplitDividerDrag = useStableEvent(() => {
+    const splitDividerDragging = splitDividerDraggingCell.get()
     const kind = splitDividerDragging
     setSplitDividerDragging(null)
     setSplitDividerPoint(null)

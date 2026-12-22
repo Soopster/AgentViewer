@@ -99,6 +99,19 @@ for (const file of walk(pluginsDir)) {
   if (/modAppStore\.subscribe,\s*modAppStore\.getSnapshot/.test(source)) violations.push(`plugins/${name} subscribes to the whole app snapshot: use useAppValue (lib/plugins/useAppValue.ts)`)
 }
 
+// The workspace root renders the whole app, so what it holds as React state is what every part of the screen pays for.
+// A value one component draws is a cell (tui/opentui/cell.ts). Lower this as state moves out; raise it only for
+// something the root itself lays out from.
+const ROOT_STATE_LIMIT = 130
+{
+  const app = path.join(root, 'tui/opentui/app')
+  const sources = ['state', 'slices', 'effects'].flatMap((folder) => [...walk(path.join(app, folder))]).map((file) => readFileSync(file, 'utf8'))
+  const workspace = readFileSync(path.join(root, 'tui/opentui/App.tsx'), 'utf8')
+  sources.push(workspace.slice(workspace.indexOf('function OpenTuiWorkspace(')))
+  const held = sources.reduce((count, source) => count + (source.match(/const \[\w+(?:, *\w+)?\] = use\w+/g)?.length ?? 0), 0)
+  if (held > ROOT_STATE_LIMIT) violations.push(`the workspace root holds ${held} state values, over its ${ROOT_STATE_LIMIT}: keep what one component draws in a cell (useCell, tui/opentui/cell.ts)`)
+}
+
 // A <span> in a <text> mounts two fibers and a text node to say what colour a run is; <SpanText> mounts none.
 for (const file of [...walk(path.join(root, 'tui/opentui')), ...walk(pluginsDir)]) {
   if (/Smoke\.tsx?$/.test(file) || /\/(web|vendor)\//.test(file) || path.basename(file) === 'SpanText.tsx') continue

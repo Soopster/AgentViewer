@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { type Cell, useDerived } from '../../cell'
 import { composerPlaceholderText } from '../chromeText'
 import type { ProviderComposerConfig } from '../../../../lib/providerComposer'
 import { useMemo } from 'react'
@@ -14,9 +15,8 @@ import { currentProjectName } from '../viewHelpers'
 
 export type UseStatusLabelGroupContext = {
   loadingSessions: boolean
-  refreshingSessions: boolean
   followTail: boolean
-  pendingNewCount: number
+  pendingNewCountCell: Cell<number>
   selectedSession: Session | null
   readerModel: string | null
   rightPaneWidth: number
@@ -35,14 +35,13 @@ export type UseStatusLabelGroupContext = {
 
 export function useStatusLabelGroup(ctx: UseStatusLabelGroupContext) {
   const {
-    loadingSessions, refreshingSessions, followTail, pendingNewCount, selectedSession, readerModel,
+    loadingSessions, followTail, pendingNewCountCell, selectedSession, readerModel,
     rightPaneWidth, providerInstances, disabledPlugins, provider, composerTargetSession,
     visibleComposerSending, composerExample, composerConfig, displayAttachments,
     composerDraft, composerMentionAttachments, composerPromptParts,
   } = ctx
 
-  const statusLabel = loadingSessions ? 'syncing' : refreshingSessions ? 'refreshing' : 'live'
-  const readerMode = followTail ? null : pendingNewCount > 0 ? 'new content' : 'reading'
+  const readerMode = useDerived([pendingNewCountCell], () => followTail ? null : pendingNewCountCell.get() > 0 ? 'new content' : 'reading')
   const readerContextMeta = useMemo(
     () => fitText(
       joinMeta([

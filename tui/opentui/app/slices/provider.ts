@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { type WindowPresentation } from '../../windowPresentation'
 import React, { useMemo, useRef } from 'react'
-import { useAppState, useWorkspaceState } from '../../workspaceContext'
+import { useAppState, useWorkspaceCell } from '../../workspaceContext'
 import { getPluginViews, resolveViewSpec, subscribePluginViews, viewCardStyle, type BuiltinViewOverrides, type CustomView } from '../../../viewSpec'
 import { coordinatorWindowBadges } from '../../coordinatorWorkspace'
 import { useCoordinatorWorkspace } from '../../useCoordinatorWorkspace'
@@ -18,14 +18,14 @@ export function useProviderGroup() {
     providerInstances, setProviderInstances, themeMode, setThemeMode, themeFollowsTerminal,
     setThemeFollowsTerminal, showBorders: globalShowBorders, setShowBorders, terminalPaletteEpoch, setTerminalPaletteEpoch,
     themeFollowsTerminalRef, themeSlotsRef, density: globalDensity, setDensity, diffLayout: globalDiffLayout, setDiffLayout,
-    transcriptDiffNotes, setTranscriptDiffNotes, transcriptDiffDraft, setTranscriptDiffDraft,
-    pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt, hoveredTranscriptDiffAnchor,
-    setHoveredTranscriptDiffAnchor, transcriptDiffPlainCardKeys, setTranscriptDiffPlainCardKeys,
-    transcriptDiffHiddenLineNumberCardKeys, setTranscriptDiffHiddenLineNumberCardKeys,
-    transcriptDiffHiddenHunkHeaderCardKeys, setTranscriptDiffHiddenHunkHeaderCardKeys,
-    transcriptDiffRowCursorByCardKey, setTranscriptDiffRowCursorByCardKey,
-    transcriptDiffSelectionAnchorByCardKey, setTranscriptDiffSelectionAnchorByCardKey,
-    agentToolCursorByGroupKey, setAgentToolCursorByGroupKey, transcriptView, setTranscriptView,
+    transcriptDiffNotesCell, setTranscriptDiffNotes, transcriptDiffDraftCell, setTranscriptDiffDraft,
+    pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt, hoveredTranscriptDiffAnchorCell,
+    setHoveredTranscriptDiffAnchor, transcriptDiffPlainCardKeysCell, setTranscriptDiffPlainCardKeys,
+    transcriptDiffHiddenLineNumberCardKeysCell, setTranscriptDiffHiddenLineNumberCardKeys,
+    transcriptDiffHiddenHunkHeaderCardKeysCell, setTranscriptDiffHiddenHunkHeaderCardKeys,
+    transcriptDiffRowCursorByCardKeyCell, setTranscriptDiffRowCursorByCardKey,
+    transcriptDiffSelectionAnchorByCardKeyCell, setTranscriptDiffSelectionAnchorByCardKey,
+    agentToolCursorByGroupKeyCell, setAgentToolCursorByGroupKey, transcriptView, setTranscriptView,
   } = useProviderThemeState()
   // A view is a ViewSpec (tui/viewSpec.ts): a built-in preset, or a custom
   // view (its base plus what the user changed). While a custom view or the
@@ -55,7 +55,7 @@ export function useProviderGroup() {
   const isStreamView = !viewSpec.readerHeader
   // With no cursor there is no card for `e` to act on, so SCROLLBACK expands
   // or folds everything at once, as Claude Code's ⌃O does.
-  const [scrollbackExpanded, setScrollbackExpanded] = useWorkspaceState('scrollbackExpanded', false)
+  const scrollbackExpandedCell = useWorkspaceCell('scrollbackExpanded', false), setScrollbackExpanded = scrollbackExpandedCell.set
   const embeddedComposer = viewSpec.composer === 'inline'
   // TRANSCRIPT is STREAM without the per-line markers, and with the role rule
   // on every message rather than only on user prompts. Modelled on opencode's
@@ -92,7 +92,7 @@ export function useProviderGroup() {
     setSplitOrientation, splitReaderShare, setSplitReaderShare, splitArrangement,
     setSplitArrangement, splitReaderLast, setSplitReaderLast, windowSplitTree, setWindowSplitTree,
     shelvedWindowKeys, setShelvedWindowKeys,
-    treeDividerDrag, setTreeDividerDrag, treeDividerCheckpointedRef, treeDividerActivePathRef,
+    treeDividerDragCell, setTreeDividerDrag, treeDividerCheckpointedRef, treeDividerActivePathRef,
     coordinatorWorkspace, setCoordinatorWorkspace, coordinatorWorkspaceRunId,
     setCoordinatorWorkspaceRunId, watchedRosterRef,
   } = useWindowPanesState()
@@ -102,11 +102,11 @@ export function useProviderGroup() {
   const watchedCoordinator = useCoordinatorWorkspace(coordinatorWorkspace, coordinatorWorkspaceRunId)
   const coordinatorBadges = useMemo(() => watchedCoordinator ? coordinatorWindowBadges(watchedCoordinator) : new Map<string, string>(), [watchedCoordinator])
   const {
-    windowPickerOpen, setWindowPickerOpen, windowSwitcherOpen, setWindowSwitcherOpen,
-    overviewPendingTarget, setOverviewPendingTarget, windowBroadcastOpen, setWindowBroadcastOpen,
+    windowPickerOpen, setWindowPickerOpen, windowSwitcherOpenCell, setWindowSwitcherOpen,
+    overviewPendingTarget, setOverviewPendingTarget, windowBroadcastOpenCell, setWindowBroadcastOpen,
     windowSurfacePeek, setWindowSurfacePeek, windowSwitcherKeyRef, windowBroadcastKeyRef,
-    windowLayoutRestoreRequestRef, windowLayoutPreview, setWindowLayoutPreview,
-    windowObservedFocusRef, savedWindowLayouts, setSavedWindowLayouts,
+    windowLayoutRestoreRequestRef, windowLayoutPreviewCell, setWindowLayoutPreview,
+    windowObservedFocusRef, savedWindowLayoutsCell, setSavedWindowLayouts,
     windowSurfaces, setWindowSurfaces, windowSurfaceMeta, setWindowSurfaceMeta, popoverTabs,
     setPopoverTabs, popoverTabFrameRef, activePopoverTab, setActivePopoverTab,
   } = useWindowOverlayState()
@@ -118,35 +118,35 @@ export function useProviderGroup() {
     providerInstances, setProviderInstances, themeMode, setThemeMode, themeFollowsTerminal,
     setThemeFollowsTerminal, showBorders, setShowBorders, terminalPaletteEpoch, setTerminalPaletteEpoch,
     themeFollowsTerminalRef, themeSlotsRef, density, setDensity, diffLayout, setDiffLayout,
-    transcriptDiffNotes, setTranscriptDiffNotes, transcriptDiffDraft, setTranscriptDiffDraft,
-    pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt, hoveredTranscriptDiffAnchor,
-    setHoveredTranscriptDiffAnchor, transcriptDiffPlainCardKeys, setTranscriptDiffPlainCardKeys,
-    transcriptDiffHiddenLineNumberCardKeys, setTranscriptDiffHiddenLineNumberCardKeys,
-    transcriptDiffHiddenHunkHeaderCardKeys, setTranscriptDiffHiddenHunkHeaderCardKeys,
-    transcriptDiffRowCursorByCardKey, setTranscriptDiffRowCursorByCardKey,
-    transcriptDiffSelectionAnchorByCardKey, setTranscriptDiffSelectionAnchorByCardKey,
-    agentToolCursorByGroupKey, setAgentToolCursorByGroupKey, transcriptView, setTranscriptView,
+    transcriptDiffNotesCell, setTranscriptDiffNotes, transcriptDiffDraftCell, setTranscriptDiffDraft,
+    pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt, hoveredTranscriptDiffAnchorCell,
+    setHoveredTranscriptDiffAnchor, transcriptDiffPlainCardKeysCell, setTranscriptDiffPlainCardKeys,
+    transcriptDiffHiddenLineNumberCardKeysCell, setTranscriptDiffHiddenLineNumberCardKeys,
+    transcriptDiffHiddenHunkHeaderCardKeysCell, setTranscriptDiffHiddenHunkHeaderCardKeys,
+    transcriptDiffRowCursorByCardKeyCell, setTranscriptDiffRowCursorByCardKey,
+    transcriptDiffSelectionAnchorByCardKeyCell, setTranscriptDiffSelectionAnchorByCardKey,
+    agentToolCursorByGroupKeyCell, setAgentToolCursorByGroupKey, transcriptView, setTranscriptView,
     viewAppTabs, viewContextSidebar, isChatLikeView, isScrollbackView, isStreamView,
     customViews, allCustomViews, setCustomViews, customViewId, setCustomViewId, viewDraft, setViewDraft, activeCustomView,
     builtinViewEdits, setBuiltinViewEdits,
     viewSpec, viewStyle, globalLightweightWindows, globalDensity,
-    scrollbackExpanded, setScrollbackExpanded, embeddedComposer, transcriptWidth,
+    scrollbackExpandedCell, setScrollbackExpanded, embeddedComposer, transcriptWidth,
     setTranscriptWidth, focusMode, setFocusMode, stickyHeaders, setStickyHeaders,
     lightweightWindows, setLightweightWindows, windowPresentation, setWindowPresentation,
     fullscreenMode, presentationResolverRef, setFullscreenMode, railVisible, setRailVisible,
     tabsEnabled, setTabsEnabled, tabOrientation, setTabOrientation, splitPaneCount,
     setSplitPaneCount, splitPinnedKeys, setSplitPinnedKeys, splitOrientation, setSplitOrientation,
     splitReaderShare, setSplitReaderShare, splitArrangement, setSplitArrangement, splitReaderLast,
-    setSplitReaderLast, windowSplitTree, setWindowSplitTree, treeDividerDrag, setTreeDividerDrag,
+    setSplitReaderLast, windowSplitTree, setWindowSplitTree, treeDividerDragCell, setTreeDividerDrag,
     shelvedWindowKeys, setShelvedWindowKeys,
     treeDividerCheckpointedRef, treeDividerActivePathRef, coordinatorWorkspace,
     setCoordinatorWorkspace, coordinatorWorkspaceRunId, setCoordinatorWorkspaceRunId,
     watchedRosterRef, watchedCoordinator, coordinatorBadges, windowPickerOpen, setWindowPickerOpen,
-    windowSwitcherOpen, setWindowSwitcherOpen, overviewPendingTarget, setOverviewPendingTarget,
-    windowBroadcastOpen, setWindowBroadcastOpen, windowSurfacePeek, setWindowSurfacePeek,
+    windowSwitcherOpenCell, setWindowSwitcherOpen, overviewPendingTarget, setOverviewPendingTarget,
+    windowBroadcastOpenCell, setWindowBroadcastOpen, windowSurfacePeek, setWindowSurfacePeek,
     windowSwitcherKeyRef, windowBroadcastKeyRef, windowLayoutRestoreRequestRef,
-    windowLayoutPreview, setWindowLayoutPreview,
-    windowObservedFocusRef, savedWindowLayouts, setSavedWindowLayouts, windowSurfaces,
+    windowLayoutPreviewCell, setWindowLayoutPreview,
+    windowObservedFocusRef, savedWindowLayoutsCell, setSavedWindowLayouts, windowSurfaces,
     setWindowSurfaces, windowSurfaceMeta, setWindowSurfaceMeta, popoverTabs, setPopoverTabs,
     popoverTabFrameRef, activePopoverTab, setActivePopoverTab, shownPopoverTab,
   }

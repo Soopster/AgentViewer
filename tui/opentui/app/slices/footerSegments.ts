@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { type Cell, useDerivedCell, type ReadableCell, useDerived } from '../../cell'
 import type { PluginSurfaceId } from '../../../../lib/plugins/catalog'
 import type { TuiThemePalette } from '../../../theme'
 import type { ProviderComposerConfig } from '../../../../lib/providerComposer'
@@ -27,29 +28,29 @@ export type UseFooterSegmentsGroupContext = {
   effectiveFocus: PaneFocus
   sidebarView: 'sessions' | 'coordinator'
   isScrollbackView: boolean
-  scrollbackExpanded: boolean
-  commandChordPending: boolean
+  scrollbackExpandedCell: Cell<boolean>
+  commandChordPendingCell: Cell<boolean>
   theme: TuiThemePalette
-  splitChordPending: boolean
+  splitChordPendingCell: Cell<boolean>
   attentionNeedsInputCount: number
   width: number
   statusBarInDock: boolean
   composerDockTextareaWidth: number
   splitFocusIndex: number | null
-  visibleComposerError: string | null
+  visibleComposerErrorCell: ReadableCell<string | null>
   activeQueuedComposerSends: QueuedComposerSend[]
-  composerQueueDurable: boolean
+  composerQueueDurableCell: Cell<boolean>
   visibleAwaitingPersistedTurn: boolean
   embeddedComposer: boolean
   turnRunningForComposer: boolean
-  steeredSendNotice: string | null
+  steeredSendNoticeCell: Cell<string | null>
   visibleComposerSending: boolean
   visibleLiveText: boolean
   composerPaneTargetKey: string | null
   composerTargetSession: Session | null
   composerAutoTargetingRunning: boolean
   composerConfig: ProviderComposerConfig
-  sentHistory: ComposerDraftSnapshot[]
+  sentHistoryCell: ReadableCell<ComposerDraftSnapshot[]>
   sidebarWidth: number
   maxSidebarWidth: number
   setSidebarWidthPreference: React.Dispatch<React.SetStateAction<number>>
@@ -72,12 +73,12 @@ export type UseFooterSegmentsGroupContext = {
 export function useFooterSegmentsGroup(ctx: UseFooterSegmentsGroupContext) {
   const {
     composerActive, composerKeysTargetTurn, effectiveFocus, sidebarView, isScrollbackView,
-    scrollbackExpanded, commandChordPending, theme, splitChordPending, attentionNeedsInputCount,
-    width, statusBarInDock, composerDockTextareaWidth, splitFocusIndex, visibleComposerError,
-    activeQueuedComposerSends, composerQueueDurable, visibleAwaitingPersistedTurn,
-    embeddedComposer, turnRunningForComposer, steeredSendNotice, visibleComposerSending,
+    scrollbackExpandedCell, commandChordPendingCell, theme, splitChordPendingCell, attentionNeedsInputCount,
+    width, statusBarInDock, composerDockTextareaWidth, splitFocusIndex, visibleComposerErrorCell,
+    activeQueuedComposerSends, composerQueueDurableCell, visibleAwaitingPersistedTurn,
+    embeddedComposer, turnRunningForComposer, steeredSendNoticeCell, visibleComposerSending,
     visibleLiveText, composerPaneTargetKey, composerTargetSession,
-    composerAutoTargetingRunning, composerConfig, sentHistory, sidebarWidth, maxSidebarWidth,
+    composerAutoTargetingRunning, composerConfig, sentHistoryCell, sidebarWidth, maxSidebarWidth,
     setSidebarWidthPreference, setError, taskPanelOpen, taskPanelWidth, maxTaskPanelWidth,
     setTaskPanelExpanded, setTaskPanelWidth, selectedSession, setSessions, pendingInboxEditsRef,
     showSettled, gitRepoCwd, sessionDetail, setCheckpointFocusPrompt, setPluginOverlay,
@@ -88,15 +89,15 @@ export function useFooterSegmentsGroup(ctx: UseFooterSegmentsGroupContext) {
   // divider so the bar scans at a glance instead of reading as one dim wall.
   // A plugin turned on or off changes which hints the bar may show.
   const pluginHintsEpoch = useDisabledPlugins()
-  const footerSegments = useMemo(() => runFooterSegments({
+  const footerSegmentsCell = useDerivedCell([commandChordPendingCell, scrollbackExpandedCell, splitChordPendingCell], () => runFooterSegments({
     composerActive, composerKeysTargetTurn, effectiveFocus, sidebarView, isScrollbackView,
-    scrollbackExpanded, commandChordPending, theme, splitChordPending, attentionNeedsInputCount,
+    scrollbackExpanded: scrollbackExpandedCell.get(), commandChordPending: commandChordPendingCell.get(), theme, splitChordPending: splitChordPendingCell.get(), attentionNeedsInputCount,
     width, statusBarInDock, composerDockTextareaWidth,
-  }), [width, attentionNeedsInputCount, commandChordPending, composerActive, composerDockTextareaWidth, composerKeysTargetTurn, isScrollbackView, scrollbackExpanded, splitChordPending, splitFocusIndex, statusBarInDock, effectiveFocus, sidebarView, theme, pluginHintsEpoch])
+  }), [width, attentionNeedsInputCount, composerActive, composerDockTextareaWidth, composerKeysTargetTurn, isScrollbackView, splitFocusIndex, statusBarInDock, effectiveFocus, sidebarView, theme, pluginHintsEpoch])
 
-  const composerStatusMessage = visibleComposerError
-    ? visibleComposerError
-    : activeQueuedComposerSends.length > 0 && !composerQueueDurable
+  const composerStatusMessageCell = useDerivedCell([visibleComposerErrorCell, steeredSendNoticeCell, composerQueueDurableCell], () => visibleComposerErrorCell.get()
+    ? visibleComposerErrorCell.get()
+    : activeQueuedComposerSends.length > 0 && !composerQueueDurableCell.get()
       ? 'Queue persistence failed · keep this TUI open or edit the message back into the composer.'
     // Embedded composers show this in the compact row above the draft.
     : visibleAwaitingPersistedTurn && !embeddedComposer
@@ -105,8 +106,8 @@ export function useFooterSegmentsGroup(ctx: UseFooterSegmentsGroupContext) {
         ? (activeQueuedComposerSends.length === 1
           ? `Queued · sends after current turn: "${activeQueuedComposerSends[0]!.text.slice(0, 60)}${activeQueuedComposerSends[0]!.text.length > 60 ? '…' : ''}"`
           : `${activeQueuedComposerSends.length} queued · send in order after current turn`)
-        : steeredSendNotice && turnRunningForComposer
-          ? `Steered · delivered to the running turn: "${steeredSendNotice.slice(0, 60)}${steeredSendNotice.length > 60 ? '…' : ''}"`
+        : steeredSendNoticeCell.get() && turnRunningForComposer
+          ? `Steered · delivered to the running turn: "${steeredSendNoticeCell.get()!.slice(0, 60)}${steeredSendNoticeCell.get()!.length > 60 ? '…' : ''}"`
           : visibleComposerSending
           // "Using N tools" is not repeated here: the pinned turn-status row
           // and the tool-activity row above already carry it, and a third copy
@@ -116,7 +117,7 @@ export function useFooterSegmentsGroup(ctx: UseFooterSegmentsGroupContext) {
             : null
           // Plain reattached state renders as its own banner row (counted in
           // composerStatusBlockHeight), not through this message slot.
-          : null
+          : null, [activeQueuedComposerSends, visibleAwaitingPersistedTurn, embeddedComposer, turnRunningForComposer, visibleComposerSending, visibleLiveText])
   // An explicit pane target outranks the auto-targeting note: the user aimed
   // this composer at a split pane and must be able to see that before sending.
   const composerTargetMessage = composerPaneTargetKey && composerTargetSession
@@ -126,10 +127,7 @@ export function useFooterSegmentsGroup(ctx: UseFooterSegmentsGroupContext) {
     : composerAutoTargetingRunning && composerTargetSession
       ? `To: ${formatSessionTitle(composerTargetSession)} · ${formatProviderLabel(composerTargetSession.provider ?? 'claude')}`
       : composerTargetSession ? `To: ${formatSessionTitle(composerTargetSession)} · ${formatProviderLabel(composerTargetSession.provider ?? 'claude')}` : null
-  const composerIdleFooterHint = useMemo(
-    () => formatTuiComposerIdleHint(composerConfig.footerHintIdle, sentHistory.length),
-    [composerConfig.footerHintIdle, sentHistory.length],
-  )
+  const composerIdleFooterHint = useDerived([sentHistoryCell], () => formatTuiComposerIdleHint(composerConfig.footerHintIdle, sentHistoryCell.get().length))
 
   const resizeSidebar = useStableEvent((delta: number) => {
     const nextWidth = clamp(sidebarWidth + delta, MIN_SIDEBAR_WIDTH, maxSidebarWidth)
@@ -180,7 +178,7 @@ export function useFooterSegmentsGroup(ctx: UseFooterSegmentsGroupContext) {
   })
 
   return {
-    footerSegments, composerStatusMessage, composerTargetMessage, composerIdleFooterHint,
+    footerSegmentsCell, composerStatusMessageCell, composerTargetMessage, composerIdleFooterHint,
     resizeSidebar, resizeTaskPanel, showNotice, toggleSelectedSessionSettled, openTurnCheckpoint,
   }
 }

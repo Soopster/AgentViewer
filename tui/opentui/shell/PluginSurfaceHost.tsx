@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { steady } from '../../../lib/plugins/steady'
+import { useOfferedServices } from './liveServices'
 import { tuiInstructionsManager } from './instructionsManagerService'
 import { TuiIconSetContext, useTuiPopupIconSet } from '../iconContext'
 // Presents one plugin surface in an overlay or a window. The host owns what a
@@ -183,13 +184,13 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
   const targetSession = wants('session') ? session : null
   const liveMessages = wants('live-transcript') && sessionKey && props.live?.key === sessionKey ? props.live.messages : NO_LIVE_MESSAGES
   const notifications = useScopedNotifications('tui', instanceId)
+  const offered = useOfferedServices(provided, (id) => wants(id as PluginServiceId))
   const resolved = useMemo(() => {
-    const offered = Object.entries(provided ?? {}).filter(([id, value]) => value && wants(id as PluginServiceId))
     return resolvePluginServices<TuiPluginServices>(surface, {
       notifications,
       'time-machine': tuiTimeMachine,
       'instructions-manager': tuiInstructionsManager, 'project-memory': tuiProjectMemory, 'code-graph': tuiCodeGraph, corrections: tuiCorrections, 'skills-manager': tuiSkillsManager, 'adaptive-ui': tuiAdaptiveUi, 'plan-review': tuiPlanReview, proof: tuiProof, 'second-opinion': tuiSecondOpinion, advisor: tuiAdvisor, 'focus-mode': tuiFocus, 'open-in-ide': tuiIde,
-      ...Object.fromEntries(offered),
+      ...offered,
       ...(wantsTranscript ? { 'session-transcript': { detail: transcript, status: transcriptStatus } } : {}),
       ...(wants('repository') ? { repository: { cwd: repositoryCwd, sessionId: repositorySessionId, ...(repositoryLabel ? { label: repositoryLabel } : {}) } } : {}),
       ...(wants('session') ? { session: { session: targetSession } } : {}),
@@ -197,7 +198,7 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
     })
   // `wants` reads only the surface, which `surfaceId` names.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [surfaceId, wantsTranscript, transcript, transcriptStatus, repositoryCwd, repositorySessionId, repositoryLabel, provided, targetSession, liveMessages, notifications])
+  }, [surfaceId, wantsTranscript, transcript, transcriptStatus, repositoryCwd, repositorySessionId, repositoryLabel, offered, targetSession, liveMessages, notifications])
 
   const { services } = resolved
   const failure = loadFailure ?? resolved.error

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { Cell } from '../../cell'
 import type { PluginSessionRef } from '../../../../lib/plugins/bookmarks'
 import type { RefObject } from 'react'
 import type { CliRenderer } from '@opentui/core'
@@ -6,14 +7,13 @@ import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { TranscriptIndexLookup } from '../transcriptIndex'
 import type { SurfacePanelState } from '../../surfacePanelState'
-import type { WorkspaceContextValue } from '../../workspaceContext'
+import { type WorkspaceContextValue, useWorkspaceCell } from '../../workspaceContext'
 import { type WindowPresentation } from '../../windowPresentation'
 import React from 'react'
 import { type WindowSplitTree } from '../../windowSplitTree'
 import { type SurfaceMeta } from '../../popoverWindows'
 import { type FloatingRect, type WindowStack } from '../../windowTabs'
 import { type WindowGroupKey, type WindowArrangement } from '../../windowLayout'
-import { useWorkspaceState } from '../../workspaceContext'
 import { WindowHistory } from '../../windowHistory'
 import { type TextareaRenderable } from '@opentui/core'
 import { type TuiTranscriptCard } from '../../../format'
@@ -48,7 +48,7 @@ export type UseCopySelectedMessageGroupContext = {
   composerPromptParts: ComposerPromptPart[]
   setComposerActive: React.Dispatch<React.SetStateAction<boolean>>
   selectedSessionTarget: Session | null
-  bookmarkKeysRef: React.RefObject<Set<string>>
+  bookmarkKeysCell: Cell<Set<string>>
   setBookmarkKeys: React.Dispatch<React.SetStateAction<Set<string>>>
   readerTitle: string
   jumpToTranscriptIndex: (index: number) => void
@@ -134,7 +134,7 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
   const {
     terminalSelectionRef, renderer, showNotice, readCursorIndex, visibleTranscriptCards,
     composerTextareaRef, composerDraft, applyComposerSnapshot, composerMentionAttachments,
-    composerPromptParts, setComposerActive, selectedSessionTarget, bookmarkKeysRef,
+    composerPromptParts, setComposerActive, selectedSessionTarget, bookmarkKeysCell,
     setBookmarkKeys, readerTitle, jumpToTranscriptIndex,
     canUseChannelBridge, setRouteComposerToBridge, canUseIdeBridge,
     setRouteComposerToIde, insertComposerTextAtCursor, selectedSessionKeyRef, transcriptIndexByKey,
@@ -166,14 +166,14 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
 
   // Toggle a bookmark on the card under the transcript cursor.
   const toggleBookmarkForCursor = useStableEvent(async () => runToggleBookmarkForCursor({
-    selectedSessionTarget, showNotice, readCursorIndex, visibleTranscriptCards, bookmarkKeysRef,
+    selectedSessionTarget, showNotice, readCursorIndex, visibleTranscriptCards, bookmarkKeysCell,
     setBookmarkKeys, readerTitle,
   }))
 
   // Jump to the next/previous bookmarked card in the active session.
   const jumpToBookmark = useStableEvent((direction: 1 | -1) => {
     if (visibleTranscriptCards.length === 0) return
-    const marks = bookmarkKeysRef.current
+    const marks = bookmarkKeysCell.get()
     if (marks.size === 0) { showNotice('info', 'No bookmarks in this session'); return }
     const cursorIndex = readCursorIndex()
     const start = cursorIndex >= 0 ? cursorIndex : 0
@@ -281,10 +281,11 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
     panel: surfacePanel,
     panelOpen: surfacePanelOpen,
   }))
-  const [windowHistory] = useWorkspaceState('windowHistory', () => new WindowHistory<ReturnType<typeof captureWindowLayout>>(
+  const windowHistoryCell = useWorkspaceCell('windowHistory', () => new WindowHistory<ReturnType<typeof captureWindowLayout>>(
     layoutHistoryKey,
   ), false)
   const checkpointWindowLayout = useStableEvent(() => {
+    const windowHistory = windowHistoryCell.get()
     if (windowResizeGroupRef.current) {
       if (windowResizeCheckpointRef.current) return
       windowResizeCheckpointRef.current = true
@@ -310,6 +311,6 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
     copySelectedMessage, replySelectedMessage, toggleBookmarkForCursor, jumpToBookmark,
     toggleComposerBridgeRoute,
     toggleComposerIdeRoute, insertComposerPromptText, openSessionAtMessage, copyCliCommand,
-    captureWindowLayout, windowHistory, checkpointWindowLayout, restoreWindowSnapshot,
+    captureWindowLayout, windowHistoryCell, checkpointWindowLayout, restoreWindowSnapshot,
   }
 }

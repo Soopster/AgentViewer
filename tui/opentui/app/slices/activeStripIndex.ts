@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import { type Cell, useDerivedCell, type ReadableCell } from '../../cell'
+import type { TranscriptDiffSource } from '../transcriptDiffState'
 import type { SpacesState } from '../../spacesStore'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -14,7 +16,6 @@ import { fitText, joinMeta } from '../../textLayout'
 import { coordinatorSidebarHeaderText } from '../../CoordinatorSidebar'
 import { type PendingInboxEdit } from '../types'
 import { type TranscriptDiffNoteDraft, type TranscriptDiffNote } from '../transcriptDiffSelection'
-import { type TranscriptDiffControls } from '../SplitTranscriptPane'
 import { runRefreshSessionMetadata, runRefreshSessions } from '../actions/sessionData'
 import { railBadgeArrow, railTitleText } from '../chromeText'
 
@@ -38,34 +39,33 @@ export type UseActiveStripIndexGroupContext = {
   sidebarWidth: number
   provider: ProviderSelection
   sessions: Session[]
-  normalizedSessionQuery: string
-  scratchFilter: { sessions: Session[]; hidden: number; }
-  settledFilter: { sessions: Session[]; hidden: number; }
-  filteredSessionsForSidebar: Session[]
-  spaceSessions: Session[]
+  normalizedSessionQueryCell: ReadableCell<string>
+  scratchFilterCell: ReadableCell<{ sessions: Session[]; hidden: number; }>
+  settledFilterCell: ReadableCell<{ sessions: Session[]; hidden: number; }>
+  sidebarFilteredSessionsCell: ReadableCell<Session[]>
+  spaceSessionsCell: ReadableCell<Session[]>
   providerInstances: TuiProviderInstanceChoice[]
   providerInstanceId: string | null
   sidebarSortLabel: 'PROJECT' | 'TIME'
-  sessionSearchQuery: string
+  sessionSearchQueryCell: Cell<string>
   coordinatorHeaderCounts: string
   themeMode: TuiThemeMode
-  transcriptDiffNotes: Map<string, TranscriptDiffNote>
-  transcriptDiffDraft: TranscriptDiffNoteDraft | null
-  hoveredTranscriptDiffAnchor: string | null
+  transcriptDiffNotesCell: Cell<Map<string, TranscriptDiffNote>>
+  transcriptDiffDraftCell: Cell<TranscriptDiffNoteDraft | null>
+  hoveredTranscriptDiffAnchorCell: Cell<string | null>
   activateTranscriptDiffHover: (anchor: string, position?: { namespace: string; scrollTop: number | null }, active?: boolean) => void
   openScopedTranscriptDiffNote: (namespace: string, selection: SelectedLineRange, cardKey?: string) => void
   sendScopedTranscriptDiffNote: (namespace: string, card: TuiTranscriptCard, note: TranscriptDiffNote, label: string, diffText: string | null) => void
-  transcriptDiffPlainCardKeys: Set<string>
-  transcriptDiffHiddenLineNumberCardKeys: Set<string>
-  transcriptDiffHiddenHunkHeaderCardKeys: Set<string>
-  transcriptDiffRowCursorByCardKey: Record<string, number>
-  transcriptDiffSelectionAnchorByCardKey: Record<string, number>
+  transcriptDiffPlainCardKeysCell: Cell<Set<string>>
+  transcriptDiffHiddenLineNumberCardKeysCell: Cell<Set<string>>
+  transcriptDiffHiddenHunkHeaderCardKeysCell: Cell<Set<string>>
+  transcriptDiffRowCursorByCardKeyCell: Cell<Record<string, number>>
+  transcriptDiffSelectionAnchorByCardKeyCell: Cell<Record<string, number>>
   setTranscriptDiffRowCursorForCard: (cardKey: string, rowIndex: number, preserveSelection?: boolean) => void
   setTranscriptDiffSelectionAnchorForCard: (cardKey: string, rowIndex: number) => void
   setAgentToolCursorByGroupKey: React.Dispatch<React.SetStateAction<Record<string, string>>>
   sessionRequestRef: React.RefObject<number>
   setLoadingSessions: React.Dispatch<React.SetStateAction<boolean>>
-  setRefreshingSessions: React.Dispatch<React.SetStateAction<boolean>>
   providerSwitchRef: React.RefObject<boolean>
   setError: React.Dispatch<React.SetStateAction<string | null>>
   providerInstanceIdRef: React.RefObject<string | null>
@@ -95,15 +95,15 @@ export function useActiveStripIndexGroup(ctx: UseActiveStripIndexGroupContext) {
     shownPopoverTab, visibleTabSessions, popoverTabs, activeTabIndex, mainContentHeight,
     effectiveSurfacePanelRows, composerStatusBlockHeight, composerPopoverHeight, embeddedComposer,
     composerDockHeight, fullscreenMode, rightSidePanelVisible, composerAreaOffset, composerAccessoryRows, workspacesEnabled, spacesState,
-    sidebarWidth, provider, sessions, normalizedSessionQuery, scratchFilter, settledFilter,
-    filteredSessionsForSidebar, spaceSessions, providerInstances, providerInstanceId,
-    sidebarSortLabel, sessionSearchQuery, coordinatorHeaderCounts, themeMode, transcriptDiffNotes,
-    transcriptDiffDraft, hoveredTranscriptDiffAnchor, activateTranscriptDiffHover,
-    openScopedTranscriptDiffNote, sendScopedTranscriptDiffNote, transcriptDiffPlainCardKeys,
-    transcriptDiffHiddenLineNumberCardKeys, transcriptDiffHiddenHunkHeaderCardKeys,
-    transcriptDiffRowCursorByCardKey, transcriptDiffSelectionAnchorByCardKey,
+    sidebarWidth, provider, sessions, normalizedSessionQueryCell, scratchFilterCell, settledFilterCell,
+    sidebarFilteredSessionsCell, spaceSessionsCell, providerInstances, providerInstanceId,
+    sidebarSortLabel, sessionSearchQueryCell, coordinatorHeaderCounts, themeMode, transcriptDiffNotesCell,
+    transcriptDiffDraftCell, hoveredTranscriptDiffAnchorCell, activateTranscriptDiffHover,
+    openScopedTranscriptDiffNote, sendScopedTranscriptDiffNote, transcriptDiffPlainCardKeysCell,
+    transcriptDiffHiddenLineNumberCardKeysCell, transcriptDiffHiddenHunkHeaderCardKeysCell,
+    transcriptDiffRowCursorByCardKeyCell, transcriptDiffSelectionAnchorByCardKeyCell,
     setTranscriptDiffRowCursorForCard, setTranscriptDiffSelectionAnchorForCard,
-    setAgentToolCursorByGroupKey, sessionRequestRef, setLoadingSessions, setRefreshingSessions,
+    setAgentToolCursorByGroupKey, sessionRequestRef, setLoadingSessions,
     providerSwitchRef, setError, providerInstanceIdRef, pendingInboxEditsRef,
     selectedSessionKeyRef, sessionsRef, setSessions, setSelectedSessionKey, openTabSessionsRef, otherSpaceProvidersRef,
     setRunningSessions, runningSessionsRef, tabsEnabledRef, composerTargetSessionRef,
@@ -139,9 +139,9 @@ export function useActiveStripIndexGroup(ctx: UseActiveStripIndexGroupContext) {
   const showProviderInSessionRows = provider === 'all'
     || new Set(sessions.map((session) => session.providerInstanceId ?? session.provider)).size > 1
   // The count lives in the rail's bottom border (`58 of 59`); the title only names the list.
-  const sidebarCountLabel = normalizedSessionQuery || scratchFilter.hidden > 0 || settledFilter.hidden > 0 || filteredSessionsForSidebar.length !== spaceSessions.length
-    ? `${filteredSessionsForSidebar.length} of ${spaceSessions.length}`
-    : `${spaceSessions.length}`
+  const sidebarCountLabelCell = useDerivedCell([normalizedSessionQueryCell, scratchFilterCell, settledFilterCell, sidebarFilteredSessionsCell, spaceSessionsCell], () => normalizedSessionQueryCell.get() || scratchFilterCell.get().hidden > 0 || settledFilterCell.get().hidden > 0 || sidebarFilteredSessionsCell.get().length !== spaceSessionsCell.get().length
+    ? `${sidebarFilteredSessionsCell.get().length} of ${spaceSessionsCell.get().length}`
+    : `${spaceSessionsCell.get().length}`, [])
   const sidebarSessionCountLabel = railTitleText()
   const sidebarProviderLabel = provider === 'all'
     ? 'ALL'
@@ -153,43 +153,48 @@ export function useActiveStripIndexGroup(ctx: UseActiveStripIndexGroupContext) {
     sidebarHeaderPrefix.length,
     Math.max(sidebarHeaderWidth - sidebarProviderBadgeText.length - 1, 8),
   )
-  const sidebarHeaderSuffix = ` · ${joinMeta([
-    `sort ${sidebarSortLabel}`,
-    scratchFilter.hidden > 0 ? `${scratchFilter.hidden} scratch hidden` : null,
-    settledFilter.hidden > 0 ? `${settledFilter.hidden} settled` : null,
-    normalizedSessionQuery ? `/${sessionSearchQuery}` : '/ search',
-    'a agents',
-  ])}`
-  const sidebarHeaderSuffixWidth = Math.max(
-    sidebarHeaderWidth - sidebarHeaderPrefixWidth - sidebarProviderBadgeText.length,
-    0,
-  )
-  const sidebarHeaderBaseText = `${fitText(sidebarHeaderPrefix, sidebarHeaderPrefixWidth)}${sidebarProviderBadgeText}${
-    sidebarHeaderSuffixWidth >= sidebarHeaderSuffix.length ? sidebarHeaderSuffix : ''
-  }`
+  const sidebarHeaderBaseTextCell = useDerivedCell([scratchFilterCell, settledFilterCell, normalizedSessionQueryCell, sessionSearchQueryCell], () => {
+    const scratchFilter = scratchFilterCell.get(), settledFilter = settledFilterCell.get(), normalizedSessionQuery = normalizedSessionQueryCell.get(), sessionSearchQuery = sessionSearchQueryCell.get()
+    const sidebarHeaderSuffix = ` · ${joinMeta([
+      `sort ${sidebarSortLabel}`,
+      scratchFilter.hidden > 0 ? `${scratchFilter.hidden} scratch hidden` : null,
+      settledFilter.hidden > 0 ? `${settledFilter.hidden} settled` : null,
+      normalizedSessionQuery ? `/${sessionSearchQuery}` : '/ search',
+      'a agents',
+    ])}`
+    const sidebarHeaderSuffixWidth = Math.max(
+      sidebarHeaderWidth - sidebarHeaderPrefixWidth - sidebarProviderBadgeText.length,
+      0,
+    )
+    return `${fitText(sidebarHeaderPrefix, sidebarHeaderPrefixWidth)}${sidebarProviderBadgeText}${
+      sidebarHeaderSuffixWidth >= sidebarHeaderSuffix.length ? sidebarHeaderSuffix : ''
+    }`
+  }, [sidebarSortLabel, sidebarHeaderWidth, sidebarHeaderPrefix, sidebarHeaderPrefixWidth, sidebarProviderBadgeText])
   const sidebarProviderAccent = getProviderAccent(provider)
   const coordinatorSidebarHeader = useMemo(
     () => fitText(coordinatorSidebarHeaderText(Number(coordinatorHeaderCounts) || 0), Math.max(sidebarInnerWidth - 2, 12)).trimEnd(),
     [sidebarInnerWidth, coordinatorHeaderCounts],
   )
   const imessageStyle = themeMode === 'imessage'
-  const transcriptDiffControls = useMemo<TranscriptDiffControls>(() => ({
-    diffNotes: transcriptDiffNotes, diffDraft: transcriptDiffDraft, hoveredDiffAnchor: hoveredTranscriptDiffAnchor,
+  const transcriptDiffControls = useMemo<TranscriptDiffSource>(() => ({
+    cells: {
+      diffNotes: transcriptDiffNotesCell, diffDraft: transcriptDiffDraftCell, hoveredDiffAnchor: hoveredTranscriptDiffAnchorCell,
+      diffPlainCardKeys: transcriptDiffPlainCardKeysCell, diffHiddenLineNumberCardKeys: transcriptDiffHiddenLineNumberCardKeysCell,
+      diffHiddenHunkHeaderCardKeys: transcriptDiffHiddenHunkHeaderCardKeysCell, diffRowCursorByCardKey: transcriptDiffRowCursorByCardKeyCell,
+      diffSelectionAnchorByCardKey: transcriptDiffSelectionAnchorByCardKeyCell,
+    },
     activateDiffHover: activateTranscriptDiffHover, openDiffNote: openScopedTranscriptDiffNote,
     sendDiffNoteToComposer: sendScopedTranscriptDiffNote,
-    diffPlainCardKeys: transcriptDiffPlainCardKeys, diffHiddenLineNumberCardKeys: transcriptDiffHiddenLineNumberCardKeys,
-    diffHiddenHunkHeaderCardKeys: transcriptDiffHiddenHunkHeaderCardKeys, diffRowCursorByCardKey: transcriptDiffRowCursorByCardKey,
-    diffSelectionAnchorByCardKey: transcriptDiffSelectionAnchorByCardKey,
     setDiffRowCursor: setTranscriptDiffRowCursorForCard, setDiffSelectionAnchor: setTranscriptDiffSelectionAnchorForCard,
-  }), [transcriptDiffNotes, transcriptDiffDraft, hoveredTranscriptDiffAnchor, activateTranscriptDiffHover,
-    openScopedTranscriptDiffNote, sendScopedTranscriptDiffNote, transcriptDiffPlainCardKeys,
-    transcriptDiffHiddenLineNumberCardKeys, transcriptDiffHiddenHunkHeaderCardKeys, transcriptDiffRowCursorByCardKey,
-    transcriptDiffSelectionAnchorByCardKey, setTranscriptDiffRowCursorForCard, setTranscriptDiffSelectionAnchorForCard])
+  }), [transcriptDiffNotesCell, transcriptDiffDraftCell, hoveredTranscriptDiffAnchorCell, transcriptDiffPlainCardKeysCell,
+    transcriptDiffHiddenLineNumberCardKeysCell, transcriptDiffHiddenHunkHeaderCardKeysCell, transcriptDiffRowCursorByCardKeyCell,
+    transcriptDiffSelectionAnchorByCardKeyCell, activateTranscriptDiffHover, openScopedTranscriptDiffNote, sendScopedTranscriptDiffNote,
+    setTranscriptDiffRowCursorForCard, setTranscriptDiffSelectionAnchorForCard])
   const selectAgentTool = useCallback((groupKey: string, toolKey: string) => {
     setAgentToolCursorByGroupKey((current) => current[groupKey] === toolKey ? current : { ...current, [groupKey]: toolKey })
   }, [])
   const refreshSessions = useCallback(async (nextProvider: ProviderSelection, preserveSelection = true, foreground = true, poll = false) => runRefreshSessions({
-    sessionRequestRef, setLoadingSessions, setRefreshingSessions, providerSwitchRef, setError,
+    sessionRequestRef, setLoadingSessions, providerSwitchRef, setError,
     providerInstanceIdRef, pendingInboxEditsRef, selectedSessionKeyRef, sessionsRef, setSessions,
     setSelectedSessionKey, openTabSessionsRef, otherSpaceProvidersRef, runningSessionsRef,
   }, nextProvider, preserveSelection, foreground, poll), [])
@@ -218,7 +223,7 @@ export function useActiveStripIndexGroup(ctx: UseActiveStripIndexGroupContext) {
   return {
     activeStripIndex, tabStripLength, surfacePanelHeight, sidebarExtraRows, sidebarRowBudget,
     sidebarInnerWidth, showProviderInSessionRows, sidebarProviderBadgeText,
-    sidebarHeaderPrefixWidth, sidebarHeaderBaseText, sidebarProviderAccent, sidebarCountLabel,
+    sidebarHeaderPrefixWidth, sidebarHeaderBaseTextCell, sidebarProviderAccent, sidebarCountLabelCell,
     coordinatorSidebarHeader, imessageStyle, transcriptDiffControls, selectAgentTool,
     refreshSessions, markSessionRunning, clearSessionRunning, refreshSessionMetadata,
   }

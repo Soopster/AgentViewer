@@ -387,6 +387,8 @@ const renderCounter = installRenderCounts()
 const React = (await import('react')).default
 const { act } = await import('react')
 const { testRender } = await import('./testRender')
+// The app does not run these checks, so a measurement must not pay for them.
+;(await import('./cell')).guardRootReads(false)
 
 const scenario = SCENARIOS.find((s) => s.name === only)
 if (!scenario) {

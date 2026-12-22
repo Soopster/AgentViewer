@@ -1,9 +1,10 @@
 /** @jsxImportSource @opentui/react */
+import { useCell, type Cell, useDerived } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import type { PluginSurfaceId } from '../../../../lib/plugins/catalog'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
-import type { WorkspaceContextValue } from '../../workspaceContext'
+import { type WorkspaceContextValue } from '../../workspaceContext'
 import type { RefObject } from 'react'
 import type { WindowLayout } from '../../windowLayout'
 import type { SplitRect } from '../../windowSplitTree'
@@ -73,30 +74,30 @@ export type UseOpenMoveWorkspaceMenuGroupContext = {
   teammatesModalOpen: boolean
   windowedPopoverKinds: Set<WindowSurfaceKind>
   pendingPermissions: PendingPermission[]
-  contextMenu: { x: number; y: number; title: string; items: ContextMenuItem[]; } | null
+  contextMenuCell: Cell<{ x: number; y: number; title: string; items: ContextMenuItem[]; } | null>
   windowPickerOpen: boolean
-  windowSwitcherOpen: boolean
-  windowBroadcastOpen: boolean
-  spacesMenuOpen: boolean
-  exitConfirmOpen: boolean
+  windowSwitcherOpenCell: Cell<boolean>
+  windowBroadcastOpenCell: Cell<boolean>
+  spacesMenuOpenCell: Cell<boolean>
+  exitConfirmOpenCell: Cell<boolean>
   worktreeConfirm: 'merge' | 'discard' | null
   worktreeModalOpen: boolean
-  remoteCoordinatorTarget: RemoteCoordinatorTarget | null
-  commandPaletteOpen: boolean
+  remoteCoordinatorTargetCell: Cell<RemoteCoordinatorTarget | null>
+  commandPaletteOpenCell: Cell<boolean>
   newSessionModalOpen: boolean
-  providerMenuOpen: boolean
-  modelPickerOpen: boolean
+  providerMenuOpenCell: Cell<boolean>
+  modelPickerOpenCell: Cell<boolean>
   themeMenuOpen: boolean
-  transcriptViewMenuOpen: boolean
-  renameSessionKey: string | null
-  composerHistoryOpen: boolean
-  composerStashOpen: boolean
+  transcriptViewMenuOpenCell: Cell<boolean>
+  renameSessionKeyCell: Cell<string | null>
+  composerHistoryOpenCell: Cell<boolean>
+  composerStashOpenCell: Cell<boolean>
   searchMode: boolean
   sessionSearchMode: boolean
   folderPickerForNewSession: boolean
-  pluginManagerOpen: boolean
-  transcriptDiffDraft: TranscriptDiffNoteDraft | null
-  chordHelp: ChordHelpState | null
+  pluginManagerOpenCell: Cell<boolean>
+  transcriptDiffDraftCell: Cell<TranscriptDiffNoteDraft | null>
+  chordHelpCell: Cell<ChordHelpState | null>
   windowResizeGroupRef: React.RefObject<boolean>
   windowResizeCheckpointRef: React.RefObject<boolean>
   setWindowControlMode: React.Dispatch<React.SetStateAction<'identify' | 'manage' | null>>
@@ -114,12 +115,12 @@ export function useOpenMoveWorkspaceMenuGroup(ctx: UseOpenMoveWorkspaceMenuGroup
     setSplitFocusIndex, treeGeometry, treeDividerActivePathRef, treeDividerCheckpointedRef,
     pluginOverlay, attentionOpen,
     fileHistoryPath, gitRepoCwd, teammatesModalOpen, windowedPopoverKinds,
-    pendingPermissions, contextMenu, windowPickerOpen, windowSwitcherOpen, windowBroadcastOpen,
-    spacesMenuOpen, exitConfirmOpen, worktreeConfirm, worktreeModalOpen, 
-    remoteCoordinatorTarget, commandPaletteOpen, newSessionModalOpen, providerMenuOpen,
-    modelPickerOpen, themeMenuOpen, transcriptViewMenuOpen, renameSessionKey,
-    composerHistoryOpen, composerStashOpen, searchMode, sessionSearchMode,
-    folderPickerForNewSession, pluginManagerOpen, transcriptDiffDraft, chordHelp,
+    pendingPermissions, contextMenuCell, windowPickerOpen, windowSwitcherOpenCell, windowBroadcastOpenCell,
+    spacesMenuOpenCell, exitConfirmOpenCell, worktreeConfirm, worktreeModalOpen, 
+    remoteCoordinatorTargetCell, commandPaletteOpenCell, newSessionModalOpen, providerMenuOpenCell,
+    modelPickerOpenCell, themeMenuOpen, transcriptViewMenuOpenCell, renameSessionKeyCell,
+    composerHistoryOpenCell, composerStashOpenCell, searchMode, sessionSearchMode,
+    folderPickerForNewSession, pluginManagerOpenCell, transcriptDiffDraftCell, chordHelpCell,
     windowResizeGroupRef, windowResizeCheckpointRef, setWindowControlMode,
   } = ctx
 
@@ -179,20 +180,20 @@ export function useOpenMoveWorkspaceMenuGroup(ctx: UseOpenMoveWorkspaceMenuGroup
   })
 
   // Window controls are transient keyboard owners, never persisted workspace state.
-  const [controlMenuTarget, setControlMenuTarget] = useDistinctState<string | null>(null)
-  const blockingWindowPopover = Object.entries({
+  const controlMenuTargetCell = useCell<string | null>(null), setControlMenuTarget = controlMenuTargetCell.set
+  const blockingWindowPopover = useDerived([], () => Object.entries({
     ...(pluginOverlay ? { [pluginOverlay]: true } : {}), 
     attention: attentionOpen,
     'file-history': Boolean(fileHistoryPath && gitRepoCwd),
     teammates: teammatesModalOpen,
-  }).some(([kind, open]) => open && !windowedPopoverKinds.has(kind as PopoverWindowKind))
-  const windowControlsBlocked = Boolean(
-    pendingPermissions.length || blockingWindowPopover || contextMenu || windowPickerOpen || windowSwitcherOpen || windowBroadcastOpen
-    || spacesMenuOpen || exitConfirmOpen || worktreeConfirm || worktreeModalOpen  || remoteCoordinatorTarget
-    || commandPaletteOpen || newSessionModalOpen || providerMenuOpen || modelPickerOpen || themeMenuOpen || transcriptViewMenuOpen
-    || renameSessionKey || composerHistoryOpen || composerStashOpen || searchMode || sessionSearchMode
-    || folderPickerForNewSession || pluginManagerOpen || transcriptDiffDraft || chordHelp?.dismissOnKey,
-  )
+  }).some(([kind, open]) => open && !windowedPopoverKinds.has(kind as PopoverWindowKind)))
+  const windowControlsBlocked = useDerived([contextMenuCell, windowSwitcherOpenCell, windowBroadcastOpenCell, spacesMenuOpenCell, exitConfirmOpenCell, remoteCoordinatorTargetCell, commandPaletteOpenCell, providerMenuOpenCell, modelPickerOpenCell, transcriptViewMenuOpenCell, pluginManagerOpenCell, transcriptDiffDraftCell, chordHelpCell, composerHistoryOpenCell, composerStashOpenCell, renameSessionKeyCell], () => Boolean(
+    pendingPermissions.length || blockingWindowPopover || contextMenuCell.get() || windowPickerOpen || windowSwitcherOpenCell.get() || windowBroadcastOpenCell.get()
+    || spacesMenuOpenCell.get() || exitConfirmOpenCell.get() || worktreeConfirm || worktreeModalOpen  || remoteCoordinatorTargetCell.get()
+    || commandPaletteOpenCell.get() || newSessionModalOpen || providerMenuOpenCell.get() || modelPickerOpenCell.get() || themeMenuOpen || transcriptViewMenuOpenCell.get()
+    || renameSessionKeyCell.get() || composerHistoryOpenCell.get() || composerStashOpenCell.get() || searchMode || sessionSearchMode
+    || folderPickerForNewSession || pluginManagerOpenCell.get() || transcriptDiffDraftCell.get() || chordHelpCell.get()?.dismissOnKey,
+  ))
   const endWindowResizeGroup = () => {
     windowResizeGroupRef.current = false
     windowResizeCheckpointRef.current = false
@@ -204,7 +205,7 @@ export function useOpenMoveWorkspaceMenuGroup(ctx: UseOpenMoveWorkspaceMenuGroup
 
   return {
     openMoveWorkspaceMenu, splitFocusedWindow, resizeTreeWindow, dragTreeDivider,
-    controlMenuTarget, setControlMenuTarget, windowControlsBlocked, endWindowResizeGroup,
+    controlMenuTargetCell, setControlMenuTarget, windowControlsBlocked, endWindowResizeGroup,
     leaveWindowControls,
   }
 }

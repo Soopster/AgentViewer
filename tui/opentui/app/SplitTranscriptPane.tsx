@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import { useTranscriptDiffControls, type TranscriptDiffSource } from './transcriptDiffState'
+import { useCellValue, type Cell, drawn, type ReadableCell, useDerived } from '../cell'
 import { useLiveContent } from '../liveTurn'
 import { useDistinctState } from '../useDistinctState'
 import { LiveReplyLine } from './overlays/LiveTurnPreviews'
@@ -287,7 +289,7 @@ export type SplitTranscriptPaneProps = {
   showToolCalls: boolean
   syntaxStyle: SyntaxStyle | null
   shouldEnableSyntaxHighlighting: boolean
-  thinkingMode: boolean
+  thinkingMode: Cell<boolean>
   diffLayout: TuiDiffLayout
   imessageStyle: boolean
   transcriptWidth: TuiTranscriptWidth
@@ -311,16 +313,17 @@ export type SplitTranscriptPaneProps = {
   /** Full screen: no frame, title or key hints; the transcript takes the edges. */
   frameless?: boolean
   /** The transcript search, highlighted in the window showing the selected session. */
-  searchQuery: string
-  activeSearchKey: string | null
+  /** What the selected window's transcript is being searched for. */
+  searchQueryCell: ReadableCell<string> | null
+  activeSearchKeyCell: ReadableCell<string | null>
   // Live overlay for THIS pane's session, sliced from the app-wide live stream.
   liveMessages: ThreadedMessage[]
   liveBaselineCount?: number
   running: boolean
   attentionBadge: string | null
   coordinatorLabel?: string
-  diffControls: TranscriptDiffControls
-  agentToolCursorByGroupKey: Record<string, string>
+  diffControls: TranscriptDiffSource
+  agentToolCursors: Cell<Record<string, string>>
   onSelectAgentTool: (groupKey: string, toolKey: string) => void
   onActivity: (key: string, version: string, errorVersion: string | null) => void
   /** The composer's running turn answers here and its text has no live card yet. */
@@ -372,7 +375,7 @@ export function SplitTranscriptPaneInner({
   showToolCalls,
   syntaxStyle,
   shouldEnableSyntaxHighlighting,
-  thinkingMode,
+  thinkingMode: thinkingModeCell,
   diffLayout,
   imessageStyle,
   transcriptWidth,
@@ -389,16 +392,16 @@ export function SplitTranscriptPaneInner({
   onFollowChange,
   chromeHost,
   frameless = false,
-  searchQuery,
-  activeSearchKey,
+  searchQueryCell,
+  activeSearchKeyCell,
   liveMessages: liveShape,
   liveBaselineCount,
   running,
   attentionBadge,
   coordinatorLabel,
   onActivity,
-  diffControls,
-  agentToolCursorByGroupKey,
+  diffControls: diffSource,
+  agentToolCursors,
   onSelectAgentTool,
   hasLiveText,
   registerHandle,
@@ -417,6 +420,9 @@ export function SplitTranscriptPaneInner({
   sessionDrag,
   shouldYieldToForeground,
 }: SplitTranscriptPaneProps) {
+  const diffControls = useTranscriptDiffControls(diffSource)
+  const agentToolCursorByGroupKey = useCellValue(agentToolCursors)
+  const thinkingMode = useCellValue(thinkingModeCell)
   const key = sessionKey(session)
   const { header: selectedWindowHeader, footer: selectedWindowFooter } = useTranscriptWindowChrome()
   const positions = useTranscriptWindowPositions()
@@ -440,6 +446,8 @@ export function SplitTranscriptPaneInner({
 
   const [foldedTurns, setFoldedTurns] = useState<ReadonlySet<string>>(() => new Set())
   const active = running || liveShape.length > 0 || hasLiveText
+  const searchQuery = useDerived(searchQueryCell ? [searchQueryCell] : [], () => searchQueryCell?.get() ?? '')
+  const activeSearchKey = useCellValue(activeSearchKeyCell)
   const background = process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS !== '0' && !selected && !searchQuery && !focused && !active
   const indexed = background && !lightweight && !foldedTurns.size && viewSpec.flow === 'stream'
     && viewSpec.cursor === 'none' && viewSpec.cardFilter === 'no-system' && viewSpec.toolGrouping === 'stream'

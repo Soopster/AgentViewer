@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import type { DockFooter } from '../slices/composerDockStatsFor'
+import { Drawn, type ReadableCell } from '../../cell'
 import { SpanText } from '../../SpanText'
 import type { ViewWorkingAnimation } from '../../../viewSpec'
 import type { TuiThemePalette } from '../../../theme'
@@ -6,7 +8,7 @@ import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { RefObject } from 'react'
 import type { ReactNode } from 'react'
-import type { QuietWorkspaceState } from '../../workspaceContext'
+import { type QuietWorkspaceState } from '../../workspaceContext'
 import React from 'react'
 import { type TextareaRenderable } from '@opentui/core'
 import { type Session } from '../../../../lib/types'
@@ -37,7 +39,8 @@ type ComposerDockProps = {
   dockBorderRules?: boolean
   stripLayout?: 'stats-left' | 'hints-left'
   /** The second strip row's entries; null when the view keeps one row. */
-  stripStatRow: InlineTextSegment[] | null
+  stripStatRowCell: ReadableCell<InlineTextSegment[] | null>
+  composerStripCell: ReadableCell<unknown>
   composerDockEmphasized: boolean
   composerAccentColor: string
   theme: TuiThemePalette
@@ -54,13 +57,12 @@ type ComposerDockProps = {
   composerDockTextareaWidth: number
   composerSendStartedAt: number | null
   composerWaitingStatusSeed: string
-  composerWaitingSuffix: string | null
+  composerWaitingSuffixCell: ReadableCell<string | null>
   workingAnimation?: ViewWorkingAnimation
   composerWaitingOnUser: 'Waiting for your answer' | 'Waiting for your approval' | null
   renderComposerTextarea: (onSubmit: () => void, options?: { height?: number; width?: number; variant?: 'chat'; background?: string; }) => React.ReactNode
   submitComposerFromDock: () => void
   composerDockTextareaHeight: number
-  composerDockFooterStatsWidth: number
   voiceStatus: string
   composerSlashHint: string
   clickComposerStatus: (event: { button: number; x: number; y: number; currentTarget: { x: number; } | null; stopPropagation: () => void; }, segments: InlineTextSegment[], width: number) => void
@@ -69,11 +71,9 @@ type ComposerDockProps = {
   hoverComposerStatus: (site: 'chat' | 'dock', event: { x: number; currentTarget: { x: number; } | null; }, segments: InlineTextSegment[], width: number) => void
   setComposerStatusHover: React.Dispatch<React.SetStateAction<{ site: 'chat' | 'dock'; index: number; } | null>>
   composerStatusHover: { site: 'chat' | 'dock'; index: number; } | null
-  dockShowsStatusBar: boolean
+  dockFooterCell: ReadableCell<DockFooter>
   selectedSession: Session | null
-  composerDockFooterHintWidth: number
   visibleComposerSending: boolean
-  footerSegments: InlineTextSegment[]
   composerDockSendingHintSegments: InlineTextSegment[] | null
   composerDockFooterHint: string
   onComposerTargetClick?: (point: { x: number; y: number }) => void
@@ -83,50 +83,53 @@ export function ComposerDock(props: ComposerDockProps) {
   const {
     composerWindowOpen, composerHidden, presentationHidesComposer, embeddedComposer,
     composerAreaOffset, composerAreaWidth, composerDockBackground, fullscreenMode,
-    composerDockRouted, hideDockTitle, dockBorderStyle, dockBorderRules = false, stripLayout = 'stats-left', stripStatRow, composerDockEmphasized, composerAccentColor, theme,
+    composerDockRouted, hideDockTitle, dockBorderStyle, dockBorderRules = false, stripLayout = 'stats-left', stripStatRowCell, composerStripCell, composerDockEmphasized, composerAccentColor, theme,
     composerTurnStatusInBorder, composerTargetMessage, composerDockTitleWidth,
     composerDockBorderTitle, composerDockHeight, surfacePanelFocused, setSurfacePanelFocused,
     composerActive, setComposerActive, composerTextareaRef, composerDockTextareaWidth,
-    composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix, workingAnimation, composerWaitingOnUser,
+    composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffixCell, workingAnimation, composerWaitingOnUser,
     renderComposerTextarea, submitComposerFromDock, composerDockTextareaHeight,
-    composerDockFooterStatsWidth, voiceStatus, composerSlashHint, clickComposerStatus,
+    voiceStatus, composerSlashHint, clickComposerStatus,
     dockFooterStatsFor, composerDraftState, hoverComposerStatus, setComposerStatusHover,
-    composerStatusHover, dockShowsStatusBar, selectedSession, composerDockFooterHintWidth,
-    visibleComposerSending, footerSegments, composerDockSendingHintSegments,
+    composerStatusHover, dockFooterCell, selectedSession,
+    visibleComposerSending, composerDockSendingHintSegments,
     composerDockFooterHint, onComposerTargetClick, runWidgetCommand,
   } = props
-  const statsBox = (
-    <box width={composerDockFooterStatsWidth} minWidth={0} flexShrink={1} overflow="hidden" backgroundColor={fullscreenMode || dockBorderRules ? undefined : composerDockBackground} onMouseDown={event => { if (!voiceStatus && !composerSlashHint) clickComposerStatus(event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseMove={event => { if (!voiceStatus && !composerSlashHint) hoverComposerStatus('dock', event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseOut={() => setComposerStatusHover(null)}>
-      <text fg={composerSlashHint ? composerAccentColor : theme.dim} wrapMode="none" selectable={false}>
-        {voiceStatus ? fitText(voiceStatus, composerDockFooterStatsWidth) : composerSlashHint
-          ? fitText(composerSlashHint, composerDockFooterStatsWidth)
-          : <DraftLengthSpans draft={composerDraftState} build={dockFooterStatsFor} width={composerDockFooterStatsWidth} padFg={theme.dim} hover={composerStatusHover?.site === 'dock' ? { index: composerStatusHover.index, bg: theme.surface3 } : null} />}
-      </text>
-    </box>
-  )
-  const hintsBox = composerDockFooterHintWidth > 0 ? (
-    <box width={composerDockFooterHintWidth} minWidth={0} flexShrink={0} overflow="hidden" backgroundColor={fullscreenMode || dockBorderRules ? undefined : composerDockBackground}>
-      {!dockShowsStatusBar && !composerDockSendingHintSegments
-        ? <KeyHints hint={composerDockFooterHint} theme={theme} fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} keyFg={theme.text} width={composerDockFooterHintWidth} />
-        : <SpanText fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none"
-          {...inlineSegmentPressProps(dockShowsStatusBar ? footerSegments : composerDockSendingHintSegments ?? [], composerDockFooterHintWidth)}>
-          {dockShowsStatusBar
-            ? renderInlineTextSegments(footerSegments, composerDockFooterHintWidth, theme.dim)
-            : composerDockSendingHintSegments
-            ? renderInlineTextSegments(composerDockSendingHintSegments, composerDockFooterHintWidth, theme.dim)
-            : fitHintText(composerDockFooterHint, composerDockFooterHintWidth)}
-        </SpanText>}
-    </box>
-  ) : null
-  const statusRowContent = (
-    <>
-      {stripLayout === 'hints-left' ? hintsBox : statsBox}
-      {dockShowsStatusBar ? <TeammatesAttention inline theme={theme} width={Math.floor(composerDockTextareaWidth / 3)} session={selectedSession} /> : null}
-      <box flexGrow={1} />
-      {stripLayout === 'hints-left' ? statsBox : hintsBox}
-      <ComposerStatusWidgetHost theme={theme} width={composerDockTextareaWidth} hintWidth={composerDockFooterHintWidth} runCommand={runWidgetCommand} />
-    </>
-  )
+  const statusRowContent = <Drawn from={[dockFooterCell]}>{() => {
+    const { showsStatusBar: dockShowsStatusBar, statusBar: footerSegments, hintWidth: composerDockFooterHintWidth, statsWidth: composerDockFooterStatsWidth } = dockFooterCell.get()
+    const statsBox = (
+      <box width={composerDockFooterStatsWidth} minWidth={0} flexShrink={1} overflow="hidden" backgroundColor={fullscreenMode || dockBorderRules ? undefined : composerDockBackground} onMouseDown={event => { if (!voiceStatus && !composerSlashHint) clickComposerStatus(event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseMove={event => { if (!voiceStatus && !composerSlashHint) hoverComposerStatus('dock', event, dockFooterStatsFor(composerDraftState.read().length), composerDockFooterStatsWidth) }} onMouseOut={() => setComposerStatusHover(null)}>
+        <text fg={composerSlashHint ? composerAccentColor : theme.dim} wrapMode="none" selectable={false}>
+          {voiceStatus ? fitText(voiceStatus, composerDockFooterStatsWidth) : composerSlashHint
+            ? fitText(composerSlashHint, composerDockFooterStatsWidth)
+            : <Drawn from={[composerStripCell]}>{() => <DraftLengthSpans draft={composerDraftState} build={dockFooterStatsFor} width={composerDockFooterStatsWidth} padFg={theme.dim} hover={composerStatusHover?.site === 'dock' ? { index: composerStatusHover.index, bg: theme.surface3 } : null} />}</Drawn>}
+        </text>
+      </box>
+    )
+    const hintsBox = composerDockFooterHintWidth > 0 ? (
+      <box width={composerDockFooterHintWidth} minWidth={0} flexShrink={0} overflow="hidden" backgroundColor={fullscreenMode || dockBorderRules ? undefined : composerDockBackground}>
+        {!dockShowsStatusBar && !composerDockSendingHintSegments
+          ? <KeyHints hint={composerDockFooterHint} theme={theme} fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} keyFg={theme.text} width={composerDockFooterHintWidth} />
+          : <SpanText fg={composerActive && !visibleComposerSending ? composerAccentColor : theme.dim} wrapMode="none"
+            {...inlineSegmentPressProps(dockShowsStatusBar ? footerSegments : composerDockSendingHintSegments ?? [], composerDockFooterHintWidth)}>
+            {dockShowsStatusBar
+              ? renderInlineTextSegments(footerSegments, composerDockFooterHintWidth, theme.dim)
+              : composerDockSendingHintSegments
+              ? renderInlineTextSegments(composerDockSendingHintSegments, composerDockFooterHintWidth, theme.dim)
+              : fitHintText(composerDockFooterHint, composerDockFooterHintWidth)}
+          </SpanText>}
+      </box>
+    ) : null
+    return (
+      <>
+        {stripLayout === 'hints-left' ? hintsBox : statsBox}
+        {dockShowsStatusBar ? <TeammatesAttention inline theme={theme} width={Math.floor(composerDockTextareaWidth / 3)} session={selectedSession} /> : null}
+        <box flexGrow={1} />
+        {stripLayout === 'hints-left' ? statsBox : hintsBox}
+        <ComposerStatusWidgetHost theme={theme} width={composerDockTextareaWidth} hintWidth={composerDockFooterHintWidth} runCommand={runWidgetCommand} />
+      </>
+    )
+  }}</Drawn>
   return (
     !composerWindowOpen && !composerHidden && !presentationHidesComposer && !embeddedComposer ? (
       // Sized to the dock, not the row: stretched to the full width, this box sat over the
@@ -188,7 +191,7 @@ export function ComposerDock(props: ComposerDockProps) {
                 <ComposerWaitingStatus
                   startedAt={composerSendStartedAt}
                   seed={composerWaitingStatusSeed}
-                  suffix={composerWaitingSuffix}
+                  suffix={composerWaitingSuffixCell}
                   theme={theme}
                   width={Math.max(1, composerDockTextareaWidth - (composerTargetMessage ? Math.min(36, Math.floor(composerDockTextareaWidth / 4)) + 3 : 0))}
                   animation={workingAnimation}
@@ -207,11 +210,14 @@ export function ComposerDock(props: ComposerDockProps) {
             width: composerDockTextareaWidth,
             background: composerDockBackground,
           })}
-          {stripStatRow ? (
-            <box id="composer-dock-strip-stats" height={1} flexShrink={0} overflow="hidden">
-              <SpanText fg={theme.dim} wrapMode="none" selectable={false}>{renderInlineTextSegments(stripStatRow, composerDockTextareaWidth, theme.dim)}</SpanText>
-            </box>
-          ) : null}
+          <Drawn from={[stripStatRowCell]}>{() => {
+            const stripStatRow = stripStatRowCell.get()
+            return stripStatRow ? (
+              <box id="composer-dock-strip-stats" height={1} flexShrink={0} overflow="hidden">
+                <SpanText fg={theme.dim} wrapMode="none" selectable={false}>{renderInlineTextSegments(stripStatRow, composerDockTextareaWidth, theme.dim)}</SpanText>
+              </box>
+            ) : null
+          }}</Drawn>
           {/* Stats and key hints sit *in* the bottom border rather than on a
               row above it — the same trick the top border's title uses, worth
               a whole row of draft back. Fullscreen has no border to sit in, so

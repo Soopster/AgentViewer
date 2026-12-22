@@ -10,7 +10,7 @@ import { WorkspaceVisitContext, useWorkspaceContext, type WorkspaceContextValue 
 const fail = (message: string): never => { console.error(message); process.exit(1) }
 const check = (condition: unknown, message: string) => { if (!condition) fail(message) }
 
-const value = (id: string) => ({ runtime: { workspace: { id }, disposed: false, passing: false } }) as unknown as WorkspaceContextValue
+const value = (id: string) => ({ runtime: { workspace: { id }, disposed: false, passing: () => false } }) as unknown as WorkspaceContextValue
 const values = { a: value('a'), b: value('b'), c: value('c') }
 type Id = keyof typeof values
 const running = new Set<string>()
@@ -71,9 +71,9 @@ await go('c')
 check(first.isDestroyed && !b.isDestroyed, 'more than the last workspace was kept')
 
 // Left with something passing on screen, it is built again.
-values.b.runtime.passing = true
+values.b.runtime.passing = () => true
 check(await bodyOf('b') !== b, 'a workspace left with a menu open came back as it was')
-values.b.runtime.passing = false
+values.b.runtime.passing = () => false
 
 // Closed while hidden.
 const c = await bodyOf('c')

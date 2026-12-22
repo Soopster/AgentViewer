@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useDerived, type Cell, drawn, type ReadableCell } from '../../cell'
 import { presentationIndex, type WindowPresentation } from '../../windowPresentation'
 import { verticalTabRailWidth } from '../../VerticalTabs'
 import { useCallback, useMemo, useRef } from 'react'
@@ -21,15 +22,15 @@ export type UseComposerKeysTargetTurnGroupContext = {
   accessoryRows?: number
   visibleComposerSending: boolean
   reattachedRunning: boolean
-  visibleComposerError: string | null
+  visibleComposerErrorCell: ReadableCell<string | null>
   visibleAwaitingPersistedTurn: boolean
   embeddedComposer: boolean
   activeQueuedComposerSends: QueuedComposerSend[]
   visibleLiveText: boolean
-  steeredSendNotice: string | null
+  steeredSendNoticeCell: Cell<string | null>
   pendingPermissions: PendingPermission[]
-  questionFocusIndex: number
-  questionOptionIndex: number
+  questionFocusIndexCell: Cell<number>
+  questionOptionIndexCell: Cell<number>
   height: number
   workspaceSwitcherVisible: boolean
   searchMode: boolean
@@ -40,13 +41,13 @@ export type UseComposerKeysTargetTurnGroupContext = {
   composerTurnStatusInBorder: boolean
   composerActivityVisible: boolean
   hasSubagentTail: boolean
-  visibleLiveToolActivities: TuiLiveToolActivity[]
-  visibleRunningToolCount: number
-  livePromptSuggestion: string | null
+  visibleLiveToolActivitiesCell: ReadableCell<TuiLiveToolActivity[]>
+  visibleRunningToolCountCell: ReadableCell<number>
+  livePromptSuggestionCell: Cell<string | null>
   composerSendState: SendState
   hideLiveText: boolean
   liveAssistantTextCardVisible: boolean
-  liveStatus: 'requesting' | 'compacting' | 'retrying' | null
+  liveStatusCell: Cell<'requesting' | 'compacting' | 'retrying' | null>
   hasLiveReasoning: boolean
   hideLiveReasoning: boolean
   composerTargetSession: Session | null
@@ -86,13 +87,13 @@ export type UseComposerKeysTargetTurnGroupContext = {
 
 export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGroupContext) {
   const {
-    visibleComposerSending, reattachedRunning, visibleComposerError, visibleAwaitingPersistedTurn,
-    embeddedComposer, activeQueuedComposerSends, visibleLiveText, steeredSendNotice,
-    pendingPermissions, questionFocusIndex, questionOptionIndex, height, workspaceSwitcherVisible,
+    visibleComposerSending, reattachedRunning, visibleComposerErrorCell, visibleAwaitingPersistedTurn,
+    embeddedComposer, activeQueuedComposerSends, visibleLiveText, steeredSendNoticeCell,
+    pendingPermissions, questionFocusIndexCell, questionOptionIndexCell, height, workspaceSwitcherVisible,
     searchMode, sessionSearchMode, composerDockHeight, composerPopoverHeight,
     presentationHidesComposer, composerTurnStatusInBorder, composerActivityVisible,
-    hasSubagentTail, visibleLiveToolActivities, visibleRunningToolCount, livePromptSuggestion,
-    composerSendState, hideLiveText, liveAssistantTextCardVisible, liveStatus,
+    hasSubagentTail, visibleLiveToolActivitiesCell, visibleRunningToolCountCell, livePromptSuggestionCell,
+    composerSendState, hideLiveText, liveAssistantTextCardVisible, liveStatusCell,
     hasLiveReasoning, hideLiveReasoning, composerTargetSession, sessionDetail, width,
     composerWindowOpen, composerHidden, fullscreenMode, surfacePanelOpen, surfacePanelPlacement,
     surfacePanelExpanded, surfacePanelRows, taskPanelOpen, showRail, sidebarWidthPreference,
@@ -106,8 +107,8 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
   // ends the turn: ⌃C cancels nothing and ⏎ sends at once, so the key hints
   // must not go on offering "cancel" and "queue" through it.
   const composerKeysTargetTurn = visibleComposerSending || reattachedRunning
-  const hasComposerStatusMessage = Boolean(
-    visibleComposerError
+  const hasComposerStatusMessage = useDerived([visibleComposerErrorCell, steeredSendNoticeCell], () => Boolean(
+    visibleComposerErrorCell.get()
     // Embedded composers render turn activity in a compact in-frame row, so
     // the sync spinner must not also claim a sibling row here — two spinners
     // for one turn.
@@ -116,8 +117,8 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
     || (visibleComposerSending && Boolean(visibleLiveText))
     // Steered notices render while a turn runs, owned or reattached — count
     // them even before the turn streams any output.
-    || (steeredSendNotice && (visibleComposerSending || reattachedRunning))
-  )
+    || (steeredSendNoticeCell.get() && (visibleComposerSending || reattachedRunning))
+  ))
   // The preview lines for one option, already sanitized and bounded. Returned
   // as an array so the plan can count rows and the render can draw exactly
   // those — the two must not derive it separately or the card's reserved height
@@ -148,35 +149,24 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
   //
   // The reservation below and the render both read this plan, so they cannot
   // disagree about how tall the card is.
-  const questionPickerPlan = useMemo(() => runQuestionPickerPlan({
+  // The rows alone are the root's business: moving through the options draws the card and nothing else.
+  const questionPickerPlan = () => runQuestionPickerPlan({
     accessoryRows: ctx.accessoryRows,
-    pendingPermissions, questionFocusIndex, questionOptionIndex, questionPreviewLines, height,
+    pendingPermissions, questionFocusIndex: questionFocusIndexCell.get(), questionOptionIndex: questionOptionIndexCell.get(), questionPreviewLines, height,
     workspacesEnabled: workspaceSwitcherVisible, searchMode, sessionSearchMode, embeddedComposer, composerDockHeight,
     composerPopoverHeight,
-  }), [
-    ctx.accessoryRows,
-    composerDockHeight,
-    composerPopoverHeight,
-    height,
-    pendingPermissions,
-    questionFocusIndex,
-    questionOptionIndex,
-    questionPreviewLines,
-    workspaceSwitcherVisible,
-    searchMode,
-    sessionSearchMode,
-    embeddedComposer,
-  ])
+  })
+  const questionPickerRows = useDerived([questionFocusIndexCell, questionOptionIndexCell], () => questionPickerPlan()?.rows ?? 0)
 
-  const composerStatusBlockHeight = runComposerStatusBlockHeight({
+  const composerStatusBlockHeight = useDerived([livePromptSuggestionCell, liveStatusCell, visibleLiveToolActivitiesCell, visibleRunningToolCountCell, visibleComposerErrorCell], () => runComposerStatusBlockHeight({
     presentationHidesComposer, visibleComposerSending, embeddedComposer,
     composerTurnStatusInBorder, composerActivityVisible, hasSubagentTail,
-    visibleLiveToolActivities, visibleRunningToolCount, livePromptSuggestion, composerSendState,
-    hasComposerStatusMessage, visibleLiveText, visibleComposerError, hideLiveText,
-    liveAssistantTextCardVisible, visibleAwaitingPersistedTurn, liveStatus, hasLiveReasoning,
+    visibleLiveToolActivities: visibleLiveToolActivitiesCell.get(), visibleRunningToolCount: visibleRunningToolCountCell.get(), livePromptSuggestion: livePromptSuggestionCell.get(), composerSendState,
+    hasComposerStatusMessage, visibleLiveText, visibleComposerError: visibleComposerErrorCell.get(), hideLiveText,
+    liveAssistantTextCardVisible, visibleAwaitingPersistedTurn, liveStatus: liveStatusCell.get(), hasLiveReasoning,
     hideLiveReasoning, reattachedRunning, composerTargetSession, sessionDetail, pendingPermissions,
-    questionPickerPlan, width,
-  })
+    questionPickerRows, width,
+  }))
   // Chat and Agents render the composer bar as the reader box's own trailing child
   // (inside its border) rather than a sibling row below it, so its height comes
   // out of the scrollbox's budget (transcriptViewportRows), not this one.

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useCellValue, drawn } from './cell'
 import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -53,7 +54,9 @@ const readGit = async (cwd: string) => {
 function Harness() {
   const [state, setState] = useState({ cwd: '/old-project', width: 160, visible: true, iconSet: 'standard' as ViewIconSet })
   const [menu, updateMenu] = useState(false)
-  const { openSpaces, spacesMenuOpen, spacesQuickSwitch, setSpacesMenuOpen } = useWorkspaceContextGroup()
+  const { openSpaces, spacesMenuOpenCell, spacesQuickSwitchCell, setSpacesMenuOpen } = useWorkspaceContextGroup()
+  const spacesMenuOpen = useCellValue(spacesMenuOpenCell)
+  const spacesQuickSwitch = useCellValue(spacesQuickSwitchCell)
   setMenu = updateMenu
   update = (cwd, width, visible = true, iconSet = 'standard') => setState({ cwd, width, visible, iconSet })
   const overview: PluginShellOverview = {

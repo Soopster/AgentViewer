@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import type { TranscriptDiffSource } from '../transcriptDiffState'
+import { type Cell, drawn, type ReadableCell } from '../../cell'
 import { tabHasClose } from '../../tabStrip'
 import type { ViewSpec } from '../../../viewSpec'
 import type { WindowLayout } from '../../windowLayout'
@@ -23,7 +25,7 @@ import { type SplitPaneOrientation } from '../../splitPaneState'
 import { type MenuPoint, type PaneFocus } from '../types'
 import { SURFACE_PANEL_MIN_ROWS, SURFACE_PANEL_MIN_WIDTH, SURFACE_PANEL_MAX_WIDTH } from '../layoutConstants'
 import { clamp } from '../util'
-import { type WindowSurfaceId, type SplitPaneHandle, type TranscriptDiffControls } from '../SplitTranscriptPane'
+import { type WindowSurfaceId, type SplitPaneHandle } from '../SplitTranscriptPane'
 import { runRenderSplitPane, runRenderSurfaceLayer, runRenderWindowTabs } from '../actions/windowRender'
 
 export type UseRenderSurfaceLayerGroupContext = {
@@ -54,10 +56,9 @@ export type UseRenderSurfaceLayerGroupContext = {
   composerActive: boolean
   reportSelectedWindowCursor: (cardKey: string | null) => void
   setFollowTail: React.Dispatch<React.SetStateAction<boolean>>
-  deferredSearchQuery: string
-  searchMatches: number[]
+  normalizedSearchQueryCell: ReadableCell<string>
   visibleTranscriptCards: TuiTranscriptCard[]
-  searchMatchIndex: number
+  activeSearchKeyCell: ReadableCell<string | null>
   registerSplitPaneHandle: (paneIndex: number, handle: SplitPaneHandle | null, expected?: SplitPaneHandle) => void
   theme: TuiThemePalette
   densityState: { cardGap: number; bodyIndent: number; bodyLines: number; headerRows: number; bodyPad: number; streamGap: number; streamUserGap: number; }
@@ -65,10 +66,10 @@ export type UseRenderSurfaceLayerGroupContext = {
   showToolCalls: boolean
   syntaxStyle: SyntaxStyle | null
   shouldEnableSyntaxHighlighting: boolean
-  transcriptDiffControls: TranscriptDiffControls
-  agentToolCursorByGroupKey: Record<string, string>
+  transcriptDiffControls: TranscriptDiffSource
+  agentToolCursorByGroupKeyCell: Cell<Record<string, string>>
   selectAgentTool: (groupKey: string, toolKey: string) => void
-  thinkingMode: boolean
+  thinkingModeCell: Cell<boolean>
   diffLayout: TuiDiffLayout
   imessageStyle: boolean
   transcriptWidth: TuiTranscriptWidth
@@ -121,10 +122,10 @@ export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContex
     liveWindowStacks, floatingKey, windowSurfacePeek, renderSurfaceWindow, floatingWindow,
     fullscreenMode, windowStackFor, zooming, selectedSessionKey, chromeWindowIndex,
     windowNumberOffset, primaryLeaf, effectiveFocus, splitFocusIndex, composerActive,
-    reportSelectedWindowCursor, setFollowTail, deferredSearchQuery, searchMatches,
-    visibleTranscriptCards, searchMatchIndex, registerSplitPaneHandle, theme, densityState,
+    reportSelectedWindowCursor, setFollowTail, normalizedSearchQueryCell,
+    visibleTranscriptCards, activeSearchKeyCell, registerSplitPaneHandle, theme, densityState,
     density, showToolCalls, syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls,
-    agentToolCursorByGroupKey, selectAgentTool, thinkingMode, diffLayout, imessageStyle,
+    agentToolCursorByGroupKeyCell, selectAgentTool, thinkingModeCell, diffLayout, imessageStyle,
     transcriptWidth, transcriptView, viewSpec, splitPaneLiveMessages, liveTranscriptBaselineRef,
     splitPaneRunningKeys, badgeForWindow, watchedCoordinator, reportWindowActivity,
     composerSendState, hasLiveText, composerActivitySessionKey, focusSplitPane,
@@ -148,10 +149,10 @@ export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContex
   const renderSplitPane = (splitSession: Session, splitIndex: number, size: { width: number; height: number; boxHeight: number | undefined }, hidden = false) => runRenderSplitPane({
     selectedSessionKey, chromeWindowIndex, visibleSplitPaneCount, windowNumberOffset, primaryLeaf,
     floatingKey, effectiveFocus, splitFocusIndex, composerActive, reportSelectedWindowCursor,
-    setFollowTail, fullscreenMode, deferredSearchQuery, searchMatches, visibleTranscriptCards,
-    searchMatchIndex, registerSplitPaneHandle, theme, densityState, density, showToolCalls,
-    syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls, agentToolCursorByGroupKey,
-    selectAgentTool, thinkingMode, diffLayout, imessageStyle, transcriptWidth, transcriptView, viewSpec,
+    setFollowTail, fullscreenMode, normalizedSearchQueryCell, visibleTranscriptCards,
+    activeSearchKeyCell, registerSplitPaneHandle, theme, densityState, density, showToolCalls,
+    syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls, agentToolCursorByGroupKeyCell,
+    selectAgentTool, thinkingModeCell, diffLayout, imessageStyle, transcriptWidth, transcriptView, viewSpec,
     splitPaneLiveMessages, liveTranscriptBaselineRef, splitPaneRunningKeys, badgeForWindow,
     watchedCoordinator, reportWindowActivity, composerSendState, hasLiveText,
     composerActivitySessionKey, focusSplitPane, splitPaneActions, stickyHeaders,

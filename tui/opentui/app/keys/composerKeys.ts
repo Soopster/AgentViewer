@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { Cell } from '../../cell'
 import type { PluginSurfaceId } from '../../../../lib/plugins/catalog'
 import type { KeyEvent } from '@opentui/core'
 import type { Dispatch } from 'react'
@@ -92,17 +93,17 @@ export function handleComposerKeys({
   setComposerHistoryOpen: React.Dispatch<React.SetStateAction<boolean>>
   setComposerHistoryIndex: React.Dispatch<React.SetStateAction<number>>
   setHistoryIndex: React.Dispatch<React.SetStateAction<number>>
-  composerRewindIndex: number
+  composerRewindIndex: Cell<number>
   rewindToPrompt: (chosen: RewindCandidate, options?: { restoreFiles?: boolean; }) => Promise<void>
   setComposerRewindIndex: React.Dispatch<React.SetStateAction<number>>
   commitComposerStashEntry: () => void
   selectComposerStashEntry: (displayIndex: number) => void
-  composerStashIndex: number
+  composerStashIndex: Cell<number>
   composerStash: ComposerDraftSnapshot[]
-  composerMentionIndex: number
+  composerMentionIndex: Cell<number>
   insertMentionAtCursor: (entry: TuiMentionResult) => void
   setComposerMentionIndex: React.Dispatch<React.SetStateAction<number>>
-  composerSlashIndex: number
+  composerSlashIndex: Cell<number>
   insertSlashAtCursor: (command: string) => void
   livePromptSuggestion: string | null
   composerTextareaRef: React.RefObject<TextareaRenderable | null>
@@ -288,7 +289,7 @@ export function handleComposerKeys({
       if (composerRewindItems && composerRewindItems.length > 0) {
         const last = composerRewindItems.length - 1
         if (key.name === 'tab') {
-          const chosen = composerRewindItems[composerRewindIndex]
+          const chosen = composerRewindItems[composerRewindIndex.get()]
           handled(() => {
             setComposerRewindItems(null)
             if (chosen) void rewindToPrompt(chosen, { restoreFiles: true })
@@ -310,19 +311,19 @@ export function handleComposerKeys({
           return true
         }
         if (key.name === 'n' && key.ctrl) {
-          handled(() => selectComposerStashEntry(composerStashIndex + 1))
+          handled(() => selectComposerStashEntry(composerStashIndex.get() + 1))
           return true
         }
         if (key.name === 'p' && key.ctrl) {
-          handled(() => selectComposerStashEntry(composerStashIndex - 1))
+          handled(() => selectComposerStashEntry(composerStashIndex.get() - 1))
           return true
         }
         if (key.name === 'down' || key.name === 'j') {
-          handled(() => selectComposerStashEntry(composerStashIndex + 1))
+          handled(() => selectComposerStashEntry(composerStashIndex.get() + 1))
           return true
         }
         if (key.name === 'up' || key.name === 'k') {
-          handled(() => selectComposerStashEntry(composerStashIndex - 1))
+          handled(() => selectComposerStashEntry(composerStashIndex.get() - 1))
           return true
         }
         if (key.name === 'g' && !key.shift) {
@@ -337,7 +338,7 @@ export function handleComposerKeys({
       if (composerMention && composerMentionResults.length > 0) {
         if (key.name === 'tab' || (key.name === 'return' && key.ctrl)) {
           handled(() => {
-            const entry = composerMentionResults[composerMentionIndex] ?? composerMentionResults[0]
+            const entry = composerMentionResults[composerMentionIndex.get()] ?? composerMentionResults[0]
             if (entry) insertMentionAtCursor(entry)
           })
           return true
@@ -355,7 +356,7 @@ export function handleComposerKeys({
       if (composerSlashOpen && composerSlashCommands.length > 0) {
         if (key.name === 'tab') {
           handled(() => {
-            const entry = composerSlashCommands[composerSlashIndex] ?? composerSlashCommands[0]
+            const entry = composerSlashCommands[composerSlashIndex.get()] ?? composerSlashCommands[0]
             if (entry) insertSlashAtCursor(entry.command)
           })
           return true

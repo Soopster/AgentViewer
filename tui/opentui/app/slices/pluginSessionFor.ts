@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { Cell } from '../../cell'
 import type { MutableRefObject } from 'react'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -19,7 +20,7 @@ import { type WindowSurfaceId } from '../SplitTranscriptPane'
 export type UsePluginSessionForGroupContext = {
   pinnedSessionOf: (surface: WindowSurfaceId) => Session | null
   selectedSession: Session | null
-  pluginOpenRequests: Partial<Record<PluginSurfaceId, { count: number; session: Session | null }>>
+  pluginOpenRequestsCell: Cell<Partial<Record<PluginSurfaceId, { count: number; session: Session | null }>>>
   selectedSessionKey: string | null
   liveTranscriptMessagesForSession: ThreadedMessage[]
   pluginServices: TuiProvidedPluginServices
@@ -42,7 +43,7 @@ export type UsePluginSessionForGroupContext = {
 
 export function usePluginSessionForGroup(ctx: UsePluginSessionForGroupContext) {
   const {
-    pinnedSessionOf, selectedSession, pluginOpenRequests, selectedSessionKey,
+    pinnedSessionOf, selectedSession, pluginOpenRequestsCell, selectedSessionKey,
     liveTranscriptMessagesForSession, pluginServices, windowShellSelectionRef,
     setFolderPickerForNewSession, handleNewSessionFolderSelected, folderPickerKeyHandlerRef,
     surfacePluginKeyCaptureRef, pluginOverlay, setEditorInitialPath, setEditorInitialLine,
@@ -53,6 +54,7 @@ export function usePluginSessionForGroup(ctx: UsePluginSessionForGroupContext) {
   // The session a surface shows: a session-pinned window its pin, otherwise the
   // one its latest open named, else the selection.
   const pluginSessionFor = (surfaceId: PluginSurfaceId, slot?: WindowSurfaceId): Session | null => {
+    const pluginOpenRequests = pluginOpenRequestsCell.get()
     if (getPluginSurface(surfaceId).pin === 'session') return slot ? pinnedSessionOf(slot) : selectedSession
     return pluginOpenRequests[surfaceId]?.session ?? selectedSession
   }

@@ -1,6 +1,7 @@
+/** @jsxImportSource @opentui/react */
+import { useCell, useDerived, type Cell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
-/** @jsxImportSource @opentui/react */
 import type { PluginSurfaceId } from '../../../../lib/plugins/catalog'
 import React, { useRef, useSyncExternalStore } from 'react'
 import { surfaceKindOf } from '../../windowSurfaceNames'
@@ -22,33 +23,33 @@ export type UseComposerInterruptPendingRefGroupContext = {
   popoverTabs: string[]
   windowStacks: WindowStack[]
   floatingWindow: { key: string; rect: FloatingRect; slot: number; } | null
-  spacesMenuOpen: boolean
-  exitConfirmOpen: boolean
+  spacesMenuOpenCell: Cell<boolean>
+  exitConfirmOpenCell: Cell<boolean>
   searchMode: boolean
   sessionSearchMode: boolean
   pluginOverlay: PluginSurfaceId | null
-  pluginManagerOpen: boolean
-  windowSwitcherOpen: boolean
-  windowBroadcastOpen: boolean
-  renameSessionKey: string | null
+  pluginManagerOpenCell: Cell<boolean>
+  windowSwitcherOpenCell: Cell<boolean>
+  windowBroadcastOpenCell: Cell<boolean>
+  renameSessionKeyCell: Cell<string | null>
   surfacePanelFocused: boolean
   newSessionModalOpen: boolean
-  providerMenuOpen: boolean
-  modelPickerOpen: boolean
+  providerMenuOpenCell: Cell<boolean>
+  modelPickerOpenCell: Cell<boolean>
   themeMenuOpen: boolean
-  transcriptViewMenuOpen: boolean
-  commandPaletteOpen: boolean
-  transcriptDiffDraft: TranscriptDiffNoteDraft | null
+  transcriptViewMenuOpenCell: Cell<boolean>
+  commandPaletteOpenCell: Cell<boolean>
+  transcriptDiffDraftCell: Cell<TranscriptDiffNoteDraft | null>
 }
 
 export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPendingRefGroupContext) {
   const {
     composerSessions, composerOwnerKey, windowSurfaces, popoverTabs, windowStacks, floatingWindow,
-    spacesMenuOpen, exitConfirmOpen, searchMode, sessionSearchMode, pluginOverlay,
-    pluginManagerOpen, windowSwitcherOpen, windowBroadcastOpen,
-    renameSessionKey, surfacePanelFocused,
-    newSessionModalOpen, providerMenuOpen, modelPickerOpen, themeMenuOpen, transcriptViewMenuOpen,
-    commandPaletteOpen, transcriptDiffDraft,
+    spacesMenuOpenCell, exitConfirmOpenCell, searchMode, sessionSearchMode, pluginOverlay,
+    pluginManagerOpenCell, windowSwitcherOpenCell, windowBroadcastOpenCell,
+    renameSessionKeyCell, surfacePanelFocused,
+    newSessionModalOpen, providerMenuOpenCell, modelPickerOpenCell, themeMenuOpen, transcriptViewMenuOpenCell,
+    commandPaletteOpenCell, transcriptDiffDraftCell,
   } = ctx
 
   // Set by cancelComposerSend so the send's AbortError handler transitions into
@@ -100,32 +101,32 @@ export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPen
     ...(floatingWindow && isSurfaceWindowKey(floatingWindow.key) ? [surfaceIdOfKey(floatingWindow.key)] : []),
   ].map(surfaceKindOf))
   const teammatesModalOpen = teammatesOpen && !windowedPopoverKinds.has('teammates')
-  const [remoteCoordinatorTarget, setRemoteCoordinatorTarget] = useDistinctState<RemoteCoordinatorTarget | null>(null)
+  const remoteCoordinatorTargetCell = useCell<RemoteCoordinatorTarget | null>(null), setRemoteCoordinatorTarget = remoteCoordinatorTargetCell.set
   const remoteCoordinatorKeyHandlerRef = useRef<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null>(null)
 
-  const composerFocusBlocked = Boolean(
+  const composerFocusBlocked = useDerived([spacesMenuOpenCell, exitConfirmOpenCell, pluginManagerOpenCell, windowSwitcherOpenCell, windowBroadcastOpenCell, remoteCoordinatorTargetCell, providerMenuOpenCell, modelPickerOpenCell, transcriptViewMenuOpenCell, commandPaletteOpenCell, transcriptDiffDraftCell, renameSessionKeyCell], () => Boolean(
     ctx.composerAccessoryModal
-    || spacesMenuOpen
-    || exitConfirmOpen
+    || spacesMenuOpenCell.get()
+    || exitConfirmOpenCell.get()
     || searchMode
     || sessionSearchMode
     || pluginOverlay !== null
-    || pluginManagerOpen
-    || windowSwitcherOpen
-    || windowBroadcastOpen
+    || pluginManagerOpenCell.get()
+    || windowSwitcherOpenCell.get()
+    || windowBroadcastOpenCell.get()
     
     || teammatesModalOpen
-    || remoteCoordinatorTarget
-    || renameSessionKey
+    || remoteCoordinatorTargetCell.get()
+    || renameSessionKeyCell.get()
     || surfacePanelFocused
     || newSessionModalOpen
-    || providerMenuOpen
-    || modelPickerOpen
+    || providerMenuOpenCell.get()
+    || modelPickerOpenCell.get()
     || themeMenuOpen
-    || transcriptViewMenuOpen
-    || commandPaletteOpen
-    || transcriptDiffDraft,
-  )
+    || transcriptViewMenuOpenCell.get()
+    || commandPaletteOpenCell.get()
+    || transcriptDiffDraftCell.get(),
+  ))
 
   return {
     composerInterruptPendingRef, composerTextareaRef, composerPastePartTypeIdRef,
@@ -138,7 +139,7 @@ export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPen
     themeMenuOriginRef, themeMenuKeyHandlerRef, worktreeKeyHandlerRef, transcriptViewMenuOriginRef, currentThemeRef, exitConfirmOpenRef,
     exitInProgressRef, densityRef, showToolCallsRef,
     composerActiveRef, composerDraftRef, searchModeRef, sessionSearchModeRef, teammatesOpen,
-    teammatesKeyHandlerRef, windowedPopoverKinds, teammatesModalOpen, remoteCoordinatorTarget,
+    teammatesKeyHandlerRef, windowedPopoverKinds, teammatesModalOpen, remoteCoordinatorTargetCell,
     setRemoteCoordinatorTarget, remoteCoordinatorKeyHandlerRef, composerFocusBlocked,
   }
 }

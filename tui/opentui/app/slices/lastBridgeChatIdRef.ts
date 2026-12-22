@@ -1,9 +1,9 @@
 /** @jsxImportSource @opentui/react */
+import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
-import type { WorkspaceContextValue } from '../../workspaceContext'
+import { type WorkspaceContextValue, useWorkspaceCell } from '../../workspaceContext'
 import { useComposerSessionState } from '../../../../lib/composerSessions'
 import { useCallback, useRef,  } from 'react'
-import { useWorkspaceState } from '../../workspaceContext'
 import { useEngineeringWorkspaceState, useEngineeringStateKey } from '../../engineering/state'
 import { useStableEvent } from '../../useStableEvent'
 import { type Session } from '../../../../lib/types'
@@ -25,24 +25,24 @@ export function useLastBridgeChatIdRefGroup(ctx: UseLastBridgeChatIdRefGroupCont
   const {
     lastBridgeChatIdRef, bridgeTranscriptEntries, setBridgeTranscriptEntries,
     persistedBridgeCountRef, attentionOpen, setAttentionOpen, attentionKeyHandlerRef,
-    backgroundPrompts, setBackgroundPrompts, attentionDone, setAttentionDone,
-    attentionRespondingId, setAttentionRespondingId, attentionNotifiedRef, worktreeModalOpen,
-    setWorktreeModalOpen, worktreeDraft, setWorktreeDraft, worktreeBusy, setWorktreeBusy,
-    selectedWorktreeTask, setSelectedWorktreeTask, selectedWorktreeTaskCacheRef, worktreeConfirm,
-    setWorktreeConfirm, worktreeSubmitInFlightRef, coordWatchIds, setCoordWatchIds, coordWatchStateRef, coordinationActionBusy, setCoordinationActionBusy, coordBoardRunId,
+    backgroundPromptsCell, setBackgroundPrompts, attentionDoneCell, setAttentionDone,
+    attentionRespondingIdCell, setAttentionRespondingId, attentionNotifiedRef, worktreeModalOpen,
+    setWorktreeModalOpen, worktreeDraftCell, setWorktreeDraft, worktreeBusyCell, setWorktreeBusy,
+    selectedWorktreeTaskCell, setSelectedWorktreeTask, selectedWorktreeTaskCacheRef, worktreeConfirm,
+    setWorktreeConfirm, worktreeSubmitInFlightRef, coordWatchIdsCell, setCoordWatchIds, coordWatchStateRef, coordinationActionBusyCell, setCoordinationActionBusy, coordBoardRunIdCell,
     setCoordBoardRunId, fleetStripEnabled,
-    setFleetStripEnabled, fleetPage, setFleetPage, checkpointFocusPrompt, setCheckpointFocusPrompt,
+    setFleetStripEnabled, fleetPageCell, setFleetPage, checkpointFocusPromptCell, setCheckpointFocusPrompt,
     fileHistoryPath, setFileHistoryPath, fileHistoryKeyHandlerRef, taskPanelOpen, setTaskPanelOpen,
-    taskPanelTab, setTaskPanelTab, composerSessions,
+    taskPanelTabCell, setTaskPanelTab, composerSessions,
   } = useBridgeAttentionState()
   const composerOwnerKey = composerPaneTargetKey ?? selectedSessionKey ?? (sessions[0] ? sessionKey(sessions[0]) : 'unselected')
   const ownsComposerStream = useCallback((key: string) => Boolean(composerSessions.peekRef<AbortController | null>(key, 'composerAbortRef')?.current), [composerSessions])
   const [awaitingPersistedTurn, setAwaitingPersistedTurn] = useComposerSessionState(composerSessions, composerOwnerKey, 'awaitingPersistedTurn', false)
   const [searchMode, setSearchMode] = useDistinctState(false)
-  const [searchQuery, setSearchQuery] = useWorkspaceState('searchQuery', '')
-  const [searchMatchIndex, setSearchMatchIndex] = useWorkspaceState('searchMatchIndex', 0)
+  const searchQueryCell = useWorkspaceCell('searchQuery', ''), setSearchQuery = searchQueryCell.set
+  const searchMatchIndexCell = useWorkspaceCell('searchMatchIndex', 0), setSearchMatchIndex = searchMatchIndexCell.set
   const [sessionSearchMode, setSessionSearchMode] = useDistinctState(false)
-  const [sessionSearchQuery, setSessionSearchQuery] = useWorkspaceState('sessionSearchQuery', '')
+  const sessionSearchQueryCell = useWorkspaceCell('sessionSearchQuery', ''), setSessionSearchQuery = sessionSearchQueryCell.set
 
   // The selected window's cursor, for the root's key handlers and the saved
   // reader position. It lives in the workspace runtime and the root does not
@@ -57,27 +57,25 @@ export function useLastBridgeChatIdRefGroup(ctx: UseLastBridgeChatIdRefGroupCont
   })
   const [expandedCardKeys, setExpandedCardKeys] = useEngineeringWorkspaceState<Set<string>>('expandedCardKeys', () => new Set())
   const [collapsedCardKeys, setCollapsedCardKeys] = useEngineeringWorkspaceState<Set<string>>('collapsedCardKeys', () => new Set())
-  // Bookmarked message uuids (== card keys) for the active session. The ref
-  // keeps the toggle handler stable across renders.
-  const [bookmarkKeys, setBookmarkKeys] = useDistinctState<Set<string>>(() => new Set())
-  const bookmarkKeysRef = useRef<Set<string>>(bookmarkKeys)
+  // Bookmarked message uuids (== card keys) for the active session. 
+  const bookmarkKeysCell = useCell<Set<string>>(() => new Set()), setBookmarkKeys = bookmarkKeysCell.set
 
   return {
     lastBridgeChatIdRef, bridgeTranscriptEntries, setBridgeTranscriptEntries,
     persistedBridgeCountRef, attentionOpen, setAttentionOpen, attentionKeyHandlerRef,
-    backgroundPrompts, setBackgroundPrompts, attentionDone, setAttentionDone,
-    attentionRespondingId, setAttentionRespondingId, attentionNotifiedRef, worktreeModalOpen,
-    setWorktreeModalOpen, worktreeDraft, setWorktreeDraft, worktreeBusy, setWorktreeBusy,
-    selectedWorktreeTask, setSelectedWorktreeTask, selectedWorktreeTaskCacheRef, worktreeConfirm,
-    setWorktreeConfirm, worktreeSubmitInFlightRef, coordWatchIds, setCoordWatchIds, coordWatchStateRef, coordinationActionBusy, setCoordinationActionBusy, coordBoardRunId,
+    backgroundPromptsCell, setBackgroundPrompts, attentionDoneCell, setAttentionDone,
+    attentionRespondingIdCell, setAttentionRespondingId, attentionNotifiedRef, worktreeModalOpen,
+    setWorktreeModalOpen, worktreeDraftCell, setWorktreeDraft, worktreeBusyCell, setWorktreeBusy,
+    selectedWorktreeTaskCell, setSelectedWorktreeTask, selectedWorktreeTaskCacheRef, worktreeConfirm,
+    setWorktreeConfirm, worktreeSubmitInFlightRef, coordWatchIdsCell, setCoordWatchIds, coordWatchStateRef, coordinationActionBusyCell, setCoordinationActionBusy, coordBoardRunIdCell,
     setCoordBoardRunId, fleetStripEnabled,
-    setFleetStripEnabled, fleetPage, setFleetPage, checkpointFocusPrompt, setCheckpointFocusPrompt,
+    setFleetStripEnabled, fleetPageCell, setFleetPage, checkpointFocusPromptCell, setCheckpointFocusPrompt,
     fileHistoryPath, setFileHistoryPath, fileHistoryKeyHandlerRef, taskPanelOpen, setTaskPanelOpen,
-    taskPanelTab, setTaskPanelTab, composerSessions, composerOwnerKey, ownsComposerStream,
-    awaitingPersistedTurn, setAwaitingPersistedTurn, searchMode, setSearchMode, searchQuery,
-    setSearchQuery, searchMatchIndex, setSearchMatchIndex, sessionSearchMode, setSessionSearchMode,
-    sessionSearchQuery, setSessionSearchQuery, cursorRuntime, readTranscriptCursorKey,
+    taskPanelTabCell, setTaskPanelTab, composerSessions, composerOwnerKey, ownsComposerStream,
+    awaitingPersistedTurn, setAwaitingPersistedTurn, searchMode, setSearchMode, searchQueryCell,
+    setSearchQuery, searchMatchIndexCell, setSearchMatchIndex, sessionSearchMode, setSessionSearchMode,
+    sessionSearchQueryCell, setSessionSearchQuery, cursorRuntime, readTranscriptCursorKey,
     setTranscriptCursorKey, expandedCardKeys, setExpandedCardKeys, collapsedCardKeys,
-    setCollapsedCardKeys, bookmarkKeys, setBookmarkKeys, bookmarkKeysRef,
+    setCollapsedCardKeys, bookmarkKeysCell, setBookmarkKeys,
   }
 }

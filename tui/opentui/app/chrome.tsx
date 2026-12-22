@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { drawn, type ReadableCell, useDerived } from '../cell'
 import { SpanText } from '../SpanText'
 import React, { useState, useEffect } from 'react'
 import type { ViewSpinnerFrames, ViewWorkingAnimation } from '../../viewSpec'
@@ -176,11 +177,11 @@ export function ElapsedCells({ startedAt, elapsed, fg, left, width, selectable }
 const WORKING_PULSE_WEIGHTS = [0.55, 0.66, 0.79, 0.91, 1, 0.91, 0.79, 0.66]
 
 export function ComposerWaitingStatus({
-  startedAt, seed, suffix, theme, width, message: messageOverride, animation = 'spinner', marker = '●', preview = false,
+  startedAt, seed, suffix: givenSuffix, theme, width, message: messageOverride, animation = 'spinner', marker = '●', preview = false,
 }: {
   startedAt: number | null
   seed: string
-  suffix: string | null
+  suffix: string | null | ReadableCell<string | null>
   theme: TuiThemePalette
   width: number
   /** What the turn is actually waiting on, when that is the user. */
@@ -189,6 +190,8 @@ export function ComposerWaitingStatus({
   marker?: string
   preview?: boolean
 }) {
+  const suffixCell = givenSuffix && typeof givenSuffix === 'object' ? givenSuffix : null
+  const suffix = useDerived(suffixCell ? [suffixCell] : [], () => suffixCell ? suffixCell.get() : givenSuffix as string | null)
   const visible = useWindowVisible()
   const elapsed = useVisibleElapsed(startedAt) ?? (preview ? '12s' : animation === 'spinner' ? '0s' : null)
   const hash = stableHash(seed)

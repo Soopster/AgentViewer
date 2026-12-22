@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { Drawn, type Cell, type ReadableCell } from '../../cell'
 import { SpanText } from '../../SpanText'
 import { isBriefWording } from '../chromeText'
 import type { ViewWorkingAnimation } from '../../../viewSpec'
@@ -36,12 +37,13 @@ export type ReaderHeaderChromeContext = {
   isStreamView: boolean
   contextRowShown: boolean
   fleetStripVisible: boolean
-  error: string | null
+  errorShown: boolean
+  errorCell: ReadableCell<string | null>
   showToolCalls: boolean
   /** Name of the view that pins tool calls hidden; null when the global setting decides. */
   toolCallsPinnedBy: string | null
   tailBannerShown: boolean
-  normalizedSearchQuery: string
+  searching: boolean
   theme: TuiThemePalette
   providerAccent: string
   showTabs: boolean
@@ -49,31 +51,30 @@ export type ReaderHeaderChromeContext = {
   followTail: boolean
   readerTitle: string
   readerContextMeta: string
-  contextUsage: ContextUsage | null
-  selectedSession: Session | null
-  contextUsageStatus: 'idle' | 'loading' | 'unavailable' | 'ready'
-  fleetStripSegments: InlineTextSegment[]
+  contextUsageCell: ReadableCell<ContextUsage | null>
+  contextUsageStatusCell: ReadableCell<'idle' | 'loading' | 'unavailable' | 'ready'>
+  fleetStripSegmentsCell: ReadableCell<InlineTextSegment[]>
   setShowToolCalls: React.Dispatch<React.SetStateAction<boolean>>
   setError: React.Dispatch<React.SetStateAction<string | null>>
   isScrollbackView: boolean
-  pendingNewCount: number
-  searchQuery: string
-  searchMatches: number[]
-  searchMatchIndex: number
+  pendingNewCountCell: ReadableCell<number>
+  searchQueryCell: ReadableCell<string>
+  searchMatchesCell: ReadableCell<number[]>
+  searchMatchIndexCell: Cell<number>
 }
 
 export function runReaderHeaderChrome(ctx: ReaderHeaderChromeContext) {
   const {
-    presentationFocusMode, viewAppTabs, isStreamView, contextRowShown, fleetStripVisible, error,
-    showToolCalls, toolCallsPinnedBy, tailBannerShown, normalizedSearchQuery, theme, providerAccent, showTabs,
-    transcriptView, followTail, readerTitle, readerContextMeta, contextUsage, selectedSession,
-    contextUsageStatus, fleetStripSegments, setShowToolCalls, setError, isScrollbackView,
-    pendingNewCount, searchQuery, searchMatches, searchMatchIndex,
+    presentationFocusMode, viewAppTabs, isStreamView, contextRowShown, fleetStripVisible, errorShown, errorCell,
+    showToolCalls, toolCallsPinnedBy, tailBannerShown, searching, theme, providerAccent, showTabs,
+    transcriptView, followTail, readerTitle, readerContextMeta, contextUsageCell,
+    contextUsageStatusCell, fleetStripSegmentsCell, setShowToolCalls, setError, isScrollbackView,
+    pendingNewCountCell, searchQueryCell, searchMatchesCell, searchMatchIndexCell,
   } = ctx
 return {
   rows: (!presentationFocusMode && viewAppTabs ? 1 : 0) + (!presentationFocusMode && !isStreamView ? 2 : 0)
-    + (contextRowShown ? 1 : 0) + (fleetStripVisible ? 1 : 0) + (error ? 2 : 0) + (!showToolCalls ? 1 : 0)
-    + (tailBannerShown ? 2 : 0) + (normalizedSearchQuery ? 2 : 0),
+    + (contextRowShown ? 1 : 0) + (fleetStripVisible ? 1 : 0) + (errorShown ? 2 : 0) + (!showToolCalls ? 1 : 0)
+    + (tailBannerShown ? 2 : 0) + (searching ? 2 : 0),
   render: (chromeWidth: number) => (
     <>
     {!presentationFocusMode && viewAppTabs ? (
@@ -105,37 +106,34 @@ return {
       </box>
     ) : null}
 
-    {!presentationFocusMode && !isStreamView && contextUsage ? (
+    {contextRowShown ? (
       <box paddingX={1}>
-        <SpanText wrapMode="none">
-          {renderInlineTextSegments(
-            contextBarSegments(contextUsage.totalTokens, contextUsage.maxTokens, contextUsage.percentage, theme),
-            chromeWidth - 4,
-            theme.dim,
-          )}
-        </SpanText>
-      </box>
-    ) : !presentationFocusMode && !isStreamView && selectedSession?.provider === 'claude' && contextUsageStatus === 'loading' ? (
-      <box paddingX={1}>
-        <text fg={theme.dim}>{fitText('Loading context usage…', chromeWidth - 4)}</text>
-      </box>
-    ) : !presentationFocusMode && !isStreamView && selectedSession?.provider === 'claude' && contextUsageStatus === 'unavailable' ? (
-      <box paddingX={1}>
-        <text fg={theme.dim}>{fitText('Context usage unavailable', chromeWidth - 4)}</text>
+        <Drawn from={[contextUsageCell, contextUsageStatusCell]}>{() => {
+          const contextUsage = contextUsageCell.get()
+          return contextUsage ? (
+            <SpanText wrapMode="none">
+              {renderInlineTextSegments(
+                contextBarSegments(contextUsage.totalTokens, contextUsage.maxTokens, contextUsage.percentage, theme),
+                chromeWidth - 4,
+                theme.dim,
+              )}
+            </SpanText>
+          ) : <text fg={theme.dim}>{fitText(contextUsageStatusCell.get() === 'loading' ? 'Loading context usage…' : 'Context usage unavailable', chromeWidth - 4)}</text>
+        }}</Drawn>
       </box>
     ) : null}
 
     {fleetStripVisible ? (
       <box paddingX={1} flexDirection="row" overflow="hidden">
-        <SpanText wrapMode="none">
-          {renderInlineTextSegments(fleetStripSegments, chromeWidth - 4, theme.dim)}
-        </SpanText>
+        <Drawn from={[fleetStripSegmentsCell]}>{() => <SpanText wrapMode="none">
+          {renderInlineTextSegments(fleetStripSegmentsCell.get(), chromeWidth - 4, theme.dim)}
+        </SpanText>}</Drawn>
       </box>
     ) : null}
 
-    {error ? (
+    {errorShown ? (
       <box paddingX={1} marginTop={1}>
-        <text fg={theme.red}>{fitText(error, chromeWidth - 4)}</text>
+        <text fg={theme.red}><Drawn from={[errorCell]}>{() => fitText(errorCell.get() ?? '', chromeWidth - 4)}</Drawn></text>
       </box>
     ) : null}
 
@@ -158,26 +156,26 @@ return {
     {/* Reserved while reading history elsewhere; SCROLLBACK leaves the tail
         on every scroll, and two rows appearing above the text would jolt
         it, so there the banner exists only while it has something to say. */}
-    {!followTail && (!isScrollbackView || pendingNewCount > 0) ? (
+    {tailBannerShown ? (
       <box paddingX={1} marginTop={1}>
         <text fg={theme.amber}>
-          {pendingNewCount > 0
-            ? fitText(isBriefWording() ? `+${pendingNewCount} new · u unread · f tail` : `+${pendingNewCount} new messages waiting. Press u for first unread or f for live tail.`, chromeWidth - 4)
-            : ' '}
+          <Drawn from={[pendingNewCountCell]}>{() => pendingNewCountCell.get() > 0
+            ? fitText(isBriefWording() ? `+${pendingNewCountCell.get()} new · u unread · f tail` : `+${pendingNewCountCell.get()} new messages waiting. Press u for first unread or f for live tail.`, chromeWidth - 4)
+            : ' '}</Drawn>
         </text>
       </box>
     ) : null}
 
-    {normalizedSearchQuery ? (
+    {searching ? <Drawn from={[searchQueryCell, searchMatchesCell, searchMatchIndexCell]}>{() => (
       <box paddingX={1} marginTop={1}>
         <text fg={theme.dim}>
           {fitText(
-            `/${searchQuery}  ${searchMatches.length === 0 ? 'no matches' : `${searchMatchIndex + 1}/${searchMatches.length} matches`}`,
+            `/${searchQueryCell.get()}  ${searchMatchesCell.get().length === 0 ? 'no matches' : `${searchMatchIndexCell.get() + 1}/${searchMatchesCell.get().length} matches`}`,
             chromeWidth - 4,
           )}
         </text>
       </box>
-    ) : null}
+    )}</Drawn> : null}
 
     </>
   ),
@@ -190,7 +188,8 @@ export type EmbeddedComposerChromeContext = {
   presentationHidesComposer: boolean
   embeddedComposer: boolean
   composerDockHeight: number
-  stripStatRow: InlineTextSegment[] | null
+  stripStatRowCell: ReadableCell<InlineTextSegment[] | null>
+  composerStripCell: ReadableCell<unknown>
   theme: TuiThemePalette
   chatComposerFocused: boolean
   composerIcon?: string
@@ -209,7 +208,7 @@ export type EmbeddedComposerChromeContext = {
   hoverComposerStatus: (site: 'chat' | 'dock', event: { x: number; currentTarget: { x: number; } | null; }, segments: InlineTextSegment[], width: number) => void
   setComposerStatusHover: React.Dispatch<React.SetStateAction<{ site: 'chat' | 'dock'; index: number; } | null>>
   composerAccentColor: string
-  composerStatusHover: { site: 'chat' | 'dock'; index: number; } | null
+  composerStatusHoverCell: Cell<{ site: 'chat' | 'dock'; index: number; } | null>
   runWidgetCommand?: (id: string) => void
   chatComposerHintWidth: number
   visibleComposerSending: boolean
@@ -224,8 +223,8 @@ export function runEmbeddedComposerChrome(ctx: EmbeddedComposerChromeContext) {
     composerTextareaRef, renderComposerTextarea, submitComposerFromDock,
     composerDockTextareaHeight, chatComposerStatusWidth, chatComposerStatsWidth, composerSlashHint,
     clickComposerStatus, composerDockStatsFor, composerDraftState, hoverComposerStatus,
-    setComposerStatusHover, composerAccentColor, composerStatusHover, chatComposerHintWidth,
-    visibleComposerSending, composerDockSendingHintSegments, chatComposerHintFitted, stripStatRow, runWidgetCommand,
+    setComposerStatusHover, composerAccentColor, composerStatusHoverCell, chatComposerHintWidth,
+    visibleComposerSending, composerDockSendingHintSegments, chatComposerHintFitted, stripStatRowCell, composerStripCell, runWidgetCommand,
   } = ctx
 return !composerWindowOpen && !composerHidden && !presentationHidesComposer && embeddedComposer ? {
   rows: composerDockHeight,
@@ -272,11 +271,14 @@ return !composerWindowOpen && !composerHidden && !presentationHidesComposer && e
             })}
           </box>
         </box>
-        {stripStatRow ? (
-          <box id="chat-composer-strip-stats" height={1} flexShrink={0} overflow="hidden" paddingX={1}>
-            <SpanText fg={theme.dim} wrapMode="none" selectable={false}>{renderInlineTextSegments(stripStatRow, Math.max(chatComposerStatusWidth - 2, 1), theme.dim)}</SpanText>
-          </box>
-        ) : null}
+        <Drawn from={[stripStatRowCell]}>{() => {
+          const stripStatRow = stripStatRowCell.get()
+          return stripStatRow ? (
+            <box id="chat-composer-strip-stats" height={1} flexShrink={0} overflow="hidden" paddingX={1}>
+              <SpanText fg={theme.dim} wrapMode="none" selectable={false}>{renderInlineTextSegments(stripStatRow, Math.max(chatComposerStatusWidth - 2, 1), theme.dim)}</SpanText>
+            </box>
+          ) : null
+        }}</Drawn>
         <box
           id="chat-composer-status"
           position="absolute"
@@ -292,7 +294,7 @@ return !composerWindowOpen && !composerHidden && !presentationHidesComposer && e
             <text id="chat-composer-focus-state" fg={composerSlashHint ? composerAccentColor : theme.dim} wrapMode="none" selectable={false}>
               {composerSlashHint
                 ? fitText(composerSlashHint, chatComposerStatsWidth)
-                : <DraftLengthSpans draft={composerDraftState} build={composerDockStatsFor} width={chatComposerStatsWidth} padFg={theme.dim} hover={composerStatusHover?.site === 'chat' ? { index: composerStatusHover.index, bg: theme.surface3 } : null} />}
+                : <Drawn from={[composerStatusHoverCell, composerStripCell]}>{() => { const composerStatusHover = composerStatusHoverCell.get(); return <DraftLengthSpans draft={composerDraftState} build={composerDockStatsFor} width={chatComposerStatsWidth} padFg={theme.dim} hover={composerStatusHover?.site === 'chat' ? { index: composerStatusHover.index, bg: theme.surface3 } : null} /> }}</Drawn>}
             </text>
           </box>
           <box flexGrow={1} />
@@ -318,8 +320,8 @@ export type ReaderFooterChromeContext = {
   theme: TuiThemePalette
   visibleComposerSending: boolean
   composerSendStartedAt: number | null
-  composerWaitingStatusSeed: string
-  composerWaitingSuffix: string | null
+  composerWaitingStatusSeedCell: ReadableCell<string>
+  composerWaitingSuffixCell: ReadableCell<string | null>
   workingAnimation?: ViewWorkingAnimation
   composerWaitingOnUser: 'Waiting for your answer' | 'Waiting for your approval' | null
   visibleAwaitingPersistedTurn: boolean
@@ -334,8 +336,8 @@ export type ReaderFooterChromeContext = {
 export function runReaderFooterChrome(ctx: ReaderFooterChromeContext) {
   const {
     chatTurnStatusRows, idleTickerShown, embeddedComposerChrome, densityState, theme,
-    visibleComposerSending, composerSendStartedAt, composerWaitingStatusSeed,
-    composerWaitingSuffix, workingAnimation, composerWaitingOnUser, visibleAwaitingPersistedTurn, followTail,
+    visibleComposerSending, composerSendStartedAt, composerWaitingStatusSeedCell,
+    composerWaitingSuffixCell, workingAnimation, composerWaitingOnUser, visibleAwaitingPersistedTurn, followTail,
     visibleTranscriptCards, turnRunningForComposer, embeddedComposer, idleTickerOff,
     selectedSessionKey,
   } = ctx
@@ -354,15 +356,15 @@ return {
         <text fg={theme.cyan} wrapMode="none">{'● '}</text>
         <box flexGrow={1}>
           {visibleComposerSending ? (
-            <ComposerWaitingStatus
+            <Drawn from={[composerWaitingStatusSeedCell]}>{() => <ComposerWaitingStatus
               startedAt={composerSendStartedAt}
-              seed={composerWaitingStatusSeed}
-              suffix={composerWaitingSuffix}
+              seed={composerWaitingStatusSeedCell.get()}
+              suffix={composerWaitingSuffixCell}
               theme={theme}
               width={Math.max(chromeWidth - densityState.bodyIndent - 6, 16)}
               animation={workingAnimation}
               message={composerWaitingOnUser}
-            />
+            />}</Drawn>
           ) : workingAnimation === 'flash' && !visibleAwaitingPersistedTurn ? (
             <ComposerWaitingStatus
               startedAt={null}

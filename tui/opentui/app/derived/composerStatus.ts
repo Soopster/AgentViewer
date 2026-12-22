@@ -11,7 +11,6 @@ import { contextBarColor, formatContextUsageChip, planLimitSegments, stripEntryS
 import type { StripStatEntry } from '../../../../lib/sessionStripStats'
 import { PERMISSION_MODE_GLYPH, PERMISSION_MODE_LABEL } from '../pickers'
 import { type PendingPermission } from '../../../../lib/permissions'
-import { type QuestionPickerPlan } from './questionPicker'
 import { tuiGlyph } from '../../icons'
 import type { ViewIconSet } from '../../../viewSpec'
 import { type TuiSessionDetail } from '../../../../lib/tui/service'
@@ -163,7 +162,7 @@ export type ComposerStatusBlockHeightContext = {
   composerTargetSession: Session | null
   sessionDetail: TuiSessionDetail | null
   pendingPermissions: PendingPermission[]
-  questionPickerPlan: QuestionPickerPlan | null
+  questionPickerRows: number
   width: number
 }
 
@@ -175,7 +174,7 @@ export function runComposerStatusBlockHeight(ctx: ComposerStatusBlockHeightConte
     hasComposerStatusMessage, visibleLiveText, visibleComposerError, hideLiveText,
     liveAssistantTextCardVisible, visibleAwaitingPersistedTurn, liveStatus, hasLiveReasoning,
     hideLiveReasoning, reattachedRunning, composerTargetSession, sessionDetail, pendingPermissions,
-    questionPickerPlan, width,
+    questionPickerRows, width,
   } = ctx
 return (() => {
   if (presentationHidesComposer) return 0
@@ -206,10 +205,10 @@ return (() => {
     const permission = pendingPermissions[0]!
     const questions = permission.questions ?? []
     if (questions.length > 0) {
-      // Measured by questionPickerPlan, which the render reads too — a flat
+      // Measured by questionPickerPlan (its rows), which the render reads too — a flat
       // budget leaves the card too few rows and the option lines composite
       // on top of the question line.
-      rows += questionPickerPlan?.rows ?? 0
+      rows += questionPickerRows
     } else {
       const permInnerWidth = Math.max(width - 8, 20)
       // border(2) + outer padding(1) + title(1) + options marginTop(1)

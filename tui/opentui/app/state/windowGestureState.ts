@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import { useRef,  } from 'react'
 import { type WindowGroupKey, type WindowWeights, type WindowDropZone } from '../../windowLayout'
@@ -21,26 +22,25 @@ export function useWindowGestureState() {
   // surface window (by its title). `pane` and `fromPane` are window indices.
   // `tab` is set when a tab is dragged out of a frame's tab strip; `title` when
   // the pointer is over a window's title row, where a drop adds a tab.
-  const [sessionDrag, setSessionDrag] = useDistinctState<{ session: Session | null; surface?: WindowSurfaceId; tab?: string; reader?: boolean; fromPane: number | null; zone: WindowDropZone | null; pane: number | null; insert: WindowDropZone | null; title?: boolean; x: number; y: number } | null>(null)
+  const sessionDragCell = useCell<{ session: Session | null; surface?: WindowSurfaceId; tab?: string; reader?: boolean; fromPane: number | null; zone: WindowDropZone | null; pane: number | null; insert: WindowDropZone | null; title?: boolean; x: number; y: number } | null>(null), setSessionDrag = sessionDragCell.set
   const sessionPressRef = useRef<{ session: Session | null; surface?: WindowSurfaceId; tab?: string; reader?: boolean; fromPane: number | null; x: number; y: number; dragging: boolean; onClick?: () => void; strip?: boolean; reordered?: boolean } | null>(null)
   // A press is under way: a full-screen layer takes the rest of the gesture, so
   // a drag that leaves a one-row tab or rail row on its first motion is not
   // captured by whatever it moved onto.
-  const [sessionPressing, setSessionPressing] = useDistinctState(false)
+  const sessionPressingCell = useCell(false), setSessionPressing = sessionPressingCell.set
   // The divider between the reader and its panes, while it is dragged.
   // Which divider is being dragged: the reader's, or the second one (the grid's rows, a stack's first pane).
   // The third, `bottom`, is between the grid's bottom-row panes.
   // `{ group, index }` is the border after member `index` of a group of panes.
-  const [splitDividerDragging, setSplitDividerDragging] = useDistinctState<'primary' | 'secondary' | { group: WindowGroupKey; index: number } | null>(null)
+  const splitDividerDraggingCell = useCell<'primary' | 'secondary' | { group: WindowGroupKey; index: number } | null>(null), setSplitDividerDragging = splitDividerDraggingCell.set
   const [splitSecondaryShare, setSplitSecondaryShare] = useEngineeringWorkspaceState<number>('splitSecondaryShare', SPLIT_SHARE_EVEN)
   const [splitBottomShare, setSplitBottomShare] = useEngineeringWorkspaceState<number>('splitBottomShare', SPLIT_SHARE_EVEN)
   // Every shared border between panes: relative sizes per group (windowLayout.ts).
   const [splitWeights, setSplitWeights] = useEngineeringWorkspaceState<WindowWeights>('splitWeights', {})
-  const [hoveredWindowBorder, setHoveredWindowBorder] = useDistinctState<string | null>(null)
+  const hoveredWindowBorderCell = useCell<string | null>(null), setHoveredWindowBorder = hoveredWindowBorderCell.set
 
-  const [secondaryDividerHovered, setSecondaryDividerHovered] = useDistinctState(false)
-  const [splitDividerHovered, setSplitDividerHovered] = useDistinctState(false)
-  const [splitDividerPoint, setSplitDividerPoint] = useDistinctState<{ x: number; y: number } | null>(null)
+  const secondaryDividerHoveredCell = useCell(false), setSecondaryDividerHovered = secondaryDividerHoveredCell.set
+  const splitDividerPointCell = useCell<{ x: number; y: number } | null>(null), setSplitDividerPoint = splitDividerPointCell.set
   const readerTitleClickRef = useRef<{ x: number; y: number; at: number } | null>(null)
   // Press, move, release — shared by every rail row and pane title, through
   // stable wrappers so the rail's row cache is not rebuilt per render. The
@@ -65,11 +65,11 @@ export function useWindowGestureState() {
   })
 
   return {
-    windowPickerKeyHandlerRef, windowAreaRef, windowOverflowRef, sessionDrag, setSessionDrag,
-    sessionPressRef, sessionPressing, setSessionPressing, splitDividerDragging,
+    windowPickerKeyHandlerRef, windowAreaRef, windowOverflowRef, sessionDragCell, setSessionDrag,
+    sessionPressRef, sessionPressingCell, setSessionPressing, splitDividerDraggingCell,
     setSplitDividerDragging, splitSecondaryShare, setSplitSecondaryShare, splitBottomShare,
-    setSplitBottomShare, splitWeights, setSplitWeights, hoveredWindowBorder,
-    setHoveredWindowBorder, secondaryDividerHovered, setSecondaryDividerHovered, splitDividerPoint,
+    setSplitBottomShare, splitWeights, setSplitWeights, hoveredWindowBorderCell,
+    setHoveredWindowBorder, secondaryDividerHoveredCell, setSecondaryDividerHovered, splitDividerPointCell,
     setSplitDividerPoint, readerTitleClickRef, sessionDragImplRef, splitPaneActionsRef,
   }
 }

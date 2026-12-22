@@ -1,5 +1,7 @@
 /** @jsxImportSource @opentui/react */
+import { drawn } from '../cell'
 import { steady } from '../../../lib/plugins/steady'
+import { useOfferedServices } from './liveServices'
 import { useAppValue } from '../../../lib/plugins/useAppValue'
 // A TUI shell slot for plugin widgets. The corner is a column at the top-right
 // that sizes to what its widgets draw, so an empty slot covers no cells and
@@ -32,16 +34,18 @@ const steadyWidget = (view: TuiPluginWidget) => steady(view as unknown as React.
 export const CORNER_WIDGET_MAX_WIDTH = 76
 
 /** Reserves the rows drawn by the top-bar widgets. */
-export const TopBarWidgetHost = memo(function TopBarWidgetHost({ widgets, onRowsChange, ...props }: Omit<TuiPluginWidgetProps, 'slot'> & {
+export const TopBarWidgetHost = memo(function TopBarWidgetHost({ widgets, onRowsChange, services: provided, ...props }: Omit<TuiPluginWidgetProps, 'slot' | 'services'> & {
+  services?: { readonly [id: string]: unknown }
   widgets: readonly LoadedPluginWidget<TuiPluginWidget>[]
   onRowsChange: (rows: number) => void
 }) {
+  const offered = useOfferedServices(provided, () => true) as TuiPluginWidgetProps['services']
   if (!widgets.length) return null
   const width = Math.floor(props.width / widgets.length)
   return <box id="plugin-widget-slot:top-bar" width={props.width} minHeight={1} maxHeight={props.height}
     flexShrink={0} flexDirection="row" overflow="hidden" onSizeChange={function () { onRowsChange(this.height) }}>
     {widgets.map(widget => { const { pluginId, id } = widget, Widget = steadyWidget(widget.view); return <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
-      <Widget {...props} services={{ notifications: tuiNotifications.service, ...props.services }} width={width} slot="top-bar" />
+      <Widget {...props} services={{ notifications: tuiNotifications.service, ...offered }} width={width} slot="top-bar" />
     </WidgetBoundary> })}
   </box>
 })

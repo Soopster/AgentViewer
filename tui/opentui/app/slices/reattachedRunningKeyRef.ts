@@ -1,6 +1,7 @@
-import type { ComposerSessions } from '../../../../lib/composerSessions'
 /** @jsxImportSource @opentui/react */
-import type { WorkspaceContextValue } from '../../workspaceContext'
+import { useComposerSessionCell } from '../composerSessionCell'
+import type { ComposerSessions } from '../../../../lib/composerSessions'
+import { type WorkspaceContextValue } from '../../workspaceContext'
 import { useComposerSessionState } from '../../../../lib/composerSessions'
 import React, { useRef } from 'react'
 import { useStableEvent } from '../../useStableEvent'
@@ -31,14 +32,14 @@ export function useReattachedRunningKeyRefGroup(ctx: UseReattachedRunningKeyRefG
   // poll never treats that session as reattached.
   const ownedTurnKeyRef = composerSessions.ref<string | null>(composerOwnerKey, 'ownedTurnKeyRef', null)
   const {
-    questionFocusIndex, setQuestionFocusIndex, questionOptionIndex, setQuestionOptionIndex,
-    questionSelections, setQuestionSelections, questionFreeformAnswers, setQuestionFreeformAnswers,
-    questionFreeformEditing, setQuestionFreeformEditing, questionPermissionIdRef,
-    composerWaitingSeed, setComposerWaitingSeed, composerError, setComposerError, hasLiveText,
+    questionFocusIndexCell, setQuestionFocusIndex, questionOptionIndexCell, setQuestionOptionIndex,
+    questionSelectionsCell, setQuestionSelections, questionFreeformAnswersCell, setQuestionFreeformAnswers,
+    questionFreeformEditingCell, setQuestionFreeformEditing, questionPermissionIdRef,
+    composerWaitingSeedCell, setComposerWaitingSeed, composerErrorCell, setComposerError, hasLiveText,
     setComposerLiveText, hasLiveReasoning, setComposerLiveReasoning,
     setComposerThinkingTokens, liveTranscriptMessages, setLiveTranscriptMessages, liveTranscriptStore,
     localCommandOutputs, setLocalCommandOutputs, queuedComposerSends, setQueuedComposerSends,
-    queuedComposerSendsRef, composerQueueDurable, setComposerQueueDurable, runningRegistryReady,
+    queuedComposerSendsRef, composerQueueDurableCell, setComposerQueueDurable, runningRegistryReady,
     setRunningRegistryReady,
   } = useQuestionPickerState({
     composerSessions, composerOwnerKey, workspaceContext,
@@ -55,37 +56,36 @@ export function useReattachedRunningKeyRefGroup(ctx: UseReattachedRunningKeyRefG
   const activeComposerTurnRequestIdRef = composerSessions.ref<string | null>(composerOwnerKey, 'activeComposerTurnRequestIdRef', null)
   // Last message delivered INTO the running turn via native steering — shown
   // in the composer status line while the turn is still streaming.
-  const [steeredSendNotice, setSteeredSendNotice] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'steeredSendNotice', null)
+  const steeredSendNoticeCell = useComposerSessionCell<string | null>(composerSessions, composerOwnerKey, 'steeredSendNotice', null), setSteeredSendNotice = steeredSendNoticeCell.set
   const steeredEchoCounterRef = useRef(0)
   const steeredComposerSendsRef = composerSessions.ref<SteeredComposerSend[]>(composerOwnerKey, 'steeredComposerSendsRef', [])
   const {
-    livePromptSuggestion, setLivePromptSuggestion, liveStatus, setLiveStatus, speakingSubagentIds,
-    setLiveSubagentText, liveOutputTokens, setLiveOutputTokens, liveToolActivities,
-    setLiveToolActivities, taskBudgetTokens, composerEnableWorkflow, setComposerEnableWorkflow,
-    tuiEffort, setTuiEffort, tuiPermissionModeByKey, setTuiPermissionModeByKey,
-    tuiPermissionModeByKeyRef, tuiCodexApprovalByKey, setTuiCodexApprovalByKey, tuiAddedDirsByKey,
-    setTuiAddedDirsByKey, tuiAddedDirsByKeyRef,
+    livePromptSuggestionCell, setLivePromptSuggestion, liveStatusCell, setLiveStatus, speakingSubagentIds,
+    setLiveSubagentText, liveOutputTokensCell, setLiveOutputTokens, liveToolActivitiesCell,
+    setLiveToolActivities, taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow,
+    tuiEffortCell, setTuiEffort, tuiPermissionModeByKeyCell, setTuiPermissionModeByKey,
+    tuiPermissionModeByKeyRef, tuiCodexApprovalByKeyCell, setTuiCodexApprovalByKey, tuiAddedDirsByKeyCell,
+    setTuiAddedDirsByKey,
   } = useLiveTurnState({
     composerSessions, composerOwnerKey,
   })
 
   return {
-    reattachedRunningKeyRef, reattachMarksRef, ownedTurnKeyRef, questionFocusIndex,
-    setQuestionFocusIndex, questionOptionIndex, setQuestionOptionIndex, questionSelections,
-    setQuestionSelections, questionFreeformAnswers, setQuestionFreeformAnswers,
-    questionFreeformEditing, setQuestionFreeformEditing, questionPermissionIdRef,
-    composerWaitingSeed, setComposerWaitingSeed, composerError, setComposerError, hasLiveText,
+    reattachedRunningKeyRef, reattachMarksRef, ownedTurnKeyRef, questionFocusIndexCell,
+    setQuestionFocusIndex, questionOptionIndexCell, setQuestionOptionIndex, questionSelectionsCell,
+    setQuestionSelections, questionFreeformAnswersCell, setQuestionFreeformAnswers,
+    questionFreeformEditingCell, setQuestionFreeformEditing, questionPermissionIdRef,
+    composerWaitingSeedCell, setComposerWaitingSeed, composerErrorCell, setComposerError, hasLiveText,
     setComposerLiveText, hasLiveReasoning, setComposerLiveReasoning,
     setComposerThinkingTokens, liveTranscriptMessages, setLiveTranscriptMessages, liveTranscriptStore,
     localCommandOutputs, setLocalCommandOutputs, queuedComposerSends, setQueuedComposerSends,
-    queuedComposerSendsRef, composerQueueDurable, runningRegistryReady, setRunningRegistryReady,
-    commitQueuedComposerSends, activeComposerTurnRequestIdRef, steeredSendNotice,
-    setSteeredSendNotice, steeredEchoCounterRef, steeredComposerSendsRef, livePromptSuggestion,
-    setLivePromptSuggestion, liveStatus, setLiveStatus, speakingSubagentIds, setLiveSubagentText,
-    liveOutputTokens, setLiveOutputTokens, liveToolActivities, setLiveToolActivities,
-    taskBudgetTokens, composerEnableWorkflow, setComposerEnableWorkflow, tuiEffort, setTuiEffort,
-    tuiPermissionModeByKey, setTuiPermissionModeByKey, tuiPermissionModeByKeyRef,
-    tuiCodexApprovalByKey, setTuiCodexApprovalByKey, tuiAddedDirsByKey, setTuiAddedDirsByKey,
-    tuiAddedDirsByKeyRef,
+    queuedComposerSendsRef, composerQueueDurableCell, runningRegistryReady, setRunningRegistryReady,
+    commitQueuedComposerSends, activeComposerTurnRequestIdRef, steeredSendNoticeCell,
+    setSteeredSendNotice, steeredEchoCounterRef, steeredComposerSendsRef, livePromptSuggestionCell,
+    setLivePromptSuggestion, liveStatusCell, setLiveStatus, speakingSubagentIds, setLiveSubagentText,
+    liveOutputTokensCell, setLiveOutputTokens, liveToolActivitiesCell, setLiveToolActivities,
+    taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow, tuiEffortCell, setTuiEffort,
+    tuiPermissionModeByKeyCell, setTuiPermissionModeByKey, tuiPermissionModeByKeyRef,
+    tuiCodexApprovalByKeyCell, setTuiCodexApprovalByKey, tuiAddedDirsByKeyCell, setTuiAddedDirsByKey,
   }
 }

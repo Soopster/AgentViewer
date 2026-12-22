@@ -185,7 +185,7 @@ registerHostCommand(['velocity-scroll'], (ctx, id, locals) => {
 })
 
 registerHostCommand(['mode'], (ctx, id, locals) => {
-    const { composerAgentOptions, composerTargetSession, cycleClaudeComposerPermissionMode, provider, selectedSession, setCodexCollaborationMode, setTuiCopilotMode, setTuiOpenCodeAgent, showToggleOutcome, tuiCodexModeByKeyRef } = ctx
+    const { composerAgentOptions, composerTargetSession, cycleClaudeComposerPermissionMode, provider, selectedSession, setCodexCollaborationMode, setTuiCopilotMode, setTuiOpenCodeAgent, showToggleOutcome, tuiCodexModeByKey } = ctx
     switch (id) {
       case 'mode':
         {
@@ -214,7 +214,7 @@ registerHostCommand(['mode'], (ctx, id, locals) => {
           break
         }
         if (target?.provider === 'codex') {
-          const next = tuiCodexModeByKeyRef.current[sessionKey(target)] === 'plan' ? 'default' : 'plan'
+          const next = tuiCodexModeByKey[sessionKey(target)] === 'plan' ? 'default' : 'plan'
           setCodexCollaborationMode(target, next)
           showToggleOutcome('Codex mode:', next)
           break

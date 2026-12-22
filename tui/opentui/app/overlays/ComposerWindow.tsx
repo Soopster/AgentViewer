@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/react */
+import { Drawn, type ReadableCell } from '../../cell'
 import { SpanText } from '../../SpanText'
 import type { TuiThemePalette } from '../../../theme'
-import type { QuietWorkspaceState } from '../../workspaceContext'
+import { type QuietWorkspaceState } from '../../workspaceContext'
 import React from 'react'
 import { type TextareaRenderable } from '@opentui/core'
 import { ComposerStatusWidgetHost } from '../../shell/PluginWidgetHost'
@@ -21,7 +22,7 @@ type ComposerWindowProps = {
   composerWindowBorderTitle: string
   composerTextareaRef: React.RefObject<TextareaRenderable | null>
   composerWindowHeaderHeight: 2
-  composerWindowMetaSegments: InlineTextSegment[]
+  composerWindowMetaSegmentsCell: ReadableCell<InlineTextSegment[]>
   composerWindowContentWidth: number
   composerWindowEditorHeight: number
   renderComposerTextarea: (onSubmit: () => void, options?: { height?: number; width?: number; variant?: 'chat'; background?: string; }) => React.ReactNode
@@ -51,7 +52,7 @@ export function ComposerWindow(props: ComposerWindowProps) {
     composerWindowOpen, presentationHidesComposer, composerWindowTop, composerWindowLeft,
     composerWindowWidth, composerWindowHeight, composerAccentColor, theme,
     composerWindowBorderTitle, composerTextareaRef, composerWindowHeaderHeight,
-    composerWindowMetaSegments, composerWindowContentWidth, composerWindowEditorHeight,
+    composerWindowMetaSegmentsCell, composerWindowContentWidth, composerWindowEditorHeight,
     renderComposerTextarea, submitComposerFromWindow, composerWindowTextareaWidth,
     renderComposerMentionPanel, composerHistoryOpen, composerStashOpen, renderComposerSlashPanel,
     renderComposerHistoryPanel, renderComposerStashPanel, renderComposerRewindPanel,
@@ -91,9 +92,9 @@ export function ComposerWindow(props: ComposerWindowProps) {
             flexDirection="row"
             alignItems="center"
           >
-            <SpanText fg={theme.dim} wrapMode="none">
-              {renderInlineTextSegments(composerWindowMetaSegments, composerWindowContentWidth, theme.dim)}
-            </SpanText>
+            <Drawn from={[composerWindowMetaSegmentsCell]}>{() => <SpanText fg={theme.dim} wrapMode="none">
+              {renderInlineTextSegments(composerWindowMetaSegmentsCell.get(), composerWindowContentWidth, theme.dim)}
+            </SpanText>}</Drawn>
           </box>
 
           <box

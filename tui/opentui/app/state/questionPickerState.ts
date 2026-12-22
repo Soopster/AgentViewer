@@ -1,10 +1,11 @@
+/** @jsxImportSource @opentui/react */
+import { useComposerSessionCell } from '../composerSessionCell'
+import { useCell, drawn } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
-/** @jsxImportSource @opentui/react */
-import type { WorkspaceContextValue } from '../../workspaceContext'
+import { type WorkspaceContextValue, useWorkspaceState } from '../../workspaceContext'
 import { useComposerSessionSelect, useComposerSessionState } from '../../../../lib/composerSessions'
 import React, { useRef,  } from 'react'
-import { useWorkspaceState } from '../../workspaceContext'
 import { readComposerQueue } from '../../../../lib/tuiComposerState'
 import { type ThreadedMessage } from '../../../../lib/threading'
 import { type QueuedComposerSend } from '../types'
@@ -26,14 +27,14 @@ export function useQuestionPickerState(ctx: UseQuestionPickerStateContext) {
   } = ctx
 
   // AskUserQuestion picker state (keyed off the active pending permission's id).
-  const [questionFocusIndex, setQuestionFocusIndex] = useDistinctState(0)
-  const [questionOptionIndex, setQuestionOptionIndex] = useDistinctState(0)
-  const [questionSelections, setQuestionSelections] = useDistinctState<Record<number, string[]>>({})
-  const [questionFreeformAnswers, setQuestionFreeformAnswers] = useDistinctState<Record<number, string>>({})
-  const [questionFreeformEditing, setQuestionFreeformEditing] = useDistinctState(false)
+  const questionFocusIndexCell = useCell(0), setQuestionFocusIndex = questionFocusIndexCell.set
+  const questionOptionIndexCell = useCell(0), setQuestionOptionIndex = questionOptionIndexCell.set
+  const questionSelectionsCell = useCell<Record<number, string[]>>({}), setQuestionSelections = questionSelectionsCell.set
+  const questionFreeformAnswersCell = useCell<Record<number, string>>({}), setQuestionFreeformAnswers = questionFreeformAnswersCell.set
+  const questionFreeformEditingCell = useCell(false), setQuestionFreeformEditing = questionFreeformEditingCell.set
   const questionPermissionIdRef = useRef<string | null>(null)
-  const [composerWaitingSeed, setComposerWaitingSeed] = useComposerSessionState(composerSessions, composerOwnerKey, 'composerWaitingSeed', '')
-  const [composerError, setComposerError] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'composerError', null)
+  const composerWaitingSeedCell = useComposerSessionCell(composerSessions, composerOwnerKey, 'composerWaitingSeed', ''), setComposerWaitingSeed = composerWaitingSeedCell.set
+  const composerErrorCell = useComposerSessionCell<string | null>(composerSessions, composerOwnerKey, 'composerError', null), setComposerError = composerErrorCell.set
   // Whether there is any, not the text: what a turn streams is drawn from liveTurn.tsx.
   const [hasLiveText, setComposerLiveText] = useComposerSessionSelect<string, boolean>(composerSessions, composerOwnerKey, 'composerLiveText', '', hasText)
   // Reasoning streams on its own dim channel (see liveReasoning render below).
@@ -52,18 +53,18 @@ export function useQuestionPickerState(ctx: UseQuestionPickerStateContext) {
   const [queuedComposerSends, setQueuedComposerSends] = useWorkspaceState<QueuedComposerSend[]>('queuedComposerSends', () =>
     workspaceContext.runtime.values.get('legacyInitialWorkspace') === true ? readComposerQueue(isQueuedComposerSend) : [])
   const queuedComposerSendsRef = useRef<QueuedComposerSend[]>(queuedComposerSends)
-  const [composerQueueDurable, setComposerQueueDurable] = useDistinctState(true)
+  const composerQueueDurableCell = useCell(true), setComposerQueueDurable = composerQueueDurableCell.set
   const [runningRegistryReady, setRunningRegistryReady] = useWorkspaceState('runningRegistryReady', false, false)
 
   return {
-    questionFocusIndex, setQuestionFocusIndex, questionOptionIndex, setQuestionOptionIndex,
-    questionSelections, setQuestionSelections, questionFreeformAnswers, setQuestionFreeformAnswers,
-    questionFreeformEditing, setQuestionFreeformEditing, questionPermissionIdRef,
-    composerWaitingSeed, setComposerWaitingSeed, composerError, setComposerError, hasLiveText,
+    questionFocusIndexCell, setQuestionFocusIndex, questionOptionIndexCell, setQuestionOptionIndex,
+    questionSelectionsCell, setQuestionSelections, questionFreeformAnswersCell, setQuestionFreeformAnswers,
+    questionFreeformEditingCell, setQuestionFreeformEditing, questionPermissionIdRef,
+    composerWaitingSeedCell, setComposerWaitingSeed, composerErrorCell, setComposerError, hasLiveText,
     setComposerLiveText, hasLiveReasoning, setComposerLiveReasoning,
     setComposerThinkingTokens, liveTranscriptMessages, setLiveTranscriptMessages, liveTranscriptStore,
     localCommandOutputs, setLocalCommandOutputs, queuedComposerSends, setQueuedComposerSends,
-    queuedComposerSendsRef, composerQueueDurable, setComposerQueueDurable, runningRegistryReady,
+    queuedComposerSendsRef, composerQueueDurableCell, setComposerQueueDurable, runningRegistryReady,
     setRunningRegistryReady,
   }
 }

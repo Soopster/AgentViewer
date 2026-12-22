@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { type Cell, drawn } from '../../cell'
 import type { MutableRefObject } from 'react'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -459,7 +460,7 @@ export type MoveComposerHistoryContext = {
   historyIndex: number
   openComposerHistory: (displayIndex?: number) => void
   cancelComposerHistory: () => void
-  composerHistoryIndex: number
+  composerHistoryIndex: Cell<number>
   selectComposerHistoryEntry: (displayIndex: number) => void
 }
 
@@ -486,7 +487,7 @@ export function runMoveComposerHistory(ctx: MoveComposerHistoryContext, delta: n
     return
   }
 
-  const nextDisplayIndex = composerHistoryIndex + delta
+  const nextDisplayIndex = composerHistoryIndex.get() + delta
   if (nextDisplayIndex < 0) {
     cancelComposerHistory()
     return

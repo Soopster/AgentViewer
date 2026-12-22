@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { Cell } from '../../cell'
 import type { RefObject } from 'react'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -39,9 +40,9 @@ export type UseToggleVoiceGroupContext = {
   writeWorkspaceDraft: (key: string, text: string) => void
   setComposerStash: React.Dispatch<React.SetStateAction<ComposerDraftSnapshot[]>>
   makeComposerSnapshot: () => ComposerDraftSnapshot
-  composerStash: ComposerDraftSnapshot[]
+  composerStashCell: Cell<ComposerDraftSnapshot[]>
   applyComposerSnapshot: (snapshot: ComposerDraftSnapshot) => void
-  composerStashIndex: number
+  composerStashIndex: Cell<number>
 }
 
 export function useToggleVoiceGroup(ctx: UseToggleVoiceGroupContext) {
@@ -53,7 +54,7 @@ export function useToggleVoiceGroup(ctx: UseToggleVoiceGroupContext) {
     setComposerSlashIndex, setComposerSlashDismissed, setComposerHistoryOpen,
     setComposerHistoryIndex, setComposerStashOpen, setComposerStashIndex,
     composerDraftStorageKeyRef, writeWorkspaceDraft, setComposerStash, makeComposerSnapshot,
-    composerStash, applyComposerSnapshot, composerStashIndex,
+    composerStashCell, applyComposerSnapshot, composerStashIndex,
   } = ctx
 
   const toggleVoice = useStableEvent(() => runToggleVoice({
@@ -119,6 +120,7 @@ export function useToggleVoiceGroup(ctx: UseToggleVoiceGroupContext) {
   })
 
   const stashComposerPrompt = useStableEvent(() => {
+    const composerStash = composerStashCell.get()
     const snapshot = makeComposerSnapshot()
     if (!snapshot.text.trim() && snapshot.attachments.length === 0 && snapshot.promptParts.length === 0) {
       showNotice('info', 'Composer is empty')
@@ -130,6 +132,7 @@ export function useToggleVoiceGroup(ctx: UseToggleVoiceGroupContext) {
   })
 
   const popComposerStash = useStableEvent(() => {
+    const composerStash = composerStashCell.get()
     const popped = composerStash[composerStash.length - 1] ?? null
     if (!popped) {
       showNotice('info', 'Composer stash is empty')
@@ -142,6 +145,7 @@ export function useToggleVoiceGroup(ctx: UseToggleVoiceGroupContext) {
   })
 
   const openComposerStashList = useStableEvent(() => {
+    const composerStash = composerStashCell.get()
     if (composerStash.length === 0) {
       showNotice('info', 'Composer stash is empty')
       return
@@ -155,12 +159,14 @@ export function useToggleVoiceGroup(ctx: UseToggleVoiceGroupContext) {
   })
 
   const selectComposerStashEntry = useStableEvent((displayIndex: number) => {
+    const composerStash = composerStashCell.get()
     if (composerStash.length === 0) return
     setComposerStashIndex(clamp(displayIndex, 0, composerStash.length - 1))
   })
 
   const commitComposerStashEntry = useStableEvent(() => {
-    const sourceIndex = composerStash.length - 1 - composerStashIndex
+    const composerStash = composerStashCell.get()
+    const sourceIndex = composerStash.length - 1 - composerStashIndex.get()
     const entry = composerStash[sourceIndex]
     if (!entry) return
     commitComposerStash(composerStash.filter((_, index) => index !== sourceIndex))

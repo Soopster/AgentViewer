@@ -499,7 +499,6 @@ export function runRefreshSessionMetadata(ctx: RefreshSessionMetadataContext, se
 export type RefreshSessionsContext = {
   sessionRequestRef: React.RefObject<number>
   setLoadingSessions: React.Dispatch<React.SetStateAction<boolean>>
-  setRefreshingSessions: React.Dispatch<React.SetStateAction<boolean>>
   providerSwitchRef: React.RefObject<boolean>
   setError: React.Dispatch<React.SetStateAction<string | null>>
   providerInstanceIdRef: React.RefObject<string | null>
@@ -516,27 +515,14 @@ export type RefreshSessionsContext = {
 
 export async function runRefreshSessions(ctx: RefreshSessionsContext, nextProvider: ProviderSelection, preserveSelection?: boolean | undefined, foreground?: boolean, poll = false) {
   const {
-    sessionRequestRef, setLoadingSessions, setRefreshingSessions, providerSwitchRef, setError,
+    sessionRequestRef, setLoadingSessions, providerSwitchRef, setError,
     providerInstanceIdRef, pendingInboxEditsRef, selectedSessionKeyRef, sessionsRef, setSessions,
     setSelectedSessionKey, openTabSessionsRef, otherSpaceProvidersRef, runningSessionsRef,
   } = ctx
   if (preserveSelection === undefined) preserveSelection = true
   if (foreground === undefined) foreground = true
   const requestId = ++sessionRequestRef.current
-  let refreshingIndicatorTimer: ReturnType<typeof setTimeout> | null = null
-  if (foreground) {
-    setLoadingSessions(true)
-    setRefreshingSessions(false)
-  } else {
-    // Most background refreshes are cache-hot and resolve within a frame.
-    // Rendering the status label on and immediately off made that harmless
-    // five-second poll contend with input and split-pane commits. Preserve
-    // feedback for a genuinely slow refresh without making the fast path a
-    // guaranteed pair of root renders.
-    refreshingIndicatorTimer = setTimeout(() => {
-      if (requestId === sessionRequestRef.current) setRefreshingSessions(true)
-    }, 150)
-  }
+  if (foreground) setLoadingSessions(true)
   if (!providerSwitchRef.current) setError(null)
 
   try {
@@ -594,10 +580,8 @@ export async function runRefreshSessions(ctx: RefreshSessionsContext, nextProvid
       setSelectedSessionKey(null)
     }
   } finally {
-    if (refreshingIndicatorTimer) clearTimeout(refreshingIndicatorTimer)
     if (requestId === sessionRequestRef.current) {
       setLoadingSessions(false)
-      setRefreshingSessions(false)
     }
   }
 }

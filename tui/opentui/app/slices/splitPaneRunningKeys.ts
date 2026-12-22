@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { type Cell, drawn, useDerivedData } from '../../cell'
 import { useMemo } from 'react'
 import { type RunningSessionRef } from '../../../../lib/types'
 import { COMPOSER_WINDOW_MAX_WIDTH, COMPOSER_WINDOW_MAX_HEIGHT } from '../layoutConstants'
@@ -6,7 +7,9 @@ import { computeComposerDraftShape } from '../composerInput'
 import { sessionKey } from '../sessionList'
 
 export type UseSplitPaneRunningKeysGroupContext = {
-  runningSessions: RunningSessionRef[]
+  /** The sessions with a window: only their turns are drawn there. */
+  windowSessionKeys: readonly string[]
+  runningSessionsCell: Cell<RunningSessionRef[]>
   rightPaneWidth: number
   taskPanelVisible: boolean
   surfacePanelOnRight: boolean
@@ -25,7 +28,7 @@ export type UseSplitPaneRunningKeysGroupContext = {
 
 export function useSplitPaneRunningKeysGroup(ctx: UseSplitPaneRunningKeysGroupContext) {
   const {
-    runningSessions, rightPaneWidth, taskPanelVisible, surfacePanelOnRight, showRail, sidebarWidth,
+    runningSessionsCell, windowSessionKeys, rightPaneWidth, taskPanelVisible, surfacePanelOnRight, showRail, sidebarWidth,
     readerAreaWidth, width, fullscreenMode, height, composerDraft, composerInReaderColumn = false,
     composerPromptIcon, embeddedComposer,
   } = ctx
@@ -33,13 +36,7 @@ export function useSplitPaneRunningKeysGroup(ctx: UseSplitPaneRunningKeysGroupCo
   // Which pane sessions have a turn in flight — drives the ◐ running glyph and
   // the working spinner, so a background agent's activity is visible without
   // switching to its tab.
-  const splitPaneRunningKeys = useMemo(() => {
-    const keys = new Set<string>()
-    for (const running of runningSessions) {
-      keys.add(sessionKey(running))
-    }
-    return keys
-  }, [runningSessions])
+  const splitPaneRunningKeys = useDerivedData([runningSessionsCell], () => new Set(runningSessionsCell.get().map(sessionKey).filter(key => windowSessionKeys.includes(key))))
 
   const textareaInnerWidth = Math.max(rightPaneWidth - 4, 10) - (composerPromptIcon && !embeddedComposer ? 2 : 0)
   const rightSidePanelVisible = taskPanelVisible || surfacePanelOnRight

@@ -698,6 +698,25 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   `STREAM_TURN=200` gives the harness's turn that many finished tool calls. CPU and peak footprint, with 200 calls (four pairs, both orders): 408 → 255 ms/s and 514 → 266MB; a turn with none is unchanged.
   They go through the saved transcript's own pipeline, expanded text left unformatted until it is read (`deferTranscriptCardSearchText`):
   1,000 finished calls retain 16MB rather than 35MB. `STREAM_KIND=tools`, `STREAM_SESSIONS=n` and `STREAM_MEMORY=1` measure the rest.
+- **What one component draws is a cell, not root state** (`tui/opentui/cell.ts`). The root has the whole app under it, so each
+  value it holds as state is a render of everything; it now holds 130, from 292, and `pluginBoundarySmoke.ts` fails above that
+  (lower the limit as state moves out). State stays in the root only when the root lays out from it: sessions and selection, windows,
+  focus, view, provider, theme. The rest: `useCell` (`useSteadyCell` for a poll, `useWorkspaceCell` / `useComposerSessionCell` for what is
+  kept), handed on as the cell.
+  - Handlers and effects `get()`. A component draws with `useCellValue`, `<Drawn from={[cells]}>` or `drawn(cells, …)`. The root reads only
+    a fact (`useDerived`, a primitive) or a small collection (`useDerivedData`). `useDerivedCell(cells, read, deps)` works a value out.
+  - **List every cell the code reads.** One left out never updates the screen. Tests throw for that, and for a plain `get()` while the
+    root renders. The perf harness turns both checks off (`guardRootReads(false)`): they cost ~4ms a tab switch, which read as a regression.
+  - **A derived cell stays the same cell when its value comes out equal**, so one changed dep at the head of a chain stops there. Without it
+    every rail row rendered on each tab switch. So never return a fresh `{}` as a
+    "something changed" signal: it is equal to the last one (the strip kept a disabled plugin's item). Return what it stands for.
+  - **A cell notifies before the render its caller also asked for.** A request that is answered once (open this, then clear it) stays state, or
+    its effect runs against the previous render. `useCellEffect`'s `alsoOn` is only for an effect that is right to run twice.
+  - A hook that would subscribe the root goes in a component that draws nothing (`StripItemsFeed`). A plugin service that changes often is a
+    `liveService` (`shell/liveServices.ts`): only surfaces declaring it render.
+  - Root renders: typing in the session search 49 → 0, the command palette 48 → 0, the `/` menu 47 → 8. Render time per key 3.2 → 1.3ms,
+    3.0 → 0.6ms and 3.2 → 0.8ms. Browsing is level; a tab switch and a workspace switch cost ~0.4-0.6ms more, for the ~50 `Drawn` regions
+    visited whenever the root does render. `rootStateSmoke.tsx`.
 - **Setting state to an equal value usually still renders the component once**, so the root's state hooks are `useDistinctState`,
   whose setter skips equal values (`useWorkspaceState`'s does too). Root renders
   per selection or tab switch 3 → 2, per view change 1.5 → 1, and commits per streamed delta 3 → 2. `INPUT_COUNT_SETS=1` with `INPUT_COUNT_RENDERS=1`

@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import { useDerived, type Cell, type ReadableCell, useDerivedCell } from '../../cell'
+import type { ComposerSlashMenu } from './composerWaitingStatusSeed'
 import { useMemo } from 'react'
 import { type SendState } from '../../../../lib/types'
 import { type RewindCandidate } from '../../rewindTargets'
@@ -6,20 +8,19 @@ import { type SlashCommandSuggestion } from '../../../../lib/slashCommands'
 import { type ComposerDraftSnapshot, type TuiLiveToolActivity, type TuiMentionResult } from '../types'
 
 export type UseComposerMentionVisibleCountGroupContext = {
-  composerMentionResults: TuiMentionResult[]
-  composerSlashCommands: SlashCommandSuggestion[]
-  sentHistory: ComposerDraftSnapshot[]
-  composerStash: ComposerDraftSnapshot[]
-  composerRewindItems: RewindCandidate[] | null
+  composerMentionResultsCell: Cell<TuiMentionResult[]>
+  composerSlashCell: ReadableCell<ComposerSlashMenu>
+  sentHistoryCell: ReadableCell<ComposerDraftSnapshot[]>
+  composerStashCell: Cell<ComposerDraftSnapshot[]>
+  composerRewindItemsCell: Cell<RewindCandidate[] | null>
   presentationHidesComposer: boolean
   composerWindowOpen: boolean
   composerActive: boolean
-  composerMention: { start: number; query: string; } | null
-  composerSlashOpen: boolean
-  composerHistoryOpen: boolean
-  composerStashOpen: boolean
+  composerMentionCell: Cell<{ start: number; query: string; } | null>
+  composerHistoryOpenCell: Cell<boolean>
+  composerStashOpenCell: Cell<boolean>
   speakingSubagentIds: string
-  liveToolActivities: TuiLiveToolActivity[]
+  liveToolActivitiesCell: Cell<TuiLiveToolActivity[]>
   composerActivitySessionKey: string | null
   selectedSessionIdentity: string | null
   composerSendState: SendState
@@ -27,38 +28,31 @@ export type UseComposerMentionVisibleCountGroupContext = {
 
 export function useComposerMentionVisibleCountGroup(ctx: UseComposerMentionVisibleCountGroupContext) {
   const {
-    composerMentionResults, composerSlashCommands, sentHistory, composerStash, composerRewindItems,
-    presentationHidesComposer, composerWindowOpen, composerActive, composerMention,
-    composerSlashOpen, composerHistoryOpen, composerStashOpen, speakingSubagentIds,
-    liveToolActivities, composerActivitySessionKey, selectedSessionIdentity, composerSendState,
+    composerMentionResultsCell, composerSlashCell, sentHistoryCell, composerStashCell, composerRewindItemsCell,
+    presentationHidesComposer, composerWindowOpen, composerActive, composerMentionCell,
+    composerHistoryOpenCell, composerStashOpenCell, speakingSubagentIds,
+    liveToolActivitiesCell, composerActivitySessionKey, selectedSessionIdentity, composerSendState,
   } = ctx
 
-  const composerMentionVisibleCount = Math.min(composerMentionResults.length, 5)
-  const composerSlashVisibleCount = Math.min(composerSlashCommands.length, 5)
-  const composerHistoryVisibleCount = Math.min(sentHistory.length, 6)
-  const composerStashVisibleCount = Math.min(composerStash.length, 6)
-  const composerRewindVisibleCount = Math.min(composerRewindItems?.length ?? 0, 6)
-  const composerPopoverHeight = presentationHidesComposer ? 0 : (!composerWindowOpen && composerActive && composerMention && composerMentionVisibleCount > 0)
-    ? composerMentionVisibleCount + 3
-    : (!composerWindowOpen && composerActive && composerSlashOpen && composerSlashVisibleCount > 0 && !composerMention && !composerHistoryOpen && !composerStashOpen)
-    ? composerSlashVisibleCount + 3
-    : (!composerWindowOpen && composerActive && composerHistoryOpen && composerHistoryVisibleCount > 0 && !composerMention)
-    ? composerHistoryVisibleCount + 3
-    : (!composerWindowOpen && composerActive && composerStashOpen && composerStashVisibleCount > 0 && !composerMention)
-    ? composerStashVisibleCount + 3
-    : (!composerWindowOpen && composerActive && composerRewindVisibleCount > 0)
-    ? composerRewindVisibleCount + 3
-    : 0
+  /** Rows the open list takes. What is in it, and which entry is lit, is the list's own to draw. */
+  const composerListRows = useDerived([composerMentionCell, composerMentionResultsCell, composerSlashCell, composerHistoryOpenCell, composerStashOpenCell, composerStashCell, composerRewindItemsCell, sentHistoryCell], () => {
+    if (!composerActive) return 0
+    const rows = (count: number, most: number) => count > 0 ? Math.min(count, most) + 3 : 0
+    const mention = composerMentionCell.get(), history = composerHistoryOpenCell.get(), stash = composerStashOpenCell.get()
+    return (mention ? rows(composerMentionResultsCell.get().length, 5) : 0)
+      || (!mention && !history && !stash && rows(composerSlashCell.get().commands.length, 5))
+      || (!mention && history && rows(sentHistoryCell.get().length, 6))
+      || (!mention && stash && rows(composerStashCell.get().length, 6))
+      || rows(composerRewindItemsCell.get()?.length ?? 0, 6)
+  })
+  const composerPopoverHeight = presentationHidesComposer || composerWindowOpen ? 0 : composerListRows
   // Status indicators (requesting spinner, subagent tail, live-prompt
   // suggestion, composer status, auto-targeting note) render as siblings
   // *between* the scrollbox and the composer. They each take fixed rows when
   // visible — we must subtract them from mainContentHeight so the transcript
   // shrinks instead of pushing the composer off-screen.
   const hasSubagentTail = speakingSubagentIds.length > 0
-  const activeRunningToolCount = useMemo(
-    () => liveToolActivities.reduce((n, a) => (a.status === 'running' ? n + 1 : n), 0),
-    [liveToolActivities],
-  )
+  const activeRunningToolCountCell = useDerivedCell([liveToolActivitiesCell], () => liveToolActivitiesCell.get().reduce((n, a) => (a.status === 'running' ? n + 1 : n), 0), [])
   const composerActivityVisible = Boolean(
     composerActivitySessionKey
     && selectedSessionIdentity === composerActivitySessionKey,
@@ -66,8 +60,7 @@ export function useComposerMentionVisibleCountGroup(ctx: UseComposerMentionVisib
   const visibleComposerSending = composerActivityVisible && composerSendState === 'sending'
 
   return {
-    composerMentionVisibleCount, composerSlashVisibleCount, composerHistoryVisibleCount,
-    composerStashVisibleCount, composerRewindVisibleCount, composerPopoverHeight, hasSubagentTail,
-    activeRunningToolCount, composerActivityVisible, visibleComposerSending,
+    composerListRows, composerPopoverHeight, hasSubagentTail,
+    activeRunningToolCountCell, composerActivityVisible, visibleComposerSending,
   }
 }

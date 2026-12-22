@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { Cell } from '../../cell'
 import type { CliRenderer } from '@opentui/core'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -62,8 +63,8 @@ export type UseControlWindowIndexGroupContext = {
   leaveWindowControls: () => void
   pendingPermissions: PendingPermission[]
   windowControlsBlocked: boolean
-  contextMenu: { x: number; y: number; title: string; items: ContextMenuItem[]; } | null
-  commandPaletteOpen: boolean
+  contextMenuCell: Cell<{ x: number; y: number; title: string; items: ContextMenuItem[]; } | null>
+  commandPaletteOpenCell: Cell<boolean>
   setContextMenu: React.Dispatch<React.SetStateAction<{ x: number; y: number; title: string; items: ContextMenuItem[]; } | null>>
   setControlMenuTarget: React.Dispatch<React.SetStateAction<string | null>>
   setChordHelp: React.Dispatch<React.SetStateAction<ChordHelpState | null>>
@@ -125,7 +126,7 @@ export function useControlWindowIndexGroup(ctx: UseControlWindowIndexGroupContex
     visibleSplitPaneCount, windowNumberOffset, windowKeyTitle, floatingItem, windowPresentation,
     windowZoom, windowSurfacePeek, setSurfacePanelFocused, setFocusedPane, focusReaderFromSplit,
     focusSplitPane, endWindowResizeGroup, windowControlMode, leaveWindowControls,
-    pendingPermissions, windowControlsBlocked, contextMenu, commandPaletteOpen, setContextMenu,
+    pendingPermissions, windowControlsBlocked, contextMenuCell, commandPaletteOpenCell, setContextMenu,
     setControlMenuTarget, setChordHelp, setSplitChordPending, setCommandChordPending,
     setWindowControlMode, windowResizeGroupRef, closePopoverTab, tabFocusedWindow, floatWindowKey,
     openPopoverTabMoveMenu, openMoveWorkspaceMenu, workspaceId, toggleFullscreenMode,
@@ -186,6 +187,7 @@ export function useControlWindowIndexGroup(ctx: UseControlWindowIndexGroupContex
     if (windowControlMode === 'identify') leaveWindowControls()
   })
   const enterWindowControls = useStableEvent((mode: 'identify' | 'manage') => {
+    const contextMenu = contextMenuCell.get(), commandPaletteOpen = commandPaletteOpenCell.get()
     if (pendingPermissions.length || (windowControlsBlocked && !contextMenu && !commandPaletteOpen)) return
     setContextMenu(null)
     setControlMenuTarget(null)

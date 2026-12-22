@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { type Cell, useDerived } from '../../cell'
 import type { RefObject } from 'react'
 import type { Timeout } from '@opentui/core'
 import type { Dispatch } from 'react'
@@ -19,7 +20,7 @@ import { type TranscriptDiffNoteDraft, type TranscriptDiffNote, transcriptDiffCa
 
 export type UseTranscriptDiffHoverScrollTopRefGroupContext = {
   setHoveredTranscriptDiffAnchor: React.Dispatch<React.SetStateAction<string | null>>
-  transcriptDiffNotes: Map<string, TranscriptDiffNote>
+  transcriptDiffNotesCell: Cell<Map<string, TranscriptDiffNote>>
   setTranscriptDiffDraft: React.Dispatch<React.SetStateAction<TranscriptDiffNoteDraft | null>>
   setTranscriptDiffNotes: React.Dispatch<React.SetStateAction<Map<string, TranscriptDiffNote>>>
   setTranscriptDiffSelectionAnchorByCardKey: React.Dispatch<React.SetStateAction<Record<string, number>>>
@@ -27,7 +28,7 @@ export type UseTranscriptDiffHoverScrollTopRefGroupContext = {
   selectedSession: Session | null
   selectedSessionIdentity: string | null
   sessionDetail: TuiSessionDetail | null
-  runningSessions: RunningSessionRef[]
+  runningSessionsCell: Cell<RunningSessionRef[]>
   provider: ProviderSelection
   splitFocusIndex: number | null
   windowOrder: string[]
@@ -44,10 +45,10 @@ export type UseTranscriptDiffHoverScrollTopRefGroupContext = {
 
 export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHoverScrollTopRefGroupContext) {
   const {
-    setHoveredTranscriptDiffAnchor, transcriptDiffNotes,
+    setHoveredTranscriptDiffAnchor, transcriptDiffNotesCell,
     setTranscriptDiffDraft, setTranscriptDiffNotes, setTranscriptDiffSelectionAnchorByCardKey,
     setTranscriptDiffRowCursorByCardKey, selectedSession, selectedSessionIdentity, sessionDetail,
-    runningSessions, provider, splitFocusIndex, windowOrder, splitPinnedKeys, splitPaneCount,
+    runningSessionsCell, provider, splitFocusIndex, windowOrder, splitPinnedKeys, splitPaneCount,
     windowSurfaces, floatingWindow, openTabSessions, composerPaneTargetKey,
     composerPreferredTargetKey, sessions, queuedComposerSends,
   } = ctx
@@ -75,6 +76,7 @@ export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHo
   // state when invoked without invalidating all mounted card variants just
   // because the sidebar moved; this handler is passed to every transcript card.
   const openScopedTranscriptDiffNote = useStableEvent((namespace: string, selection: SelectedLineRange, cardKey?: string) => {
+    const transcriptDiffNotes = transcriptDiffNotesCell.get()
     const key = transcriptDiffSelectionKey(cardKey ? transcriptDiffCardNamespace(namespace, cardKey) : namespace, selection)
     const legacyKey = transcriptDiffSelectionKey(namespace, selection)
     const legacyAnchor = !transcriptDiffNotes.has(key) && transcriptDiffNotes.has(legacyKey) ? legacyKey : undefined
@@ -162,9 +164,7 @@ export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHo
     () => (transcriptSession ? sessionKey(transcriptSession) : null),
     [transcriptSession],
   )
-  const providerRunningSessions = useMemo(() => (
-    runningSessions.filter((running) => provider === 'all' || running.provider === provider)
-  ), [provider, runningSessions])
+  const providerRunningSessions = () => runningSessionsCell.get().filter((running) => provider === 'all' || running.provider === provider)
   // The session behind the focused pane, resolved from the pins rather than the
   // rendered pane list (which the layout computes much later). Session-scoped
   // features read this so they follow the pane you are looking at.
@@ -175,15 +175,15 @@ export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHo
     return key && !isSurfaceWindowKey(key) ? openTabSessions.find(tab => sessionKey(tab) === key) ?? null : null
   }, [splitFocusIndex, splitPinnedKeys, openTabSessions, windowOrder, splitPaneCount, windowSurfaces, floatingWindow])
 
-  const composerTargetSession = useMemo<Session | null>(() => resolveComposerTargetSession({
+  const composerTargetSession = useDerived<Session | null>([runningSessionsCell], () => resolveComposerTargetSession({
     paneTargetKey: composerPaneTargetKey,
     preferredTargetKey: composerPreferredTargetKey,
     selectedSession,
-    runningSessions: providerRunningSessions,
+    runningSessions: providerRunningSessions(),
     sessions,
     openTabSessions,
     keyOf: sessionKey,
-  }), [composerPaneTargetKey, composerPreferredTargetKey, openTabSessions, providerRunningSessions, selectedSession, sessions])
+  }))
   const composerTargetSessionIdentity = composerTargetSession
     ? sessionKey(composerTargetSession)
     : null
@@ -191,10 +191,10 @@ export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHo
     () => selectComposerQueueTarget(queuedComposerSends, composerTargetSessionIdentity),
     [composerTargetSessionIdentity, queuedComposerSends],
   )
-  const composerTargetTurnKnownRunning = Boolean(
+  const composerTargetTurnKnownRunning = useDerived([runningSessionsCell], () => Boolean(
     composerTargetSessionIdentity
-    && providerRunningSessions.some((running) => sessionKey(running) === composerTargetSessionIdentity),
-  )
+    && providerRunningSessions().some((running) => sessionKey(running) === composerTargetSessionIdentity),
+  ))
   const composerTargetSessionRef = useRef<Session | null>(null)
 
   return {

@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/react */
 import { rawDocument } from '../../rawTranscript'
 import { claudePermissionModeFromFrame } from '../../../../lib/claudePermissionMode'
 import { createLiveTextBatch } from '../../liveTextBatch'
@@ -5,7 +6,6 @@ import { prepareComposerTurnRequest } from '../../../../lib/composerSubmission'
 import { acknowledgeComposerMessage } from '../../../../lib/composerTranscript'
 import { planComposerRetry } from '../../../../lib/composerRetry'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
-/** @jsxImportSource @opentui/react */
 import type { RefObject } from 'react'
 import type { SetStateAction } from 'react'
 import type { MutableRefObject } from 'react'
@@ -123,8 +123,8 @@ export type SendComposerMessageContext = {
   composerCopilotContextTier: TuiCopilotContextTier
   composerPermissionMode: 'plan' | 'auto' | 'default' | 'acceptEdits' | 'bypassPermissions' | 'dontAsk'
   composerCopilotPermissionMode: TuiCopilotPermissionMode
-  tuiAddedDirsByKeyRef: React.RefObject<Record<string, string[]>>
-  tuiCodexModeByKeyRef: React.RefObject<Record<string, 'plan' | 'default'>>
+  tuiAddedDirsByKey: Record<string, string[]>
+  tuiCodexModeByKey: Record<string, 'plan' | 'default'>
   composerCodexApproval: TuiCodexApproval
   sessionContextUsageCacheRef: React.RefObject<Map<string, ContextUsage | null>>
   tuiPermissionModeByKeyRef: React.RefObject<Record<string, 'plan' | 'auto' | 'default' | 'acceptEdits' | 'bypassPermissions' | 'dontAsk'>>
@@ -179,7 +179,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     liveToolInputJsonRef, setLocalCommandOutputs, tuiModelOverride, taskBudgetTokens,
     composerEnableWorkflow, tuiOpenCodeAgent, tuiEffort, tuiCopilotMode,
     composerCopilotContextTier, composerPermissionMode, composerCopilotPermissionMode,
-    tuiAddedDirsByKeyRef, tuiCodexModeByKeyRef, composerCodexApproval, sessionContextUsageCacheRef,
+    tuiAddedDirsByKey, tuiCodexModeByKey, composerCodexApproval, sessionContextUsageCacheRef,
     tuiPermissionModeByKeyRef, setTuiPermissionModeByKey, setOpenTabSessions, setSessions,
     setComposerPaneTargetKey, setSelectedSessionKey, setComposerLiveTodos, openModelPicker,
     setTuiModelOverride, openCreatedSession, setComposerLiveSlashCommands, reattachedRunningKeyRef,
@@ -603,10 +603,10 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
           enableWorkflow: composerEnableWorkflow,
         }),
         additionalDirectories: targetSession.provider === 'claude'
-          ? tuiAddedDirsByKeyRef.current[sessionKey(targetSession)]
+          ? tuiAddedDirsByKey[sessionKey(targetSession)]
           : undefined,
         collaborationMode: targetSession.provider === 'codex'
-          ? tuiCodexModeByKeyRef.current[sessionKey(targetSession)]
+          ? tuiCodexModeByKey[sessionKey(targetSession)]
           : undefined,
       },
       controller.signal,
@@ -1300,7 +1300,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     setUnreadBoundaryKey(null)
     void refreshSessions(provider, true, false)
     void refreshSelectedSessionDetail(targetSession, true)
-    if (targetSession.provider === 'codex' && tuiCodexModeByKeyRef.current[targetKey] === 'plan') {
+    if (targetSession.provider === 'codex' && tuiCodexModeByKey[targetKey] === 'plan') {
       // Codex asks "Implement this plan?" here; Plan mode never edits, so say
       // how to leave it rather than leave the user waiting on nothing.
       showTurnNotice('info', 'Plan mode · ⇧Tab to Default, then ask Codex to implement the plan', 10_000)

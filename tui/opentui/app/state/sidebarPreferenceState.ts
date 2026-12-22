@@ -1,8 +1,9 @@
 /** @jsxImportSource @opentui/react */
+import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import { useRef,  } from 'react'
 import { type TuiPluginCapture } from '../../shell/pluginTypes'
-import { useWorkspaceState, useAppState } from '../../workspaceContext'
+import { useWorkspaceState, useAppState, useWorkspaceCell } from '../../workspaceContext'
 import { useEngineeringWorkspaceState, useEngineeringAppState } from '../../engineering/state'
 import { EMPTY_SURFACE_PANEL } from '../../surfacePanelState'
 import { readTuiRuntimeActivity, type TuiSidebarSort } from '../../../../lib/tui/service'
@@ -31,7 +32,7 @@ export function useSidebarPreferenceState() {
   const [surfacePanelPlacement, setSurfacePanelPlacement] = useEngineeringWorkspaceState<'right' | 'bottom'>('surfacePanelPlacement', 'right')
   const [surfacePanelRows, setSurfacePanelRows] = useEngineeringWorkspaceState('surfacePanelRows', SURFACE_PANEL_DEFAULT_ROWS)
   // A border drag in progress, and the last column/row the pointer was at.
-  const [surfacePanelResizing, setSurfacePanelResizing] = useDistinctState(false)
+  const surfacePanelResizingCell = useCell(false), setSurfacePanelResizing = surfacePanelResizingCell.set
   const surfacePanelResizeFromRef = useRef<number | null>(null)
   // Expanded: the panel takes everything the sidebar and the reader's minimum
   // leave. The reader stays mounted rather than being torn down — it keeps the
@@ -39,7 +40,7 @@ export function useSidebarPreferenceState() {
   // collapsing the panel again is instant instead of a full re-read.
   const [surfacePanelExpanded, setSurfacePanelExpanded] = useEngineeringWorkspaceState('surfacePanelExpanded', false)
   const [surfacePanel, setSurfacePanel] = useEngineeringWorkspaceState('surfacePanel', EMPTY_SURFACE_PANEL)
-  const [surfaceBrowserRecent, setSurfaceBrowserRecent] = useWorkspaceState<string[]>('surfaceBrowserRecent', [])
+  const surfaceBrowserRecentCell = useWorkspaceCell<string[]>('surfaceBrowserRecent', []), setSurfaceBrowserRecent = surfaceBrowserRecentCell.set
   const surfacePanelKeyHandlerRef = useRef<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null>(null)
   // The side panel's plugin surface: its key handler and its claim on input
   // (TuiPluginCapture). The Terminal claims `input` while a command is typed
@@ -49,11 +50,11 @@ export function useSidebarPreferenceState() {
   const surfacePluginKeyCaptureRef = useRef<TuiPluginCapture>(false)
   const [sessions, setSessions] = useWorkspaceState<Session[]>('sessions', [], false)
   const sessionsRef = useRef<Session[]>([])
-  const [runningSessions, setRunningSessions] = useDistinctState<RunningSessionRef[]>([])
+  const runningSessionsCell = useCell<RunningSessionRef[]>([]), setRunningSessions = runningSessionsCell.set
   // The live-turn registry's last answer is kept by the workspace (not persisted), so a remount
   // shows it at once and the next poll changes nothing unless the registry did.
-  const [waitingSessions, setWaitingSessions] = useWorkspaceState<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['waiting']>('runtimeWaiting', [], false)
-  const [viewerAttentionNotes, setViewerAttentionNotes] = useWorkspaceState<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['attention']>('runtimeAttention', [], false)
+  const waitingSessionsCell = useWorkspaceCell<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['waiting']>('runtimeWaiting', [], false), setWaitingSessions = waitingSessionsCell.set
+  const viewerAttentionNotesCell = useWorkspaceCell<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['attention']>('runtimeAttention', [], false), setViewerAttentionNotes = viewerAttentionNotesCell.set
 
   return {
     showToolCalls, setShowToolCalls, velocityScrollEnabled, setVelocityScrollEnabled, sidebarSort,
@@ -62,11 +63,11 @@ export function useSidebarPreferenceState() {
     setTaskPanelWidth, taskPanelExpanded, setTaskPanelExpanded, surfacePanelOpen,
     setSurfacePanelOpen, surfacePanelFocused, setSurfacePanelFocused, surfacePanelWidth,
     setSurfacePanelWidth, surfacePanelPlacement, setSurfacePanelPlacement, surfacePanelRows,
-    setSurfacePanelRows, surfacePanelResizing, setSurfacePanelResizing, surfacePanelResizeFromRef,
+    setSurfacePanelRows, surfacePanelResizingCell, setSurfacePanelResizing, surfacePanelResizeFromRef,
     surfacePanelExpanded, setSurfacePanelExpanded, surfacePanel, setSurfacePanel,
-    surfaceBrowserRecent, setSurfaceBrowserRecent, surfacePanelKeyHandlerRef, surfacePluginKeyRef,
-    surfacePluginKeyCaptureRef, sessions, setSessions, sessionsRef, runningSessions,
-    setRunningSessions, waitingSessions, setWaitingSessions, viewerAttentionNotes,
+    surfaceBrowserRecentCell, setSurfaceBrowserRecent, surfacePanelKeyHandlerRef, surfacePluginKeyRef,
+    surfacePluginKeyCaptureRef, sessions, setSessions, sessionsRef, runningSessionsCell,
+    setRunningSessions, waitingSessionsCell, setWaitingSessions, viewerAttentionNotesCell,
     setViewerAttentionNotes,
   }
 }

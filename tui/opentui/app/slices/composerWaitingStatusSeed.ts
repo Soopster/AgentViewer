@@ -1,37 +1,36 @@
-import { useComposerSlashCommands } from '../../../../lib/plugins/useComposerSlashCommands'
 /** @jsxImportSource @opentui/react */
+import { useComposerSlashCommands } from '../../../../lib/plugins/useComposerSlashCommands'
 import { useMemo, useRef } from 'react'
+import { useDerived, useDerivedCell, type Cell, type ReadableCell } from '../../cell'
 import { type Session } from '../../../../lib/types'
 import { getSlashCommandSuggestions, filterSlashCommands, markSkillCommands, groupSkillCommands, type SlashCommandSuggestion } from '../../../../lib/slashCommands'
 import { type readViewSessionComposerOptions } from '../../../../lib/sessionBackend'
 import { TUI_HANDOFF_COMMAND } from '../composerConstants'
 
+export type ComposerSlashMenu = { open: boolean; line: string; commands: SlashCommandSuggestion[] }
+const CLOSED_SLASH_MENU: ComposerSlashMenu = { open: false, line: '', commands: [] }
+
 export type UseComposerWaitingStatusSeedGroupContext = {
-  composerWaitingSeed: string
+  composerWaitingSeedCell: Cell<string>
   composerTargetSession: Session | null
-  composerDraft: string
-  composerSlashDismissed: boolean
+  composerDraftCell: ReadableCell<string>
+  composerSlashDismissedCell: Cell<boolean>
   selectedSession: Session | null
-  composerLiveSlashCommands: SlashCommandSuggestion[]
+  composerLiveSlashCommandsCell: Cell<SlashCommandSuggestion[]>
 }
 
 export function useComposerWaitingStatusSeedGroup(ctx: UseComposerWaitingStatusSeedGroupContext) {
   const {
-    composerWaitingSeed, composerTargetSession, composerDraft, composerSlashDismissed,
-    selectedSession, composerLiveSlashCommands,
+    composerWaitingSeedCell, composerTargetSession, composerDraftCell, composerSlashDismissedCell,
+    selectedSession, composerLiveSlashCommandsCell,
   } = ctx
 
-  const composerWaitingStatusSeed = composerWaitingSeed
-    || `${composerTargetSession?.provider ?? 'unknown'}:${composerTargetSession?.sessionId ?? 'pending'}`
-  // Only a slash command's first line matters here, and `composerDraftShape` makes the root
-  // re-render per key only while one is being typed.
-  const composerDraftFirstLine = composerDraft.slice(0, composerDraft.indexOf('\n') < 0 ? undefined : composerDraft.indexOf('\n'))
-  const composerFirstLine = composerDraftFirstLine.startsWith('/') ? composerDraftFirstLine : ''
-  const composerSlashOpen = composerFirstLine.startsWith('/') && !composerSlashDismissed
+  const composerWaitingStatusSeedCell = useDerivedCell([composerWaitingSeedCell], () => composerWaitingSeedCell.get() || `${composerTargetSession?.provider ?? 'unknown'}:${composerTargetSession?.sessionId ?? 'pending'}`, [composerTargetSession?.provider, composerTargetSession?.sessionId])
   const pluginSlashCommands = useComposerSlashCommands('tui', composerTargetSession?.provider ?? selectedSession?.provider ?? 'claude')
-  const availableCommands: SlashCommandSuggestion[] = useMemo(() => {
-    if (!composerSlashOpen) return []
-    const baseline = [...getSlashCommandSuggestions(selectedSession?.provider ?? 'claude'), TUI_HANDOFF_COMMAND]
+  const provider = selectedSession?.provider ?? 'claude'
+  const availableCommandsCell = useDerivedCell<SlashCommandSuggestion[]>([composerLiveSlashCommandsCell], () => {
+    const composerLiveSlashCommands = composerLiveSlashCommandsCell.get()
+    const baseline = [...getSlashCommandSuggestions(provider), TUI_HANDOFF_COMMAND]
     const merged: SlashCommandSuggestion[] = [...pluginSlashCommands]
     const localNames = new Set(merged.map(entry => entry.command))
     merged.push(...markSkillCommands(composerLiveSlashCommands, baseline).filter(entry => !localNames.has(entry.command)))
@@ -43,12 +42,21 @@ export function useComposerWaitingStatusSeedGroup(ctx: UseComposerWaitingStatusS
       }
     }
     return merged
-  }, [composerSlashOpen, selectedSession?.provider, composerLiveSlashCommands, pluginSlashCommands])
-  const composerSlashCommands = useMemo(() => {
-    if (!composerSlashOpen) return []
-    const query = composerFirstLine.slice(1)
-    return groupSkillCommands(filterSlashCommands(availableCommands, query), query)
-  }, [composerSlashOpen, availableCommands, composerFirstLine])
+  }, [provider, pluginSlashCommands])
+  // The / menu follows the draft by itself. The root knows only that it is open and how many rows it takes.
+  const slashLine = useDerivedCell([composerDraftCell], () => {
+    const draft = composerDraftCell.get()
+    if (!draft.startsWith('/')) return ''
+    const end = draft.indexOf('\n')
+    return end < 0 ? draft : draft.slice(0, end)
+  }, [])
+  const composerSlashCell = useDerivedCell<ComposerSlashMenu>([slashLine, composerSlashDismissedCell, availableCommandsCell], () => {
+    const line = slashLine.get()
+    if (!line || composerSlashDismissedCell.get()) return CLOSED_SLASH_MENU
+    const query = line.slice(1)
+    return { open: true, line, commands: groupSkillCommands(filterSlashCommands(availableCommandsCell.get(), query), query) }
+  }, [])
+  const composerSlashOpen = useDerived([composerSlashCell], () => composerSlashCell.get().open)
 
   const composerAffordancesCacheRef = useRef(new Map<string, {
     commands: SlashCommandSuggestion[]
@@ -74,7 +82,7 @@ export function useComposerWaitingStatusSeedGroup(ctx: UseComposerWaitingStatusS
   const committedSessionKeyRef = useRef<string | null>(null)
 
   return {
-    composerWaitingStatusSeed, composerFirstLine, composerSlashOpen, composerSlashCommands,
+    composerWaitingStatusSeedCell, composerSlashOpen, composerSlashCell,
     composerAffordancesCacheRef, committedSessionKeyRef,
   }
 }

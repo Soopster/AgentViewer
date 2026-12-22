@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/react */
+import { useCell, drawn } from '../../cell'
 import { useRef,  } from 'react'
 import { useDistinctState } from '../../useDistinctState'
-import { useEngineeringWorkspaceState } from '../../engineering/state'
+import { useEngineeringWorkspaceState, useEngineeringWorkspaceCell } from '../../engineering/state'
 import { useWorkspaceRef, useWorkspaceState, useQuietWorkspaceState } from '../../workspaceContext'
 import { type MessageBookmark } from '../../../../lib/messageBookmarks'
 import type { RestoredReaderState } from '../effects/session'
@@ -17,20 +18,19 @@ export function useBookmarkScrollState() {
   // Absolute index (into visibleTranscriptCards) of the first mounted reader
   // card when the window is detached from the tail. null = pinned to the tail
   // (derived), which is also the followTail shape. See READER_CARD_WINDOW.
-  const [pendingNewCount, setPendingNewCount] = useDistinctState(0)
+  const pendingNewCountCell = useCell(0), setPendingNewCount = pendingNewCountCell.set
   const [unreadBoundaryKey, setUnreadBoundaryKey] = useEngineeringWorkspaceState<string | null>('unreadBoundaryKey', null)
-  const [resumeMarkerKey, setResumeMarkerKey] = useEngineeringWorkspaceState<string | null>('resumeMarkerKey', null)
+  const resumeMarkerKeyCell = useEngineeringWorkspaceCell<string | null>('resumeMarkerKey', null), setResumeMarkerKey = resumeMarkerKeyCell.set
   // Kept by the workspace: a revisited workspace already has its session list and settings, so its
   // first commit can load the transcript instead of waiting for the bootstrap read to finish again.
   const [bootstrapped, setBootstrapped] = useWorkspaceState('bootstrapped', false, false)
   // Kept by the workspace (not persisted), so a remount starts with what it last restored.
   // A ref: only effects read it, and as state it rendered the root once more per session opened.
   const restoredReaderStateRef = useWorkspaceRef<RestoredReaderState>('restoredReaderState', { sessionKey: null, loaded: false, state: null })
-  const [contextUsage, setContextUsage] = useDistinctState<ContextUsage | null>(null)
-  const [contextUsageStatus, setContextUsageStatus] = useDistinctState<'idle' | 'loading' | 'unavailable' | 'ready'>('idle')
-  const [renameSessionKey, setRenameSessionKey] = useDistinctState<string | null>(null)
-  const [renameDraft, setRenameDraft] = useDistinctState('')
-  const renameDraftRef = useRef(renameDraft)
+  const contextUsageCell = useCell<ContextUsage | null>(null), setContextUsage = contextUsageCell.set
+  const contextUsageStatusCell = useCell<'idle' | 'loading' | 'unavailable' | 'ready'>('idle'), setContextUsageStatus = contextUsageStatusCell.set
+  const renameSessionKeyCell = useCell<string | null>(null), setRenameSessionKey = renameSessionKeyCell.set
+  const renameDraftCell = useCell(''), setRenameDraft = renameDraftCell.set
   const [composerActive, setComposerActive] = useWorkspaceState('composerActive', false)
   const [composerWindowOpen, setComposerWindowOpen] = useEngineeringWorkspaceState('composerWindowOpen', false)
   const [composerHidden, setComposerHidden] = useEngineeringWorkspaceState('composerHidden', false)
@@ -41,11 +41,11 @@ export function useBookmarkScrollState() {
 
   return {
     pendingBookmarkCursorRef, followTail,
-    setFollowTail, pendingNewCount, setPendingNewCount, unreadBoundaryKey, setUnreadBoundaryKey,
-    resumeMarkerKey, setResumeMarkerKey, bootstrapped, setBootstrapped, restoredReaderStateRef,
-    contextUsage, setContextUsage, contextUsageStatus,
-    setContextUsageStatus, renameSessionKey, setRenameSessionKey, renameDraft, setRenameDraft,
-    renameDraftRef, composerActive, setComposerActive, composerWindowOpen, setComposerWindowOpen,
+    setFollowTail, pendingNewCountCell, setPendingNewCount, unreadBoundaryKey, setUnreadBoundaryKey,
+    resumeMarkerKeyCell, setResumeMarkerKey, bootstrapped, setBootstrapped, restoredReaderStateRef,
+    contextUsageCell, setContextUsage, contextUsageStatusCell,
+    setContextUsageStatus, renameSessionKeyCell, setRenameSessionKey, renameDraftCell, setRenameDraft,
+    composerActive, setComposerActive, composerWindowOpen, setComposerWindowOpen,
     composerHidden, setComposerHidden, composerDraftState,
   }
 }

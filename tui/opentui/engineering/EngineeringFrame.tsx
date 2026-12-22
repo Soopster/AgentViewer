@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useDerived, type ReadableCell, drawn } from '../cell'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRenderer } from '@opentui/react'
 import type { TuiPluginCapture } from '../shell/pluginTypes'
@@ -18,7 +19,7 @@ import type { EngineeringRepository } from './repository'
 import { createEngineeringRepositoryClient } from '../engineeringRepositoryWorkerClient'
 import { engineeringEvidence, engineeringHandoff, engineeringFocusMode, engineeringSessionFiles, engineeringSessionInRepo, engineeringSessionTitle, engineeringSelectedFile, type InspectorTab } from './model'
 import type { EngineeringFile } from './repository'
-import type { useEngineeringLayout } from './state'
+import { type useEngineeringLayout } from './state'
 import { EngineeringAction as Action } from './EngineeringAction'
 import { EngineeringChanges, type EngineeringChangesHandle } from './EngineeringChanges'
 import { EngineeringHeader } from './EngineeringHeader'
@@ -34,6 +35,7 @@ export type EngineeringKey = { name: string; sequence: string; ctrl: boolean; sh
 export type EngineeringKeyHandler = (key: EngineeringKey) => boolean | 'input'
 const EMPTY_PROCESSES: readonly ManagedProcess[] = []
 const NO_SUBSCRIBE = () => () => {}
+const NO_ATTENTION: AttentionItem[] = [], NO_RUNNING: RunningSessionRef[] = [], NO_RECENT: ReadonlySet<string> = new Set()
 const INSPECTORS: InspectorTab[] = ['work', 'changes', 'checks', 'tasks', 'context', 'attention', 'handoff']
 const SHORT_INSPECTOR_LABELS: Record<InspectorTab, string> = { work: 'work', changes: 'chg', checks: 'chk', tasks: 'tasks', context: 'ctx', attention: 'attn', handoff: 'hand' }
 const FULL_INSPECTOR_CELLS = INSPECTORS.reduce((sum, tab) => sum + tab.length + 2, 0)
@@ -62,7 +64,7 @@ type Props = {
   session: Session | null
   sessions?: Session[]
   sessionsLoading?: boolean
-  transcriptLoading?: boolean
+  transcriptLoadingCell: ReadableCell<boolean>
   selectedMessageKey?: string | null
   getSelectedMessageKey?: () => string | null
   coordination?: ProtocolRunSnapshot | null
@@ -72,9 +74,9 @@ type Props = {
   onOpenSession?: (key: string) => boolean
   cards: TuiTranscriptCard[]
   messages: ThreadedMessage[]
-  attention: AttentionItem[]
-  running: RunningSessionRef[]
-  recent: ReadonlySet<string>
+  attention: ReadableCell<AttentionItem[]>
+  running: ReadableCell<RunningSessionRef[]>
+  recent: ReadableCell<ReadonlySet<string>>
   children: ReactNode
   blocked: boolean
   registerKeys: (handler: EngineeringKeyHandler | null) => void
@@ -104,7 +106,16 @@ function InspectorBody({ scroll, focused, children }: { scroll: boolean; focused
 }
 
 /** The child slot stays mounted while changing views; only chrome is opt-in. */
-export function EngineeringFrame(props: Props) {
+export function EngineeringFrame(given: Props) {
+  // The activity readings are drawn only by this view, so only while it is up do they render it.
+  const showing = given.layout.active
+  const props = {
+    ...given,
+    attention: useDerived([given.attention], () => showing ? given.attention.get() : NO_ATTENTION),
+    running: useDerived([given.running], () => showing ? given.running.get() : NO_RUNNING),
+    transcriptLoading: useDerived([given.transcriptLoadingCell], () => showing && given.transcriptLoadingCell.get()),
+    recent: useDerived([given.recent], () => showing ? given.recent.get() : NO_RECENT),
+  }
   const { layout, theme, cwd, onInspectorWindow } = props
   const renderer = useRenderer()
   const { active, preferences, setPreferences, inspectorWidth, drawerRows, headerRows } = layout

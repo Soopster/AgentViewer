@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import type { RefObject } from 'react'
 import type { SetStateAction } from 'react'
@@ -103,11 +104,11 @@ export function useInsertComposerPasteMarkerGroup(ctx: UseInsertComposerPasteMar
     setComposerHistoryIndex(0)
   })
 
-  const [voiceStatus, setVoiceStatus] = useDistinctState('')
+  const voiceStatusCell = useCell(''), setVoiceStatus = voiceStatusCell.set
   const voiceJob = useRef<{ controller: AbortController; stop?: () => void } | null>(null)
 
   return {
     attachComposerImage, insertCompactPastedText, pasteFilePathToComposer,
-    insertComposerTextAtCursor, voiceStatus, setVoiceStatus, voiceJob,
+    insertComposerTextAtCursor, voiceStatusCell, setVoiceStatus, voiceJob,
   }
 }

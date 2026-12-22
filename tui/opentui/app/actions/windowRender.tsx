@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import type { TranscriptDiffSource } from '../transcriptDiffState'
+import { type Cell, drawn, type ReadableCell } from '../../cell'
 import type { ViewSpec } from '../../../viewSpec'
 import { transcriptThemeFor } from '../derived/tabs'
 import type { RefObject } from 'react'
@@ -36,7 +38,7 @@ import { type SendState } from '../../../../lib/types'
 import { type MenuPoint, type PaneFocus } from '../types'
 import { FLOATING_PANE_INDEX } from '../layoutConstants'
 import { isLiveAssistantTextMessage } from '../liveStream'
-import { SPLIT_PANE_EMPTY_LIVE, type SplitPaneHandle, type TranscriptDiffControls, SplitTranscriptPane } from '../SplitTranscriptPane'
+import { SPLIT_PANE_EMPTY_LIVE, type SplitPaneHandle, SplitTranscriptPane } from '../SplitTranscriptPane'
 import { WindowButton } from '../../WindowButton'
 import { SectionFrame } from '../borders'
 import { surfaceKindOf } from '../../windowSurfaceNames'
@@ -202,10 +204,9 @@ export type RenderSplitPaneContext = {
   reportSelectedWindowCursor: (cardKey: string | null) => void
   setFollowTail: React.Dispatch<React.SetStateAction<boolean>>
   fullscreenMode: boolean
-  deferredSearchQuery: string
-  searchMatches: number[]
+  normalizedSearchQueryCell: ReadableCell<string>
   visibleTranscriptCards: TuiTranscriptCard[]
-  searchMatchIndex: number
+  activeSearchKeyCell: ReadableCell<string | null>
   registerSplitPaneHandle: (paneIndex: number, handle: SplitPaneHandle | null, expected?: SplitPaneHandle) => void
   theme: TuiThemePalette
   densityState: { cardGap: number; bodyIndent: number; bodyLines: number; headerRows: number; bodyPad: number; streamGap: number; streamUserGap: number; }
@@ -213,10 +214,10 @@ export type RenderSplitPaneContext = {
   showToolCalls: boolean
   syntaxStyle: SyntaxStyle | null
   shouldEnableSyntaxHighlighting: boolean
-  transcriptDiffControls: TranscriptDiffControls
-  agentToolCursorByGroupKey: Record<string, string>
+  transcriptDiffControls: TranscriptDiffSource
+  agentToolCursorByGroupKeyCell: Cell<Record<string, string>>
   selectAgentTool: (groupKey: string, toolKey: string) => void
-  thinkingMode: boolean
+  thinkingModeCell: Cell<boolean>
   diffLayout: TuiDiffLayout
   imessageStyle: boolean
   transcriptWidth: TuiTranscriptWidth
@@ -248,10 +249,10 @@ export function runRenderSplitPane(ctx: RenderSplitPaneContext, splitSession: Se
   const {
     selectedSessionKey, chromeWindowIndex, visibleSplitPaneCount, windowNumberOffset, primaryLeaf,
     floatingKey, effectiveFocus, splitFocusIndex, composerActive, reportSelectedWindowCursor,
-    setFollowTail, fullscreenMode, deferredSearchQuery, searchMatches, visibleTranscriptCards,
-    searchMatchIndex, registerSplitPaneHandle, theme, densityState, density, showToolCalls,
-    syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls, agentToolCursorByGroupKey,
-    selectAgentTool, thinkingMode, diffLayout, imessageStyle, transcriptWidth, transcriptView, viewSpec,
+    setFollowTail, fullscreenMode, normalizedSearchQueryCell, visibleTranscriptCards,
+    activeSearchKeyCell, registerSplitPaneHandle, theme, densityState, density, showToolCalls,
+    syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls, agentToolCursorByGroupKeyCell,
+    selectAgentTool, thinkingModeCell, diffLayout, imessageStyle, transcriptWidth, transcriptView, viewSpec,
     splitPaneLiveMessages, liveTranscriptBaselineRef, splitPaneRunningKeys, badgeForWindow,
     watchedCoordinator, reportWindowActivity, composerSendState, hasLiveText,
     composerActivitySessionKey, focusSplitPane, splitPaneActions, stickyHeaders,
@@ -284,8 +285,8 @@ return (
       onFollowChange={sessionKey(splitSession) === selectedSessionKey ? setFollowTail : undefined}
       chromeHost={splitIndex === chromeWindowIndex}
       frameless={fullscreenMode}
-      searchQuery={sessionKey(splitSession) === selectedSessionKey ? deferredSearchQuery : ''}
-      activeSearchKey={searchMatches.length ? visibleTranscriptCards[searchMatches[searchMatchIndex] ?? -1]?.key ?? null : null}
+      searchQueryCell={sessionKey(splitSession) === selectedSessionKey ? normalizedSearchQueryCell : null}
+      activeSearchKeyCell={activeSearchKeyCell}
       registerHandle={registerSplitPaneHandle}
       theme={transcriptThemeFor(theme, viewSpec.transcriptFill)}
       densityState={densityState}
@@ -294,9 +295,9 @@ return (
       syntaxStyle={syntaxStyle}
       shouldEnableSyntaxHighlighting={shouldEnableSyntaxHighlighting}
       diffControls={transcriptDiffControls}
-      agentToolCursorByGroupKey={agentToolCursorByGroupKey}
+      agentToolCursors={agentToolCursorByGroupKeyCell}
       onSelectAgentTool={selectAgentTool}
-      thinkingMode={thinkingMode}
+      thinkingMode={thinkingModeCell}
       diffLayout={diffLayout}
       imessageStyle={imessageStyle}
       transcriptWidth={transcriptWidth}

@@ -1,6 +1,8 @@
+/** @jsxImportSource @opentui/react */
+import { useComposerSessionCell } from '../composerSessionCell'
+import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
-/** @jsxImportSource @opentui/react */
 import { useComposerSessionSelect, useComposerSessionState } from '../../../../lib/composerSessions'
 import { NO_SUBAGENT_TEXT, speakingSubagents } from '../../liveTurn'
 import { turnBurst } from '../../turnBurst'
@@ -17,33 +19,32 @@ export function useLiveTurnState(ctx: UseLiveTurnStateContext) {
     composerSessions, composerOwnerKey,
   } = ctx
 
-  const [livePromptSuggestion, setLivePromptSuggestion] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'livePromptSuggestion', null)
-  const [liveStatus, setLiveStatus] = useComposerSessionState<'requesting' | 'compacting' | 'retrying' | null>(composerSessions, composerOwnerKey, 'liveStatus', null)
+  const livePromptSuggestionCell = useComposerSessionCell<string | null>(composerSessions, composerOwnerKey, 'livePromptSuggestion', null), setLivePromptSuggestion = livePromptSuggestionCell.set
+  const liveStatusCell = useComposerSessionCell<'requesting' | 'compacting' | 'retrying' | null>(composerSessions, composerOwnerKey, 'liveStatus', null), setLiveStatus = liveStatusCell.set
   const [speakingSubagentIds, setLiveSubagentText] = useComposerSessionSelect<Record<string, string>, string>(composerSessions, composerOwnerKey, 'liveSubagentText', NO_SUBAGENT_TEXT, speakingSubagents)
-  const [liveOutputTokens, setLiveOutputTokens] = useComposerSessionState(composerSessions, composerOwnerKey, 'liveOutputTokens', 0)
-  const [liveToolActivities, setLiveToolActivities] = useComposerSessionState<TuiLiveToolActivity[]>(composerSessions, composerOwnerKey, 'liveToolActivities', [], turnBurst)
-  const [taskBudgetTokens, setTaskBudgetTokens] = useDistinctState<number | null>(null)
-  const [composerEnableWorkflow, setComposerEnableWorkflow] = useDistinctState(false)
+  const liveOutputTokensCell = useComposerSessionCell(composerSessions, composerOwnerKey, 'liveOutputTokens', 0), setLiveOutputTokens = liveOutputTokensCell.set
+  const liveToolActivitiesCell = useComposerSessionCell<TuiLiveToolActivity[]>(composerSessions, composerOwnerKey, 'liveToolActivities', [], turnBurst), setLiveToolActivities = liveToolActivitiesCell.set
+  const taskBudgetTokensCell = useCell<number | null>(null), setTaskBudgetTokens = taskBudgetTokensCell.set
+  const composerEnableWorkflowCell = useCell(false), setComposerEnableWorkflow = composerEnableWorkflowCell.set
   // Provider-agnostic send knobs. Forwarded into the streamTuiSessionTurn
   // body so the TUI composer matches the web composer's send-time controls
   // (model / reasoning effort / provider permission mode). Defaults of `auto`
   // / `default` mean "let the SDK keep whatever the session was using".
-  const [tuiEffort, setTuiEffort] = useDistinctState<TuiEffort>('auto')
-  const [tuiPermissionModeByKey, setTuiPermissionModeByKey] = useDistinctState<Record<string, TuiPermissionMode>>({})
+  const tuiEffortCell = useCell<TuiEffort>('auto'), setTuiEffort = tuiEffortCell.set
+  const tuiPermissionModeByKeyCell = useCell<Record<string, TuiPermissionMode>>({}), setTuiPermissionModeByKey = tuiPermissionModeByKeyCell.set
   const tuiPermissionModeByKeyRef = useRef<Record<string, TuiPermissionMode>>({})
-  const [tuiCodexApprovalByKey, setTuiCodexApprovalByKey] = useDistinctState<Record<string, TuiCodexApproval>>({})
+  const tuiCodexApprovalByKeyCell = useCell<Record<string, TuiCodexApproval>>({}), setTuiCodexApprovalByKey = tuiCodexApprovalByKeyCell.set
   // Codex's collaboration mode per session (the CLI's ⇧Tab Plan/Default). Read
   // through the ref at send time, so `/plan <goal>` sends in the mode it just set.
   // /add-dir roots per Claude session; sent with every turn (spawn-time option).
-  const [tuiAddedDirsByKey, setTuiAddedDirsByKey] = useDistinctState<Record<string, string[]>>({})
-  const tuiAddedDirsByKeyRef = useRef(tuiAddedDirsByKey)
+  const tuiAddedDirsByKeyCell = useCell<Record<string, string[]>>({}), setTuiAddedDirsByKey = tuiAddedDirsByKeyCell.set
 
   return {
-    livePromptSuggestion, setLivePromptSuggestion, liveStatus, setLiveStatus, speakingSubagentIds,
-    setLiveSubagentText, liveOutputTokens, setLiveOutputTokens, liveToolActivities,
-    setLiveToolActivities, taskBudgetTokens, composerEnableWorkflow, setComposerEnableWorkflow,
-    tuiEffort, setTuiEffort, tuiPermissionModeByKey, setTuiPermissionModeByKey,
-    tuiPermissionModeByKeyRef, tuiCodexApprovalByKey, setTuiCodexApprovalByKey, tuiAddedDirsByKey,
-    setTuiAddedDirsByKey, tuiAddedDirsByKeyRef,
+    livePromptSuggestionCell, setLivePromptSuggestion, liveStatusCell, setLiveStatus, speakingSubagentIds,
+    setLiveSubagentText, liveOutputTokensCell, setLiveOutputTokens, liveToolActivitiesCell,
+    setLiveToolActivities, taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow,
+    tuiEffortCell, setTuiEffort, tuiPermissionModeByKeyCell, setTuiPermissionModeByKey,
+    tuiPermissionModeByKeyRef, tuiCodexApprovalByKeyCell, setTuiCodexApprovalByKey, tuiAddedDirsByKeyCell,
+    setTuiAddedDirsByKey,
   }
 }

@@ -14,7 +14,7 @@ import { cycleDensityValue } from '../viewHelpers'
 export function handleLetterShortcutKeys({
   sequence, composerActive, handled, setComposerHidden, setComposerActive, normalizedSearchQuery,
   openNewSessionModal, setThinkingMode, showToggleOutcome, setShowToolCalls,
-  setError, toggleVelocityScroll, setCommandPaletteIndex, setCommandPaletteQuery,
+  setError, toggleVelocityScroll, commandPalette,
   setCommandPaletteOpen, key, openProviderMenu, openThemeMenu, stickyHeaders, setStickyHeaders,
   tabsEnabled, setTabsEnabled, railVisible, setRailVisible, focusedPane, setFocusedPane, focusMode,
   setFocusMode, density, setDensity, isShifted, transcriptWidth, setTranscriptWidth,
@@ -33,8 +33,7 @@ export function handleLetterShortcutKeys({
   setShowToolCalls: React.Dispatch<React.SetStateAction<boolean>>
   setError: React.Dispatch<React.SetStateAction<string | null>>
   toggleVelocityScroll: () => void
-  setCommandPaletteIndex: React.Dispatch<React.SetStateAction<number>>
-  setCommandPaletteQuery: React.Dispatch<React.SetStateAction<string>>
+  commandPalette: import('../commandPaletteState').CommandPaletteCell
   setCommandPaletteOpen: React.Dispatch<React.SetStateAction<boolean>>
   key: KeyEvent
   openProviderMenu: () => void
@@ -103,8 +102,7 @@ export function handleLetterShortcutKeys({
 
     if (sequence === '?') {
       handled(() => {
-        setCommandPaletteIndex(0)
-        setCommandPaletteQuery('')
+        commandPalette.set({ query: '', index: 0 })
         setCommandPaletteOpen(true)
       })
       return true

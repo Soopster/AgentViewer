@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { Drawn, createStoredCell, useCell, useCellEffect, useDerived, markRootRender, drawn, type ReadableCell, useDerivedCell, useSteadyDerivedCell, useDerivedData } from './cell'
 import { SpanText } from './SpanText'
 import { useDistinctState } from './useDistinctState'
 import { rawDocument } from './rawTranscript'
@@ -13,7 +14,7 @@ import { useSessionPrActions, useSessionPrAutoLink } from './app/slices/sessionP
 import { useComposerTurnContext } from '../../lib/plugins/useComposerTurnContext'
 import { matchPluginComposerSlashCommand, pluginComposerSlashInput } from '../../lib/plugins/composerSlash'
 import { mergeComposerRewrite } from '../../lib/plugins/composer'
-import { useModAppHost } from '../../lib/plugins/useModAppHost'
+import { ModAppPublisher } from './app/overlays/ModAppPublisher'
 import type { QuestionResponseOptions } from '../../lib/claudeQuestionOutcomes'
 import { presentationIndex, type WindowPresentation } from './windowPresentation'
 import { registerWindowBridge } from './windowControlBridge'
@@ -38,7 +39,7 @@ import { lazyComponent } from './lazyComponent'
 import { PluginSurfaceHost } from './shell/PluginSurfaceHost'
 import { tuiFocus } from './shell/focusService'
 import { tuiIde } from './shell/ideService'
-import type { TuiPluginCapture, TuiProvidedPluginServices } from './shell/pluginTypes'
+import type { TuiPluginCapture, TuiPluginServices, TuiProvidedPluginServices } from './shell/pluginTypes'
 import { freezeActivitySessions } from '../../lib/plugins/applicationHost'
 import { useApplicationPlugins } from '../../lib/plugins/useApplicationPlugins'
 import { usePluginCommands } from '../../lib/plugins/usePluginCommands'
@@ -71,7 +72,8 @@ import { usePluginWidgets } from '../../lib/plugins/usePluginWidgets'
 import { tuiPluginWidgets } from './shell/widgetPlugins'
 import type { PluginShellOverview, ShellOverviewAction, ShellOverviewPr, ShellOverviewSession } from '../../lib/plugins/shellOverview'
 import { useBarItems } from '../../lib/plugins/useBarItems'
-import { useStripItems } from '../../lib/plugins/useStripItems'
+import type { StripItemEntry } from '../../lib/plugins/stripItems'
+import { StripItemsFeed } from './app/overlays/StripItemsFeed'
 import { tightestPlanLimit } from '../../lib/sessionStripStats'
 import { peekSessionPr, subscribeSessionPr } from './sessionPrStore'
 import { toast } from './toastStore'
@@ -111,7 +113,7 @@ import type { WindowLayoutAction } from './WindowLayoutPicker'
 import type { ContextMenuItem } from './ContextMenu'
 import { startSpacesBackground } from './spacesBackground'
 import { SpacesController, canonicalSpacePath } from './spacesStore'
-import { WorkspaceViewContext, useWorkspaceContext, useWorkspaceState, useQuietWorkspaceState, useWorkspaceRef, workspaceStorageKey } from './workspaceContext'
+import { WorkspaceViewContext, useWorkspaceContext, useWorkspaceState, useQuietWorkspaceState, useWorkspaceRef, workspaceStorageKey, useWorkspaceCell } from './workspaceContext'
 import { WorkspaceTabs, WorkspaceLauncher, SpacesManager, NEW_SPACE_ID } from './SpacesNavigation'
 import { SidebarFilters } from './app/SidebarFilters'
 import { SidebarStatus } from './app/SidebarChrome'
@@ -210,6 +212,7 @@ import { useTranscriptSessionLoader } from './useTranscriptSessionLoader'
 import { RetainedWindow } from './windowActivity'
 
 import { useStableEvent } from './useStableEvent'
+import { EMPTY_COMMAND_PALETTE } from './app/commandPaletteState'
 import { useSteadyValue } from '../../lib/plugins/steady'
 import { useTranscriptWindowChromeHost, type WindowChrome } from './windowChrome'
 import { transcriptWindowCommand } from './transcriptWindowInput'
@@ -332,17 +335,17 @@ import { mixHexColor, buildComposerSyntaxStyle, densityConfig, buildSyntaxStyle,
 import { cardDiffText, filePathFromDiffText, agentToolCardsFor, agentToolCardIsExpanded, nestedAgentToolDisplay, visibleCardsForTranscriptView, resolveExpandedCardKeys } from './app/transcriptRows'
 
 import { type TranscriptDiffNoteDraft, type TranscriptDiffNote, transcriptDiffCardNamespace, transcriptDiffSelectionKey, transcriptDiffSelectionLineLabel, transcriptDiffSelectionSpanFromRowRange, nextTranscriptDiffRowIndex } from './app/transcriptDiffSelection'
-import { sessionProviderLabel, filterModelPickerOptions, effortPickerOptions, PERMISSION_MODE_GLYPH, PERMISSION_MODE_LABEL, QUESTION_PREVIEW_MAX_LINES, QUESTION_PICKER_MIN_TRANSCRIPT_ROWS, QUESTION_PICKER_MIN_ROWS, QUESTION_PREVIEW_MIN_ROWS, providerOptionIndex, providerSelectOptions, TUI_PROVIDER_TAG } from './app/pickers'
-import { FLEET_PAGE_SIZE, TRANSCRIPT_VIEWS, COMMANDS, COMMAND_CATEGORY_ORDER, tuiCommandEquivalent, RUNNING_INSIDE_TMUX, TRANSCRIPT_VIEW_LABELS, TRANSCRIPT_VIEW_DESCRIPTIONS } from './app/commands'
+import { sessionProviderLabel, effortPickerOptions, PERMISSION_MODE_GLYPH, PERMISSION_MODE_LABEL, QUESTION_PREVIEW_MAX_LINES, QUESTION_PICKER_MIN_TRANSCRIPT_ROWS, QUESTION_PICKER_MIN_ROWS, QUESTION_PREVIEW_MIN_ROWS, providerOptionIndex, providerSelectOptions, TUI_PROVIDER_TAG } from './app/pickers'
+import { FLEET_PAGE_SIZE, TRANSCRIPT_VIEWS, COMMANDS, tuiCommandEquivalent, RUNNING_INSIDE_TMUX, TRANSCRIPT_VIEW_LABELS, TRANSCRIPT_VIEW_DESCRIPTIONS } from './app/commands'
 import { createLazyTranscriptIndexLookup } from './app/transcriptIndex'
 import { type TranscriptCardSelectionVariants, selectTranscriptCardVariants } from './app/TranscriptCard'
 
-import { type WindowSurfaceId, isDoubleClick, SPLIT_PANE_EMPTY_LIVE, PinnedSessionDetail, type SplitPaneHandle, type TranscriptDiffControls, SplitTranscriptPane } from './app/SplitTranscriptPane'
+import { type WindowSurfaceId, isDoubleClick, SPLIT_PANE_EMPTY_LIVE, PinnedSessionDetail, type SplitPaneHandle, SplitTranscriptPane } from './app/SplitTranscriptPane'
 import { terminalSelectionCopyDestination } from './app/terminalSelection'
 import { keepEmpty, keepFiltered, sameKeys, touchMapEntry, pruneSessionCaches } from './app/collections'
 import { ExitConfirmOverlay } from './app/overlays/ExitConfirmOverlay'
 import { QuestionPickerOverlay } from './app/overlays/QuestionPickerOverlay'
-import { useComposerAccessories } from '../../lib/plugins/useComposerAccessories'
+import { useComposerAccessoryController } from '../../lib/plugins/useComposerAccessories'
 import { ComposerAccessoryHost } from './shell/ComposerAccessoryHost'
 import { TranscriptSearchBar } from './app/overlays/TranscriptSearchBar'
 import { SessionSearchBar } from './app/overlays/SessionSearchBar'
@@ -377,7 +380,6 @@ import { BordersContext, SectionFrame } from './app/borders'
 import { CommandPaletteOverlay } from './app/overlays/CommandPaletteOverlay'
 import { ChordHelpOverlay } from './app/overlays/ChordHelpOverlay'
 import { TranscriptViewMenuOverlay } from './app/overlays/TranscriptViewMenuOverlay'
-import { SelectMenusOverlay } from './app/overlays/SelectMenusOverlay'
 import { SessionRail } from './app/overlays/SessionRail'
 import { ExplorerOpenSessions, hasMixedProviders } from './app/ExplorerRail'
 import { RailActivityBar, RailSectionHeading, availableRailSections, railSectionTitle, type RailBadges, type RailSection } from './app/RailSections'
@@ -488,6 +490,7 @@ import { useTranscriptViewportRowsGroup } from './app/slices/transcriptViewportR
 import { useVisibleTabsGroup } from './app/slices/visibleTabs'
 import { LiveTurnProvider } from './liveTurn'
 import { openReasoning } from './app/overlays/LiveTurnPreviews'
+import { liveService } from './shell/liveServices'
 import { useSplitPaneRunningKeysGroup } from './app/slices/splitPaneRunningKeys'
 import { useFloatingItemGroup } from './app/slices/floatingItem'
 import { useStackedPanesVisibleGroup } from './app/slices/stackedPanesVisible'
@@ -495,7 +498,10 @@ import { usePopoverTakesWindowGroup } from './app/slices/popoverTakesWindow'
 import { useComposerKeysTargetTurnGroup } from './app/slices/composerKeysTargetTurn'
 import { useComposerMentionVisibleCountGroup } from './app/slices/composerMentionVisibleCount'
 import { useComposerWaitingStatusSeedGroup } from './app/slices/composerWaitingStatusSeed'
-import { useModelPickerFocusedDescriptionGroup } from './app/slices/modelPickerFocusedDescription'
+import { useComposerReadouts } from './app/slices/composerReadouts'
+import { modelPickerChoices } from './app/modelPickerState'
+import { ProviderMenuOverlay } from './app/overlays/ProviderMenuOverlay'
+import { ModelPickerOverlay } from './app/overlays/ModelPickerOverlay'
 import { useComposerHeightGroup } from './app/slices/composerHeight'
 import { useToggleSidebarSortGroup } from './app/slices/toggleSidebarSort'
 import { useTaskPanelMessagesGroup } from './app/slices/taskPanelMessages'
@@ -615,17 +621,18 @@ function OpenTuiWorkspace({
   windowAttention: WindowBadges
   setWindowAttention: React.Dispatch<React.SetStateAction<Map<string, WindowAttention>>>
 }) {
-  const [scopedRepositoryOverlay, setScopedRepositoryOverlay] = useDistinctState<{ surface: PluginSurfaceId; cwd: string; launch?: import('../../lib/plugins/runLaunch').PluginRunLaunchService } | null>(null)
+  const scopedRepositoryOverlayCell = useCell<{ surface: PluginSurfaceId; cwd: string; launch?: import('../../lib/plugins/runLaunch').PluginRunLaunchService } | null>(null), setScopedRepositoryOverlay = scopedRepositoryOverlayCell.set
   const {
     workspaceContext, workspaceId, workspaceCwd, spacesState, workspacesEnabled, toggleWorkspaces,
     workspaceLaunched, setWorkspaceLaunched, workspaceHasSession, setWorkspaceHasSession,
-    spacesMenuOpen, setSpacesMenuOpen, spacesMenuSelection, spacesCloseId, spacesQuickSwitch, spacesKeyRef,
+    spacesMenuOpenCell, setSpacesMenuOpen, spacesMenuSelectionCell, spacesCloseIdCell, spacesQuickSwitchCell, spacesKeyRef,
     openSpaces, allProjects, setAllProjects, readWorkspaceDraft, writeWorkspaceDraft, includeWorktrees, setIncludeWorktrees, sidebarTag, setSidebarTag,
     liftAcrossSpaces, setLiftAcrossSpaces,
     readWorkspaceDraftParts, writeWorkspaceDraftParts,
   } = useWorkspaceContextGroup()
 
   noteRootRender()
+  markRootRender(true)
   const renderer = useRenderer()
   const { width: terminalWidth, height: terminalHeight } = useTerminalDimensions()
   const topBarWidgets = usePluginWidgets('tui', tuiPluginWidgets, 'top-bar')
@@ -651,34 +658,34 @@ function OpenTuiWorkspace({
     providerInstances, setProviderInstances, themeMode, setThemeMode, themeFollowsTerminal,
     setThemeFollowsTerminal, showBorders, setShowBorders, terminalPaletteEpoch, setTerminalPaletteEpoch,
     themeFollowsTerminalRef, themeSlotsRef, density, setDensity, diffLayout, setDiffLayout,
-    transcriptDiffNotes, setTranscriptDiffNotes, transcriptDiffDraft, setTranscriptDiffDraft,
-    pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt, hoveredTranscriptDiffAnchor,
-    setHoveredTranscriptDiffAnchor, transcriptDiffPlainCardKeys, setTranscriptDiffPlainCardKeys,
-    transcriptDiffHiddenLineNumberCardKeys, setTranscriptDiffHiddenLineNumberCardKeys,
-    transcriptDiffHiddenHunkHeaderCardKeys, setTranscriptDiffHiddenHunkHeaderCardKeys,
-    transcriptDiffRowCursorByCardKey, setTranscriptDiffRowCursorByCardKey,
-    transcriptDiffSelectionAnchorByCardKey, setTranscriptDiffSelectionAnchorByCardKey,
-    agentToolCursorByGroupKey, setAgentToolCursorByGroupKey, transcriptView, setTranscriptView,
+    transcriptDiffNotesCell, setTranscriptDiffNotes, transcriptDiffDraftCell, setTranscriptDiffDraft,
+    pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt, hoveredTranscriptDiffAnchorCell,
+    setHoveredTranscriptDiffAnchor, transcriptDiffPlainCardKeysCell, setTranscriptDiffPlainCardKeys,
+    transcriptDiffHiddenLineNumberCardKeysCell, setTranscriptDiffHiddenLineNumberCardKeys,
+    transcriptDiffHiddenHunkHeaderCardKeysCell, setTranscriptDiffHiddenHunkHeaderCardKeys,
+    transcriptDiffRowCursorByCardKeyCell, setTranscriptDiffRowCursorByCardKey,
+    transcriptDiffSelectionAnchorByCardKeyCell, setTranscriptDiffSelectionAnchorByCardKey,
+    agentToolCursorByGroupKeyCell, setAgentToolCursorByGroupKey, transcriptView, setTranscriptView,
     viewAppTabs, viewContextSidebar, isChatLikeView, isScrollbackView, isStreamView,
     customViews, allCustomViews, setCustomViews, customViewId, setCustomViewId, viewDraft, setViewDraft, activeCustomView,
     builtinViewEdits, setBuiltinViewEdits,
     viewSpec, viewStyle, globalLightweightWindows, globalDensity,
-    scrollbackExpanded, setScrollbackExpanded, embeddedComposer, transcriptWidth,
+    scrollbackExpandedCell, setScrollbackExpanded, embeddedComposer, transcriptWidth,
     setTranscriptWidth, focusMode, setFocusMode, stickyHeaders, setStickyHeaders,
     lightweightWindows, setLightweightWindows, windowPresentation, setWindowPresentation,
     fullscreenMode, presentationResolverRef, setFullscreenMode, railVisible, setRailVisible,
     tabsEnabled, setTabsEnabled, tabOrientation, setTabOrientation, splitPaneCount,
     setSplitPaneCount, splitPinnedKeys, setSplitPinnedKeys, splitOrientation, setSplitOrientation,
     splitReaderShare, setSplitReaderShare, splitArrangement, setSplitArrangement, splitReaderLast,
-    setSplitReaderLast, windowSplitTree, setWindowSplitTree, shelvedWindowKeys, setShelvedWindowKeys, treeDividerDrag, setTreeDividerDrag,
+    setSplitReaderLast, windowSplitTree, setWindowSplitTree, shelvedWindowKeys, setShelvedWindowKeys, treeDividerDragCell, setTreeDividerDrag,
     treeDividerCheckpointedRef, treeDividerActivePathRef, coordinatorWorkspace,
     setCoordinatorWorkspace, coordinatorWorkspaceRunId, setCoordinatorWorkspaceRunId,
     watchedRosterRef, watchedCoordinator, coordinatorBadges, windowPickerOpen, setWindowPickerOpen,
-    windowSwitcherOpen, setWindowSwitcherOpen, overviewPendingTarget, setOverviewPendingTarget,
-    windowBroadcastOpen, setWindowBroadcastOpen, windowSurfacePeek, setWindowSurfacePeek,
+    windowSwitcherOpenCell, setWindowSwitcherOpen, overviewPendingTarget, setOverviewPendingTarget,
+    windowBroadcastOpenCell, setWindowBroadcastOpen, windowSurfacePeek, setWindowSurfacePeek,
     windowSwitcherKeyRef, windowBroadcastKeyRef, windowLayoutRestoreRequestRef,
-    windowLayoutPreview, setWindowLayoutPreview,
-    windowObservedFocusRef, savedWindowLayouts, setSavedWindowLayouts, windowSurfaces,
+    windowLayoutPreviewCell, setWindowLayoutPreview,
+    windowObservedFocusRef, savedWindowLayoutsCell, setSavedWindowLayouts, windowSurfaces,
     setWindowSurfaces, windowSurfaceMeta, setWindowSurfaceMeta, popoverTabs, setPopoverTabs,
     popoverTabFrameRef, activePopoverTab, setActivePopoverTab, shownPopoverTab,
   } = useProviderGroup()
@@ -712,18 +719,18 @@ function OpenTuiWorkspace({
   const {
     popoverTabHostKey, setPopoverTabHostKey, pendingSurfaceFocusRef, surfaceTitleClicksRef,
     windowOrder, setWindowOrder, windowStacks, setWindowStacks, floatingWindow, setFloatingWindow,
-    floatGestureRef, floatGesturing, setFloatGesturing, parkedWindowKeysRef, windowSurfaceKeysRef,
+    floatGestureRef, floatGesturingCell, setFloatGesturing, parkedWindowKeysRef, windowSurfaceKeysRef,
     windowSurfaceCaptureRef, windowShellSelectionRef, windowControlMode, setWindowControlMode,
-    windowResizeGroupRef, windowResizeCheckpointRef, contextMenu, setContextMenu,
+    windowResizeGroupRef, windowResizeCheckpointRef, contextMenuCell, setContextMenu,
     contextMenuKeyHandlerRef, presentationIndexRef, setWindowZoom, windowPickerKeyHandlerRef,
-    windowAreaRef, windowOverflowRef, sessionDrag, setSessionDrag, sessionPressRef,
-    sessionPressing, setSessionPressing, splitDividerDragging, setSplitDividerDragging,
+    windowAreaRef, windowOverflowRef, sessionDragCell, setSessionDrag, sessionPressRef,
+    sessionPressingCell, setSessionPressing, splitDividerDraggingCell, setSplitDividerDragging,
     splitSecondaryShare, setSplitSecondaryShare, splitBottomShare, setSplitBottomShare,
-    splitWeights, setSplitWeights, hoveredWindowBorder, setHoveredWindowBorder,
-    secondaryDividerHovered, setSecondaryDividerHovered, splitDividerPoint, setSplitDividerPoint,
+    splitWeights, setSplitWeights, hoveredWindowBorderCell, setHoveredWindowBorder,
+    secondaryDividerHoveredCell, setSecondaryDividerHovered, splitDividerPointCell, setSplitDividerPoint,
     readerTitleClickRef, sessionDragImplRef, splitPaneActionsRef, splitPaneActions,
-    floatGestureImplRef, floatGestureHandlers, sessionDragHandlers, splitChordPending,
-    setSplitChordPending, chordHelp, setChordHelp, commandChordPending, setCommandChordPending,
+    floatGestureImplRef, floatGestureHandlers, sessionDragHandlers, splitChordPendingCell,
+    setSplitChordPending, chordHelpCell, setChordHelp, commandChordPendingCell, setCommandChordPending,
     splitFocusIndex, setSplitFocusIndex,
   } = usePopoverTabHostKeyGroup({
     presentationResolverRef, setWindowPresentation, setWindowPickerOpen,
@@ -750,11 +757,11 @@ function OpenTuiWorkspace({
     setTaskPanelWidth, taskPanelExpanded, setTaskPanelExpanded, surfacePanelOpen,
     setSurfacePanelOpen, surfacePanelFocused, setSurfacePanelFocused, surfacePanelWidth,
     setSurfacePanelWidth, surfacePanelPlacement: globalSurfacePanelPlacement, setSurfacePanelPlacement, surfacePanelRows,
-    setSurfacePanelRows, surfacePanelResizing, setSurfacePanelResizing, surfacePanelResizeFromRef,
+    setSurfacePanelRows, surfacePanelResizingCell, setSurfacePanelResizing, surfacePanelResizeFromRef,
     surfacePanelExpanded, setSurfacePanelExpanded, surfacePanel, setSurfacePanel,
-    surfaceBrowserRecent, setSurfaceBrowserRecent, surfacePanelKeyHandlerRef, surfacePluginKeyRef,
-    surfacePluginKeyCaptureRef, sessions, setSessions, sessionsRef, runningSessions,
-    setRunningSessions, waitingSessions, setWaitingSessions, viewerAttentionNotes,
+    surfaceBrowserRecentCell, setSurfaceBrowserRecent, surfacePanelKeyHandlerRef, surfacePluginKeyRef,
+    surfacePluginKeyCaptureRef, sessions, setSessions, sessionsRef, runningSessionsCell,
+    setRunningSessions, waitingSessionsCell, setWaitingSessions, viewerAttentionNotesCell,
     setViewerAttentionNotes,
   } = useSidebarPreferenceState()
   // A custom view may pin tool calls shown or hidden; X still toggles the global setting.
@@ -765,7 +772,7 @@ function OpenTuiWorkspace({
   const sidebarTags = useMemo(() => popularSessionTags(sessions), [sessions])
   // The project's worktrees, read only while the rail is scoped to the project and includes them.
   // Seeded from the last read, so a workspace switch draws the rail's scope at once instead of after a spawn.
-  const [worktreePaths, setWorktreePaths] = useDistinctState<readonly string[]>(() => (workspaceCwd && peekTuiWorktreePaths(workspaceCwd)) || NO_WORKTREES)
+  const worktreePathsCell = useCell<readonly string[]>(() => (workspaceCwd && peekTuiWorktreePaths(workspaceCwd)) || NO_WORKTREES), setWorktreePaths = worktreePathsCell.set
   useEffect(() => {
     if (allProjects || !includeWorktrees || !workspaceCwd) return
     let cancelled = false
@@ -861,18 +868,18 @@ function OpenTuiWorkspace({
     sessionDetailRef.current = sessionDetail
   }, [sessionDetail])
   const {
-    loadingSessions, setLoadingSessions, refreshingSessions, setRefreshingSessions, loadingDetail,
-    setLoadingDetail, error, setError, toasts, focusedPane, setFocusedPane, providerMenuOpen,
+    loadingSessions, setLoadingSessions, loadingDetailCell,
+    setLoadingDetail, errorCell, setError, toasts, focusedPane, setFocusedPane, providerMenuOpenCell,
     setProviderMenuOpen, providerMenuIndex, setProviderMenuIndex, themeMenuOpen, setThemeMenuOpen,
-    transcriptViewMenuOpen, setTranscriptViewMenuOpen, transcriptViewMenuIndex,
-    setTranscriptViewMenuIndex, commandPaletteOpen, setCommandPaletteOpen, commandPaletteQuery,
-    setCommandPaletteQuery, commandPaletteIndex, setCommandPaletteIndex, exitConfirmOpen,
-    setExitConfirmOpen, exitCleanupInProgress, setExitCleanupInProgress, folderPickerKeyHandlerRef,
-    editorInitialPath, setEditorInitialPath, editorInitialLine, setEditorInitialLine,
-    newSessionModalOpen, setNewSessionModalOpen, newSessionProvider, setNewSessionProvider,
-    newSessionCwd, setNewSessionCwd, newSessionBusy, setNewSessionBusy, folderPickerForNewSession,
+    transcriptViewMenuOpenCell, setTranscriptViewMenuOpen, transcriptViewMenuIndexCell,
+    setTranscriptViewMenuIndex, commandPaletteOpenCell, setCommandPaletteOpen, commandPalette,
+    exitConfirmOpenCell,
+    setExitConfirmOpen, exitCleanupInProgressCell, setExitCleanupInProgress, folderPickerKeyHandlerRef,
+    editorInitialPathCell, setEditorInitialPath, editorInitialLineCell, setEditorInitialLine,
+    newSessionModalOpen, setNewSessionModalOpen, newSessionProviderCell, setNewSessionProvider,
+    newSessionCwdCell, setNewSessionCwd, newSessionBusyCell, setNewSessionBusy, folderPickerForNewSession,
     setFolderPickerForNewSession, newSessionKeyHandlerRef, pluginOverlay, setPluginOverlay,
-    pluginOpenRequests, setPluginOpenRequests, pluginManagerOpen, setPluginManagerOpen,
+    pluginOpenRequestsCell, setPluginOpenRequests, pluginManagerOpenCell, setPluginManagerOpen,
     pluginManagerKeyHandlerRef, disabledPlugins, pluginOverlayKeyHandlerRef,
     channelBridgeOpen, routeComposerToBridge, setRouteComposerToBridge,
     routeComposerToBridgeRef, routeComposerToIde, setRouteComposerToIde, routeComposerToIdeRef,
@@ -886,47 +893,45 @@ function OpenTuiWorkspace({
   const {
     lastBridgeChatIdRef, bridgeTranscriptEntries, setBridgeTranscriptEntries,
     persistedBridgeCountRef, attentionOpen, setAttentionOpen, attentionKeyHandlerRef,
-    backgroundPrompts, setBackgroundPrompts, attentionDone, setAttentionDone,
-    attentionRespondingId, setAttentionRespondingId, attentionNotifiedRef, worktreeModalOpen,
-    setWorktreeModalOpen, worktreeDraft, setWorktreeDraft, worktreeBusy, setWorktreeBusy,
-    selectedWorktreeTask, setSelectedWorktreeTask, selectedWorktreeTaskCacheRef, worktreeConfirm,
-    setWorktreeConfirm, worktreeSubmitInFlightRef, coordWatchIds, setCoordWatchIds, coordWatchStateRef, coordinationActionBusy, setCoordinationActionBusy, coordBoardRunId,
+    backgroundPromptsCell, setBackgroundPrompts, attentionDoneCell, setAttentionDone,
+    attentionRespondingIdCell, setAttentionRespondingId, attentionNotifiedRef, worktreeModalOpen,
+    setWorktreeModalOpen, worktreeDraftCell, setWorktreeDraft, worktreeBusyCell, setWorktreeBusy,
+    selectedWorktreeTaskCell, setSelectedWorktreeTask, selectedWorktreeTaskCacheRef, worktreeConfirm,
+    setWorktreeConfirm, worktreeSubmitInFlightRef, coordWatchIdsCell, setCoordWatchIds, coordWatchStateRef, coordinationActionBusyCell, setCoordinationActionBusy, coordBoardRunIdCell,
     setCoordBoardRunId, fleetStripEnabled: globalFleetStripEnabled,
-    setFleetStripEnabled, fleetPage, setFleetPage, checkpointFocusPrompt, setCheckpointFocusPrompt,
+    setFleetStripEnabled, fleetPageCell, setFleetPage, checkpointFocusPromptCell, setCheckpointFocusPrompt,
     fileHistoryPath, setFileHistoryPath, fileHistoryKeyHandlerRef, taskPanelOpen, setTaskPanelOpen,
-    taskPanelTab, setTaskPanelTab, composerSessions, composerOwnerKey, ownsComposerStream,
-    awaitingPersistedTurn, setAwaitingPersistedTurn, searchMode, setSearchMode, searchQuery,
-    setSearchQuery, searchMatchIndex, setSearchMatchIndex, sessionSearchMode, setSessionSearchMode,
-    sessionSearchQuery, setSessionSearchQuery, cursorRuntime, readTranscriptCursorKey,
+    taskPanelTabCell, setTaskPanelTab, composerSessions, composerOwnerKey, ownsComposerStream,
+    awaitingPersistedTurn, setAwaitingPersistedTurn, searchMode, setSearchMode, searchQueryCell,
+    setSearchQuery, searchMatchIndexCell, setSearchMatchIndex, sessionSearchMode, setSessionSearchMode,
+    sessionSearchQueryCell, setSessionSearchQuery, cursorRuntime, readTranscriptCursorKey,
     setTranscriptCursorKey, expandedCardKeys, setExpandedCardKeys, collapsedCardKeys,
-    setCollapsedCardKeys, bookmarkKeys, setBookmarkKeys, bookmarkKeysRef,
+    setCollapsedCardKeys, bookmarkKeysCell, setBookmarkKeys,
   } = useLastBridgeChatIdRefGroup({
     composerPaneTargetKey, selectedSessionKey, sessions, workspaceContext,
   })
   const fleetStripEnabled = viewSpec.fleetStrip ?? globalFleetStripEnabled
-  useLayoutEffect(() => {
-    bookmarkKeysRef.current = bookmarkKeys
-  }, [bookmarkKeys])
   const {
     pendingBookmarkCursorRef, followTail,
-    setFollowTail, pendingNewCount, setPendingNewCount, unreadBoundaryKey, setUnreadBoundaryKey,
-    resumeMarkerKey, setResumeMarkerKey, bootstrapped, setBootstrapped, restoredReaderStateRef,
-    contextUsage, setContextUsage, contextUsageStatus,
-    setContextUsageStatus, renameSessionKey, setRenameSessionKey, renameDraft, setRenameDraft,
-    renameDraftRef, composerActive, setComposerActive, composerWindowOpen, setComposerWindowOpen,
+    setFollowTail, pendingNewCountCell, setPendingNewCount, unreadBoundaryKey, setUnreadBoundaryKey,
+    resumeMarkerKeyCell, setResumeMarkerKey, bootstrapped, setBootstrapped, restoredReaderStateRef,
+    contextUsageCell, setContextUsage, contextUsageStatusCell,
+    setContextUsageStatus, renameSessionKeyCell, setRenameSessionKey, renameDraftCell, setRenameDraft,
+    composerActive, setComposerActive, composerWindowOpen, setComposerWindowOpen,
     composerHidden, setComposerHidden, composerDraftState,
   } = useBookmarkScrollState()
   const composerDraft = composerDraftState.read()
+  const composerDraftCell = useMemo<ReadableCell<string>>(() => ({ get: composerDraftState.read, subscribe: composerDraftState.subscribe }), [composerDraftState.read, composerDraftState.subscribe])
   const setComposerDraft = useStableEvent((action: React.SetStateAction<string>) => {
     const next = typeof action === 'function' ? action(composerDraftState.read()) : action
     composerDraftRef.current = next
     composerDraftState.write(next, true)
   })
   const {
-    composerDraftStorageKeyRef, composerLiveTodos, setComposerLiveTodos, composerMention,
-    setComposerMention, composerMentionResults, setComposerMentionResults, composerAgentOptions,
-    setComposerAgentOptions, composerMentionAgents, setComposerMentionAgents, composerMentionIndex,
-    setComposerMentionIndex, composerMentionDismissedStart, setComposerMentionDismissedStart,
+    composerDraftStorageKeyRef, composerLiveTodosCell, setComposerLiveTodos, composerMentionCell,
+    setComposerMention, composerMentionResultsCell, setComposerMentionResults, composerAgentOptionsCell,
+    setComposerAgentOptions, composerMentionAgentsCell, setComposerMentionAgents, composerMentionIndex,
+    setComposerMentionIndex, composerMentionDismissedStartCell, setComposerMentionDismissedStart,
     composerMentionAttachments, setComposerMentionAttachments, composerPromptParts,
     setComposerPromptParts, composerMentionAttachmentsRef, composerPromptPartsRef,
   } = useComposerInputState({
@@ -935,16 +940,16 @@ function OpenTuiWorkspace({
   useEffect(() => { composerMentionAttachmentsRef.current = composerMentionAttachments }, [composerMentionAttachments])
   useEffect(() => { composerPromptPartsRef.current = composerPromptParts }, [composerPromptParts])
   const {
-    composerStash, setComposerStash, composerStashOpen, setComposerStashOpen, composerRewindItems,
+    composerStashCell, setComposerStash, composerStashOpenCell, setComposerStashOpen, composerRewindItemsCell,
     setComposerRewindItems, composerRewindIndex, setComposerRewindIndex, composerStashIndex,
-    setComposerStashIndex, composerSlashIndex, setComposerSlashIndex, composerSlashDismissed,
-    setComposerSlashDismissed, composerHistoryOpen, setComposerHistoryOpen, composerHistoryIndex,
-    setComposerHistoryIndex, composerLiveSlashCommands, setComposerLiveSlashCommands,
+    setComposerStashIndex, composerSlashIndex, setComposerSlashIndex, composerSlashDismissedCell,
+    setComposerSlashDismissed, composerHistoryOpenCell, setComposerHistoryOpen, composerHistoryIndex,
+    setComposerHistoryIndex, composerLiveSlashCommandsCell, setComposerLiveSlashCommands,
     composerSendState, setComposerSendState, composerActivitySessionKey,
     setComposerActivitySessionKey, composerSendStartedAt, setComposerSendStartedAt,
-    interruptPressActive, setInterruptPressActive, backgroundingTasks, setBackgroundingTasks,
+    interruptPressActiveCell, setInterruptPressActive, backgroundingTasksCell, setBackgroundingTasks,
     interruptPressTimeoutRef, setPendingPermissions, setAsyncQuestionPrompt, pendingPermissions,
-    permissionActionLoading, setPermissionActionLoading, permissionOptionIndex,
+    permissionActionLoadingCell, setPermissionActionLoading, permissionOptionIndexCell,
     setPermissionOptionIndex, resolvePermissionOptionIndex, movePermissionOptionIndex,
     reattachedRunning, setReattachedRunning, reattachedRunningRef,
   } = useComposerStashGroup({
@@ -952,40 +957,32 @@ function OpenTuiWorkspace({
   })
   useEffect(() => { reattachedRunningRef.current = reattachedRunning }, [reattachedRunning])
   const {
-    reattachedRunningKeyRef, reattachMarksRef, ownedTurnKeyRef, questionFocusIndex,
-    setQuestionFocusIndex, questionOptionIndex, setQuestionOptionIndex, questionSelections,
-    setQuestionSelections, questionFreeformAnswers, setQuestionFreeformAnswers,
-    questionFreeformEditing, setQuestionFreeformEditing, questionPermissionIdRef,
-    composerWaitingSeed, setComposerWaitingSeed, composerError, setComposerError, hasLiveText,
+    reattachedRunningKeyRef, reattachMarksRef, ownedTurnKeyRef, questionFocusIndexCell,
+    setQuestionFocusIndex, questionOptionIndexCell, setQuestionOptionIndex, questionSelectionsCell,
+    setQuestionSelections, questionFreeformAnswersCell, setQuestionFreeformAnswers,
+    questionFreeformEditingCell, setQuestionFreeformEditing, questionPermissionIdRef,
+    composerWaitingSeedCell, setComposerWaitingSeed, composerErrorCell, setComposerError, hasLiveText,
     setComposerLiveText, hasLiveReasoning, setComposerLiveReasoning,
     setComposerThinkingTokens, liveTranscriptMessages, setLiveTranscriptMessages, liveTranscriptStore,
     localCommandOutputs, setLocalCommandOutputs, queuedComposerSends, setQueuedComposerSends,
-    queuedComposerSendsRef, composerQueueDurable, runningRegistryReady, setRunningRegistryReady,
-    commitQueuedComposerSends, activeComposerTurnRequestIdRef, steeredSendNotice,
-    setSteeredSendNotice, steeredEchoCounterRef, steeredComposerSendsRef, livePromptSuggestion,
-    setLivePromptSuggestion, liveStatus, setLiveStatus, speakingSubagentIds, setLiveSubagentText,
-    liveOutputTokens, setLiveOutputTokens, liveToolActivities, setLiveToolActivities,
-    taskBudgetTokens, composerEnableWorkflow, setComposerEnableWorkflow, tuiEffort, setTuiEffort,
-    tuiPermissionModeByKey, setTuiPermissionModeByKey, tuiPermissionModeByKeyRef,
-    tuiCodexApprovalByKey, setTuiCodexApprovalByKey, tuiAddedDirsByKey, setTuiAddedDirsByKey,
-    tuiAddedDirsByKeyRef,
+    queuedComposerSendsRef, composerQueueDurableCell, runningRegistryReady, setRunningRegistryReady,
+    commitQueuedComposerSends, activeComposerTurnRequestIdRef, steeredSendNoticeCell,
+    setSteeredSendNotice, steeredEchoCounterRef, steeredComposerSendsRef, livePromptSuggestionCell,
+    setLivePromptSuggestion, liveStatusCell, setLiveStatus, speakingSubagentIds, setLiveSubagentText,
+    liveOutputTokensCell, setLiveOutputTokens, liveToolActivitiesCell, setLiveToolActivities,
+    taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow, tuiEffortCell, setTuiEffort,
+    tuiPermissionModeByKeyCell, setTuiPermissionModeByKey, tuiPermissionModeByKeyRef,
+    tuiCodexApprovalByKeyCell, setTuiCodexApprovalByKey, tuiAddedDirsByKeyCell, setTuiAddedDirsByKey,
   } = useReattachedRunningKeyRefGroup({
     composerSessions, composerOwnerKey, workspaceContext,
   })
-  tuiAddedDirsByKeyRef.current = tuiAddedDirsByKey
   const {
-    tuiCodexModeByKey, tuiCodexModeByKeyRef, setCodexCollaborationMode,
-    tuiCopilotPermissionModeByKey, setTuiCopilotPermissionModeByKey, tuiCopilotContextTierByKey,
-    setTuiCopilotContextTierByKey, tuiCopilotMode, setTuiCopilotMode, tuiOpenCodeAgent,
-    setTuiOpenCodeAgent, tuiModelOverride, setTuiModelOverride, tuiReportedModelByKey,
-    setTuiReportedModelByKey, modelPickerOpen, setModelPickerOpen, modelPickerTarget,
-    setModelPickerTarget, modelPickerFocus, setModelPickerFocus, modelPickerOptions,
-    setModelPickerOptions, modelPickerPermissionOptions, setModelPickerPermissionOptions,
-    modelPickerQuery, setModelPickerQuery, modelPickerIndex, setModelPickerIndex,
-    modelPickerEffortIndex, setModelPickerEffortIndex, modelPickerPermissionIndex,
-    setModelPickerPermissionIndex, modelPickerLoading, setModelPickerLoading, modelPickerError,
-    setModelPickerError, sentHistory: allSentHistory, setSentHistory, historyIndex, setHistoryIndex,
-    draftBeforeHistory, setDraftBeforeHistory, thinkingMode, setThinkingMode, openTabSessions,
+    tuiCodexModeByKeyCell, setCodexCollaborationMode,
+    tuiCopilotPermissionModeByKeyCell, setTuiCopilotPermissionModeByKey, tuiCopilotContextTierByKeyCell,
+    setTuiCopilotContextTierByKey, tuiCopilotModeCell, setTuiCopilotMode, tuiOpenCodeAgentCell,
+    setTuiOpenCodeAgent, tuiModelOverrideCell, setTuiModelOverride, tuiReportedModelByKeyCell,
+    setTuiReportedModelByKey, modelPickerOpenCell, setModelPickerOpen, modelPicker, sentHistoryCell: allSentHistoryCell, setSentHistory, historyIndexCell, setHistoryIndex,
+    draftBeforeHistoryCell, setDraftBeforeHistory, thinkingModeCell, setThinkingMode, openTabSessions,
     setOpenTabSessions, sidebarScrollRef, measuredWindowAreaHeight, setMeasuredWindowAreaHeight,
     scrollbackSyncedCursorKeyRef, tabReaderPositionsRef, velocityScrollStateRef, tabSelectRef,
     syncingTabSelectionRef, sessionRequestRef, detailRequestRef, backgroundMetadataCursorRef,
@@ -1006,7 +1003,11 @@ function OpenTuiWorkspace({
       }
     }
   }, [composerSessions])
-  const composerAccessories = useComposerAccessories('tui', composerOwnerKey)
+  const composerAccessories = useComposerAccessoryController('tui', composerOwnerKey)
+  const accessorySnapshotCell = useMemo(() => createStoredCell(composerAccessories.controller.getSnapshot, () => {}, composerAccessories.controller.subscribe), [composerAccessories.controller])
+  const accessoryModal = useDerived([accessorySnapshotCell], () => accessorySnapshotCell.get().modal)
+  const accessoryRows = useDerived([accessorySnapshotCell], () => accessorySnapshotCell.get().rows)
+  const accessorySummary = useDerived([accessorySnapshotCell], () => accessorySnapshotCell.get().summary)
   const {
     composerInterruptPendingRef, composerTextareaRef, composerPastePartTypeIdRef,
     composerCursorOffsetRef, terminalSelectionRef, liveToolIndexesRef, liveToolInputJsonRef,
@@ -1018,25 +1019,25 @@ function OpenTuiWorkspace({
     themeMenuOriginRef, themeMenuKeyHandlerRef, worktreeKeyHandlerRef, transcriptViewMenuOriginRef, currentThemeRef, exitConfirmOpenRef,
     exitInProgressRef, densityRef, showToolCallsRef,
     composerActiveRef, composerDraftRef, searchModeRef, sessionSearchModeRef, teammatesOpen,
-    teammatesKeyHandlerRef, windowedPopoverKinds, teammatesModalOpen, remoteCoordinatorTarget,
+    teammatesKeyHandlerRef, windowedPopoverKinds, teammatesModalOpen, remoteCoordinatorTargetCell,
     setRemoteCoordinatorTarget, remoteCoordinatorKeyHandlerRef, composerFocusBlocked,
   } = useComposerInterruptPendingRefGroup({
-    composerAccessoryModal: composerAccessories.snapshot.modal,
+    composerAccessoryModal: accessoryModal,
     composerSessions, composerOwnerKey, windowSurfaces, popoverTabs, windowStacks, floatingWindow,
-    spacesMenuOpen, exitConfirmOpen, searchMode, sessionSearchMode, pluginOverlay,
-    pluginManagerOpen, windowSwitcherOpen, windowBroadcastOpen,
-    renameSessionKey, surfacePanelFocused,
-    newSessionModalOpen, providerMenuOpen, modelPickerOpen, themeMenuOpen, transcriptViewMenuOpen,
-    commandPaletteOpen, transcriptDiffDraft,
+    spacesMenuOpenCell, exitConfirmOpenCell, searchMode, sessionSearchMode, pluginOverlay,
+    pluginManagerOpenCell, windowSwitcherOpenCell, windowBroadcastOpenCell,
+    renameSessionKeyCell, surfacePanelFocused,
+    newSessionModalOpen, providerMenuOpenCell, modelPickerOpenCell, themeMenuOpen, transcriptViewMenuOpenCell,
+    commandPaletteOpenCell, transcriptDiffDraftCell,
   })
   useEffect(() => { densityRef.current = density }, [density])
   useEffect(() => { showToolCallsRef.current = showToolCalls }, [showToolCalls])
   useEffect(() => { composerActiveRef.current = composerActive }, [composerActive])
   useEffect(() => { composerDraftRef.current = composerDraft })
-  useEffect(() => { tuiPermissionModeByKeyRef.current = tuiPermissionModeByKey }, [tuiPermissionModeByKey])
+  useCellEffect([tuiPermissionModeByKeyCell], () => { const tuiPermissionModeByKey = tuiPermissionModeByKeyCell.get(); tuiPermissionModeByKeyRef.current = tuiPermissionModeByKey })
   useEffect(() => { searchModeRef.current = searchMode }, [searchMode])
   useEffect(() => { sessionSearchModeRef.current = sessionSearchMode }, [sessionSearchMode])
-  useEffect(() => { exitConfirmOpenRef.current = exitConfirmOpen }, [exitConfirmOpen])
+  useCellEffect([exitConfirmOpenCell], () => { const exitConfirmOpen = exitConfirmOpenCell.get(); exitConfirmOpenRef.current = exitConfirmOpen })
   // No-op unless AGENT_VIEWER_TUI_METRICS=1: reports the sizes of the
   // session-keyed maps/sets most likely to grow unbounded, alongside the
   // process-level memory/GC/loop-delay samples in metricsLogger.ts.
@@ -1083,9 +1084,10 @@ function OpenTuiWorkspace({
     setActiveTheme(themeMode)
   }, [themeMode, terminalPaletteEpoch])
 
-  useEffect(() => {
+  useCellEffect([loadingDetailCell], () => {
+    const loadingDetail = loadingDetailCell.get()
     loadingDetailRef.current = loadingDetail
-  }, [loadingDetail])
+  })
 
   useEffect(() => {
     selectedSessionKeyRef.current = selectedSessionKey
@@ -1095,9 +1097,10 @@ function OpenTuiWorkspace({
     openTabSessionsRef.current = openTabSessions
   }, [openTabSessions])
 
-  useEffect(() => {
+  useCellEffect([runningSessionsCell], () => {
+    const runningSessions = runningSessionsCell.get()
     runningSessionsRef.current = runningSessions
-  }, [runningSessions])
+  })
 
   useEffect(() => {
     tabsEnabledRef.current = tabsEnabled
@@ -1203,12 +1206,12 @@ function OpenTuiWorkspace({
   // several terminals can tell them apart, with a busy marker while its turn runs.
   // Written as OSC 2 on stdout (the renderer's native title is off on Windows);
   // the hook animates the marker itself so a tick never re-renders this root.
-  const selectedSessionBusy = useMemo(() => {
+  const selectedSessionBusy = useDerived([runningSessionsCell], () => {
     if (!selectedSession) return false
     const sid = selectedSession.sessionId
     const prov = selectedSession.provider ?? 'claude'
-    return runningSessions.some((running) => running.sessionId === sid && running.provider === prov)
-  }, [runningSessions, selectedSession])
+    return runningSessionsCell.get().some((running) => running.sessionId === sid && running.provider === prov)
+  })
   const terminalTitle = useMemo(() => {
     if (!selectedSession) return 'agent-viewer'
     const label = sessionProviderLabel(selectedSession)
@@ -1234,10 +1237,10 @@ function OpenTuiWorkspace({
     composerTargetSession, composerTargetSessionIdentity, activeQueuedComposerSends,
     composerTargetTurnKnownRunning, composerTargetSessionRef,
   } = useTranscriptDiffHoverScrollTopRefGroup({
-    setHoveredTranscriptDiffAnchor, transcriptDiffNotes,
+    setHoveredTranscriptDiffAnchor, transcriptDiffNotesCell,
     setTranscriptDiffDraft, setTranscriptDiffNotes, setTranscriptDiffSelectionAnchorByCardKey,
     setTranscriptDiffRowCursorByCardKey, selectedSession, selectedSessionIdentity, sessionDetail,
-    runningSessions, provider, splitFocusIndex, windowOrder, splitPinnedKeys, splitPaneCount,
+    runningSessionsCell, provider, splitFocusIndex, windowOrder, splitPinnedKeys, splitPaneCount,
     windowSurfaces, floatingWindow, openTabSessions, composerPaneTargetKey,
     composerPreferredTargetKey, sessions, queuedComposerSends,
   })
@@ -1246,26 +1249,27 @@ function OpenTuiWorkspace({
   // session or every prompt (⌃S in the panel flips it, and it is remembered).
   // A session with nothing sent yet falls back to every prompt, so history is
   // never empty just because this chat is new.
-  const [composerHistoryScope, setComposerHistoryScope] = useDistinctState<ComposerHistoryScope>(readComposerHistoryScope)
+  const composerHistoryScopeCell = useCell<ComposerHistoryScope>(readComposerHistoryScope), setComposerHistoryScope = composerHistoryScopeCell.set
   // This session's prompts come from its own transcript as well as from what
   // this TUI recorded: prompts sent before history recorded sessions, or from
   // another client, are in the transcript and nowhere else. Only a transcript
   // that is the target's own counts.
-  const composerTargetTranscriptPrompts = useMemo(() => {
+  const composerTargetTranscriptPromptsCell = useDerivedCell([composerHistoryScopeCell], () => {
+    const composerHistoryScope = composerHistoryScopeCell.get()
     if (composerHistoryScope !== 'session' || !composerTargetSession) return null
     const raw = sessionDetail?.rawMessages
     if (!raw?.length || raw[0]?.session_id !== composerTargetSession.id) return null
     return rewindCandidates(raw).reverse().map(candidate => candidate.text)
-  }, [composerHistoryScope, composerTargetSession, sessionDetail])
-  const scopedComposerHistory = useMemo(
-    () => scopeComposerHistory(allSentHistory, composerHistoryScope, composerTargetSessionIdentity, composerTargetTranscriptPrompts),
-    [allSentHistory, composerHistoryScope, composerTargetSessionIdentity, composerTargetTranscriptPrompts],
+  }, [composerTargetSession, sessionDetail])
+  const scopedComposerHistoryCell = useDerivedCell([allSentHistoryCell, composerHistoryScopeCell, composerTargetTranscriptPromptsCell], () => scopeComposerHistory(allSentHistoryCell.get(), composerHistoryScopeCell.get(), composerTargetSessionIdentity, composerTargetTranscriptPromptsCell.get()),
+    [composerTargetSessionIdentity],
   )
-  const sentHistory = scopedComposerHistory.entries
-  const composerHistoryScopeLabel = scopedComposerHistory.label
+  const sentHistoryCell = useDerivedCell([scopedComposerHistoryCell], () => scopedComposerHistoryCell.get().entries, [])
+  const composerHistoryScopeLabelCell = useDerivedCell([scopedComposerHistoryCell], () => scopedComposerHistoryCell.get().label, [])
   // historyIndex points into the scoped list, so a different target session
   // (another list) must not keep it.
   useEffect(() => {
+    const composerHistoryScope = composerHistoryScopeCell.get()
     if (composerHistoryScope !== 'session') return
     setHistoryIndex(-1)
     setComposerHistoryOpen(false)
@@ -1275,7 +1279,7 @@ function OpenTuiWorkspace({
     session: composerTargetSession ?? selectedSession,
     draft: composerDraft,
     sending: composerSendState === 'sending',
-    livePromptSuggestion,
+    livePromptSuggestionCell,
     setLivePromptSuggestion,
   })
   const canUseChannelBridge = Boolean(
@@ -1298,14 +1302,11 @@ function OpenTuiWorkspace({
   // session's from pendingPermissions, others' from the registry poll), then
   // background turn completions. Prompt order is arrival order within each
   // source; needs-input always sorts above finished.
-  const attentionItems = useMemo(() => runAttentionItems({
-    pendingPermissions, backgroundPrompts, composerTargetSession, sessionsByKeyRef,
-    waitingSessions, viewerAttentionNotes, attentionDone,
-  }), [pendingPermissions, backgroundPrompts, waitingSessions, viewerAttentionNotes, attentionDone, sessions, composerTargetSession])
-  const attentionNeedsInputCount = useMemo(
-    () => attentionItems.filter(attentionItemNeedsInput).length,
-    [attentionItems],
-  )
+  const attentionItemsCell = useDerivedCell([backgroundPromptsCell, waitingSessionsCell, viewerAttentionNotesCell, attentionDoneCell], () => runAttentionItems({
+    pendingPermissions, backgroundPrompts: backgroundPromptsCell.get(), composerTargetSession, sessionsByKeyRef,
+    waitingSessions: waitingSessionsCell.get(), viewerAttentionNotes: viewerAttentionNotesCell.get(), attentionDone: attentionDoneCell.get(),
+  }), [pendingPermissions, sessions, composerTargetSession])
+  const attentionNeedsInputCount = useDerived([attentionItemsCell], () => attentionItemsCell.get().filter(attentionItemNeedsInput).length)
 
   // Keep the sidebar's activity marker aligned with the fleet strip. Running
   // sessions are actively receiving transcript events; attention takes
@@ -1325,11 +1326,12 @@ function OpenTuiWorkspace({
   // the last RECENT_WRITE_ACTIVE_MS marks the row as active. The set keeps its
   // identity while its members do, and the only timer is the one that retires
   // the next mark, so an idle rail never re-renders the root.
-  const [recentWriteClock, setRecentWriteClock] = useDistinctState(0)
+  const recentWriteClockCell = useCell(0), setRecentWriteClock = recentWriteClockCell.set
   const recentlyWrittenRef = useRef<{ keys: ReadonlySet<string>; signature: string; nextExpiry: number | null }>({
     keys: new Set(), signature: '', nextExpiry: null,
   })
-  const recentlyWrittenSessions = useMemo(() => {
+  const recentlyWrittenSessionsCell = useDerivedCell([recentWriteClockCell], () => {
+    const recentWriteClock = recentWriteClockCell.get()
     void recentWriteClock
     const now = Date.now()
     const keys: string[] = []
@@ -1348,27 +1350,30 @@ function OpenTuiWorkspace({
       : { keys: new Set(keys), signature, nextExpiry }
     recentlyWrittenRef.current = next
     return next.keys === previous.keys && next.nextExpiry === previous.nextExpiry ? previous : next
-  }, [sessions, recentWriteClock])
-  useEffect(() => {
+  }, [sessions])
+  useCellEffect([recentlyWrittenSessionsCell], () => {
+    const recentlyWrittenSessions = recentlyWrittenSessionsCell.get()
     const { nextExpiry } = recentlyWrittenSessions
     if (nextExpiry === null) return
     const timer = setTimeout(() => setRecentWriteClock((tick) => tick + 1), Math.max(nextExpiry - Date.now(), 0) + 50)
     return () => clearTimeout(timer)
-  }, [recentlyWrittenSessions])
-  const {
-    recentlyWrittenKeys, sidebarSessionActivity, fleetViewShown, fleetAlerts, fleetStripVisible,
-    fleetPageCount, activeFleetPage, visibleFleetEntries,
-  } = useRecentlyWrittenKeysGroup({
-    recentlyWrittenSessions, attentionItems, runningSessions, waitingSessions,
-    viewerAttentionNotes, pluginOverlay, windowedPopoverKinds, sessionsByKeyRef, attentionDone,
-    sessions, fleetStripEnabled, presentationFocusMode, fleetPage,
   })
-  useEffect(() => {
+  const {
+    recentlyWrittenKeysCell, sidebarSessionActivityCell, fleetViewShown, fleetAlertsCell, fleetStripVisible,
+    fleetPageCount, activeFleetPageCell, visibleFleetEntriesCell,
+  } = useRecentlyWrittenKeysGroup({
+    recentlyWrittenSessionsCell, attentionItemsCell, runningSessionsCell, waitingSessionsCell,
+    viewerAttentionNotesCell, pluginOverlay, windowedPopoverKinds, sessionsByKeyRef, attentionDoneCell,
+    sessions, fleetStripEnabled, presentationFocusMode, fleetPageCell,
+  })
+  useCellEffect([activeFleetPageCell, fleetPageCell], () => {
+    const fleetPage = fleetPageCell.get(), activeFleetPage = activeFleetPageCell.get()
     if (fleetPage !== activeFleetPage) setFleetPage(activeFleetPage)
-  }, [activeFleetPage, fleetPage])
-  const fleetStripSegments = useMemo<InlineTextSegment[]>(() => {
+  })
+  const fleetStripSegmentsCell = useDerivedCell<InlineTextSegment[]>([visibleFleetEntriesCell, activeFleetPageCell], () => {
+    const visibleFleetEntries = visibleFleetEntriesCell.get()
     if (!fleetStripVisible) return []
-    const pageLabel = fleetPageCount > 1 ? ` ${activeFleetPage + 1}/${fleetPageCount}` : ''
+    const pageLabel = fleetPageCount > 1 ? ` ${activeFleetPageCell.get() + 1}/${fleetPageCount}` : ''
     const fleetGlyphs = railGlyphsOf(viewSpec)
     const fleetIcons = viewSpec.railIconSet ?? viewSpec.iconSet
     const fleetName = viewSpec.fleetLabel === 'agents' ? 'AGENTS' : viewSpec.fleetLabel === 'none' ? '' : 'FLEET'
@@ -1388,7 +1393,7 @@ function OpenTuiWorkspace({
     })
     if (fleetPageCount > 1) segs.push({ text: '  { } pages', fg: theme.dim })
     return segs
-  }, [activeFleetPage, fleetPageCount, fleetStripVisible, selectedSessionKey, theme, visibleFleetEntries, viewSpec])
+  }, [fleetPageCount, fleetStripVisible, selectedSessionKey, theme, viewSpec])
 
   // A keys.json that did not apply cleanly says so once, instead of a chord that quietly does nothing.
   useEffect(() => {
@@ -1398,35 +1403,35 @@ function OpenTuiWorkspace({
   // A finished-turn notice is cleared on every client at once: whoever looks first
   // records `seenAt` on the session's inbox state, and every surface drops notices
   // older than it. Only a real notice writes — navigating must not touch the file.
-  const attentionDoneRef = useRef(attentionDone)
-  attentionDoneRef.current = attentionDone
   const markAttentionSeen = useStableEvent((sessionKeyToMark: string) => {
     const session = sessionsByKeyRef.current.get(sessionKeyToMark)
     if (session) void updateTuiSessionInbox(session, 'seen').catch(() => {})
   })
-  useEffect(() => {
+  useCellEffect([attentionDoneCell], () => {
+    const attentionDone = attentionDoneCell.get()
     if (attentionDone.length === 0) return
     const seenAtByKey = new Map(sessions.map((session) => [sessionKey(session), session.inbox?.seenAt ?? 0]))
     const next = attentionDone.filter((done) => (seenAtByKey.get(done.sessionKey) ?? 0) < done.createdAt)
     if (next.length !== attentionDone.length) setAttentionDone(next)
-  }, [sessions, attentionDone])
+  }, [sessions])
 
   // Viewing a session resolves its "turn finished" notice.
   useEffect(() => {
+    const attentionDone = attentionDoneCell.get()
     if (!selectedSessionKey) return
-    if (attentionDoneRef.current.some((done) => done.sessionKey === selectedSessionKey)) markAttentionSeen(selectedSessionKey)
+    if (attentionDone.some((done) => done.sessionKey === selectedSessionKey)) markAttentionSeen(selectedSessionKey)
     setAttentionDone((prev) => {
       const next = prev.filter((done) => done.sessionKey !== selectedSessionKey)
       return next.length === prev.length ? prev : next
     })
   }, [selectedSessionKey])
   const {
-    composerProvider, composerPermissionMode, composerCodexApproval, composerCodexMode,
-    composerCopilotPermissionMode, composerCopilotContextTier, composerConfig, composerExample,
+    composerProvider, composerPermissionModeCell, composerCodexApprovalCell, composerCodexModeCell,
+    composerCopilotPermissionModeCell, composerCopilotContextTierCell, composerConfig, composerExample,
     composerAccentColor,
   } = useComposerProviderGroup({
-    composerTargetSession, selectedSession, tuiPermissionModeByKey, tuiCodexApprovalByKey,
-    tuiCodexModeByKey, tuiCopilotPermissionModeByKey, tuiCopilotContextTierByKey, theme,
+    composerTargetSession, selectedSession, tuiPermissionModeByKeyCell, tuiCodexApprovalByKeyCell,
+    tuiCodexModeByKeyCell, tuiCopilotPermissionModeByKeyCell, tuiCopilotContextTierByKeyCell, theme,
   })
 
   useEffect(() => {
@@ -1658,9 +1663,10 @@ function OpenTuiWorkspace({
     : storedRailSection === 'coordinator' || (storedRailSection === 'spaces' && !workspacesEnabled) ? 'sessions' : storedRailSection
   // Open and Needs-you are lists of their own: the stored filters and search do not narrow them.
   const railFixed = railSectionsOn && (railSection === 'open' || railSection === 'active')
-  const railQuery = railSectionsOn && railSection !== 'search' ? '' : sessionSearchQuery
+  const railQueryCell = useDerivedCell([sessionSearchQueryCell], () => railSectionsOn && railSection !== 'search' ? '' : sessionSearchQueryCell.get(), [railSectionsOn, railSection])
   const listActivity = railFixed ? 'open' : sidebarActivity
-  const activeRailSessions = useMemo(() => {
+  const activeRailSessionsCell = useDerivedCell([sidebarSessionActivityCell], () => {
+    const sidebarSessionActivity = sidebarSessionActivityCell.get()
     if (!railSectionsOn) return NO_SESSIONS
     const busy = new Map<string, Session>()
     for (const session of [...openTabSessions, ...sessions]) {
@@ -1668,7 +1674,7 @@ function OpenTuiWorkspace({
       if (activity === 'running' || activity === 'needs-input') busy.set(sessionKey(session), session)
     }
     return [...busy.values()]
-  }, [railSectionsOn, openTabSessions, sessions, sidebarSessionActivity])
+  }, [railSectionsOn, openTabSessions, sessions])
   const selectRailSection = useStableEvent((next: RailSection) => {
     setStoredRailSection(next)
     setSidebarView(next === 'coordinator' ? 'coordinator' : 'sessions')
@@ -1687,25 +1693,25 @@ function OpenTuiWorkspace({
     if (railSectionsOn && sessionSearchMode && sidebarView === 'sessions' && railSection !== 'search') setStoredRailSection('search')
   }, [sessionSearchMode])
   // "Open transcripts": this workspace's tabs and the transcript on screen, and every Space's when they are lifted.
-  const openOnlySessions = useMemo(() => railSectionsOn && railSection === 'active' ? activeRailSessions
+  const openOnlySessionsCell = useDerivedCell([activeRailSessionsCell], () => railSectionsOn && railSection === 'active' ? activeRailSessionsCell.get()
     : listActivity === 'open' ? [...otherSpaceOpenSessions, ...openTabSessions, ...(selectedSession ? [selectedSession] : [])] : null,
-  [railSectionsOn, railSection, activeRailSessions, listActivity, otherSpaceOpenSessions, openTabSessions, selectedSession])
+  [railSectionsOn, railSection, listActivity, otherSpaceOpenSessions, openTabSessions, selectedSession])
   const {
-    toggleSidebarSort, resolvedExpandedKeys, normalizedSearchQuery, deferredSearchQuery,
-    searchMatches, readCursorIndex, unreadBoundaryIndex, readerTitle, readerModel, gitRepoCwd,
+    toggleSidebarSort, resolvedExpandedKeys, normalizedSearchQueryCell, 
+    searchMatchesCell, readCursorIndex, unreadBoundaryIndex, readerTitle, readerModel, gitRepoCwd,
     gitSessionId, shouldEnableSyntaxHighlighting, syntaxStyle, handoffBriefSyntaxStyle,
-    normalizedSessionQuery, spaceSessions, isLiftedFromOtherSpace, scratchFilter, settledFilter,
-    filteredSessionsForSidebar, setCollapsedSubagentParents, collapsedSubagentSet,
+    normalizedSessionQueryCell, spaceSessionsCell, isLiftedFromOtherSpaceCell, scratchFilterCell, settledFilterCell,
+    filteredSessionsForSidebarCell, setCollapsedSubagentParents, collapsedSubagentSetCell,
     subagentTranscriptSelection, setSubagentTranscriptSelection, toggleSidebarSubagents,
-    providerSubagentSummaries, setProviderSubagentSummaries, subagentSummariesReadRef,
+    providerSubagentSummariesCell, setProviderSubagentSummaries, subagentSummariesReadRef,
   } = useToggleSidebarSortGroup({
     setSidebarSort, setError, visibleTranscriptCards, transcriptView, isChatLikeView,
-    expandedCardKeys, collapsedCardKeys, searchQuery, followTail, readTranscriptCursorKey,
+    expandedCardKeys, collapsedCardKeys, searchQueryCell, followTail, readTranscriptCursorKey,
     transcriptIndexByKey, unreadBoundaryKey, sessionDetail, selectedSession,
     focusedSplitPaneSession, workspaceCwd, sessions, composerSendState, hasLiveText, theme,
-    renderer, sessionSearchQuery: railQuery, allProjects, worktreePaths: includeWorktrees ? worktreePaths : NO_WORKTREES, sidebarTag: railFixed ? null : sidebarTag, hideScratch: listActivity === 'settled' || listActivity === 'open' ? false : hideScratch, openOnly: openOnlySessions, otherSpaceOpenSessions, selectedSessionKey,
+    renderer, railQueryCell, allProjects, worktreePathsCell, includeWorktrees, sidebarTag: railFixed ? null : sidebarTag, hideScratch: listActivity === 'settled' || listActivity === 'open' ? false : hideScratch, openOnlySessionsCell, otherSpaceOpenSessions, selectedSessionKey,
     liftAcrossSpaces: liftAcrossSpaces && workspacesEnabled, sidebarPinnedKeys,
-    sidebarSessionActivity, recentlyWrittenSessions, teamAttention, showSettled: showSettled || listActivity === 'settled' || listActivity === 'open',
+    sidebarSessionActivityCell, recentlyWrittenSessionsCell, teamAttention, showSettled: showSettled || listActivity === 'settled' || listActivity === 'open',
   })
   useEffect(() => runProviderSubagentSummariesEffect({
     selectedSessionTarget, subagentSummariesReadRef, setProviderSubagentSummaries,
@@ -1713,26 +1719,31 @@ function OpenTuiWorkspace({
 
   // Why the rail shows fewer sessions than the scope holds (the bottom border's `n of m`): what is hidden, and
   // which filter narrows it. A click clears the tag and activity filters.
-  const hiddenNote = [
-    scratchFilter.hidden ? `${scratchFilter.hidden} scratch` : '',
-    settledFilter.hidden ? `${settledFilter.hidden} settled` : '',
-  ].filter(Boolean).join(' · ')
-  const narrowingNote = [
-    sidebarActivity ? SIDEBAR_ACTIVITY_OPTIONS.find(([value]) => value === sidebarActivity)?.[1] ?? '' : '',
-    sidebarTag ? `#${sidebarTag}` : '',
-  ].filter(Boolean)
-  // Short enough to sit beside the count in the bottom border: the count alone when
-  // hidden sessions are the only reason; the kinds are named once a filter makes it a longer note.
-  const hiddenCount = scratchFilter.hidden + settledFilter.hidden
-  const sidebarFilterNote = narrowingNote.length
-    ? [hiddenNote ? `${hiddenNote} hidden` : '', ...narrowingNote].filter(Boolean).join(' · ') + '  ×'
-    : hiddenCount ? `${hiddenCount} hidden` : ''
-  const sidebarFilteredSessions = useMemo(() => {
+  const sidebarFilterNoteCell = useDerivedCell([scratchFilterCell, settledFilterCell], () => {
+    const scratchFilter = scratchFilterCell.get(), settledFilter = settledFilterCell.get()
+    const hiddenNote = [
+      scratchFilter.hidden ? `${scratchFilter.hidden} scratch` : '',
+      settledFilter.hidden ? `${settledFilter.hidden} settled` : '',
+    ].filter(Boolean).join(' · ')
+    const narrowingNote = [
+      sidebarActivity ? SIDEBAR_ACTIVITY_OPTIONS.find(([value]) => value === sidebarActivity)?.[1] ?? '' : '',
+      sidebarTag ? `#${sidebarTag}` : '',
+    ].filter(Boolean)
+    // Short enough to sit beside the count in the bottom border: the count alone when
+    // hidden sessions are the only reason; the kinds are named once a filter makes it a longer note.
+    const hiddenCount = scratchFilter.hidden + settledFilter.hidden
+    return narrowingNote.length
+      ? [hiddenNote ? `${hiddenNote} hidden` : '', ...narrowingNote].filter(Boolean).join(' · ') + '  ×'
+      : hiddenCount ? `${hiddenCount} hidden` : ''
+  }, [sidebarActivity, sidebarTag])
+  const sidebarFilteredSessionsCell = useDerivedCell([filteredSessionsForSidebarCell, sidebarSessionActivityCell], () => {
+    const filteredSessionsForSidebar = filteredSessionsForSidebarCell.get(), sidebarSessionActivity = sidebarSessionActivityCell.get()
     return filterSessionsByActivity(filteredSessionsForSidebar, listActivity,
       session => sidebarSessionActivity.get(sessionKey(session)), session => sidebarPinnedKeys.has(sessionKey(session)))
-  }, [filteredSessionsForSidebar, listActivity, sidebarPinnedKeys, sidebarSessionActivity])
+  }, [listActivity, sidebarPinnedKeys])
 
-  const childrenByParentId = useMemo(() => {
+  const childrenByParentIdCell = useDerivedCell([filteredSessionsForSidebarCell, providerSubagentSummariesCell], () => {
+    const filteredSessionsForSidebar = filteredSessionsForSidebarCell.get(), providerSubagentSummaries = providerSubagentSummariesCell.get()
     const map = new Map<string, SidebarSubagentEntry[]>()
     for (const session of filteredSessionsForSidebar) {
       if (!session.parentSessionId) continue
@@ -1753,14 +1764,15 @@ function OpenTuiWorkspace({
       else map.set(parentKey, entries)
     }
     return map
-  }, [filteredSessionsForSidebar, providerSubagentSummaries])
+  }, [])
 
   const sidebarFolderBySessionRef = useRef<Map<string, string>>(new Map())
   // Folded groups are toggles against each group's default, kept per workspace so an opened "This month" stays open.
-  const [collapsedDateGroupKeys, setCollapsedDateGroupKeys] = useWorkspaceState<string[]>('sidebarCollapsedGroups', [])
-  const collapsedDateGroups = useMemo(() => new Set(collapsedDateGroupKeys), [collapsedDateGroupKeys])
+  const collapsedDateGroupKeysCell = useWorkspaceCell<string[]>('sidebarCollapsedGroups', []), setCollapsedDateGroupKeys = collapsedDateGroupKeysCell.set
+  const collapsedDateGroupsCell = useDerivedCell([collapsedDateGroupKeysCell], () => new Set(collapsedDateGroupKeysCell.get()), [])
   const toggleDateGroup = useCallback((key: string) => setCollapsedDateGroupKeys(previous => previous.includes(key) ? previous.filter(value => value !== key) : [...previous, key]), [setCollapsedDateGroupKeys])
-  const sidebarEntries = useMemo(() => {
+  const sidebarEntriesCell = useDerivedCell([sidebarFilteredSessionsCell, filteredSessionsForSidebarCell, childrenByParentIdCell, collapsedSubagentSetCell, normalizedSessionQueryCell, collapsedDateGroupsCell, sidebarSessionActivityCell], () => {
+    const sidebarFilteredSessions = sidebarFilteredSessionsCell.get(), childrenByParentId = childrenByParentIdCell.get(), collapsedSubagentSet = collapsedSubagentSetCell.get(), sidebarSessionActivity = sidebarSessionActivityCell.get(), normalizedSessionQuery = normalizedSessionQueryCell.get(), collapsedDateGroups = collapsedDateGroupsCell.get()
     // A tree shows each folder once, so the explorer is always grouped by project (folders ordered by their latest session).
     const builtEntries = buildSidebarEntries(sidebarFilteredSessions, viewSpec.railStyle === 'explorer' ? 'project' : sidebarSort, childrenByParentId, collapsedSubagentSet)
     // Sessions waiting on the user lead the rail; a search shows results in place.
@@ -1785,32 +1797,35 @@ function OpenTuiWorkspace({
       const idx = originalIndex.get(sessionKey(entry.session))
       return idx === undefined ? entry : { ...entry, absoluteIndex: idx }
     })
-  }, [sidebarFilteredSessions, filteredSessionsForSidebar, sessions, sidebarSort, childrenByParentId, collapsedSubagentSet, normalizedSessionQuery, collapsedDateGroups, sidebarSessionActivity, sidebarPinnedKeys, viewSpec.railStyle, railSectionsOn, railSection])
+  }, [sessions, sidebarSort, sidebarPinnedKeys, viewSpec.railStyle, railSectionsOn, railSection])
   // Keep keyboard navigation and neighbour prefetch on the same flattened
   // session order as the rendered sidebar. Rebuilding this array inside every
   // j/k handler was needlessly allocating one wrapper array per keypress.
-  const sidebarSessionEntries = useMemo(() => {
+  const sidebarSessionEntriesCell = useDerivedCell([sidebarEntriesCell], () => {
+    const sidebarEntries = sidebarEntriesCell.get()
     const sessionsInOrder: Session[] = []
     for (const entry of sidebarEntries) {
       const session = sidebarEntrySession(entry)
       if (session) sessionsInOrder.push(session)
     }
     return sessionsInOrder
-  }, [sidebarEntries])
+  }, [])
   // Ref mirror for the neighbour-prefetch effect: it needs the current sidebar
   // order at fire time without re-triggering on every 5s sessions poll (the
   // entries array gets a fresh identity each refresh).
   const sidebarEntriesRef = useRef<SidebarEntry[]>([])
   const sidebarSessionEntriesRef = useRef<Session[]>([])
-  useEffect(() => {
+  useCellEffect([sidebarEntriesCell, sidebarSessionEntriesCell], () => {
+    const sidebarEntries = sidebarEntriesCell.get(), sidebarSessionEntries = sidebarSessionEntriesCell.get()
     sidebarEntriesRef.current = sidebarEntries
     sidebarSessionEntriesRef.current = sidebarSessionEntries
-  }, [sidebarEntries, sidebarSessionEntries])
+  })
   const sidebarSortLabel = sidebarSort === 'project' ? 'PROJECT' : 'TIME'
-  const [sidebarSubagentCursor, setSidebarSubagentCursor] = useDistinctState<string | null>(null)
+  const sidebarSubagentCursorCell = useCell<string | null>(null), setSidebarSubagentCursor = sidebarSubagentCursorCell.set
   useEffect(() => { setSidebarSubagentCursor(null) }, [selectedSessionKey])
-  useEffect(() => { if (sidebarSubagentCursor && !sidebarEntries.some(entry => entry.key === sidebarSubagentCursor)) setSidebarSubagentCursor(null) }, [sidebarEntries, sidebarSubagentCursor])
-  const selectedSidebarEntryIndex = useMemo(() => {
+  useCellEffect([sidebarEntriesCell, sidebarSubagentCursorCell], () => { const sidebarSubagentCursor = sidebarSubagentCursorCell.get(), sidebarEntries = sidebarEntriesCell.get(); if (sidebarSubagentCursor && !sidebarEntries.some(entry => entry.key === sidebarSubagentCursor)) setSidebarSubagentCursor(null) })
+  const selectedSidebarEntryIndexCell = useDerivedCell([sidebarEntriesCell, sidebarSubagentCursorCell], () => {
+    const sidebarSubagentCursor = sidebarSubagentCursorCell.get(), sidebarEntries = sidebarEntriesCell.get()
     if (sidebarSubagentCursor) { const child = sidebarEntries.findIndex(entry => entry.key === sidebarSubagentCursor); if (child >= 0) return child }
     const selected = selectedIndex >= 0 ? sessions[selectedIndex] : null
     const selectedKey = selected && sessionKey(selected)
@@ -1821,7 +1836,7 @@ function OpenTuiWorkspace({
         })
       : -1
     return idx >= 0 ? idx : 0
-  }, [sidebarEntries, selectedIndex, sessions, sidebarSubagentCursor])
+  }, [selectedIndex, sessions])
 
 
   // The rail owns this state now (coordinatorStore). The root needs only the
@@ -1866,79 +1881,49 @@ function OpenTuiWorkspace({
   const composerDockChromeHeight = (fullscreenMode ? 1 : COMPOSER_DOCK_CHROME_HEIGHT) + stripExtraRows
   const {
     presentationHidesComposer, composerDockHeight, composerDockTextareaHeight,
-    composerTargetSessionInfo, composerCurrentModel, composerModelLookupSettled,
-    filteredModelPickerOptions,
+    composerTargetSessionInfo, composerCurrentModelCell, composerModelLookupSettled, composerModelKnown,
   } = useComposerHeightGroup({
     composerHeightPreference: manualComposerHeight, composerSize: viewSpec.composerSize, stripExtraRows,
     embeddedComposer, composerDraftLines, height, reservedHeaderRows: headerRows, fullscreenMode, composerDockChromeHeight,
     windowPresentation, composerTargetSessionIdentity, composerWindowOpen, composerHidden,
     composerTargetSession, sessionDetail, selectedSessionKey, sessionDetailCacheRef,
-    tuiModelOverride, tuiReportedModelByKey, contextUsage, modelPickerOptions, modelPickerQuery,
+    tuiModelOverrideCell, tuiReportedModelByKeyCell, contextUsageCell,
   })
-  const composerAccessoryRows = composerWindowOpen || composerHidden || presentationHidesComposer ? 0 : composerAccessories.snapshot.rows
-  const highlightedModelPickerOption = filteredModelPickerOptions[modelPickerIndex]
-  const modelPickerEffortOptions = useMemo(
-    () => effortPickerOptions(modelPickerTarget?.provider, highlightedModelPickerOption),
-    [highlightedModelPickerOption, modelPickerTarget?.provider],
-  )
-  const modelPickerPermissionLabel = modelPickerTarget?.provider === 'codex' ? 'APPROVALS' : 'PERMISSIONS'
-  const modelPickerPermissionValue = modelPickerTarget?.provider === 'claude'
-    ? tuiPermissionModeByKey[sessionKey(modelPickerTarget)] ?? 'default'
-    : modelPickerTarget?.provider === 'codex'
-      ? tuiCodexApprovalByKey[sessionKey(modelPickerTarget)] ?? 'auto'
-      : modelPickerTarget?.provider === 'copilot'
-        ? tuiCopilotPermissionModeByKey[sessionKey(modelPickerTarget)] ?? 'off'
-        : 'native'
-  const compactModelPickerEffortOptions = useMemo(
-    () => modelPickerEffortOptions.map((option) => ({ name: option.name, value: option.value, description: '' })),
-    [modelPickerEffortOptions],
-  )
-  const compactModelPickerPermissionOptions = useMemo(
-    () => modelPickerPermissionOptions.map((option) => ({ name: option.name, value: option.value, description: '' })),
-    [modelPickerPermissionOptions],
-  )
-  const modelPickerFocusedOption = modelPickerFocus === 'model'
-    ? highlightedModelPickerOption
-    : modelPickerFocus === 'effort'
-      ? modelPickerEffortOptions[modelPickerEffortIndex]
-      : modelPickerPermissionOptions[modelPickerPermissionIndex]
-  const modelPickerFocusedLabel = modelPickerFocus === 'model'
-    ? 'MODEL'
-    : modelPickerFocus === 'effort'
-      ? 'EFFORT'
-      : modelPickerPermissionLabel
+  const composerAccessoryRows = composerWindowOpen || composerHidden || presentationHidesComposer ? 0 : accessoryRows
   const {
-    modelPickerFocusedDescription, setComposerPlanLimits, composerKnobSegments: baseComposerKnobSegments,
-    composerWorkingDirectory, composerGitBranch, composerGitSummary, setComposerGitSummary,
-    composerContextUsage, composerPlanLimits, sessionCostUsd,
-  } = useModelPickerFocusedDescriptionGroup({
-    modelPickerFocusedOption, composerTargetSession, selectedSessionKey, contextUsage,
-    sessionContextUsageCacheRef, composerPermissionMode, theme, composerCurrentModel,
-    composerAccentColor, composerModelLookupSettled, tuiEffort, tuiOpenCodeAgent,
-    composerCodexMode, composerCodexApproval, tuiCopilotMode, composerCopilotPermissionMode,
-    composerCopilotContextTier, composerEnableWorkflow, composerTargetSessionInfo,
+    setComposerPlanLimits, baseComposerKnobSegmentsCell,
+    composerWorkingDirectory, composerGitBranch, composerGitSummaryCell, setComposerGitSummary,
+    composerContextUsageCell, composerPlanLimitsCell, sessionCostUsdCell,
+  } = useComposerReadouts({
+    composerTargetSession, selectedSessionKey, contextUsageCell,
+    sessionContextUsageCacheRef, composerPermissionModeCell, theme, composerCurrentModelCell,
+    composerAccentColor, composerModelLookupSettled, tuiEffortCell, tuiOpenCodeAgentCell,
+    composerCodexModeCell, composerCodexApprovalCell, tuiCopilotModeCell, composerCopilotPermissionModeCell,
+    composerCopilotContextTierCell, composerEnableWorkflowCell, composerTargetSessionInfo,
     selectedDocument: sessionDetail && rawDocument(sessionDetail), viewSpec,
   })
   const composerIconSet = viewSpec.composerIconSet ?? viewSpec.iconSet
   const composerPromptIcon = viewSpec.composerPrompt !== 'auto' ? tuiGlyph(composerIconSet, viewSpec.composerPrompt) : tuiIcon(composerIconSet, 'prompt', '')
   // Readings plugins add to the strip. A click runs the item's command, which may open a popover.
-  const pluginStripItems = useStripItems('tui', composerWorkingDirectory ?? '', selectedSessionKey, STRIP_ITEM_SERVICES, viewSpec.stripPlugins)
-  const pluginStripSegments = useMemo(() => {
+  const pluginStripItemsCell = useCell<StripItemEntry[]>([])
+  const pluginStripSegmentsCell = useDerivedCell([pluginStripItemsCell], () => {
+    const pluginStripItems = pluginStripItemsCell.get()
     const tones = { dim: theme.dim, good: theme.green, warn: theme.amber, bad: theme.red }
     return pluginStripItems.map((item): { item: typeof item; segment: InlineTextSegment } => ({
       item,
       segment: { text: item.text, fg: tones[item.tone], part: item.part, ...(item.group === 'stats' ? { statRow: true } : {}), ...(item.popover ? { action: `popover:${item.part}` as const } : item.command ? { action: `plugin:${item.command}` as const } : {}) },
     }))
-  }, [pluginStripItems, theme.dim, theme.green, theme.amber, theme.red])
-  const composerKnobSegments = useMemo(() => shapeStripSegments([...baseComposerKnobSegments, ...pluginStripSegments.filter(entry => entry.item.group !== 'location').map(entry => entry.segment)], viewSpec, { muted: theme.dim, accent: composerAccentColor, bright: theme.text }).map(segment => {
+  }, [theme.dim, theme.green, theme.amber, theme.red])
+  const composerKnobSegmentsCell = useDerivedCell([baseComposerKnobSegmentsCell, pluginStripSegmentsCell], () => shapeStripSegments([...baseComposerKnobSegmentsCell.get(), ...pluginStripSegmentsCell.get().filter(entry => entry.item.group !== 'location').map(entry => entry.segment)], viewSpec, { muted: theme.dim, accent: composerAccentColor, bright: theme.text }).map(segment => {
     if (segment.part === 'cost' && engineeringLayout.active) return { ...segment, text: segment.text.replace('cost:', 'session cost:') }
     const icon = segment.action === 'model' && composerIconSet !== 'standard' ? tuiIcon(composerIconSet, segment.part === 'effort' ? 'effort' : 'model', '') : ''
     return icon ? { ...segment, text: `${icon} ${segment.text}` } : segment
-  }), [baseComposerKnobSegments, pluginStripSegments, composerIconSet, engineeringLayout.active, composerAccentColor, theme.dim, theme.text, viewSpec])
+  }), [composerIconSet, engineeringLayout.active, composerAccentColor, theme.dim, theme.text, viewSpec])
   useEffect(() => runComposerGitSummaryEffect({
     composerWorkingDirectory, setComposerGitSummary,
   }), [composerWorkingDirectory])
-  const composerLocationSegments = useMemo<InlineTextSegment[]>(() => {
+  const composerLocationSegmentsCell = useDerivedCell<InlineTextSegment[]>([pluginStripSegmentsCell, composerGitSummaryCell, selectedWorktreeTaskCell], () => {
+    const composerGitSummary = composerGitSummaryCell.get(), selectedWorktreeTask = selectedWorktreeTaskCell.get(), pluginStripSegments = pluginStripSegmentsCell.get()
     const parts: InlineTextSegment[] = []
     if (composerWorkingDirectory) parts.push({ text: `${composerWorkingDirectory}  `, fg: theme.dim, action: 'path', part: 'folder' })
     const branch = composerGitSummary?.branch ?? composerGitBranch
@@ -1956,19 +1941,20 @@ function OpenTuiWorkspace({
     }
     for (const entry of pluginStripSegments) if (entry.item.group === 'location') parts.push({ ...entry.segment, text: ` · ${entry.segment.text}` })
     return shapeStripSegments(parts, viewSpec, { muted: theme.dim, accent: composerAccentColor, bright: theme.text })
-  }, [pluginStripSegments, composerGitBranch, composerGitSummary, composerIconSet, composerWorkingDirectory, selectedWorktreeTask, theme.amber, theme.dim, theme.green, theme.text, composerAccentColor, viewSpec])
-  const stripStatRow = useMemo(() => stripExtraRows ? joinStripSegments(composerKnobSegments.filter(isStripStat), viewSpec.stripSeparator, theme.dim) : null,
-    [composerKnobSegments, stripExtraRows, theme.dim, viewSpec.stripSeparator])
+  }, [composerGitBranch, composerIconSet, composerWorkingDirectory, theme.amber, theme.dim, theme.green, theme.text, composerAccentColor, viewSpec])
+  const stripStatRowCell = useDerivedCell([composerKnobSegmentsCell], () => stripExtraRows ? joinStripSegments(composerKnobSegmentsCell.get().filter(isStripStat), viewSpec.stripSeparator, theme.dim) : null,
+    [stripExtraRows, theme.dim, viewSpec.stripSeparator])
   const buildComposerStatsSegments = (lineCount: number, draftLength: number) => runBuildComposerStatsSegments({
     composerConfig, theme, composerAccentColor, composerProvider, composerAttachmentLabel,
-    composerKnobSegments: stripExtraRows ? composerKnobSegments.filter(segment => !isStripStat(segment)) : composerKnobSegments,
-    composerLocationSegments, composerWorkingDirectory, composerPathIcon: tuiIcon(composerIconSet, 'folder', ''),
+    composerKnobSegments: stripExtraRows ? composerKnobSegmentsCell.get().filter(segment => !isStripStat(segment)) : composerKnobSegmentsCell.get(),
+    composerLocationSegments: composerLocationSegmentsCell.get(), composerWorkingDirectory, composerPathIcon: tuiIcon(composerIconSet, 'folder', ''),
     stripBadge: viewSpec.stripBadge, stripSeparator: viewSpec.stripSeparator, stripOrder: viewSpec.stripOrder, stripFolderStyle: viewSpec.stripFolderStyle,
   }, lineCount, draftLength)
-  const canBackgroundClaudeCommand = composerTargetSession?.provider === 'claude'
+  const canBackgroundClaudeCommand = useDerived([liveToolActivitiesCell], () => composerTargetSession?.provider === 'claude'
     && composerSendState === 'sending'
-    && liveToolActivities.some(activity => activity.status === 'running' && /^(Bash|Agent|Task)$/.test(activity.label))
-  const composerWaitingSuffix = useMemo(() => {
+    && liveToolActivitiesCell.get().some(activity => activity.status === 'running' && /^(Bash|Agent|Task)$/.test(activity.label)))
+  const composerWaitingSuffixCell = useDerivedCell<string | null>([liveOutputTokensCell, interruptPressActiveCell], () => {
+    const liveOutputTokens = liveOutputTokensCell.get()
     const parts: string[] = []
     // Model, context, and effort already live in the dock footer.
     if (composerSendState === 'sending' && liveOutputTokens > 0) {
@@ -1982,32 +1968,18 @@ function OpenTuiWorkspace({
     // not only in the footer — the user's eye is on the spinner, not the hint
     // bar. Mirrors the two-press arm/confirm the ⌃C handler implements.
     if (composerSendState === 'sending') {
-      parts.push(interruptPressActive ? '⌃C again to interrupt' : '⌃C cancel')
+      parts.push(interruptPressActiveCell.get() ? '⌃C again to interrupt' : '⌃C cancel')
     }
     if (canBackgroundClaudeCommand) parts.push('⌃B ⌃B background')
     return parts.length > 0 ? parts.join(' · ') : null
-  }, [canBackgroundClaudeCommand, composerSendState, interruptPressActive, liveOutputTokens, liveTranscriptMessages, composerActivitySessionKey, viewSpec.workingAnimation])
+  }, [canBackgroundClaudeCommand, composerSendState, liveTranscriptMessages, composerActivitySessionKey, viewSpec.workingAnimation])
 
-  useEffect(() => {
-    if (!modelPickerOpen) return
-    const index = modelPickerEffortOptions.findIndex((option) => option.value === tuiEffort)
-    setModelPickerEffortIndex(index >= 0 ? index : 0)
-  }, [modelPickerEffortOptions, modelPickerOpen, tuiEffort])
-  useEffect(() => {
-    if (!modelPickerOpen) return
-    const index = modelPickerPermissionOptions.findIndex((option) => option.value === modelPickerPermissionValue)
-    setModelPickerPermissionIndex(index >= 0 ? index : 0)
-  }, [modelPickerOpen, modelPickerPermissionOptions, modelPickerPermissionValue])
-  useEffect(() => {
-    if (!modelPickerOpen) return
-    setModelPickerIndex((current) => Math.min(current, Math.max(filteredModelPickerOptions.length - 1, 0)))
-  }, [filteredModelPickerOptions.length, modelPickerOpen])
   const {
-    composerWaitingStatusSeed, composerFirstLine, composerSlashOpen, composerSlashCommands,
+    composerWaitingStatusSeedCell, composerSlashOpen, composerSlashCell,
     composerAffordancesCacheRef, committedSessionKeyRef,
   } = useComposerWaitingStatusSeedGroup({
-    composerWaitingSeed, composerTargetSession, composerDraft, composerSlashDismissed,
-    selectedSession, composerLiveSlashCommands,
+    composerWaitingSeedCell, composerTargetSession, composerDraftCell, composerSlashDismissedCell,
+    selectedSession, composerLiveSlashCommandsCell,
   })
   useEffect(() => { committedSessionKeyRef.current = committedSessionKey }, [committedSessionKey])
   const composerAffordancesInFlightRef = useRef(new Set<string>())
@@ -2052,11 +2024,11 @@ function OpenTuiWorkspace({
   // resumes the Codex thread; running the affordances fetch AFTER it lets the
   // Claude branch reuse the warm Query instead of spawning a second CLI.
   const composerPrewarmInFlightRef = useRef(new Set<string>())
-  useEffect(() => runComposerPrewarmEffect({
+  useCellEffect([tuiEffortCell, tuiModelOverrideCell], () => runComposerPrewarmEffect({
     transcriptSession, committedSessionKey, sessionsByKeyRef, composerEngaged,
-    composerAffordancesCacheRef, composerPrewarmInFlightRef, tuiModelOverride, tuiEffort,
+    composerAffordancesCacheRef, composerPrewarmInFlightRef, tuiModelOverride: tuiModelOverrideCell.get(), tuiEffort: tuiEffortCell.get(),
     fetchComposerAffordances,
-  }), [committedSessionKey, composerEngaged, fetchComposerAffordances, tuiEffort, tuiModelOverride])
+  }), [committedSessionKey, composerEngaged, fetchComposerAffordances])
   const composerSlashHint = useMemo(() => {
     if (!composerSlashOpen) return ''
     const provider = selectedSession?.provider ?? 'claude'
@@ -2079,11 +2051,14 @@ function OpenTuiWorkspace({
   const composerMentionProvider = composerMentionSourceSession?.provider ?? 'claude'
   const composerMentionCwd = composerMentionSearchSession?.cwd ?? composerMentionSourceSession?.cwd ?? null
 
-  useEffect(() => runComposerMentionSearchEffect({
-    composerMention, setComposerMentionResults, composerMentionProvider, composerMentionAgents,
-    composerMentionCwd, setComposerMentionIndex,
-    mentionAddressesTerminals: composerMention ? /^(\s*@\S+\s+)*\s*$/.test(composerDraft.slice(0, composerMention.start)) : false,
-  }), [composerMention, composerMentionAgents, composerMentionCwd, composerMentionProvider])
+  useCellEffect([composerMentionCell, composerMentionAgentsCell], () => {
+    const mention = composerMentionCell.get()
+    return runComposerMentionSearchEffect({
+      composerMention: mention, setComposerMentionResults, composerMentionProvider, composerMentionAgents: composerMentionAgentsCell.get(),
+      composerMentionCwd, setComposerMentionIndex,
+      mentionAddressesTerminals: mention ? /^(\s*@\S+\s+)*\s*$/.test(composerDraftCell.get().slice(0, mention.start)) : false,
+    })
+  }, [composerMentionCwd, composerMentionProvider])
 
   const ensureComposerPastePartTypeId = useStableEvent((renderable: TextareaRenderable): number => {
     let typeId = composerPastePartTypeIdRef.current
@@ -2174,7 +2149,7 @@ function OpenTuiWorkspace({
   }, visibleText, attachments, parts))
 
   const insertMentionAtCursor = useStableEvent((entry: TuiMentionResult) => runInsertMentionAtCursor({
-    composerTextareaRef, composerMention, composerMentionCwd, setComposerDraft,
+    composerTextareaRef, composerMention: composerMentionCell.get(), composerMentionCwd, setComposerDraft,
     setComposerMentionAttachments, setComposerMention, setComposerMentionResults,
   }, entry))
 
@@ -2193,6 +2168,7 @@ function OpenTuiWorkspace({
   }, [])
 
   const selectComposerHistoryEntry = useStableEvent((displayIndex: number) => {
+    const sentHistory = sentHistoryCell.get()
     if (sentHistory.length === 0) return
     const nextDisplayIndex = clamp(displayIndex, 0, sentHistory.length - 1)
     const sourceIndex = sentHistory.length - 1 - nextDisplayIndex
@@ -2203,6 +2179,9 @@ function OpenTuiWorkspace({
   })
 
   const openComposerHistory = useStableEvent((displayIndex = 0) => {
+    const sentHistory = sentHistoryCell.get()
+    const composerHistoryOpen = composerHistoryOpenCell.get()
+    const historyIndex = historyIndexCell.get()
     if (sentHistory.length === 0) return
     if (!composerHistoryOpen && historyIndex === -1) {
       setDraftBeforeHistory(makeComposerSnapshot())
@@ -2217,8 +2196,11 @@ function OpenTuiWorkspace({
   // ⌃R, as in the native CLIs: the newest earlier prompt containing what was
   // typed; pressed again, the next older match.
   const searchComposerHistory = useStableEvent(() => {
+    const sentHistory = sentHistoryCell.get()
+    const composerHistoryOpen = composerHistoryOpenCell.get()
+    const draftBeforeHistory = draftBeforeHistoryCell.get()
     const query = (composerHistoryOpen ? composerSnapshotText(draftBeforeHistory) : composerDraft).trim().toLowerCase()
-    for (let display = composerHistoryOpen ? composerHistoryIndex + 1 : 0; display < sentHistory.length; display += 1) {
+    for (let display = composerHistoryOpen ? composerHistoryIndex.get() + 1 : 0; display < sentHistory.length; display += 1) {
       const entry = sentHistory[sentHistory.length - 1 - display]
       if (entry && (!query || composerSnapshotText(entry).toLowerCase().includes(query))) {
         openComposerHistory(display)
@@ -2244,6 +2226,7 @@ function OpenTuiWorkspace({
   })
 
   const toggleComposerHistoryScope = useStableEvent(() => {
+    const composerHistoryScope = composerHistoryScopeCell.get(), allSentHistory = allSentHistoryCell.get()
     const nextScope: ComposerHistoryScope = composerHistoryScope === 'session' ? 'all' : 'session'
     setComposerHistoryScope(nextScope)
     writeComposerHistoryScope(nextScope)
@@ -2266,6 +2249,7 @@ function OpenTuiWorkspace({
   }, [])
 
   const cancelComposerHistory = useStableEvent(() => {
+    const draftBeforeHistory = draftBeforeHistoryCell.get()
     setComposerHistoryOpen(false)
     setComposerHistoryIndex(0)
     applyComposerSnapshot(draftBeforeHistory)
@@ -2273,11 +2257,15 @@ function OpenTuiWorkspace({
   })
 
   const moveComposerHistory = useStableEvent((delta: number) => runMoveComposerHistory({
-    sentHistory, composerHistoryOpen, historyIndex, openComposerHistory, cancelComposerHistory,
+    sentHistory: sentHistoryCell.get(), composerHistoryOpen: composerHistoryOpenCell.get(), historyIndex: historyIndexCell.get(), openComposerHistory, cancelComposerHistory,
     composerHistoryIndex, selectComposerHistoryEntry,
   }, delta))
 
   const handleComposerContentChange = useStableEvent(() => {
+    const sentHistory = sentHistoryCell.get()
+    const composerError = composerErrorCell.get()
+    const composerMention = composerMentionCell.get(), composerSlashDismissed = composerSlashDismissedCell.get()
+    const historyIndex = historyIndexCell.get(), composerMentionDismissedStart = composerMentionDismissedStartCell.get()
     const renderable = composerTextareaRef.current
     const text = renderable?.plainText ?? ''
     const cursor = renderable?.cursorOffset ?? text.length
@@ -2315,28 +2303,28 @@ function OpenTuiWorkspace({
     }
   })
   const {
-    composerMentionVisibleCount, composerSlashVisibleCount, composerHistoryVisibleCount,
-    composerStashVisibleCount, composerRewindVisibleCount, composerPopoverHeight, hasSubagentTail,
-    activeRunningToolCount, composerActivityVisible, visibleComposerSending,
+    composerListRows, composerPopoverHeight, hasSubagentTail,
+    activeRunningToolCountCell, composerActivityVisible, visibleComposerSending,
   } = useComposerMentionVisibleCountGroup({
-    composerMentionResults, composerSlashCommands, sentHistory, composerStash, composerRewindItems,
-    presentationHidesComposer, composerWindowOpen, composerActive, composerMention,
-    composerSlashOpen, composerHistoryOpen, composerStashOpen, speakingSubagentIds,
-    liveToolActivities, composerActivitySessionKey, selectedSessionIdentity, composerSendState,
+    composerMentionResultsCell, composerSlashCell, sentHistoryCell, composerStashCell, composerRewindItemsCell,
+    presentationHidesComposer, composerWindowOpen, composerActive, composerMentionCell,
+    composerHistoryOpenCell, composerStashOpenCell, speakingSubagentIds,
+    liveToolActivitiesCell, composerActivitySessionKey, selectedSessionIdentity, composerSendState,
   })
   const composerTurnStatusInBorder = visibleComposerSending && !embeddedComposer && !fullscreenMode && !composerWindowOpen && !composerHidden && !presentationHidesComposer
   const visibleAwaitingPersistedTurn = composerActivityVisible && awaitingPersistedTurn
   const visibleLiveText = composerActivityVisible && hasLiveText
-  const visibleComposerError = composerActivityVisible ? composerError : null
-  const visibleLiveToolActivities = composerActivityVisible ? liveToolActivities : NO_TOOL_ACTIVITIES
-  const visibleRunningToolCount = composerActivityVisible ? activeRunningToolCount : 0
+  const visibleComposerErrorCell = useDerivedCell([composerErrorCell], () => composerActivityVisible ? composerErrorCell.get() : null, [composerActivityVisible])
+  const visibleLiveToolActivitiesCell = useDerivedCell([liveToolActivitiesCell], () => composerActivityVisible ? liveToolActivitiesCell.get() : NO_TOOL_ACTIVITIES, [composerActivityVisible])
+  const visibleRunningToolCountCell = useDerivedCell([activeRunningToolCountCell], () => composerActivityVisible ? activeRunningToolCountCell.get() : 0, [composerActivityVisible])
   // The live tools row as the view shapes it. Hidden means an empty list, which also drops its rows from the dock's height.
-  const toolsRowActivities = useMemo(() => {
+  const toolsRowActivitiesCell = useDerivedCell([visibleLiveToolActivitiesCell], () => {
+    const visibleLiveToolActivities = visibleLiveToolActivitiesCell.get()
     if (viewSpec.toolsRow === 'off') return []
     const keep = viewSpec.toolsLatest === 'all' ? Infinity : Number(viewSpec.toolsLatest)
     const only = viewSpec.toolsRow === 'running' ? visibleLiveToolActivities.filter(a => a.status === 'running') : visibleLiveToolActivities
     return only.length > keep ? only.slice(-keep) : only
-  }, [viewSpec.toolsRow, viewSpec.toolsLatest, visibleLiveToolActivities])
+  }, [viewSpec.toolsRow, viewSpec.toolsLatest])
   // A stalled owned stream can drop composerSendState to idle while the turn
   // continues server-side. Treat reconciliation and reattachment as running
   // everywhere that reserves or renders the live-turn status row. Owned state
@@ -2365,13 +2353,13 @@ function OpenTuiWorkspace({
   } = useComposerKeysTargetTurnGroup({
     accessoryRows: composerAccessoryRows,
     tabBarHeight: TAB_BAR_HEIGHT,
-    visibleComposerSending, reattachedRunning, visibleComposerError, visibleAwaitingPersistedTurn,
-    embeddedComposer, activeQueuedComposerSends, visibleLiveText, steeredSendNotice,
-    pendingPermissions, questionFocusIndex, questionOptionIndex, height, workspaceSwitcherVisible,
+    visibleComposerSending, reattachedRunning, visibleComposerErrorCell, visibleAwaitingPersistedTurn,
+    embeddedComposer, activeQueuedComposerSends, visibleLiveText, steeredSendNoticeCell,
+    pendingPermissions, questionFocusIndexCell, questionOptionIndexCell, height, workspaceSwitcherVisible,
     searchMode, sessionSearchMode, composerDockHeight, composerPopoverHeight,
     presentationHidesComposer, composerTurnStatusInBorder, composerActivityVisible,
-    hasSubagentTail, visibleLiveToolActivities: toolsRowActivities, visibleRunningToolCount, livePromptSuggestion,
-    composerSendState, hideLiveText: !viewSpec.liveText, liveAssistantTextCardVisible, liveStatus,
+    hasSubagentTail, visibleLiveToolActivitiesCell: toolsRowActivitiesCell, visibleRunningToolCountCell, livePromptSuggestionCell,
+    composerSendState, hideLiveText: !viewSpec.liveText, liveAssistantTextCardVisible, liveStatusCell,
     hasLiveReasoning, hideLiveReasoning: !viewSpec.liveReasoning, composerTargetSession, sessionDetail, width,
     composerWindowOpen, composerHidden, fullscreenMode, surfacePanelOpen, surfacePanelPlacement,
     surfacePanelExpanded, surfacePanelRows, taskPanelOpen, showRail, sidebarWidthPreference,
@@ -2615,7 +2603,8 @@ function OpenTuiWorkspace({
       return new Map(previous).set(key, next)
     })
   }, [setWindowAttention])
-  const windowNeedsInputKeys = useMemo(() => new Set(attentionItems.filter(attentionItemNeedsInput).map((item) => item.sessionKey)), [attentionItems])
+  // Which open windows wait on the user. A session in no window is the rail's to show.
+  const windowNeedsInputKeys = useDerivedData([attentionItemsCell], () => new Set(attentionItemsCell.get().filter(item => attentionItemNeedsInput(item) && (item.sessionKey === selectedSessionKey || splitPinnedKeys.includes(item.sessionKey) || openTabByKey.has(item.sessionKey))).map((item) => item.sessionKey)))
   const windowPinSignature = splitPinnedKeys.join('\u0000')
   useEffect(() => runWindowAttentionEffect({
     setWindowAttention, selectedSessionKey, splitPinnedKeys, sessionsByKeyRef, focusedWindowKey,
@@ -2674,24 +2663,14 @@ function OpenTuiWorkspace({
     composerWindowLeft, composerWindowTop, composerWindowContentWidth, composerWindowTextareaWidth,
     composerLineCounts, composerWindowInputWidth,
   } = useSplitPaneRunningKeysGroup({
-    runningSessions, rightPaneWidth, taskPanelVisible, surfacePanelOnRight, showRail, sidebarWidth,
+    runningSessionsCell, windowSessionKeys: [...splitPinnedKeys, selectedSessionKey ?? '', floatingWindow?.key ?? ''], rightPaneWidth, taskPanelVisible, surfacePanelOnRight, showRail, sidebarWidth,
     readerAreaWidth, width, fullscreenMode, height, composerDraft, composerInReaderColumn: viewSpec.composerWidth === 'reader',
     composerPromptIcon, embeddedComposer,
   })
   composerDraftShapeRef.current = { ...composerLineCounts, lines: composerDraftLines, attachments: '' }
   const composerVisualLineCount = composerLineCounts.dock
   const composerWindowVisualLineCount = composerLineCounts.window
-  const composerWindowSuggestionHeight = (composerActive && composerMention && composerMentionVisibleCount > 0)
-    ? composerMentionVisibleCount + 3
-    : (composerActive && composerSlashOpen && composerSlashVisibleCount > 0 && !composerMention && !composerHistoryOpen && !composerStashOpen)
-    ? composerSlashVisibleCount + 3
-    : (composerActive && composerHistoryOpen && composerHistoryVisibleCount > 0 && !composerMention)
-    ? composerHistoryVisibleCount + 3
-    : (composerActive && composerStashOpen && composerStashVisibleCount > 0 && !composerMention)
-    ? composerStashVisibleCount + 3
-    : (composerActive && composerRewindVisibleCount > 0)
-    ? composerRewindVisibleCount + 3
-    : 0
+  const composerWindowSuggestionHeight = composerListRows
   const composerWindowHeaderHeight = 2
   const composerWindowFooterHeight = 2
   const composerWindowEditorHeight = Math.max(
@@ -2712,7 +2691,8 @@ function OpenTuiWorkspace({
   const streamActionFooterRows = isChatLikeView && !isScrollbackView && !embeddedComposer && visibleTranscriptCards.length > 0 ? 1 : 0
   const chatTurnStatusRows = embeddedComposer && turnRunningForComposer && visibleTranscriptCards.length > 0 ? 1 : 0
   // Two-row "new messages" banner above the transcript; see where it renders.
-  const tailBannerRows = !followTail && (!isScrollbackView || pendingNewCount > 0) ? 2 : 0
+  const newMessagesWaiting = useDerived([pendingNewCountCell], () => pendingNewCountCell.get() > 0)
+  const tailBannerRows = !followTail && (!isScrollbackView || newMessagesWaiting) ? 2 : 0
   // Frame, header, context row and the ticker-or-banner pair. The stream views
   // draw only the frame and the banner, and were handing the transcript's rows
   // to chrome they never render.
@@ -2744,29 +2724,29 @@ function OpenTuiWorkspace({
     transcriptViewportRows, activeTabIndex, runningTabKeys, tabWidth, tabOptions,
   } = useTranscriptViewportRowsGroup({
     estimatedTranscriptViewportRows, selectedSessionKey, shownPopoverTab, visibleTabSessions, pinnedRowCount,
-    sidebarSessionActivity, attentionDone, recentlyWrittenKeys, verticalTabsWidth, readerAreaWidth,
+    sidebarSessionActivityCell, attentionDoneCell, recentlyWrittenKeysCell, verticalTabsWidth, readerAreaWidth,
     popoverTabs, splitPinnedKeys, splitPaneCount, teamAttention, coordinatorBadges, isPreviewMode,
     windowSurfaceMeta, openTabByKey, sessions, tabDisplay,
   })
   const {
     activeStripIndex, tabStripLength, surfacePanelHeight, sidebarExtraRows, sidebarRowBudget,
     sidebarInnerWidth, showProviderInSessionRows, sidebarProviderBadgeText,
-    sidebarHeaderPrefixWidth, sidebarHeaderBaseText, sidebarProviderAccent, sidebarCountLabel,
+    sidebarHeaderPrefixWidth, sidebarHeaderBaseTextCell, sidebarProviderAccent, sidebarCountLabelCell,
     coordinatorSidebarHeader, imessageStyle, transcriptDiffControls, selectAgentTool,
     refreshSessions, markSessionRunning, clearSessionRunning, refreshSessionMetadata,
   } = useActiveStripIndexGroup({
     shownPopoverTab, visibleTabSessions, popoverTabs, activeTabIndex, mainContentHeight,
     effectiveSurfacePanelRows, composerStatusBlockHeight, composerPopoverHeight, embeddedComposer,
     composerDockHeight, fullscreenMode, rightSidePanelVisible, composerAreaOffset, composerAccessoryRows, workspacesEnabled, spacesState,
-    sidebarWidth, provider, sessions, normalizedSessionQuery, scratchFilter, settledFilter,
-    filteredSessionsForSidebar: sidebarFilteredSessions, spaceSessions, providerInstances, providerInstanceId,
-    sidebarSortLabel, sessionSearchQuery, coordinatorHeaderCounts, themeMode, transcriptDiffNotes,
-    transcriptDiffDraft, hoveredTranscriptDiffAnchor, activateTranscriptDiffHover,
-    openScopedTranscriptDiffNote, sendScopedTranscriptDiffNote, transcriptDiffPlainCardKeys,
-    transcriptDiffHiddenLineNumberCardKeys, transcriptDiffHiddenHunkHeaderCardKeys,
-    transcriptDiffRowCursorByCardKey, transcriptDiffSelectionAnchorByCardKey,
+    sidebarWidth, provider, sessions, normalizedSessionQueryCell, scratchFilterCell, settledFilterCell,
+    sidebarFilteredSessionsCell, spaceSessionsCell, providerInstances, providerInstanceId,
+    sidebarSortLabel, sessionSearchQueryCell, coordinatorHeaderCounts, themeMode, transcriptDiffNotesCell,
+    transcriptDiffDraftCell, hoveredTranscriptDiffAnchorCell, activateTranscriptDiffHover,
+    openScopedTranscriptDiffNote, sendScopedTranscriptDiffNote, transcriptDiffPlainCardKeysCell,
+    transcriptDiffHiddenLineNumberCardKeysCell, transcriptDiffHiddenHunkHeaderCardKeysCell,
+    transcriptDiffRowCursorByCardKeyCell, transcriptDiffSelectionAnchorByCardKeyCell,
     setTranscriptDiffRowCursorForCard, setTranscriptDiffSelectionAnchorForCard,
-    setAgentToolCursorByGroupKey, sessionRequestRef, setLoadingSessions, setRefreshingSessions,
+    setAgentToolCursorByGroupKey, sessionRequestRef, setLoadingSessions,
     providerSwitchRef, setError, providerInstanceIdRef, pendingInboxEditsRef,
     selectedSessionKeyRef, sessionsRef, setSessions, setSelectedSessionKey, openTabSessionsRef, otherSpaceProvidersRef,
     setRunningSessions, runningSessionsRef, tabsEnabledRef, composerTargetSessionRef,
@@ -2780,7 +2760,7 @@ function OpenTuiWorkspace({
   // instead of waiting for a reader-detail load that may never happen.
   useEffect(() => {
     const targetKey = composerTargetSessionIdentity
-    if (!bootstrapped || !targetKey || composerCurrentModel || composerModelLookupSettled) return
+    if (!bootstrapped || !targetKey || composerModelKnown || composerModelLookupSettled) return
     const target = composerTargetSessionRef.current
     if (!target || sessionKey(target) !== targetKey) return
     // The selected session's transcript is being read, which brings its model or asks for it.
@@ -2788,7 +2768,7 @@ function OpenTuiWorkspace({
     if (target.provider === 'claude-acp' || target.provider === 'codex-acp' || target.provider === 'acp') return
     const cached = sessionDetailCacheRef.current.get(targetKey) ?? null
     refreshSessionMetadata(target, false, cached ?? undefined, cached, false)
-  }, [bootstrapped, composerCurrentModel, composerModelLookupSettled, composerTargetSessionIdentity, refreshSessionMetadata, selectedSessionKey])
+  }, [bootstrapped, composerModelKnown, composerModelLookupSettled, composerTargetSessionIdentity, refreshSessionMetadata, selectedSessionKey])
   const {
     refreshSelectedSessionDetail, prefetchSessionDetail, jumpToTranscriptTail,
     jumpToUnreadBoundary, jumpToResumeMarker, focusSidebarEntry, moveSelection, moveCursor,
@@ -2805,12 +2785,12 @@ function OpenTuiWorkspace({
     sessionMetadataFetchedAtRef, pendingLiveTextRef, liveTranscriptStore, ownsComposerStream,
     setLiveTranscriptMessages, liveToolIndexesRef, liveToolInputJsonRef, setComposerLiveText,
     setAwaitingPersistedTurn, sessionDetailRef, visibleTranscriptCards, jumpToTranscriptIndex,
-    setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKey,
+    setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKeyCell,
     transcriptIndexByKey, setSidebarSubagentCursor, setSelectedSessionKey,
-    setComposerPaneTargetKey, sidebarEntries, selectedSidebarEntryIndex, sidebarSubagentCursor, selectedSession,
+    setComposerPaneTargetKey, sidebarEntriesCell, selectedSidebarEntryIndexCell, sidebarSubagentCursorCell, selectedSession,
     readCursorIndex, setTranscriptCursorKey, groupedToolView, resolvedExpandedKeys,
-    agentToolCursorByGroupKey, setAgentToolCursorByGroupKey, velocityScrollEnabled,
-    velocityScrollStateRef, height, focusMode, searchMatches, searchMatchIndex,
+    agentToolCursorByGroupKeyCell, setAgentToolCursorByGroupKey, velocityScrollEnabled,
+    velocityScrollStateRef, height, focusMode, searchMatchesCell, searchMatchIndexCell,
     setSearchMatchIndex, transcriptView, isChatLikeView, expandedCardKeys, collapsedCardKeys,
     setCollapsedCardKeys, setExpandedCardKeys, setProviderMenuIndex, providerInstances, provider,
     providerInstanceId, setProviderMenuOpen, setProviderInstances, themeMenuOriginRef, themeMode,
@@ -3029,6 +3009,7 @@ function OpenTuiWorkspace({
   })
   // `n` and `e` in the `v` menu: a new view from the highlighted row, or edit it.
   const handleViewMenuKey = useStableEvent((sequence: string): boolean => {
+    const transcriptViewMenuIndex = transcriptViewMenuIndexCell.get()
     const item = viewMenuItems[transcriptViewMenuIndex]
     // `c` clones the highlighted view into a new one (`n` too, its older name).
     if (sequence === 'c' || sequence === 'n') { openViewStudio(item && item.kind !== 'new' ? item : null, false); return true }
@@ -3101,25 +3082,23 @@ function OpenTuiWorkspace({
   // the TUI only filters the reported effort levels to values each backend
   // accepts, then applies both settings to the next send.
   const openModelPicker = useStableEvent(async () => openModelPickerAction({
-    composerTargetSession, selectedSession, showNotice, setModelPickerTarget, setModelPickerFocus,
-    setModelPickerError, setModelPickerOptions, setModelPickerPermissionOptions,
-    setModelPickerQuery, setModelPickerIndex, setModelPickerPermissionIndex, setModelPickerLoading,
-    setModelPickerOpen, setTuiCopilotPermissionModeByKey, tuiModelOverride,
-    setTuiCopilotContextTierByKey,
+    composerTargetSession, selectedSession, showNotice, modelPicker, setModelPickerOpen,
+    setTuiCopilotPermissionModeByKey, tuiModelOverride: tuiModelOverrideCell.get(), setTuiCopilotContextTierByKey,
   }))
 
   const applyModelPickerOption = useStableEvent((selectedOption?: ModelPickerOption) => {
-    const option = selectedOption ?? filteredModelPickerOptions[modelPickerIndex]
-    const target = modelPickerTarget ?? composerTargetSession ?? selectedSession
+    const picker = modelPicker.get()
+    const option = selectedOption ?? modelPickerChoices(picker).model
+    const target = picker.target ?? composerTargetSession ?? selectedSession
     const value = typeof option?.value === 'string' ? option.value : ''
     if (!target || !value) return
     setTuiModelOverride((prev) => ({ ...prev, [sessionKey(target)]: value }))
     pushClaudeControl(target, { action: 'setModel', model: value })
     if (effortPickerOptions(target.provider, option).length > 1) {
-      setModelPickerFocus('effort')
-    } else if (modelPickerPermissionOptions.length > 0) {
+      modelPicker.set({ ...picker, focus: 'effort' })
+    } else if (picker.permissions.length > 0) {
       setTuiEffort('auto')
-      setModelPickerFocus('permissions')
+      modelPicker.set({ ...picker, focus: 'permissions' })
     } else {
       setTuiEffort('auto')
       setModelPickerOpen(false)
@@ -3150,12 +3129,12 @@ function OpenTuiWorkspace({
 
   const applyModelPickerEffort = useStableEvent((value: string | undefined) => {
     if (value) setTuiEffort(value as TuiEffort)
-    if (modelPickerPermissionOptions.length > 0) setModelPickerFocus('permissions')
+    if (modelPicker.get().permissions.length > 0) modelPicker.set((picker) => ({ ...picker, focus: 'permissions' }))
     else setModelPickerOpen(false)
   })
 
   const applyModelPickerPermission = useStableEvent((value: string | undefined) => {
-    const target = modelPickerTarget ?? composerTargetSession ?? selectedSession
+    const target = modelPicker.get().target ?? composerTargetSession ?? selectedSession
     if (!target || !value) return
     if (target.provider === 'claude' && CLAUDE_PERMISSION_MODE_ORDER.some(mode => mode === value)) {
       setClaudeComposerPermissionMode(target, value as TuiPermissionMode)
@@ -3175,8 +3154,7 @@ function OpenTuiWorkspace({
 
   const closeCommandPalette = useCallback(() => {
     setCommandPaletteOpen(false)
-    setCommandPaletteQuery('')
-    setCommandPaletteIndex(0)
+    commandPalette.set(EMPTY_COMMAND_PALETTE)
   }, [])
 
   // Every command the palette can run right now; the Omni bar's `>` search lists the same set.
@@ -3195,18 +3173,6 @@ function OpenTuiWorkspace({
       ? bridgeFiltered
       : bridgeFiltered.filter((cmd) => cmd.id !== 'ide-bridge')
   }, [canUseChannelBridge, canUseIdeBridge, disabledPlugins, allCustomViews])
-  const filteredCommands = useMemo(() => {
-    const availableCommands = availablePaletteCommands
-    const q = commandPaletteQuery.toLowerCase()
-    if (!q) {
-      // Keyboard selection indexes this array, so keep it in the exact same
-      // category order used by the rendered palette rows.
-      return COMMAND_CATEGORY_ORDER.flatMap((category) => (
-        availableCommands.filter((cmd) => cmd.category === category)
-      ))
-    }
-    return availableCommands.filter((cmd) => `${cmd.label} ${cmd.key} ${cmd.category}`.toLowerCase().includes(q))
-  }, [availablePaletteCommands, commandPaletteQuery])
 
   useEffect(() => runExitConfirmOpenEffect({
     currentThemeRef, themeMode,
@@ -3215,27 +3181,6 @@ function OpenTuiWorkspace({
   useEffect(() => runExitDelayEffect({
     exitConfirmOpenRef, confirmExit, setExitConfirmOpen, persistTheme,
   }), [confirmExit, persistTheme])
-
-  const paletteDisplayRows = useMemo((): PaletteRow[] => {
-    if (commandPaletteQuery) {
-      return filteredCommands.map((cmd, cmdIndex) => ({ kind: 'cmd', cmd, cmdIndex }))
-    }
-    const rows: PaletteRow[] = []
-    COMMAND_CATEGORY_ORDER.forEach((category) => {
-      const commands = filteredCommands
-        .map((cmd, cmdIndex) => ({ cmd, cmdIndex }))
-        .filter((entry) => entry.cmd.category === category)
-      if (commands.length === 0) return
-      rows.push({ kind: 'header', label: category })
-      commands.forEach((entry) => rows.push({ kind: 'cmd', ...entry }))
-    })
-    return rows
-  }, [commandPaletteQuery, filteredCommands])
-  const commandPaletteTopOffset = presentationFocusMode ? 2 : 4
-  const commandPaletteBodyRows = Math.max(1, Math.min(
-    paletteDisplayRows.length || 1,
-    height - commandPaletteTopOffset - 7,
-  ))
 
   const chooseProvider = useStableEvent(async (nextProvider: ProviderSelection, targetSession: Session | null = null, nextInstanceId: string | null = null) => runChooseProvider({
     provider, providerInstanceIdRef, closeProviderMenu, setComposerPaneTargetKey,
@@ -3361,6 +3306,7 @@ function OpenTuiWorkspace({
   }))
 
   const backgroundComposerTasks = useStableEvent(async () => {
+    const backgroundingTasks = backgroundingTasksCell.get()
     const target = composerTargetSession
     if (!target || target.provider !== 'claude' || target.isPending || backgroundingTasks) return
     setBackgroundingTasks(true)
@@ -3403,7 +3349,7 @@ function OpenTuiWorkspace({
   })
 
   const respondToTuiPermission = useStableEvent(async (permission: PendingPermission, response: PermissionResponse, permissionMode?: TuiPermissionMode) => runRespondToTuiPermission({
-    setAsyncQuestionPrompt, composerTargetSession, permissionActionLoading,
+    setAsyncQuestionPrompt, composerTargetSession, permissionActionLoading: permissionActionLoadingCell.get(),
     setPermissionActionLoading, setLiveTranscriptMessages, setPendingPermissions,
     setPermissionOptionIndex, showNotice,
   }, permission, response, permissionMode))
@@ -3441,7 +3387,7 @@ function OpenTuiWorkspace({
   // Submit the AskUserQuestion answers back into the running turn (allows the
   // tool with the user's selections merged into its input).
   const submitTuiQuestion = useStableEvent(async (permission: PendingPermission, options?: QuestionResponseOptions) => runSubmitTuiQuestion({
-    composerTargetSession, permissionActionLoading, questionSelections, questionFreeformAnswers,
+    composerTargetSession, permissionActionLoading: permissionActionLoadingCell.get(), questionSelections: questionSelectionsCell.get(), questionFreeformAnswers: questionFreeformAnswersCell.get(),
     setQuestionFocusIndex, setQuestionOptionIndex, setAsyncQuestionPrompt, showNotice,
     composerTextareaRef, composerDraft, setComposerDraft, setComposerActive, setFocusedPane,
     setPermissionActionLoading, setLiveTranscriptMessages, setPendingPermissions,
@@ -3491,7 +3437,7 @@ function OpenTuiWorkspace({
   // Answer a plain tool permission straight from the inbox. Questions and plan
   // approvals need their full pickers — those route through openAttentionSession.
   const respondToAttentionItem = useStableEvent(async (item: AttentionItem, response: PermissionResponse) => runRespondToAttentionItem({
-    attentionRespondingId, setAttentionRespondingId, setPendingPermissions, setBackgroundPrompts,
+    attentionRespondingId: attentionRespondingIdCell.get(), setAttentionRespondingId, setPendingPermissions, setBackgroundPrompts,
     showNotice,
   }, item, response))
 
@@ -3529,6 +3475,7 @@ function OpenTuiWorkspace({
   // ⌃N: jump straight to whatever needs a human next — prefer prompts over
   // completions, and another session over the one already on screen.
   const jumpToNextAttention = useStableEvent(() => {
+    const attentionItems = attentionItemsCell.get()
     const needing = attentionItems.filter(attentionItemNeedsInput)
     const pool = needing.length > 0 ? needing : attentionItems
     if (pool.length === 0) {
@@ -3541,6 +3488,7 @@ function OpenTuiWorkspace({
 
   // Digits 1-9 jump straight to a fleet cell on the visible page.
   const jumpToFleetEntry = useStableEvent((index: number) => {
+    const visibleFleetEntries = visibleFleetEntriesCell.get()
     const entry = visibleFleetEntries[index]
     if (!entry || entry.key === selectedSessionIdentity) return
     const session = sessionsByKeyRef.current.get(entry.key)
@@ -3560,7 +3508,7 @@ function OpenTuiWorkspace({
   // focused for the first prompt. The task then runs without touching the main
   // checkout until the user merges it back.
   const submitWorktreeTask = useStableEvent(async () => runSubmitWorktreeTask({
-    worktreeDraft, worktreeSubmitInFlightRef, selectedSession, sessionDetail, setWorktreeBusy,
+    worktreeDraft: worktreeDraftCell.get(), worktreeSubmitInFlightRef, selectedSession, sessionDetail, setWorktreeBusy,
     provider, setOpenTabSessions, setSelectedSessionKey, setComposerPaneTargetKey,
     setComposerPreferredTargetKey, prepareCreatedSessionForComposer, setWorktreeModalOpen,
     setWorktreeDraft, setComposerActive, showNotice,
@@ -3569,6 +3517,7 @@ function OpenTuiWorkspace({
   // Adopt the task's work: commit whatever the agent left uncommitted, then
   // squash-merge into the main checkout, leaving the result STAGED for review.
   const mergeSelectedWorktreeTask = useStableEvent(async () => {
+    const selectedWorktreeTask = selectedWorktreeTaskCell.get(), worktreeBusy = worktreeBusyCell.get()
     const task = selectedWorktreeTask
     if (!task || worktreeBusy) return
     setWorktreeBusy(true)
@@ -3592,6 +3541,7 @@ function OpenTuiWorkspace({
   })
 
   const discardSelectedWorktreeTask = useStableEvent(async () => {
+    const selectedWorktreeTask = selectedWorktreeTaskCell.get(), worktreeBusy = worktreeBusyCell.get()
     const task = selectedWorktreeTask
     if (!task || worktreeBusy) return
     setWorktreeBusy(true)
@@ -3637,7 +3587,7 @@ function OpenTuiWorkspace({
   // A click on the composer's status row acts on the segment under the pointer:
   // model and effort open the model picker, the folder shows its full path, and
   // the branch and change counts open the Git view for the composer's session.
-  const [composerStatusHover, setComposerStatusHover] = useDistinctState<{ site: 'chat' | 'dock'; index: number } | null>(null)
+  const composerStatusHoverCell = useCell<{ site: 'chat' | 'dock'; index: number } | null>(null), setComposerStatusHover = composerStatusHoverCell.set
   const hoverComposerStatus = useStableEvent((site: 'chat' | 'dock', event: { x: number; currentTarget: { x: number } | null }, segments: InlineTextSegment[], width: number) => {
     const index = inlineSegmentIndexAt(segments, width, event.x - (event.currentTarget?.x ?? 0))
     const next = index !== null && segments[index]?.action ? { site, index } : null
@@ -3651,7 +3601,7 @@ function OpenTuiWorkspace({
     if (action === 'model') void openModelPicker()
     else if (action === 'analytics') runPluginCommandId('analytics', composerTargetSession)
     else if (action.startsWith('popover:')) {
-      const popover = pluginStripItems.find(item => item.part === action.slice('popover:'.length))?.popover
+      const popover = pluginStripItemsCell.get().find(item => item.part === action.slice('popover:'.length))?.popover
       if (popover) setContextMenu({
         x: event.x, y: event.y, title: popover.title ?? 'Details',
         items: [
@@ -3668,7 +3618,7 @@ function OpenTuiWorkspace({
   // The composer window's backdrop leaves the spaces rail uncovered (see backdropHole.ts). The rail's rect
   // is read on every layout pass while the window is open — a rail that just mounted or grew has no
   // geometry until layout runs — and the listener is gone while the window is closed.
-  const [composerBackdropHole, setComposerBackdropHole] = useDistinctState<Rect | null>(null)
+  const composerBackdropHoleCell = useCell<Rect | null>(null), setComposerBackdropHole = composerBackdropHoleCell.set
   useLayoutEffect(() => {
     if (!composerWindowOpen) return
     const measure = () => {
@@ -3682,7 +3632,7 @@ function OpenTuiWorkspace({
   }, [composerWindowOpen, renderer])
 
   // A chat tied to no repository (lib/scratchSessions.ts): the dialog's Scratch row.
-  const [newSessionScratch, setNewSessionScratch] = useDistinctState(false)
+  const newSessionScratchCell = useCell(false), setNewSessionScratch = newSessionScratchCell.set
   useEffect(() => { if (!newSessionModalOpen) setNewSessionScratch(false) }, [newSessionModalOpen])
 
   const openNewSessionModal = useStableEvent(() => {
@@ -3733,7 +3683,7 @@ function OpenTuiWorkspace({
   // The Spaces manager's "New space" borrows the new-session folder picker. Both take keys ahead of the
   // workspace, and the manager's come first, so it closes while the picker is up and reopens with the result.
   const folderPickerForSpaceRef = useRef(false)
-  const [spacesPickedFolder, setSpacesPickedFolder] = useDistinctState<string | undefined>()
+  const spacesPickedFolderCell = useCell<string | undefined>(), setSpacesPickedFolder = spacesPickedFolderCell.set
   const browseFolderForSpace = useStableEvent((from: string) => {
     if (!isPluginEnabled('files')) { showNotice('info', 'Folder browsing needs Files · turn it on in Plugins'); return }
     folderPickerForSpaceRef.current = true
@@ -3750,10 +3700,11 @@ function OpenTuiWorkspace({
 
   const prepareCreatedSessionForComposer = useStableEvent(async (draft: Session) => runPrepareCreatedSessionForComposer({
     composerPreparingTargetKeyRef, setComposerPreparingTargetKey, refreshSessions, provider,
-    tuiModelOverride, tuiEffort, refreshSelectedSessionDetail, fetchComposerAffordances,
+    tuiModelOverride: tuiModelOverrideCell.get(), tuiEffort: tuiEffortCell.get(), refreshSelectedSessionDetail, fetchComposerAffordances,
   }, draft))
 
   const submitNewSession = useStableEvent(() => {
+    const newSessionBusy = newSessionBusyCell.get(), newSessionProvider = newSessionProviderCell.get(), newSessionCwd = newSessionCwdCell.get(), newSessionScratch = newSessionScratchCell.get()
     if (newSessionBusy) return
     void startFreshSession(newSessionProvider, newSessionCwd.trim() || workspaceCwd, newSessionScratch)
   })
@@ -3810,7 +3761,7 @@ function OpenTuiWorkspace({
   // Create a session and open it with the composer focused — the New Session
   // dialog's action, and what /clear and /new do, as in the native CLIs.
   const startFreshSession = useStableEvent(async (targetProvider: AgentProvider, cwd: string, scratch?: boolean) => runStartFreshSession({
-    setWorkspaceHasSession, setWorkspaceLaunched, newSessionBusy, setNewSessionBusy,
+    setWorkspaceHasSession, setWorkspaceLaunched, newSessionBusy: newSessionBusyCell.get(), setNewSessionBusy,
     selectedSession, provider, providerInstances, providerInstanceId, openCreatedSession,
     setNewSessionModalOpen, showNotice, setError,
   }, targetProvider, cwd, scratch))
@@ -3819,7 +3770,7 @@ function OpenTuiWorkspace({
   // session opens in the same folder with the handoff — the brief plus the recent
   // exchange — as its draft, so the user reads it (and edits it) before it is sent.
   const handoffToProvider = useStableEvent(async (target: Session, providerName: string) => runHandoffToProvider({
-    showNotice, newSessionBusy, sessionDetail, setNewSessionBusy, writeWorkspaceDraft,
+    showNotice, newSessionBusy: newSessionBusyCell.get(), sessionDetail, setNewSessionBusy, writeWorkspaceDraft,
     openCreatedSession,
   }, target, providerName))
 
@@ -3833,8 +3784,8 @@ function OpenTuiWorkspace({
     reattachedRunningRef, sessionDetail, setComposerRewindIndex, setComposerRewindItems,
     handoffToProvider, composerTextareaRef, setComposerDraft, runPluginCommandId, openDiagnostics,
     setFocusedPane, setSessionSearchMode, setExitConfirmOpen, renderer, openModelPicker,
-    switchComposerModel, composerCurrentModel, contextUsage, composerPermissionMode,
-    tuiAddedDirsByKeyRef, setTuiAddedDirsByKey, composerLiveSlashCommands, setLocalCommandOutputs,
+    switchComposerModel, composerCurrentModel: composerCurrentModelCell.get(), contextUsage: contextUsageCell.get(), composerPermissionMode: composerPermissionModeCell.get(),
+    tuiAddedDirsByKey: tuiAddedDirsByKeyCell.get(), setTuiAddedDirsByKey, composerLiveSlashCommands: composerLiveSlashCommandsCell.get(), setLocalCommandOutputs,
     openEditorAt,
   }, target, text))
 
@@ -3927,7 +3878,8 @@ function OpenTuiWorkspace({
     notice: applicationNotice,
     desktop: notifyTeamEvent,
   }, focus: tuiFocus, ide: tuiIde }), [applicationNotice, notifyTeamEvent])
-  const pendingAsksByKey = useMemo(() => {
+  const pendingAsksByKeyCell = useDerivedCell([backgroundPromptsCell], () => {
+    const backgroundPrompts = backgroundPromptsCell.get()
     const byKey = new Map<string, PendingPermission[]>()
     for (const ask of [...pendingPermissions, ...backgroundPrompts]) {
       if (!ask.sessionId || !ask.provider) continue
@@ -3936,9 +3888,10 @@ function OpenTuiWorkspace({
       if (!list.some(entry => entry.id === ask.id)) byKey.set(key, [...list, ask])
     }
     return byKey
-  }, [pendingPermissions, backgroundPrompts])
+  }, [pendingPermissions])
   const { publish: publishApplicationActivity, observesActivity } = useApplicationPlugins('tui', tuiApplicationPlugins, applicationServices)
-  const activitySessions = useMemo(() => {
+  const activitySessionsCell = useDerivedCell([runningSessionsCell, waitingSessionsCell, viewerAttentionNotesCell], () => {
+    const runningSessions = runningSessionsCell.get(), waitingSessions = waitingSessionsCell.get(), viewerAttentionNotes = viewerAttentionNotesCell.get()
     if (!runningRegistryReady || !observesActivity) return null
     // A turn in another workspace may be in neither this listing nor these tabs: it is named from that
     // workspace's open sessions, and failing that by the registry's own reference, so it can still be opened.
@@ -3950,8 +3903,9 @@ function OpenTuiWorkspace({
     // Focus and selection publish independently of session metadata.
     // Freeze once so observers can reuse the same immutable catalogue.
     return freezeActivitySessions([...listed.values()])
-  }, [runningRegistryReady, observesActivity, sessions, openTabSessions, otherWorkspaceOpenSessions, runningSessions, waitingSessions, viewerAttentionNotes])
-  useEffect(() => {
+  }, [runningRegistryReady, observesActivity, sessions, openTabSessions, otherWorkspaceOpenSessions])
+  useCellEffect([activitySessionsCell, sidebarSessionActivityCell, pendingAsksByKeyCell], () => {
+    const activitySessions = activitySessionsCell.get(), sidebarSessionActivity = sidebarSessionActivityCell.get(), pendingAsksByKey = pendingAsksByKeyCell.get(), waitingSessions = waitingSessionsCell.get()
     if (!activitySessions) return
     const publish = () => publishApplicationActivity({
       now: Date.now(), activity: sidebarSessionActivity,
@@ -3968,7 +3922,7 @@ function OpenTuiWorkspace({
     // Running times and long-turn rows move with the clock, not with any state here.
     const timer = sidebarSessionActivity.size ? setInterval(publish, 30_000) : undefined
     return () => { renderer.off('focus', focused); clearInterval(timer) }
-  }, [activitySessions, sidebarSessionActivity, selectedSessionKey, publishApplicationActivity, pendingAsksByKey, teamAttention, gitRepoCwd, workspaceCwd])
+  }, [selectedSessionKey, publishApplicationActivity, teamAttention, gitRepoCwd, workspaceCwd])
 
   useEffect(() => runRendererListenersEffect({
     terminalFocusedRef, renderer, showNotice, notifyTeamEvent,
@@ -3976,13 +3930,14 @@ function OpenTuiWorkspace({
 
   // Watch active runs started this session: notify on terminal status and on
   // newly blocked teammates, then drop finished runs from the watch list.
-  useEffect(() => runCoordWatchEffect({
-    coordWatchIds, coordWatchStateRef, setCoordWatchIds, showNotice, notifyTeamEvent,
-  }), [coordWatchIds])
+  useCellEffect([coordWatchIdsCell], () => runCoordWatchEffect({
+    coordWatchIds: coordWatchIdsCell.get(), coordWatchStateRef, setCoordWatchIds, showNotice, notifyTeamEvent,
+  }))
 
   // Palette actions resolve the latest run on demand — the interactive board
   // (CoordinationPopover) has its own run-scoped stop/cleanup keys.
   const stopActiveCoordinatedRun = useStableEvent(async () => {
+    const coordinationActionBusy = coordinationActionBusyCell.get()
     if (coordinationActionBusy) return
     setCoordinationActionBusy(true)
     try {
@@ -4002,6 +3957,7 @@ function OpenTuiWorkspace({
   })
 
   const cleanupCompletedCoordinatedRunWorktrees = useStableEvent(async () => {
+    const coordinationActionBusy = coordinationActionBusyCell.get()
     if (coordinationActionBusy) return
     setCoordinationActionBusy(true)
     try {
@@ -4038,24 +3994,18 @@ function OpenTuiWorkspace({
     }
   }, [pendingPermissions])
 
-  // Keep the ref in sync on every render so commitRename always reads the latest draft,
-  // regardless of which version of the callback is held by onSubmit or the keyboard handler.
-  useLayoutEffect(() => {
-    renameDraftRef.current = renameDraft
-  }, [renameDraft])
-
   // The inline editor on a rail row renames a session, or (from the menu's Add tags) edits its tags.
   const renameModeRef = useRef<'title' | 'tag'>('title')
   // Closing the editor any way (Escape included) returns it to renaming, so ⌃R never saves tags.
-  useEffect(() => { if (!renameSessionKey) renameModeRef.current = 'title' }, [renameSessionKey])
+  useCellEffect([renameSessionKeyCell], () => { const renameSessionKey = renameSessionKeyCell.get(); if (!renameSessionKey) renameModeRef.current = 'title' })
   const commitTags = async () => {
+    const renameSessionKey = renameSessionKeyCell.get(), renameDraft = renameDraftCell.get()
     const key = renameSessionKey
     const target = key ? sessions.find((session) => sessionKey(session) === key) : null
-    const tag = serializeSessionTags(parseSessionTagInput(renameDraftRef.current))
+    const tag = serializeSessionTags(parseSessionTagInput(renameDraft))
     renameModeRef.current = 'title'
     setRenameSessionKey(null)
     setRenameDraft('')
-    renameDraftRef.current = ''
     if (!target || (tag ?? null) === (target.tag ?? null)) return
     setSessions((current) => current.map((session) => sessionKey(session) === key ? { ...session, tag: tag ?? undefined } : session))
     try {
@@ -4067,7 +4017,7 @@ function OpenTuiWorkspace({
     }
   }
   const commitRename = useStableEvent(async () => renameModeRef.current === 'tag' ? commitTags() : runCommitRename({
-    renameSessionKey, selectedSession, renameDraftRef, setRenameSessionKey, setRenameDraft,
+    renameSessionKey: renameSessionKeyCell.get(), selectedSession, renameDraft: renameDraftCell.get(), setRenameSessionKey, setRenameDraft,
     setSessions, setOpenTabSessions, setSessionDetail, sessionDetailCacheRef, refreshSessions,
     provider,
   }))
@@ -4079,7 +4029,7 @@ function OpenTuiWorkspace({
   // array also lets OpenTUI's reconciler bail on the whole subtree when nothing
   // here changed. `timeAgo` output refreshes whenever sidebarEntries does (the
   // 5s sessions poll produces a new array), which is frequent enough.
-  const firstSidebarEntryKey = sidebarEntries[0]?.key ?? null
+  const firstSidebarEntryKeyCell = useDerivedCell([sidebarEntriesCell], () => sidebarEntriesCell.get()[0]?.key ?? null, [])
   const pinnedTabs = usePinnedTabs()
   const pinnedTabsRowOption = usePinnedTabsRow()
   const sessionInsightsOn = !useDisabledPlugins().has('session-insights')
@@ -4098,15 +4048,17 @@ function OpenTuiWorkspace({
     return marks
   }, [otherWorkspaceOpenSessions, openTabSessions])
   const railExplorer = viewSpec.railStyle === 'explorer'
-  const railBadges = useMemo((): RailBadges => {
+  const railBadgesCell = useDerivedCell([activeRailSessionsCell, sidebarSessionActivityCell], (): RailBadges => {
+    const activeRailSessions = activeRailSessionsCell.get(), sidebarSessionActivity = sidebarSessionActivityCell.get()
     if (!railSectionsOn) return {}
     const count = (value: number, urgent = false) => value ? { text: value > 99 ? '99+' : String(value), urgent } : undefined
     const needsYou = activeRailSessions.some(session => sidebarSessionActivity.get(sessionKey(session)) === 'needs-input')
     const teamWaiting = [...teamAttention.values()].reduce((total, team) => total + team.waiting, 0)
     return { open: count(openTabSessions.length), active: count(activeRailSessions.length, needsYou), coordinator: count(teamWaiting, true) }
-  }, [railSectionsOn, activeRailSessions, sidebarSessionActivity, openTabSessions, teamAttention])
+  }, [railSectionsOn, openTabSessions, teamAttention])
   // Each project heading's name as its directory spells it, and whether anything in it (folded or not) is busy.
-  const explorerFolders = useMemo(() => {
+  const explorerFoldersCell = useDerivedCell([sidebarEntriesCell, sidebarFilteredSessionsCell, sidebarSessionActivityCell], () => {
+    const sidebarFilteredSessions = sidebarFilteredSessionsCell.get(), sidebarSessionActivity = sidebarSessionActivityCell.get()
     if (!railExplorer) return undefined
     const folders = new Map<string, { name: string | null; active: boolean }>()
     for (const session of sidebarFilteredSessions) {
@@ -4118,25 +4070,26 @@ function OpenTuiWorkspace({
       folders.set(key, folder)
     }
     return folders
-  }, [railExplorer, sidebarEntries, sidebarFilteredSessions, sidebarSessionActivity])
+  }, [railExplorer])
   // Judged over everything listed (folded rows and open tabs too), so folding never changes how rows read.
-  const explorerBadges = useMemo(() => railExplorer && hasMixedProviders([...sidebarFilteredSessions, ...openTabSessions]), [railExplorer, sidebarFilteredSessions, openTabSessions])
-  const [explorerOpenCollapsed, setExplorerOpenCollapsed] = useWorkspaceState('explorerOpenSessionsCollapsed', false)
-  const buildSidebarRow = useCallback((entry: typeof sidebarEntries[number], selected: boolean) => runBuildSidebarRow({
-    pinnedSessionKeys: sidebarPinnedKeys, toggleSessionPin: toggleSidebarPin, sessionInsightsOn, toggleDateGroup, coordinatorRunGoals, sidebarEntries, sidebarInnerWidth, firstSidebarEntryKey, theme: railTheme, iconSet: railIconSet, railGlyphs, sidebarSessionActivity,
-    explorer: explorerFolders, explorerBadges, openSessionMarks, showProviderInSessionRows, selectSidebarSession: openRailSession, setSidebarSubagentCursor, isLiftedFromOtherSpace,
-    setSubagentTranscriptSelection, setPluginOverlay, recentlyWrittenKeys, teamAttention, beadMarks, density,
-    renameSessionKey, childrenByParentId, splitPaneActions, sessionDragHandlers, renameDraft,
-    setRenameDraft, commitRename, toggleSidebarSubagents, collapsedSubagentSet,
-  }, entry, selected), [sidebarEntries, explorerBadges, explorerFolders, openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, collapsedSubagentSet, childrenByParentId, toggleSidebarSubagents, railTheme, railIconSet, railGlyphs, density, sidebarInnerWidth, firstSidebarEntryKey, renameSessionKey, renameDraft, commitRename, openRailSession, showProviderInSessionRows, isLiftedFromOtherSpace, sidebarSessionActivity, recentlyWrittenKeys, teamAttention, beadMarks, sessionDragHandlers, splitPaneActions])
+  const explorerBadgesCell = useDerivedCell([sidebarFilteredSessionsCell], () => railExplorer && hasMixedProviders([...sidebarFilteredSessionsCell.get(), ...openTabSessions]), [railExplorer, openTabSessions])
+  const explorerOpenCollapsedCell = useWorkspaceCell('explorerOpenSessionsCollapsed', false), setExplorerOpenCollapsed = explorerOpenCollapsedCell.set
+  const buildSidebarRowCell = useDerivedCell([sidebarEntriesCell, explorerBadgesCell, explorerFoldersCell, collapsedSubagentSetCell, childrenByParentIdCell, firstSidebarEntryKeyCell, renameSessionKeyCell, renameDraftCell, isLiftedFromOtherSpaceCell, sidebarSessionActivityCell, recentlyWrittenKeysCell], () => (entry: SidebarEntry, selected: boolean) => runBuildSidebarRow({
+    pinnedSessionKeys: sidebarPinnedKeys, toggleSessionPin: toggleSidebarPin, sessionInsightsOn, toggleDateGroup, coordinatorRunGoals, sidebarEntries: sidebarEntriesCell.get(), sidebarInnerWidth, firstSidebarEntryKey: firstSidebarEntryKeyCell.get(), theme: railTheme, iconSet: railIconSet, railGlyphs, sidebarSessionActivity: sidebarSessionActivityCell.get(),
+    explorer: explorerFoldersCell.get(), explorerBadges: explorerBadgesCell.get(), openSessionMarks, showProviderInSessionRows, selectSidebarSession: openRailSession, setSidebarSubagentCursor, isLiftedFromOtherSpace: isLiftedFromOtherSpaceCell.get(),
+    setSubagentTranscriptSelection, setPluginOverlay, recentlyWrittenKeys: recentlyWrittenKeysCell.get(), teamAttention, beadMarks, density,
+    renameSessionKey: renameSessionKeyCell.get(), childrenByParentId: childrenByParentIdCell.get(), splitPaneActions, sessionDragHandlers, renameDraft: renameDraftCell.get(),
+    setRenameDraft, commitRename, toggleSidebarSubagents, collapsedSubagentSet: collapsedSubagentSetCell.get(),
+  }, entry, selected), [openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, toggleSidebarSubagents, railTheme, railIconSet, railGlyphs, density, sidebarInnerWidth, commitRename, openRailSession, showProviderInSessionRows, teamAttention, beadMarks, sessionDragHandlers, splitPaneActions])
 
 
   const revealSidebarRow = useRef<RevealRow | null>(null)
-  const sidebarRowElements = useMemo(() => {
+  const sidebarRowElementsCell = useDerivedCell([sidebarEntriesCell, sidebarSubagentCursorCell, buildSidebarRowCell], () => {
+    const sidebarEntries = sidebarEntriesCell.get(), sidebarSubagentCursor = sidebarSubagentCursorCell.get(), buildSidebarRow = buildSidebarRowCell.get()
     const selected = selectedIndex >= 0 ? sessions[selectedIndex] : null
     return <VirtualSidebarRows entries={sidebarEntries} selectedKey={sidebarSubagentCursor ?? (selected ? sessionKey(selected) : null)} build={buildSidebarRow}
       density={density} explorer={railExplorer} scroll={sidebarScrollRef} reveal={revealSidebarRow} />
-  }, [sidebarEntries, selectedIndex, sessions, sidebarSubagentCursor, buildSidebarRow, density, railExplorer, sidebarScrollRef])
+  }, [selectedIndex, sessions, density, railExplorer, sidebarScrollRef])
 
   // Stable scrollbar config objects so the two long-lived <scrollbox>
   // renderables don't see a fresh prop reference on every render.
@@ -4180,10 +4133,10 @@ function OpenTuiWorkspace({
     setLiveSubagentText, setLiveOutputTokens, setLiveToolActivities, setPendingPermissions,
     markSessionRunning, ownedTurnKeyRef, setComposerActivitySessionKey, selectedSessionKeyRef,
     sessionDetail, sessionDetailCacheRef, liveTranscriptBaselineRef, liveToolIndexesRef,
-    liveToolInputJsonRef, setLocalCommandOutputs, tuiModelOverride, taskBudgetTokens,
-    composerEnableWorkflow, tuiOpenCodeAgent, tuiEffort, tuiCopilotMode,
-    composerCopilotContextTier, composerPermissionMode, composerCopilotPermissionMode,
-    tuiAddedDirsByKeyRef, tuiCodexModeByKeyRef, composerCodexApproval, sessionContextUsageCacheRef,
+    liveToolInputJsonRef, setLocalCommandOutputs, tuiModelOverride: tuiModelOverrideCell.get(), taskBudgetTokens: taskBudgetTokensCell.get(),
+    composerEnableWorkflow: composerEnableWorkflowCell.get(), tuiOpenCodeAgent: tuiOpenCodeAgentCell.get(), tuiEffort: tuiEffortCell.get(), tuiCopilotMode: tuiCopilotModeCell.get(),
+    composerCopilotContextTier: composerCopilotContextTierCell.get(), composerPermissionMode: composerPermissionModeCell.get(), composerCopilotPermissionMode: composerCopilotPermissionModeCell.get(),
+    tuiAddedDirsByKey: tuiAddedDirsByKeyCell.get(), tuiCodexModeByKey: tuiCodexModeByKeyCell.get(), composerCodexApproval: composerCodexApprovalCell.get(), sessionContextUsageCacheRef,
     tuiPermissionModeByKeyRef, setTuiPermissionModeByKey, setOpenTabSessions, setSessions,
     setComposerPaneTargetKey, setSelectedSessionKey, setComposerLiveTodos, openModelPicker,
     setTuiModelOverride, openCreatedSession, setComposerLiveSlashCommands, reattachedRunningKeyRef,
@@ -4197,16 +4150,15 @@ function OpenTuiWorkspace({
   // to each of those shells instead of a session, and none of the session
   // machinery (turn stream, permissions, queue) is involved.
   type ComposerTerminalTarget = { id: string; name: string }
-  const [composerTerminalTargets, setComposerTerminalTargets] = useDistinctState<ComposerTerminalTarget[]>([])
-  const composerTerminalTargetsRef = useRef(composerTerminalTargets)
-  composerTerminalTargetsRef.current = composerTerminalTargets
+  const composerTerminalTargetsCell = useCell<ComposerTerminalTarget[]>([]), setComposerTerminalTargets = composerTerminalTargetsCell.set
   const sendComposerMessage = useStableEvent(async (draftOverride?: string, attachmentsOverride?: SendAttachment[], isRetry?: boolean, promptPartsOverride?: ComposerPromptPart[], retryTurnRequestId?: string) => {
+    const composerTerminalTargets = composerTerminalTargetsCell.get()
     if (!isRetry && composerTargetSession) {
       const draft = draftOverride ?? composerTextareaRef.current?.plainText ?? composerDraftRef.current
       const localCommand = matchPluginComposerSlashCommand(draft, 'tui', composerTargetSession.provider ?? 'claude')
       if (localCommand) { runPluginCommand(localCommand, composerTargetSession, pluginComposerSlashInput(localCommand, draft)); return }
     }
-    let targets = composerTerminalTargetsRef.current
+    let targets = composerTerminalTargets
     let text = (draftOverride ?? composerDraft).trim()
     // Leading @handles address terminals for this prompt alone, whatever the composer targets.
     if (text.startsWith('@') && !isRetry) {
@@ -4239,9 +4191,10 @@ function OpenTuiWorkspace({
     showNotice(outcomes.every(outcome => outcome.ok) ? 'info' : outcomes.some(outcome => outcome.ok) ? 'info' : 'error', summary)
   })
   const openComposerTargetMenu = useStableEvent(async (point?: { x: number; y: number }) => {
+    const composerTerminalTargets = composerTerminalTargetsCell.get()
     const terminals = await listComposerTerminals()
     const glyph = (state: string | null) => state === 'working' ? '●' : state === 'blocked' ? '▲' : state === 'idle' ? '○' : state === 'done' ? '✓' : ' '
-    const current = composerTerminalTargetsRef.current
+    const current = composerTerminalTargets
     const at = point ?? { x: Math.max(0, Math.floor(width / 3)), y: Math.max(1, height - 12) }
     const reopen = () => { void openComposerTargetMenu(at) }
     const queuedCount = current.reduce((total, target) => total + queuedTerminalPromptCount(target.id), 0)
@@ -4347,7 +4300,8 @@ function OpenTuiWorkspace({
 
   // Ready once the session list is in and the selected transcript is on screen.
   // The short hold covers the list arriving a commit after loading ends.
-  const startupSettled = bootstrapped && !loadingSessions && (Boolean(error) || !selectedSessionTarget || Boolean(selectedSession?.isPending)
+  const startupFailed = useDerived([errorCell], () => Boolean(errorCell.get()))
+  const startupSettled = bootstrapped && !loadingSessions && (startupFailed || !selectedSessionTarget || Boolean(selectedSession?.isPending)
     || Boolean(sessionDetail?.info && sessionKey(sessionDetail.info) === sessionKey(selectedSessionTarget)))
   useEffect(() => {
     if (!startupSettled) return
@@ -4527,13 +4481,16 @@ function OpenTuiWorkspace({
     }
   }, [cursorRuntime, engineeringLayout.active])
 
-  useEffect(() => {
+  const activeSearchKeyCell = useDerivedCell([searchMatchesCell, searchMatchIndexCell],
+    () => visibleTranscriptCards[searchMatchesCell.get()[searchMatchIndexCell.get()] ?? -1]?.key ?? null, [visibleTranscriptCards])
+  useCellEffect([searchMatchesCell], () => {
+    const searchMatches = searchMatchesCell.get()
     if (searchMatches.length === 0) {
       setSearchMatchIndex(0)
       return
     }
     setSearchMatchIndex((current) => clamp(current, 0, searchMatches.length - 1))
-  }, [searchMatches.length])
+  })
 
   // Promote the currently-previewed session to a real open tab.
   // We use the full `selectedSession` object so tabs retain provider context
@@ -4550,6 +4507,7 @@ function OpenTuiWorkspace({
   // Entering the composer cancels an outgoing reader chord. A fresh Ctrl+B
   // while editing can still open the workspace switcher or window commands.
   useEffect(() => {
+    const splitChordPending = splitChordPendingCell.get(), commandChordPending = commandChordPendingCell.get()
     if (!composerActive) return
     if (splitChordPending) setSplitChordPending(false)
     if (commandChordPending) setCommandChordPending(false)
@@ -4558,21 +4516,23 @@ function OpenTuiWorkspace({
   // Prefix chords allow time to read the pop-up. A dropped key event (remote
   // shell, terminal multiplexer, focus change) must not leave the next ordinary
   // key trapped as a command indefinitely.
-  useEffect(() => {
+  useCellEffect([commandChordPendingCell, splitChordPendingCell], () => {
+    const splitChordPending = splitChordPendingCell.get(), commandChordPending = commandChordPendingCell.get()
     if (!splitChordPending && !commandChordPending) return
     const timeout = setTimeout(() => {
       setSplitChordPending(false)
       setCommandChordPending(false)
     }, CHORD_PENDING_TIMEOUT_MS)
     return () => clearTimeout(timeout)
-  }, [commandChordPending, splitChordPending])
+  })
 
   // Hesitate on a prefix and its keys appear on their own — the behaviour
   // which-key is named for, and the only part of the help that reaches someone
   // who does not already know `?` exists. It closes with the chord, so pressing
   // the key you were reaching for resolves the chord and takes the panel with
   // it; a self-revealed panel never consumes that key (see the dismiss branch).
-  useEffect(() => {
+  useCellEffect([commandChordPendingCell, splitChordPendingCell], () => {
+    const splitChordPending = splitChordPendingCell.get(), commandChordPending = commandChordPendingCell.get()
     const pending = splitChordPending ? SPLIT_CHORD_MAP : commandChordPending ? COMMAND_CHORD_MAP : null
     if (!pending) {
       setChordHelp((current) => (current && !current.dismissOnKey ? null : current))
@@ -4584,7 +4544,7 @@ function OpenTuiWorkspace({
       setChordHelp((current) => (current ? current : { map: pending, dismissOnKey: false }))
     }, CHORD_HELP_REVEAL_MS)
     return () => clearTimeout(timeout)
-  }, [commandChordPending, splitChordPending])
+  })
 
   // Focus can outlive the pane that held it: closing a pane, a narrower
   // terminal, or a closed tab all shrink visibleSplitPaneCount. Opening the
@@ -4622,7 +4582,7 @@ function OpenTuiWorkspace({
   useEffect(() => runComposerPreferredTargetEffect({
     composerPreferredTargetKey, selectedSessionKey, composerActive, composerPreparingTargetKey,
     newSessionModalOpen, worktreeModalOpen, setComposerPreferredTargetKey,
-  }), [composerActive, composerPreferredTargetKey, composerPreparingTargetKey, newSessionModalOpen, selectedSessionKey, worktreeModalOpen])
+  }), [composerPreparingTargetKey, composerActive, composerPreferredTargetKey, newSessionModalOpen, selectedSessionKey, worktreeModalOpen])
 
   // Reconcile window pins against the open tabs:
   //   · a pin whose tab was closed is dropped (the previewed session excepted)
@@ -4685,7 +4645,8 @@ function OpenTuiWorkspace({
     renderer, tabSelectRef, runningTabKeys, tabOptions, tabWidth: tabPaintWidth(tabDisplay.tabStyle, tabWidth), activity: tabDisplay.tabActivity, truncate: tabDisplay.tabTruncate,
   }), [runningTabKeys, tabOptions, showHorizontalTabs, tabWidth, tabDisplay.tabStyle, tabDisplay.tabActivity, tabDisplay.tabTruncate])
 
-  useEffect(() => {
+  useCellEffect([selectedSidebarEntryIndexCell, sidebarEntriesCell], () => {
+    const sidebarEntries = sidebarEntriesCell.get(), selectedSidebarEntryIndex = selectedSidebarEntryIndexCell.get()
     const entry = sidebarEntries[selectedSidebarEntryIndex]
     if (!entry) return
     const prev = sidebarEntries[selectedSidebarEntryIndex - 1]
@@ -4695,7 +4656,7 @@ function OpenTuiWorkspace({
       sidebarScrollRef.current?.scrollChildIntoView(`sidebar:${scrollKey}`)
     }, 0)
     return () => clearTimeout(timer)
-  }, [selectedSidebarEntryIndex, sidebarEntries])
+  })
 
   // When switching to a filtered/grouped transcript mode the cursor may be on a
   // hidden technical card. Snap it to the last visible card so navigation stays coherent.
@@ -4712,16 +4673,16 @@ function OpenTuiWorkspace({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewSpec])
   const {
-    footerSegments, composerStatusMessage, composerTargetMessage, composerIdleFooterHint,
+    footerSegmentsCell, composerStatusMessageCell, composerTargetMessage, composerIdleFooterHint,
     resizeSidebar, resizeTaskPanel, showNotice, toggleSelectedSessionSettled, openTurnCheckpoint,
   } = useFooterSegmentsGroup({
     composerActive, composerKeysTargetTurn, effectiveFocus, sidebarView, isScrollbackView,
-    scrollbackExpanded, commandChordPending, theme, splitChordPending, attentionNeedsInputCount,
-    width, statusBarInDock, composerDockTextareaWidth, splitFocusIndex, visibleComposerError,
-    activeQueuedComposerSends, composerQueueDurable, visibleAwaitingPersistedTurn,
-    embeddedComposer, turnRunningForComposer, steeredSendNotice, visibleComposerSending,
+    scrollbackExpandedCell, commandChordPendingCell, theme, splitChordPendingCell, attentionNeedsInputCount,
+    width, statusBarInDock, composerDockTextareaWidth, splitFocusIndex, visibleComposerErrorCell,
+    activeQueuedComposerSends, composerQueueDurableCell, visibleAwaitingPersistedTurn,
+    embeddedComposer, turnRunningForComposer, steeredSendNoticeCell, visibleComposerSending,
     visibleLiveText, composerPaneTargetKey, composerTargetSession,
-    composerAutoTargetingRunning, composerConfig, sentHistory, sidebarWidth, maxSidebarWidth,
+    composerAutoTargetingRunning, composerConfig, sentHistoryCell, sidebarWidth, maxSidebarWidth,
     setSidebarWidthPreference, setError, taskPanelOpen, taskPanelWidth, maxTaskPanelWidth,
     setTaskPanelExpanded, setTaskPanelWidth, selectedSession, setSessions, pendingInboxEditsRef,
     showSettled, gitRepoCwd, sessionDetail, setCheckpointFocusPrompt, setPluginOverlay,
@@ -4885,7 +4846,7 @@ function OpenTuiWorkspace({
   })
   const {
     attachComposerImage, insertCompactPastedText, pasteFilePathToComposer,
-    insertComposerTextAtCursor, voiceStatus, setVoiceStatus, voiceJob,
+    insertComposerTextAtCursor, voiceStatusCell, setVoiceStatus, voiceJob,
   } = useInsertComposerPasteMarkerGroup({
     composerTextareaRef, ensureComposerPastePartTypeId, setComposerDraft,
     composerDraftStorageKeyRef, writeWorkspaceDraft, setComposerHistoryOpen,
@@ -4909,7 +4870,7 @@ function OpenTuiWorkspace({
     setComposerSlashIndex, setComposerSlashDismissed, setComposerHistoryOpen,
     setComposerHistoryIndex, setComposerStashOpen, setComposerStashIndex,
     composerDraftStorageKeyRef, writeWorkspaceDraft, setComposerStash, makeComposerSnapshot,
-    composerStash, applyComposerSnapshot, composerStashIndex,
+    composerStashCell, applyComposerSnapshot, composerStashIndex,
   })
 
   useSelectionHandler((selection) => {
@@ -4945,6 +4906,8 @@ function OpenTuiWorkspace({
   })
 
   usePaste((event) => {
+    const spacesMenuOpen = spacesMenuOpenCell.get(), windowSwitcherOpen = windowSwitcherOpenCell.get(), windowBroadcastOpen = windowBroadcastOpenCell.get()
+    const questionFreeformEditing = questionFreeformEditingCell.get(), questionFocusIndex = questionFocusIndexCell.get()
     if (windowControlMode && pendingPermissions.length === 0) { event.preventDefault(); event.stopPropagation(); return }
     if (spacesMenuOpen || windowPickerOpen || windowSwitcherOpen || windowBroadcastOpen) return // the focused window input owns bracketed paste
     // A shell with the keyboard takes the paste too, bracketed if it asked.
@@ -5007,11 +4970,11 @@ function OpenTuiWorkspace({
     copySelectedMessage, replySelectedMessage, toggleBookmarkForCursor, jumpToBookmark,
     toggleComposerBridgeRoute,
     toggleComposerIdeRoute, insertComposerPromptText, openSessionAtMessage, copyCliCommand,
-    captureWindowLayout, windowHistory, checkpointWindowLayout, restoreWindowSnapshot,
+    captureWindowLayout, windowHistoryCell, checkpointWindowLayout, restoreWindowSnapshot,
   } = useCopySelectedMessageGroup({
     terminalSelectionRef, renderer, showNotice, readCursorIndex, visibleTranscriptCards,
     composerTextareaRef, composerDraft, applyComposerSnapshot, composerMentionAttachments,
-    composerPromptParts, setComposerActive, selectedSessionTarget, bookmarkKeysRef,
+    composerPromptParts, setComposerActive, selectedSessionTarget, bookmarkKeysCell,
     setBookmarkKeys, readerTitle, jumpToTranscriptIndex,
     canUseChannelBridge, setRouteComposerToBridge, canUseIdeBridge,
     setRouteComposerToIde, insertComposerTextAtCursor, selectedSessionKeyRef, transcriptIndexByKey,
@@ -5032,12 +4995,14 @@ function OpenTuiWorkspace({
     setSurfacePanel, setSurfacePanelOpen, setSurfacePanelFocused, setError, setWindowPresentation,
   })
   const undoWindowLayout = useStableEvent(() => {
+    const windowHistory = windowHistoryCell.get()
     const previous = windowHistory.undo(captureWindowLayout())
     if (!previous) { showNotice('info', 'No window changes to undo'); return }
     restoreWindowSnapshot(previous)
     showNotice('info', 'Window change undone · Ctrl+B U to redo')
   })
   const redoWindowLayout = useStableEvent(() => {
+    const windowHistory = windowHistoryCell.get()
     const next = windowHistory.redo(captureWindowLayout())
     if (!next) { showNotice('info', 'No window changes to redo'); return }
     restoreWindowSnapshot(next)
@@ -5047,12 +5012,12 @@ function OpenTuiWorkspace({
     keys: orderedWindowKeys,
     root: splitTreeFromRects(windowLayoutRects(fittedWindows, { width: readerAreaWidth, height: windowAreaHeight, orientation: splitOrientation, readerLast: splitReaderLast }).map((rect, index) => ({ ...rect, slot: index - 1 }))),
   }
-  const [closedWindows, setClosedWindows] = useWorkspaceState<Array<{ key: string; snapshot: ReturnType<typeof captureWindowLayout> }>>('closedWindows', [], false)
+  const closedWindowsCell = useWorkspaceCell<Array<{ key: string; snapshot: ReturnType<typeof captureWindowLayout> }>>('closedWindows', [], false), setClosedWindows = closedWindowsCell.set
   const rememberClosedWindow = useStableEvent((key: string) => {
     setClosedWindows(previous => [...previous.slice(-19), { key, snapshot: captureWindowLayout() }])
   })
   const reopenClosedWindow = useStableEvent(() => runReopenClosedWindow({ isolatedView: engineeringLayout.active,
-    closedWindows, showNotice, orderedWindowKeys, liveWindowStacks, floatingKey, setClosedWindows,
+    closedWindows: closedWindowsCell.get(), showNotice, orderedWindowKeys, liveWindowStacks, floatingKey, setClosedWindows,
     checkpointWindowLayout, setOpenTabSessions, setPopoverTabs, setWindowSurfaceMeta,
     setActivePopoverTab, setSplitFocusIndex, teammatesOpen, openTeammatesPanel, setWindowStacks,
     commitWindowKeys, setFloatingWindow, setWindowSplitTree, setOverviewPendingTarget,
@@ -5159,6 +5124,7 @@ function OpenTuiWorkspace({
 
   // What a right-click on a session offers, depending on where it is now.
   const openSessionMenu = useStableEvent((session: Session, source: 'rail' | 'tab' | 'pane', point: { x: number; y: number }, paneIndex?: number) => {
+    const sidebarSessionActivity = sidebarSessionActivityCell.get()
     const key = sessionKey(session)
     if (source === 'pane') { openWindowControlMenu(paneIndex === undefined ? 'reader' : key, point); return }
     const title = fitText(formatSessionTitle(session), 34).trimEnd()
@@ -5287,6 +5253,7 @@ function OpenTuiWorkspace({
 
   // Put a saved layout back. Sessions that no longer exist are skipped and said so.
   const restoreWindowLayout = useStableEvent(async (id: string) => {
+    const savedWindowLayouts = savedWindowLayoutsCell.get()
     const saved = savedWindowLayouts.find(entry => entry.id === id)
     if (!saved) return
     const request = ++windowLayoutRestoreRequestRef.current
@@ -5299,7 +5266,7 @@ function OpenTuiWorkspace({
   })
   const applySavedWindowLayout = useStableEvent((id: string, snapshot: ProtocolRunSnapshot | null, request: number, project: string) => runApplySavedWindowLayout({ isolatedView: engineeringLayout.active,
     windowLayoutRestoreRequestRef, windowLayoutProject, windowPickerOpen, setWindowSurfacePeek,
-    checkpointWindowLayout, setCoordinatorWorkspace, savedWindowLayouts,
+    checkpointWindowLayout, setCoordinatorWorkspace, savedWindowLayouts: savedWindowLayoutsCell.get(),
     setCoordinatorWorkspaceRunId, setWindowPickerOpen, sessions, openTabSessions,
     setWindowArrangement, applySplitOrientation, setSplitReaderShare, setSplitSecondaryShare,
     setSplitBottomShare, setSplitWeights, setOpenTabSessions, setSplitPinnedKeys,
@@ -5551,9 +5518,10 @@ function OpenTuiWorkspace({
     setComposerDraft(next)
     setComposerActive(true)
   })
+  const hasComposerError = useDerived([visibleComposerErrorCell], () => Boolean(visibleComposerErrorCell.get()))
   const accessoryTurn = useComposerTurnContext(composerTargetSession ?? selectedSession,
     (visibleComposerSending || reattachedRunning) && !visibleAwaitingPersistedTurn,
-    pendingPermissions.length > 0 || Boolean(visibleComposerError) || composerInterruptPendingRef.current,
+    pendingPermissions.length > 0 || hasComposerError || composerInterruptPendingRef.current,
     composerSendStartedAt)
   const composerAccessoryServices = useMemo(() => ({ composer: { sendDraft: sendAccessoryDraft, stageDraft: stageAccessoryDraft }, commands: { run: runDeferredSessionCommand } }), [sendAccessoryDraft, stageAccessoryDraft, runDeferredSessionCommand])
   const executeSessionPluginAction = usePluginCommands('tui', tuiPluginCommands, composerOwnerKey)
@@ -5637,7 +5605,8 @@ function OpenTuiWorkspace({
   const modOpenFile = useStableEvent((path: string, line?: number) => openEditorAt(path, line ?? null))
   const modAppActions = useMemo(() => ({ runCommand: runCommandForPlugin, openSession: openSessionAtMessage, openFile: modOpenFile, readFocus: () => terminalFocusedRef.current }), [runCommandForPlugin, openSessionAtMessage, modOpenFile])
   // Selection changes independently of the session catalogue.
-  const modSessions = useMemo<import('../../lib/plugins/modApp').ModAppSnapshot['sessions']>(() => {
+  const modSessionsCell = useDerivedCell<import('../../lib/plugins/modApp').ModAppSnapshot['sessions']>([sidebarSessionActivityCell], () => {
+    const sidebarSessionActivity = sidebarSessionActivityCell.get()
     const byKey = new Map(sessions.map(session => [sessionKey(session), session]))
     for (const session of openTabSessions) byKey.set(sessionKey(session), session)
     return Array.from(byKey, ([key, session]) => {
@@ -5648,14 +5617,12 @@ function OpenTuiWorkspace({
         target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId },
       }
     })
-  }, [sessions, openTabSessions, sidebarSessionActivity])
-  const modAppSnapshot = useMemo<Omit<import('../../lib/plugins/modApp').ModAppSnapshot, 'version' | 'instanceId' | 'commands'>>(() => ({ renderer: 'tui', cwd: gitRepoCwd || null, theme: themeMode, focused: terminalFocusedRef.current,
+  }, [sessions, openTabSessions])
+  const modAppSnapshot = useMemo<React.ComponentProps<typeof ModAppPublisher>['snapshot']>(() => ({ renderer: 'tui', cwd: gitRepoCwd || null, theme: themeMode, focused: terminalFocusedRef.current,
     focusedSurface: pluginOverlay ?? (surfacePanelOpen && surfacePanelFocused ? activeSurface(surfacePanel)?.kind : null) ?? focusedWindowSurface ?? null,
     surfaces: [...new Set([...windowSurfaces, ...popoverTabs, ...(pluginOverlay ? [pluginOverlay] : []), ...(surfacePanelOpen ? surfacePanel.surfaces.map(surface => surface.kind) : [])])].map(id => ({ id, placement: id === pluginOverlay ? 'overlay' : surfacePanelOpen && surfacePanel.surfaces.some(surface => surface.kind === id) ? 'panel' : popoverTabs.includes(id) ? 'tab' : 'window' })),
     selectedKey: selectedSessionKey,
-    sessions: modSessions,
-  } as const), [gitRepoCwd, themeMode, pluginOverlay, surfacePanelOpen, surfacePanel, surfacePanelFocused, focusedWindowSurface, windowSurfaces, popoverTabs, selectedSessionKey, modSessions])
-  useModAppHost(modAppSnapshot, modAppActions)
+  } as const), [gitRepoCwd, themeMode, pluginOverlay, surfacePanelOpen, surfacePanel, surfacePanelFocused, focusedWindowSurface, windowSurfaces, popoverTabs, selectedSessionKey])
   const toggleVelocityScroll = useStableEvent(() => {
     setVelocityScrollEnabled((v) => {
       const next = !v
@@ -5681,7 +5648,8 @@ function OpenTuiWorkspace({
     if (lead) openCoordinationAgentSession(lead)
     setPluginOverlay('coordination')
   })
-  const runLaunchService = useMemo(() => {
+  const runLaunchCell = useDerivedCell([tuiModelOverrideCell, tuiEffortCell], () => {
+    const tuiModelOverride = tuiModelOverrideCell.get(), tuiEffort = tuiEffortCell.get()
     const suggestedProvider = provider === 'all' ? selectedSession?.provider ?? 'claude' : provider
     return createTuiRunLaunchService(startTuiProtocolRun, registerAcceptedRun, {
       provider: suggestedProvider,
@@ -5690,10 +5658,12 @@ function OpenTuiWorkspace({
       effort: tuiEffort === 'auto' ? undefined : tuiEffort,
       prompt: composerDraft.trim() || selectedSession?.firstPrompt || '',
     })
-  }, [provider, providerInstanceId, selectedSession, selectedSessionKey, tuiModelOverride, tuiEffort, composerDraft, registerAcceptedRun])
+  }, [provider, providerInstanceId, selectedSession, selectedSessionKey, composerDraft, registerAcceptedRun])
+  const runLaunchService = useMemo(() => liveService(runLaunchCell), [runLaunchCell])
   const choosePluginTheme = useStableEvent((mode: TuiThemeMode) => chooseTheme(mode))
   // The inbox changes while a summary is open; each read files what it holds at the ask.
   const readPluginDailySummary = useStableEvent((range: DailySummaryRange, signal?: AbortSignal) => {
+    const attentionItems = attentionItemsCell.get()
     signal?.throwIfAborted()
     return readTuiDailySummary({ range, waiting: attentionItems.map((item) => ({ provider: item.provider, sessionId: item.sessionId, kind: item.kind, text: item.title })) })
   })
@@ -5715,7 +5685,7 @@ function OpenTuiWorkspace({
         break
       case 'attention': setAttentionOpen(true); break
       case 'spaces': openSpaces(undefined, false, true); break
-      case 'commands': setCommandPaletteQuery(''); setCommandPaletteIndex(0); setCommandPaletteOpen(true); break
+      case 'commands': commandPalette.set(EMPTY_COMMAND_PALETTE); setCommandPaletteOpen(true); break
       case 'new-session': openNewSessionModal(); break
     }
   })
@@ -5775,25 +5745,26 @@ function OpenTuiWorkspace({
       snippet: matches[0]?.snippet ?? nativeSnippet ?? '',
     }
   }))
-  const overviewRunning = Boolean(selectedSessionKey && runningSessions.some(session => sessionKey(session) === selectedSessionKey))
-  const overviewNeedsInput = attentionItems.some(item => item.sessionKey === selectedSessionKey && attentionItemNeedsInput(item))
+  const overviewRunning = useDerived([runningSessionsCell], () => Boolean(selectedSessionKey && runningSessionsCell.get().some(session => sessionKey(session) === selectedSessionKey)))
+  const overviewNeedsInput = useDerived([attentionItemsCell], () => attentionItemsCell.get().some(item => item.sessionKey === selectedSessionKey && attentionItemNeedsInput(item)))
   // The Omni bar's "needs you": one entry per waiting session, in arrival order.
-  const overviewWaitingKey = JSON.stringify(attentionItems.filter(item => item.sessionId && attentionItemNeedsInput(item)).map(item => [item.sessionKey, item.sessionTitle, item.title]))
+  const overviewWaitingKey = useDerived([attentionItemsCell], () => JSON.stringify(attentionItemsCell.get().filter(item => item.sessionId && attentionItemNeedsInput(item)).map(item => [item.sessionKey, item.sessionTitle, item.title])))
+  const overviewRunningCount = useDerived([runningSessionsCell], () => runningSessionsCell.get().length)
   const overviewWaiting = useMemo(() => {
     const entries = JSON.parse(overviewWaitingKey) as [string, string, string][]
     return [...new Map(entries.map(([key, title, detail]) => [key, { key, title, detail }] as const).reverse()).values()].reverse()
   }, [overviewWaitingKey])
   const openOverviewWaiting = useStableEvent((key: string) => {
+    const attentionItems = attentionItemsCell.get()
     const item = attentionItems.find(candidate => candidate.sessionKey === key && attentionItemNeedsInput(candidate))
     if (item) openAttentionSession(item)
   })
   // Usage is what the composer already reads, so only while it is aimed at the selected session.
   const overviewUsageOwned = Boolean(composerTargetSession && selectedSessionKey === sessionKey(composerTargetSession))
-  const overviewContextPercent = overviewUsageOwned && composerContextUsage && composerContextUsage.maxTokens > 0 ? composerContextUsage.percentage : undefined
-  const overviewCostUsd = overviewUsageOwned ? sessionCostUsd ?? undefined : undefined
-  const overviewLimit = overviewUsageOwned ? tightestPlanLimit(composerPlanLimits) : undefined
+  const overviewLimit = useDerivedData([composerPlanLimitsCell], () => overviewUsageOwned ? tightestPlanLimit(composerPlanLimitsCell.get()) : undefined)
   const overviewLinkedPr = selectedSession?.inbox?.linkedPr
   const overviewPrCwd = overviewLinkedPr?.cwd ?? (typeof selectedSession?.cwd === 'string' ? selectedSession.cwd : '')
+  const hasWorktreeTask = useDerived([selectedWorktreeTaskCell], () => Boolean(selectedWorktreeTaskCell.get()))
   const actOnOverviewPr = useStableEvent(() => sessionPr.runNextStep(selectedSession))
   const overviewPullRequest = useMemo(() => overviewLinkedPr && overviewPrCwd ? {
     id: `${overviewPrCwd} ${overviewLinkedPr.url || `${overviewLinkedPr.repo}#${overviewLinkedPr.number}`}`,
@@ -5815,7 +5786,7 @@ function OpenTuiWorkspace({
   })))
   // Every bar, menu and top-bar plugin draws from this one value, and much of what it is made from changes without
   // changing it (focus, the palette's rows). `listSessions` is read while drawing, so a new session list counts.
-  const shellOverview = useSteadyValue(useMemo((): PluginShellOverview => ({
+  const shellOverviewCell = useSteadyDerivedCell([visibleLiveToolActivitiesCell, composerContextUsageCell, sessionCostUsdCell], (): PluginShellOverview => ({
     terminalIconSet: toolbarIconSet,
     snapshot: {
       cwd: gitRepoCwd || workspaceCwd || process.cwd(),
@@ -5823,14 +5794,17 @@ function OpenTuiWorkspace({
       sessionTitle: selectedSession ? formatSessionTitle(selectedSession) : null,
       provider: selectedSession?.provider,
       activity: overviewNeedsInput ? 'Needs input' : overviewRunning
-        ? visibleLiveToolActivities.find(tool => tool.status === 'running')?.label || 'Working'
+        ? visibleLiveToolActivitiesCell.get().find(tool => tool.status === 'running')?.label || 'Working'
         : selectedSession ? 'Idle' : 'No session selected',
       running: overviewRunning,
       startedAt: overviewRunning && composerActivityVisible && composerSendStartedAt !== null && composerSendStartedAt > 0 ? composerSendStartedAt : null,
-      runningCount: runningSessions.length,
+      runningCount: overviewRunningCount,
       attentionCount: attentionNeedsInputCount,
       waiting: overviewWaiting,
-      usage: { contextPercent: overviewContextPercent, costUsd: overviewCostUsd, limit: overviewLimit },
+      usage: {
+        contextPercent: overviewUsageOwned && composerContextUsageCell.get()?.maxTokens ? composerContextUsageCell.get()!.percentage : undefined,
+        costUsd: overviewUsageOwned ? sessionCostUsdCell.get() ?? undefined : undefined, limit: overviewLimit,
+      },
       spaces: overviewSpace ? { id: overviewSpace.id, name: overviewSpace.name, workspace: overviewWorkspaceName } : undefined,
     },
     readGit: readOverviewGit,
@@ -5855,7 +5829,32 @@ function OpenTuiWorkspace({
       // The whole palette, host commands included, each run as the palette runs it.
       list: listOverviewCommands,
     },
-  }), [toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, visibleLiveToolActivities, composerActivityVisible, composerSendStartedAt, runningSessions.length, attentionNeedsInputCount, overviewSpace, overviewWorkspaceName, readOverviewGit, runShellOverviewAction, runPluginCommandId, disabledPlugins, overviewWaiting, overviewContextPercent, overviewCostUsd, overviewLimit?.label, overviewLimit?.percent, overviewPullRequest, openOverviewWaiting, overviewBarItems, listOverviewCommands]), sessions)
+  }), [sessions, toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, composerActivityVisible, composerSendStartedAt, overviewRunningCount, attentionNeedsInputCount, overviewSpace, overviewWorkspaceName, readOverviewGit, runShellOverviewAction, runPluginCommandId, disabledPlugins, overviewWaiting, overviewUsageOwned, overviewLimit?.label, overviewLimit?.percent, overviewPullRequest, openOverviewWaiting, overviewBarItems, listOverviewCommands])
+  const shellOverviewService = useMemo(() => liveService(shellOverviewCell), [shellOverviewCell])
+  // Services whose value moves while a view is open. Only the view that declares one follows it.
+  const browserLocationCell = useDerivedCell<NonNullable<TuiPluginServices['browser-location']>>([surfaceBrowserRecentCell], () => ({
+    recent: surfaceBrowserRecentCell.get(),
+    opened: (url: string) => setSurfaceBrowserRecent((current) => [url, ...current.filter((entry) => entry !== url)].slice(0, 12)),
+  }), [])
+  const coordinationServiceCell = useDerivedCell<NonNullable<TuiPluginServices['coordination']>>([coordBoardRunIdCell], () => ({
+    initialRunId: coordBoardRunIdCell.get(),
+    revealRun: revealAcceptedRun,
+    openAgentSession: openCoordinationAgentSession,
+    watchAgentSessions: watchCoordinationAgentSessions,
+    watchRun: watchCoordinatorRun,
+    copyJoinCommand: copyCoordinationJoinCommand,
+  }), [revealAcceptedRun])
+  const worktreeTasksCell = useDerivedCell<NonNullable<TuiPluginServices['worktree-tasks']>>([worktreeDraftCell, worktreeBusyCell, selectedWorktreeTaskCell], () => ({
+    draft: worktreeDraftCell.get(), setDraft: setWorktreeDraft, busy: worktreeBusyCell.get(), submit: submitWorktreeTask,
+    cancel: () => { setWorktreeModalOpen(false); setWorktreeDraft('') },
+    pending: worktreeConfirm, task: selectedWorktreeTaskCell.get(),
+    confirmPending: () => {
+      const action = worktreeConfirm
+      setWorktreeConfirm(null)
+      if (action === 'merge') void mergeSelectedWorktreeTask(); else void discardSelectedWorktreeTask()
+    },
+    dismissPending: () => setWorktreeConfirm(null),
+  }), [worktreeConfirm])
   const pluginServices = useMemo((): TuiProvidedPluginServices => ({
     ...(subagentTranscriptSelection ? { 'subagent-transcript': {
       label: subagentTranscriptSelection.agent.taskDescription || subagentTranscriptSelection.agent.agentId,
@@ -5875,7 +5874,7 @@ function OpenTuiWorkspace({
         showNotice('info', notice ?? 'Added to composer')
       },
       readDraft: () => composerTextareaRef.current?.plainText ?? composerDraftRef.current,
-      liveCommands: () => composerLiveSlashCommands,
+      liveCommands: () => composerLiveSlashCommandsCell.get(),
       appendPrompt: (prompt: string, notice: string) => {
         appendDiffCommentPromptToComposer(prompt)
         setSurfacePanelFocused(false)
@@ -5885,31 +5884,11 @@ function OpenTuiWorkspace({
     clipboard: { write: (text: string) => writeClipboard(text, renderer), read: readClipboardText },
     'open-file': { open: (path: string, line?: number | null) => openEditorAt(path, line ?? null) },
     notices: { show: (kind: 'info' | 'error', text: string, durationMs?: number) => showNotice(kind, text, durationMs) },
-    'browser-location': {
-      recent: surfaceBrowserRecent,
-      opened: (url: string) => setSurfaceBrowserRecent((current) => [url, ...current.filter((entry) => entry !== url)].slice(0, 12)),
-    },
+    'browser-location': liveService(browserLocationCell),
     ...(gitRepoCwd ? { 'file-history': { open: (path: string, where?: 'overlay' | 'window') => openFileHistory(path, where) } } : {}),
     'scroll-preferences': { velocity: velocityScrollEnabled, toggleVelocity: toggleVelocityScroll },
-    coordination: {
-      initialRunId: coordBoardRunId,
-      revealRun: revealAcceptedRun,
-      openAgentSession: openCoordinationAgentSession,
-      watchAgentSessions: watchCoordinationAgentSessions,
-      watchRun: watchCoordinatorRun,
-      copyJoinCommand: copyCoordinationJoinCommand,
-    },
-    ...(worktreeModalOpen || worktreeConfirm ? { 'worktree-tasks': {
-      draft: worktreeDraft, setDraft: setWorktreeDraft, busy: worktreeBusy, submit: submitWorktreeTask,
-      cancel: () => { setWorktreeModalOpen(false); setWorktreeDraft('') },
-      pending: worktreeConfirm, task: selectedWorktreeTask,
-      confirmPending: () => {
-        const action = worktreeConfirm
-        setWorktreeConfirm(null)
-        if (action === 'merge') void mergeSelectedWorktreeTask(); else void discardSelectedWorktreeTask()
-      },
-      dismissPending: () => setWorktreeConfirm(null),
-    } } : {}),
+    coordination: liveService(coordinationServiceCell),
+    ...(worktreeModalOpen || worktreeConfirm ? { 'worktree-tasks': liveService(worktreeTasksCell) } : {}),
     ...(viewDraft ? { 'view-studio': {
       draft: viewDraft,
       saved: viewDraft.builtin ? { ...viewDraft, overrides: builtinViewEdits[viewDraft.base] ?? {} } : allCustomViews.find((view) => view.id === viewDraft.id) ?? null,
@@ -5991,19 +5970,17 @@ function OpenTuiWorkspace({
     ...(canUseIdeBridge ? { 'ide-bridge': { routed: routeComposerToIde, toggleRoute: toggleComposerIdeRoute, accentColor: composerAccentColor, sendComment: (text: string) => insertComposerPromptText(text) } } : {}),
   // The callbacks are the root's stable events and setters.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [subagentTranscriptSelection, density, renderer, velocityScrollEnabled, Boolean(gitRepoCwd), canUseChannelBridge, canUseIdeBridge, routeComposerToBridge, routeComposerToIde, composerAccentColor, surfaceBrowserRecent, coordBoardRunId, themeMode, runLaunchService, revealAcceptedRun,
+  }), [subagentTranscriptSelection, density, renderer, velocityScrollEnabled, Boolean(gitRepoCwd), canUseChannelBridge, canUseIdeBridge, routeComposerToBridge, routeComposerToIde, composerAccentColor, browserLocationCell, coordinationServiceCell, worktreeTasksCell, themeMode, runLaunchService, revealAcceptedRun,
     // The theme picker and View Studio read these through their services while open.
-    themeFollowsTerminal, showBorders, themeMenuOpen, worktreeModalOpen, worktreeConfirm, worktreeDraft, worktreeBusy, selectedWorktreeTask, viewDraft, builtinViewEdits, allCustomViews, focusMode, width, height, globalDensity])
+    themeFollowsTerminal, showBorders, themeMenuOpen, worktreeModalOpen, worktreeConfirm, viewDraft, builtinViewEdits, allCustomViews, focusMode, width, height, globalDensity])
   // The session fleet changes on every poll, so only a view that asks for it is
   // handed a bag holding it; the rest keep the stable one above.
   const fleetDetailOwned = Boolean(sessionDetail && selectedSession && transcriptSession
     && sessionKey(transcriptSession) === sessionKey(selectedSession))
-  const fleetPluginServices = useMemo((): TuiProvidedPluginServices => (fleetViewShown ? {
-    ...pluginServices,
-    'session-fleet': {
+  const sessionFleetCell = useDerivedCell<NonNullable<TuiPluginServices['session-fleet']>>([sidebarSessionActivityCell, fleetAlertsCell], () => ({
       sessions,
-      activity: sidebarSessionActivity,
-      alerts: fleetAlerts,
+      activity: sidebarSessionActivityCell.get(),
+      alerts: fleetAlertsCell.get(),
       selected: selectedSession,
       // The selected session's transcript counts only once the detail on screen is that session's.
       selectedCards: fleetDetailOwned ? transcriptCards : null,
@@ -6032,12 +6009,15 @@ function OpenTuiWorkspace({
         setFocusedPane('messages')
       },
       openAlert: (alertKey: string) => {
-        const item = attentionItems.find((candidate) => candidate.key === alertKey)
+        const item = attentionItemsCell.get().find((candidate) => candidate.key === alertKey)
         if (!item) return false
         openAttentionSession(item)
         return true
       },
-    },
+    }), [sessions, selectedSession, fleetDetailOwned, transcriptCards, sessionDetail, visibleTabSessions, pinnedTabs, pinnedTabsRowOption, toggleSessionTabsRow, selectedSessionKey, toggleSessionTabPin, moveSessionTab, closeSessionTab])
+  const fleetPluginServices = useMemo((): TuiProvidedPluginServices => (fleetViewShown ? {
+    ...pluginServices,
+    'session-fleet': liveService(sessionFleetCell),
     // The strip itself, for the Tab manager (the same contract the Web's tabs serve).
     'session-tabs': {
       sessions: visibleTabSessions,
@@ -6051,9 +6031,9 @@ function OpenTuiWorkspace({
       close: closeSessionTab,
       select: (session: Session) => { selectTabSession(session); setFocusedPane('messages') },
     },
-  } : pluginServices), [fleetViewShown, pluginServices, sessions, sidebarSessionActivity, fleetAlerts, selectedSession, fleetDetailOwned, transcriptCards, sessionDetail, attentionItems, visibleTabSessions, pinnedTabs, pinnedTabsRowOption, toggleSessionTabsRow, selectedSessionKey, toggleSessionTabPin, moveSessionTab, closeSessionTab])
-  const overviewPluginServices = useMemo(() => ({ ...pluginServices, 'shell-overview': shellOverview }), [pluginServices, shellOverview])
-  const topBarServices = useMemo(() => ({ 'shell-overview': shellOverview }), [shellOverview])
+  } : pluginServices), [fleetViewShown, pluginServices, sessionFleetCell, visibleTabSessions, pinnedTabs, pinnedTabsRowOption, toggleSessionTabsRow, selectedSessionKey, toggleSessionTabPin, moveSessionTab, closeSessionTab])
+  const overviewPluginServices = useMemo(() => ({ ...pluginServices, 'shell-overview': shellOverviewService }), [pluginServices, shellOverviewService])
+  const topBarServices = useMemo(() => ({ 'shell-overview': shellOverviewService }), [shellOverviewService])
   const pluginServicesFor = (surfaceId: PluginSurfaceId): TuiProvidedPluginServices => (
     pluginSurfaceWants(surfaceId, 'shell-overview') ? overviewPluginServices
       : pluginSurfaceWants(surfaceId, 'session-fleet') || pluginSurfaceWants(surfaceId, 'session-tabs') ? fleetPluginServices : pluginServices
@@ -6072,7 +6052,7 @@ function OpenTuiWorkspace({
     folderPickerServices, registerFolderPickerKeys, surfacePluginCaptureChange, closePluginOverlay,
     openFileHistory, closeFileHistory, registerFileHistoryKeys, fileHistoryServices, openEditorAt,
   } = usePluginSessionForGroup({
-    pinnedSessionOf, selectedSession, pluginOpenRequests, selectedSessionKey,
+    pinnedSessionOf, selectedSession, pluginOpenRequestsCell, selectedSessionKey,
     liveTranscriptMessagesForSession, pluginServices, windowShellSelectionRef,
     setFolderPickerForNewSession, handleNewSessionFolderSelected, folderPickerKeyHandlerRef,
     surfacePluginKeyCaptureRef, pluginOverlay, setEditorInitialPath, setEditorInitialLine,
@@ -6358,7 +6338,7 @@ function OpenTuiWorkspace({
     if (point.x <= area.x || point.x >= area.x + area.width - 1 || point.y >= area.y + area.height - 1) return { kind: 'edge' }
     return null
   }
-  const [floatDockHint, setFloatDockHint] = useDistinctState<{ label: string; rect: { x: number; y: number; width: number; height: number }; x: number; y: number } | null>(null)
+  const floatDockHintCell = useCell<{ label: string; rect: { x: number; y: number; width: number; height: number }; x: number; y: number } | null>(null), setFloatDockHint = floatDockHintCell.set
   const moveFloatGesture = (event: { x: number; y: number }) => runMoveFloatGesture({ isolatedView: engineeringLayout.active,
     floatGestureRef, floatingWindow, checkpointWindowLayout, floatDockTarget, windowAreaRect,
     rectOf, dropTargetAt, nestedDropPlan, setFloatDockHint, windowNumberOffset, readerAreaWidth,
@@ -6372,9 +6352,9 @@ function OpenTuiWorkspace({
   }, event)
   // Esc during a drag puts everything back as it was when the drag started.
   const cancelPointerGesture = () => runCancelPointerGesture({ isolatedView: engineeringLayout.active,
-    treeDividerDrag, setTreeDividerDrag, treeDividerActivePathRef, treeDividerCheckpointedRef,
+    treeDividerDrag: treeDividerDragCell.get(), setTreeDividerDrag, treeDividerActivePathRef, treeDividerCheckpointedRef,
     undoWindowLayout, floatGestureRef, setFloatGesturing, setFloatDockHint, setFloatingWindow,
-    sessionPressRef, setSessionPressing, setSessionDrag, splitDividerDragging, splitDividerPoint,
+    sessionPressRef, setSessionPressing, setSessionDrag, splitDividerDragging: splitDividerDraggingCell.get(), splitDividerPoint: splitDividerPointCell.get(),
     setSplitDividerDragging, setSplitDividerPoint,
   })
 
@@ -6444,7 +6424,7 @@ function OpenTuiWorkspace({
     point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height
   const {
     dropTargetAt, windowAreaRect, dropSessionInWindow, floatSurfaceAt, nestedDropPlan,
-    applyNestedDrop, nestedDragPreview, projectedWindowGeometry,
+    applyNestedDrop, readNestedDragPreview, readProjectedWindowGeometry,
   } = useDropTargetAtGroup({
     visibleSplitPaneCount, renderer, rectOf, inside, windowAreaRef, checkpointWindowLayout,
     selectTabSession, selectSidebarSession, splitFocusIndex, windowItems, hasPrimaryFrame,
@@ -6452,10 +6432,10 @@ function OpenTuiWorkspace({
     fittedWindowKeys, windowItemKey, fittedWindows, readerAreaWidth, windowAreaHeight,
     splitOrientation, splitReaderLast, reconciledSplitTree, windowStackFor, shownPopoverTab,
     splitTreeLimits, showNotice, openTabByKey, setOpenTabSessions, setWindowStacks,
-    liveWindowStacks, floatingKey, commitWindowKeys, setOverviewPendingTarget, sessionDrag,
-    windowPickerOpen, windowLayoutPreview, primaryLeaf, splitArrangement, splitPaneCount,
+    liveWindowStacks, floatingKey, commitWindowKeys, setOverviewPendingTarget, sessionDragCell,
+    windowPickerOpen, windowLayoutPreviewCell, primaryLeaf, splitArrangement, splitPaneCount,
     splitReaderShare, splitSecondaryShare, splitBottomShare, splitWeights, windowSurfaces,
-    floatingWindow, selectedSessionKey, pinIndexOfWindow, splitPinnedKeys, savedWindowLayouts,
+    floatingWindow, selectedSessionKey, pinIndexOfWindow, splitPinnedKeys, savedWindowLayoutsCell,
     sessions, openTabSessions, surfaceRestorable, planPaneArrangement, windowBudgetHeight,
   })
 
@@ -6572,8 +6552,8 @@ function OpenTuiWorkspace({
     dragSplitDivider, endSplitDividerDrag, toggleSplitPanes, applySplitOrientation,
     rotateSplitOrientation,
   } = useDragSplitDividerGroup({
-    splitDividerPoint, checkpointWindowLayout, windowAreaRect, setSplitDividerPoint,
-    splitDividerDragging, fittedWindows, rectOf, setSplitWeights, splitSecondaryShare,
+    splitDividerPointCell, checkpointWindowLayout, windowAreaRect, setSplitDividerPoint,
+    splitDividerDraggingCell, fittedWindows, rectOf, setSplitWeights, splitSecondaryShare,
     setSplitSecondaryShare, stackedSplit, splitReaderLast, splitReaderShare, setSplitReaderShare,
     setSplitDividerDragging, splitArrangement, splitBottomShare, splitWeights, splitPaneCount,
     applySplitPaneCount, splitCandidateSessions, showNotice, splitOrientation, setSplitOrientation,
@@ -6842,6 +6822,7 @@ function OpenTuiWorkspace({
   }, key)
   })
   const sendBroadcastPrompt = useStableEvent(async (session: Session, text: string, requestId: string): Promise<BroadcastDelivery> => {
+    const tuiPermissionModeByKey = tuiPermissionModeByKeyCell.get(), tuiCopilotPermissionModeByKey = tuiCopilotPermissionModeByKeyCell.get(), tuiModelOverride = tuiModelOverrideCell.get(), tuiEffort = tuiEffortCell.get(), tuiAddedDirsByKey = tuiAddedDirsByKeyCell.get(), tuiCodexModeByKey = tuiCodexModeByKeyCell.get(), tuiCodexApprovalByKey = tuiCodexApprovalByKeyCell.get(), tuiOpenCodeAgent = tuiOpenCodeAgentCell.get(), tuiCopilotMode = tuiCopilotModeCell.get(), tuiCopilotContextTierByKey = tuiCopilotContextTierByKeyCell.get()
     const key = sessionKey(session)
     const permissionMode = session.provider === 'claude' ? tuiPermissionModeByKey[key] ?? 'auto'
       : session.provider === 'copilot' ? tuiCopilotPermissionModeByKey[key] ?? 'off' : undefined
@@ -6851,7 +6832,7 @@ function OpenTuiWorkspace({
       effort: tuiEffort === 'auto' ? undefined : tuiEffort,
       permissionMode,
       manualPermissions: session.provider === 'copilot' || (session.provider === 'claude' && permissionMode !== 'bypassPermissions' && permissionMode !== 'plan') ? true : undefined,
-      additionalDirectories: session.provider === 'claude' ? tuiAddedDirsByKeyRef.current[key] : undefined,
+      additionalDirectories: session.provider === 'claude' ? tuiAddedDirsByKey[key] : undefined,
       collaborationMode: session.provider === 'codex' ? tuiCodexModeByKey[key] : undefined,
       approvalPolicy: session.provider === 'codex' && tuiCodexApprovalByKey[key] !== 'auto' ? tuiCodexApprovalByKey[key] : undefined,
       agent: session.provider === 'opencode' ? tuiOpenCodeAgent || undefined : undefined,
@@ -6888,6 +6869,7 @@ function OpenTuiWorkspace({
     return () => registerRootKeyDispatch(null)
   }, [renderer])
   const runChordHelpRow = useStableEvent((map: ChordMap, row: ChordHelpRow) => {
+    const splitChordPending = splitChordPendingCell.get(), commandChordPending = commandChordPendingCell.get()
     const event = row.keys ? chordKeyEvent(row.keys) : null
     const split = map === SPLIT_CHORD_MAP
     setChordHelp(null)
@@ -6896,22 +6878,26 @@ function OpenTuiWorkspace({
     pendingChordKeyRef.current = event
     if (split) { setCommandChordPending(false); setSplitChordPending(true) } else { setSplitChordPending(false); setCommandChordPending(true) }
   })
-  useEffect(() => {
+  useCellEffect([splitChordPendingCell, commandChordPendingCell], () => {
+    const splitChordPending = splitChordPendingCell.get(), commandChordPending = commandChordPendingCell.get()
     const event = pendingChordKeyRef.current
     if (!event || !(splitChordPending || commandChordPending)) return
     pendingChordKeyRef.current = null
     dispatchChordKey(event)
-  }, [splitChordPending, commandChordPending])
+  })
   const selectChordHelpIndex = useStableEvent((index: number) => setChordHelp(current => current ? { ...current, index } : current))
-  const runChordHelpFromMouse = useStableEvent((row: ChordHelpRow) => { if (chordHelp) runChordHelpRow(chordHelp.map, row) })
+  const runChordHelpFromMouse = useStableEvent((row: ChordHelpRow) => { const chordHelp = chordHelpCell.get(); if (chordHelp) runChordHelpRow(chordHelp.map, row) })
   const closeChordHelpFromMouse = useStableEvent(() => { setChordHelp(null); setSplitChordPending(false); setCommandChordPending(false) })
   const chordHelpMouse = useMemo(() => ({ select: selectChordHelpIndex, run: runChordHelpFromMouse, close: closeChordHelpFromMouse }), [selectChordHelpIndex, runChordHelpFromMouse, closeChordHelpFromMouse])
   // Mouse on the palette: hover selects, a click runs, a press outside closes.
-  const selectPaletteIndex = useStableEvent((index: number) => setCommandPaletteIndex(index))
+  const selectPaletteIndex = useStableEvent((index: number) => commandPalette.set(({ query }) => ({ query, index })))
   const runPaletteCommand = useStableEvent((id: string) => executeCommandPalette(id))
   const closePaletteFromMouse = useStableEvent(() => closeCommandPalette())
   const commandPaletteMouse = useMemo(() => ({ select: selectPaletteIndex, run: runPaletteCommand, close: closePaletteFromMouse }), [selectPaletteIndex, runPaletteCommand, closePaletteFromMouse])
   const executeCommandPalette = useStableEvent((id: string) => {
+    const tuiCodexModeByKey = tuiCodexModeByKeyCell.get()
+    const composerAgentOptions = composerAgentOptionsCell.get(), searchMatches = searchMatchesCell.get()
+    const selectedWorktreeTask = selectedWorktreeTaskCell.get()
     if (id === 'engineering-view') { closeCommandPalette(); chooseTranscriptView('engineering'); return }
     if (id === 'view-studio-new') { closeCommandPalette(); openViewStudio(null, false); return }
     if (id === 'view-studio-edit') { closeCommandPalette(); openViewStudio(null, true); return }
@@ -6937,7 +6923,7 @@ function OpenTuiWorkspace({
     setStickyHeaders, setError, density, setDensity, diffLayout, setDiffLayout, railVisible,
     setRailVisible, focusedPane, resizeSidebar, focusMode, setFocusMode, toggleFullscreenMode,
     setShowToolCalls, toggleVelocityScroll, composerAgentOptions, setTuiOpenCodeAgent,
-    setTuiCopilotMode, tuiCodexModeByKeyRef, setCodexCollaborationMode,
+    setTuiCopilotMode, tuiCodexModeByKey, setCodexCollaborationMode,
     cycleClaudeComposerPermissionMode, openModelPicker, openTranscriptViewMenu, transcriptWidth,
     setTranscriptWidth, effectiveFocus, sidebarView, moveCoordinatorSelection, moveSelection,
     moveAgentToolCursor, moveCursor, jumpToTranscriptIndex, jumpToTranscriptTail, moveViewport,
@@ -6965,7 +6951,7 @@ function OpenTuiWorkspace({
 
   // Focus history is read by a command and by the open switcher. Recording
   // a visit should not schedule a second render of the entire workspace.
-  const [recentWindowsOnly, setRecentWindowsOnly] = useDistinctState(false)
+  const recentWindowsOnlyCell = useCell(false), setRecentWindowsOnly = recentWindowsOnlyCell.set
   const windowFocusTrail = useWorkspaceRef<string[]>('windowFocusTrail', [])
   const currentVisitKey = splitFocusIndex === null ? (shownPopoverTab ? surfaceWindowKey(shownPopoverTab) : null) : splitFocusIndex === FLOATING_PANE_INDEX ? floatingKey : windowItems[splitFocusIndex] ? windowItemKey(windowItems[splitFocusIndex]!) : null
   useEffect(() => {
@@ -7063,7 +7049,7 @@ function OpenTuiWorkspace({
   }, [overviewPendingTarget, overviewSignature, workspaceId])
   const {
     openMoveWorkspaceMenu, splitFocusedWindow, resizeTreeWindow, dragTreeDivider,
-    controlMenuTarget, setControlMenuTarget, windowControlsBlocked, endWindowResizeGroup,
+    controlMenuTargetCell, setControlMenuTarget, windowControlsBlocked, endWindowResizeGroup,
     leaveWindowControls,
   } = useOpenMoveWorkspaceMenuGroup({
     width, setWindowSwitcherOpen, workspaceContext, showNotice, setContextMenu, splitFocusIndex,
@@ -7076,11 +7062,11 @@ function OpenTuiWorkspace({
     setSplitFocusIndex, treeGeometry, treeDividerActivePathRef, treeDividerCheckpointedRef,
     pluginOverlay, attentionOpen,
     fileHistoryPath, gitRepoCwd, teammatesModalOpen, windowedPopoverKinds,
-    pendingPermissions, contextMenu, windowPickerOpen, windowSwitcherOpen, windowBroadcastOpen,
-    spacesMenuOpen, exitConfirmOpen, worktreeConfirm, worktreeModalOpen, remoteCoordinatorTarget, commandPaletteOpen, newSessionModalOpen, providerMenuOpen,
-    modelPickerOpen, themeMenuOpen, transcriptViewMenuOpen, renameSessionKey,
-    composerHistoryOpen, composerStashOpen, searchMode, sessionSearchMode,
-    folderPickerForNewSession, pluginManagerOpen, transcriptDiffDraft, chordHelp,
+    pendingPermissions, contextMenuCell, windowPickerOpen, windowSwitcherOpenCell, windowBroadcastOpenCell,
+    spacesMenuOpenCell, exitConfirmOpenCell, worktreeConfirm, worktreeModalOpen, remoteCoordinatorTargetCell, commandPaletteOpenCell, newSessionModalOpen, providerMenuOpenCell,
+    modelPickerOpenCell, themeMenuOpen, transcriptViewMenuOpenCell, renameSessionKeyCell,
+    composerHistoryOpenCell, composerStashOpenCell, searchMode, sessionSearchMode,
+    folderPickerForNewSession, pluginManagerOpenCell, transcriptDiffDraftCell, chordHelpCell,
     windowResizeGroupRef, windowResizeCheckpointRef, setWindowControlMode,
   })
   useEffect(() => {
@@ -7110,7 +7096,7 @@ function OpenTuiWorkspace({
     visibleSplitPaneCount, windowNumberOffset, windowKeyTitle, floatingItem, windowPresentation,
     windowZoom, windowSurfacePeek, setSurfacePanelFocused, setFocusedPane, focusReaderFromSplit,
     focusSplitPane, endWindowResizeGroup, windowControlMode, leaveWindowControls,
-    pendingPermissions, windowControlsBlocked, contextMenu, commandPaletteOpen, setContextMenu,
+    pendingPermissions, windowControlsBlocked, contextMenuCell, commandPaletteOpenCell, setContextMenu,
     setControlMenuTarget, setChordHelp, setSplitChordPending, setCommandChordPending,
     setWindowControlMode, windowResizeGroupRef, closePopoverTab, tabFocusedWindow, floatWindowKey,
     openPopoverTabMoveMenu, openMoveWorkspaceMenu, workspaceId, toggleFullscreenMode,
@@ -7135,11 +7121,20 @@ function OpenTuiWorkspace({
     return () => registerWindowBridge(null)
   }, [readControlWindows, controlWindowIndex, runWindowControlAction, applyWindowLayout])
   useEffect(() => {
+    const contextMenu = contextMenuCell.get()
+    const controlMenuTarget = controlMenuTargetCell.get()
     if (!contextMenu) { if (controlMenuTarget) setControlMenuTarget(null); return }
     if (controlMenuTarget && controlWindowIndex(controlMenuTarget) === undefined) { setContextMenu(null); setControlMenuTarget(null) }
   })
 
   useKeyboard(rootKeyHandlerRef.current = (key) => {
+    const sentHistory = sentHistoryCell.get()
+    const interruptPressActive = interruptPressActiveCell.get()
+    const commandChordPending = commandChordPendingCell.get(), splitChordPending = splitChordPendingCell.get(), livePromptSuggestion = livePromptSuggestionCell.get(), searchMatches = searchMatchesCell.get(), normalizedSearchQuery = normalizedSearchQueryCell.get()
+    const renameSessionKey = renameSessionKeyCell.get(), sidebarSubagentCursor = sidebarSubagentCursorCell.get(), sidebarEntries = sidebarEntriesCell.get(), childrenByParentId = childrenByParentIdCell.get(), selectedSidebarEntryIndex = selectedSidebarEntryIndexCell.get()
+    const composerMention = composerMentionCell.get(), composerHistoryOpen = composerHistoryOpenCell.get(), composerStashOpen = composerStashOpenCell.get(), composerMentionResults = composerMentionResultsCell.get(), composerRewindItems = composerRewindItemsCell.get(), composerStash = composerStashCell.get()
+    const transcriptViewMenuOpen = transcriptViewMenuOpenCell.get(), spacesMenuOpen = spacesMenuOpenCell.get(), exitConfirmOpen = exitConfirmOpenCell.get(), remoteCoordinatorTarget = remoteCoordinatorTargetCell.get(), contextMenu = contextMenuCell.get(), windowSwitcherOpen = windowSwitcherOpenCell.get(), windowBroadcastOpen = windowBroadcastOpenCell.get(), pluginManagerOpen = pluginManagerOpenCell.get(), chordHelp = chordHelpCell.get(), providerMenuOpen = providerMenuOpenCell.get(), modelPickerOpen = modelPickerOpenCell.get(), commandPaletteOpen = commandPaletteOpenCell.get(), transcriptDiffDraft = transcriptDiffDraftCell.get(), taskPanelTab = taskPanelTabCell.get(), transcriptDiffHiddenHunkHeaderCardKeys = transcriptDiffHiddenHunkHeaderCardKeysCell.get(), transcriptDiffRowCursorByCardKey = transcriptDiffRowCursorByCardKeyCell.get(), transcriptDiffSelectionAnchorByCardKey = transcriptDiffSelectionAnchorByCardKeyCell.get(), transcriptDiffNotes = transcriptDiffNotesCell.get()
+    const agentToolCursorByGroupKey = agentToolCursorByGroupKeyCell.get(), thinkingMode = thinkingModeCell.get(), permissionActionLoading = permissionActionLoadingCell.get(), questionFocusIndex = questionFocusIndexCell.get(), questionFreeformEditing = questionFreeformEditingCell.get(), questionOptionIndex = questionOptionIndexCell.get(), questionFreeformAnswers = questionFreeformAnswersCell.get(), permissionOptionIndex = permissionOptionIndexCell.get(), historyIndex = historyIndexCell.get()
     if (key.eventType === 'release') return
     const sequence = key.sequence || ''
     const isShifted = (char: string): boolean => isShiftedKey(key, char)
@@ -7259,11 +7254,10 @@ function OpenTuiWorkspace({
       isCtrl, attentionOpen, attentionKeyHandlerRef,
       renameSessionKey, setRenameSessionKey, setRenameDraft, commitRename, providerMenuOpen,
       closeProviderMenu, requestExit, modelPickerOpen, isModelEffortShortcut, setModelPickerOpen,
-      modelPickerFocus, setModelPickerFocus, setModelPickerIndex, filteredModelPickerOptions,
-      modelPickerTarget, modelPickerOptions, modelPickerIndex, setTuiCopilotContextTierByKey,
+      modelPicker, setTuiCopilotContextTierByKey,
       themeMenuOpen, themeMenuKeyHandlerRef, transcriptViewMenuOpen, closeTranscriptViewMenu,
-      toggleLightweightWindows, commandPaletteOpen, closeCommandPalette, setCommandPaletteIndex,
-      filteredCommands, commandPaletteIndex, executeCommandPalette, setCommandPaletteQuery,
+      toggleLightweightWindows, commandPaletteOpen, closeCommandPalette,
+      commandPalette, availablePaletteCommands, executeCommandPalette,
       transcriptDiffDraft, setTranscriptDiffDraft, setTranscriptDiffNotes, openModelPicker,
     })) return
     if (handleAskAndShortcutKeys({
@@ -7281,7 +7275,7 @@ function OpenTuiWorkspace({
     if (handleComposerKeys({
       engageComposer, composerActive, isCtrl, handled, pasteSystemClipboardToComposer, key, composerMention,
       composerMentionResults, setComposerMentionDismissedStart, setComposerMention,
-      setComposerMentionResults, composerSlashOpen, composerSlashCommands,
+      setComposerMentionResults, composerSlashOpen: composerSlashCell.get().open, composerSlashCommands: composerSlashCell.get().commands,
       setComposerSlashDismissed, setComposerSlashIndex, composerHistoryOpen, cancelComposerHistory,
       composerStashOpen, setComposerStashOpen, setComposerStashIndex, composerRewindItems,
       setComposerRewindItems, composerSendState, reattachedRunning, rememberComposerCursor,
@@ -7381,8 +7375,8 @@ function OpenTuiWorkspace({
     if (handleLetterShortcutKeys({
       sequence, composerActive, handled, setComposerHidden, setComposerActive,
       normalizedSearchQuery, openNewSessionModal, setThinkingMode,
-      showToggleOutcome, setShowToolCalls, setError, toggleVelocityScroll, setCommandPaletteIndex,
-      setCommandPaletteQuery, setCommandPaletteOpen, key, openProviderMenu, openThemeMenu,
+      showToggleOutcome, setShowToolCalls, setError, toggleVelocityScroll, commandPalette,
+      setCommandPaletteOpen, key, openProviderMenu, openThemeMenu,
       stickyHeaders, setStickyHeaders, tabsEnabled, setTabsEnabled, railVisible, setRailVisible,
       focusedPane, setFocusedPane, focusMode, setFocusMode, density, setDensity, isShifted,
       transcriptWidth, setTranscriptWidth, openTranscriptViewMenu, refreshSessions, provider,
@@ -7393,35 +7387,35 @@ function OpenTuiWorkspace({
     readerContextMeta, previewBarText, providerOptions, providerAccent, composerPlaceholder,
     composerAttachmentLabel,
   } = useStatusLabelGroup({
-    loadingSessions, refreshingSessions, followTail, pendingNewCount, selectedSession, readerModel,
+    loadingSessions, followTail, pendingNewCountCell, selectedSession, readerModel,
     rightPaneWidth, providerInstances, disabledPlugins, provider, composerTargetSession,
     visibleComposerSending, composerExample, composerConfig, displayAttachments,
     composerDraft, composerMentionAttachments, composerPromptParts,
   })
   if (composerDraftShapeRef.current) composerDraftShapeRef.current.attachments = composerAttachmentLabel ?? ''
   const {
-    composerDockStatsFor, composerWindowMetaSegments, composerWindowDraftFor,
+    composerStripCell, composerDockStatsFor, composerWindowMetaSegmentsCell, composerWindowDraftFor,
     composerBaseTextareaStyle, composerDockTextareaStyle, chatComposerFocused,
     composerDockBackground, composerChatTextareaStyle, composerDockTitleWidth, composerDockRouted,
     composerDockEmphasized, composerDockBorderTitle, composerWindowBorderTitle,
-    composerDockFooterHint, composerDockSendingHintSegments, dockShowsStatusBar,
-    dockFooterStatsFor, composerDockFooterHintWidth, composerDockFooterStatsWidth,
+    composerDockFooterHint, composerDockSendingHintSegments, dockFooterCell, dockFooterStatsFor,
     composerWindowFooterHint, composerWindowSendingHintSegments, chatComposerStatusWidth,
     chatComposerStatsWidth, chatComposerHintFitted, chatComposerHintWidth,
     composerWindowFooterHintWidth, composerWindowFooterStatsWidth, pickSlashInsteadOfSubmit,
   } = useComposerDockStatsForGroup({
+    embeddedComposer,
     composerFill: viewSpec.composerFill,
     stripSeparator: viewSpec.stripSeparator, stripOrder: viewSpec.stripOrder, stripHints: viewSpec.stripHints,
-    buildComposerStatsSegments, composerVisualLineCount, composerDraft, composerKnobSegments,
-    theme, composerLocationSegments, composerWindowVisualLineCount, composerAttachmentLabel,
+    buildComposerStatsSegments, composerVisualLineCount, composerDraft, composerKnobSegmentsCell,
+    theme, composerLocationSegmentsCell, composerWindowVisualLineCount, composerAttachmentLabel,
     composerActive, composerFocusBlocked, fullscreenMode, composerAccentColor,
     routeComposerToBridge, routeComposerToIde, visibleComposerSending, reattachedRunning,
-    composerDockTextareaWidth, composerWindowWidth, interruptPressActive, composerConfig,
-    composerTargetSession, visibleRunningToolCount, canUseChannelBridge, canUseIdeBridge,
-    composerKeysTargetTurn, composerIdleFooterHint, statusBarInDock, commandChordPending,
-    splitChordPending, attentionNeedsInputCount, footerSegments, rightPaneWidth, composerSlashHint,
-    composerWindowContentWidth, composerRewindItems, composerRewindIndex, setComposerRewindItems,
-    rewindToPrompt, composerSlashOpen, composerSlashCommands, composerFirstLine,
+    composerDockTextareaWidth, composerWindowWidth, interruptPressActiveCell, composerConfig,
+    composerTargetSession, visibleRunningToolCountCell, canUseChannelBridge, canUseIdeBridge,
+    composerKeysTargetTurn, composerIdleFooterHint, statusBarInDock, commandChordPendingCell,
+    splitChordPendingCell, attentionNeedsInputCount, footerSegmentsCell, rightPaneWidth, composerSlashHint,
+    composerWindowContentWidth, composerRewindItemsCell, composerRewindIndex, setComposerRewindItems,
+    rewindToPrompt, composerSlashCell,
     composerSlashIndex, insertSlashAtCursor,
   })
   // Codex /side: send the aside once the fork is the ready composer target.
@@ -7430,7 +7424,7 @@ function OpenTuiWorkspace({
     if (!pending || composerTargetSessionIdentity !== pending.key || composerPreparingTargetKey) return
     pendingForkSendRef.current = null
     void sendComposerMessage(pending.text)
-  }, [composerTargetSessionIdentity, composerPreparingTargetKey, sendComposerMessage])
+  }, [composerPreparingTargetKey, composerTargetSessionIdentity, sendComposerMessage])
   const {
     submitComposerFromDock, submitComposerFromWindow, renderComposerTextarea,
     renderComposerMentionPanel, renderComposerSlashPanel, renderComposerHistoryPanel,
@@ -7442,25 +7436,25 @@ function OpenTuiWorkspace({
     windowControlMode, composerPlaceholder, composerSyntaxStyle, theme,
     composerIcon: composerPromptIcon,
     handleComposerContentChange, composerChatTextareaStyle, composerBaseTextareaStyle,
-    composerDockTextareaStyle, composerMention, composerMentionVisibleCount,
-    composerMentionResults, composerMentionIndex, composerAccentColor, composerConfig,
-    composerProvider, composerSlashOpen, composerSlashVisibleCount, composerSlashCommands,
-    composerSlashIndex, composerHistoryOpen, composerHistoryVisibleCount, sentHistory,
-    composerHistoryScopeLabel, composerHistoryIndex, composerRewindItems, composerRewindVisibleCount, composerRewindIndex,
-    composerStashOpen, composerStashVisibleCount, composerStash, composerStashIndex,
-    activeQueuedComposerSends, composerQueueDurable, composerWindowOpen, composerHidden,
-    presentationHidesComposer, embeddedComposer, composerDockHeight, chatComposerFocused, stripStatRow, runWidgetCommand: runPluginCommandId,
+    composerDockTextareaStyle, composerMentionCell,
+    composerMentionResultsCell, composerMentionIndex, composerAccentColor, composerConfig,
+    composerProvider, composerSlashCell,
+    composerSlashIndex, composerHistoryOpenCell, sentHistoryCell,
+    composerHistoryScopeLabelCell, composerHistoryIndex, composerRewindItemsCell, composerRewindIndex,
+    composerStashOpenCell, composerStashCell, composerStashIndex,
+    activeQueuedComposerSends, composerQueueDurableCell, composerWindowOpen, composerHidden,
+    presentationHidesComposer, embeddedComposer, composerDockHeight, chatComposerFocused, stripStatRowCell, composerStripCell, runWidgetCommand: runPluginCommandId,
     setComposerActive, composerDockTextareaHeight, chatComposerStatusWidth, chatComposerStatsWidth,
     composerSlashHint, clickComposerStatus, composerDockStatsFor, composerDraftState,
-    hoverComposerStatus, setComposerStatusHover, composerStatusHover, chatComposerHintWidth,
+    hoverComposerStatus, setComposerStatusHover, composerStatusHoverCell, chatComposerHintWidth,
     visibleComposerSending, composerDockSendingHintSegments, chatComposerHintFitted,
-    presentationFocusMode, isStreamView, viewIdleTicker: viewSpec.idleTicker, contextUsage, selectedSession, contextUsageStatus,
-    followTail, isScrollbackView, pendingNewCount, viewAppTabs, fleetStripVisible, error,
+    presentationFocusMode, isStreamView, viewIdleTicker: viewSpec.idleTicker, contextUsageCell, selectedSession, contextUsageStatusCell,
+    followTail, isScrollbackView, pendingNewCountCell, viewAppTabs, fleetStripVisible, errorCell,
     showToolCalls, toolCallsPinnedBy: viewSpec.showToolCalls === false ? (activeCustomView?.name ?? TRANSCRIPT_VIEW_LABELS[transcriptView] ?? transcriptView) : null,
-    normalizedSearchQuery, providerAccent, showTabs, transcriptView, readerTitle,
-    readerContextMeta, fleetStripSegments, setShowToolCalls, setError, searchQuery, searchMatches,
-    searchMatchIndex, visibleTranscriptCards, turnRunningForComposer, chatTurnStatusRows,
-    densityState, composerSendStartedAt, composerWaitingStatusSeed, composerWaitingSuffix,
+    normalizedSearchQueryCell, providerAccent, showTabs, transcriptView, readerTitle,
+    readerContextMeta, fleetStripSegmentsCell, setShowToolCalls, setError, searchQueryCell, searchMatchesCell,
+    searchMatchIndexCell, visibleTranscriptCards, turnRunningForComposer, chatTurnStatusRows,
+    densityState, composerSendStartedAt, composerWaitingStatusSeedCell, composerWaitingSuffixCell,
     workingAnimation: viewSpec.workingAnimation, composerWaitingOnUser, visibleAwaitingPersistedTurn, selectedSessionKey,
   })
   // A window drawing the selected transcript as a pane takes it from here.
@@ -7530,15 +7524,15 @@ function OpenTuiWorkspace({
     liveWindowStacks, floatingKey, windowSurfacePeek, renderSurfaceWindow, floatingWindow,
     fullscreenMode, windowStackFor, zooming, selectedSessionKey, chromeWindowIndex,
     windowNumberOffset, primaryLeaf, effectiveFocus, splitFocusIndex, composerActive,
-    reportSelectedWindowCursor, setFollowTail, deferredSearchQuery, searchMatches,
-    visibleTranscriptCards, searchMatchIndex, registerSplitPaneHandle, theme, densityState,
+    reportSelectedWindowCursor, setFollowTail, normalizedSearchQueryCell,
+    visibleTranscriptCards, activeSearchKeyCell, registerSplitPaneHandle, theme, densityState,
     density, showToolCalls,
     // A split may contain Markdown even when the selected session has no
     // expanded prose. Reuse the style already built for the handoff brief.
     syntaxStyle: lightweightWindows && isChatLikeView ? handoffBriefSyntaxStyle : syntaxStyle,
     shouldEnableSyntaxHighlighting: shouldEnableSyntaxHighlighting || (lightweightWindows && isChatLikeView),
     transcriptDiffControls,
-    agentToolCursorByGroupKey, selectAgentTool, thinkingMode, diffLayout, imessageStyle,
+    agentToolCursorByGroupKeyCell, selectAgentTool, thinkingModeCell, diffLayout, imessageStyle,
     transcriptWidth, transcriptView, viewSpec, splitPaneLiveMessages, liveTranscriptBaselineRef,
     splitPaneRunningKeys, badgeForWindow, watchedCoordinator, reportWindowActivity,
     composerSendState, hasLiveText, composerActivitySessionKey, focusSplitPane,
@@ -7563,14 +7557,14 @@ function OpenTuiWorkspace({
   const renderSurfaceBodyInner = (kind: WindowSurfaceKind, box: { width: number; height: number }, close: () => void, focused: boolean, slot?: WindowSurfaceId, panelCwd?: string) => kind === 'engineering-inspector' ? <EngineeringInspectorWindow width={box.width} height={box.height} /> : runRenderSurfaceBodyInner({
     windowSurfaceMeta, gitRepoCwd, popoverTabs, focusReaderFromSplit, windowSurfaceKeysRef,
     windowSurfaceCaptureRef, pluginSessionFor, pluginSelectedDetail, pluginLiveTranscript,
-    pluginOpenRequests, density, showToolCalls, splitPaneShouldYield, gitSessionId,
+    pluginOpenRequests: pluginOpenRequestsCell.get(), density, showToolCalls, splitPaneShouldYield, gitSessionId,
     windowPluginServices, fileHistoryServices, pluginServicesFor, handoffBriefSyntaxStyle,
-    fileHistoryPath, editorInitialPath, editorInitialLine, theme, composerAccentColor,
+    fileHistoryPath, editorInitialPath: editorInitialPathCell.get(), editorInitialLine: editorInitialLineCell.get(), theme, composerAccentColor,
     surfacePluginKeyRef, surfacePluginCaptureChange, runCommandForPlugin, readPanelMessages,
-    composerLiveTodos, selectedSession, visibleTranscriptCards, jumpToTranscriptIndex,
-    attentionItems, attentionRespondingId, respondToAttentionItem,
+    composerLiveTodos: composerLiveTodosCell.get(), selectedSession, visibleTranscriptCards, jumpToTranscriptIndex,
+    attentionItems: attentionItemsCell.get(), attentionRespondingId: attentionRespondingIdCell.get(), respondToAttentionItem,
     openAttentionSession, dismissAttentionItem,
-    showNotice, sessionDetail, pinnedSessionOf, bookmarkKeys,
+    showNotice, sessionDetail, pinnedSessionOf, bookmarkKeys: bookmarkKeysCell.get(),
     renderer, appendDiffCommentPromptToComposer,
   }, kind, box, close, focused, slot, panelCwd)
 
@@ -7632,7 +7626,7 @@ function OpenTuiWorkspace({
   })
 
   const paneResize = usePaneResize({
-    blocked: windowControlsBlocked || composerAccessories.snapshot.modal, width: terminalWidth, height: terminalHeight, theme,
+    blocked: windowControlsBlocked || accessoryModal, width: terminalWidth, height: terminalHeight, theme,
     bindings: {
       sidebar: {
         min: MIN_SIDEBAR_WIDTH, max: maxSidebarWidth, available: sidebarWidth + readerAreaWidth,
@@ -7679,16 +7673,17 @@ function OpenTuiWorkspace({
     },
   })
 
-  const modalScrimOpen = Boolean(worktreeModalOpen || worktreeConfirm  || (pluginOverlay && getPluginSurface(pluginOverlay).scrim) || teammatesModalOpen || remoteCoordinatorTarget || (fileHistoryPath && gitRepoCwd) || windowPickerOpen || pluginManagerOpen)
+  const modalScrimOpen = useDerived([remoteCoordinatorTargetCell, pluginManagerOpenCell], () => Boolean(worktreeModalOpen || worktreeConfirm || (pluginOverlay && getPluginSurface(pluginOverlay).scrim) || teammatesModalOpen || remoteCoordinatorTargetCell.get() || (fileHistoryPath && gitRepoCwd) || windowPickerOpen || pluginManagerOpenCell.get()))
   // Left like this, a workspace is built again on return (KeptWorkspaces) rather than coming back with a menu open or half a reply.
-  workspaceContext.runtime.passing = Boolean(modalScrimOpen || pluginOverlay || providerMenuOpen || themeMenuOpen || transcriptViewMenuOpen
-    || commandPaletteOpen || exitConfirmOpen || newSessionModalOpen || spacesMenuOpen || contextMenu || windowSwitcherOpen || windowBroadcastOpen
-    || attentionOpen || modelPickerOpen || windowControlMode || sessionDrag || sessionPressing || splitDividerDragging || treeDividerDrag
-    || searchMode || sessionSearchMode || composerStashOpen || composerHistoryOpen || splitChordPending || commandChordPending || chordHelp
-    || viewDraft || renameDraft || reattachedRunning || awaitingPersistedTurn || composerSendState !== 'idle' || liveTranscriptMessages.length)
+  workspaceContext.runtime.passing = () => Boolean(modalScrimOpen || pluginOverlay || providerMenuOpenCell.get() || themeMenuOpen || transcriptViewMenuOpenCell.get()
+    || commandPaletteOpenCell.get() || exitConfirmOpenCell.get() || newSessionModalOpen || spacesMenuOpenCell.get() || contextMenuCell.get() || windowSwitcherOpenCell.get() || windowBroadcastOpenCell.get()
+    || attentionOpen || modelPickerOpenCell.get() || windowControlMode || sessionDragCell.get() || sessionPressingCell.get() || splitDividerDraggingCell.get() || treeDividerDragCell.get()
+    || searchMode || sessionSearchMode || composerStashOpenCell.get() || composerHistoryOpenCell.get() || splitChordPendingCell.get() || commandChordPendingCell.get() || chordHelpCell.get()
+    || viewDraft || renameDraftCell.get() || reattachedRunning || awaitingPersistedTurn || composerSendState !== 'idle' || liveTranscriptMessages.length)
   // Popovers that take the whole screen from its top row, which the spaces bars must not paint over.
   const fullScreenPopoverOpen = Boolean(pluginOverlay && getPluginSurface(pluginOverlay).fullScreen) || folderPickerForNewSession
-  return (
+  // Building the elements is part of the render: a cell read here would be drawn once and go stale.
+  const workspace = (
     <TuiPopupIconSetContext.Provider value={popupIconSet}>
     <TuiIconSetContext.Provider value={viewSpec.windowIconSet ?? viewSpec.iconSet}>
     <BordersContext.Provider value={showBorders}>
@@ -7713,10 +7708,10 @@ function OpenTuiWorkspace({
       layout={engineeringLayout} terminalWidth={terminalWidth} terminalHeight={shellHeight}
       theme={theme} cwd={gitRepoCwd || workspaceCwd || process.cwd()} workspaceId={workspaceId}
       coordination={watchedCoordinator} onOpenCoordinator={runId => { if (runId) setCoordBoardRunId(runId); runPluginCommandId('coord-board') }} onOpenCoordinatorAgent={openCoordinationAgentSession}
-      sessions={sessions} sessionsLoading={loadingSessions} transcriptLoading={loadingDetail} getSelectedMessageKey={() => selectedWindowHandleRef.current?.()?.getCursorCard()?.key ?? readTranscriptCursorKey()} composerContext={composerAccessories.snapshot.summary ?? undefined}
+      sessions={sessions} sessionsLoading={loadingSessions} transcriptLoadingCell={loadingDetailCell} getSelectedMessageKey={() => selectedWindowHandleRef.current?.()?.getCursorCard()?.key ?? readTranscriptCursorKey()} composerContext={accessorySummary ?? undefined}
       onOpenSession={key => { const target = sessions.find(session => sessionKey(session) === key) ?? openTabByKey.get(key); if (!target) { showNotice('info', 'Session is not in the loaded catalog'); return false }; selectTabSession(target); return true }}
       session={selectedSession} cards={engineeringLayout.active ? transcriptCards : NO_PANEL_CARDS} messages={engineeringLayout.active ? readPanelMessages() : NO_PANEL_MESSAGES}
-      attention={attentionItems} running={runningSessions} recent={recentlyWrittenKeys} blocked={windowControlsBlocked}
+      attention={attentionItemsCell} running={runningSessionsCell} recent={recentlyWrittenKeysCell} blocked={windowControlsBlocked}
       registerKeys={handler => { engineeringKeyRef.current = handler }}
       onFocus={() => { setComposerActive(false); setSurfacePanelFocused(false); setFocusedPane('messages') }}
       onJump={key => { const index = visibleTranscriptCards.findIndex(card => card.key === key || agentToolCardsFor(card).some(tool => tool.key === key)); if (index >= 0) jumpToTranscriptIndex(index); else showNotice('info', 'Source is outside the loaded transcript') }}
@@ -7730,10 +7725,18 @@ function OpenTuiWorkspace({
       renderTerminal={(panelWidth, panelHeight, focused, register, capture) => <PluginSurfaceHost surfaceId="terminal" placement="panel" cwd={gitRepoCwd || workspaceCwd} provided={pluginServices} theme={theme} width={panelWidth} height={panelHeight} focused={focused} onClose={() => engineeringLayout.setPreferences(previous => ({ ...previous, drawerOpen: false }))} onCaptureChange={capture} onKeyHandlerReady={handler => register(key => { handler(key); return true })} />}
     >
     <box ref={workspaceBodyRef} width={width} height={height} flexDirection="column" backgroundColor={theme.bg}>
-      {spacesMenuOpen ? <SpacesManager controller={workspaceContext.controller} theme={theme} width={width} height={height} initialId={spacesMenuSelection} closeId={spacesCloseId} quickSwitch={spacesQuickSwitch} onClose={() => { setSpacesMenuOpen(false); setSpacesPickedFolder(undefined) }} onKeyHandlerReady={handler => { spacesKeyRef.current = handler }}
-        initialFolder={spacesPickedFolder} onBrowseFolder={browseFolderForSpace} /> : null}
+      <Drawn from={[spacesMenuOpenCell]}>{() => {
+        const spacesMenuOpen = spacesMenuOpenCell.get()
+        return spacesMenuOpen ? <Drawn from={[spacesMenuSelectionCell, spacesCloseIdCell, spacesQuickSwitchCell, spacesPickedFolderCell]}>{() => {
+        const spacesMenuSelection = spacesMenuSelectionCell.get(), spacesCloseId = spacesCloseIdCell.get(), spacesQuickSwitch = spacesQuickSwitchCell.get(), spacesPickedFolder = spacesPickedFolderCell.get()
+        return <SpacesManager controller={workspaceContext.controller} theme={theme} width={width} height={height} initialId={spacesMenuSelection} closeId={spacesCloseId} quickSwitch={spacesQuickSwitch} onClose={() => { setSpacesMenuOpen(false); setSpacesPickedFolder(undefined) }} onKeyHandlerReady={handler => { spacesKeyRef.current = handler }}
+        initialFolder={spacesPickedFolder} onBrowseFolder={browseFolderForSpace} />
+      }}</Drawn> : null
+      }}</Drawn>
       {workspaceSwitcherVisible ? <WorkspaceTabs theme={theme} width={width} onManage={openSpaces} under={fullScreenPopoverOpen}
         style={viewSpec.workspaceTabStyle ?? viewSpec.tabStyle} iconSet={viewSpec.workspaceIconSet ?? viewSpec.iconSet} /> : null}
+      <StripItemsFeed cwd={composerWorkingDirectory ?? ''} sessionKey={selectedSessionKey} services={STRIP_ITEM_SERVICES} active={viewSpec.stripPlugins} into={pluginStripItemsCell} />
+      <ModAppPublisher snapshot={modAppSnapshot} sessions={modSessionsCell} actions={modAppActions} />
       <FloatingWindowLayer origin={bodyOrigin} presentationActive={Boolean(windowPresentation)} maximized={windowZoom === FLOATING_PANE_INDEX} floatingItem={floatingItem} floatingWindow={floatingWindow} fullscreenMode={fullscreenMode} windowSurfacePeek={windowSurfacePeek} readerAreaWidth={readerAreaWidth} windowAreaHeight={windowAreaHeight} windowAreaRef={windowAreaRef} sidebarWidth={sidebarWidth} verticalTabsWidth={verticalTabsWidth} tabsEnabled={tabsEnabled} theme={theme} rectOf={rectOf} startFloatGesture={startFloatGesture} moveFloatGesture={moveFloatGesture} endFloatGesture={endFloatGesture} renderSplitPane={renderSplitPane} dockFloatingWindow={dockFloatingWindow} />
           {windowPresentation ? <box id="presentation-restore" position="absolute" top={(windowAreaRef.current?.y ?? bodyOrigin.y) - bodyOrigin.y} right={rightPanelsWidth} height={1} zIndex={60} backgroundColor={theme.surface2}
             onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); restoreWindowPresentation() } }}>
@@ -7742,64 +7745,76 @@ function OpenTuiWorkspace({
               : <text fg={theme.cyan} selectable={false} wrapMode="none">{' ZOOM · Ctrl+B m restore '}</text>}
           </box> : null}
       <WorkspaceBody isolatedView={engineeringLayout.active}
-        onSidebarFocus={() => { setComposerActive(false); setFocusedPane('sessions') }}
-        onSidebarViewChange={view => { setSidebarView(view); setComposerActive(false); setFocusedPane('sessions') }}
-        railIconSet={railIconSet}
-        sidebarControls={railFixed || (railSectionsOn && railSection === 'spaces') ? undefined : <SidebarFilters hideSearch={railSectionsOn && railSection !== 'search'} onOpenMenu={setContextMenu} idPrefix="sidebar" theme={railTheme} query={sessionSearchQuery} searchFocused={sessionSearchMode}
+        rail={<Drawn from={[sessionSearchQueryCell, explorerBadgesCell, railBadgesCell, sidebarCountLabelCell, sidebarFilterNoteCell, sidebarHeaderBaseTextCell, sidebarEntriesCell, sidebarRowElementsCell]}>{() => {
+        const sessionSearchQuery = sessionSearchQueryCell.get(), explorerBadges = explorerBadgesCell.get(), railBadges = railBadgesCell.get(), sidebarCountLabel = sidebarCountLabelCell.get(), sidebarFilterNote = sidebarFilterNoteCell.get(), sidebarHeaderBaseText = sidebarHeaderBaseTextCell.get(), sidebarEntries = sidebarEntriesCell.get(), sidebarRowElements = sidebarRowElementsCell.get()
+        return <SessionRail iconSet={railIconSet}
+          onViewChange={view => { setSidebarView(view); setComposerActive(false); setFocusedPane('sessions') }}
+          onFocus={() => { setComposerActive(false); setFocusedPane('sessions') }}
+          controls={railFixed || (railSectionsOn && railSection === 'spaces') ? undefined : <SidebarFilters hideSearch={railSectionsOn && railSection !== 'search'} onOpenMenu={setContextMenu} idPrefix="sidebar" theme={railTheme} query={sessionSearchQuery} searchFocused={sessionSearchMode}
           iconSet={railIconSet}
           onSearchFocus={() => { setComposerActive(false); setFocusedPane('sessions'); setSessionSearchMode(true) }} onQuery={setSessionSearchQuery}
-          onSubmit={() => { const first = sidebarEntries.map(sidebarEntrySession).find(Boolean); if (first) setSelectedSessionKey(sessionKey(first)); setSessionSearchMode(false) }}
+          onSubmit={() => { const sidebarEntries = sidebarEntriesCell.get(); const first = sidebarEntries.map(sidebarEntrySession).find(Boolean); if (first) setSelectedSessionKey(sessionKey(first)); setSessionSearchMode(false) }}
           scope={allProjects ? 'all' : 'repo'} activity={sidebarActivity} onScope={scope => setAllProjects(scope === 'all')} onActivity={setSidebarActivity}
           tags={sidebarTags} tag={sidebarTag} onTag={setSidebarTag} includeWorktrees={includeWorktrees} onIncludeWorktrees={setIncludeWorktrees}
           liftAcrossSpaces={liftAcrossSpaces} onLiftAcrossSpaces={workspacesEnabled ? setLiftAcrossSpaces : undefined}
           />}
-        coordinatorControls={<CoordinatorFilters theme={railTheme} iconSet={railIconSet} searchFocused={sessionSearchMode} onOpenMenu={setContextMenu}
-          onSearchFocus={() => { setComposerActive(false); setFocusedPane('sessions'); setSessionSearchMode(true) }} onSubmit={() => setSessionSearchMode(false)} />}
-        sidebarOpenSessions={railExplorer && !railSectionsOn ? <ExplorerOpenSessions sessions={openTabSessions} selectedKey={selectedSessionKey} titleOf={formatSessionTitle}
+          openSessions={railExplorer && !railSectionsOn ? <Drawn from={[explorerOpenCollapsedCell]}>{() => {
+        const explorerOpenCollapsed = explorerOpenCollapsedCell.get()
+        return <ExplorerOpenSessions sessions={openTabSessions} selectedKey={selectedSessionKey} titleOf={formatSessionTitle}
           collapsed={explorerOpenCollapsed} onToggle={() => setExplorerOpenCollapsed(value => !value)} width={sidebarInnerWidth} theme={railTheme} iconSet={railIconSet} badges={explorerBadges}
-          onSelect={session => { selectTabSession(session); setFocusedPane('messages') }} onClose={closeSessionTab} /> : null}
-        sidebarExplorer={railExplorer}
-        sidebarSections={railSectionsOn ? {
+          onSelect={session => { selectTabSession(session); setFocusedPane('messages') }} onClose={closeSessionTab} />
+      }}</Drawn> : null}
+          explorer={railExplorer}
+          sections={railSectionsOn ? {
           current: railSection, barEdge: viewSpec.railSections === 'top' ? 'top' : 'bottom',
           heading: <RailSectionHeading section={railSection} width={sidebarWidth} theme={railTheme} newIcon={tuiIcon(railIconSet, 'new-session', '+')} onNewSession={openNewSessionModal} />,
           bar: <RailActivityBar section={railSection} sections={availableRailSections(workspacesEnabled)} onSelect={selectRailSection} width={sidebarWidth - 2} theme={railTheme} iconSet={railIconSet}
             edge={viewSpec.railSections === 'top' ? 'top' : 'bottom'} badges={railBadges} />,
         } : undefined}
-        sidebarStatus={<SidebarStatus theme={railTheme} iconSet={railIconSet} count={sidebarCountLabel} note={railFixed ? '' : sidebarFilterNote} onClearNote={() => { setSidebarTag(null); setSidebarActivity(null) }} />}
+          status={<SidebarStatus theme={railTheme} iconSet={railIconSet} count={sidebarCountLabel} note={railFixed ? '' : sidebarFilterNote} onClearNote={() => { setSidebarTag(null); setSidebarActivity(null) }} />}
+          coordinatorControls={<CoordinatorFilters theme={railTheme} iconSet={railIconSet} searchFocused={sessionSearchMode} onOpenMenu={setContextMenu}
+          onSearchFocus={() => { setComposerActive(false); setFocusedPane('sessions'); setSessionSearchMode(true) }} onSubmit={() => setSessionSearchMode(false)} />}
+          onNewSession={openNewSessionModal}
+          onProviderPress={openProviderMenu}
+          showRail={showRail}
+          sidebarWidth={sidebarWidth}
+          sidebarExtraRows={sidebarExtraRows}
+          mainContentHeight={mainContentHeight}
+          sidebarView={sidebarView}
+          effectiveFocus={effectiveFocus}
+          theme={railTheme}
+          coordinatorSidebarHeader={coordinatorSidebarHeader}
+          sidebarHeaderBaseText={sidebarHeaderBaseText}
+          toggleSidebarSort={toggleSidebarSort}
+          showToggleOutcome={showToggleOutcome}
+          sidebarSort={sidebarSort}
+          sidebarHeaderPrefixWidth={sidebarHeaderPrefixWidth}
+          sidebarProviderBadgeText={sidebarProviderBadgeText}
+          sidebarProviderAccent={sidebarProviderAccent}
+          workspacesEnabled={workspacesEnabled}
+          openSpaces={openSpaces}
+          fullScreenPopoverOpen={fullScreenPopoverOpen}
+          setAllProjects={setAllProjects}
+          allProjects={allProjects}
+          sidebarInnerWidth={sidebarInnerWidth}
+          sidebarRowBudget={sidebarRowBudget}
+          density={density}
+          sidebarScrollbarOptions={sidebarScrollbarOptions}
+          loadingSessions={loadingSessions}
+          sessions={sessions}
+          sidebarEntries={sidebarEntries}
+          sidebarScrollRef={sidebarScrollRef}
+          sidebarRowElements={sidebarRowElements}
+          previewEnabled={effectiveFocus === 'sessions' && !windowControlsBlocked} />
+      }}</Drawn>}
         onNewSession={openNewSessionModal}
         onOpenTabManager={tabManagerPluginOn ? openTabManagerFromStrip : undefined}
         surfacePanelAtBottom={surfacePanelAtBottom}
         mainContentHeight={mainContentHeight}
         theme={theme}
-        railTheme={railTheme}
-        showRail={showRail}
-        sidebarWidth={sidebarWidth}
-        sidebarExtraRows={sidebarExtraRows}
-        sidebarView={sidebarView}
-        effectiveFocus={effectiveFocus}
-        coordinatorSidebarHeader={coordinatorSidebarHeader}
-        sidebarHeaderBaseText={sidebarHeaderBaseText}
-        toggleSidebarSort={toggleSidebarSort}
-        showToggleOutcome={showToggleOutcome}
-        sidebarSort={sidebarSort}
-        sidebarHeaderPrefixWidth={sidebarHeaderPrefixWidth}
-        sidebarProviderBadgeText={sidebarProviderBadgeText}
-        onProviderPress={openProviderMenu}
-        sidebarProviderAccent={sidebarProviderAccent}
         workspacesEnabled={workspacesEnabled}
-        openSpaces={openSpaces}
         fullScreenPopoverOpen={fullScreenPopoverOpen}
-        setAllProjects={setAllProjects}
-        allProjects={allProjects}
-        sidebarInnerWidth={sidebarInnerWidth}
-        sidebarRowBudget={sidebarRowBudget}
-        density={density}
-        sidebarScrollbarOptions={sidebarScrollbarOptions}
-        loadingSessions={loadingSessions}
         sessions={sessions}
-        sidebarEntries={sidebarEntries}
-        sidebarScrollRef={sidebarScrollRef}
-        sidebarRowElements={sidebarRowElements}
         showTabs={showTabs}
         verticalTabsWidth={verticalTabsWidth}
         tabOptions={tabOptions}
@@ -7869,74 +7884,36 @@ function OpenTuiWorkspace({
         effectiveTaskPanelWidth={effectiveTaskPanelWidth}
         effectiveSurfacePanelWidth={effectiveSurfacePanelWidth}
         surfacePanelHeight={surfacePanelHeight}
-        taskPanelMessages={taskPanelVisible ? readPanelMessages() : NO_PANEL_MESSAGES}
-        composerLiveTodos={composerLiveTodos}
-        visibleTranscriptCards={taskPanelVisible ? visibleTranscriptCards : NO_PANEL_CARDS}
-        jumpToTranscriptIndex={jumpToTranscriptIndex}
-        taskPanelTab={taskPanelTab}
         surfacePanelOnRight={surfacePanelOnRight}
         surfacePanelElement={surfacePanelElement}
-        themeMode={themeMode}
-        providerMenuOpen={providerMenuOpen}
-        closeProviderMenu={closeProviderMenu}
-        presentationFocusMode={presentationFocusMode}
-        providerOptions={providerOptions}
-        providerMenuIndex={providerMenuIndex}
-        setProviderMenuIndex={setProviderMenuIndex}
-        chooseProvider={chooseProvider}
-        modelPickerOpen={modelPickerOpen}
         width={width}
         height={height}
-        composerAccentColor={composerAccentColor}
-        modelPickerTarget={modelPickerTarget}
-        modelPickerPermissionLabel={modelPickerPermissionLabel}
-        modelPickerOptions={modelPickerOptions}
-        modelPickerIndex={modelPickerIndex}
-        composerCopilotContextTier={composerCopilotContextTier}
-        modelPickerFocus={modelPickerFocus}
-        filteredModelPickerOptions={filteredModelPickerOptions}
-        modelPickerLoading={modelPickerLoading}
-        modelPickerError={modelPickerError}
-        modelPickerQuery={modelPickerQuery}
-        setModelPickerQuery={setModelPickerQuery}
-        setModelPickerIndex={setModelPickerIndex}
-        applyModelPickerOption={applyModelPickerOption}
-        compactModelPickerEffortOptions={compactModelPickerEffortOptions}
-        modelPickerEffortIndex={modelPickerEffortIndex}
-        setModelPickerEffortIndex={setModelPickerEffortIndex}
-        applyModelPickerEffort={applyModelPickerEffort}
-        compactModelPickerPermissionOptions={compactModelPickerPermissionOptions}
-        modelPickerPermissionIndex={modelPickerPermissionIndex}
-        setModelPickerPermissionIndex={setModelPickerPermissionIndex}
-        applyModelPickerPermission={applyModelPickerPermission}
-        modelPickerFocusedLabel={modelPickerFocusedLabel}
-        modelPickerFocusedOption={modelPickerFocusedOption}
-        modelPickerFocusedDescription={modelPickerFocusedDescription}
-        focusMode={focusMode}
         showBorders={showBorders}
-        transcriptViewMenuOpen={transcriptViewMenuOpen}
-        viewMenuItems={viewMenuItems}
         tabDisplay={tabDisplay}
-        editedBuiltinViews={editedBuiltinViews}
-        viewMenuOriginKey={viewMenuOriginRef.current ? viewMenuItemKey(viewMenuOriginRef.current.view, viewMenuOriginRef.current.customId) : null}
-        transcriptViewMenuIndex={transcriptViewMenuIndex}
-        setTranscriptViewMenuIndex={setTranscriptViewMenuIndex}
-        previewViewMenuItem={previewViewMenuItem}
-        chooseViewMenuItem={chooseViewMenuItem}
-        lightweightWindows={globalLightweightWindows}
-        commandPaletteOpen={commandPaletteOpen}
-        filteredCommands={filteredCommands}
-        paletteDisplayRows={paletteDisplayRows}
-        commandPaletteIndex={commandPaletteIndex}
-        commandPaletteBodyRows={commandPaletteBodyRows}
-        commandPaletteTopOffset={commandPaletteTopOffset}
-        commandPaletteQuery={commandPaletteQuery}
-        commandPaletteMouse={commandPaletteMouse}
-        chordHelpMouse={chordHelpMouse}
-        chordHelp={chordHelp}
-        composerDockHeight={composerDockHeight}
-        composerStatusBlockHeight={composerStatusBlockHeight}
-        toasts={toasts}
+        taskPanel={<Drawn from={[composerLiveTodosCell, taskPanelTabCell]}>{() => {
+        const composerLiveTodos = composerLiveTodosCell.get(), taskPanelTab = taskPanelTabCell.get()
+        return <TaskSidePanelFrame taskPanelVisible={taskPanelVisible} effectiveSurfacePanelWidth={effectiveSurfacePanelWidth} effectiveTaskPanelWidth={effectiveTaskPanelWidth} surfacePanelHeight={surfacePanelHeight} taskPanelMessages={taskPanelVisible ? readPanelMessages() : NO_PANEL_MESSAGES} composerLiveTodos={composerLiveTodos} selectedSession={selectedSession} theme={theme} visibleTranscriptCards={taskPanelVisible ? visibleTranscriptCards : NO_PANEL_CARDS} jumpToTranscriptIndex={jumpToTranscriptIndex} taskPanelTab={taskPanelTab} />
+      }}</Drawn>}
+        menus={<>
+        <Drawn from={[providerMenuOpenCell]}>{() => {
+        const providerMenuOpen = providerMenuOpenCell.get()
+        return providerMenuOpen ? <ProviderMenuOverlay themeMode={themeMode} theme={theme} close={closeProviderMenu} presentationFocusMode={presentationFocusMode} options={providerOptions} selected={providerMenuIndex} choose={chooseProvider} width={width} /> : null
+      }}</Drawn>
+        <Drawn from={[modelPickerOpenCell]}>{() => {
+        const modelPickerOpen = modelPickerOpenCell.get()
+        return modelPickerOpen ? <Drawn from={[composerCopilotContextTierCell, tuiEffortCell, tuiPermissionModeByKeyCell, tuiCodexApprovalByKeyCell, tuiCopilotPermissionModeByKeyCell]}>{() => {
+        const composerCopilotContextTier = composerCopilotContextTierCell.get(), tuiEffort = tuiEffortCell.get(), tuiPermissionModeByKey = tuiPermissionModeByKeyCell.get(), tuiCodexApprovalByKey = tuiCodexApprovalByKeyCell.get(), tuiCopilotPermissionModeByKey = tuiCopilotPermissionModeByKeyCell.get()
+        return <ModelPickerOverlay picker={modelPicker} themeMode={themeMode} theme={theme} width={width} height={height}
+          accent={composerAccentColor} contextTier={composerCopilotContextTier} effort={tuiEffort}
+          permissionModes={{ claude: tuiPermissionModeByKey, codex: tuiCodexApprovalByKey, copilot: tuiCopilotPermissionModeByKey }}
+          applyModel={applyModelPickerOption} applyEffort={applyModelPickerEffort} applyPermission={applyModelPickerPermission} />
+      }}</Drawn> : null
+      }}</Drawn>
+        <Drawn from={[transcriptViewMenuOpenCell, transcriptViewMenuIndexCell]}>{() => {
+        const transcriptViewMenuOpen = transcriptViewMenuOpenCell.get(), transcriptViewMenuIndex = transcriptViewMenuIndexCell.get()
+        return <TranscriptViewMenuOverlay transcriptViewMenuOpen={transcriptViewMenuOpen} width={width} height={height} viewMenuItems={viewMenuItems} editedBuiltinViews={editedBuiltinViews} viewMenuOriginKey={viewMenuOriginRef.current ? viewMenuItemKey(viewMenuOriginRef.current.view, viewMenuOriginRef.current.customId) : null} focusMode={focusMode} theme={theme} transcriptViewMenuIndex={transcriptViewMenuIndex} setTranscriptViewMenuIndex={setTranscriptViewMenuIndex} previewViewMenuItem={previewViewMenuItem} chooseViewMenuItem={chooseViewMenuItem} lightweightWindows={globalLightweightWindows} />
+      }}</Drawn>
+        </>}
       />
       {viewDraft ? (
         // The View Studio plugin is the editing panel; the root keeps the draft (the transcript draws with it) and the stored views.
@@ -7973,11 +7950,23 @@ function OpenTuiWorkspace({
         </box>
       ) : null}
 
-      <TranscriptSearchBar searchMode={searchMode} width={width} theme={theme} searchMatches={searchMatches} searchMatchIndex={searchMatchIndex} searchQuery={searchQuery} setSearchQuery={setSearchQuery} jumpToTranscriptIndex={jumpToTranscriptIndex} setSearchMode={setSearchMode} />
+      <Drawn from={[searchMatchIndexCell]}>{() => {
+        const searchMatchIndex = searchMatchIndexCell.get()
+        return <Drawn from={[searchMatchesCell, searchQueryCell]}>{() => {
+        const searchMatches = searchMatchesCell.get(), searchQuery = searchQueryCell.get()
+        return <TranscriptSearchBar searchMode={searchMode} width={width} theme={theme} searchMatches={searchMatches} searchMatchIndex={searchMatchIndex} searchQuery={searchQuery} setSearchQuery={setSearchQuery} jumpToTranscriptIndex={jumpToTranscriptIndex} setSearchMode={setSearchMode} />
+      }}</Drawn>
+      }}</Drawn>
 
-      <SessionSearchBar sessionSearchMode={sessionSearchMode && !(showRail && sidebarView === 'sessions')} width={width} theme={theme} filteredSessionsForSidebar={filteredSessionsForSidebar} sessions={sessions} sessionSearchQuery={sessionSearchQuery} setSessionSearchQuery={setSessionSearchQuery} sidebarEntries={sidebarEntries} setSelectedSessionKey={setSelectedSessionKey} setSessionSearchMode={setSessionSearchMode} />
+      <Drawn from={[filteredSessionsForSidebarCell, sessionSearchQueryCell, sidebarEntriesCell]}>{() => {
+        const filteredSessionsForSidebar = filteredSessionsForSidebarCell.get(), sessionSearchQuery = sessionSearchQueryCell.get(), sidebarEntries = sidebarEntriesCell.get()
+        return <SessionSearchBar sessionSearchMode={sessionSearchMode && !(showRail && sidebarView === 'sessions')} width={width} theme={theme} filteredSessionsForSidebar={filteredSessionsForSidebar} sessions={sessions} sessionSearchQuery={sessionSearchQuery} setSessionSearchQuery={setSessionSearchQuery} sidebarEntries={sidebarEntries} setSelectedSessionKey={setSelectedSessionKey} setSessionSearchMode={setSessionSearchMode} />
+      }}</Drawn>
 
-      <QuestionPickerOverlay pendingPermissions={pendingPermissions} width={width} questionPickerPlan={questionPickerPlan} questionFocusIndex={questionFocusIndex} theme={theme} questionSelections={questionSelections} questionOptionIndex={questionOptionIndex} questionFreeformAnswers={questionFreeformAnswers} questionFreeformEditing={questionFreeformEditing} permissionActionLoading={permissionActionLoading} permissionOptionIndex={permissionOptionIndex} resolvePermissionOptionIndex={resolvePermissionOptionIndex} />
+      <Drawn from={[questionFocusIndexCell, questionSelectionsCell, questionOptionIndexCell, questionFreeformAnswersCell, questionFreeformEditingCell, permissionActionLoadingCell, permissionOptionIndexCell]}>{() => {
+        const questionFocusIndex = questionFocusIndexCell.get(), questionSelections = questionSelectionsCell.get(), questionOptionIndex = questionOptionIndexCell.get(), questionFreeformAnswers = questionFreeformAnswersCell.get(), questionFreeformEditing = questionFreeformEditingCell.get(), permissionActionLoading = permissionActionLoadingCell.get(), permissionOptionIndex = permissionOptionIndexCell.get()
+        return <QuestionPickerOverlay pendingPermissions={pendingPermissions} width={width} questionPickerPlan={questionPickerPlan()} questionFocusIndex={questionFocusIndex} theme={theme} questionSelections={questionSelections} questionOptionIndex={questionOptionIndex} questionFreeformAnswers={questionFreeformAnswers} questionFreeformEditing={questionFreeformEditing} permissionActionLoading={permissionActionLoading} permissionOptionIndex={permissionOptionIndex} resolvePermissionOptionIndex={resolvePermissionOptionIndex} />
+      }}</Drawn>
 
       <ComposerAccessoryHost key={composerOwnerKey} turn={accessoryTurn} session={composerTargetSession ?? selectedSession}
         draft={composerDraft} disabled={composerSendState === 'sending'} visible={!composerWindowOpen && !composerHidden && !presentationHidesComposer}
@@ -7986,7 +7975,13 @@ function OpenTuiWorkspace({
 
       {/* Kept to the composer's column, or it paints over a rail running down beside it. */}
       <box marginLeft={composerAreaOffset} width={composerAreaWidth} flexShrink={0} flexDirection="column">
-        <ComposerStatusStack
+        <Drawn from={[liveStatusCell, livePromptSuggestionCell]}>{() => {
+        const liveStatus = liveStatusCell.get(), livePromptSuggestion = livePromptSuggestionCell.get()
+        return <Drawn from={[toolsRowActivitiesCell, visibleRunningToolCountCell, composerStatusMessageCell, visibleComposerErrorCell]}>{() => {
+        const toolsRowActivities = toolsRowActivitiesCell.get(), visibleRunningToolCount = visibleRunningToolCountCell.get(), composerStatusMessage = composerStatusMessageCell.get(), visibleComposerError = visibleComposerErrorCell.get()
+        return <Drawn from={[tuiEffortCell, composerWaitingStatusSeedCell]}>{() => {
+        const tuiEffort = tuiEffortCell.get(), composerWaitingStatusSeed = composerWaitingStatusSeedCell.get()
+        return <ComposerStatusStack
           presentationHidesComposer={presentationHidesComposer}
           liveStatus={liveStatus}
           visibleComposerSending={visibleComposerSending}
@@ -8005,7 +8000,7 @@ function OpenTuiWorkspace({
           densityState={densityState}
           composerSendStartedAt={composerSendStartedAt}
           composerWaitingStatusSeed={composerWaitingStatusSeed}
-          composerWaitingSuffix={composerWaitingSuffix}
+          composerWaitingSuffixCell={composerWaitingSuffixCell}
           workingAnimation={viewSpec.workingAnimation}
           composerWaitingOnUser={composerWaitingOnUser}
           reattachedRunning={reattachedRunning}
@@ -8028,19 +8023,35 @@ function OpenTuiWorkspace({
           liveAssistantTextCardVisible={liveAssistantTextCardVisible}
           composerAccentColor={composerAccentColor}
         />
+      }}</Drawn>
+      }}</Drawn>
+      }}</Drawn>
       </box>
 
       <box marginLeft={composerAreaOffset} width={composerAreaWidth} flexShrink={0} flexDirection="column">
         {!composerWindowOpen && !composerHidden && !presentationHidesComposer ? renderComposerMentionPanel(composerAreaWidth, Math.max(composerAreaWidth - 4, 20)) : null}
-        {!composerWindowOpen && !composerHidden && !presentationHidesComposer && !composerHistoryOpen && !composerStashOpen ? renderComposerSlashPanel(composerAreaWidth, Math.max(composerAreaWidth - 4, 20)) : null}
+        <Drawn from={[composerHistoryOpenCell, composerStashOpenCell]}>{() => {
+        const composerHistoryOpen = composerHistoryOpenCell.get(), composerStashOpen = composerStashOpenCell.get()
+        return !composerWindowOpen && !composerHidden && !presentationHidesComposer && !composerHistoryOpen && !composerStashOpen ? renderComposerSlashPanel(composerAreaWidth, Math.max(composerAreaWidth - 4, 20)) : null
+      }}</Drawn>
         {!composerWindowOpen && !composerHidden && !presentationHidesComposer ? renderComposerHistoryPanel(composerAreaWidth, Math.max(composerAreaWidth - 4, 20)) : null}
         {!composerWindowOpen && !composerHidden && !presentationHidesComposer ? renderComposerStashPanel(composerAreaWidth, Math.max(composerAreaWidth - 4, 20)) : null}
         {!composerWindowOpen && !composerHidden && !presentationHidesComposer ? renderComposerRewindPanel(composerAreaWidth, Math.max(composerAreaWidth - 4, 20)) : null}
-        {!composerWindowOpen && !composerHidden && !presentationHidesComposer && !composerHistoryOpen && !composerStashOpen ? renderComposerQueuePanel(composerAreaWidth, Math.max(composerAreaWidth - 4, 20)) : null}
+        <Drawn from={[composerHistoryOpenCell, composerStashOpenCell]}>{() => {
+        const composerHistoryOpen = composerHistoryOpenCell.get(), composerStashOpen = composerStashOpenCell.get()
+        return !composerWindowOpen && !composerHidden && !presentationHidesComposer && !composerHistoryOpen && !composerStashOpen ? renderComposerQueuePanel(composerAreaWidth, Math.max(composerAreaWidth - 4, 20)) : null
+      }}</Drawn>
       </box>
 
-      {composerTerminalTargets.length > 0 && !composerWindowOpen && !composerHidden && !presentationHidesComposer ? <TerminalTargetStrip targets={composerTerminalTargets} theme={theme} left={composerAreaOffset} width={composerAreaWidth} bottom={composerDockHeight + composerAccessoryRows} /> : null}
-      <ComposerDock
+      <Drawn from={[composerTerminalTargetsCell]}>{() => {
+        const composerTerminalTargets = composerTerminalTargetsCell.get()
+        return composerTerminalTargets.length > 0 && !composerWindowOpen && !composerHidden && !presentationHidesComposer ? <TerminalTargetStrip targets={composerTerminalTargets} theme={theme} left={composerAreaOffset} width={composerAreaWidth} bottom={composerDockHeight + composerAccessoryRows} /> : null
+      }}</Drawn>
+      <Drawn from={[voiceStatusCell, composerStatusHoverCell]}>{() => {
+        const voiceStatus = voiceStatusCell.get(), composerStatusHover = composerStatusHoverCell.get()
+        return <Drawn from={[composerTerminalTargetsCell, composerWaitingStatusSeedCell]}>{() => {
+        const composerTerminalTargets = composerTerminalTargetsCell.get(), composerWaitingStatusSeed = composerWaitingStatusSeedCell.get()
+        return <ComposerDock
         runWidgetCommand={runPluginCommandId}
         composerWindowOpen={composerWindowOpen}
         composerHidden={composerHidden}
@@ -8052,7 +8063,7 @@ function OpenTuiWorkspace({
         fullscreenMode={fullscreenMode}
         composerDockRouted={composerDockRouted}
         hideDockTitle={!viewSpec.composerTitle}
-        stripStatRow={stripStatRow}
+        stripStatRowCell={stripStatRowCell} composerStripCell={composerStripCell}
         dockBorderStyle={viewSpec.composerBorder === 'square' || viewSpec.composerBorder === 'rules' ? 'single' : viewSpec.composerBorder}
         dockBorderRules={viewSpec.composerBorder === 'rules'}
         stripLayout={viewSpec.stripLayout}
@@ -8073,13 +8084,12 @@ function OpenTuiWorkspace({
         composerDockTextareaWidth={composerDockTextareaWidth}
         composerSendStartedAt={composerSendStartedAt}
         composerWaitingStatusSeed={composerWaitingStatusSeed}
-        composerWaitingSuffix={composerWaitingSuffix}
+        composerWaitingSuffixCell={composerWaitingSuffixCell}
         workingAnimation={viewSpec.workingAnimation}
         composerWaitingOnUser={composerWaitingOnUser}
         renderComposerTextarea={renderComposerTextarea}
         submitComposerFromDock={submitComposerFromDock}
         composerDockTextareaHeight={composerDockTextareaHeight}
-        composerDockFooterStatsWidth={composerDockFooterStatsWidth}
         voiceStatus={voiceStatus}
         composerSlashHint={composerSlashHint}
         clickComposerStatus={clickComposerStatus}
@@ -8088,33 +8098,38 @@ function OpenTuiWorkspace({
         hoverComposerStatus={hoverComposerStatus}
         setComposerStatusHover={setComposerStatusHover}
         composerStatusHover={composerStatusHover}
-        dockShowsStatusBar={dockShowsStatusBar}
+        dockFooterCell={dockFooterCell}
         selectedSession={selectedSession}
-        composerDockFooterHintWidth={composerDockFooterHintWidth}
         visibleComposerSending={visibleComposerSending}
-        footerSegments={footerSegments}
         composerDockSendingHintSegments={composerDockSendingHintSegments}
         composerDockFooterHint={composerDockFooterHint}
       />
+      }}</Drawn>
+      }}</Drawn>
 
       <ComposerAccessoryHost key={`footer:${composerOwnerKey}`} placement="footer" turn={accessoryTurn} session={composerTargetSession ?? selectedSession}
         draft={composerDraft} disabled={composerSendState === 'sending'} visible={!composerWindowOpen && !composerHidden && !presentationHidesComposer}
         controller={composerAccessories.controller} isCurrent={composerAccessories.isCurrent} services={composerAccessoryServices}
         theme={theme} width={composerAreaWidth} viewportWidth={width} height={height} marginLeft={composerAreaOffset} />
 
-      {!searchMode && !fullscreenMode && !statusBarInDock ? (
+      <Drawn from={[footerSegmentsCell]}>{() => {
+        const footerSegments = footerSegmentsCell.get()
+        return !searchMode && !fullscreenMode && !statusBarInDock ? (
         <box backgroundColor={theme.surface2} marginLeft={composerAreaOffset} width={composerAreaWidth} paddingX={1} height={1} flexShrink={0} flexDirection="row" overflow="hidden">
           <box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
             <SpanText wrapMode="none" {...inlineSegmentPressProps(footerSegments, Math.max(composerAreaWidth - 2, 20))}>{renderInlineTextSegments(footerSegments, Math.max(composerAreaWidth - 2, 20), theme.dim)}</SpanText>
           </box>
           <TeammatesAttention inline theme={theme} width={Math.floor(composerAreaWidth / 3)} session={selectedSession} />
         </box>
-      ) : null}
+      ) : null
+      }}</Drawn>
 
 
       <TuiIconSetContext.Provider value={popupIconSet}>
       {folderPickerForNewSession ? (
-        <PluginSurfaceHost
+        <Drawn from={[newSessionCwdCell]}>{() => {
+        const newSessionCwd = newSessionCwdCell.get()
+        return <PluginSurfaceHost
           surfaceId="files"
           placement="overlay"
           cwd={newSessionCwd || gitRepoCwd}
@@ -8127,6 +8142,7 @@ function OpenTuiWorkspace({
           onClose={closeFolderPickerFor}
           onKeyHandlerReady={registerFolderPickerKeys}
         />
+      }}</Drawn>
       ) : null}
 
       {newSessionModalOpen && !folderPickerForNewSession ? (
@@ -8142,7 +8158,9 @@ function OpenTuiWorkspace({
       ) : null}
 
       {newSessionModalOpen && !folderPickerForNewSession ? (
-        <NewSessionModal
+        <Drawn from={[newSessionProviderCell, newSessionCwdCell, newSessionScratchCell, newSessionBusyCell]}>{() => {
+        const newSessionProvider = newSessionProviderCell.get(), newSessionCwd = newSessionCwdCell.get(), newSessionScratch = newSessionScratchCell.get(), newSessionBusy = newSessionBusyCell.get()
+        return <NewSessionModal
           theme={theme}
           width={width}
           height={height}
@@ -8157,9 +8175,14 @@ function OpenTuiWorkspace({
           onClose={() => { setNewSessionModalOpen(false); setNewSessionScratch(false) }}
           onKeyHandlerReady={(handler) => { newSessionKeyHandlerRef.current = handler }}
         />
+      }}</Drawn>
       ) : null}
 
-      {pluginOverlay ? <PluginOverlayHost
+      {pluginOverlay ? <Drawn from={[pluginOpenRequestsCell, scopedRepositoryOverlayCell, checkpointFocusPromptCell]}>{() => {
+        const pluginOpenRequests = pluginOpenRequestsCell.get(), scopedRepositoryOverlay = scopedRepositoryOverlayCell.get(), checkpointFocusPrompt = checkpointFocusPromptCell.get()
+        return <Drawn from={[editorInitialPathCell, editorInitialLineCell]}>{() => {
+        const editorInitialPath = editorInitialPathCell.get(), editorInitialLine = editorInitialLineCell.get()
+        return <PluginOverlayHost
         pluginOverlay={pluginOverlay}
         pluginSessionFor={pluginSessionFor}
         pluginSelectedDetail={pluginSelectedDetail}
@@ -8184,7 +8207,9 @@ function OpenTuiWorkspace({
         closePluginOverlay={closePluginOverlay}
         offerPopoverPlacement={viewDraft ? undefined : offerPopoverPlacement}
         registerPluginOverlayKeys={registerPluginOverlayKeys}
-      /> : null}
+      />
+      }}</Drawn>
+      }}</Drawn> : null}
 
       {attentionOpen ? (
         <box
@@ -8199,7 +8224,11 @@ function OpenTuiWorkspace({
       ) : null}
 
       {attentionOpen ? (
-        <AttentionInboxPopover
+        <Drawn from={[attentionRespondingIdCell]}>{() => {
+        const attentionRespondingId = attentionRespondingIdCell.get()
+        return <Drawn from={[attentionItemsCell]}>{() => {
+        const attentionItems = attentionItemsCell.get()
+        return <AttentionInboxPopover
           items={attentionItems}
           theme={theme}
           width={width}
@@ -8212,6 +8241,8 @@ function OpenTuiWorkspace({
           onKeyHandlerReady={(handler) => { attentionKeyHandlerRef.current = handler }}
           onDetach={() => offerPopoverPlacement('attention')}
         />
+      }}</Drawn>
+      }}</Drawn>
       ) : null}
 
       {fileHistoryPath && gitRepoCwd ? (
@@ -8239,7 +8270,9 @@ function OpenTuiWorkspace({
 
 
 
-      {composerWindowOpen && !presentationHidesComposer ? rectsAround(width, height, bodyRect(composerBackdropHole)).map((rect, index) => (
+      <Drawn from={[composerBackdropHoleCell]}>{() => {
+        const composerBackdropHole = composerBackdropHoleCell.get()
+        return composerWindowOpen && !presentationHidesComposer ? rectsAround(width, height, bodyRect(composerBackdropHole)).map((rect, index) => (
         <box
           key={`composer-backdrop:${index}`}
           id={`composer-backdrop:${index}`}
@@ -8251,9 +8284,12 @@ function OpenTuiWorkspace({
           backgroundColor={RGBA.fromValues(0, 0, 0, 0.35)}
           zIndex={59}
         />
-      )) : null}
+      )) : null
+      }}</Drawn>
 
-      <ComposerWindow
+      <Drawn from={[composerHistoryOpenCell, composerStashOpenCell]}>{() => {
+        const composerHistoryOpen = composerHistoryOpenCell.get(), composerStashOpen = composerStashOpenCell.get()
+        return <ComposerWindow
         runWidgetCommand={runComposerWindowWidgetCommand}
         composerWindowOpen={composerWindowOpen}
         presentationHidesComposer={presentationHidesComposer}
@@ -8266,7 +8302,7 @@ function OpenTuiWorkspace({
         composerWindowBorderTitle={composerWindowBorderTitle}
         composerTextareaRef={composerTextareaRef}
         composerWindowHeaderHeight={composerWindowHeaderHeight}
-        composerWindowMetaSegments={composerWindowMetaSegments}
+        composerWindowMetaSegmentsCell={composerWindowMetaSegmentsCell}
         composerWindowContentWidth={composerWindowContentWidth}
         composerWindowEditorHeight={composerWindowEditorHeight}
         renderComposerTextarea={renderComposerTextarea}
@@ -8289,9 +8325,14 @@ function OpenTuiWorkspace({
         composerWindowSendingHintSegments={composerWindowSendingHintSegments}
         composerWindowFooterHint={composerWindowFooterHint}
       />
+      }}</Drawn>
 
 
-      <GridSecondDivider
+      <Drawn from={[secondaryDividerHoveredCell]}>{() => {
+        const secondaryDividerHovered = secondaryDividerHoveredCell.get()
+        return <Drawn from={[splitDividerDraggingCell]}>{() => {
+        const splitDividerDragging = splitDividerDraggingCell.get()
+        return <GridSecondDivider
         arrangedVisible={arrangedVisible}
         fullscreenMode={fullscreenMode}
         windowZoom={windowZoom}
@@ -8305,10 +8346,18 @@ function OpenTuiWorkspace({
         splitDividerDragging={splitDividerDragging}
         theme={theme}
       />
+      }}</Drawn>
+      }}</Drawn>
 
       {/* Every border between neighbouring panes: the frame before it, its
           right or bottom border, redrawn so it is hittable, and dragged. */}
-      <WindowGroupDividers fullscreenMode={fullscreenMode} windowZoom={windowZoom} windowSurfacePeek={windowSurfacePeek} fittedWindows={fittedWindows} rectOf={bodyRectOf} hoveredWindowBorder={hoveredWindowBorder} splitDividerDragging={splitDividerDragging} setHoveredWindowBorder={setHoveredWindowBorder} setSplitDividerDragging={setSplitDividerDragging} theme={theme} />
+      <Drawn from={[hoveredWindowBorderCell]}>{() => {
+        const hoveredWindowBorder = hoveredWindowBorderCell.get()
+        return <Drawn from={[splitDividerDraggingCell]}>{() => {
+        const splitDividerDragging = splitDividerDraggingCell.get()
+        return <WindowGroupDividers fullscreenMode={fullscreenMode} windowZoom={windowZoom} windowSurfacePeek={windowSurfacePeek} fittedWindows={fittedWindows} rectOf={bodyRectOf} hoveredWindowBorder={hoveredWindowBorder} splitDividerDragging={splitDividerDragging} setHoveredWindowBorder={setHoveredWindowBorder} setSplitDividerDragging={setSplitDividerDragging} theme={theme} />
+      }}</Drawn>
+      }}</Drawn>
 
       {treeGeometry && !fullscreenMode && windowZoom === null && !windowSurfacePeek ? treeGeometry.dividers.map(divider => {
         const area = bodyRectOf('window-area')
@@ -8321,14 +8370,22 @@ function OpenTuiWorkspace({
           zIndex={40} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); treeDividerActivePathRef.current = divider.path; treeDividerCheckpointedRef.current = false; setTreeDividerDrag(divider.path) } }}
           onMouseDrag={event => { event.stopPropagation(); dragTreeDivider(divider.path, event) }}
           onMouseUp={event => { event.stopPropagation(); dragTreeDivider(divider.path, event); treeDividerActivePathRef.current = null; treeDividerCheckpointedRef.current = false; setTreeDividerDrag(null) }}>
-          <text fg={!showBorders ? theme.bg : treeDividerDrag === divider.path ? theme.cyan : theme.border} selectable={false} wrapMode="none">{vertical ? Array(Math.max(1, divider.rect.height - 2)).fill(showBorders ? '│' : ' ').join('\n') : (showBorders ? '─' : ' ').repeat(Math.max(1, divider.rect.width - 2))}</text>
+          <Drawn from={[treeDividerDragCell]}>{() => {
+        const treeDividerDrag = treeDividerDragCell.get()
+        return <text fg={!showBorders ? theme.bg : treeDividerDrag === divider.path ? theme.cyan : theme.border} selectable={false} wrapMode="none">{vertical ? Array(Math.max(1, divider.rect.height - 2)).fill(showBorders ? '│' : ' ').join('\n') : (showBorders ? '─' : ' ').repeat(Math.max(1, divider.rect.width - 2))}</text>
+      }}</Drawn>
         </box>
       }) : null}
-      {treeDividerDrag !== null ? <box id="tree-divider-drag" position="absolute" left={0} top={0} width={width} height={height}
+      <Drawn from={[treeDividerDragCell]}>{() => {
+        const treeDividerDrag = treeDividerDragCell.get()
+        return treeDividerDrag !== null ? <box id="tree-divider-drag" position="absolute" left={0} top={0} width={width} height={height}
         backgroundColor={RGBA.fromValues(0, 0, 0, 0)} zIndex={58}
         onMouseDrag={event => { event.stopPropagation(); dragTreeDivider(treeDividerDrag, event) }}
-        onMouseUp={event => { event.stopPropagation(); dragTreeDivider(treeDividerDrag, event); treeDividerActivePathRef.current = null; treeDividerCheckpointedRef.current = false; setTreeDividerDrag(null) }} /> : null}
-      {treeDividerDrag !== null ? (() => {
+        onMouseUp={event => { event.stopPropagation(); dragTreeDivider(treeDividerDrag, event); treeDividerActivePathRef.current = null; treeDividerCheckpointedRef.current = false; setTreeDividerDrag(null) }} /> : null
+      }}</Drawn>
+      <Drawn from={[treeDividerDragCell]}>{() => {
+        const treeDividerDrag = treeDividerDragCell.get()
+        return treeDividerDrag !== null ? (() => {
         const divider = treeGeometry?.dividers.find(entry => entry.path === treeDividerDrag)
         const area = bodyRectOf('window-area')
         if (!divider || !area) return null
@@ -8338,8 +8395,11 @@ function OpenTuiWorkspace({
           left={Math.max(0, Math.min(width - 26, area.x + divider.rect.x + (vertical ? divider.firstExtent + 1 : 2)))}
           top={Math.max(0, Math.min(height - 1, area.y + divider.rect.y + (vertical ? 1 : divider.firstExtent)))}
           width={Math.min(26, width)} theme={theme} label={`${divider.firstExtent} / ${extent - divider.firstExtent} ${vertical ? 'cols' : 'rows'}`} />
-      })() : null}
-      {splitDividerDragging ? (
+      })() : null
+      }}</Drawn>
+      <Drawn from={[splitDividerDraggingCell]}>{() => {
+        const splitDividerDragging = splitDividerDraggingCell.get()
+        return splitDividerDragging ? (
         // The divider drag, held by a full-screen layer for the same reason as the panel's.
         <box
           position="absolute"
@@ -8352,9 +8412,12 @@ function OpenTuiWorkspace({
           onMouseDrag={(event: { x: number; y: number }) => dragSplitDivider(event)}
           onMouseUp={() => endSplitDividerDrag()}
         />
-      ) : null}
+      ) : null
+      }}</Drawn>
 
-      {floatGesturing ? (
+      <Drawn from={[floatGesturingCell]}>{() => {
+        const floatGesturing = floatGesturingCell.get()
+        return floatGesturing ? (
         <box
           id="float-gesture-layer"
           position="absolute"
@@ -8367,8 +8430,11 @@ function OpenTuiWorkspace({
           onMouseDrag={(event: { x: number; y: number }) => moveFloatGesture(event)}
           onMouseUp={(event: { x: number; y: number }) => endFloatGesture(event)}
         />
-      ) : null}
-      {sessionPressing ? (
+      ) : null
+      }}</Drawn>
+      <Drawn from={[sessionPressingCell]}>{() => {
+        const sessionPressing = sessionPressingCell.get()
+        return sessionPressing ? (
         // Takes the gesture from the press onward (see sessionPressing). Before
         // the first frame it exists, the row itself still gets the release.
         <box
@@ -8383,34 +8449,51 @@ function OpenTuiWorkspace({
           onMouseDrag={(event: { x: number; y: number }) => sessionDragHandlers.move(event)}
           onMouseUp={(event: { x: number; y: number }) => sessionDragHandlers.release(event)}
         />
-      ) : null}
+      ) : null
+      }}</Drawn>
 
-      {projectedWindowGeometry ? (() => {
+      <Drawn from={[sessionDragCell, windowLayoutPreviewCell, savedWindowLayoutsCell]}>{() => {
+        const projectedWindowGeometry = readProjectedWindowGeometry()
+        if (!projectedWindowGeometry) return null
         const area = bodyWindowAreaRect()
         if (!area) return null
         const top = area.y - windowOverflowRows + projectedWindowGeometry.overflowRows
         return projectedWindowGeometry.rects.map((rect, index) => (
           <box key={index} id={`window-preview:${index}`} position="absolute"
             left={area.x + rect.x} top={top + rect.y} width={rect.width} height={rect.height}
-            zIndex={sessionDrag ? 899 : MODAL_CONTENT_Z_INDEX - 2}
+            zIndex={sessionDragCell.get() ? 899 : MODAL_CONTENT_Z_INDEX - 2}
             border borderStyle="double" borderColor={theme.cyan}
             title={` ${index + 1} `} titleColor={theme.cyan} />
         ))
-      })() : null}
-      {floatDockHint ? (
+      }}</Drawn>
+      <Drawn from={[floatDockHintCell]}>{() => {
+        const floatDockHint = floatDockHintCell.get()
+        return floatDockHint ? (
         <>
           <box id="float-dock-zone" position="absolute" top={floatDockHint.rect.y - bodyOrigin.y} left={floatDockHint.rect.x - bodyOrigin.x} width={floatDockHint.rect.width} height={floatDockHint.rect.height} zIndex={900} border borderStyle="double" borderColor={theme.cyan} />
           <box id="float-dock-ghost" position="absolute" top={Math.min(Math.max(0, floatDockHint.y - bodyOrigin.y + 1), height - 1)} left={Math.min(Math.max(0, floatDockHint.x - bodyOrigin.x + 2), Math.max(0, width - floatDockHint.label.length - 5))} height={1} zIndex={901} backgroundColor={theme.surface3}>
             <text fg={theme.cyan} wrapMode="none" selectable={false}>{` ⠿ ${floatDockHint.label} `}</text>
           </box>
         </>
-      ) : null}
-      <SessionDragOverlay sessionDrag={sessionDrag && { ...sessionDrag, x: sessionDrag.x - bodyOrigin.x, y: sessionDrag.y - bodyOrigin.y }} rectOf={bodyRectOf} windowAreaRect={bodyWindowAreaRect} nestedDragPreview={nestedDragPreview} windowNumberOffset={windowNumberOffset} windowKeyTitle={windowKeyTitle} windowItems={windowItems} hasPrimaryFrame={hasPrimaryFrame} theme={theme} height={height} width={width} />
-      <SplitDividerLabel splitDividerDragging={splitDividerDragging} splitDividerPoint={splitDividerPoint} width={width} theme={theme} fittedWindows={fittedWindows} splitSecondaryShare={splitSecondaryShare} arrangedLayout={arrangedLayout} splitReaderShare={splitReaderShare} rightPaneWidth={rightPaneWidth} readerRowBudget={readerRowBudget} />
+      ) : null
+      }}</Drawn>
+      <Drawn from={[sessionDragCell]}>{() => {
+        const sessionDrag = sessionDragCell.get()
+        return <SessionDragOverlay sessionDrag={sessionDrag && { ...sessionDrag, x: sessionDrag.x - bodyOrigin.x, y: sessionDrag.y - bodyOrigin.y }} rectOf={bodyRectOf} windowAreaRect={bodyWindowAreaRect} nestedDragPreview={readNestedDragPreview()} windowNumberOffset={windowNumberOffset} windowKeyTitle={windowKeyTitle} windowItems={windowItems} hasPrimaryFrame={hasPrimaryFrame} theme={theme} height={height} width={width} />
+      }}</Drawn>
+      <Drawn from={[splitDividerPointCell]}>{() => {
+        const splitDividerPoint = splitDividerPointCell.get()
+        return <Drawn from={[splitDividerDraggingCell]}>{() => {
+        const splitDividerDragging = splitDividerDraggingCell.get()
+        return <SplitDividerLabel splitDividerDragging={splitDividerDragging} splitDividerPoint={splitDividerPoint} width={width} theme={theme} fittedWindows={fittedWindows} splitSecondaryShare={splitSecondaryShare} arrangedLayout={arrangedLayout} splitReaderShare={splitReaderShare} rightPaneWidth={rightPaneWidth} readerRowBudget={readerRowBudget} />
+      }}</Drawn>
+      }}</Drawn>
 
       {windowControlMode && !windowControlsBlocked ? <WindowControlOverlay mode={windowControlMode} theme={theme} width={width} height={height}
         readWindows={readControlWindows} onPick={pickControlWindow} onMenu={openWindowControlMenu} /> : null}
-      {contextMenu ? (
+      <Drawn from={[contextMenuCell]}>{() => {
+        const contextMenu = contextMenuCell.get()
+        return contextMenu ? (
         <box
           id="context-menu-backdrop"
           position="absolute"
@@ -8422,9 +8505,14 @@ function OpenTuiWorkspace({
           backgroundColor={RGBA.fromValues(0, 0, 0, 0)}
           onMouseDown={() => setContextMenu(null)}
         />
-      ) : null}
-      {contextMenu ? (
-        <ContextMenu
+      ) : null
+      }}</Drawn>
+      <Drawn from={[contextMenuCell]}>{() => {
+        const contextMenu = contextMenuCell.get()
+        return contextMenu ? (
+        <Drawn from={[controlMenuTargetCell]}>{() => {
+        const controlMenuTarget = controlMenuTargetCell.get()
+        return <ContextMenu
           key={`${controlMenuTarget ?? ''}:${contextMenu.title}:${contextMenu.x}:${contextMenu.y}`}
           theme={theme}
           x={contextMenu.x - bodyOrigin.x}
@@ -8436,13 +8524,22 @@ function OpenTuiWorkspace({
           onClose={() => setContextMenu(null)}
           onKeyHandlerReady={(handler) => { contextMenuKeyHandlerRef.current = handler }}
         />
-      ) : null}
+      }}</Drawn>
+      ) : null
+      }}</Drawn>
 
-      {windowSwitcherOpen || windowBroadcastOpen ? (
+      <Drawn from={[windowSwitcherOpenCell, windowBroadcastOpenCell]}>{() => {
+        const windowSwitcherOpen = windowSwitcherOpenCell.get(), windowBroadcastOpen = windowBroadcastOpenCell.get()
+        return windowSwitcherOpen || windowBroadcastOpen ? (
         <box position="absolute" top={0} left={0} width={width} height={height} zIndex={MODAL_CONTENT_Z_INDEX - 1} backgroundColor={RGBA.fromValues(0, 0, 0, 0.35)} />
-      ) : null}
-      {windowSwitcherOpen ? (
-        <WorkspaceOverview recentOnly={recentWindowsOnly} controller={workspaceContext.controller} theme={theme} width={width} height={height}
+      ) : null
+      }}</Drawn>
+      <Drawn from={[windowSwitcherOpenCell]}>{() => {
+        const windowSwitcherOpen = windowSwitcherOpenCell.get()
+        return windowSwitcherOpen ? (
+        <Drawn from={[recentWindowsOnlyCell]}>{() => {
+        const recentWindowsOnly = recentWindowsOnlyCell.get()
+        return <WorkspaceOverview recentOnly={recentWindowsOnly} controller={workspaceContext.controller} theme={theme} width={width} height={height}
           onMove={node => { if (node.workspaceId && node.target) openMoveWorkspaceMenu(node.workspaceId, node.target, node.id.includes(':tab:')) }}
           onShelf={shelfOverviewWindow}
           onShelfMany={shelfOverviewWindows}
@@ -8450,12 +8547,17 @@ function OpenTuiWorkspace({
           onBatchAction={applyOverviewWindowAction}
           onPick={pickOverviewNode} onClose={() => setWindowSwitcherOpen(false)}
           onKeyHandlerReady={(handler) => { windowSwitcherKeyRef.current = handler }} />
-      ) : null}
-      {windowBroadcastOpen ? (
+      }}</Drawn>
+      ) : null
+      }}</Drawn>
+      <Drawn from={[windowBroadcastOpenCell]}>{() => {
+        const windowBroadcastOpen = windowBroadcastOpenCell.get()
+        return windowBroadcastOpen ? (
         <WindowBroadcastPopover targets={windowTargets.filter((target) => Boolean(target.session))} theme={theme} width={width} height={height}
           onSend={sendBroadcastPrompt} onClose={() => setWindowBroadcastOpen(false)}
           onKeyHandlerReady={(handler) => { windowBroadcastKeyRef.current = handler }} />
-      ) : null}
+      ) : null
+      }}</Drawn>
       {windowPickerOpen ? (
         // A click anywhere outside the menu closes it, as a menu does. At the
         // menu's own layer and before it in the tree: one layer down is the
@@ -8472,8 +8574,11 @@ function OpenTuiWorkspace({
           onMouseDown={() => setWindowPickerOpen(false)}
         />
       ) : null}
-      {windowPickerOpen ? (
-        <WindowLayoutPicker
+      {windowPickerOpen ? <Drawn from={[savedWindowLayoutsCell, windowLayoutPreviewCell, sessionDragCell]}>{() => {
+        const projectedWindowGeometry = readProjectedWindowGeometry()
+        return <Drawn from={[savedWindowLayoutsCell]}>{() => {
+        const savedWindowLayouts = savedWindowLayoutsCell.get()
+        return <WindowLayoutPicker
           theme={theme}
           width={width}
           height={height}
@@ -8492,15 +8597,28 @@ function OpenTuiWorkspace({
           onClose={() => { windowLayoutRestoreRequestRef.current += 1; setWindowPickerOpen(false) }}
           onKeyHandlerReady={setWindowPickerKeyHandler}
         />
-      ) : null}
+      }}</Drawn>
+      }}</Drawn> : null}
 
-      <SurfacePanelResizeLayer surfacePanelResizing={surfacePanelResizing} width={width} height={height} surfacePanelResizeFromRef={surfacePanelResizeFromRef} surfacePanelAtBottom={surfacePanelAtBottom} resizeSurfacePanelBy={resizeSurfacePanelBy} setSurfacePanelResizing={setSurfacePanelResizing} />
+      <Drawn from={[surfacePanelResizingCell]}>{() => {
+        const surfacePanelResizing = surfacePanelResizingCell.get()
+        return <SurfacePanelResizeLayer surfacePanelResizing={surfacePanelResizing} width={width} height={height} surfacePanelResizeFromRef={surfacePanelResizeFromRef} surfacePanelAtBottom={surfacePanelAtBottom} resizeSurfacePanelBy={resizeSurfacePanelBy} setSurfacePanelResizing={setSurfacePanelResizing} />
+      }}</Drawn>
 
       {/* Drawn at the root, over every piece of chrome: inside the main area they
           sat under the tab strip, the spaces bar and the window title buttons. */}
-      <CommandPaletteOverlay commandPaletteOpen={commandPaletteOpen} width={width} height={height} filteredCommands={filteredCommands} paletteDisplayRows={paletteDisplayRows} commandPaletteIndex={commandPaletteIndex} commandPaletteBodyRows={commandPaletteBodyRows} commandPaletteTopOffset={commandPaletteTopOffset} theme={theme} commandPaletteQuery={commandPaletteQuery} mouse={commandPaletteMouse} />
-      <ChordHelpOverlay chordHelp={chordHelp} width={width} height={height} areaHeight={height} composerDockHeight={0} composerStatusBlockHeight={0} toasts={toasts} theme={theme} mouse={chordHelpMouse} />
-      <PluginWidgetHost slot="viewport" theme={theme} width={width} height={height} zIndex={remoteCoordinatorTarget || contextMenu || windowSwitcherOpen || windowControlMode ? MODAL_SCRIM_Z_INDEX - 3 : 80} />
+      <Drawn from={[commandPaletteOpenCell]}>{() => {
+        const commandPaletteOpen = commandPaletteOpenCell.get()
+        return <CommandPaletteOverlay commandPaletteOpen={commandPaletteOpen} width={width} height={height} palette={commandPalette} commands={availablePaletteCommands} top={presentationFocusMode ? 2 : 4} theme={theme} mouse={commandPaletteMouse} />
+      }}</Drawn>
+      <Drawn from={[chordHelpCell]}>{() => {
+        const chordHelp = chordHelpCell.get()
+        return <ChordHelpOverlay chordHelp={chordHelp} width={width} height={height} areaHeight={height} composerDockHeight={0} composerStatusBlockHeight={0} toasts={toasts} theme={theme} mouse={chordHelpMouse} />
+      }}</Drawn>
+      <Drawn from={[remoteCoordinatorTargetCell, contextMenuCell, windowSwitcherOpenCell]}>{() => {
+        const remoteCoordinatorTarget = remoteCoordinatorTargetCell.get(), contextMenu = contextMenuCell.get(), windowSwitcherOpen = windowSwitcherOpenCell.get()
+        return <PluginWidgetHost slot="viewport" theme={theme} width={width} height={height} zIndex={remoteCoordinatorTarget || contextMenu || windowSwitcherOpen || windowControlMode ? MODAL_SCRIM_Z_INDEX - 3 : 80} />
+      }}</Drawn>
 
       {modalScrimOpen ? (
         <box
@@ -8514,7 +8632,9 @@ function OpenTuiWorkspace({
         />
       ) : null}
 
-      {pluginManagerOpen ? (
+      <Drawn from={[pluginManagerOpenCell]}>{() => {
+        const pluginManagerOpen = pluginManagerOpenCell.get()
+        return pluginManagerOpen ? (
         <PluginManagerPopover
           theme={theme}
           width={width}
@@ -8525,9 +8645,10 @@ function OpenTuiWorkspace({
           onKeyHandlerReady={(handler) => { pluginManagerKeyHandlerRef.current = handler }}
           onNotice={showNotice}
         />
-      ) : null}
+      ) : null
+      }}</Drawn>
 
-      {worktreeModalOpen || (worktreeConfirm && selectedWorktreeTask) ? (
+      {worktreeModalOpen || (worktreeConfirm && hasWorktreeTask) ? (
         // The worktree-tasks plugin draws the prompts; this host runs the git work and keeps what is open.
         <PluginSurfaceHost
           surfaceId={worktreeConfirm ? 'worktree-confirm' : 'worktree-new'}
@@ -8584,7 +8705,9 @@ function OpenTuiWorkspace({
         />
       ) : null}
 
-      {remoteCoordinatorTarget ? (
+      <Drawn from={[remoteCoordinatorTargetCell]}>{() => {
+        const remoteCoordinatorTarget = remoteCoordinatorTargetCell.get()
+        return remoteCoordinatorTarget ? (
         <RemoteCoordinatorPopover
           key={JSON.stringify(remoteCoordinatorTarget)}
           target={remoteCoordinatorTarget}
@@ -8594,11 +8717,14 @@ function OpenTuiWorkspace({
           onClose={() => setRemoteCoordinatorTarget(null)}
           onKeyHandlerReady={(handler) => { remoteCoordinatorKeyHandlerRef.current = handler }}
         />
-      ) : null}
+      ) : null
+      }}</Drawn>
 
       {!fullscreenMode ? <PluginWidgetHost slot="corner" theme={theme} width={width} height={height} zIndex={48} /> : null}
 
-      {exitConfirmOpen ? (
+      <Drawn from={[exitConfirmOpenCell]}>{() => {
+        const exitConfirmOpen = exitConfirmOpenCell.get()
+        return exitConfirmOpen ? (
         <box
           position="absolute"
           top={0}
@@ -8608,9 +8734,19 @@ function OpenTuiWorkspace({
           backgroundColor={RGBA.fromValues(0, 0, 0, 0.35)}
           zIndex={89}
         />
-      ) : null}
+      ) : null
+      }}</Drawn>
 
-      <ExitConfirmOverlay exitConfirmOpen={exitConfirmOpen} width={width} composerSendState={composerSendState} runningSessions={runningSessions} exitCleanupInProgress={exitCleanupInProgress} height={height} theme={theme} />
+      <Drawn from={[exitCleanupInProgressCell]}>{() => {
+        const exitCleanupInProgress = exitCleanupInProgressCell.get()
+        return <Drawn from={[exitConfirmOpenCell]}>{() => {
+        const exitConfirmOpen = exitConfirmOpenCell.get()
+        return <Drawn from={[runningSessionsCell]}>{() => {
+        const runningSessions = runningSessionsCell.get()
+        return <ExitConfirmOverlay exitConfirmOpen={exitConfirmOpen} width={width} composerSendState={composerSendState} runningSessions={runningSessions} exitCleanupInProgress={exitCleanupInProgress} height={height} theme={theme} />
+      }}</Drawn>
+      }}</Drawn>
+      }}</Drawn>
       </TuiIconSetContext.Provider>
     </box>
     </EngineeringFrame>
@@ -8622,6 +8758,8 @@ function OpenTuiWorkspace({
     </TuiIconSetContext.Provider>
     </TuiPopupIconSetContext.Provider>
   )
+  markRootRender(false)
+  return workspace
 }
 
 function scopeComposerHistory(
