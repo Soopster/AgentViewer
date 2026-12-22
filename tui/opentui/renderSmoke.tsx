@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import React, { useState } from 'react'
-import { testRender, act } from './testRender'
+import { testRender, act, watchCells } from './testRender'
 import { usePaste } from '@opentui/react'
 import { NEW_SESSION_LOADING_FRAMES, NewSessionModal } from './NewSessionModal'
 import { DARK_THEME as CYBER_THEME } from '../theme'
@@ -89,6 +89,10 @@ try {
   assertFrameIncludes(loadingFrame, 'Creating and loading session')
   if (!NEW_SESSION_LOADING_FRAMES.some((frame) => loadingFrame.includes(frame))) {
     throw new Error(`Expected animated new-session loading indicator:\n${loadingFrame}`)
+  }
+  const { frames, runs } = await watchCells(modalSetup, 800)
+  if (frames !== 0 || new Set(runs.map((run) => run.text)).size < 3) {
+    throw new Error(`The new-session indicator should turn without drawing a frame: ${frames} frames, ${JSON.stringify(runs)}`)
   }
 } finally {
   act(() => {

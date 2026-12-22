@@ -14,7 +14,7 @@ import { petPresentation } from '../../lib/tamagotchi/model'
 import { petStore } from '../../lib/tamagotchi/store'
 import { formatSessionTitle } from '../format'
 import { DARK_THEME } from '../theme'
-import { act, testRender } from './testRender'
+import { act, testRender, watchCells } from './testRender'
 import { PluginSurfaceHost } from './shell/PluginSurfaceHost'
 import { ComposerStatusWidgetHost, PluginWidgetHost } from './shell/PluginWidgetHost'
 import type { TuiPluginKeyHandler } from './shell/pluginTypes'
@@ -90,6 +90,9 @@ try {
   await until('[Hatch]')
   await key('return')
   await until('Hatchling')
+  const pet = await watchCells(setup, 4400)
+  assert.ok(pet.runs.length > 0 && new Set(pet.runs.map(run => `${run.y}:${run.text}`)).size > 1, 'the pet moves')
+  assert.ok(pet.frames <= 1, `the pet drew ${pet.frames} frames`)
   const profile = petPresentation(await petStore().read(), false, Date.now())
   await until(profile.species)
   await key('s')

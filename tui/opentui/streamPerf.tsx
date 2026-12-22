@@ -4,7 +4,8 @@
 // React render time per second of streaming, for each kind of delta a provider sends.
 //
 //   npm run tui:streamperf
-//   STREAM_KIND=text|subagent|tool-input   one kind (default: each in its own process)
+//   STREAM_DEBUG_FRAMES=1   what asked for each frame, and whether it changed anything
+//   STREAM_KIND=quiet|text|subagent|tool-input   one kind (default: each in its own process)
 //   STREAM_SECONDS=8 STREAM_MESSAGES=600 STREAM_DELTAS_PER_SEC=100
 import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
@@ -15,7 +16,7 @@ import { installRenderCounts } from './renderCounts'
 import type { Session } from '../../lib/types'
 import type { TuiDensity } from '../theme'
 
-const KINDS = ['text', 'subagent', 'tool-input'] as const
+const KINDS = ['quiet', 'text', 'subagent', 'tool-input'] as const
 type Kind = typeof KINDS[number]
 const kind = process.env.STREAM_KIND as Kind | undefined
 const seconds = Number(process.env.STREAM_SECONDS) || 6
@@ -128,6 +129,36 @@ const send = (index: number) => {
 }
 await wait(300)
 renderMs = 0; worst = 0; commits = 0
+// Frames drawn, and those that left every cell as it was. Truecolour, so moving markers write their own cells.
+Object.defineProperty(setup.renderer, 'capabilities', { configurable: true, get: () => ({ rgb: true }) })
+type Loop = { loop(...args: unknown[]): Promise<void>; requestRender(): void }
+const internals = setup.renderer as unknown as Loop
+const { loop, requestRender } = internals
+const hash = (globalThis as unknown as { Bun: { hash(data: ArrayBufferView): bigint } }).Bun.hash
+const cells = () => {
+  try { return setup.renderer.currentRenderBuffer.withBuffers(({ char, fg, bg, attributes }) => [char, fg, bg, attributes].map(hash).join()) } catch { return null }
+}
+let frames = 0, unchanged = 0
+let look: string | null = null, asked: string | null = null, drawn: string | null = null
+const reasons = new Map<string, number>()
+const judge = () => {
+  const now = cells()
+  if (drawn === null || now === null) return
+  if (now === look) unchanged += 1
+  const reason = `${now === look ? 'unchanged' : 'changed'} ${drawn}`
+  reasons.set(reason, (reasons.get(reason) ?? 0) + 1)
+  look = now
+}
+internals.requestRender = function () {
+  if (process.env.STREAM_DEBUG_FRAMES && asked === null) asked = (new Error().stack ?? '').split('\n').slice(2, 14).map((line) => line.trim().replace(/^at |\(?\/.*\/(?=[^/]+$)/g, '')).join(' < ')
+  return requestRender.call(this)
+}
+// The screen as a frame finds it is what the one before left.
+internals.loop = function (...args) {
+  judge()
+  drawn = asked ?? 'a frame'; asked = null; frames += 1
+  return loop.apply(this, args)
+}
 renderCounter?.start()
 const roots = readRootRenderCount()
 const cpu = process.cpuUsage()
@@ -135,7 +166,7 @@ const started = performance.now()
 let sent = 0
 while (performance.now() - started < seconds * 1000) {
   const due = Math.floor((performance.now() - started) / 1000 * perSecond)
-  while (sent < due) send(sent++)
+  while (kind !== 'quiet' && sent < due) send(sent++)
   await wait(4)
 }
 const used = process.cpuUsage(cpu)
@@ -147,8 +178,10 @@ console.log(JSON.stringify({
   cpuMsPerSec: round((used.user + used.system) / 1000 / elapsed),
   rootRendersPerSec: round((readRootRenderCount() - roots) / elapsed),
   commitsPerSec: round(commits / elapsed),
+  framesPerSec: round(frames / elapsed), unchangedFrames: unchanged,
   renderMsPerSec: round(renderMs / elapsed), worstRenderMs: round(worst),
 }))
 renderCounter?.report(sent, 'delta')
+if (process.env.STREAM_DEBUG_FRAMES) for (const [reason, count] of [...reasons].sort((a, b) => b[1] - a[1]).slice(0, 8)) console.error(`${count}x ${reason}`)
 if (process.env.STREAM_DEBUG_FRAME) { await setup.flush(); console.log(setup.captureCharFrame()) }
 process.exit(0)

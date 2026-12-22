@@ -2,7 +2,7 @@
 import React, { useState } from 'react'
 import { useKeyboard } from '@opentui/react'
 import assert from 'node:assert/strict'
-import { testRender, act } from './testRender'
+import { testRender, act, watchCells } from './testRender'
 import { CodexThinkingPreview } from './app/overlays/CodexThinkingPreview'
 import { getThemePalette } from '../theme'
 import type { ThinkingBlock } from '../../lib/types'
@@ -31,6 +31,11 @@ try {
   assert.ok(!frame.includes('Earlier summary'), 'the compact preview shows the latest summary')
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 1100)); await setup.flush() })
   assert.match(setup.captureCharFrame(), /Thinking 19s/, 'elapsed time updates without another provider event')
+  const { frames, runs } = await watchCells(setup, 2300)
+  assert.equal(frames, 0, 'the seconds do not redraw the screen')
+  const title = setup.captureCharFrame().split('\n').findIndex(line => line.includes('Thinking'))
+  assert.ok(runs.length >= 2 && runs.every(run => run.y === title && /^Thinking [12]\ds/.test(run.text)), JSON.stringify(runs))
+  assert.equal(runs[0]!.x, setup.captureCharFrame().split('\n')[title]!.indexOf('Thinking'), 'written where the title is')
   console.log('OpenTUI Codex thinking preview: unknown usage, latest summary, reported counts and ticking elapsed time passed')
 } finally { await act(async () => { setup.renderer.destroy() }) }
 const completedCards = [undefined, undefined, 193].map((tokens, index) => formatTranscriptCard({

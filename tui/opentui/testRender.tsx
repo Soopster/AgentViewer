@@ -3,6 +3,9 @@ import { act as reactAct, useMemo, type ReactNode } from 'react'
 import { SyntaxStyle } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
 import { testRender as upstreamTestRender } from '@opentui/react/test-utils'
+import { installFrameRequests } from './frameRequests'
+
+installFrameRequests()
 
 /**
  * OpenTUI 0.6 writes each frame to the terminal asynchronously, so a synchronous capture that lands
@@ -70,6 +73,31 @@ export async function testRender(...args: Parameters<typeof upstreamTestRender>)
   setup.flush = async (...flushArgs) => { await flush(...flushArgs); await untilDrained(captureCharFrame) }
   setup.renderOnce = async () => { await renderOnce(); await untilDrained(captureCharFrame) }
   return setup
+}
+
+/**
+ * What moves on its own over `ms`: the frames drawn, and the runs written straight to the terminal
+ * (`app/cellAnimation.tsx`), which no capture shows. Waits outside `act`, which draws a frame of its own.
+ */
+export async function watchCells(setup: TestSetup, ms: number): Promise<{ frames: number; runs: Array<{ x: number; y: number; text: string }> }> {
+  Object.defineProperty(setup.renderer, 'capabilities', { configurable: true, get: () => ({ rgb: true }) })
+  const session = (setup.renderer as unknown as { nativeSession: { write(bytes: Uint8Array): boolean } }).nativeSession
+  const write = session.write.bind(session)
+  const written: string[] = []
+  let frames = 0
+  const count = () => { frames += 1 }
+  await settleScreen(setup)
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  session.write = (bytes) => { written.push(new TextDecoder().decode(bytes)); return write(bytes) }
+  setup.renderer.on('frame', count)
+  await new Promise((resolve) => setTimeout(resolve, ms))
+  setup.renderer.off('frame', count)
+  session.write = write
+  const runs = written.flatMap((bytes) => bytes.split(/(?=\x1b\[\d+;\d+H)/).flatMap((run) => {
+    const at = /^\x1b\[(\d+);(\d+)H/.exec(run)
+    return at ? [{ x: Number(at[2]) - 1, y: Number(at[1]) - 1, text: run.replace(/\x1b(?:\[[\d;]*[Hm]|8)/g, '') }] : []
+  }))
+  return { frames, runs }
 }
 
 type SyntaxStyleDefinitions = Parameters<typeof SyntaxStyle.fromStyles>[0]

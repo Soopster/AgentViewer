@@ -6,7 +6,7 @@ import path from 'node:path'
 // The layout is saved under the working directory; keep the smoke out of the real one.
 process.chdir(mkdtempSync(path.join(tmpdir(), 'omni-bar-smoke-')))
 import { useState } from 'react'
-import { act, testRender } from './testRender'
+import { act, testRender, watchCells } from './testRender'
 import { DARK_THEME } from '../theme'
 import { OmniActions, OmniBar } from '../../plugins/omni-bar/tui'
 import type { TuiPluginKeyHandler } from './shell/pluginTypes'
@@ -89,6 +89,9 @@ const screen = () => setup.captureCharFrame()
 try {
   await settle()
   assert(screen().includes('Editing reader') && screen().includes('3 running') && screen().includes('1 needs input'))
+  const ticking = await watchCells(setup, 2300)
+  assert.equal(ticking.frames, 0, 'the running time does not redraw the screen')
+  assert.ok(ticking.runs.length >= 2 && ticking.runs.every(run => /^2m \ds$/.test(run.text) && screen().split('\n')[run.y]!.slice(run.x).startsWith('2m ')), JSON.stringify(ticking.runs))
   await act(async () => { update('/new-project', 160) })
   await settle()
   assert(screen().includes('fresh-branch') && screen().includes('3 changed'))

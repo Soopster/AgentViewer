@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useFrameOnChange } from './useFrameOnChange'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useRenderer } from '@opentui/react'
 import { TextAttributes, parseColor, type BoxRenderable, type RGBA, type TabSelectRenderable } from '@opentui/core'
@@ -142,6 +143,8 @@ export function SessionTabConnection(props: {
   }), [props.foreground, props.background, props.inactiveForeground, props.inactiveBackground, props.hoverForeground, props.hoverBackground, props.alternateHoverBackground, props.bubbleClose?.hoverColor, props.pillForeground, props.pillBackground, props.windowsBackground, props.windowsInactiveBackground, props.segmentBackground, props.inactiveLabel, props.initialColors])
   const palette = useRef(colors)
   useLayoutEffect(() => { latest.current = props; palette.current = colors })
+  // Drawn after the scene, so nothing in it changes when these do.
+  useFrameOnChange(JSON.stringify(props, (key, value: unknown) => key === 'tabs' ? undefined : value instanceof Map ? [...value] : value))
   useEffect(() => {
     const paint = (buffer: Parameters<Parameters<typeof renderer.addPostProcessFn>[0]>[0]) => {
       const current = latest.current

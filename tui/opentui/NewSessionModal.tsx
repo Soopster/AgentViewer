@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import type { AgentProvider } from '../../lib/types'
 import { formatProviderLabel } from '../format'
 import type { TuiThemePalette } from '../theme'
+import { Spinner } from './app/chrome'
 
 export type NewSessionKeyEvent = {
   name: string
@@ -69,15 +70,6 @@ export function NewSessionModal({
 }: Props) {
   const title = useTuiPopupTitle('New agent session', 'new-session')
   const [row, setRow] = useState<Row>('folder')
-  const [loadingFrame, setLoadingFrame] = useState(0)
-
-  useEffect(() => {
-    if (!busy) return undefined
-    const timer = setInterval(() => {
-      setLoadingFrame((current) => (current + 1) % NEW_SESSION_LOADING_FRAMES.length)
-    }, 90)
-    return () => clearInterval(timer)
-  }, [busy])
 
   const handleKey = useCallback((key: NewSessionKeyEvent) => {
     if (busy) return
@@ -153,12 +145,7 @@ export function NewSessionModal({
       {renderRow('scratch', 'Scratch', scratch ? 'on — no repository' : 'off', 'space toggle')}
       <box flexGrow={1} />
       <box height={1} paddingX={1} backgroundColor={theme.surface2}>
-        <text wrapMode="none">
-          {busy
-            ? <span fg={theme.amber}>{`${NEW_SESSION_LOADING_FRAMES[loadingFrame]} Creating and loading session…`}</span>
-            : null}
-        </text>
-        {busy ? null : <KeyHints hint="↑/↓ move · enter create · esc cancel" theme={theme} fg={theme.muted} onKey={handleKey as never} />}
+        {busy ? <Spinner label="Creating and loading session…" fg={theme.amber} frames={NEW_SESSION_LOADING_FRAMES} /> : <KeyHints hint="↑/↓ move · enter create · esc cancel" theme={theme} fg={theme.muted} onKey={handleKey as never} />}
       </box>
     </box>
   )

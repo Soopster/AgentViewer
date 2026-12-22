@@ -686,12 +686,20 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   waits, with its tab, until the next session takes its place. Root renders per selection 10 → 5 (`sidebar-walk`).
   **Anything derived from the pins must tolerate a pin that is neither a tab nor the selection.**
   `previewWindowSmoke.tsx` samples every frame between, because the settled frame is identical.
+- **Only a renderable on the screen can ask for a frame** (`frameRequests.ts`, installed in `start.tsx` and `testRender`).
+  OpenTUI also drew one after every React commit, while building a renderable and while throwing one away. Setters, `add` and
+  `remove` ask for their own, so nothing else is needed, except by something drawn from refs (a post-process painter, a frame
+  callback): that calls `useFrameOnChange` or it paints stale. The hover highlight waits 120ms after the last wheel tick; lighting
+  each passing row had added frames. Wheel over a real transcript: 50 → 31 frames for 30 ticks. `frameRequestsSmoke.tsx`.
+  `tui:streamperf` reports frames per second and how many changed nothing (`STREAM_DEBUG_FRAMES=1` says what asked): a turn that is
+  only waiting draws none; a reply at 20 deltas/s, 43 → 24 unchanged of about 170-190.
 - **What moves writes its own cells and draws no frame** (`AnimatedCells` in `app/cellAnimation.tsx`; tab strip in
   `app/tabSpinner.ts`). OpenTUI has no partial repaint, so each step used to redraw the whole scene: on a quiet session 50 of
   the 53 frames drawn every 20s were the idle ticker's. A step writes the run straight to the terminal (`nativeSession.write`),
   and any real frame paints that same look. **A step also spoils the renderer's record of its cells**: frames send only what
   differs from that record, so a marker stopping on the last painted look would be left as it was (`cellAnimationTerminalSmoke.ts`, a real PTY). It covers spinners,
-  pulse and flash statuses, running tool markers, vertical tabs and loading notices. **The hit test decides whether a cell is visible**, so
+  pulse and flash statuses, tool markers, tabs, notices, the pet, the island's bars, the desk's tape, and clocks (`ClockCells`, with
+  `useBeatValue` re-rendering its owner only when the time changes width). A new mover uses `LiveCells`; assert it with `watchCells`. **The hit test decides whether a cell is visible**, so
   nothing is drawn over a menu or a modal's dimming.
   Without RGB or the mouse it falls back to frames. `captureCharFrame` does not see steps: a smoke counts the writes. A
   `<text>` ignores `renderAfter`, so the run is a box over it (`selectable` lets a selection start there), and cells of a painted buffer

@@ -16,7 +16,7 @@
 // What renders here is cheap to re-render and isolated from the root: the clock
 // and the tape own their timers, so neither ticks the root or the panels; the
 // panels repaint on a 30s `now` and on their inputs.
-import { keyFromLabel, useWindowVisible } from '../../../tui/opentui/shell/sdk'
+import { CellHost, ClockCells, keyFromLabel, LiveCells, useBeatValue, useWindowVisible, type CellSpan } from '../../../tui/opentui/shell/sdk'
 import { popoverRootProps } from '../../../tui/opentui/shell/sdk'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TextAttributes } from '@opentui/core'
@@ -131,38 +131,37 @@ function initialPanels(): PanelState[] {
 
 // ── Pieces with their own clocks ─────────────────────────────────────────────
 
-const DeskClock = memo(function DeskClock() {
-  const [now, setNow] = useState(() => new Date())
-  const windowVisible = useWindowVisible()
-  useEffect(() => {
-    if (!windowVisible) return
-    const timer = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(timer)
-  }, [windowVisible])
-  const time = now.toLocaleTimeString('en-GB', { hour12: false })
+const clockTime = () => new Date().toLocaleTimeString('en-GB', { hour12: false })
+function clockDate(): string {
+  const now = new Date()
   const zone = now.toLocaleTimeString('en-US', { timeZoneName: 'short' }).split(' ').pop() ?? ''
   const date = now.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase().replace(/,/g, '')
+  return ` ${zone}  ${date} `
+}
+
+const DeskClock = memo(function DeskClock() {
+  const windowVisible = useWindowVisible()
+  const date = useBeatValue(1000, windowVisible, clockDate)
+  const time = clockTime()
   return (
-    <text wrapMode="none" bg={DESK_COLORS.redBar}>
-      <span fg={DESK_COLORS.white} attributes={BOLD}>{time}</span>
-      <span fg={DESK_COLORS.white}>{` ${zone}  ${date} `}</span>
-    </text>
+    <CellHost>
+      <text wrapMode="none" bg={DESK_COLORS.redBar}>
+        <span fg={DESK_COLORS.white} attributes={BOLD}>{time}</span>
+        <span fg={DESK_COLORS.white}>{date}</span>
+      </text>
+      <ClockCells text={time} read={clockTime} fg={DESK_COLORS.white} bold active={windowVisible} />
+    </CellHost>
   )
 })
 
 type TapeEntry = ReturnType<typeof deskTapeEntries>[number]
 
 const DeskTape = memo(function DeskTape({ entries, width, running }: { entries: TapeEntry[]; width: number; running: boolean }) {
-  const [offset, setOffset] = useState(0)
+  const offset = useRef(0)
   const windowVisible = useWindowVisible()
-  useEffect(() => {
-    if (!windowVisible || !running) return undefined
-    const timer = setInterval(() => setOffset((value) => value + 1), TAPE_STEP_MS)
-    return () => clearInterval(timer)
-  }, [running, windowVisible])
   // The tape is one long run of segments, read as a ring from `offset`.
   const segments = useMemo(() => {
-    const out: Array<{ text: string; fg: string; bold?: boolean }> = []
+    const out: CellSpan[] = []
     for (const entry of entries) {
       out.push({ text: `${entry.mark} `, fg: TONE_COLOR[entry.tone] })
       out.push({ text: entry.ticker, fg: DESK_COLORS.amber, bold: true })
@@ -173,11 +172,10 @@ const DeskTape = memo(function DeskTape({ entries, width, running }: { entries: 
     return out
   }, [entries])
   const totalLength = segments.reduce((sum, segment) => sum + segment.text.length, 0)
-  const visible = useMemo(() => {
+  const visible = (): CellSpan[] => {
     if (totalLength === 0) return [{ text: deskFit(' NO SECURITIES ON THE TAPE', width), fg: DESK_COLORS.dim }]
-    const start = offset % totalLength
-    const out: Array<{ text: string; fg: string; bold?: boolean }> = []
-    let skip = start
+    const out: CellSpan[] = []
+    let skip = offset.current % totalLength
     let remaining = width
     // Walk the ring twice at most: enough to fill any width the tape is shorter than.
     for (let lap = 0; lap < Math.ceil(width / totalLength) + 2 && remaining > 0; lap += 1) {
@@ -191,14 +189,15 @@ const DeskTape = memo(function DeskTape({ entries, width, running }: { entries: 
       }
     }
     return out
-  }, [offset, segments, totalLength, width])
+  }
   return (
     <box height={1} width={width} backgroundColor={DESK_COLORS.chrome}>
       <text wrapMode="none">
-        {visible.map((segment, index) => (
+        {visible().map((segment, index) => (
           <span key={index} fg={segment.fg} attributes={segment.bold ? BOLD : undefined}>{segment.text}</span>
         ))}
       </text>
+      <LiveCells read={visible} periodMs={TAPE_STEP_MS} active={windowVisible && running} width={width} onBeat={() => { offset.current += 1 }} />
     </box>
   )
 })

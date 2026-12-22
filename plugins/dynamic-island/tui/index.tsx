@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
-import { KeyHints, SEGMENT_CAPS, useTuiIcons } from '../../../tui/opentui/shell/sdk'
+import { AnimatedCells, CellHost, useWindowVisible, KeyHints, SEGMENT_CAPS, useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import { tuiActivityFeed as feed } from '../../../lib/plugins/activityFeed'
 import { observeTranscripts, type ObservedTranscript } from '../../../lib/plugins/observedTranscripts'
@@ -29,6 +29,7 @@ const statusColors: Record<ActivityStatus, string> = {
 const tileGlyphs: Record<ActivityStatus, string> = { 'needs-input': '?', error: '!', running: '▶', waiting: '…', success: '✓', info: 'i' }
 const BAR_FRAMES = ['▂▅▃▆', '▅▂▆▃', '▃▆▂▅', '▆▃▅▂'] as const
 const BAR_FRAME_MS = 400
+const BAR_LOOKS = BAR_FRAMES.map(bars => ({ text: ` ${bars} `, fg: ISLAND.bars }))
 /** Coalesce streaming changes into one summary per second. */
 const TASK_SUMMARY_MS = 1000
 const expandedListeners = new Set<() => void>()
@@ -139,28 +140,17 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
   </box>
 }
 
-/** The running rows' bars move only while the panel is open, so an idle app never redraws for them. */
-function useBarFrame(moving: boolean): string {
-  const [frame, setFrame] = useState(0)
-  useEffect(() => {
-    if (!moving) return undefined
-    const timer = setInterval(() => setFrame(value => (value + 1) % BAR_FRAMES.length), BAR_FRAME_MS)
-    return () => clearInterval(timer)
-  }, [moving])
-  return BAR_FRAMES[frame]!
-}
-
 function IslandSurface({ services, theme, width, height, registerKeys, close }: TuiPluginViewProps) {
   const items = useExpandedActivity(feed)
   useLayoutEffect(claimExpanded, [])
   useEffect(() => tuiNotifications.hold(), [])
+  const windowVisible = useWindowVisible()
   const [cursor, setCursor] = useState(0)
   const actions = useActivityActions({ feed, notifications: tuiNotifications, control: services['activity-control'], navigation: services['session-navigation'], close })
   const { status } = actions
   const selected = Math.min(cursor, Math.max(0, items.length - 1))
   const popWidth = Math.max(1, Math.min(width - 2, 72))
   const inner = Math.max(0, popWidth - 2)
-  const bars = useBarFrame(items.some(item => item.status === 'running'))
   const move = (index: number) => { setCursor(Math.max(0, Math.min(items.length - 1, index))); actions.disarm() }
   useEffect(() => {
     registerKeys(key => {
@@ -242,7 +232,10 @@ function IslandSurface({ services, theme, width, height, registerKeys, close }: 
             <text fg={active ? ISLAND.text : background} flexShrink={0} selectable={false}>{active ? '›' : ' '}</text>
             <text bg={statusColors[item.status]} fg={ISLAND.bg} flexShrink={0} wrapMode="none" selectable={false}><b>{` ${toBmpSafe(tileGlyphs[item.status])} `}</b></text>
             <text fg={ISLAND.text} flexGrow={1} flexShrink={1} minWidth={0} wrapMode="none" truncate selectable={false}>{` ${toBmpSafe(title)}`}</text>
-            {running ? <text fg={ISLAND.bars} flexShrink={0} wrapMode="none" selectable={false}>{` ${bars} `}</text> : null}
+            {running ? <box flexShrink={0}><CellHost>
+              <text fg={ISLAND.bars} wrapMode="none" selectable={false}>{BAR_LOOKS[0]!.text}</text>
+              <AnimatedCells frames={BAR_LOOKS} periodMs={BAR_FRAME_MS} active={windowVisible} />
+            </CellHost></box> : null}
           </box>
           {second ? <text fg={ISLAND.dim} wrapMode="none" truncate selectable={false}>{`     ${toBmpSafe(second)}`}</text> : null}
           {active ? lines.map((line, row) => <box key={row} height={1} flexShrink={0} flexDirection="row" paddingLeft={5}>

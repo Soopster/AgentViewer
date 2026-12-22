@@ -19,7 +19,7 @@ export function paintTabSpinner(tabs: TabSelectRenderable | null, buffer: Optimi
 /** Turns the mark on every tab whose value `running` holds. */
 export function startTabSpinner(renderer: CliRenderer, tabs: TabSelectRenderable, running: ReadonlySet<unknown>, frames: readonly string[]): () => void {
   let index = 0
-  let cells: Array<{ x: number; fg: RGBA }> = []
+  let cells: Array<{ x: number; fg: RGBA; attributes: number }> = []
   const glyph = () => frames[index % frames.length]!
   const pass = (buffer: OptimizedBuffer) => {
     const offset = (tabs as unknown as { scrollOffset?: number }).scrollOffset ?? 0
@@ -37,7 +37,7 @@ export function startTabSpinner(renderer: CliRenderer, tabs: TabSelectRenderable
   passes.set(tabs, pass)
   const stop = subscribeAnimationBeat(ANIMATION_STEP_MS, () => {
     index += 1
-    if (cells.length && stepCells(renderer, tabs.num, cells.map(({ x, fg }) => ({ x, y: tabs.y, glyph: glyph(), fg }))) === 'unsupported') renderer.requestRender()
+    if (cells.length && stepCells(renderer, tabs.num, cells.map(({ x, fg, attributes }) => ({ x, y: tabs.y, glyph: glyph(), columns: 1, fg, attributes }))) === 'unsupported') renderer.requestRender()
   })
   return () => {
     stop()

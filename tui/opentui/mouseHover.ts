@@ -3,6 +3,7 @@ import { useRenderer } from '@opentui/react'
 import { useEffect } from 'react'
 
 type Point = { x: number; y: number }
+const HOVER_AFTER_SCROLL_MS = 120
 type HoverRegion = { node: Renderable; top: number; bottom: number; strength: number }
 
 /** OpenTUI exposes setters for mouse handlers. Keep the installed runtime's
@@ -49,6 +50,9 @@ export function useMouseHover(textColor: string) {
     let owner: Renderable | undefined
     let restore: (() => void) | undefined
     let mask = new Float32Array(0)
+    // The highlight is on the screen, so taking it away needs a frame.
+    let shown = false
+    let settle: ReturnType<typeof setTimeout> | undefined
     const { r, g, b } = parseColor(textColor)
     const matrix = new Float32Array([
       0, 0, 0, r,
@@ -61,8 +65,20 @@ export function useMouseHover(textColor: string) {
       restore = undefined
       owner = undefined
       pointer = undefined
+      shown = false
     }
     renderer.root.onMouse = event => {
+      if (event.type === 'scroll') {
+        // Rows pass under a still pointer: a highlight for each would be a frame between every two of the
+        // scroll's own. The row it was on takes it away as it leaves; the one it stops on gets it after.
+        if (settle) clearTimeout(settle)
+        const at = { x: event.x, y: event.y }
+        settle = setTimeout(() => {
+          settle = undefined
+          if (!renderer.isDestroyed) hover(Renderable.renderablesByNumber.get(renderer.hitTest(at.x, at.y)), at)
+        }, HOVER_AFTER_SCROLL_MS)
+        return
+      }
       if (event.type === 'drag' || event.source || event.isDragging) {
         clear()
         return
@@ -74,6 +90,12 @@ export function useMouseHover(textColor: string) {
       const target = event.type === 'out'
         ? Renderable.renderablesByNumber.get(renderer.hitTest(point.x, point.y))
         : event.target ?? undefined
+      if (settle && event.type !== 'move') return
+      if (settle) clearTimeout(settle)
+      settle = undefined
+      hover(target, point)
+    }
+    const hover = (target: Renderable | undefined, point: Point) => {
       const next = hoverRegion(target, point)
       if (next?.node === owner) {
         if (owner && pointer?.y !== point.y && owner instanceof SelectRenderable) renderer.requestRender()
@@ -107,6 +129,7 @@ export function useMouseHover(textColor: string) {
       const prior = node.renderAfter
       const paint: NonNullable<Renderable['renderAfter']> = function (buffer, deltaTime) {
         prior?.call(this, buffer, deltaTime)
+        shown = false
         if (!pointer || renderer.getSelection()?.isDragging) return
         const region = hoverRegion(node, pointer)
         if (!region || region.node !== node) return
@@ -136,19 +159,21 @@ export function useMouseHover(textColor: string) {
           }
         }
         buffer.colorMatrix(matrix, mask.subarray(0, used), region.strength, TargetChannel.BG)
+        shown = true
       }
       node.renderAfter = paint
       node.requestRender()
       restore = () => {
         if (node.isDestroyed || node.renderAfter !== paint) return
         node.renderAfter = prior
-        node.requestRender()
+        if (shown) node.requestRender()
       }
     }
     renderer.on(CliRenderEvents.BLUR, clear)
     return () => {
       if (!renderer.root.isDestroyed) renderer.root.onMouse = undefined
       renderer.off(CliRenderEvents.BLUR, clear)
+      if (settle) clearTimeout(settle)
       clear()
     }
   }, [renderer, textColor])

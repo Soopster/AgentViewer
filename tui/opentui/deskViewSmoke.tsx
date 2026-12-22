@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
-import { testRender, act } from './testRender'
+import { testRender, act, watchCells } from './testRender'
 import type { Session } from '../../lib/types'
 import {
   DESK_LAYOUTS,
@@ -211,6 +211,18 @@ const panelTwoRow = setup.captureCharFrame().split('\n').findIndex((line, row) =
 if (!setup.captureCharFrame().split('\n')[1].includes('2) TOP')) fail('the command line does not name the focused panel')
 const panelTwoCol = setup.captureCharFrame().split('\n')[panelTwoRow].indexOf('2) TOP')
 if (hex(spanAt(panelTwoRow, panelTwoCol).bg) !== DESK_COLORS.yellow) fail(`Tab did not focus panel 2: ${hex(spanAt(panelTwoRow, panelTwoCol).bg)} at ${panelTwoRow},${panelTwoCol}\n${setup.captureCharFrame()}`)
+
+// The clock and the tape move on their own cells.
+const moving = await watchCells(setup, 2300)
+if (moving.frames !== 0) fail(`The desk drew ${moving.frames} frames for its clock and tape`)
+const deskRows = setup.captureCharFrame().split('\n')
+const clocks = moving.runs.filter((run) => /^\d\d:\d\d:\d\d$/.test(run.text))
+if (clocks.length < 2 || clocks.some((run) => !/^\d\d:\d\d:\d\d$/.test(deskRows[run.y]!.slice(run.x, run.x + 8)))) fail(`The clock did not tick in place: ${JSON.stringify(clocks)}`)
+const tape = moving.runs.filter((run) => run.text.length === 140).map((run) => run.text)
+if (tape.length < 6 || tape.some((text, i) => i > 0 && !text.startsWith(tape[i - 1]!.slice(1, 120)))) fail(`The tape did not move one cell a step: ${JSON.stringify(tape.slice(0, 2))}`)
+await press('t', { ctrl: true })
+if ((await watchCells(setup, 800)).runs.some((run) => run.text.length === 140)) fail('⌃T did not hold the tape')
+await press('t', { ctrl: true })
 
 await type('theme')
 await press('return')

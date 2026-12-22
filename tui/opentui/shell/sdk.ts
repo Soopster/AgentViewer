@@ -32,3 +32,4 @@ export { ShortcutHelp, type ShortcutHelpGroup } from './ShortcutHelp'
 
 export { ClickableTabs, fieldMouse, KeyButton, KeyDispatchProvider, KeyHints, KeyPrompt, menuRowMouse, pressKeysLater, pickByArrows, selectMouse, keyFromLabel, parseKeyHints, rowMouse, useKeyDispatch, wheelKeys, type KeyDispatch, type SyntheticKey } from '../mouseKeys'
 export { useWindowVisible } from '../windowActivity'
+export { AnimatedCells, CellHost, ClockCells, LiveCells, useBeatValue, type CellSpan } from '../app/cellAnimation'

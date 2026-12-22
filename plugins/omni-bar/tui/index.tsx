@@ -1,11 +1,11 @@
 /** @jsxImportSource @opentui/react */
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { useTuiIcons, KeyHints, wheelKeys } from '../../../tui/opentui/shell/sdk'
+import { ClockCells, useBeatValue, useTuiIcons, useWindowVisible, KeyHints, wheelKeys } from '../../../tui/opentui/shell/sdk'
 import { mixHexColor, railFillColor } from '../../../tui/opentui/shell/sdkViews'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import type { GitSummary } from '../../../lib/gitProvider'
 import { fitText, MODAL_CONTENT_Z_INDEX, iconSetSegmentCaps, tuiIcon, type TuiPluginView, type TuiPluginViewProps, type TuiPluginWidget, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
-import { availableActions, orderWaiting, READING_MIN_COLUMNS, overviewSegments, runOmniAction } from '../model'
+import { availableActions, elapsedLabel, orderWaiting, READING_MIN_COLUMNS, overviewSegments, runOmniAction } from '../model'
 import { useOmniLive, useStopArm } from '../useOmniLive'
 import { useOmniSearch } from '../useOmniSearch'
 import { SEARCH_LIST_LIMIT, SEARCH_PLACEHOLDER } from '../search'
@@ -27,7 +27,6 @@ export function OmniBar({ services, theme, width, height }: TuiPluginWidgetProps
   const cwd = overview?.snapshot.cwd ?? ''
   const readGit = overview?.readGit
   const [gitState, setGit] = useState<{ cwd: string; summary: GitSummary | null } | null>(null)
-  const [now, setNow] = useState(Date.now)
   const [hovered, setHovered] = useState<string | null>(null)
   const running = overview?.snapshot.running ?? false
   const startedAt = overview?.snapshot.startedAt ?? null
@@ -50,18 +49,17 @@ export function OmniBar({ services, theme, width, height }: TuiPluginWidgetProps
     void refresh()
     return () => { live = false; clearTimeout(timer) }
   }, [cwd, readGit])
-  useEffect(() => {
-    if (!running || startedAt === null) return
-    const timer = setInterval(() => setNow(Date.now()), 1_000)
-    return () => clearInterval(timer)
-  }, [running, startedAt])
+  // The bar is laid out again only when the running time takes more or fewer cells; the seconds move by themselves.
+  const windowVisible = useWindowVisible()
+  const elapsed = () => running ? elapsedLabel(startedAt, Date.now()) : ''
+  useBeatValue(1_000, windowVisible && running && startedAt !== null, () => elapsed().length)
   const nav = useSessionTrail(overview, layout)
   const live = useOmniLive(overview, layout, width >= READING_MIN_COLUMNS)
   if (!overview) return null
   const caps = appearance.separators ? iconSetSegmentCaps(overview.terminalIconSet) : null
   const fill = appearance.fill === 'default' ? theme.surface2 : railFillColor(theme, appearance.fill)
   const raised = appearance.fill === 'default' ? theme.surface3 : mixHexColor(theme.surface3, fill, 0.4) ?? theme.surface3
-  const segments = overviewSegments(overview.snapshot, gitState?.cwd === cwd ? gitState.summary : null, width, now, overview.commands?.ids, layout,
+  const segments = overviewSegments(overview.snapshot, gitState?.cwd === cwd ? gitState.summary : null, width, Date.now(), overview.commands?.ids, layout,
     id => tuiIcon(overview.terminalIconSet, (ICON_IDS[id] ?? id) as Parameters<typeof tuiIcon>[1], omniGlyph(id)), nav,
     { ...live, stop: overview.stop && overview.snapshot.running ? stopArm.armed ? 'armed' : 'ready' : undefined })
   // Keep attention and command access intact; the repository/activity share the rest.
@@ -86,15 +84,18 @@ export function OmniBar({ services, theme, width, height }: TuiPluginWidgetProps
     {segments.map((segment, index) => {
       const cells = cellsOf[index]!
       const nextFill = backgrounds[index + 1] ?? fill
+      const time = segment.action === 'session' ? elapsed() : ''
+      const color = segment.tone === 'bad' ? theme.red : segment.tone === 'warn' ? theme.amber : segment.tone === 'good' ? theme.green : segment.disabled ? theme.dim : segment.action === 'search' && hovered !== 'search' ? theme.muted : segment.action === 'attention' && overview.snapshot.attentionCount ? theme.amber : segment.action === 'commands' || hovered === segment.action ? theme.cyan : theme.text
       return <box key={segment.action} id={`omni-bar:${segment.action}`} width={cells} height={1} flexShrink={0}
         backgroundColor={backgrounds[index]}
         onMouseOver={() => setHovered(segment.action)} onMouseOut={() => setHovered(current => current === segment.action ? null : current)}
         onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); if (segment.disabled) return; if (segment.action === 'stop') stopArm.press(() => runOmniAction(overview, 'stop')); else runOmniAction(overview, segment.action) } }}>
-        <text fg={segment.tone === 'bad' ? theme.red : segment.tone === 'warn' ? theme.amber : segment.tone === 'good' ? theme.green : segment.disabled ? theme.dim : segment.action === 'search' && hovered !== 'search' ? theme.muted : segment.action === 'attention' && overview.snapshot.attentionCount ? theme.amber : segment.action === 'commands' || hovered === segment.action ? theme.cyan : theme.text} wrapMode="none" selectable={false}>
+        <text fg={color} wrapMode="none" selectable={false}>
           {cells > 1 && caps && backgrounds[index] !== nextFill
             ? <>{fitText(` ${segment.text}`, cells - 1)}<span fg={backgrounds[index]} bg={nextFill}>{caps.right}</span></>
             : fitText(` ${segment.text} `, cells)}
         </text>
+        {time && segment.text.length + 2 <= cells ? <ClockCells text={time} read={elapsed} fg={color} active={windowVisible} left={1 + segment.text.length - time.length} /> : null}
       </box>
     })}
     {border ? <text id="omni-bar:border" position="absolute" top={1} left={0} width={width} height={1}

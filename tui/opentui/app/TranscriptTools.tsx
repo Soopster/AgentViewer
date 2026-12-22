@@ -6,7 +6,7 @@ import type { TuiThemePalette } from '../../theme'
 import type { ViewActivityMarker, ViewCardStyle } from '../../viewSpec'
 import { fitText } from '../textLayout'
 import { ansiRunSegments } from './ansiSegments'
-import { useVisibleElapsed } from './chrome'
+import { ElapsedCells, useVisibleElapsed } from './chrome'
 import { highlightToolOutput } from './codeHighlight'
 import { type InlineTextSegment, renderInlineTextSegments, transcriptRowBuffer } from './inlineText'
 import { streamDiffPreviewData, StreamDiffPreview } from './StreamDiffPreview'
@@ -31,7 +31,8 @@ function restyleCoordinatorResult(segments: InlineTextSegment[], failed: boolean
 function RunningToolRow({ card, theme, width, active, marker }: {
   card: TuiTranscriptCard; theme: TuiThemePalette; width: number; active: boolean; marker: ViewActivityMarker
 }) {
-  const elapsed = useVisibleElapsed(active ? card.timestampMs ?? null : null)
+  const startedAt = active ? card.timestampMs ?? null : null
+  const elapsed = useVisibleElapsed(startedAt)
   const period = useWorkingPeriod(marker)
   const frames = active && marker !== 'static' ? workingMarkerFrames(marker, theme) : null
   const detail = agentsToolSummaryLine(card).text.replace(/^tool\s+/i, '').replace(/\s+/g, ' ').trim()
@@ -45,6 +46,7 @@ function RunningToolRow({ card, theme, width, active, marker }: {
       ], width, theme.muted)}
     </text>
     {frames ? <AnimatedCells frames={frames.map(({ text, fg }) => ({ text: `${text} ${words}`, fg }))} periodMs={period} active width={width} selectable /> : null}
+    <ElapsedCells startedAt={startedAt} elapsed={elapsed} fg={theme.dim} left={words.length + 5} width={width} selectable />
   </CellHost>
 }
 

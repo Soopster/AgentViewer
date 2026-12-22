@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import assert from 'node:assert/strict'
 import { useState } from 'react'
-import { act, testRender } from './testRender'
+import { act, testRender, watchCells } from './testRender'
 import { DARK_THEME } from '../theme'
 import { PluginWidgetHost } from './shell/PluginWidgetHost'
 import { PluginSurfaceHost } from './shell/PluginSurfaceHost'
@@ -111,6 +111,12 @@ try {
   await act(async () => { tuiActivityFeed.publish({ id: 'session:fixture', source: 'sessions', kind: 'session', status: 'needs-input', title: 'Long build', detail: 'Needs input', target, context: { turn: 'running' } }) })
   await act(async () => { show(true) })
   await waitFor('running row offers message and stop', () => screen().includes('m Message') && screen().includes('s Stop turn'))
+  await act(async () => { tuiActivityFeed.publish({ id: 'bars:fixture', source: 'bars', kind: 'session', status: 'running', title: 'Moving row' }) })
+  await waitFor('a running row', () => screen().includes('Moving row'))
+  const bars = await watchCells(setup, 1700)
+  assert.ok(new Set(bars.runs.map(run => run.text)).size >= 3, 'the bars move')
+  assert.equal(bars.frames, 0, 'without drawing a frame')
+  await act(async () => { tuiActivityFeed.remove('bars:fixture') })
   await press('s')
   assert.deepEqual(controlled, [], 'one press only arms')
   await waitFor('armed', () => screen().includes('s again: Stop turn'))

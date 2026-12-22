@@ -11,7 +11,7 @@ import { ComposerWaitingStatus } from './app/chrome'
 import { WindowVisibleContext } from './windowActivity'
 import { applyPluginSettings, DEFAULT_PLUGIN_SETTINGS, withPluginEnabled } from '../../lib/plugins/enablement'
 import { DARK_THEME } from '../theme'
-import { testRender, act } from './testRender'
+import { testRender, act, watchCells } from './testRender'
 import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
@@ -280,6 +280,15 @@ const waitingColor = statusColor('✦')
 await waitForFrame(700)
 assert.equal(statusColor('✦'), waitingColor, 'flash pauses while awaiting approval')
 assert.match(statusRow(), /Waiting for your approval/)
+// The seconds move over the line without redrawing the screen, wherever the line puts them.
+for (const mode of ['steady', 'status-text', 'flash'] as const) {
+  await show(mode)
+  const column = statusRow().search(/\d+s/)
+  const { frames, runs } = await watchCells(animationTest, 2300)
+  const seconds = runs.filter(run => run.x === column && run.y === 0)
+  assert.ok(seconds.length >= 2 && seconds.every(run => /^\d+s$/.test(run.text)), `${mode}: ${JSON.stringify(runs)}`)
+  assert.ok(frames <= 1, `${mode}: only a longer time draws a frame, not ${frames}`)
+}
 await show('settled')
 await waitForFrame(410)
 assert.match(statusRow(), /Settled/)

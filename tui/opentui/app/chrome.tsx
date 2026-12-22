@@ -8,7 +8,7 @@ import { stableHash, formatElapsedClock } from './format'
 import { type InlineTextSegment, renderInlineTextSegments } from './inlineText'
 import { useWindowVisible, WindowVisibleContext } from '../windowActivity'
 import { ANIMATION_STEP_MS } from './animationClock'
-import { AnimatedCells, CellHost, glyphFrames, type CellFrame } from './cellAnimation'
+import { AnimatedCells, CellHost, ClockCells, useBeatValue, glyphFrames, type CellFrame } from './cellAnimation'
 import { idleTickerPeriod } from './behavior'
 import { useTerminalBlurred } from '../terminalBlur'
 
@@ -154,22 +154,22 @@ export function IdleTicker({ seed, theme }: { seed: string; theme: TuiThemePalet
     </WindowVisibleContext>
   )
 }
+/** A running time, re-rendered only when it takes more or fewer cells: `ElapsedCells` over it moves the seconds. */
 export function useVisibleElapsed(startedAt: number | null): string | null {
   const visible = useWindowVisible()
-  const hasStart = startedAt !== null && Number.isFinite(startedAt)
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!visible || !hasStart) return
-    const tick = () => setNow(Date.now())
-    const id = setInterval(tick, 1000)
-    // Refresh promptly when a hidden pane reappears.
-    const refresh = setTimeout(tick, 0)
-    return () => {
-      clearInterval(id)
-      clearTimeout(refresh)
-    }
-  }, [visible, hasStart])
-  return hasStart ? formatElapsedClock(now - startedAt) : null
+  const started = startedAt !== null && Number.isFinite(startedAt) ? startedAt : null
+  const read = () => started === null ? null : formatElapsedClock(Date.now() - started)
+  useBeatValue(1000, visible && started !== null, () => read()?.length ?? 0)
+  return read()
+}
+
+/** The seconds of a `useVisibleElapsed`, `left` cells into the text it is part of. */
+export function ElapsedCells({ startedAt, elapsed, fg, left, width, selectable }: {
+  startedAt: number | null; elapsed: string | null; fg: string; left: number; width: number; selectable?: boolean
+}) {
+  const visible = useWindowVisible()
+  if (startedAt === null || !Number.isFinite(startedAt) || elapsed === null) return null
+  return <ClockCells text={elapsed} read={() => formatElapsedClock(Date.now() - startedAt)} fg={fg} active={visible} left={left} width={width} selectable={selectable} />
 }
 
 const WORKING_PULSE_WEIGHTS = [0.55, 0.66, 0.79, 0.91, 1, 0.91, 0.79, 0.66]
@@ -196,10 +196,14 @@ export function ComposerWaitingStatus({
 
   if (animation === 'status-text') {
     const metadata = [elapsed, suffix].filter(Boolean).join(' · ')
-    return <text wrapMode="none">{renderInlineTextSegments([
-      { text: messageOverride ?? 'Working', fg: theme.text },
-      ...(metadata ? [{ text: ` (${metadata})`, fg: theme.dim }] : []),
-    ], width, theme.dim)}</text>
+    const words = messageOverride ?? 'Working'
+    return <CellHost>
+      <text wrapMode="none">{renderInlineTextSegments([
+        { text: words, fg: theme.text },
+        ...(metadata ? [{ text: ` (${metadata})`, fg: theme.dim }] : []),
+      ], width, theme.dim)}</text>
+      <ElapsedCells startedAt={startedAt} elapsed={elapsed} fg={theme.dim} left={words.length + 2} width={width} />
+    </CellHost>
   }
 
   const pulse = animation === 'pulse' && !messageOverride
@@ -240,11 +244,11 @@ export function ComposerWaitingStatus({
     }
   }
   const line = <text wrapMode="none">{renderInlineTextSegments(segs, width, theme.dim)}</text>
-  if (!moving) return line
   return (
     <CellHost>
       {line}
-      <AnimatedCells key={animation} {...moving} active={visible} width={width} />
+      {moving ? <AnimatedCells key={animation} {...moving} active={visible} width={width} /> : null}
+      <ElapsedCells startedAt={startedAt} elapsed={elapsed} fg={theme.cyan} left={glyph.length + words.length + 3} width={width} />
     </CellHost>
   )
 }

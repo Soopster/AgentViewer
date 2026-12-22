@@ -3,6 +3,7 @@ import React from 'react'
 import { createCliRenderer } from '@opentui/core'
 import { createRoot } from '@opentui/react'
 import { openTuiStartupScreen } from './shell/startupPlugins'
+import { installFrameRequests } from './frameRequests'
 import { startupReady } from './shell/startupReady'
 import { TUI_RENDER_POLICY } from './renderPolicy'
 import { preloadLegacyDrafts } from '../../lib/tuiComposerState'
@@ -19,6 +20,8 @@ import { bootSchedules } from '../../lib/schedules/boot'
 // A runtime warning prints straight onto the alternate screen; send it to
 // OpenTUI's captured console instead.
 installProcessWarningRouting((text) => console.warn(text))
+
+installFrameRequests()
 
 // Mouse capture is what makes clicks, the wheel and in-app selection work, and
 // it is also what takes the terminal's own selection away — which is the one

@@ -17,6 +17,7 @@ import { type TuiTranscriptView } from '../../theme'
 import { useWindowVisible } from '../windowActivity'
 import { TranscriptViewportContext, TranscriptBlockRestoreContext, type TranscriptBlockRestore } from '../VirtualTranscriptRows'
 import { useStableEvent } from '../useStableEvent'
+import { useFrameOnChange } from '../useFrameOnChange'
 import { type ProviderSelection } from '../../../lib/types'
 import { fitText, joinMeta } from '../textLayout'
 import { type CardLandmark, type CardDisplayData, type StableCardData } from './types'
@@ -492,6 +493,8 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
       rows: rowIndex,
     }
   }, [totalTranscriptCards, targetWindow.start, targetWindow.end, targetWindow.maxStart, windowSettled, waitingForPage, rowIndex, rowBudget])
+  // The slide's frame callback reads the gauge, and only looks when a frame is drawn.
+  useFrameOnChange(`${targetWindow.start}:${targetWindow.end}:${totalTranscriptCards}:${windowSettled && !waitingForPage}`)
   // Browse-mode preview renders every card COLLAPSED. Text cards are expanded
   // by default in conversation view, and an expanded card mounts its entire
   // body — for prompt-heavy sessions that means feeding 100KB+ of markdown to

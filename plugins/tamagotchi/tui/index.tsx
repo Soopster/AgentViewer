@@ -3,11 +3,10 @@ import { TextAttributes } from '@opentui/core'
 import { useEffect, type ReactNode } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule, type PluginWidgetModule } from '../../../lib/plugins/types'
 import { isRemoteAttached, remoteJson } from '../../../lib/tui/remote'
-import { fitText, KeyHints, PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
+import { AnimatedCells, CellHost, fitText, KeyHints, PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
 import { EMPTY_TRAITS, TRAITS } from '../../../lib/tamagotchi/traits'
-import { useSpriteFrame } from '../sprite'
 import { createPetClient, useSelectedRunning, useSelectedTitle, type CompanionTab } from '../client'
-import { careOptions, companionCheckIn, companionSpriteFrame, companionStatus, petPresentation, reactionText, type CareAction, type PetSnapshot } from '../../../lib/tamagotchi/model'
+import { careOptions, companionCheckIn, companionSpriteFrame, companionStatus, SPRITE_FRAME_COUNT, SPRITE_TICK_MS, petPresentation, reactionText, type CareAction, type PetSnapshot } from '../../../lib/tamagotchi/model'
 
 async function request(signal: AbortSignal, action?: CareAction) {
   if (isRemoteAttached()) {
@@ -79,12 +78,16 @@ function Line({ width, fg, children }: { width: number; fg: string; children: Re
 }
 
 function CompanionStage({ view, theme, width, motion }: { view: Presentation; theme: Theme; width: number; motion: boolean }) {
-  const frame = useSpriteFrame(motion)
   const spriteWidth = 12
+  const poses = Array.from({ length: motion ? SPRITE_FRAME_COUNT : 1 }, (_, frame) => companionSpriteFrame(view, frame).map(row => fitText(row, spriteWidth)))
   return <box width={width} height={8} flexShrink={0} backgroundColor={theme.surface2}
     justifyContent="center" alignItems="center" flexDirection="column">
-    {companionSpriteFrame(view, frame).map((row, index) =>
-      <text key={index} width={spriteWidth} height={1} fg={theme[view.accent]} selectable={false} wrapMode="none">{fitText(row, spriteWidth)}</text>)}
+    {poses[0]!.map((row, index) => <CellHost key={index}>
+      <text width={spriteWidth} height={1} fg={theme[view.accent]} selectable={false} wrapMode="none">{row}</text>
+      {poses.some(pose => pose[index] !== row)
+        ? <AnimatedCells frames={poses.map(pose => ({ text: pose[index]!, fg: theme[view.accent] }))} periodMs={SPRITE_TICK_MS} active />
+        : null}
+    </CellHost>)}
   </box>
 }
 

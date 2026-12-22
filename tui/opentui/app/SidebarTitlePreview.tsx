@@ -10,6 +10,9 @@ const PreviewContext = createContext({
   hover: (_detail: TitleDetail | null) => {},
   select: (_detail: TitleDetail | null, _key: string) => {},
 })
+/** How long the pointer rests on a row before its title opens, so sweeping across rows opens none. Under `EXIT_MS`, or moving between two long titles would close and reopen the preview. */
+const REST_MS = 120
+const EXIT_MS = 150
 const sameTitle = (left: TitleDetail | null, right: TitleDetail | null) => left?.key === right?.key && left?.title === right?.title && left?.width === right?.width
 
 /** The shared rail owns full-title inspection; cached rows only report hover and selection. */
@@ -20,14 +23,26 @@ export function SidebarTitlePreview({ theme, width, height, enabled, children }:
   const [selected, setSelected] = useState<TitleDetail | null>(null)
   const [dismissed, setDismissed] = useState<string | null>(null)
   const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const rest = useRef<{ detail: TitleDetail; timer: ReturnType<typeof setTimeout> } | null>(null)
   const scroll = useRef<ScrollBoxRenderable | null>(null)
   const clearExit = useCallback(() => { if (exitTimer.current) clearTimeout(exitTimer.current) }, [])
-  useEffect(() => clearExit, [clearExit])
+  const clearRest = useCallback(() => { if (rest.current) clearTimeout(rest.current.timer); rest.current = null }, [])
+  useEffect(() => () => { clearExit(); clearRest() }, [clearExit, clearRest])
   const hover = useCallback((detail: TitleDetail | null) => {
-    clearExit()
-    if (detail) { setHovered(previous => sameTitle(previous, detail) ? previous : detail); setDismissed(null) }
-    else exitTimer.current = setTimeout(() => setHovered(null), 150)
-  }, [clearExit])
+    if (!detail) {
+      clearRest(); clearExit()
+      exitTimer.current = setTimeout(() => setHovered(null), EXIT_MS)
+      return
+    }
+    // Moving between the cells of one row is still resting on it.
+    if (rest.current && sameTitle(rest.current.detail, detail)) return
+    clearRest()
+    rest.current = { detail, timer: setTimeout(() => {
+      rest.current = null
+      clearExit()
+      setHovered(previous => sameTitle(previous, detail) ? previous : detail); setDismissed(null)
+    }, REST_MS) }
+  }, [clearExit, clearRest])
   const select = useCallback((detail: TitleDetail | null, key: string) => {
     setSelected(previous => detail ? sameTitle(previous, detail) ? previous : detail : previous?.key === key ? null : previous)
   }, [])
@@ -41,7 +56,7 @@ export function SidebarTitlePreview({ theme, width, height, enabled, children }:
   }, [title, titleWidth, width])
   const visible = !!detail && lines.length > 0
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0 }, [detail?.key, visible])
-  useEffect(() => { if (!enabled) { clearExit(); setHovered(null) } }, [enabled, clearExit])
+  useEffect(() => { if (!enabled) { clearExit(); clearRest(); setHovered(null) } }, [enabled, clearExit, clearRest])
   useKeyboard(key => {
     if (!visible) return
     if (key.name === 'escape') { setDismissed(detail.key); setHovered(null) }
