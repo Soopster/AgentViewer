@@ -681,6 +681,13 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   queued in a transition stays with the persisted reply that replaces it. `npm run tui:streamperf` at 100 deltas/s,
   root renders per second: reply 83 → 8, subagent 101 → 0.6, tool input 200 → 8; CPU ms/s 622 → 515, 505 → 236,
   773 → 527. `liveTurnSmoke.tsx` pins it.
+- **What a running turn tells the root goes through one pace** (`turnBurst` in `tui/opentui/turnBurst.ts`). A tool call
+  changes the turn when it starts and when it ends, and two stores (the live messages and `liveToolActivities`) each rendered the
+  whole root for each. The first event after a quiet spell goes straight through, with everything else its tick changes; the rest
+  of a burst arrives together every `TURN_BURST_MS`. **A removal never waits**: it is the handover to the saved transcript and must
+  commit in its caller's transition. New turn state the root reads takes the pace too (`useComposerSessionState`'s last argument),
+  or its renders come back. At 100 finished calls a second: root renders 199 → 21 per second, CPU 713 → 426 ms/s; at 20 a second
+  40 → 21 with CPU about level. `liveTurnSmoke.tsx`.
 - **A running turn's cards are formatted once per message** (`createLiveCardFormatter`, `app/liveCards.ts`). The live list
   keeps every message of the turn, so formatting it per flush cost more the longer the turn ran and gave every card on screen
   a new object. A message is replaced when anything in it changes, so its identity is the key: never edit one in place.

@@ -53,9 +53,17 @@ export function useComposerSessionSelect<T, S extends string | number | boolean>
   return [value, set]
 }
 
-export function useComposerSessionState<T>(store: ComposerSessions, key: string, name: string, initial: T | (() => T)): [T, Dispatch<SetStateAction<T>>] {
+/** Delivers a store's notifications at a pace of its own. */
+export type ListenerPace = { request(listener: () => void): void; cancel(listener: () => void): void }
+
+export function useComposerSessionState<T>(store: ComposerSessions, key: string, name: string, initial: T | (() => T), pace?: ListenerPace): [T, Dispatch<SetStateAction<T>>] {
   const read = () => store.get(key, name, initial)
-  const subscribe = useCallback((listener: () => void) => store.subscribe(key, name, listener), [store, key, name])
+  const subscribe = useCallback((listener: () => void) => {
+    if (!pace) return store.subscribe(key, name, listener)
+    const notify = () => listener()
+    const stop = store.subscribe(key, name, () => pace.request(notify))
+    return () => { stop(); pace.cancel(notify) }
+  }, [store, key, name, pace])
   const value = useSyncExternalStore(subscribe, read, read)
   const set = useCallback((action: SetStateAction<T>) => store.set(key, name, initial, action), [store, key, name])
   return [value, set]

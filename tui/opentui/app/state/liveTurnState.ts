@@ -3,6 +3,7 @@ import type { ComposerSessions } from '../../../../lib/composerSessions'
 /** @jsxImportSource @opentui/react */
 import { useComposerSessionSelect, useComposerSessionState } from '../../../../lib/composerSessions'
 import { NO_SUBAGENT_TEXT, speakingSubagents } from '../../liveTurn'
+import { turnBurst } from '../../turnBurst'
 import React, { useRef,  } from 'react'
 import { type TuiLiveToolActivity, type TuiEffort, type TuiPermissionMode, type TuiCodexApproval } from '../types'
 
@@ -20,7 +21,7 @@ export function useLiveTurnState(ctx: UseLiveTurnStateContext) {
   const [liveStatus, setLiveStatus] = useComposerSessionState<'requesting' | 'compacting' | 'retrying' | null>(composerSessions, composerOwnerKey, 'liveStatus', null)
   const [speakingSubagentIds, setLiveSubagentText] = useComposerSessionSelect<Record<string, string>, string>(composerSessions, composerOwnerKey, 'liveSubagentText', NO_SUBAGENT_TEXT, speakingSubagents)
   const [liveOutputTokens, setLiveOutputTokens] = useComposerSessionState(composerSessions, composerOwnerKey, 'liveOutputTokens', 0)
-  const [liveToolActivities, setLiveToolActivities] = useComposerSessionState<TuiLiveToolActivity[]>(composerSessions, composerOwnerKey, 'liveToolActivities', [])
+  const [liveToolActivities, setLiveToolActivities] = useComposerSessionState<TuiLiveToolActivity[]>(composerSessions, composerOwnerKey, 'liveToolActivities', [], turnBurst)
   const [taskBudgetTokens, setTaskBudgetTokens] = useDistinctState<number | null>(null)
   const [composerEnableWorkflow, setComposerEnableWorkflow] = useDistinctState(false)
   // Provider-agnostic send knobs. Forwarded into the streamTuiSessionTurn

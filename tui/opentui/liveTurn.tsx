@@ -11,12 +11,19 @@ import type { ThreadedBlock, ThreadedMessage } from '../../lib/threading'
 import type { ComposerSessions } from '../../lib/composerSessions'
 import { liveMessageSessionKey } from './liveTranscriptState'
 import { liveTextFlushMs } from './app/timing'
+import { turnBurst } from './turnBurst'
 
 /** How far the root's copy may trail what is on screen. Search, the turn outline and copy read
  * that copy, so it catches up on its own while text keeps arriving. */
 export const LIVE_SETTLE_MS = 250
 
-const messageKey = (message: ThreadedMessage): string => `${liveMessageSessionKey(message) ?? ''}\u0000${message.uuid}`
+// Asked for every message of the turn at every flush; a message is replaced, never edited, so its key stands.
+const messageKeys = new WeakMap<ThreadedMessage, string>()
+const messageKey = (message: ThreadedMessage): string => {
+  let key = messageKeys.get(message)
+  if (key === undefined) messageKeys.set(message, key = `${liveMessageSessionKey(message) ?? ''}\u0000${message.uuid}`)
+  return key
+}
 
 /** The same block with more in it, and nothing a reader of the turn's shape would act on. */
 function blockGrew(before: ThreadedBlock, after: ThreadedBlock): boolean {
@@ -44,9 +51,14 @@ export function onlyContentGrew(before: ThreadedMessage[], after: ThreadedMessag
   })
 }
 
+/** Messages added or filled in, and none taken away, moved or renamed. */
+const onlyAdded = (before: ThreadedMessage[], after: ThreadedMessage[]): boolean =>
+  after.length >= before.length && before.every((message, index) => message === after[index] || messageKey(message) === messageKey(after[index]!))
+
+type Update = (messages: ThreadedMessage[]) => ThreadedMessage[]
 export type LiveTranscriptStore = ReturnType<typeof createLiveTranscriptStore>
 
-export function createLiveTranscriptStore(commit: Dispatch<SetStateAction<ThreadedMessage[]>>, settleMs = LIVE_SETTLE_MS) {
+export function createLiveTranscriptStore(commit: Dispatch<SetStateAction<ThreadedMessage[]>>, settleMs = LIVE_SETTLE_MS, burst = turnBurst) {
   let latest: ThreadedMessage[] = []
   // The newest version of each message. A removed message keeps its entry until the root's copy
   // has dropped it too: that removal may still be waiting in a transition, and falling back to the
@@ -64,6 +76,18 @@ export function createLiveTranscriptStore(commit: Dispatch<SetStateAction<Thread
     return changed ? next : messages
   }
   const settle = () => { timer = undefined; commit(current) }
+  let waiting: Update[] = []
+  const commitShape = () => {
+    burst.cancel(commitShape)
+    if (timer !== undefined) clearTimeout(timer)
+    timer = undefined
+    if (!waiting.length) return
+    const updates = waiting
+    waiting = []
+    // An updater, applied to the root's own copy in order, so a removal queued in a transition
+    // stays queued with it; the content is then brought up to date by key.
+    commit((messages) => current(updates.reduce((held, apply) => apply(held), messages)))
+  }
   return {
     /** Same contract as a state setter, so every caller can stay an updater. */
     publish(action: SetStateAction<ThreadedMessage[]>) {
@@ -72,16 +96,17 @@ export function createLiveTranscriptStore(commit: Dispatch<SetStateAction<Thread
       const after = apply(before)
       if (after === before) return
       latest = after
-      const known = new Set(before)
-      for (const message of after) if (!known.has(message)) newest.set(messageKey(message), message)
+      after.forEach((message, index) => { if (message !== before[index]) newest.set(messageKey(message), message) })
       if (onlyContentGrew(before, after)) {
         timer ??= setTimeout(settle, settleMs)
       } else {
-        if (timer !== undefined) clearTimeout(timer)
-        timer = undefined
-        // An updater, applied to the root's own copy in order, so a removal queued in a transition
-        // stays queued with it; the content is then brought up to date by key.
-        commit((messages) => current(apply(messages)))
+        // A removal is the handover to the saved transcript, and must commit in its caller's transition: what waits
+        // goes first, on its own.
+        const added = onlyAdded(before, after)
+        if (!added) commitShape()
+        waiting.push(apply)
+        if (added) burst.request(commitShape)
+        else commitShape()
       }
       for (const listener of listeners) listener()
     },
@@ -90,11 +115,13 @@ export function createLiveTranscriptStore(commit: Dispatch<SetStateAction<Thread
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
     /** Drop content for messages neither side holds any more. */
     prune(committed: ThreadedMessage[]) {
+      // Everything in `latest` has an entry, so no more entries than that is nothing to drop.
+      if (newest.size <= latest.length) return
       const keep = new Set([...committed, ...latest].map(messageKey))
       for (const key of newest.keys()) if (!keep.has(key)) newest.delete(key)
     },
     size: () => newest.size,
-    dispose() { if (timer !== undefined) clearTimeout(timer); timer = undefined },
+    dispose() { clearTimeout(timer); timer = undefined; burst.cancel(commitShape); waiting = [] },
   }
 }
 

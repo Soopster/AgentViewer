@@ -7,6 +7,7 @@ import assert from 'assert'
 import React, { useState } from 'react'
 import { testRender, act } from './testRender'
 import type { ThreadedMessage } from '../../lib/threading'
+import { createTurnBurst } from './turnBurst'
 import { createLiveTranscriptStore, LiveTurnProvider, onlyContentGrew, paced, useLiveContent } from './liveTurn'
 import { runningAnimationBeats, subscribeAnimationBeat } from './app/animationClock'
 import { createLiveCardFormatter } from './app/liveCards'
@@ -36,7 +37,7 @@ const store = createLiveTranscriptStore((action) => {
   const apply = typeof action === 'function' ? action : () => action
   if (queued) queued.push(apply)
   else root = apply(root)
-}, 60)
+}, 60, createTurnBurst(() => 0))
 const shown = (messages: ThreadedMessage[]) => messages.map(message => `${message.uuid}:${(message.blocks[0] as { text: string }).text}`).join(' ')
 
 store.publish([text('a', 'one')])
@@ -67,6 +68,43 @@ store.publish([])
 store.prune(root)
 assert.strictEqual(store.size(), 0, 'content goes with its message')
 store.dispose()
+
+// A burst of tool calls: the first commits at once, with everything else its tick changes, and the
+// rest together. A removal is the handover to the saved transcript, so it never waits.
+{
+  let held: ThreadedMessage[] = []
+  let times = 0, notes = 0
+  const burst = createTurnBurst(() => 40)
+  const note = () => { notes += 1 }
+  const live = createLiveTranscriptStore((action) => { times += 1; held = typeof action === 'function' ? action(held) : action }, 10_000, burst)
+  burst.request(note)
+  live.publish([tool('t0', 'ls')])
+  assert.deepStrictEqual([times, notes], [1, 1], 'two stores changed by one event both go through at once')
+  await wait(1)
+  for (let i = 1; i <= 8; i++) {
+    burst.request(note)
+    live.publish(messages => [...messages, tool(`t${i}`, 'ls')])
+    live.publish(messages => messages.map(message => message.uuid === `t${i}` ? tool(`t${i}`, 'ls', 'done') : message))
+    await wait(1)
+  }
+  assert.deepStrictEqual([times, notes], [1, 1], 'the rest of a burst waits')
+  assert.strictEqual(live.latest().length, 9, 'and the store is never behind')
+  await wait(60)
+  assert.deepStrictEqual([times, notes], [2, 2], 'then arrives once')
+  assert.strictEqual(held.length, 9)
+  assert((held[8]!.blocks[0] as { result?: unknown }).result, 'with its results')
+  live.publish(messages => [...messages, tool('t9', 'ls')])
+  live.publish([])
+  assert.strictEqual(times, 4, 'a removal commits what waits, then itself, without waiting')
+  assert.deepStrictEqual(held, [])
+  await wait(60)
+  assert.strictEqual(times, 4, 'and nothing is left to commit')
+  live.publish([tool('x', 'ls')]); await wait(1); live.publish(messages => [...messages, tool('y', 'ls')])
+  const before = times
+  live.dispose()
+  await wait(60)
+  assert.strictEqual(times, before, 'a disposed store commits nothing')
+}
 
 // Readers are paced: at once when quiet, then once per interval, with the last one delivered.
 let calls = 0

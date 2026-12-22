@@ -1,9 +1,15 @@
 import type { ThreadedMessage } from './threading'
 import { sessionIdentityKey, type SessionIdentity } from './sessionIdentity'
 
+// Asked for every live message at every update; messages are replaced, never edited.
+const owners = new WeakMap<ThreadedMessage, string | null>()
 export function messageOwner(message: ThreadedMessage): string | null {
-  const { provider, providerInstanceId, sessionId } = message
-  return sessionId ? sessionIdentityKey({ provider, providerInstanceId, sessionId }) : null
+  let owner = owners.get(message)
+  if (owner === undefined) {
+    const { provider, providerInstanceId, sessionId } = message
+    owners.set(message, owner = sessionId ? sessionIdentityKey({ provider, providerInstanceId, sessionId }) : null)
+  }
+  return owner
 }
 export function userMessageText(message: ThreadedMessage): string {
   return message.blocks.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n').trim()
