@@ -669,14 +669,13 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   queued in a transition stays with the persisted reply that replaces it. `npm run tui:streamperf` at 100 deltas/s,
   root renders per second: reply 83 → 8, subagent 101 → 0.6, tool input 200 → 8; CPU ms/s 622 → 515, 505 → 236,
   773 → 527. `liveTurnSmoke.tsx` pins it.
-- **Everything that moves steps on one clock** (`app/animationClock.ts`, `useAnimationBeat`). A step is a commit and
-  a terminal frame, so two spinners on their own timers cost two of each. Beats fall on multiples of their period, so
-  use a multiple of `ANIMATION_STEP_MS`. Never `setInterval` a frame counter. Waiting on a turn: 140 → 93 CPU ms/s.
+- **Everything that moves steps on one clock** (`app/animationClock.ts`), so markers of a kind move together. Beats fall on
+  multiples of their period, so use a multiple of `ANIMATION_STEP_MS`. Never `setInterval` a frame counter: use `AnimatedCells`.
 - **An idle app must not re-render its root, and must not animate fast.** The live-turn registry
   poll (every 1.5s from boot) stored fresh `waiting`/`attention` arrays per poll, re-rendering the
   root — mounted transcript included — 20 times per 30s idle with nothing changing; equal arrays
   now keep their identity (`idleRenderSmoke.tsx` reads `readRootRenderCount()`). And every spinner
-  step is a whole OpenTUI frame (the full tree is redrawn and diffed), so the "on standby" idle
+  step was then a whole OpenTUI frame (see `AnimatedCells`), so the "on standby" idle
   ticker ticks at `IDLE_TICKER_FRAME_MS` (400ms), not an in-progress spinner's 80ms. Together:
   settled idle CPU 1.45s → 0.49s per 30s. **Before adding a poll or an animation, check it does
   not commit the root or paint on every tick.**
@@ -687,11 +686,17 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   waits, with its tab, until the next session takes its place. Root renders per selection 10 → 5 (`sidebar-walk`).
   **Anything derived from the pins must tolerate a pin that is neither a tab nor the selection.**
   `previewWindowSmoke.tsx` samples every frame between, because the settled frame is identical.
-- **The idle ticker stops while the terminal is blurred, and after 30s without a key, click or wheel step**
-  (`useTerminalWatched`): it is decoration and each step repaints the scene. On a quiet session it was 50 of the 53
-  frames drawn every 20s, and idle CPU there went ~690 → ~475ms per 20s once it rested. Input is read from
-  `renderer.stdin`, because OpenTUI consumes mouse events before its input handlers. What is left is mostly the session list. Spinners that say work is running keep moving, since a blurred terminal can
-  still be on screen.
+- **What moves writes its own cells and draws no frame** (`AnimatedCells` in `app/cellAnimation.tsx`; tab strip in
+  `app/tabSpinner.ts`). OpenTUI has no partial repaint, so each step used to redraw the whole scene: on a quiet session 50 of
+  the 53 frames drawn every 20s were the idle ticker's. A step writes the run straight to the terminal (`nativeSession.write`),
+  and any real frame paints that same look. **A step also spoils the renderer's record of its cells**: frames send only what
+  differs from that record, so a marker stopping on the last painted look would be left as it was (`cellAnimationTerminalSmoke.ts`, a real PTY). It covers spinners,
+  pulse and flash statuses, running tool markers, vertical tabs and loading notices. **The hit test decides whether a cell is visible**, so
+  nothing is drawn over a menu or a modal's dimming.
+  Without RGB or the mouse it falls back to frames. `captureCharFrame` does not see steps: a smoke counts the writes. A
+  `<text>` ignores `renderAfter`, so the run is a box over it (`selectable` lets a selection start there), and cells of a painted buffer
+  hold pool ids for non-ASCII characters, never code points. `cellAnimationSmoke.tsx` (four mutations verified). The idle ticker also stops
+  while the terminal reports it is blurred (`useTerminalBlurred`).
 - **Browsing must not start send-path runtimes that selection does not need.** Composer
   affordances (slash commands, options) read on the main isolate where they share a warm runtime
   (Claude pool, Copilot/Pi session, Codex app-server); OpenCode has none, so its affordances read

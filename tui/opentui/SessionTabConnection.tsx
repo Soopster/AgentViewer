@@ -4,6 +4,7 @@ import { useRenderer } from '@opentui/react'
 import { TextAttributes, parseColor, type BoxRenderable, type RGBA, type TabSelectRenderable } from '@opentui/core'
 import type { ViewTabStyle } from '../viewSpec'
 import { tabCloseSuffix, tabPaintWidth, tabSegmentCaps } from './tabStrip'
+import { paintTabSpinner } from './app/tabSpinner'
 
 type Rect = { x: number; y: number; width: number; height: number }
 
@@ -142,7 +143,6 @@ export function SessionTabConnection(props: {
   const palette = useRef(colors)
   useLayoutEffect(() => { latest.current = props; palette.current = colors })
   useEffect(() => {
-    if (!props.enabled) return
     const paint = (buffer: Parameters<Parameters<typeof renderer.addPostProcessFn>[0]>[0]) => {
       const current = latest.current
       if (!current.enabled) return
@@ -387,8 +387,12 @@ export function SessionTabConnection(props: {
       }
       // `minimal`: the label's colour is the only mark.
     }
-    renderer.addPostProcessFn(paint)
-    return () => { renderer.removePostProcessFn(paint) }
-  }, [renderer, props.enabled])
+    const paintStrip: typeof paint = (buffer) => {
+      paint(buffer)
+      paintTabSpinner(latest.current.tabs.current, buffer)
+    }
+    renderer.addPostProcessFn(paintStrip)
+    return () => { renderer.removePostProcessFn(paintStrip) }
+  }, [renderer])
   return null
 }

@@ -2,8 +2,9 @@
 import type { RefObject } from 'react'
 import { tabStripActivity } from '../../tabStrip'
 import React from 'react'
-import { type TabSelectOption, type TabSelectRenderable } from '@opentui/core'
-import { TAB_SPINNER_FRAMES, TAB_SPINNER_INTERVAL_MS } from '../chrome'
+import { type CliRenderer, type TabSelectOption, type TabSelectRenderable } from '@opentui/core'
+import { TAB_SPINNER_FRAMES } from '../chrome'
+import { startTabSpinner, TAB_SPINNER_MARK } from '../tabSpinner'
 import { type Dispatch, type SetStateAction } from 'react'
 import { createLazyTranscriptIndexLookup, type TranscriptIndexLookup } from '../transcriptIndex'
 import { type OpenCodeTodo } from '../../../../lib/taskRegistry'
@@ -41,6 +42,7 @@ import { type SubagentSummary } from '../../../../lib/types'
 import { SUBAGENT_SUMMARY_CACHE_LIMIT } from '../layoutConstants'
 
 export type OptionsEffectContext = {
+  renderer: CliRenderer
   tabSelectRef: React.RefObject<TabSelectRenderable | null>
   runningTabKeys: Set<string>
   tabOptions: TabSelectOption[]
@@ -52,7 +54,7 @@ export type OptionsEffectContext = {
 
 export function runOptionsEffect(ctx: OptionsEffectContext) {
   const {
-    tabSelectRef, runningTabKeys, tabOptions, tabWidth, activity = 'spinner', truncate = 'end',
+    renderer, tabSelectRef, runningTabKeys, tabOptions, tabWidth, activity = 'spinner', truncate = 'end',
   } = ctx
   const instance = tabSelectRef.current
   if (!instance) return undefined
@@ -62,32 +64,14 @@ export function runOptionsEffect(ctx: OptionsEffectContext) {
     instance.setOptions(tabOptions)
     return undefined
   }
-  let frame = 0
-  const paint = () => {
-    const target = tabSelectRef.current
-    if (!target) return
-    target.setOptions(tabOptions.map((option) => (
-      option.value != null && runningTabKeys.has(option.value as string)
-        ? { ...option, name: tabStripActivity(option.name, tabWidth, TAB_SPINNER_FRAMES[frame % TAB_SPINNER_FRAMES.length], truncate) }
-        : option
-    )))
-  }
-  if (activity === 'dot') {
-    // A still mark: one paint, no timer, so a running tab costs nothing per frame.
-    const target = tabSelectRef.current
-    target?.setOptions(tabOptions.map((option) => (
-      option.value != null && runningTabKeys.has(option.value as string)
-        ? { ...option, name: tabStripActivity(option.name, tabWidth, '●', truncate) }
-        : option
-    )))
-    return undefined
-  }
-  paint()
-  const id = setInterval(() => {
-    frame += 1
-    paint()
-  }, TAB_SPINNER_INTERVAL_MS)
-  return () => clearInterval(id)
+  // Either way the names are set once: a spinner turns its own cell (tabSpinner.ts).
+  const mark = activity === 'dot' ? '●' : TAB_SPINNER_MARK
+  instance.setOptions(tabOptions.map((option) => (
+    option.value != null && runningTabKeys.has(option.value as string)
+      ? { ...option, name: tabStripActivity(option.name, tabWidth, mark, truncate) }
+      : option
+  )))
+  return activity === 'dot' ? undefined : startTabSpinner(renderer, instance, runningTabKeys, TAB_SPINNER_FRAMES)
 }
 
 export type TranscriptScrollSyncEffectContext = {

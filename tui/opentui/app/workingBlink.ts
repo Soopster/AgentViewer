@@ -1,4 +1,5 @@
-import { ANIMATION_STEP_MS, useAnimationBeat } from './animationClock'
+import { ANIMATION_STEP_MS } from './animationClock'
+import type { CellFrame } from './cellAnimation'
 import { onBehaviorChange, workingPeriod } from './behavior'
 import { useSyncExternalStore } from 'react'
 import type { ViewActivityMarker } from '../../viewSpec'
@@ -15,11 +16,10 @@ const FILL_FRAMES = ['○', '◔', '◑', '◕', '●']
 const DOTS_FRAMES = ['·', '•', '●', '•']
 const PULSE_WEIGHTS = [0.55, 0.66, 0.79, 0.91, 1, 0.91, 0.79, 0.66]
 
-/** The current beat of a marker mode; an inactive or static marker subscribes to nothing, so a settled card never re-renders. */
-export function useWorkingBeat(mode: ViewActivityMarker, active: boolean): number {
-  const moving = active && mode !== 'static'
-  const read = () => moving ? workingPeriod(BEAT_PERIOD_MS[mode]) : 0
-  return useAnimationBeat(useSyncExternalStore(onBehaviorChange, read, read), moving)
+/** How long one step of a marker takes, at the user's chosen speed. */
+export function useWorkingPeriod(mode: ViewActivityMarker): number {
+  const read = () => mode === 'static' ? 0 : workingPeriod(BEAT_PERIOD_MS[mode])
+  return useSyncExternalStore(onBehaviorChange, read, read)
 }
 
 /** The one-cell glyph a mode draws on a beat. */
@@ -32,13 +32,13 @@ export function workingMarkerGlyph(mode: ViewActivityMarker, beat: number): stri
   }
 }
 
-/** Glyph and colour of a working marker on a beat: flash and pulse move through amber and dim, the rest stay amber. */
-export function workingMarkerFrame(mode: ViewActivityMarker, beat: number, theme: TuiThemePalette): { glyph: string; fg: string } {
-  const glyph = workingMarkerGlyph(mode, beat)
-  if (mode === 'flash') return { glyph, fg: beat % 2 === 0 ? theme.amber : theme.dim }
-  if (mode === 'pulse') {
-    const weight = PULSE_WEIGHTS[beat % PULSE_WEIGHTS.length]!
-    return { glyph, fg: mixHexColor(theme.amber, theme.dim, weight) ?? theme.amber }
-  }
-  return { glyph, fg: theme.amber }
+/** The looks a working marker steps through: flash and pulse move through amber and dim, the rest stay amber. */
+export function workingMarkerFrames(mode: Exclude<ViewActivityMarker, 'static'>, theme: TuiThemePalette): CellFrame[] {
+  const looks = { flash: 2, pulse: PULSE_WEIGHTS.length, spinner: SPINNER_FRAMES.length, fill: FILL_FRAMES.length, dots: DOTS_FRAMES.length }[mode]
+  return Array.from({ length: looks }, (_, beat) => ({
+    text: workingMarkerGlyph(mode, beat),
+    fg: mode === 'flash' ? (beat ? theme.dim : theme.amber)
+      : mode === 'pulse' ? mixHexColor(theme.amber, theme.dim, PULSE_WEIGHTS[beat]!) ?? theme.amber
+      : theme.amber,
+  }))
 }

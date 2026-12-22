@@ -19,7 +19,8 @@ import {
   coordinatorStatusMarker, relabelToolSegments, restyleStatusSegments, styleGlyph,
   terminalSelectionColors, transcriptColor, treeConnectors,
 } from './transcriptStyle'
-import { useWorkingBeat, workingMarkerFrame } from './workingBlink'
+import { AnimatedCells, CellHost } from './cellAnimation'
+import { useWorkingPeriod, workingMarkerFrames } from './workingBlink'
 
 /** Draws a Coordinator result row's leading ✓/✗ as the view's own success or failure glyph. */
 function restyleCoordinatorResult(segments: InlineTextSegment[], failed: boolean, style: ViewCardStyle): InlineTextSegment[] {
@@ -31,18 +32,20 @@ function RunningToolRow({ card, theme, width, active, marker }: {
   card: TuiTranscriptCard; theme: TuiThemePalette; width: number; active: boolean; marker: ViewActivityMarker
 }) {
   const elapsed = useVisibleElapsed(active ? card.timestampMs ?? null : null)
-  const beat = useWorkingBeat(marker, active)
-  const frame = active && marker !== 'static' ? workingMarkerFrame(marker, beat, theme) : null
+  const period = useWorkingPeriod(marker)
+  const frames = active && marker !== 'static' ? workingMarkerFrames(marker, theme) : null
   const detail = agentsToolSummaryLine(card).text.replace(/^tool\s+/i, '').replace(/\s+/g, ' ').trim()
-  return (
+  const words = active ? 'Running' : 'Awaiting result'
+  return <CellHost>
     <text fg={theme.muted} wrapMode="none" selectable {...terminalSelectionColors(theme)}>
       {renderInlineTextSegments([
-        { text: active ? `${frame?.glyph ?? '○'} Running` : '○ Awaiting result', fg: frame?.fg ?? theme.amber },
+        { text: `${frames?.[0]!.text ?? '○'} ${words}`, fg: theme.amber },
         ...(elapsed ? [{ text: ` · ${elapsed}`, fg: theme.dim }] : []),
         { text: ` · ${detail}`, fg: theme.muted },
       ], width, theme.muted)}
     </text>
-  )
+    {frames ? <AnimatedCells frames={frames.map(({ text, fg }) => ({ text: `${text} ${words}`, fg }))} periodMs={period} active width={width} selectable /> : null}
+  </CellHost>
 }
 
 /** Code a tool printed, coloured by tree-sitter once parsed (the regex tokenizer until then); null for any line that is not plainly code or a search hit. */
@@ -57,14 +60,17 @@ const TOOL_ROW_OPEN_LINES = 40
 
 type ToolStyle = { theme: TuiThemePalette; width: number; viewStyle: ViewCardStyle }
 
-// Subscribe only the buffer containing the animated glyph. A spinner in
-// one command must not reformat the rest of a large activity group.
+// Only the marker moves, and it is drawn over the row, so a running command never reformats the group.
 function AnimatedRow({ rows, id, width, theme, viewStyle }: ToolStyle & { rows: InlineTextSegment[][]; id?: string }) {
-  const beat = useWorkingBeat(viewStyle.activityMarker, true)
-  const frame = workingMarkerFrame(viewStyle.activityMarker, beat, theme)
-  const header = [{ text: `${frame.glyph} `, fg: frame.fg }, ...rows[0]!.slice(1)]
-  return <text id={id} content={transcriptRowBuffer([header, ...rows.slice(1)], width, theme.dim)}
-    fg={theme.dim} wrapMode="none" selectable {...terminalSelectionColors(theme)} />
+  const mode = viewStyle.activityMarker
+  const period = useWorkingPeriod(mode)
+  const frames = mode === 'static' ? null : workingMarkerFrames(mode, theme)
+  const header = [{ text: `${frames?.[0]!.text ?? '○'} `, fg: theme.amber }, ...rows[0]!.slice(1)]
+  return <CellHost id={id}>
+    <text content={transcriptRowBuffer([header, ...rows.slice(1)], width, theme.dim)}
+      fg={theme.dim} wrapMode="none" selectable {...terminalSelectionColors(theme)} />
+    {frames ? <AnimatedCells frames={frames} periodMs={period} active width={width} selectable /> : null}
+  </CellHost>
 }
 
 type Props = ToolStyle & {

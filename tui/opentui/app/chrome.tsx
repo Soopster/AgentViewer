@@ -7,16 +7,16 @@ import { contextBarColor } from './contextMeter'
 import { stableHash, formatElapsedClock } from './format'
 import { type InlineTextSegment, renderInlineTextSegments } from './inlineText'
 import { useWindowVisible, WindowVisibleContext } from '../windowActivity'
-import { ANIMATION_STEP_MS, useAnimationBeat } from './animationClock'
+import { ANIMATION_STEP_MS } from './animationClock'
+import { AnimatedCells, CellHost, glyphFrames, type CellFrame } from './cellAnimation'
 import { idleTickerPeriod } from './behavior'
-import { useTerminalWatched } from '../terminalBlur'
+import { useTerminalBlurred } from '../terminalBlur'
 
 const SPINNER_FRAMES = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷']
 // A tab for a session with a turn in flight spins, so work you are not looking
 // at is still visible. Exported for the smoke, which cannot assert on a glyph
 // it does not share with the renderer.
 export const TAB_SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'] as const
-export const TAB_SPINNER_INTERVAL_MS = 100
 const COMPOSER_WAITING_SPINNER_FRAMES = [
   ['|', '/', '-', '\\'],
   ['.', 'o', 'O', 'o'],
@@ -45,11 +45,7 @@ export const IDLE_TICKER_PHRASES = [
   'keeping watch',
 ] as const
 const IDLE_TICKER_ROTATE_MS = 8000
-// Each spinner step is a whole frame: OpenTUI redraws the full renderable tree
-// and diffs it, so the cost of a tick grows with what is mounted, not with the
-// one glyph that changed. The idle ticker is on screen for as long as the app
-// sits idle — at the 80ms of an in-progress spinner it was most of the TUI's
-// idle CPU. Standby does not need to look urgent.
+// Standby does not need to look urgent.
 const IDLE_TICKER_FRAME_MS = 400
 const IDLE_TICKER_SPINNER_VARIANTS: ReadonlyArray<readonly string[]> = [
   ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'], // braille circle
@@ -122,17 +118,19 @@ export function Spinner({
   intervalMs?: number
 }) {
   const visible = useWindowVisible()
-  const frame = useAnimationBeat(intervalMs, visible)
   return (
-    <text wrapMode="none">
-      <span fg={fg}>{frames[frame % frames.length]}</span>
-      <span fg={labelFg}>{` ${label}`}</span>
-    </text>
+    <CellHost>
+      <text wrapMode="none">
+        <span fg={fg}>{frames[0]}</span>
+        <span fg={labelFg}>{` ${label}`}</span>
+      </text>
+      <AnimatedCells frames={glyphFrames(frames, fg)} periodMs={intervalMs} active={visible} />
+    </CellHost>
   )
 }
-export function IdleTicker({ seed, theme, restAfterMs }: { seed: string; theme: TuiThemePalette; restAfterMs?: number }) {
-  // Every step repaints the whole scene, so nobody watching means no steps.
-  const watched = useTerminalWatched(restAfterMs)
+export function IdleTicker({ seed, theme }: { seed: string; theme: TuiThemePalette }) {
+  // The rotating phrase still draws a frame, so nobody watching means neither moves.
+  const watched = !useTerminalBlurred()
   const visible = useWindowVisible() && watched
   const hash = stableHash(seed)
   const spinnerFrames = spinnerFramesFor(hash, IDLE_TICKER_SPINNER_VARIANTS)
@@ -195,8 +193,6 @@ export function ComposerWaitingStatus({
   const hash = stableHash(seed)
   const frames = spinnerFramesFor(hash, COMPOSER_WAITING_SPINNER_FRAMES)
   const message = preview ? 'Working' : messageOverride ?? COMPOSER_WAITING_MESSAGES[hash % COMPOSER_WAITING_MESSAGES.length] ?? COMPOSER_WAITING_MESSAGES[0]
-  const animate = visible && (animation === 'spinner' || (animation === 'pulse' || animation === 'flash') && !messageOverride)
-  const frame = useAnimationBeat(animation === 'flash' ? 650 : animation === 'pulse' ? 180 : ANIMATION_STEP_MS, animate)
 
   if (animation === 'status-text') {
     const metadata = [elapsed, suffix].filter(Boolean).join(' · ')
@@ -206,17 +202,21 @@ export function ComposerWaitingStatus({
     ], width, theme.dim)}</text>
   }
 
-  const pulse = animation === 'pulse' && animate
+  const pulse = animation === 'pulse' && !messageOverride
   const flash = animation === 'flash'
-  const accent = flash
-    ? (animate && frame % 2 === 1 ? theme.dim : theme.amber)
-    : pulse
-    ? mixHexColor(theme.cyan, theme.muted, WORKING_PULSE_WEIGHTS[frame % WORKING_PULSE_WEIGHTS.length]!) ?? theme.cyan
-    : theme.cyan
-  const glyph = flash ? '✦' : animation === 'spinner' ? frames[frame % frames.length] : marker
+  const accent = flash ? theme.amber : theme.cyan
+  const glyph = flash ? '✦' : animation === 'spinner' ? frames[0] : marker
+  const words = preview ? message : `${message}…`
+  // What moves is drawn over the line, so a step never redraws the rest of it (cellAnimation.tsx).
+  const moving: { frames: CellFrame[]; periodMs: number } | null =
+    animation === 'spinner' ? { frames: glyphFrames(frames, theme.cyan), periodMs: ANIMATION_STEP_MS }
+    : messageOverride ? null
+    : flash ? { frames: [theme.amber, theme.dim].map((fg) => ({ text: glyph, fg })), periodMs: 650 }
+    : pulse ? { frames: WORKING_PULSE_WEIGHTS.map((weight) => ({ text: `${glyph} ${words}`, fg: mixHexColor(theme.cyan, theme.muted, weight) ?? theme.cyan })), periodMs: 180 }
+    : null
   const segs: InlineTextSegment[] = [
     { text: `${glyph} `, fg: accent },
-    { text: preview ? message : `${message}…`, fg: pulse ? accent : theme.text },
+    { text: words, fg: pulse ? accent : theme.text },
     ...(elapsed ? [{ text: `  ${elapsed}`, fg: theme.cyan }] : []),
   ]
   if (suffix) {
@@ -239,5 +239,12 @@ export function ComposerWaitingStatus({
       }
     }
   }
-  return <text wrapMode="none">{renderInlineTextSegments(segs, width, theme.dim)}</text>
+  const line = <text wrapMode="none">{renderInlineTextSegments(segs, width, theme.dim)}</text>
+  if (!moving) return line
+  return (
+    <CellHost>
+      {line}
+      <AnimatedCells key={animation} {...moving} active={visible} width={width} />
+    </CellHost>
+  )
 }

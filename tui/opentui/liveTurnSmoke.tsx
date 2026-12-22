@@ -8,7 +8,7 @@ import React, { useState } from 'react'
 import { testRender, act } from './testRender'
 import type { ThreadedMessage } from '../../lib/threading'
 import { createLiveTranscriptStore, LiveTurnProvider, onlyContentGrew, paced, useLiveContent } from './liveTurn'
-import { ANIMATION_STEP_MS, runningAnimationBeats, subscribeAnimationBeat, useAnimationBeat } from './app/animationClock'
+import { runningAnimationBeats, subscribeAnimationBeat } from './app/animationClock'
 import { createComposerSessions } from '../../lib/composerSessions'
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -101,23 +101,20 @@ const sessions = createComposerSessions()
 function Content({ messages }: { messages: ThreadedMessage[] }) {
   return <text>{shown(useLiveContent(messages)) || 'empty'}</text>
 }
-const Beat = ({ active }: { active: boolean }) => <text>{`beat ${useAnimationBeat(ANIMATION_STEP_MS, active) > 0 ? 'moved' : 'still'}`}</text>
 function Shape() {
   shapeRenders += 1
   const [messages, commit] = useState<ThreadedMessage[]>([])
   const [live] = useState(() => createLiveTranscriptStore(commit, 10_000))
   publish = live.publish
-  return <LiveTurnProvider transcript={live} sessions={sessions} ownerKey="s"><box flexDirection="column"><Content messages={messages} /><Beat active={messages.length > 0} /></box></LiveTurnProvider>
+  return <LiveTurnProvider transcript={live} sessions={sessions} ownerKey="s"><Content messages={messages} /></LiveTurnProvider>
 }
 const setup = await testRender(<Shape />, { width: 60, height: 6 })
 await act(async () => { publish([text('a', 'hello')]); await wait(30) })
 assert(setup.captureCharFrame().includes('a:hello') )
 const before = shapeRenders
 for (let i = 0; i < 10; i++) await act(async () => { publish([text('a', `hello ${i}`)]); await wait(25) })
-await act(async () => { await wait(150) })
 const frame = setup.captureCharFrame()
 assert(frame.includes('a:hello 9'), `the window shows the newest text:\n${frame}`)
-assert(frame.includes('beat moved'))
 assert.strictEqual(shapeRenders, before, 'text that grew did not render the component holding the shape')
 
 console.log('liveTurnSmoke: ok')

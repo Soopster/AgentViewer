@@ -316,7 +316,7 @@ import { cardClipboardText, writeClipboard, normalizePastedFilePath, pastedFileM
 import { type InlineTextSegment, renderInlineTextSegments, renderInlineMarkdownSpans, LIVE_PREVIEW_HEIGHT, wrapLivePreviewTail, LIVE_PREVIEW_BODY_LINES, inlineSegmentIndexAt, inlineSegmentActionAt, inlineSegmentPressProps, composerSendingHintSegments, DraftLengthSpans, LivePreviewCard } from './app/inlineText'
 import { contextBarColor, formatContextUsageChip, formatLiveOutputTokens, fmtTokens, footerDockStatsReserve, formatTuiComposerIdleHint, fitHintText, contextBarSegments } from './app/contextMeter'
 import { formatModelChipValue, timeAgo } from './app/format'
-import { Spinner, TAB_SPINNER_FRAMES, TAB_SPINNER_INTERVAL_MS, ComposerWaitingStatus, IdleTicker, setSpinnerFramesStyle } from './app/chrome'
+import { Spinner, TAB_SPINNER_FRAMES, ComposerWaitingStatus, IdleTicker, setSpinnerFramesStyle } from './app/chrome'
 import { isLiveAssistantTextMessage, hasLiveAssistantMessage, persistedTurnSettled, hasPersistedAssistantAfterBaseline, hasPersistedUserAfterBaseline, completeCodexQuestionLiveMessage, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractOpenCodeLiveToolThread, extractOpenCodeLiveSubagent, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractCopilotFinalAssistantMessage, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, liveAssistantTextKey, extractSseFrames } from './app/liveStream'
 import { mergeCoordinatorGroups, liftNeedsInput, liftSidebarGroup, PINNED_SESSIONS_KEY, RUNNING_SESSIONS_KEY, isCollapsedByDefaultProject, sessionKey, sessionActivityMs, groupSidebarDates, buildSidebarEntries, sidebarEntrySession, withPendingInboxEdits, sessionsShallowEqual, sessionDetailOwnerKeys, isSessionRecentlyTouched, PENDING_INBOX_EDIT_MS } from './app/sessionList'
 import { registerSubagentRowOpener } from './app/windowCardActions'
@@ -4665,7 +4665,7 @@ function OpenTuiWorkspace({
   // the next tick puts the frame back. Applying one immediately is what keeps
   // that invisible.
   useEffect(() => runOptionsEffect({
-    tabSelectRef, runningTabKeys, tabOptions, tabWidth: tabPaintWidth(tabDisplay.tabStyle, tabWidth), activity: tabDisplay.tabActivity, truncate: tabDisplay.tabTruncate,
+    renderer, tabSelectRef, runningTabKeys, tabOptions, tabWidth: tabPaintWidth(tabDisplay.tabStyle, tabWidth), activity: tabDisplay.tabActivity, truncate: tabDisplay.tabTruncate,
   }), [runningTabKeys, tabOptions, showHorizontalTabs, tabWidth, tabDisplay.tabStyle, tabDisplay.tabActivity, tabDisplay.tabTruncate])
 
   useEffect(() => {

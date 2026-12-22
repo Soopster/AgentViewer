@@ -2,7 +2,8 @@
 import { useSyncExternalStore } from 'react'
 import { getLoadingProviders, getServerLoadingProviders, providerLoadingLabel, subscribeLoadingProviders } from '../../lib/providerLoading'
 import type { TuiThemePalette } from '../theme'
-import { ANIMATION_STEP_MS, useAnimationBeat } from './app/animationClock'
+import { ANIMATION_STEP_MS } from './app/animationClock'
+import { AnimatedCells, CellHost, glyphFrames } from './app/cellAnimation'
 import { dismissToast, getToasts, subscribeToasts, type Toast, type ToastKind } from './toastStore'
 
 // Read the module-level toast store. getToasts returns the same array reference
@@ -55,6 +56,8 @@ export function toastStackTop(count: number, height: number, extraRows = 0): num
   return Math.max(1, height - stackHeight - 3)
 }
 
+const LOADING_FRAMES = ['◐', '◓', '◑', '◒']
+
 // Floating, bottom-right toast stack. Each toast is a single bordered row so the
 // stack height is predictable; the whole overlay is absolutely positioned above
 // the transcript (zIndex below the exit-confirm modal backdrop at 89).
@@ -72,7 +75,6 @@ export function ToastOverlay({
   zIndex?: number
 }) {
   const providers = useSyncExternalStore(subscribeLoadingProviders, getLoadingProviders, getServerLoadingProviders)
-  const frame = useAnimationBeat(ANIMATION_STEP_MS, providers.length > 0)
   const items: Toast[] = [
     ...toasts,
     ...providers.map((provider, index) => ({ id: -index - 1, kind: 'info' as const, message: providerLoadingLabel(provider) })),
@@ -102,9 +104,12 @@ export function ToastOverlay({
             // A click dismisses it (a loading toast is the provider's own and stays).
             onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0 || toastItem.id < 0) return; event.stopPropagation?.(); dismissToast(toastItem.id) }}
           >
-            <text fg={accent} wrapMode="char">
-              {`${toastItem.id < 0 ? ['◐', '◓', '◑', '◒'][frame % 4] : ICON[toastItem.kind]} ${toastItem.message}`}
-            </text>
+            <CellHost>
+              <text fg={accent} wrapMode="char">
+                {`${toastItem.id < 0 ? LOADING_FRAMES[0] : ICON[toastItem.kind]} ${toastItem.message}`}
+              </text>
+              {toastItem.id < 0 ? <AnimatedCells frames={glyphFrames(LOADING_FRAMES, accent)} periodMs={ANIMATION_STEP_MS} active /> : null}
+            </CellHost>
           </box>
         )
       })}

@@ -69,6 +69,7 @@ mock.module('../../lib/tui/service', () => ({
 
 const { default: OpenTuiApp } = await import('./App')
 const { TAB_SPINNER_FRAMES } = await import('./App')
+const { TAB_SPINNER_MARK } = await import('./app/tabSpinner')
 
 const setup = await testRender(<OpenTuiApp />, { width: 140, height: 40, kittyKeyboard: true })
 const settle = async (ms = 200) => {
@@ -127,6 +128,7 @@ try {
     },
     4000,
   )
+  if (tabLine().includes(TAB_SPINNER_MARK)) fail('The still mark shows through the spinner')
 
   // ── the turn ends: the glyph goes, the title stays ───────────────────────
   act(() => { clearRunningSession(SESSION_ID) })

@@ -271,7 +271,8 @@ assert.equal(statusColor(), undefined, 'status text does not draw a spinner glyp
 await show('flash')
 const flashColor = statusColor('✦')
 assert.ok(flashColor)
-await waitForFrame(700)
+// One or two half-periods fit in a wait this long, and two bring the first colour back.
+for (let i = 0; i < 10 && statusColor('✦') === flashColor; i++) await waitForFrame(200)
 assert.notEqual(statusColor('✦'), flashColor, 'flash alternates the marker color')
 assert.match(statusRow(), /^✦ .+12 tokens/)
 await show('flash-waiting')

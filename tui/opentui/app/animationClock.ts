@@ -1,7 +1,5 @@
-import { useCallback, useSyncExternalStore } from 'react'
-
-// One clock for every decoration that moves. A step is a React commit and a whole terminal frame,
-// so two spinners on their own timers cost two of each; due together here, they cost one.
+// One clock for every decoration that moves, so markers of a kind move together on one timer. What
+// moves writes its own cells (cellAnimation.tsx): a step is neither a React commit nor a frame.
 
 /** The usual step of a spinner. Periods that are multiples of it land on the same frames. */
 export const ANIMATION_STEP_MS = 120
@@ -49,14 +47,8 @@ export function subscribeAnimationBeat(period: number, listener: () => void): ()
   }
 }
 
+/** Steps taken of a period that someone is watching. */
+export const animationBeatCount = (period: number): number => beats.get(period)?.count ?? 0
+
 /** Periods someone is watching: zero means the clock holds no timer. */
 export const runningAnimationBeats = (): number => beats.size
-
-const idle = () => () => {}
-
-/** How many steps of `period` have passed. Inactive, it subscribes to nothing and holds at 0. */
-export function useAnimationBeat(period: number, active: boolean): number {
-  const subscribe = useCallback((listener: () => void) => active ? subscribeAnimationBeat(period, listener) : idle(), [period, active])
-  const read = () => active ? beats.get(period)?.count ?? 0 : 0
-  return useSyncExternalStore(subscribe, read, read)
-}
