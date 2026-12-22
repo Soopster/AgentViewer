@@ -129,16 +129,33 @@ try {
     await settle()
     assert.ok(setup.renderer.root.findDescendantById('context-menu'), 'Session menu opens')
   }
+  // Every plugin's session command joins the menu, so it runs past a screen: read it as a person would, by scrolling.
+  const menuLine = async (label: string) => {
+    const read = () => {
+      const menu = setup.renderer.root.findDescendantById('context-menu')!
+      const lines = setup.captureCharFrame().split('\n').map(line => line.slice(menu.x, menu.x + menu.width))
+      return { menu, body: lines.slice(menu.y + 1, menu.y + menu.height - 1) }
+    }
+    const press = async (key: 'up' | 'down') => { await act(async () => { setup.mockInput.pressArrow(key) }); await settle(20) }
+    for (const key of ['down', 'up'] as const) {
+      for (let still = 0; still < 40;) {
+        const { menu, body } = read()
+        const index = body.findIndex(line => line.includes(label))
+        if (index >= 0) return { x: menu.x + 2, y: menu.y + 1 + index }
+        await press(key)
+        still = read().body.join() === body.join() ? still + 1 : 0
+      }
+    }
+    return null
+  }
   const menuChoose = async (label: string) => {
-    const menu = setup.renderer.root.findDescendantById('context-menu')!
-    const lines = setup.captureCharFrame().split('\n')
-    const y = lines.findIndex((line, index) => index > menu.y && index < menu.y + menu.height && line.slice(menu.x, menu.x + menu.width).includes(label))
-    assert.ok(y >= 0, `Menu action ${label}`)
-    await act(async () => { await setup.mockMouse.click(menu.x + 2, y) })
+    const line = await menuLine(label)
+    assert.ok(line, `Menu action ${label}`)
+    await act(async () => { await setup.mockMouse.click(line.x, line.y) })
     await settle()
   }
   await menuFor(2)
-  for (const label of ['Pin session', 'Rename session', 'Settle session', 'Session goal', 'Change model', 'Fork session', 'Rewind conversation', 'Copy CLI resume command', 'Copy session ID', 'Copy transcript', 'Export transcript', 'Open transcript in pager', 'Session diagnostics']) assert.ok(setup.captureCharFrame().includes(label), `Menu includes ${label}`)
+  for (const label of ['Pin session', 'Rename session', 'Settle session', 'Session goal', 'Change model', 'Fork session', 'Rewind conversation', 'Copy CLI resume command', 'Copy session ID', 'Copy transcript', 'Export transcript', 'Open transcript in pager', 'Session diagnostics']) assert.ok(await menuLine(label), `Menu includes ${label}`)
   await menuChoose('Pin session')
   const attentionKey = sessionKey(sessions[2]!)
   assert.ok(inboxPins.has(attentionKey), 'Context pin acts on the clicked session')
@@ -205,9 +222,7 @@ try {
   await menuFor(0)
   const menu = setup.renderer.root.findDescendantById('context-menu')!
   assert.ok(menu.y >= 0 && menu.y + menu.height <= 24, 'Expanded menu stays inside a short terminal')
-  for (let i = 0; i < 35; i++) await act(async () => { setup.mockInput.pressArrow('down') })
-  await settle()
-  assert.match(setup.captureCharFrame(), /Checkpoints/, 'Keyboard scroll reaches the final session action')
+  assert.ok(await menuLine('Checkpoints'), 'Keyboard scroll reaches an action far below a short terminal')
   await act(async () => { setup.mockInput.pressEscape() }); await settle()
   // ── the web rail's tag chips, snooze and worktrees, on the TUI rail ──
   await view('chat')
