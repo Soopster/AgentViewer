@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useSteadyState } from '../../../../lib/plugins/steady'
 import { useDistinctState } from '../../useDistinctState'
 import type { RawDocument } from '../../rawTranscript'
 import type { ViewSpec } from '../../../viewSpec'
@@ -91,7 +92,7 @@ export function useModelPickerFocusedDescriptionGroup(ctx: UseModelPickerFocused
   }), [viewSpec.permissionGlyphs, viewSpec.composerIconSet, viewSpec.iconSet, composerAccentColor, composerCodexApproval, composerCodexMode, composerContextUsage, composerPlanLimits, sessionCostUsd, stripStats, theme, composerCopilotContextTier, composerCopilotPermissionMode, composerCurrentModel, composerEnableWorkflow, composerModelLookupSettled, composerPermissionMode, composerTargetSession?.provider, theme.amber, theme.cyan, theme.dim, theme.green, theme.red, theme.violet, tuiCopilotMode, tuiEffort, tuiOpenCodeAgent])
   const composerWorkingDirectory = composerTargetSessionInfo?.cwd ?? composerTargetSession?.cwd ?? null
   const composerGitBranch = composerTargetSessionInfo?.gitBranch ?? null
-  const [composerGitSummary, setComposerGitSummary] = useDistinctState<GitSummary | null>(null)
+  const [composerGitSummary, setComposerGitSummary] = useSteadyState<GitSummary | null>(null)
 
   return {
     modelPickerFocusedDescription, setComposerPlanLimits, composerKnobSegments,

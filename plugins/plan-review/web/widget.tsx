@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useSyncExternalStore } from 'react'
+import { useMemo } from 'react'
 import { webActivityFeed } from '@/lib/plugins/activityFeed'
 import { useActivitySource } from '@/lib/plugins/useActivityFeed'
 import { dispatchPluginCommand } from '@/lib/plugins/commandBus'
@@ -7,10 +7,9 @@ import type { WebPluginWidget } from '@/components/shell/pluginTypes'
 import { PLUGIN_API_VERSION, type PluginWidgetModule } from '@/lib/plugins/types'
 import { latestPlan, planApproved, type PlanTarget } from '@/lib/plugins/planReview'
 import { usePlanReviews } from '@/lib/plugins/usePlanReview'
-import { modAppStore } from '@/lib/plugins/modApp'
+import { useAppValue } from '@/lib/plugins/useAppValue'
 function Pending({ services }: React.ComponentProps<WebPluginWidget>) {
-  const app = useSyncExternalStore(modAppStore.subscribe, modAppStore.getSnapshot, modAppStore.getSnapshot)
-  const selected = app.sessions.find(item => item.key === app.selectedKey)
+  const selected = useAppValue(app => app.sessions.find(item => item.key === app.selectedKey))
   const target = selected && selected.cwd === services?.repository?.cwd ? selected.target as PlanTarget : undefined
   const { snapshot } = usePlanReviews(services?.['plan-review'], services?.repository?.cwd ?? null, target)
   const count = snapshot?.reviews.filter(review => !planApproved(review) && !review.deliveries.some(item => item.revision === latestPlan(review).hash && item.action === 'feedback' && item.status === 'sent')).length ?? 0

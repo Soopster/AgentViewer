@@ -209,6 +209,7 @@ import { useTranscriptSessionLoader } from './useTranscriptSessionLoader'
 import { RetainedWindow } from './windowActivity'
 
 import { useStableEvent } from './useStableEvent'
+import { useSteadyValue } from '../../lib/plugins/steady'
 import { useTranscriptWindowChromeHost, type WindowChrome } from './windowChrome'
 import { transcriptWindowCommand } from './transcriptWindowInput'
 
@@ -5797,7 +5798,12 @@ function OpenTuiWorkspace({
   const popupIconSet = viewSpec.popupIconSet ?? viewSpec.iconSet
   const overviewSpace = workspaceContext?.space
   const overviewWorkspaceName = overviewSpace?.workspaces.find((workspace) => workspace.id === workspaceId)?.name
-  const shellOverview = useMemo((): PluginShellOverview => ({
+  const listOverviewCommands = useStableEvent(() => availablePaletteCommands.map(({ id, label, key, category }) => ({
+    id, label, detail: [category, key].filter(Boolean).join(' · '), run: () => executeCommandPalette(id),
+  })))
+  // Every bar, menu and top-bar plugin draws from this one value, and much of what it is made from changes without
+  // changing it (focus, the palette's rows). `listSessions` is read while drawing, so a new session list counts.
+  const shellOverview = useSteadyValue(useMemo((): PluginShellOverview => ({
     terminalIconSet: toolbarIconSet,
     snapshot: {
       cwd: gitRepoCwd || workspaceCwd || process.cwd(),
@@ -5835,11 +5841,9 @@ function OpenTuiWorkspace({
         && (command.requires !== 'repository' || gitRepoCwd || workspaceCwd)).map(command => command.id),
       run: runPluginCommandId,
       // The whole palette, host commands included, each run as the palette runs it.
-      list: () => availablePaletteCommands.map(({ id, label, key, category }) => ({
-        id, label, detail: [category, key].filter(Boolean).join(' · '), run: () => executeCommandPalette(id),
-      })),
+      list: listOverviewCommands,
     },
-  }), [toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, visibleLiveToolActivities, composerActivityVisible, composerSendStartedAt, runningSessions.length, attentionNeedsInputCount, overviewSpace, overviewWorkspaceName, readOverviewGit, runShellOverviewAction, runPluginCommandId, availablePaletteCommands, disabledPlugins, sessions, overviewWaiting, overviewContextPercent, overviewCostUsd, overviewLimit?.label, overviewLimit?.percent, overviewPullRequest, openOverviewWaiting, overviewBarItems])
+  }), [toolbarIconSet, gitRepoCwd, workspaceCwd, selectedSessionKey, selectedSession, overviewNeedsInput, overviewRunning, visibleLiveToolActivities, composerActivityVisible, composerSendStartedAt, runningSessions.length, attentionNeedsInputCount, overviewSpace, overviewWorkspaceName, readOverviewGit, runShellOverviewAction, runPluginCommandId, disabledPlugins, overviewWaiting, overviewContextPercent, overviewCostUsd, overviewLimit?.label, overviewLimit?.percent, overviewPullRequest, openOverviewWaiting, overviewBarItems, listOverviewCommands]), sessions)
   const pluginServices = useMemo((): TuiProvidedPluginServices => ({
     ...(subagentTranscriptSelection ? { 'subagent-transcript': {
       label: subagentTranscriptSelection.agent.taskDescription || subagentTranscriptSelection.agent.agentId,

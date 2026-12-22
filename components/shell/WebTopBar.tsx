@@ -2,6 +2,7 @@
 
 // The Web's `top-bar` widget slot: a row above the reader, as the TUI draws its
 // top bar above the workspace. Widgets here are handed the shell overview.
+import { steady } from '../../lib/plugins/steady'
 import React from 'react'
 import { usePluginWidgets } from '@/lib/plugins/usePluginWidgets'
 import { webPluginWidgets } from './widgetPlugins'
@@ -22,11 +23,11 @@ export function WebTopBar(actions: WebShellActions) {
   return (
     <div className="av-web-header">
       <div data-plugin-widget-slot="top-bar" className="av-web-header-widgets">
-      {widgets.map(({ pluginId, id, view: Widget }) => (
+      {widgets.map(({ pluginId, id, view }) => { const Widget = steady(view); return (
         <Boundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
           <div data-plugin-widget={`${pluginId}:${id}`}><Widget slot="top-bar" services={{ 'shell-overview': overview }} /></div>
         </Boundary>
-      ))}
+      ) })}
       </div>
       <div ref={setHeaderStatusSlot} className="av-header-status" />
       <div ref={setHeaderToolsSlot} className="av-web-header-tools" />

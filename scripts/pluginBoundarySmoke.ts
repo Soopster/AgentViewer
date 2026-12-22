@@ -70,5 +70,34 @@ for (const dir of ['app', 'components', 'tui', 'lib', 'bin']) {
   }
 }
 
-assert.deepEqual(violations, [], `plugin import boundaries:\n${violations.join('\n')}`)
+// Rendering, which no screen shows. A host that mounts a plugin's component does it through `steady`, or the view is
+// rendered whole every time anything else in the app changes. A plugin reads on a timer with `usePolledRead`, which
+// stops while the view is hidden and renders only a different answer, and takes one part of the app with `useAppValue`.
+const PLUGIN_COMPONENT_SOURCES = /\b(usePluginWidgets|tuiPluginViews|webPluginViews|ComposerAccessoryBoundary)\b/
+const MOUNTS_PLUGIN_COMPONENT = /<(View|Widget|Component)\b|createElement\((View|Widget)\b/
+let hosts = 0
+for (const dir of ['components/shell', 'tui/opentui/shell', 'lib/plugins']) {
+  for (const file of walk(path.join(root, dir))) {
+    const source = readFileSync(file, 'utf8')
+    if (!file.endsWith('.tsx') || /Smoke\.tsx$/.test(file) || !PLUGIN_COMPONENT_SOURCES.test(source)) continue
+    if (/\bsteady\w*\(/.test(source)) hosts++
+    else if (MOUNTS_PLUGIN_COMPONENT.test(source)) violations.push(`${rel(file)} mounts a plugin component without steady(): lib/plugins/steady.ts`)
+  }
+}
+assert(hosts >= 6, `only ${hosts} plugin hosts were recognised; did one move?`)
+// Written before the hook existed. Take a file off when it moves to `usePolledRead`; never add one for a read.
+const OWN_TIMERS = new Set(['adaptive-ui/useAdaptiveView.ts', 'beads/useBeadsView.ts', 'better/useBetterPrompt.ts', 'chief-of-staff/tui/index.tsx', 'compound-engineering/useCompound.ts', 'coordination/tui/CoordinationPopover.tsx', 'desk/tui/DeskView.tsx', 'editor/tui/EditorPopover.tsx', 'files/tui/FileViewerPopover.tsx', 'focus-mode/store.ts', 'focus-mode/tui/index.tsx', 'git/tui/GitPopover.tsx', 'github/tui/GitHubPopover.tsx', 'goals/tui/useGoalState.ts', 'herdr/useHerdr.ts', 'projects/useProjects.ts', 'remote-access/web/RemoteAccessPopover.tsx', 'schedules/tui/widget.tsx', 'second-opinion/useSecondOpinionView.ts', 'spec-kit/useSpecKit.ts', 'tamagotchi/sprite.ts', 'tasks/tui/TaskPanelPopover.tsx', 'toasts/web/index.tsx'])
+for (const file of walk(pluginsDir)) {
+  const name = path.relative(pluginsDir, file), source = readFileSync(file, 'utf8')
+  if (/\/vendor\//.test(name) || /Smoke\.tsx?$/.test(name)) continue
+  // A module without React has no render to waste: a bar item, a store.
+  if (/from ['"]react['"]/.test(source)) {
+    const own = /\bsetInterval\(/.test(source)
+    if (own && !OWN_TIMERS.has(name)) violations.push(`plugins/${name} polls with setInterval: use usePolledRead from the shell sdk`)
+    if (!own && OWN_TIMERS.has(name)) violations.push(`plugins/${name} has no timer of its own any more: take it off OWN_TIMERS`)
+  }
+  if (/modAppStore\.subscribe,\s*modAppStore\.getSnapshot/.test(source)) violations.push(`plugins/${name} subscribes to the whole app snapshot: use useAppValue (lib/plugins/useAppValue.ts)`)
+}
+
+assert.deepEqual(violations, [], `plugin boundaries:\n${violations.join('\n')}`)
 console.log(`plugin boundaries: PASS (${walk(pluginsDir).length} plugin files)`)

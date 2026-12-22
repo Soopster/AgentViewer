@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { steady } from '../../../lib/plugins/steady'
 import { tuiInstructionsManager } from './instructionsManagerService'
 import { TuiIconSetContext, useTuiPopupIconSet } from '../iconContext'
 // Presents one plugin surface in an overlay or a window. The host owns what a
@@ -114,7 +115,7 @@ class PluginErrorBoundary extends React.Component<{ onError: (error: Error) => v
   render() { return this.state.failed ? null : this.props.children }
 }
 
-export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
+function PluginSurface(props: PluginSurfaceHostProps) {
   const disabled = useDisabledPlugins().has(getPluginSurface(props.surfaceId).pluginId)
   const popupIcons = useTuiPopupIconSet()
   // Keyed by surface: an overlay host handed a different surface (one view's
@@ -123,6 +124,10 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     {disabled ? <DisabledPluginSurface {...props} /> : <ActivePluginSurface key={props.surfaceId} {...props} />}
   </TuiIconSetContext.Provider>
 }
+
+/** Mounted by the root and by every window, whose callbacks are new on each of their renders: without this an
+ *  open view was rendered whole whenever anything else in the app changed. */
+export const PluginSurfaceHost = steady(PluginSurface, ['onClose', 'onDetach', 'onKeyHandlerReady', 'onCaptureChange', 'runCommand', 'shouldYield'])
 
 // A window, panel tab or saved layout can outlive the choice to turn its plugin
 // off; it says so, and loads nothing.
@@ -285,7 +290,7 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
   }
   if (!View) return scrim
   // OpenTUI's JSX yields ReactNode; React renders any function component.
-  const Component = View as unknown as (props: TuiPluginViewProps) => React.ReactElement | null
+  const Component = steady(View as unknown as (props: TuiPluginViewProps) => React.ReactElement | null, ['close', 'detach'])
   const viewProps: TuiPluginViewProps = {
     pluginId: surface.pluginId, surfaceId, instanceId, placement, target, services, theme, accent: props.accent ?? theme.cyan, syntaxStyle: props.syntaxStyle ?? null, width, height,
     focused: props.focused, zIndex, useState: useState_, onDispose, registerKeys, setCapture, runCommand, close: onClose,

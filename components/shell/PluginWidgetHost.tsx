@@ -1,8 +1,9 @@
 'use client'
+import { steady } from '@/lib/plugins/steady'
 import { createPortal } from 'react-dom'
 import { useHeaderSlot } from './headerSlot'
 
-import { modAppStore } from '../../lib/plugins/modApp'
+import { useAppValue } from '../../lib/plugins/useAppValue'
 import { webPlanReview } from './planReviewService'
 import { webProof } from './proofService'
 import { webFocus } from './focusService'
@@ -10,7 +11,7 @@ import { webSchedules } from './schedulesService'
 
 // A Web shell slot for plugin widgets. Each widget has its own error boundary:
 // a throwing widget disappears from the slot, the rest and the app stay up.
-import React, { useSyncExternalStore } from 'react'
+import React from 'react'
 import { webNotifications } from '@/lib/plugins/notifications'
 import { usePluginWidgets } from '@/lib/plugins/usePluginWidgets'
 import { useLocalPluginWidgets } from '@/lib/plugins/useLocalPluginWidgets'
@@ -33,9 +34,10 @@ const SLOT_STYLE: Record<Exclude<PluginWidgetSlot, 'top-bar'>, React.CSSProperti
   corner: { position: 'fixed', right: 20, bottom: 20, zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, pointerEvents: 'none' },
 }
 
+
 export function PluginWidgetHost({ slot }: { slot: Exclude<PluginWidgetSlot, 'top-bar'> }) {
-  const app = useSyncExternalStore(modAppStore.subscribe, modAppStore.getSnapshot, modAppStore.getSnapshot)
-  const repository = app.cwd ? { cwd: app.cwd, sessionId: null } : undefined
+  const cwd = useAppValue(app => app.cwd)
+  const repository = cwd ? { cwd, sessionId: null } : undefined
   const widgets = usePluginWidgets('web', webPluginWidgets, slot)
   // Mods' widgets are content from their server module; the shell draws them.
   const composerWidget = slot === 'composer-status'
@@ -49,11 +51,11 @@ export function PluginWidgetHost({ slot }: { slot: Exclude<PluginWidgetSlot, 'to
   if (composerWidget && !dock) return null
   const content = (
     <div data-plugin-widget-slot={slot} style={dock && !composerWidget ? { display: 'flex', alignItems: 'center', gap: 6 } : SLOT_STYLE[slot]}>
-      {widgets.map(({ pluginId, id, view: Widget }) => (
+      {widgets.map(({ pluginId, id, view }) => { const Widget = steady(view); return (
         <div key={`${pluginId}:${id}`} data-plugin-widget={`${pluginId}:${id}`} style={{ pointerEvents: 'auto', ...(composerWidget ? { minWidth: 0, maxWidth: '100%' } : {}) }}>
           <WidgetBoundary id={`${pluginId}:${id}`}><Widget slot={slot} services={{ notifications: webNotifications.service, 'plan-review': webPlanReview, proof: webProof, schedules: webSchedules, 'focus-mode': webFocus, repository }} /></WidgetBoundary>
         </div>
-      ))}
+      ) })}
       {local.map(entry => (
         <div key={`local:${entry.pluginId}:${entry.id}`} data-plugin-widget={`${entry.pluginId}:${entry.id}`}
           style={{ pointerEvents: 'auto', minWidth: 200, maxWidth: 360, background: 'var(--surface)', border: `1px solid ${LOCAL_TONE[entry.tone]}`, borderRadius: 8, padding: '8px 10px', fontSize: 12, boxShadow: '0 6px 20px rgba(0,0,0,0.25)' }}>

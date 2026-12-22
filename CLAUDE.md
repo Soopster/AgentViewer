@@ -848,6 +848,16 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   model listing always answers null, so every session opened spent a worker request and a root render to show
   `model:auto`. The composer's own request is only for a target whose transcript nobody is reading. Root renders per
   session browsed 4 → 3. `transcriptModelSmoke.ts`. It is for display and cost only; a turn still sends the override.
+- **Plugin code renders only when what it is given changes** (`lib/plugins/steady.ts`). Every host that mounts a plugin's
+  component, terminal and Web, does it through `steady(View, events)`: named callbacks keep one identity and call the
+  host's latest, and a small record rebuilt with equal contents (`services`) counts as unchanged. Before this, an open view was
+  rendered whole on every root render, since each passed new closures. Name only callbacks that are called later, never one called
+  while rendering. Core chrome that takes many callbacks uses it too (`SidebarFilters`, `WorkspaceTabs`); it costs ~5-10us itself, so
+  a component that small is better left alone. A plugin polls with `usePolledRead` and reads the app with `useAppValue`;
+  `pluginBoundarySmoke.ts` refuses a new `setInterval` in a plugin's React code, and `steadySmoke.tsx` mounts the real hosts.
+  The shell overview is `useSteadyValue`, so the bar renders for a difference in it, not for each thing it is made from.
+  `INPUT_COUNT_RENDERS=1` now says which renders changed nothing on screen, `INPUT_OPEN=git,editor` measures with those windows open,
+  and `npm run tui:surfaceperf 0 1` reports what each surface costs at rest.
 - **`tui:inputperf`'s frame time leaves out `yieldFrame`.** OpenTUI's loop yields after each frame callback and React
   commits land there, so every commit was also counted as a slow frame: tab-switch read 41-48 frames over budget
   and has 3-4. Frame numbers recorded before December 22, 2026 carry that error; commit numbers do not.

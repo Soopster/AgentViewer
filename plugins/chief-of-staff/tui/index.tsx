@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { ChiefOfStaffState } from '../../../lib/chiefOfStaff/service'
-import { useWindowVisible, fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse, useKeyDispatch, keyFromLabel } from '../../../tui/opentui/shell/sdk'
+import { useSteadyState, useWindowVisible, fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse, useKeyDispatch, keyFromLabel } from '../../../tui/opentui/shell/sdk'
 import { subscribeChiefOfStaffRequest, takeChiefOfStaffRequest } from '../seed'
 import type { CosRule } from '../../../lib/chiefOfStaff/rules'
 import { formatRuleLine, panelSections, parseRuleLine } from '../model'
@@ -14,7 +14,7 @@ function ChiefOfStaffSurface({ services, theme, width, height, placement, zIndex
   const service = services['chief-of-staff']!
   const cwd = services.repository!.cwd
   const provider = services.session?.session?.provider ?? 'claude'
-  const [state, setState] = useState<ChiefOfStaffState | null>(null)
+  const [state, setState] = useSteadyState<ChiefOfStaffState | null>(null)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)

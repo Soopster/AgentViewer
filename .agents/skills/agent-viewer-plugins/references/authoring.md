@@ -276,6 +276,28 @@ MessageView with mocked goal/send endpoints; it does not verify a live provider.
 The contributor smoke adds a composer accessory using package files and static
 registration lists only, then typechecks both applications.
 
+## Rendering only when something changed
+
+The host mounts every plugin view, widget and composer accessory through `steady`
+(`lib/plugins/steady.ts`), so a plugin is not rendered because something else in the
+app was. A view renders when a prop or service it declared changes in value, and the
+callbacks it is given (`close`, `detach`, `runCommand`) keep one identity. Declare only
+the services you draw: each one is a reason to render. What is left to the plugin:
+
+- **Read on a timer with `usePolledRead(read, { every, enabled, key })`** from the shell sdk,
+  never `setInterval`. It stops while `enabled` is false (pass `useWindowVisible()` in the
+  terminal), never overlaps a slow read, passes an AbortSignal, keeps the last answer when a
+  read fails, and renders only when the answer differs. `refresh()` reads again after an action.
+- Hold other re-read data in `useSteadyState`: equal data is no change.
+- Read one part of the app with `useAppValue(app => app.cwd)` (`lib/plugins/useAppValue.ts`),
+  never the whole `modAppStore` snapshot, which changes with every selection.
+- A clock or a moving marker writes its own cells (`ClockCells`, `AnimatedCells`).
+
+`scripts/pluginBoundarySmoke.ts` refuses a new timer, a whole-snapshot subscription, or a
+host that skips `steady`. `npm run tui:surfaceperf 0 1` opens every surface in turn and reports
+its commits, CPU and idle renders a second (`SURFACES=<id>` for one): a surface at rest should
+be close to the `(nothing open)` line.
+
 ## Session runtime diagnostics
 
 `plugins/diagnostics/` demonstrates an unpinned session feature using the same

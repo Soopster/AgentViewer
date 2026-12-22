@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { steady } from '../../lib/plugins/steady'
 import { KeyHints } from './mouseKeys'
 import { sidebarQuietColor } from './app/SidebarChrome'
 import { mixHexColor } from './app/transcriptStyle'
@@ -27,7 +28,7 @@ export function workspaceBadge(controller: SpacesController, workspace: Workspac
   if (attention.some(mark => mark?.unread)) return '●'
   return ''
 }
-export function SpacesRail({ theme, width, onManage, iconSet = 'standard', under = false, expanded = false }: { theme: TuiThemePalette; width: number; onManage: (id?: string, close?: boolean) => void; iconSet?: ViewIconSet; under?: boolean
+function SpacesRailView({ theme, width, onManage, iconSet = 'standard', under = false, expanded = false }: { theme: TuiThemePalette; width: number; onManage: (id?: string, close?: boolean) => void; iconSet?: ViewIconSet; under?: boolean
   /** The rail's Spaces section: every space, each followed by its workspaces. */
   expanded?: boolean
 }) {
@@ -121,7 +122,7 @@ export { spaceLabels }
 
 // `under` drops the bar beneath the layer while a full-screen popover covers the
 // screen: above it, the bar painted over the popover's own top border.
-export function WorkspaceTabs({ theme, width, onManage, under = false, style, iconSet = 'standard' }: {
+function WorkspaceTabsView({ theme, width, onManage, under = false, style, iconSet = 'standard' }: {
   theme: TuiThemePalette; width: number; onManage: (id?: string, close?: boolean) => void
   under?: boolean; style?: ViewTabStyle | 'standard'; iconSet?: ViewIconSet
 }) {
@@ -296,3 +297,5 @@ export function SpacesManager({ controller, theme, width, height, initialId: req
     <KeyHints theme={theme} wrap hint={confirm ? 'Enter/y close · Escape/n cancel' : edit ? edit.kind === 'space' && onBrowseFolder ? 'Enter add · Tab browse folders · Escape cancel' : 'Enter save · Escape cancel' : switchOnly ? '↑↓ select · Enter switch · Esc close' : SPACES_MANAGER_HINT} />
   </box>
 }
+export const WorkspaceTabs = steady(WorkspaceTabsView, ['onManage'])
+export const SpacesRail = steady(SpacesRailView, ['onManage'])

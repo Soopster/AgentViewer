@@ -744,6 +744,17 @@ for (const press of scenario.setup ?? []) {
   await act(async () => { await send(press) })
   await settle(workspaceMemory ? 1800 : 200)
 }
+// INPUT_OPEN=git,beads (plugin command ids) measures with those open as windows beside the transcript.
+for (const id of (process.env.INPUT_OPEN ?? '').split(',').filter(Boolean)) {
+  const { modAppStore } = await import('../../lib/plugins/modApp')
+  await act(async () => { modAppStore.host()?.runCommand(id) })
+  await settle(1500)
+  await act(async () => { setup.mockInput.pressKey('w', { ctrl: true, shift: true }) })
+  await settle(1000)
+  await act(async () => { await setup.mockMouse.click(6, 14) })
+  await settle(500)
+}
+if (process.env.INPUT_OPEN && process.env.INPUT_FRAME) console.log(setup.captureCharFrame())
 await settle(500)
 
 if (scenario.windows) {

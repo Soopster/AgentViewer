@@ -13,6 +13,7 @@
 // boot without a selected conversation: reading reaches
 // lib/agentCoordination.ts, which imports the send path, and a surface the user
 // may never open must not be what loads it.
+import { sameData } from '../../lib/plugins/steady'
 import { coordinatorAttentionCount } from '../../lib/coordinatorAttentionCount'
 import { isCoordinatorRejection } from '../../lib/coordinatorRejection'
 import { randomUUID } from 'node:crypto'
@@ -81,7 +82,14 @@ function restorePending(session: InteractiveCoordinatorSession): Partial<Interac
 function updateSession(session: InteractiveCoordinatorSession, next: Partial<InteractiveCoordinatorState>): void {
   const key = sessionKey(session)
   const current = state.session && sessionKey(state.session) === key
-  const updated = { ...(current ? state : retained.get(key) ?? { ...IDLE, session }), ...next }
+  const before = current ? state : retained.get(key)
+  // The reconciling poll usually reads what is already shown; only a difference is published.
+  if (before?.data && next.data && sameData(before.data, next.data)) next = { ...next, data: before.data }
+  const updated = { ...(before ?? { ...IDLE, session }), ...next }
+  if (before && Object.keys(next).every(name => Object.is(before[name as keyof InteractiveCoordinatorState], updated[name as keyof InteractiveCoordinatorState]))) {
+    if (next.data) emitSignals(session, updated)
+    return
+  }
   retained.set(key, updated)
   if (current) commit(next)
   else for (const listener of listeners) listener()

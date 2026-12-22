@@ -1,3 +1,4 @@
+import { useSteadyState } from '../../lib/plugins/steady'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AdaptiveUiService, AdaptiveUiSnapshot } from '../../lib/plugins/adaptiveUi'
 import { renderCardRule, type CardRule, type CardRuleStatus, type RenderedCard } from '../../lib/plugins/cardTemplates'
@@ -10,7 +11,7 @@ const REFRESH_MS = 5_000
 
 /** Shared state of the Adaptive UI view: what exists, what needs designing, and the actions on both. Renderers keep only presentation and input. */
 export function useAdaptiveView(service: AdaptiveUiService, insertText: ((text: string) => void) | undefined) {
-  const [snapshot, setSnapshot] = useState<AdaptiveUiSnapshot | null>(null)
+  const [snapshot, setSnapshot] = useSteadyState<AdaptiveUiSnapshot | null>(null)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [armed, setArmed] = useState<string | null>(null)

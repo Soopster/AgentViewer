@@ -6,13 +6,15 @@
 import { createRequire } from 'node:module'
 
 type CountFiber = {
-  tag: number; type: unknown; child: CountFiber | null; sibling: CountFiber | null; alternate: CountFiber | null
+  tag: number; flags?: number; type: unknown; child: CountFiber | null; sibling: CountFiber | null; alternate: CountFiber | null
   memoizedProps: unknown; memoizedState: unknown; actualStartTime?: number; actualDuration?: number; _debugHookTypes?: string[] | null
 }
 const renderCounts = new Map<string, number>()
 const hookCounts = new Map<string, number>()
 /** Render time spent in each component itself, its host elements included and its child components not. */
 const selfTimes = new Map<string, number>()
+/** Renders, and their time, after which nothing below the component differed on screen. */
+const wasted = new Map<string, { renders: number; ms: number }>()
 let countRendersNow = false
 let countedCommits = 0
 const isComponent = (node: CountFiber) => node.tag === 0 || node.tag === 11 || node.tag === 14 || node.tag === 15
@@ -24,6 +26,23 @@ function componentTime(fiber: CountFiber | null, since: number): number {
     total += isComponent(node) ? node.actualDuration ?? 0 : componentTime(node.child, since)
   }
   return total
+}
+
+const sameValue = (a: unknown, b: unknown, depth = 0): boolean => {
+  if (Object.is(a, b) || (typeof a === 'function' && typeof b === 'function')) return true
+  if (depth > 3 || !a || !b || typeof a !== 'object' || typeof b !== 'object' || (a as object).constructor !== (b as object).constructor) return false
+  const x = a as Record<string, unknown>, y = b as Record<string, unknown>, keys = Object.keys(x)
+  return keys.length === Object.keys(y).length && keys.every(key => sameValue(x[key], y[key], depth + 1))
+}
+/** Whether a commit changed any renderable under this fiber: one added, removed, or given a different prop. */
+function drewSomething(fiber: CountFiber, since: number): boolean {
+  if (!fiber.alternate || (fiber.flags ?? 0) & 2 || (fiber as { deletions?: unknown[] | null }).deletions?.length) return true
+  if (typeof fiber.type === 'string') {
+    const before = (fiber.alternate.memoizedProps ?? {}) as Record<string, unknown>, after = (fiber.memoizedProps ?? {}) as Record<string, unknown>
+    if (before !== after) for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) if (key !== 'children' && !sameValue(before[key], after[key])) return true
+  } else if (fiber.tag === 6 && fiber.alternate.memoizedProps !== fiber.memoizedProps) return true
+  for (let node = fiber.child; node; node = node.sibling) if ((node.actualStartTime ?? -1) >= since && drewSomething(node, since)) return true
+  return false
 }
 
 /** Null unless asked for: the hook itself costs a walk of the tree per commit. */
@@ -72,7 +91,13 @@ export function installRenderCounts() {
           renderCounts.set(name, (renderCounts.get(name) ?? 0) + 1)
           if (traceCommits > 0) traceNames.push(name)
           selfTimes.set(name, (selfTimes.get(name) ?? 0) + (node.actualDuration ?? 0) - componentTime(node.child, lastCommitAt))
-          if (alt && hookNames.has(name)) countHooks(name, node)
+          if (alt && !drewSomething(node, lastCommitAt)) {
+            const entry = wasted.get(name) ?? { renders: 0, ms: 0 }
+            entry.renders += 1
+            entry.ms += (node.actualDuration ?? 0) - componentTime(node.child, lastCommitAt)
+            wasted.set(name, entry)
+          }
+          if (alt && hookNames.has(name)) countHooks(drewSomething(node, lastCommitAt) ? name : `IDLE ${name}`, node)
           // INPUT_COUNT_PROPS=Name: which props of that component changed when it re-rendered.
           if (alt && propNames.has(name) && alt.memoizedProps !== node.memoizedProps) {
             const before = alt.memoizedProps as Record<string, unknown>, after = node.memoizedProps as Record<string, unknown>
@@ -129,9 +154,11 @@ export function installRenderCounts() {
   return {
     start() { countRendersNow = true },
     stop() { countRendersNow = false },
+    reset() { countedCommits = 0; renderCounts.clear(); selfTimes.clear(); wasted.clear(); hookCounts.clear() },
+    totals() { return { commits: countedCommits, renders: [...renderCounts], self: selfTimes, wasted } },
     report(count: number, unit: string) {
       console.log(`RENDERS ${countedCommits} commits for ${count} ${unit}s (${(countedCommits / Math.max(count, 1)).toFixed(2)}/${unit})`)
-      for (const [name, renders] of [...renderCounts].sort((a, b) => (selfTimes.get(b[0]) ?? 0) - (selfTimes.get(a[0]) ?? 0)).slice(0, Number(process.env.INPUT_COUNT_TOP ?? 30))) console.log(`  ${String(renders).padStart(7)}  ${(selfTimes.get(name) ?? 0).toFixed(1).padStart(8)}ms  ${name}`)
+      for (const [name, renders] of [...renderCounts].sort((a, b) => (selfTimes.get(b[0]) ?? 0) - (selfTimes.get(a[0]) ?? 0)).slice(0, Number(process.env.INPUT_COUNT_TOP ?? 30))) console.log(`  ${String(renders).padStart(7)}  ${(selfTimes.get(name) ?? 0).toFixed(1).padStart(8)}ms  ${name}${wasted.has(name) ? `  (nothing changed ${wasted.get(name)!.renders}, ${wasted.get(name)!.ms.toFixed(1)}ms)` : ''}`)
       for (const [key, changes] of [...hookCounts].sort((a, b) => b[1] - a[1])) console.log(`  hook ${String(changes).padStart(6)}  ${key}`)
       for (const [key, sets] of [...setCounts].sort((a, b) => b[1] - a[1]).slice(0, 20)) console.log(`  set ${String(sets).padStart(6)}  ${key}`)
     },

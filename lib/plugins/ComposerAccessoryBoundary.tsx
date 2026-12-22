@@ -1,3 +1,4 @@
+import { steady } from './steady'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import { createPluginResourceScope } from './lifecycle'
@@ -78,5 +79,5 @@ function ActiveAccessory<Props extends ComposerAccessoryProps>({ View, spec, con
     composer.stageDraft!(text, original)
   } : undefined } } : {}, [composer, active])
   const identity = React.useMemo(() => Object.freeze({ sessionId: props.session.sessionId, provider: props.session.provider, providerInstanceId: props.session.providerInstanceId }), [props.session.sessionId, props.session.provider, props.session.providerInstanceId])
-  return React.createElement(View, { ...props, session: identity, pluginId: spec.pluginId, accessoryId: spec.id, signal: lifetime.signal, services, openRequest: request, invocation: controller.input(spec.id), report, registerKeys } as Props)
+  return React.createElement(steady(View), { ...props, session: identity, pluginId: spec.pluginId, accessoryId: spec.id, signal: lifetime.signal, services, openRequest: request, invocation: controller.input(spec.id), report, registerKeys } as Props)
 }

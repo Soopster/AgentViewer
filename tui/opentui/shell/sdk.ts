@@ -19,6 +19,8 @@ export { isCtrlKey, isShiftedKey } from '../shortcutKeys'
 export { normalizeBrowserUrl, openExternalUrl, terminalBrowserCommand, terminalBrowserEnabled } from '../terminalBrowser'
 export { sessionIdentityKey } from '../sessionIdentity'
 
+// Read on a timer with `usePolledRead`, never a bare interval: it renders only when the answer differs.
+export { steady, usePolledRead, useSteadyState } from '../../../lib/plugins/steady'
 export { createPluginResourceScope } from '../../../lib/plugins/lifecycle'
 export type { TuiComposerAccessoryProps } from './composerPlugins'
 

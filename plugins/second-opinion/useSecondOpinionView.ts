@@ -1,3 +1,4 @@
+import { useSteadyState } from '../../lib/plugins/steady'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PluginCheckpointsService, TurnCheckpoint } from '../../lib/plugins/checkpoints'
 import { defaultReviewerFor, latestReviewFor, secondOpinionFollowUp, type SecondOpinionFinding, type SecondOpinionRecord, type SecondOpinionReviewer, type SecondOpinionService, type SecondOpinionSnapshot } from '../../lib/plugins/secondOpinion'
@@ -18,8 +19,8 @@ export type SecondOpinionViewInput = {
 
 /** Everything both renderers share: the turns, their reviews, the cursor and the actions. */
 export function useSecondOpinionView({ service, checkpoints, cwd, sessionId, insert, scoped }: SecondOpinionViewInput) {
-  const [turns, setTurns] = useState<TurnCheckpoint[] | null>(null)
-  const [snapshot, setSnapshot] = useState<SecondOpinionSnapshot | null>(null)
+  const [turns, setTurns] = useSteadyState<TurnCheckpoint[] | null>(null)
+  const [snapshot, setSnapshot] = useSteadyState<SecondOpinionSnapshot | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [turnSha, setTurnSha] = scoped<string | null>('turn', null)

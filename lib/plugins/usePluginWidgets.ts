@@ -1,7 +1,7 @@
 // The widgets an enabled plugin set contributes to one slot, loaded lazily.
 // A widget whose module fails to load is left out (and logged) rather than
 // taking its slot down with it.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PLUGIN_MANIFESTS } from './catalog'
 import { useDisabledPlugins } from './useDisabledPlugins'
 import { listPluginWidgets, type PluginWidgetRegistry, type PluginWidgetSpec } from './widgetHost'
@@ -24,9 +24,13 @@ export function usePluginWidgets<Widget>(renderer: PluginRenderer, registry: Plu
     }
     return () => { live = false }
   }, [registry, specs])
-  return specs.flatMap(spec => {
+  const loaded = specs.flatMap(spec => {
     const module = registry.peek(spec.pluginId)
     const view = module?.widgets[spec.id]
     return view ? [{ ...spec, view }] : []
   })
+  // The same list while the same widgets are loaded, so a host given it does not render again.
+  const last = useRef(loaded)
+  if (last.current.length !== loaded.length || loaded.some((widget, index) => widget.view !== last.current[index]!.view || widget.id !== last.current[index]!.id || widget.pluginId !== last.current[index]!.pluginId)) last.current = loaded
+  return last.current
 }

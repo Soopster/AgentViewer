@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { ScheduleListing } from '../../../lib/schedules/service'
 import { describeSchedule, formatCountdown, outcomeGlyph } from '../../../lib/schedules/describe'
-import { useWindowVisible, fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse, useKeyDispatch, wheelKeys } from '../../../tui/opentui/shell/sdk'
+import { usePolledRead, useWindowVisible, fitText, type TuiPluginView, type TuiPluginViewProps, KeyHints, rowMouse, useKeyDispatch, wheelKeys } from '../../../tui/opentui/shell/sdk'
 
 const REFRESH_MS = 5000
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
@@ -12,29 +12,18 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 function SchedulesSurface({ services, theme, width, height, placement, zIndex, registerKeys, close }: TuiPluginViewProps) {
   const wheel = wheelKeys(useKeyDispatch())
   const service = services.schedules!
-  const [rows, setRows] = useState<ScheduleListing[] | null>(null)
   const [index, setIndex] = useState(0)
   const [armedDelete, setArmedDelete] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
 
-  const reload = useCallback((signal?: AbortSignal) => {
-    service.list(signal)
-      .then(all => { if (!signal?.aborted) { setRows(all); setNow(Date.now()) } })
-      .catch((err: unknown) => {
-        if (signal?.aborted) return
-        setRows(current => current ?? [])
-        services.notices?.show('error', err instanceof Error ? err.message : 'Failed to load schedules')
-      })
-  }, [service, services.notices])
-
   const windowVisible = useWindowVisible()
-  useEffect(() => {
-    if (!windowVisible) return
-    const controller = new AbortController()
-    reload(controller.signal)
-    const timer = setInterval(() => reload(controller.signal), REFRESH_MS)
-    return () => { controller.abort(); clearInterval(timer) }
-  }, [reload, windowVisible])
+  const { value, error, refresh: reload } = usePolledRead(async signal => {
+    const all = await service.list(signal), at = Date.now()
+    // The countdowns move only when one of them reads differently.
+    setNow(previous => all.every(row => formatCountdown(row.nextRunAt, previous) === formatCountdown(row.nextRunAt, at)) ? previous : at)
+    return all
+  }, { every: REFRESH_MS, enabled: windowVisible, onError: err => services.notices?.show('error', err instanceof Error ? err.message : 'Failed to load schedules') })
+  const rows: ScheduleListing[] | null = value ?? (error ? [] : null)
 
   const list = rows ?? []
   const act = useCallback((work: Promise<void>, failure: string) => {

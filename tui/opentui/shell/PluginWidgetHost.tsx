@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { modAppStore } from '../../../lib/plugins/modApp'
+import { steady } from '../../../lib/plugins/steady'
+import { useAppValue } from '../../../lib/plugins/useAppValue'
 // A TUI shell slot for plugin widgets. The corner is a column at the top-right
 // that sizes to what its widgets draw, so an empty slot covers no cells and
 // takes no clicks. Each widget has its own error boundary.
@@ -8,7 +9,7 @@ import { tuiProof } from './proofService'
 import { tuiFocus } from './focusService'
 import { tuiSchedules } from './schedulesService'
 import { tuiNotifications } from '../../../lib/plugins/notifications'
-import React, { memo, useEffect, useSyncExternalStore } from 'react'
+import React, { memo, useEffect } from 'react'
 import { usePluginWidgets } from '../../../lib/plugins/usePluginWidgets'
 import { useLocalPluginWidgets } from '../../../lib/plugins/useLocalPluginWidgets'
 import { fitText } from '../textLayout'
@@ -25,6 +26,9 @@ class WidgetBoundary extends React.Component<{ id: string; children: React.React
   render() { return this.state.failed ? null : this.props.children }
 }
 
+/** A plugin's widget, rendered only when what it is given changes. */
+const steadyWidget = (view: TuiPluginWidget) => steady(view as unknown as React.ComponentType<TuiPluginWidgetProps>, ['runCommand'])
+
 export const CORNER_WIDGET_MAX_WIDTH = 76
 
 /** Reserves the rows drawn by the top-bar widgets. */
@@ -36,7 +40,7 @@ export const TopBarWidgetHost = memo(function TopBarWidgetHost({ widgets, onRows
   const width = Math.floor(props.width / widgets.length)
   return <box id="plugin-widget-slot:top-bar" width={props.width} minHeight={1} maxHeight={props.height}
     flexShrink={0} flexDirection="row" overflow="hidden" onSizeChange={function () { onRowsChange(this.height) }}>
-    {widgets.map(widget => { const { pluginId, id, view: Widget } = widget; return <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
+    {widgets.map(widget => { const { pluginId, id } = widget, Widget = steadyWidget(widget.view); return <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
       <Widget {...props} services={{ notifications: tuiNotifications.service, ...props.services }} width={width} slot="top-bar" />
     </WidgetBoundary> })}
   </box>
@@ -57,9 +61,9 @@ export const ComposerStatusWidgetHost = memo(function ComposerStatusWidgetHost({
   const widgetWidth = Math.min(32, Math.floor((width - 1) / (2 * widgets.length + 1)), Math.floor(available / widgets.length))
   if (widgetWidth < 7) return null
   return <box id="plugin-widget-slot:composer-status" flexShrink={0} flexDirection="row" height={1} marginLeft={1} gap={1}>
-    {widgets.map(({ pluginId, id, view: Widget }) => <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
+    {widgets.map(({ pluginId, id, view }) => { const Widget = steadyWidget(view); return <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
       <Widget theme={theme} width={widgetWidth} height={1} slot="composer-status" runCommand={runCommand} />
-    </WidgetBoundary>)}
+    </WidgetBoundary> })}
   </box>
 })
 
@@ -74,8 +78,8 @@ export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, wi
   reserveRows?: boolean
   onRowsChange?: (rows: number) => void
 }) {
-  const app = useSyncExternalStore(modAppStore.subscribe, modAppStore.getSnapshot, modAppStore.getSnapshot)
-  const repository = app.cwd ? { cwd: app.cwd, sessionId: null } : undefined
+  const cwd = useAppValue(app => app.cwd)
+  const repository = cwd ? { cwd, sessionId: null } : undefined
   const widgets = usePluginWidgets('tui', tuiPluginWidgets, slot)
   // Mods' widgets are content from their server module; the shell draws them.
   const local = useLocalPluginWidgets(slot !== 'top-bar', slot === 'top-bar' ? undefined : slot)
@@ -86,12 +90,12 @@ export const PluginWidgetHost = memo(function PluginWidgetHost({ slot, theme, wi
   if (widgets.length === 0 && local.length === 0) return null
   const slotWidth = Math.max(1, Math.min(width - 4, centered ? 56 : CORNER_WIDGET_MAX_WIDTH))
   const widgetWidth = centered ? Math.min(width, width >= 100 ? 24 : 10) : slot === 'viewport' ? width : slotWidth
-  const views = widgets.map(({ pluginId, id, view: Widget }) => (
+  const views = widgets.map(({ pluginId, id, view }) => { const Widget = steadyWidget(view); return (
     <WidgetBoundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
       <Widget services={{ notifications: tuiNotifications.service, 'plan-review': tuiPlanReview, proof: tuiProof, schedules: tuiSchedules, 'focus-mode': tuiFocus, repository }}
         runCommand={runCommand} slot={slot} theme={theme} width={widgetWidth} height={height} zIndex={slot === 'viewport' ? zIndex : undefined} />
     </WidgetBoundary>
-  ))
+  ) })
   const localCards = local.map(entry => {
     const tone = entry.tone === 'error' ? theme.red : entry.tone === 'warning' ? theme.amber : entry.tone === 'success' ? theme.green : theme.cyan
     return <box key={`local:${entry.pluginId}:${entry.id}`} id={`plugin-widget:${entry.pluginId}:${entry.id}`} width={slotWidth} border borderStyle="single" borderColor={tone}

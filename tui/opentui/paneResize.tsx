@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useStableEvent } from './useStableEvent'
 import { RGBA, type MouseEvent } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
 import type { TuiThemePalette } from '../theme'
@@ -58,17 +59,19 @@ export function usePaneResize({ blocked, width, height, theme, bindings }: {
     if (current.value !== value) { current.value = value; current.binding.apply(value) }
     setReadout({ x: event.x, y: event.y, value, available: current.binding.available, unit: current.edge === 'left' || current.edge === 'right' ? 'cols' : 'rows' })
   }
-  const start: StartResize = (kind, extent, edge, event, limits) => {
+  const start: StartResize = useStableEvent((kind, extent, edge, event, limits) => {
     const binding = bindings[kind]
     if (blocked || !binding || event.button !== 0) return
     event.preventDefault(); event.stopPropagation(); renderer.clearSelection()
     drag.current = { extent, value: extent, edge, x: event.x, y: event.y, binding: limits ? { ...binding, ...limits } : binding }
     setDragging(true)
     setReadout({ x: event.x, y: event.y, value: extent, available: binding.available, unit: edge === 'left' || edge === 'right' ? 'cols' : 'rows' })
-  }
+  })
+  // Every handle reads this, so it changes only with the theme.
+  const context = useMemo(() => ({ start, theme }), [start, theme])
   return {
     start,
-    context: { start, theme },
+    context,
     cancel: () => { if (!drag.current) return false; finish(true); return true },
     layer: dragging ? <><box id="pane-resize-capture" position="absolute" left={0} top={0}
       width={width} height={height} zIndex={1000} backgroundColor={RGBA.fromValues(0, 0, 0, 0)}
@@ -94,7 +97,7 @@ function handlePosition(edge: PaneResizeEdge, inset: number, leading: number, tr
   }
 }
 
-export function PaneResizeHandle({ id, kind, extent, edge, direction, limits, inset = 0, leading = 0, trailing = 0, color }: {
+export const PaneResizeHandle = memo(function PaneResizeHandle({ id, kind, extent, edge, direction, limits, inset = 0, leading = 0, trailing = 0, color }: {
   id?: string
   /** The frame's own border colour. The handle redraws the border cells it covers, so without this a focused
    *  frame's lit border went back to the resting colour along that edge. */
@@ -122,4 +125,4 @@ export function PaneResizeHandle({ id, kind, extent, edge, direction, limits, in
       {vertical ? Array(length).fill(bordersVisible ? '│' : ' ').join('\n') : (bordersVisible ? '─' : ' ').repeat(length)}
     </text>
   </box>
-}
+})

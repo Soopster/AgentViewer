@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { steady } from '../../../lib/plugins/steady'
 import { mixHexColor } from './transcriptStyle'
 import { sidebarQuietColor } from './SidebarChrome'
 import React from 'react'
@@ -16,7 +17,7 @@ const SCOPES = [['repo', 'This project'], ['all', 'All projects']] as const
 const ACTIVITIES = SIDEBAR_ACTIVITY_OPTIONS
 
 /** One filter surface across views; the shell owns its dropdowns and keyboard routing. */
-export function SidebarFilters({ idPrefix, theme, iconSet, query, searchFocused, onSearchFocus, onQuery, onSubmit, scope, activity, onScope, onActivity, onOpenMenu, tags = [], tag = null, onTag, includeWorktrees, onIncludeWorktrees, liftAcrossSpaces, onLiftAcrossSpaces, hideSearch = false }: {
+function SidebarFiltersView({ idPrefix, theme, iconSet, query, searchFocused, onSearchFocus, onQuery, onSubmit, scope, activity, onScope, onActivity, onOpenMenu, tags = [], tag = null, onTag, includeWorktrees, onIncludeWorktrees, liftAcrossSpaces, onLiftAcrossSpaces, hideSearch = false }: {
   /** Where search is a rail section of its own, the other sections show the chips alone. */
   hideSearch?: boolean
   idPrefix: string; theme: TuiThemePalette; query: string; searchFocused: boolean
@@ -113,3 +114,4 @@ export function SidebarChip({ theme, label, narrowing, iconSet }: { theme: TuiTh
   return <text fg={narrowing ? theme.cyan : sidebarQuietColor(theme)}
     wrapMode="none" selectable={false}>{narrowing ? ` ${label} ${arrow} ` : `${label} ${arrow}`}</text>
 }
+export const SidebarFilters = steady(SidebarFiltersView, ['onSearchFocus', 'onQuery', 'onSubmit', 'onScope', 'onActivity', 'onOpenMenu', 'onTag', 'onIncludeWorktrees', 'onLiftAcrossSpaces'])

@@ -1,4 +1,5 @@
 'use client'
+import { steady } from '../../lib/plugins/steady'
 import { webInstructionsManager } from './instructionsManagerService'
 
 import { trackModSurface, focusModSurface } from '../../lib/plugins/modSurfaces'
@@ -139,9 +140,10 @@ function ActivePluginSurface({ ownerId, surfaceId, placement, sessionKey, cwd, p
   }
   if (!View) return null
   const props: WebPluginViewProps = { pluginId: surface.pluginId, surfaceId, instanceId, placement, target, services, useState: useState_, onDispose, close: onClose }
+  const Component = steady(View, ['close'])
   return (
     <PluginErrorBoundary key={attempt} onError={setFailure}>
-      <View {...props} />
+      <Component {...props} />
     </PluginErrorBoundary>
   )
 }

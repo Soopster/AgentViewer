@@ -1,14 +1,14 @@
 /** @jsxImportSource @opentui/react */
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PLUGIN_API_VERSION, type PluginWidgetModule } from '../../../lib/plugins/types'
 import { latestPlan, planApproved, type PlanTarget } from '../../../lib/plugins/planReview'
 import { usePlanReviews } from '../../../lib/plugins/usePlanReview'
-import { modAppStore } from '../../../lib/plugins/modApp'
+import { useAppValue } from '../../../lib/plugins/useAppValue'
 import { tuiActivityFeed } from '../../../lib/plugins/activityFeed'
 import { useActivitySource } from '../../../lib/plugins/useActivityFeed'
 import { fitText, type TuiPluginWidgetProps } from '../../../tui/opentui/shell/sdk'
 function Pending({ services, theme, width, runCommand }: TuiPluginWidgetProps) {
-  const app = useSyncExternalStore(modAppStore.subscribe, modAppStore.getSnapshot, modAppStore.getSnapshot), selected = app.sessions.find(item => item.key === app.selectedKey)
+  const selected = useAppValue(app => app.sessions.find(item => item.key === app.selectedKey))
   const target = selected && selected.cwd === services?.repository?.cwd ? selected.target as PlanTarget : undefined
   // The background badge can start a provider and read a transcript.
   // Leave explicit review opens immediate, but skip fly-by selections.

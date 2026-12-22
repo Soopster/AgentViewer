@@ -1,5 +1,7 @@
 // What a Web plugin view may import from the host besides components/ui and the
 // heavier toolkits (sdkDiff, sdkCode). Light: no renderer or highlighter here.
+// Read on a timer with `usePolledRead`, never a bare interval: it renders only when the answer differs.
+export { steady, usePolledRead, useSteadyState } from '../../lib/plugins/steady'
 export { isDocked, shouldIgnoreDockedKey, type SurfaceVariant } from '../surfaceVariant'
 /** The Web's selection key for a session: rows, tabs and dashboards compare by it. */
 export { sessionSelectionKey } from '../session-catalog/selectionKey'

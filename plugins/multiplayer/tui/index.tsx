@@ -2,10 +2,10 @@
 // TUI entry for Pair on this session: who else has it open, and its comments.
 // `c` writes a comment (⏎ sends, esc cancels), `n` sets the name others see.
 import { useEffect, useState } from 'react'
-import { livePresence, presenceLabel, type Presence, type SessionComment } from '../../../lib/multiplayer/model'
+import { livePresence, presenceLabel } from '../../../lib/multiplayer/model'
 import { sessionIdentityKey } from '../../../lib/sessionIdentity'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
-import { fitText, KeyHints, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
+import { fitText, KeyHints, MODAL_CONTENT_Z_INDEX, popoverFrameCells, popoverRootProps, usePolledRead, useWindowVisible, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
 
 const REFRESH_MS = 4_000
 
@@ -17,32 +17,20 @@ function Multiplayer({ services, theme, accent, width, height, placement, regist
   const service = services.multiplayer
   const session = services.session?.session ?? null
   const key = session && !session.isPending ? sessionIdentityKey(session) : null
-  const [presence, setPresence] = useState<Presence[]>([])
-  const [comments, setComments] = useState<SessionComment[]>([])
   const [draft, setDraft] = useState<{ kind: 'comment' | 'name'; text: string } | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [tick, setTick] = useState(0)
+  const [failed, setFailed] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!service) return undefined
-    let live = true
-    const load = async () => {
-      try {
-        const next = await service.heartbeat(key)
-        const thread = key ? await service.comments(key) : []
-        if (live) { setPresence(next); setComments(thread); setError(null) }
-      } catch (cause) {
-        if (live) setError(cause instanceof Error ? cause.message : String(cause))
-      }
-    }
-    void load()
-    const timer = setInterval(() => { void load() }, REFRESH_MS)
-    return () => { live = false; clearInterval(timer) }
-  }, [service, key, tick])
+  const visible = useWindowVisible()
+  const read = usePolledRead(async () => ({
+    // Who is here, without the beat's own time, which differs on every read.
+    presence: livePresence(await service!.heartbeat(key)).map(entry => ({ ...entry, at: 0 })), comments: key ? await service!.comments(key) : [],
+  }), { every: REFRESH_MS, enabled: visible && Boolean(service), key: key ?? '' })
+  const presence = read.value?.presence ?? [], comments = read.value?.comments ?? []
+  const error = failed ?? read.error
 
   const self = service?.self()
-  const here = livePresence(presence).filter(entry => key && entry.sessionKey === key && entry.clientId !== self?.clientId)
-  const elsewhere = livePresence(presence).filter(entry => entry.sessionKey !== key && entry.clientId !== self?.clientId)
+  const here = presence.filter(entry => key && entry.sessionKey === key && entry.clientId !== self?.clientId)
+  const elsewhere = presence.filter(entry => entry.sessionKey !== key && entry.clientId !== self?.clientId)
 
   const submit = async () => {
     if (!draft || !service) return
@@ -50,16 +38,17 @@ function Multiplayer({ services, theme, accent, width, height, placement, regist
     if (draft.kind === 'name') {
       if (text) service.setName(text)
       setDraft(null)
-      setTick(value => value + 1)
+      void read.refresh()
       return
     }
     if (!text || !key) { setDraft(null); return }
     try {
       await service.comment(key, text)
+      setFailed(null)
       setDraft(null)
-      setTick(value => value + 1)
+      void read.refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause))
+      setFailed(cause instanceof Error ? cause.message : String(cause))
     }
   }
 
@@ -79,7 +68,7 @@ function Multiplayer({ services, theme, accent, width, height, placement, regist
       if (event.name === 'escape' || event.sequence === 'q') { close(); return true }
       if (event.sequence === 'c' && key) { setDraft({ kind: 'comment', text: '' }); return true }
       if (event.sequence === 'n') { setDraft({ kind: 'name', text: self?.name ?? '' }); return true }
-      if (event.sequence === 'r') { setTick(value => value + 1); return true }
+      if (event.sequence === 'r') { void read.refresh(); return true }
       return placement === 'overlay'
     })
     return () => registerKeys(null)

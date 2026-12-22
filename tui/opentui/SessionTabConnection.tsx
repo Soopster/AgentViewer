@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { steady } from '../../lib/plugins/steady'
 import { useFrameOnChange } from './useFrameOnChange'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useRenderer } from '@opentui/react'
@@ -92,7 +93,7 @@ export function registerTabPaintOccluder(read: () => TabPaintOccluder | null): (
   return () => { TAB_PAINT_OCCLUDERS.delete(read) }
 }
 
-export function SessionTabConnection(props: {
+function SessionTabConnectionView(props: {
   tabs: React.RefObject<TabSelectRenderable | null>
   readWindow: () => BoxRenderable | null
   ownerKey: string | null
@@ -399,3 +400,4 @@ export function SessionTabConnection(props: {
   }, [renderer])
   return null
 }
+export const SessionTabConnection = steady(SessionTabConnectionView, ['readWindow'])
