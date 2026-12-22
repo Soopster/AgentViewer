@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useDistinctState } from '../../useDistinctState'
 import type { PluginSurfaceId } from '../../../../lib/plugins/catalog'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -7,7 +8,7 @@ import type { RefObject } from 'react'
 import type { WindowLayout } from '../../windowLayout'
 import type { SplitRect } from '../../windowSplitTree'
 import type { SplitDivider } from '../../windowSplitTree'
-import React, { useState } from 'react'
+import React, {  } from 'react'
 import { splitPath, updateSplitRatio, type WindowSplitTree } from '../../windowSplitTree'
 import { type WindowSurfaceKind } from '../../windowSurfaceNames'
 import { moveWorkspaceWindow } from '../../workspaceWindowMove'
@@ -178,7 +179,7 @@ export function useOpenMoveWorkspaceMenuGroup(ctx: UseOpenMoveWorkspaceMenuGroup
   })
 
   // Window controls are transient keyboard owners, never persisted workspace state.
-  const [controlMenuTarget, setControlMenuTarget] = useState<string | null>(null)
+  const [controlMenuTarget, setControlMenuTarget] = useDistinctState<string | null>(null)
   const blockingWindowPopover = Object.entries({
     ...(pluginOverlay ? { [pluginOverlay]: true } : {}), 
     attention: attentionOpen,

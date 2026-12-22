@@ -8,19 +8,14 @@ import type { TuiTranscriptCard } from '../format'
 import { attachedTranscriptCardsForVariant } from './sessionDetailWorkerClient'
 import { shouldPrewarmTuiRuntime } from './sessionPrewarm'
 
-assert.equal(shouldPrewarmTuiRuntime('claude', false, false), false)
-assert.equal(shouldPrewarmTuiRuntime('claude', false, true), true)
-assert.equal(shouldPrewarmTuiRuntime('claude', true, false), true)
-// Codex's prewarm is what loads the send path; browsing must not.
-assert.equal(shouldPrewarmTuiRuntime('codex', false, false), false)
-assert.equal(shouldPrewarmTuiRuntime('codex', false, true), false)
-assert.equal(shouldPrewarmTuiRuntime('codex', true, false), false)
-assert.equal(shouldPrewarmTuiRuntime('pi', true, false), true)
-// OpenCode's prewarm starts a whole server; browsing must not.
-assert.equal(shouldPrewarmTuiRuntime('opencode', false, false), false)
-assert.equal(shouldPrewarmTuiRuntime('opencode', false, true), true)
-assert.equal(shouldPrewarmTuiRuntime('pi', false, false), false)
-assert.equal(shouldPrewarmTuiRuntime('pi', false, true), true)
+// Nothing is warmed for a session nobody is typing into, whichever provider it is.
+for (const provider of ['claude', 'codex', 'opencode', 'copilot', 'pi', 'claude-acp', 'codex-acp', 'acp'] as const) {
+  assert.equal(shouldPrewarmTuiRuntime(provider, false, false), false, provider)
+  assert.equal(shouldPrewarmTuiRuntime(provider, true, false), false, provider)
+  assert.equal(shouldPrewarmTuiRuntime(provider, false, true), provider !== 'codex', provider)
+}
+assert.equal(shouldPrewarmTuiRuntime('claude', true, true), true)
+assert.equal(shouldPrewarmTuiRuntime('copilot', true, true), false)
 
 const cards = [{} as TuiTranscriptCard]
 const detail = {

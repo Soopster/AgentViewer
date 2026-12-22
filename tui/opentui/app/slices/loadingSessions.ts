@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { useRef, useState } from 'react'
+import { useDistinctState } from '../../useDistinctState'
+import { useRef,  } from 'react'
 import { useDisabledPlugins } from '../../../../lib/plugins/useDisabledPlugins'
 import { useToasts } from '../../ToastOverlay'
 import { useMenuState } from '../state/menuState'
@@ -16,10 +17,10 @@ export function useLoadingSessionsGroup(ctx: UseLoadingSessionsGroupContext) {
     workspaceCwd,
   } = ctx
 
-  const [loadingSessions, setLoadingSessions] = useState(!ctx.hasSessionList)
-  const [refreshingSessions, setRefreshingSessions] = useState(false)
-  const [loadingDetail, setLoadingDetail] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [loadingSessions, setLoadingSessions] = useDistinctState(!ctx.hasSessionList)
+  const [refreshingSessions, setRefreshingSessions] = useDistinctState(false)
+  const [loadingDetail, setLoadingDetail] = useDistinctState(false)
+  const [error, setError] = useDistinctState<string | null>(null)
   const notificationToasts = useToasts()
   const {
     focusedPane, setFocusedPane, providerMenuOpen, setProviderMenuOpen, providerMenuIndex,
@@ -45,13 +46,13 @@ export function useLoadingSessionsGroup(ctx: UseLoadingSessionsGroupContext) {
   // Global Channel Bridge binding: when on, the main composer's send routes to
   // the live `claude` CLI session instead of the active provider (mirrors the
   // web "route composer through bridge" toggle).
-  const [routeComposerToBridge, setRouteComposerToBridge] = useState(false)
+  const [routeComposerToBridge, setRouteComposerToBridge] = useDistinctState(false)
   const routeComposerToBridgeRef = useRef(false)
   // IDE bridge — third Claude composer flow (agentViewer hosts a Claude Code IDE
   // endpoint a `claude` CLI connects to; see channels/agentviewer-ide.ts).
   // When on, the main composer pushes its line as an @file mention into the
   // connected `claude` session instead of sending a provider turn.
-  const [routeComposerToIde, setRouteComposerToIde] = useState(false)
+  const [routeComposerToIde, setRouteComposerToIde] = useDistinctState(false)
   const routeComposerToIdeRef = useRef(false)
 
   return {

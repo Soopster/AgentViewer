@@ -1,9 +1,10 @@
 /** @jsxImportSource @opentui/react */
+import { useDistinctState } from '../../useDistinctState'
 import type { RefObject } from 'react'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import { type WindowPresentation } from '../../windowPresentation'
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useMemo, useRef,  } from 'react'
 import { useWorkspaceState } from '../../workspaceContext'
 import { useStableEvent } from '../../useStableEvent'
 import { type Session } from '../../../../lib/types'
@@ -72,17 +73,17 @@ export function usePopoverTabHostKeyGroup(ctx: UsePopoverTabHostKeyGroupContext)
     release: (event: { x: number; y: number }) => sessionDragImplRef.current.release(event),
   }), [])
   // tmux-style prefix state: true between ⌃B and the command key that follows.
-  const [splitChordPending, setSplitChordPending] = useState(false)
+  const [splitChordPending, setSplitChordPending] = useDistinctState(false)
   // ⌃B ? opens the full chord reference. A toast can only ever show one
   // truncated line, and the chord namespace outgrew that.
   // Which chord's help is showing, and whether it was asked for. An overlay the
   // user opened deliberately is dismissed by the next key; one that revealed
   // itself while a chord is pending must NOT be, or it would swallow the very
   // keystroke it is advertising.
-  const [chordHelp, setChordHelp] = useState<ChordHelpState | null>(null)
+  const [chordHelp, setChordHelp] = useDistinctState<ChordHelpState | null>(null)
   // Portable command prefix for actions whose Ctrl+Shift shortcuts cannot be
   // distinguished from Ctrl on legacy/raw terminals (notably on Windows).
-  const [commandChordPending, setCommandChordPending] = useState(false)
+  const [commandChordPending, setCommandChordPending] = useDistinctState(false)
   // Which split pane owns the keyboard (null = the reader does). Panes register
   // an imperative scroll handle here so the root dispatcher can drive the
   // focused one without every pane subscribing to the key stream.

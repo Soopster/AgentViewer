@@ -451,7 +451,7 @@ export async function createPiAgentSession(cwd: string, options: { id?: string }
         : undefined
       const settingsManager = piSessionScopedSettings(SettingsManager.create(cwd))
       const pluginTools = piPluginToolIds()
-      const customTools = [...(options.id ? getCoordinatorPiTools(options.id) ?? [] : []), ...await loadPiPluginTools(pluginTools)]
+      const customTools = [...(options.id ? await getCoordinatorPiTools(options.id) : []), ...await loadPiPluginTools(pluginTools)]
       updatePiActivity(activityToken, 'resolving-packages', 'Checking Pi extensions and packages')
       const missingPackages = new DefaultPackageManager({ cwd, agentDir: getAgentDir(), settingsManager })
         .listConfiguredPackages()
@@ -629,7 +629,7 @@ export async function openPiAgentSession(sessionId: string, refreshPluginTools =
       const sm = await openPiSessionManager(sessionId)
       const sdk = await loadPiSdk()
       const { DefaultPackageManager, SettingsManager, createAgentSession, getAgentDir } = sdk
-      const customTools = [...(getCoordinatorPiTools(sessionId) ?? []), ...await loadPiPluginTools(pluginTools)]
+      const customTools = [...await getCoordinatorPiTools(sessionId), ...await loadPiPluginTools(pluginTools)]
       const settingsManager = piSessionScopedSettings(SettingsManager.create(sm.getCwd()))
       updatePiActivity(activityToken, 'resolving-packages', 'Checking Pi extensions and packages')
       const missingPackages = new DefaultPackageManager({ cwd: sm.getCwd(), agentDir: getAgentDir(), settingsManager })

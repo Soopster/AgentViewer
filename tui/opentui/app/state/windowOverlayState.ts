@@ -1,23 +1,24 @@
 /** @jsxImportSource @opentui/react */
-import React, { useRef, useState } from 'react'
+import { useDistinctState } from '../../useDistinctState'
+import React, { useRef,  } from 'react'
 import { type SurfaceMeta } from '../../popoverWindows'
 import { useEngineeringWorkspaceState } from '../../engineering/state'
 import { type SavedWindowLayout } from '../../windowLayoutStore'
 import { type WindowSurfaceId } from '../SplitTranscriptPane'
 
 export function useWindowOverlayState() {
-  const [windowPickerOpen, setWindowPickerOpen] = useState(false)
-  const [windowSwitcherOpen, setWindowSwitcherOpen] = useState(false)
+  const [windowPickerOpen, setWindowPickerOpen] = useDistinctState(false)
+  const [windowSwitcherOpen, setWindowSwitcherOpen] = useDistinctState(false)
   const [overviewPendingTarget, setOverviewPendingTarget] = useEngineeringWorkspaceState<string | null>('windowOverviewPendingTarget', null, false)
-  const [windowBroadcastOpen, setWindowBroadcastOpen] = useState(false)
-  const [windowSurfacePeek, setWindowSurfacePeek] = useState<WindowSurfaceId | null>(null)
+  const [windowBroadcastOpen, setWindowBroadcastOpen] = useDistinctState(false)
+  const [windowSurfacePeek, setWindowSurfacePeek] = useDistinctState<WindowSurfaceId | null>(null)
   const windowSwitcherKeyRef = useRef<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean) | null>(null)
   const windowBroadcastKeyRef = useRef<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean) | null>(null)
   const windowLayoutRestoreRequestRef = useRef(0)
-  const [windowLayoutPreview, setWindowLayoutPreview] = useState<string | null>(null)
+  const [windowLayoutPreview, setWindowLayoutPreview] = useDistinctState<string | null>(null)
   const windowObservedFocusRef = useRef<string | null>(null)
   // This project's saved layouts, read when the menu opens.
-  const [savedWindowLayouts, setSavedWindowLayouts] = useState<SavedWindowLayout[]>([])
+  const [savedWindowLayouts, setSavedWindowLayouts] = useDistinctState<SavedWindowLayout[]>([])
   // Surfaces (a shell, the diff, files) open as windows in the layout, after
   // the session panes. A kind lives in one place: here or in the side panel,
   // because both would hand the same key-handler refs to two mounted views.

@@ -1,7 +1,8 @@
+import { useDistinctState } from '../../useDistinctState'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
 /** @jsxImportSource @opentui/react */
 import type { PluginSurfaceId } from '../../../../lib/plugins/catalog'
-import React, { useRef, useState, useSyncExternalStore } from 'react'
+import React, { useRef, useSyncExternalStore } from 'react'
 import { surfaceKindOf } from '../../windowSurfaceNames'
 import { type FloatingRect, type WindowStack } from '../../windowTabs'
 import { isSurfaceWindowKey, surfaceIdOfKey } from '../../windowOrder'
@@ -99,7 +100,7 @@ export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPen
     ...(floatingWindow && isSurfaceWindowKey(floatingWindow.key) ? [surfaceIdOfKey(floatingWindow.key)] : []),
   ].map(surfaceKindOf))
   const teammatesModalOpen = teammatesOpen && !windowedPopoverKinds.has('teammates')
-  const [remoteCoordinatorTarget, setRemoteCoordinatorTarget] = useState<RemoteCoordinatorTarget | null>(null)
+  const [remoteCoordinatorTarget, setRemoteCoordinatorTarget] = useDistinctState<RemoteCoordinatorTarget | null>(null)
   const remoteCoordinatorKeyHandlerRef = useRef<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null>(null)
 
   const composerFocusBlocked = Boolean(

@@ -670,6 +670,17 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   queued in a transition stays with the persisted reply that replaces it. `npm run tui:streamperf` at 100 deltas/s,
   root renders per second: reply 83 → 8, subagent 101 → 0.6, tool input 200 → 8; CPU ms/s 622 → 515, 505 → 236,
   773 → 527. `liveTurnSmoke.tsx` pins it.
+- **A running turn's cards are formatted once per message** (`createLiveCardFormatter`, `app/liveCards.ts`). The live list
+  keeps every message of the turn, so formatting it per flush cost more the longer the turn ran and gave every card on screen
+  a new object. A message is replaced when anything in it changes, so its identity is the key: never edit one in place.
+  `STREAM_TURN=200` gives the harness's turn that many finished tool calls. CPU and peak footprint, with 200 calls (four pairs, both orders): 408 → 255 ms/s and 514 → 266MB; a turn with none is unchanged.
+  They go through the saved transcript's own pipeline, expanded text left unformatted until it is read (`deferTranscriptCardSearchText`):
+  1,000 finished calls retain 16MB rather than 35MB. `STREAM_KIND=tools`, `STREAM_SESSIONS=n` and `STREAM_MEMORY=1` measure the rest.
+- **Setting state to an equal value usually still renders the component once**, so the root's state hooks are `useDistinctState`,
+  whose setter skips equal values (`useWorkspaceState`'s does too). `sessionDetail` stays plain: it is set in the transition that drops the live reply. Root renders
+  per selection or tab switch 3 → 2, per view change 1.5 → 1, and commits per streamed delta 3 → 2. `INPUT_COUNT_SETS=1` with `INPUT_COUNT_RENDERS=1`
+  lists who sets state and whether to an equal value. `liveTurnSmoke.tsx`.
+- **`tui:streamperf` runs React's production build**, as the app does; `STREAM_REACT_DEV=1` gives render times.
 - **Everything that moves steps on one clock** (`app/animationClock.ts`), so markers of a kind move together. Beats fall on
   multiples of their period, so use a multiple of `ANIMATION_STEP_MS`. Never `setInterval` a frame counter: use `AnimatedCells`.
 - **An idle app must not re-render its root, and must not animate fast.** The live-turn registry
@@ -708,12 +719,16 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   `<text>` ignores `renderAfter`, so the run is a box over it (`selectable` lets a selection start there), and cells of a painted buffer
   hold pool ids for non-ASCII characters, never code points. `cellAnimationSmoke.tsx` (four mutations verified). The idle ticker also stops
   while the terminal reports it is blurred (`useTerminalBlurred`).
+- **An open composer is not a composer in use** (`useComposerEngagement`, `sessionPrewarm.ts`). "Open" is saved and restored with the
+  workspace and survives a switch, and taking it for intent started a Claude CLI, each MCP server it configures (~650MB of processes)
+  and the send path (~45MB) at launch, and resumed the session, with nobody typing. A session is warmed when its composer is opened by
+  the person or takes a key; every provider follows the one rule. `composerEngagementSmoke.tsx` (three mutations verified).
 - **Browsing must not start send-path runtimes that selection does not need.** Composer
   affordances (slash commands, options) read on the main isolate where they share a warm runtime
   (Claude pool, Copilot/Pi session, Codex app-server); OpenCode has none, so its affordances read
   in the transcript worker (`readTuiComposerAffordancesAsync`) and the main isolate's
-  `opencode serve` (~500MB) starts at composer engagement. Existing Pi sessions likewise warm on
-  composer engagement (`shouldPrewarmTuiRuntime`): warming on selection loaded Pi's SDK into the
+  `opencode serve` (~500MB) starts at composer engagement. Every provider warms on
+  composer engagement (`shouldPrewarmTuiRuntime`): warming Pi on selection loaded Pi's SDK into the
   main isolate (~130MB) for a cold open that now measures 0.2-0.6s.
   **Codex too**: its prewarm is the first send-path import, so warming on selection evaluated the
   whole send-path graph on the render thread at every launch. And the **Teammates badge**
@@ -2951,6 +2966,12 @@ output, and allocator arenas.
   boot footprint −27 to −63MB, browse −30 to −60MB, main-isolate heap peak ~120MB → ~80MB.
   Test-renderer smokes and harnesses import `App.tsx` directly and stay on the development build —
   `act()` does not exist in production React. `AGENT_VIEWER_TUI_REACT_DEV=1` opts out.
+- **A provider's turn loads that provider's packages and no others.** `agentCoordination.ts` is on every turn path and used to import the
+  converters that turn `coord_*` tools into each SDK's own form, so any turn loaded the Claude, OpenCode and ACP SDKs, zod and TypeBox, and the
+  review store brought `@pierre/diffs`. The Coordinator now records only who a session is (`coordinatorProviderBindings.ts`), and
+  each client builds its tools from that (`agentCoordinationSdkTools.ts` for Claude, `coordinatorCopilotTools.ts`, `coordinatorPiTools.ts`).
+  App footprint with a Claude composer in use: 182 → 155MB; a Codex turn loads no package. `providerRuntimeBoundarySmoke.mjs` refuses
+  any package not listed for the provider.
 - **Keep the send path out of read-path modules.** `lib/adapters/claude.ts` is a read adapter and
   was importing `claudePool` for a single `peekClaudeSession` — 30MB of send-path pool in every
   isolate that reads a session, the transcript worker included. It now asks through
@@ -2962,7 +2983,7 @@ output, and allocator arenas.
 - **This graph is cycle-laden, so single-module deferrals measure as zero.** `lib/agentCoordination.ts`
   imports `lib/sessionBackend.ts`, which imports every provider's client, which import the
   coordination tools — so almost any one module, imported alone, drags in nearly the whole layer.
-  Three separate deferrals were measured and abandoned because of it: the Claude Agent SDK, the
+  Three separate deferrals were once measured and abandoned because of it (cutting the edges together, above, is what worked): the Claude Agent SDK, the
   coordination SDK tools, and the non-active providers' clients each have a **marginal cost of
   ~0.1MB** inside the full graph, despite costing 30-57MB in isolation. The costs only separate when
   a whole class is excluded at once: with the other providers' clients out, the Claude SDK is 29.5MB

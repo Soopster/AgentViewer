@@ -7,6 +7,7 @@ import { COORD_TOOL_SPECS, coordinatorToolSpecsForRole } from '../lib/coordinato
 process.chdir(mkdtempSync(path.join(tmpdir(), 'coord-tool-discovery-')))
 const coord = await import('../lib/agentCoordination')
 const sdk = await import('../lib/agentCoordinationSdkTools')
+const pi = await import('../lib/coordinatorPiTools')
 const lead = (await coord.createExternalProtocolRun({ prompt: 'Discovery profiles', provider: 'codex', baseCwd: process.cwd(), participantName: 'lead' })).participant
 const worker = (await coord.joinExternalProtocolRun({ runId: lead.runId, provider: 'codex', cwd: process.cwd(), participantName: 'worker' })).participant
 const leadSpecs = coordinatorToolSpecsForRole(lead.role)
@@ -17,7 +18,7 @@ for (const name of ['coord_delegate', 'coord_finalize_run', 'coord_read_result',
 assert.equal(leadSpecs.length, COORD_TOOL_SPECS.length, 'leads can still execute their own lead tasks')
 assert.equal(coordinatorToolSpecsForRole(undefined).length, COORD_TOOL_SPECS.length, 'unknown legacy bindings keep the complete catalog')
 assert.deepEqual(sdk.buildCoordinatorSdkTools(worker).map(tool => tool.name), names)
-assert.deepEqual(sdk.buildCoordinatorPiTools(worker).map(tool => tool.name), names)
+assert.deepEqual(pi.buildCoordinatorPiTools(worker).map(tool => tool.name), names)
 assert.deepEqual(sdk.buildCoordinatorCodexDynamicTools('teammate').map(tool => tool.name), names)
 assert.equal(sdk.buildCoordinatorCopilotTools(worker).length, names.length)
 sdk.registerCoordinatorMcpServer('same-session', worker, 'claude')
@@ -33,7 +34,7 @@ assert.equal(mask.coord_create_task, true)
 assert.equal(sdk.getCoordinatorOpenCodeToolMask('opencode-session', 'other-instance'), undefined, 'another account cannot borrow the mask')
 sdk.registerCoordinatorOpenCodeTools('opencode-session', lead, 'opencode')
 assert.equal(sdk.getCoordinatorOpenCodeToolMask('opencode-session', 'opencode')!.coord_delegate, true, 'lead rebind restores tools')
-const forged = sdk.buildCoordinatorPiTools({ ...worker, role: 'lead' }).find(tool => tool.name === 'coord_cancel_task')!
+const forged = pi.buildCoordinatorPiTools({ ...worker, role: 'lead' }).find(tool => tool.name === 'coord_cancel_task')!
 const response = await (forged.execute as unknown as (id: string, args: object) => Promise<{ details?: { error?: string } }>)('forged-role', { task_id: 'missing', expected_revision: 'anything', reason: 'Not authorized', request_id: 'forged-hint' })
 assert.match(response.details!.error!, /Only the Coordinator lead/, 'discovery hints never grant backend authority')
 const chars = (role: 'lead' | 'teammate') => JSON.stringify(sdk.buildCoordinatorCodexDynamicTools(role)).length

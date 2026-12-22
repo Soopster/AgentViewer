@@ -113,7 +113,7 @@ import { permissionModeEscalation } from './claudeRuntimePolicy'
 import { recordContextTransfer } from './contextTransfers'
 import { computeRunRollup, describeRunRollup } from './coordinatorRollup'
 import { unregisterCoordinatorRunTools, unregisterCoordinatorMcpServer, unregisterCoordinatorPiTools, unregisterCoordinatorCopilotTools, registerCoordinatorCodexTools, unregisterCoordinatorCodexTools, registerCoordinatorOpenCodeTools, unregisterCoordinatorOpenCodeTools, registerCoordinatorAcpTools, unregisterCoordinatorAcpTools } from './coordinatorProviderBindings'
-import { registerCoordinatorMcpServer, registerCoordinatorPiTools, registerCoordinatorCopilotTools, buildCoordinatorCodexDynamicTools } from './agentCoordinationSdkTools'
+import { registerCoordinatorMcpServer, registerCoordinatorPiTools, registerCoordinatorCopilotTools, buildCoordinatorCodexDynamicTools } from './coordinatorProviderBindings'
 
 // Providers whose SDK supports registering real in-process tools for a
 // pooled session (see lib/agentCoordinationSdkTools.ts) — presence in
@@ -157,7 +157,7 @@ function unregisterCoordinatorToolsForSession(sessionId: string, runId: string, 
 // exist on that server.
 async function inProcessToolsAvailable(provider: ProtocolRun['provider']): Promise<boolean> {
   if (!IN_PROCESS_TOOL_PROVIDERS.has(provider)) return false
-  if (provider === 'opencode') return isOpenCodeManagedServer()
+  if (provider === 'opencode') return (await import('./opencodeClient')).isOpenCodeManagedServer()
   return true
 }
 import { isCoordinatorClientInvocation, writeCoordinatorSessionClient } from './coordinatorSessionClient'
@@ -165,8 +165,7 @@ import { getCoordinatorBridgeUrl } from './coordinatorBridgeServer'
 import { currentProviderInstance, currentProviderInstanceId, resolveProviderInstance, withProviderInstance } from './providerInstances'
 import { readCoordinatorProviderInstances } from './coordinatorCapabilities'
 import { createNewViewSession, streamViewSessionTurn } from './sessionBackend'
-import { setAcpPermissionRule } from './acpClientPool'
-import { isOpenCodeManagedServer } from './opencodeClient'
+import { setAcpPermissionRule } from './acpPermissionRules'
 import { getRunningSessionInfo, readWaitingSessionObservation, interruptRunningSession, steerRunningSession } from './sessionRuntime'
 import { readPendingTurnPermissions, readPendingTurnPrompts } from './sessionActivity'
 import { coordinatorAttention } from './coordinatorAttention'

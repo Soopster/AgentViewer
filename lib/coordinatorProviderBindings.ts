@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { currentProviderInstanceId } from "./providerInstances";
 import type { AgentProvider } from "./types";
 import type { ToolDefinition as PiToolDefinition } from '@earendil-works/pi-coding-agent';
+import type { DynamicToolSpec } from './codex-schema/v2';
+import type { JsonValue } from './codex-schema/serde_json/JsonValue';
 import type { ExternalProtocolIdentity } from "./agentProtocol";
 import { coordinatorModelResult } from "./coordinatorModelResult.mjs";
 import { COORD_TOOL_SPECS, coordinatorToolSpecsForRole, type FieldSpec } from "./coordinatorToolContract.mjs";
@@ -36,33 +38,47 @@ export async function callJson(identity: ExternalProtocolIdentity, action: strin
 export function bindingKey(provider: AgentProvider, sessionId: string, instanceId = currentProviderInstanceId(provider)): string {
     return JSON.stringify([provider, instanceId, sessionId]);
 }
-export const registry = new Map<string, {
+export const claudeRegistry = new Map<string, {
     identity: ExternalProtocolIdentity;
-    servers: Record<string, McpServerConfig>;
+    /** Filled by getCoordinatorMcpServers, in the Claude client's process path. */
+    servers?: Record<string, McpServerConfig>;
 }>();
-export function getCoordinatorMcpServers(sessionId: string, providerInstanceId?: string): Record<string, McpServerConfig> | undefined {
-    return registry.get(bindingKey('claude', sessionId, providerInstanceId))?.servers;
+/**
+ * Bind a session id to a Coordinator identity for its whole lifetime.
+ * Re-registering the same identity keeps the existing record: the Claude pool
+ * compares its servers by identity to decide whether a warm subprocess still
+ * carries the right binding, and a fresh object per turn would respawn it every turn.
+ */
+export function registerCoordinatorMcpServer(sessionId: string, identity: ExternalProtocolIdentity, providerInstanceId?: string): void {
+    const key = bindingKey('claude', sessionId, providerInstanceId);
+    const current = claudeRegistry.get(key)?.identity;
+    if (current && current.runId === identity.runId && current.agentId === identity.agentId && current.token === identity.token && current.role === identity.role)
+        return;
+    claudeRegistry.set(key, { identity });
 }
 export function unregisterCoordinatorMcpServer(sessionId: string, providerInstanceId?: string): void {
-    registry.delete(bindingKey('claude', sessionId, providerInstanceId));
+    claudeRegistry.delete(bindingKey('claude', sessionId, providerInstanceId));
 }
 export const piRegistry = new Map<string, {
     identity: ExternalProtocolIdentity;
-    tools: PiToolDefinition[];
 }>();
-/** Pi's createAgentSession/customTools option needs the built tool array, not just the identity. */
-export function getCoordinatorPiTools(sessionId: string, providerInstanceId?: string): PiToolDefinition[] | undefined {
-    return piRegistry.get(bindingKey('pi', sessionId, providerInstanceId))?.tools;
+export function registerCoordinatorPiTools(sessionId: string, identity: ExternalProtocolIdentity, providerInstanceId?: string): void {
+    piRegistry.set(bindingKey('pi', sessionId, providerInstanceId), { identity });
+}
+/** Built when a Pi session starts: the converter brings TypeBox, which no other provider needs. */
+export async function getCoordinatorPiTools(sessionId: string, providerInstanceId?: string): Promise<PiToolDefinition[]> {
+    const binding = piRegistry.get(bindingKey('pi', sessionId, providerInstanceId));
+    if (!binding) return [];
+    return (await import('./coordinatorPiTools')).buildCoordinatorPiTools(binding.identity);
 }
 export function unregisterCoordinatorPiTools(sessionId: string, providerInstanceId?: string): void {
     piRegistry.delete(bindingKey('pi', sessionId, providerInstanceId));
 }
 export const copilotRegistry = new Map<string, {
     identity: ExternalProtocolIdentity;
-    tools: unknown[];
 }>();
-export function getCoordinatorCopilotTools(sessionId: string, providerInstanceId?: string): unknown[] | undefined {
-    return copilotRegistry.get(bindingKey('copilot', sessionId, providerInstanceId))?.tools;
+export function registerCoordinatorCopilotTools(sessionId: string, identity: ExternalProtocolIdentity, providerInstanceId?: string): void {
+    copilotRegistry.set(bindingKey('copilot', sessionId, providerInstanceId), { identity });
 }
 export function unregisterCoordinatorCopilotTools(sessionId: string, providerInstanceId?: string): void {
     copilotRegistry.delete(bindingKey('copilot', sessionId, providerInstanceId));
@@ -91,6 +107,18 @@ export function jsonSchemaParams(fields: Record<string, FieldSpec>): Record<stri
             required.push(key);
     }
     return { type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false };
+}
+/** Codex's ThreadStartParams.dynamicTools shape — {type:'function', name, description, inputSchema}. */
+export function buildCoordinatorCodexDynamicTools(role?: ExternalProtocolIdentity['role']): DynamicToolSpec[] {
+    return coordinatorToolSpecsForRole(role).map((spec) => ({
+        type: 'function' as const,
+        name: spec.name,
+        description: spec.description,
+        // jsonSchemaParams only ever nests string/number/boolean/array/plain-object
+        // literals we control above — structurally a JsonValue, just not provably
+        // so to a Record<string, unknown> return type.
+        inputSchema: jsonSchemaParams(spec.fields) as unknown as JsonValue,
+    }));
 }
 export const codexRegistry = new Map<string, ExternalProtocolIdentity>();
 /** Bind a Codex thread id to a Coordinator identity so the item/tool/call server-request handler (lib/codexClient.ts) can dispatch by name. */
@@ -194,7 +222,7 @@ export function unregisterCoordinatorRunTools(runId: string, sessionId?: string,
             bindings.delete(key);
         }
     }
-    remove(registry, value => value.identity);
+    remove(claudeRegistry, value => value.identity);
     remove(piRegistry, value => value.identity);
     remove(copilotRegistry, value => value.identity);
     for (const bindings of [codexRegistry, opencodeRegistry, acpRegistry])

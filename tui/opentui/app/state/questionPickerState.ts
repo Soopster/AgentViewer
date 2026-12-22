@@ -1,8 +1,9 @@
+import { useDistinctState } from '../../useDistinctState'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
 /** @jsxImportSource @opentui/react */
 import type { WorkspaceContextValue } from '../../workspaceContext'
 import { useComposerSessionSelect, useComposerSessionState } from '../../../../lib/composerSessions'
-import React, { useRef, useState } from 'react'
+import React, { useRef,  } from 'react'
 import { useWorkspaceState } from '../../workspaceContext'
 import { readComposerQueue } from '../../../../lib/tuiComposerState'
 import { type ThreadedMessage } from '../../../../lib/threading'
@@ -25,11 +26,11 @@ export function useQuestionPickerState(ctx: UseQuestionPickerStateContext) {
   } = ctx
 
   // AskUserQuestion picker state (keyed off the active pending permission's id).
-  const [questionFocusIndex, setQuestionFocusIndex] = useState(0)
-  const [questionOptionIndex, setQuestionOptionIndex] = useState(0)
-  const [questionSelections, setQuestionSelections] = useState<Record<number, string[]>>({})
-  const [questionFreeformAnswers, setQuestionFreeformAnswers] = useState<Record<number, string>>({})
-  const [questionFreeformEditing, setQuestionFreeformEditing] = useState(false)
+  const [questionFocusIndex, setQuestionFocusIndex] = useDistinctState(0)
+  const [questionOptionIndex, setQuestionOptionIndex] = useDistinctState(0)
+  const [questionSelections, setQuestionSelections] = useDistinctState<Record<number, string[]>>({})
+  const [questionFreeformAnswers, setQuestionFreeformAnswers] = useDistinctState<Record<number, string>>({})
+  const [questionFreeformEditing, setQuestionFreeformEditing] = useDistinctState(false)
   const questionPermissionIdRef = useRef<string | null>(null)
   const [composerWaitingSeed, setComposerWaitingSeed] = useComposerSessionState(composerSessions, composerOwnerKey, 'composerWaitingSeed', '')
   const [composerError, setComposerError] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'composerError', null)
@@ -45,13 +46,13 @@ export function useQuestionPickerState(ctx: UseQuestionPickerStateContext) {
   // persists it as a system row the SDK returns without content, so the
   // transcript re-read can never show it; it is held here — apart from the live
   // overlay the reconcile clears — until that session's next send.
-  const [localCommandOutputs, setLocalCommandOutputs] = useState<ThreadedMessage[]>([])
+  const [localCommandOutputs, setLocalCommandOutputs] = useDistinctState<ThreadedMessage[]>([])
   // Queued prompts waiting for the active turn to finish (CLI-style FIFO —
   // a single slot here used to silently overwrite the first queued message).
   const [queuedComposerSends, setQueuedComposerSends] = useWorkspaceState<QueuedComposerSend[]>('queuedComposerSends', () =>
     workspaceContext.runtime.values.get('legacyInitialWorkspace') === true ? readComposerQueue(isQueuedComposerSend) : [])
   const queuedComposerSendsRef = useRef<QueuedComposerSend[]>(queuedComposerSends)
-  const [composerQueueDurable, setComposerQueueDurable] = useState(true)
+  const [composerQueueDurable, setComposerQueueDurable] = useDistinctState(true)
   const [runningRegistryReady, setRunningRegistryReady] = useWorkspaceState('runningRegistryReady', false, false)
 
   return {

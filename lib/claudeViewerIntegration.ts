@@ -7,8 +7,6 @@ import {
 } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import { reviewReadShape, reviewApplyShape, reviewReloadShape, reviewReadDescription, reviewApplyDescription, reviewReloadDescription, reviewReadProjection } from '../bin/agent-viewer-review-tools.mjs'
-import { listReviews, readReview, mutateReview } from './review/store'
-import { refreshReview } from './review/refresh'
 import type { ReviewOperation } from './review/types'
 import { setMessageBookmark } from './messageBookmarks'
 import { searchPersistedSessions } from './sessionPersistence'
@@ -63,6 +61,9 @@ function providerValue(value: string | undefined): AgentProvider | 'all' | undef
     : undefined
 }
 
+// The review store parses patches with @pierre/diffs, which no turn needs until a review tool runs.
+const reviewStore = () => import('./review/store')
+
 function createViewerMcpServer(context: ClaudeViewerContext) {
   return createSdkMcpServer({
     name: 'agent-viewer',
@@ -71,13 +72,14 @@ function createViewerMcpServer(context: ClaudeViewerContext) {
     tools: [
       tool('review_read', reviewReadDescription, reviewReadShape, async input => {
         const cwd = input.cwd ?? context.getCwd() ?? process.cwd()
+        const { listReviews, readReview } = await reviewStore()
         return textResult(input.source ? reviewReadProjection(await readReview(cwd, input.source), input.include_content) : { reviews: await listReviews(cwd) })
       }, { annotations: { readOnlyHint: true } }),
-      tool('review_apply', reviewApplyDescription, reviewApplyShape, async input => textResult(reviewReadProjection(await mutateReview({
+      tool('review_apply', reviewApplyDescription, reviewApplyShape, async input => textResult(reviewReadProjection(await (await reviewStore()).mutateReview({
         cwd: input.cwd ?? context.getCwd() ?? process.cwd(), source: input.source, requestId: input.request_id,
         operation: { ...input.operation, ...(['note', 'reply'].includes(input.operation.type) ? { author: 'agent' } : {}) } as ReviewOperation,
       })))),
-      tool('review_reload', reviewReloadDescription, reviewReloadShape, async input => textResult(reviewReadProjection(await refreshReview({
+      tool('review_reload', reviewReloadDescription, reviewReloadShape, async input => textResult(reviewReadProjection(await (await import('./review/refresh')).refreshReview({
         cwd: input.cwd ?? context.getCwd() ?? process.cwd(), source: input.source, viewId: input.view_id, requestId: input.request_id,
       })))),
       tool(

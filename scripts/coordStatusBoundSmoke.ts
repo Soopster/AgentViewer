@@ -17,7 +17,7 @@ execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.te
 const coord = await import('../lib/agentCoordination')
 const { executeExternalCoordinatorAction: execute } = await import('../lib/agentCoordinationExternal')
 const { coordinatorModelResult } = await import('../lib/coordinatorModelResult.mjs')
-const { buildCoordinatorPiTools } = await import('../lib/agentCoordinationSdkTools')
+const { buildCoordinatorPiTools } = await import('../lib/coordinatorPiTools')
 
 const lead = (await coord.createExternalProtocolRun({ prompt: 'Audit', provider: 'codex', baseCwd: cwd, participantName: 'lead' })).participant
 const worker = (await coord.joinExternalProtocolRun({ runId: lead.runId, provider: 'codex', cwd, participantName: 'worker', capabilities: { tools: ['coord_status', 'coord_claim_task'] } })).participant

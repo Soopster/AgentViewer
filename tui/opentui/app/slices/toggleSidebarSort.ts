@@ -1,3 +1,4 @@
+import { useDistinctState } from '../../useDistinctState'
 import { hasCardCode, packedMarkdownLength } from '../../transcriptBodies'
 /** @jsxImportSource @opentui/react */
 import { sessionDisplayTitle } from '../../../../lib/sessionDisplayTitle'
@@ -10,7 +11,7 @@ import type { CliRenderer } from '@opentui/core'
 import type { TeamAttention } from '../../teamAttentionStore'
 import { createSidebarSessionSearch } from '../../sidebarSessionSearch'
 import { hideScratchSessions } from '../../scratchSessions'
-import React, { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useDeferredValue, useMemo, useRef,  } from 'react'
 import { canonicalSpacePathCached } from '../../../../lib/spaces/state'
 import { useWorkspaceState } from '../../workspaceContext'
 import { formatSessionProject, type TuiTranscriptCard } from '../../../format'
@@ -213,12 +214,12 @@ export function useToggleSidebarSortGroup(ctx: UseToggleSidebarSortGroupContext)
   // none, and a new map per selection rebuilt every sidebar row.
   const [collapsedSubagentParents, setCollapsedSubagentParents] = useWorkspaceState<string[]>('collapsedSubagentParents', [])
   const collapsedSubagentSet = useMemo(() => new Set(collapsedSubagentParents), [collapsedSubagentParents])
-  const [subagentTranscriptSelection, setSubagentTranscriptSelection] = useState<{ parent: Session; agent: SubagentSummary } | null>(null)
+  const [subagentTranscriptSelection, setSubagentTranscriptSelection] = useDistinctState<{ parent: Session; agent: SubagentSummary } | null>(null)
   const toggleSidebarSubagents = useStableEvent((parent: Session) => {
     const key = sessionKey(parent)
     setCollapsedSubagentParents(previous => previous.includes(key) ? previous.filter(value => value !== key) : [...previous, key])
   })
-  const [providerSubagentSummaries, setProviderSubagentSummaries] = useState<Map<string, SubagentSummary[]>>(new Map())
+  const [providerSubagentSummaries, setProviderSubagentSummaries] = useDistinctState<Map<string, SubagentSummary[]>>(new Map())
   const subagentSummariesReadRef = useRef(new Set<string>())
 
   return {

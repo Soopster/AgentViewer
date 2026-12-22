@@ -11,21 +11,28 @@ const providers = {
   acp: ['@agentclientprotocol/sdk'], 'claude-acp': ['@agentclientprotocol/sdk'], 'codex-acp': ['@agentclientprotocol/sdk'],
   lmstudio: [],
 }
-const packages = [...new Set(Object.values(providers).flat())]
+// What a warm-up loads after the runtime: the Claude pool, and the Coordinator every provider's tools reach.
+const warmModules = { claude: ['./lib/claudePool', './lib/agentCoordination'] }
+// Packages an SDK brings with it. Every other package is refused, not only the other SDKs: TypeBox,
+// two OpenCode clients and @pierre/diffs once loaded with every Claude turn (~27MB of footprint).
+const support = {
+  claude: ['zod'], opencode: ['@opencode/client', 'cross-spawn', 'which', 'isexe', 'path-key', 'shebang-command', 'shebang-regex'],
+  copilot: ['vscode-jsonrpc', 'zod'], acp: ['zod'], 'claude-acp': ['zod'], 'codex-acp': ['zod'],
+}
 for (const [provider, allowed] of Object.entries(providers)) {
   // A fresh isolate is essential: another provider's preceding import must
   // never hide an eager SDK dependency in this provider's module graph.
   const script = `
     import assert from 'node:assert/strict'
-    const packages = ${JSON.stringify(packages)}
-    const loaded = () => packages.filter(pkg => Object.keys(require.cache).some(file => file.includes('/node_modules/' + pkg + '/')))
+    const loaded = () => [...new Set(Object.keys(require.cache).map(file => file.replaceAll('\\\\', '/').split('/node_modules/')).filter(parts => parts.length > 1).map(parts => parts.at(-1).match(/^(@[^/]+\\/)?[^/]+/)[0]))]
     await import('./lib/sessionBackend')
-    assert.deepEqual(loaded(), [], 'the core facade must load no provider SDK')
+    assert.deepEqual(loaded(), [], 'the core facade must load no package')
     const { getProviderRuntime } = await import('./lib/extensions/providers/registry')
     const runtime = await getProviderRuntime(${JSON.stringify(provider)})
     assert.equal(typeof runtime.createSession, 'function')
     assert.equal(typeof runtime.streamTurn, 'function')
-    for (const pkg of loaded()) assert.ok(${JSON.stringify(allowed)}.includes(pkg), 'unexpected SDK in ${provider}: ' + pkg)
+    for (const file of ${JSON.stringify(warmModules[provider] ?? ['./lib/agentCoordination'])}) await import(file)
+    for (const pkg of loaded()) assert.ok(${JSON.stringify([...allowed, ...(support[provider] ?? [])])}.includes(pkg), 'unexpected package in ${provider}: ' + pkg)
     console.log(JSON.stringify({ provider: ${JSON.stringify(provider)}, loadedSdkPackages: loaded() }))
     process.exit(0)
   `

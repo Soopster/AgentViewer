@@ -16,7 +16,7 @@ import { keepEmpty } from '../collections'
 
 /** Returns true when one of these branches handled the key. */
 export function handleComposerKeys({
-  composerActive, isCtrl, handled, pasteSystemClipboardToComposer, key, composerMention,
+  engageComposer, composerActive, isCtrl, handled, pasteSystemClipboardToComposer, key, composerMention,
   composerMentionResults, setComposerMentionDismissedStart, setComposerMention,
   setComposerMentionResults, composerSlashOpen, composerSlashCommands, setComposerSlashDismissed,
   setComposerSlashIndex, composerHistoryOpen, cancelComposerHistory, composerStashOpen,
@@ -35,6 +35,7 @@ export function handleComposerKeys({
   composerSlashIndex, insertSlashAtCursor, livePromptSuggestion, composerTextareaRef,
   setComposerDraft, setLivePromptSuggestion, composerDraft, historyIndex,
 }: {
+  engageComposer: () => void
   composerActive: boolean
   isCtrl: (char: string) => boolean
   handled: (action: () => void) => void
@@ -111,6 +112,7 @@ export function handleComposerKeys({
   historyIndex: number
 }): boolean {
     if (composerActive) {
+      if (key.name !== 'escape') engageComposer()
       if (isCtrl('v')) {
         handled(() => { void pasteSystemClipboardToComposer() })
         return true

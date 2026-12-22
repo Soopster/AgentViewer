@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { useRef, useState } from 'react'
+import { useDistinctState } from '../../useDistinctState'
+import { useRef,  } from 'react'
 import { type WindowGroupKey, type WindowWeights, type WindowDropZone } from '../../windowLayout'
 import { useEngineeringWorkspaceState } from '../../engineering/state'
 import { type BoxRenderable } from '@opentui/core'
@@ -20,26 +21,26 @@ export function useWindowGestureState() {
   // surface window (by its title). `pane` and `fromPane` are window indices.
   // `tab` is set when a tab is dragged out of a frame's tab strip; `title` when
   // the pointer is over a window's title row, where a drop adds a tab.
-  const [sessionDrag, setSessionDrag] = useState<{ session: Session | null; surface?: WindowSurfaceId; tab?: string; reader?: boolean; fromPane: number | null; zone: WindowDropZone | null; pane: number | null; insert: WindowDropZone | null; title?: boolean; x: number; y: number } | null>(null)
+  const [sessionDrag, setSessionDrag] = useDistinctState<{ session: Session | null; surface?: WindowSurfaceId; tab?: string; reader?: boolean; fromPane: number | null; zone: WindowDropZone | null; pane: number | null; insert: WindowDropZone | null; title?: boolean; x: number; y: number } | null>(null)
   const sessionPressRef = useRef<{ session: Session | null; surface?: WindowSurfaceId; tab?: string; reader?: boolean; fromPane: number | null; x: number; y: number; dragging: boolean; onClick?: () => void; strip?: boolean; reordered?: boolean } | null>(null)
   // A press is under way: a full-screen layer takes the rest of the gesture, so
   // a drag that leaves a one-row tab or rail row on its first motion is not
   // captured by whatever it moved onto.
-  const [sessionPressing, setSessionPressing] = useState(false)
+  const [sessionPressing, setSessionPressing] = useDistinctState(false)
   // The divider between the reader and its panes, while it is dragged.
   // Which divider is being dragged: the reader's, or the second one (the grid's rows, a stack's first pane).
   // The third, `bottom`, is between the grid's bottom-row panes.
   // `{ group, index }` is the border after member `index` of a group of panes.
-  const [splitDividerDragging, setSplitDividerDragging] = useState<'primary' | 'secondary' | { group: WindowGroupKey; index: number } | null>(null)
+  const [splitDividerDragging, setSplitDividerDragging] = useDistinctState<'primary' | 'secondary' | { group: WindowGroupKey; index: number } | null>(null)
   const [splitSecondaryShare, setSplitSecondaryShare] = useEngineeringWorkspaceState<number>('splitSecondaryShare', SPLIT_SHARE_EVEN)
   const [splitBottomShare, setSplitBottomShare] = useEngineeringWorkspaceState<number>('splitBottomShare', SPLIT_SHARE_EVEN)
   // Every shared border between panes: relative sizes per group (windowLayout.ts).
   const [splitWeights, setSplitWeights] = useEngineeringWorkspaceState<WindowWeights>('splitWeights', {})
-  const [hoveredWindowBorder, setHoveredWindowBorder] = useState<string | null>(null)
+  const [hoveredWindowBorder, setHoveredWindowBorder] = useDistinctState<string | null>(null)
 
-  const [secondaryDividerHovered, setSecondaryDividerHovered] = useState(false)
-  const [splitDividerHovered, setSplitDividerHovered] = useState(false)
-  const [splitDividerPoint, setSplitDividerPoint] = useState<{ x: number; y: number } | null>(null)
+  const [secondaryDividerHovered, setSecondaryDividerHovered] = useDistinctState(false)
+  const [splitDividerHovered, setSplitDividerHovered] = useDistinctState(false)
+  const [splitDividerPoint, setSplitDividerPoint] = useDistinctState<{ x: number; y: number } | null>(null)
   const readerTitleClickRef = useRef<{ x: number; y: number; at: number } | null>(null)
   // Press, move, release — shared by every rail row and pane title, through
   // stable wrappers so the rail's row cache is not rebuilt per render. The

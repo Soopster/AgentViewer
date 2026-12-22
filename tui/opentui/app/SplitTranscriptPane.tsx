@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useLiveContent } from '../liveTurn'
+import { useDistinctState } from '../useDistinctState'
 import { LiveReplyLine } from './overlays/LiveTurnPreviews'
 import { scrollbackPositions } from '../scrollbackPositions'
 import { scrollbackCards } from '../scrollbackDocument'
@@ -32,7 +33,7 @@ import { type SelectedLineRange } from '@pierre/diffs'
 import { LayoutEvents, SyntaxStyle, TextAttributes, type BoxRenderable, type Renderable, type MouseEvent, type ScrollBoxRenderable } from '@opentui/core'
 import { createReaderWindowStore } from '../readerWindowStore'
 import { useRenderer } from '@opentui/react'
-import { formatSessionTitle, formatTranscriptCard, type TuiTranscriptCard } from '../../format'
+import { formatSessionTitle, type TuiTranscriptCard } from '../../format'
 import { type ThreadedMessage } from '../../../lib/threading'
 import { type TuiDensity, type TuiThemePalette, type TuiTranscriptView } from '../../theme'
 import { readTuiSessionBookmarkIds, toggleTuiSessionBookmark, type TuiSessionDetail, type TuiDiffLayout, type TuiTranscriptWidth } from '../../../lib/tui/service'
@@ -56,7 +57,7 @@ import { scrollbackTailSize, READER_CARD_WINDOW, SPLIT_PANE_CARD_WINDOW, READER_
 import { clamp } from './util'
 import { liveHookStatus } from './derived/composerStatus'
 import { ComposerWaitingStatus, Spinner, TuiErrorBoundary } from './chrome'
-import { isLiveAssistantTextMessage } from './liveStream'
+import { createLiveCardFormatter } from './liveCards'
 import { sessionKey } from './sessionList'
 import { transcriptAccent, mixHexColor, diffHoverBackground, turnSummaryMouseProps, streamLandmarkText, streamCompletedTurnHint } from './transcriptStyle'
 import { readerRowCard, findReaderCard, findToolRow, paintReaderHover } from './readerRows'
@@ -113,6 +114,8 @@ export function shouldPollSplitPaneDetail(
     || previous.lastModified < lastModified
 }
 
+const liveCard = createLiveCardFormatter()
+
 const WindowChromeOutlet = React.memo(function WindowChromeOutlet({ store, width }: { store: WindowChromeStore; width: number }) {
   const chrome = useSyncExternalStore(store.subscribe, store.get)
   return chrome ? <box flexDirection="column" flexShrink={0}>{chrome.render(width)}</box> : null
@@ -164,7 +167,7 @@ export type SplitPaneHandle = {
 // state; it sets state only on a change, so an idle window does not re-render.
 export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderable | null>, cards: TuiTranscriptCard[], enabled: boolean, includeContainingTurn = false): string | null {
   const renderer = useRenderer()
-  const [stickyKey, setStickyKey] = useState<string | null>(null)
+  const [stickyKey, setStickyKey] = useDistinctState<string | null>(null)
   useEffect(() => {
     if (!enabled) {
       setStickyKey(null)
@@ -212,7 +215,7 @@ export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderabl
         if (top >= scrollTop) reachedTop = true
         if (index !== undefined && (!includeContainingTurn || cards[index]?.role === 'user') && (!reachedTop || next !== null)) next = key
       }
-      setStickyKey((prev) => (prev === next ? prev : next))
+      setStickyKey(next)
     }
     read()
     return subscribeTranscriptEvent(renderer, 'frame', read)
@@ -481,12 +484,7 @@ export function SplitTranscriptPaneInner({
   // cards win over persisted ones with the same key, so the poll that finally
   // lands the message doesn't render it twice.
   const liveCards = useMemo(
-    () => !paneMessageIndex ? [] : visibleComposerMessages(liveMessages, paneMessageIndex).map((message) => {
-      const formatted = formatTranscriptCard(message, density)
-      return isLiveAssistantTextMessage(message)
-        ? { ...formatted, markdownContent: undefined }
-        : formatted
-    }),
+    () => !paneMessageIndex ? [] : visibleComposerMessages(liveMessages, paneMessageIndex).map((message) => liveCard(message, density)),
     [liveMessages, density, paneMessageIndex],
   )
   // A pane reads in the reader's own view. For the stream views that means the

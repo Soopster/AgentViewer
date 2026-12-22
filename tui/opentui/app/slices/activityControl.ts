@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDistinctState } from '../../useDistinctState'
+import { useEffect, useMemo,  } from 'react'
 import type { Session } from '../../../../lib/types'
 import type { PluginSessionRef } from '../../../../lib/plugins/bookmarks'
 import type { PluginActivityControl } from '../../../../lib/plugins/activityControl'
@@ -27,7 +28,7 @@ export type ActivityControlContext = {
 
 /** The `activity-control` service: what the Activity list may do to the app. */
 export function useActivityControl(ctx: ActivityControlContext): PluginActivityControl {
-  const [pending, setPending] = useState<{ key: string | null; text: string } | null>(null)
+  const [pending, setPending] = useDistinctState<{ key: string | null; text: string } | null>(null)
   const sessionFor = (ref: PluginSessionRef): Session => {
     const wanted = { sessionId: ref.sessionId, provider: ref.provider, providerInstanceId: ref.providerInstanceId } as Session
     const key = sessionKey(wanted)

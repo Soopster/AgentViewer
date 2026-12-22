@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { useRef, useState } from 'react'
+import { useDistinctState } from '../../useDistinctState'
+import { useRef,  } from 'react'
 import { type TuiPluginCapture } from '../../shell/pluginTypes'
 import { useWorkspaceState, useAppState } from '../../workspaceContext'
 import { useEngineeringWorkspaceState, useEngineeringAppState } from '../../engineering/state'
@@ -12,11 +13,11 @@ import { DEFAULT_SIDEBAR_WIDTH, TASK_PANEL_DEFAULT_WIDTH, SURFACE_PANEL_DEFAULT_
 export function useSidebarPreferenceState() {
   const [showToolCalls, setShowToolCalls] = useEngineeringAppState('showToolCalls', true)
   const [velocityScrollEnabled, setVelocityScrollEnabled] = useAppState('velocityScrollEnabled', false)
-  const [sidebarSort, setSidebarSort] = useState<TuiSidebarSort>('project')
-  const [hideScratch, setHideScratch] = useState(false)
-  const [showSettled, setShowSettled] = useState(false)
+  const [sidebarSort, setSidebarSort] = useDistinctState<TuiSidebarSort>('project')
+  const [hideScratch, setHideScratch] = useDistinctState(false)
+  const [showSettled, setShowSettled] = useDistinctState(false)
   const pendingInboxEditsRef = useRef<Map<string, PendingInboxEdit>>(new Map())
-  const [sidebarView, setSidebarView] = useState<'sessions' | 'coordinator'>('sessions')
+  const [sidebarView, setSidebarView] = useDistinctState<'sessions' | 'coordinator'>('sessions')
   const [sidebarWidthPreference, setSidebarWidthPreference] = useAppState('sidebarWidthPreference', DEFAULT_SIDEBAR_WIDTH)
   const [taskPanelWidth, setTaskPanelWidth] = useEngineeringWorkspaceState('taskPanelWidth', TASK_PANEL_DEFAULT_WIDTH)
   const [taskPanelExpanded, setTaskPanelExpanded] = useEngineeringWorkspaceState('taskPanelExpanded', false)
@@ -24,13 +25,13 @@ export function useSidebarPreferenceState() {
   // surfaces live here; the panel is only *shown* when it is open, so the
   // reader keeps the full width until the user asks for it (⇧O).
   const [surfacePanelOpen, setSurfacePanelOpen] = useEngineeringWorkspaceState('surfacePanelOpen', false)
-  const [surfacePanelFocused, setSurfacePanelFocused] = useState(false)
+  const [surfacePanelFocused, setSurfacePanelFocused] = useDistinctState(false)
   const [surfacePanelWidth, setSurfacePanelWidth] = useEngineeringWorkspaceState('surfacePanelWidth', SURFACE_PANEL_DEFAULT_WIDTH)
   // Beside the reader (a column) or under it (a row), switched with `|` and kept in tui.json.
   const [surfacePanelPlacement, setSurfacePanelPlacement] = useEngineeringWorkspaceState<'right' | 'bottom'>('surfacePanelPlacement', 'right')
   const [surfacePanelRows, setSurfacePanelRows] = useEngineeringWorkspaceState('surfacePanelRows', SURFACE_PANEL_DEFAULT_ROWS)
   // A border drag in progress, and the last column/row the pointer was at.
-  const [surfacePanelResizing, setSurfacePanelResizing] = useState(false)
+  const [surfacePanelResizing, setSurfacePanelResizing] = useDistinctState(false)
   const surfacePanelResizeFromRef = useRef<number | null>(null)
   // Expanded: the panel takes everything the sidebar and the reader's minimum
   // leave. The reader stays mounted rather than being torn down — it keeps the
@@ -48,7 +49,7 @@ export function useSidebarPreferenceState() {
   const surfacePluginKeyCaptureRef = useRef<TuiPluginCapture>(false)
   const [sessions, setSessions] = useWorkspaceState<Session[]>('sessions', [], false)
   const sessionsRef = useRef<Session[]>([])
-  const [runningSessions, setRunningSessions] = useState<RunningSessionRef[]>([])
+  const [runningSessions, setRunningSessions] = useDistinctState<RunningSessionRef[]>([])
   // The live-turn registry's last answer is kept by the workspace (not persisted), so a remount
   // shows it at once and the next poll changes nothing unless the registry did.
   const [waitingSessions, setWaitingSessions] = useWorkspaceState<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['waiting']>('runtimeWaiting', [], false)

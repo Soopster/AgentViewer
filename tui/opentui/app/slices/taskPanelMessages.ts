@@ -1,8 +1,9 @@
 /** @jsxImportSource @opentui/react */
+import { useDistinctState } from '../../useDistinctState'
 import { threadDocument } from '../../threadDocument'
 import type { ViewSpec } from '../../../viewSpec'
 import type { RefObject } from 'react'
-import React, { useMemo, useState } from 'react'
+import React, { useMemo,  } from 'react'
 import { buildTaskActiveForms, formatTranscriptCard, type TuiTranscriptCard } from '../../../format'
 import { stripToolCallBlocks, type ThreadedMessage } from '../../../../lib/threading'
 import { buildTaskRegistry } from '../../../../lib/taskRegistry'
@@ -92,7 +93,7 @@ export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext)
   // memo below re-runs its (now-hitting) sync cache lookup. Only relevant for
   // sessions above SYNC_FORMAT_CARD_LIMIT, where the main-thread fallback is
   // skipped.
-  const [workerCardCacheVersion, setWorkerCardCacheVersion] = useState(0)
+  const [workerCardCacheVersion, setWorkerCardCacheVersion] = useDistinctState(0)
   const baseTranscriptCards = useMemo(() => runBaseTranscriptCards({
     transcriptSession, sessionDetail, density, showToolCalls,
   }), [density, sessionDetail, transcriptSession, showToolCalls, workerCardCacheVersion])

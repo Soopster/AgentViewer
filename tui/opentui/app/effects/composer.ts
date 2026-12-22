@@ -28,7 +28,7 @@ import { listProjectFiles } from '../../../../lib/projectFiles'
 import { runGitCommand } from '../../../../lib/gitNodeProvider'
 import { type TuiMentionResult } from '../types'
 import { prewarmTuiSession } from '../../../../lib/tui/service'
-import { shouldPrewarmTuiRuntime } from '../../sessionPrewarm'
+import { composerAffordancesNeedRuntime, shouldPrewarmTuiRuntime } from '../../sessionPrewarm'
 import { type SlashCommandSuggestion } from '../../../../lib/slashCommands'
 import { type readViewSessionComposerOptions } from '../../../../lib/sessionBackend'
 import { resolve } from 'node:path'
@@ -312,7 +312,7 @@ export type ComposerPrewarmEffectContext = {
   transcriptSession: Session | null
   committedSessionKey: string | null
   sessionsByKeyRef: React.RefObject<Map<string, Session>>
-  composerActive: boolean
+  composerEngaged: boolean
   composerAffordancesCacheRef: React.RefObject<Map<string, { commands: SlashCommandSuggestion[]; options: Awaited<ReturnType<typeof readViewSessionComposerOptions>>; ts: number; }>>
   composerPrewarmInFlightRef: React.RefObject<Set<string>>
   tuiModelOverride: Record<string, string>
@@ -322,25 +322,15 @@ export type ComposerPrewarmEffectContext = {
 
 export function runComposerPrewarmEffect(ctx: ComposerPrewarmEffectContext) {
   const {
-    transcriptSession, committedSessionKey, sessionsByKeyRef, composerActive,
+    transcriptSession, committedSessionKey, sessionsByKeyRef, composerEngaged,
     composerAffordancesCacheRef, composerPrewarmInFlightRef, tuiModelOverride, tuiEffort,
     fetchComposerAffordances,
   } = ctx
-  // Most providers can warm on selection without mutating the session.
-  // Existing Claude sessions cannot: SDK resume rewrites the transcript and
-  // moves its last-activity mtime, so their prewarm waits for composer use.
   const target = transcriptSession
   if (!target || !committedSessionKey) return
   const fullSession = sessionsByKeyRef.current.get(committedSessionKey)
   const isPending = fullSession?.isPending === true
-  // Pi's ~19s cold open is what prewarm hides for a pending session
-  // (createPiAgentSession is idempotent on the id). Claude also benefits:
-  // prewarmViewSession forces the SDK to adopt the reserved id as its real
-  // session id, so the first real send finds a warm pool entry instead of
-  // cold-spawning. ACP sessions are also pool-owned and can start against the
-  // reserved id. Pending Codex/Copilot sessions still have no resumable
-  // identity yet, so prewarmViewSession no-ops them — skip the work here too.
-  if (!shouldPrewarmTuiRuntime(target.provider, isPending, composerActive)) return
+  if (!shouldPrewarmTuiRuntime(target.provider, isPending, composerEngaged)) return
   const needsAffordances = !isPending && (() => {
     const cached = composerAffordancesCacheRef.current.get(committedSessionKey)
     return !cached || Date.now() - cached.ts >= COMPOSER_AFFORDANCES_TTL_MS
@@ -375,14 +365,13 @@ export type ComposerAffordancesClearEffectContext = {
   clearComposerAffordances: () => void
   composerAffordancesCacheRef: React.RefObject<Map<string, { commands: SlashCommandSuggestion[]; options: Awaited<ReturnType<typeof readViewSessionComposerOptions>>; ts: number; }>>
   applyComposerAffordances: (target: Session, commands: SlashCommandSuggestion[], composerOptions: Awaited<ReturnType<typeof readViewSessionComposerOptions>>) => void
-  composerActiveRef: React.RefObject<boolean>
   fetchComposerAffordances: (target: Session, key: string) => Promise<void>
 }
 
 export function runComposerAffordancesClearEffect(ctx: ComposerAffordancesClearEffectContext) {
   const {
     transcriptSession, committedSessionKey, clearComposerAffordances, composerAffordancesCacheRef,
-    applyComposerAffordances, composerActiveRef, fetchComposerAffordances,
+    applyComposerAffordances, fetchComposerAffordances,
   } = ctx
   const target = transcriptSession
   if (!target || !committedSessionKey) {
@@ -397,7 +386,8 @@ export function runComposerAffordancesClearEffect(ctx: ComposerAffordancesClearE
   // Don't let the previous session's commands/agents linger while (or
   // whether) this session's fetch runs.
   clearComposerAffordances()
-  if ((target.provider ?? 'claude') === 'claude' && !composerActiveRef.current) return
+  // The prewarm effect reads these once the composer is in use.
+  if (composerAffordancesNeedRuntime(target.provider)) return
   void fetchComposerAffordances(target, committedSessionKey)
 // eslint-disable-next-line react-hooks/exhaustive-deps
 }

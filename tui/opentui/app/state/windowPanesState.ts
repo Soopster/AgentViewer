@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { useRef, useState } from 'react'
+import { useDistinctState } from '../../useDistinctState'
+import { useRef,  } from 'react'
 import { type WindowSplitTree } from '../../windowSplitTree'
 import { type WindowArrangement } from '../../windowLayout'
 import { useWorkspaceState, useWorkspaceRef } from '../../workspaceContext'
@@ -33,7 +34,7 @@ export function useWindowPanesState() {
   const [splitReaderLast, setSplitReaderLast] = useEngineeringWorkspaceState('splitReaderLast', false)
   const [windowSplitTree, setWindowSplitTree] = useEngineeringWorkspaceState<WindowSplitTree | null>('windowSplitTree', null)
   const [shelvedWindowKeys, setShelvedWindowKeys] = useEngineeringWorkspaceState<Array<{ key: string; placement: 'window' | 'tab' | 'floating' | 'popover'; anchor?: string }>>('shelvedWindowKeys', [])
-  const [treeDividerDrag, setTreeDividerDrag] = useState<string | null>(null)
+  const [treeDividerDrag, setTreeDividerDrag] = useDistinctState<string | null>(null)
   const treeDividerCheckpointedRef = useRef(false)
   const treeDividerActivePathRef = useRef<string | null>(null)
   const [coordinatorWorkspace, setCoordinatorWorkspace] = useWorkspaceState<ProtocolRunSnapshot | null>('coordinatorWorkspace', null, false)

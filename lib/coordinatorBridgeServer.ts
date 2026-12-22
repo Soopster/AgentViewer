@@ -53,7 +53,7 @@ function timingSafeEqualStrings(a: string, b: string): boolean {
 }
 
 async function startBridgeServer(): Promise<{ url: string; secret: string; server: Server }> {
-  const { dispatchCoordinatorOpenCodeToolCall } = await import('./agentCoordinationSdkTools')
+  const { dispatchCoordinatorOpenCodeToolCall } = await import('./coordinatorProviderBindings')
   const secret = randomBytes(24).toString('base64url')
   const server = createServer((req, res) => {
     if (req.method !== 'POST') {
@@ -82,7 +82,7 @@ async function startBridgeServer(): Promise<{ url: string; secret: string; serve
           ? body.args as Record<string, unknown>
           : {}
         if (participantRequest) {
-          const { resolveCoordinatorToolCall } = await import('./agentCoordinationSdkTools')
+          const { resolveCoordinatorToolCall } = await import('./coordinatorProviderBindings')
           const invocation = resolveCoordinatorToolCall(toolName, args)
           if (!invocation || typeof body.runId !== 'string' || typeof body.agentId !== 'string') {
             res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Invalid participant tool request' }))

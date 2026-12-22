@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { useRef, useState } from 'react'
+import { useDistinctState } from '../../useDistinctState'
+import { useRef,  } from 'react'
 import { useEngineeringAppState } from '../../engineering/state'
 import { useWorkspaceState, useAppState } from '../../workspaceContext'
 import { type TuiDensity, type TuiThemeMode, type TuiTranscriptView } from '../../../theme'
@@ -21,22 +22,22 @@ export function useProviderThemeState() {
   const [showBorders, setShowBorders] = useAppState('showBorders', true)
   // Bumped when the terminal's reported colours change, which is what the
   // terminal-palette theme is made of.
-  const [terminalPaletteEpoch, setTerminalPaletteEpoch] = useState(0)
+  const [terminalPaletteEpoch, setTerminalPaletteEpoch] = useDistinctState(0)
   const themeFollowsTerminalRef = useRef(false)
   // The theme last chosen from each side; following the terminal switches between them.
   const themeSlotsRef = useRef<{ light: TuiThemeMode; dark: TuiThemeMode }>({ light: 'light', dark: 'dark' })
   const [density, setDensity] = useEngineeringAppState<TuiDensity>('density', 'balanced')
   const [diffLayout, setDiffLayout] = useEngineeringAppState<TuiDiffLayout>('diffLayout', 'stack')
   const [transcriptDiffNotes, setTranscriptDiffNotes] = useWorkspaceState<Map<string, TranscriptDiffNote>>('transcriptDiffNotes', () => new Map())
-  const [transcriptDiffDraft, setTranscriptDiffDraft] = useState<TranscriptDiffNoteDraft | null>(null)
-  const [pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt] = useState<{ target: string; prompt: string } | null>(null)
-  const [hoveredTranscriptDiffAnchor, setHoveredTranscriptDiffAnchor] = useState<string | null>(null)
-  const [transcriptDiffPlainCardKeys, setTranscriptDiffPlainCardKeys] = useState<Set<string>>(() => new Set())
-  const [transcriptDiffHiddenLineNumberCardKeys, setTranscriptDiffHiddenLineNumberCardKeys] = useState<Set<string>>(() => new Set())
-  const [transcriptDiffHiddenHunkHeaderCardKeys, setTranscriptDiffHiddenHunkHeaderCardKeys] = useState<Set<string>>(() => new Set())
-  const [transcriptDiffRowCursorByCardKey, setTranscriptDiffRowCursorByCardKey] = useState<Record<string, number>>({})
-  const [transcriptDiffSelectionAnchorByCardKey, setTranscriptDiffSelectionAnchorByCardKey] = useState<Record<string, number>>({})
-  const [agentToolCursorByGroupKey, setAgentToolCursorByGroupKey] = useState<Record<string, string>>({})
+  const [transcriptDiffDraft, setTranscriptDiffDraft] = useDistinctState<TranscriptDiffNoteDraft | null>(null)
+  const [pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt] = useDistinctState<{ target: string; prompt: string } | null>(null)
+  const [hoveredTranscriptDiffAnchor, setHoveredTranscriptDiffAnchor] = useDistinctState<string | null>(null)
+  const [transcriptDiffPlainCardKeys, setTranscriptDiffPlainCardKeys] = useDistinctState<Set<string>>(() => new Set())
+  const [transcriptDiffHiddenLineNumberCardKeys, setTranscriptDiffHiddenLineNumberCardKeys] = useDistinctState<Set<string>>(() => new Set())
+  const [transcriptDiffHiddenHunkHeaderCardKeys, setTranscriptDiffHiddenHunkHeaderCardKeys] = useDistinctState<Set<string>>(() => new Set())
+  const [transcriptDiffRowCursorByCardKey, setTranscriptDiffRowCursorByCardKey] = useDistinctState<Record<string, number>>({})
+  const [transcriptDiffSelectionAnchorByCardKey, setTranscriptDiffSelectionAnchorByCardKey] = useDistinctState<Record<string, number>>({})
+  const [agentToolCursorByGroupKey, setAgentToolCursorByGroupKey] = useDistinctState<Record<string, string>>({})
   const [transcriptView, setTranscriptView] = useAppState<TuiTranscriptView>('transcriptView', 'conversation')
 
   return {

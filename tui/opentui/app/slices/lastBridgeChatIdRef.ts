@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/react */
+import { useDistinctState } from '../../useDistinctState'
 import type { WorkspaceContextValue } from '../../workspaceContext'
 import { useComposerSessionState } from '../../../../lib/composerSessions'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef,  } from 'react'
 import { useWorkspaceState } from '../../workspaceContext'
 import { useEngineeringWorkspaceState, useEngineeringStateKey } from '../../engineering/state'
 import { useStableEvent } from '../../useStableEvent'
@@ -37,10 +38,10 @@ export function useLastBridgeChatIdRefGroup(ctx: UseLastBridgeChatIdRefGroupCont
   const composerOwnerKey = composerPaneTargetKey ?? selectedSessionKey ?? (sessions[0] ? sessionKey(sessions[0]) : 'unselected')
   const ownsComposerStream = useCallback((key: string) => Boolean(composerSessions.peekRef<AbortController | null>(key, 'composerAbortRef')?.current), [composerSessions])
   const [awaitingPersistedTurn, setAwaitingPersistedTurn] = useComposerSessionState(composerSessions, composerOwnerKey, 'awaitingPersistedTurn', false)
-  const [searchMode, setSearchMode] = useState(false)
+  const [searchMode, setSearchMode] = useDistinctState(false)
   const [searchQuery, setSearchQuery] = useWorkspaceState('searchQuery', '')
   const [searchMatchIndex, setSearchMatchIndex] = useWorkspaceState('searchMatchIndex', 0)
-  const [sessionSearchMode, setSessionSearchMode] = useState(false)
+  const [sessionSearchMode, setSessionSearchMode] = useDistinctState(false)
   const [sessionSearchQuery, setSessionSearchQuery] = useWorkspaceState('sessionSearchQuery', '')
 
   // The selected window's cursor, for the root's key handlers and the saved
@@ -58,7 +59,7 @@ export function useLastBridgeChatIdRefGroup(ctx: UseLastBridgeChatIdRefGroupCont
   const [collapsedCardKeys, setCollapsedCardKeys] = useEngineeringWorkspaceState<Set<string>>('collapsedCardKeys', () => new Set())
   // Bookmarked message uuids (== card keys) for the active session. The ref
   // keeps the toggle handler stable across renders.
-  const [bookmarkKeys, setBookmarkKeys] = useState<Set<string>>(() => new Set())
+  const [bookmarkKeys, setBookmarkKeys] = useDistinctState<Set<string>>(() => new Set())
   const bookmarkKeysRef = useRef<Set<string>>(bookmarkKeys)
 
   return {

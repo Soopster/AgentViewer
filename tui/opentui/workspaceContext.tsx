@@ -20,8 +20,11 @@ function useOwnedState<T>(runtime: WorkspaceRuntime | undefined, key: string, in
   }, [runtime, key])
   const set = useCallback((action: SetStateAction<T>) => {
     if (runtime) {
+      const before = runtime.get(key, initial, persist)
       runtime.set(key, action)
       const next = runtime.get(key, initial, persist)
+      // Whoever stored the value already told this component; an equal state update still renders it once.
+      if (Object.is(before, next)) return
       setState(previous => previous.runtime === runtime && previous.key === key && Object.is(previous.value, next) ? previous : { runtime, key, value: next })
     } else setState(previous => ({ runtime, key, value: typeof action === 'function' ? (action as (value: T) => T)(previous.value) : action }))
   }, [runtime, key])

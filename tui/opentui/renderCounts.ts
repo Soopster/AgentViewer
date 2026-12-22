@@ -2,6 +2,9 @@
 // which state hooks of the components named in INPUT_COUNT_HOOKS changed (INPUT_COUNT_PROPS
 // for props). A fiber rendered in a commit when it was visited after the previous commit and
 // its props or hooks are new objects. Install before anything imports React.
+// INPUT_COUNT_SETS=1 also lists who set state, and whether to an equal value.
+import { createRequire } from 'node:module'
+
 type CountFiber = {
   tag: number; type: unknown; child: CountFiber | null; sibling: CountFiber | null; alternate: CountFiber | null
   memoizedProps: unknown; memoizedState: unknown; actualStartTime?: number; actualDuration?: number; _debugHookTypes?: string[] | null
@@ -31,6 +34,7 @@ export function installRenderCounts() {
   let lastCommitAt = -1
   let traceCommits = Number(process.env.INPUT_COUNT_TRACE ?? 0)
   let traceLine: string[] = []
+  let traceNames: string[] = []
   const nameOf = (type: unknown): string | null => {
     const t = type as { displayName?: string; name?: string; type?: unknown; render?: unknown } | null
     if (typeof type === 'function') return (t?.displayName ?? t?.name) || null
@@ -66,6 +70,7 @@ export function installRenderCounts() {
         if (!alt || alt.memoizedProps !== node.memoizedProps || alt.memoizedState !== node.memoizedState) {
           const name = nameOf(node.type) ?? '(anonymous)'
           renderCounts.set(name, (renderCounts.get(name) ?? 0) + 1)
+          if (traceCommits > 0) traceNames.push(name)
           selfTimes.set(name, (selfTimes.get(name) ?? 0) + (node.actualDuration ?? 0) - componentTime(node.child, lastCommitAt))
           if (alt && hookNames.has(name)) countHooks(name, node)
           // INPUT_COUNT_PROPS=Name: which props of that component changed when it re-rendered.
@@ -80,6 +85,33 @@ export function installRenderCounts() {
       if (visited) walk(node.child)
     }
   }
+  // INPUT_COUNT_SETS=1: who called a state setter, and whether it held an equal value. React often
+  // renders the component once more for an equal one before it can tell.
+  const setCounts = new Map<string, number>()
+  if (process.env.INPUT_COUNT_SETS === '1') {
+    type Setter = (action: unknown) => void
+    const react = createRequire(import.meta.url)('react') as { useState(initial: unknown): [unknown, Setter] }
+    const { useState } = react
+    const wrapped = new WeakMap<Setter, { set: Setter; value: unknown }>()
+    react.useState = (initial) => {
+      const [value, set] = useState(initial)
+      let held = wrapped.get(set)
+      if (!held) {
+        const entry = held = { value, set: (action: unknown) => {
+          if (countRendersNow) {
+            const next = typeof action === 'function' ? (action as (value: unknown) => unknown)(entry.value) : action
+            const from = (new Error().stack ?? '').split('\n').slice(2, 6).map(line => line.trim().replace(/^at /, '').replace(/\(?\/.*\/(?=[^/]+$)/, '')).join(' < ')
+            const key = `${Object.is(next, entry.value) ? 'same' : 'new '} ${from}`
+            setCounts.set(key, (setCounts.get(key) ?? 0) + 1)
+          }
+          set(action)
+        } }
+        wrapped.set(set, entry)
+      }
+      held.value = value
+      return [value, held.set]
+    }
+  }
   ;(globalThis as unknown as { __REACT_DEVTOOLS_GLOBAL_HOOK__: unknown }).__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
     supportsFiber: true, renderers: new Map(), inject: () => 1, checkDCE() {},
     onScheduleFiberRoot() {}, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {},
@@ -87,8 +119,9 @@ export function installRenderCounts() {
       if (countRendersNow) {
         countedCommits += 1
         traceLine = []
+        traceNames = []
         walk(root.current)
-        if (traceCommits > 0) { traceCommits -= 1; console.log(`TRACE commit ${countedCommits}: ${traceLine.join(' | ') || '(no root state changed)'}`) }
+        if (traceCommits > 0) { traceCommits -= 1; console.log(`TRACE commit ${countedCommits}: ${traceLine.join(' | ') || '(no root state changed)'} [${traceNames.slice(0, 12).join(' ')}]`) }
       }
       lastCommitAt = performance.now()
     },
@@ -100,6 +133,7 @@ export function installRenderCounts() {
       console.log(`RENDERS ${countedCommits} commits for ${count} ${unit}s (${(countedCommits / Math.max(count, 1)).toFixed(2)}/${unit})`)
       for (const [name, renders] of [...renderCounts].sort((a, b) => (selfTimes.get(b[0]) ?? 0) - (selfTimes.get(a[0]) ?? 0)).slice(0, Number(process.env.INPUT_COUNT_TOP ?? 30))) console.log(`  ${String(renders).padStart(7)}  ${(selfTimes.get(name) ?? 0).toFixed(1).padStart(8)}ms  ${name}`)
       for (const [key, changes] of [...hookCounts].sort((a, b) => b[1] - a[1])) console.log(`  hook ${String(changes).padStart(6)}  ${key}`)
+      for (const [key, sets] of [...setCounts].sort((a, b) => b[1] - a[1]).slice(0, 20)) console.log(`  set ${String(sets).padStart(6)}  ${key}`)
     },
   }
 }

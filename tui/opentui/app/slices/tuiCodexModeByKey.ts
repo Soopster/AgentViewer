@@ -1,6 +1,7 @@
+import { useDistinctState } from '../../useDistinctState'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
 /** @jsxImportSource @opentui/react */
-import React, { useCallback, useRef, useState } from 'react'
+import React, { useCallback, useRef,  } from 'react'
 import { useTranscriptWindowPositions } from '../../transcriptWindowState'
 import { useTranscriptSessionLoader } from '../../useTranscriptSessionLoader'
 import { type Session } from '../../../../lib/types'
@@ -19,7 +20,7 @@ export function useTuiCodexModeByKeyGroup(ctx: UseTuiCodexModeByKeyGroupContext)
     composerSessions, composerOwnerKey,
   } = ctx
 
-  const [tuiCodexModeByKey, setTuiCodexModeByKey] = useState<Record<string, 'plan' | 'default'>>({})
+  const [tuiCodexModeByKey, setTuiCodexModeByKey] = useDistinctState<Record<string, 'plan' | 'default'>>({})
   const tuiCodexModeByKeyRef = useRef(tuiCodexModeByKey)
   const setCodexCollaborationMode = useCallback((target: Session, mode: 'plan' | 'default') => {
     const next = { ...tuiCodexModeByKeyRef.current, [sessionKey(target)]: mode }

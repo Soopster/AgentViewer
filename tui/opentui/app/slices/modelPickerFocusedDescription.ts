@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useDistinctState } from '../../useDistinctState'
 import type { RawDocument } from '../../rawTranscript'
 import type { ViewSpec } from '../../../viewSpec'
 import { stripWantsStats } from '../../../../lib/composerStrip'
@@ -7,7 +8,7 @@ import { useSessionPr } from '../../sessionPrStore'
 import type { RefObject } from 'react'
 import type { TuiThemePalette } from '../../../theme'
 import type { SessionInfo } from '../../../../lib/types'
-import React, { useMemo, useState } from 'react'
+import React, { useMemo,  } from 'react'
 import { type SelectOption } from '@opentui/core'
 import { type ClaudePlanLimits } from '../../../../lib/claudePlanLimits'
 import { type ContextUsage, type Session } from '../../../../lib/types'
@@ -67,7 +68,7 @@ export function useModelPickerFocusedDescriptionGroup(ctx: UseModelPickerFocused
     () => composerTargetSession && selectedSessionKey === sessionKey(composerTargetSession) && selectedDocument
       ? estimateSessionCostUsd(selectedDocument.pricingRows(), composerCurrentModel) : null,
     [composerTargetSession, selectedSessionKey, selectedDocument?.length, costTail, composerCurrentModel])
-  const [composerPlanLimits, setComposerPlanLimits] = useState<ClaudePlanLimits | null>(null)
+  const [composerPlanLimits, setComposerPlanLimits] = useDistinctState<ClaudePlanLimits | null>(null)
   const wantsStats = stripWantsStats(viewSpec)
   const sessionStats = useMemo(
     () => wantsStats && composerTargetSession && selectedSessionKey === sessionKey(composerTargetSession) && selectedDocument
@@ -90,7 +91,7 @@ export function useModelPickerFocusedDescriptionGroup(ctx: UseModelPickerFocused
   }), [viewSpec.permissionGlyphs, viewSpec.composerIconSet, viewSpec.iconSet, composerAccentColor, composerCodexApproval, composerCodexMode, composerContextUsage, composerPlanLimits, sessionCostUsd, stripStats, theme, composerCopilotContextTier, composerCopilotPermissionMode, composerCurrentModel, composerEnableWorkflow, composerModelLookupSettled, composerPermissionMode, composerTargetSession?.provider, theme.amber, theme.cyan, theme.dim, theme.green, theme.red, theme.violet, tuiCopilotMode, tuiEffort, tuiOpenCodeAgent])
   const composerWorkingDirectory = composerTargetSessionInfo?.cwd ?? composerTargetSession?.cwd ?? null
   const composerGitBranch = composerTargetSessionInfo?.gitBranch ?? null
-  const [composerGitSummary, setComposerGitSummary] = useState<GitSummary | null>(null)
+  const [composerGitSummary, setComposerGitSummary] = useDistinctState<GitSummary | null>(null)
 
   return {
     modelPickerFocusedDescription, setComposerPlanLimits, composerKnobSegments,

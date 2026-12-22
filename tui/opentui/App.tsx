@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { useDistinctState } from './useDistinctState'
 import { rawDocument } from './rawTranscript'
 import { VirtualSidebarRows } from './app/VirtualSidebarRows'
 import type { RevealRow } from './VirtualTranscriptRows'
@@ -203,7 +204,7 @@ import {
 } from '../../lib/claudeMapper'
 import { normalizeCodexStreamThreadedMessage } from '../../lib/codexMapper'
 import { readTuiSessionMetadataAsync } from './metadataWorkerClient'
-import { shouldPrewarmTuiRuntime } from './sessionPrewarm'
+import { useComposerEngagement } from './sessionPrewarm'
 import { useTranscriptSessionLoader } from './useTranscriptSessionLoader'
 import { RetainedWindow } from './windowActivity'
 
@@ -550,7 +551,7 @@ function workspaceOpenSessions(runtime: ReturnType<SpacesController['runtime']>)
 
 export default function OpenTuiApp({ startupCommand }: { startupCommand?: string } = {}) {
   const pendingStartupCommand = useRef(startupCommand)
-  const [controller] = useState(() => new SpacesController())
+  const [controller] = useDistinctState(() => new SpacesController())
   useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
   useEffect(() => startSpacesBackground(controller), [controller])
   const space = controller.activeSpace()
@@ -609,7 +610,7 @@ function OpenTuiWorkspace({
   windowAttention: WindowBadges
   setWindowAttention: React.Dispatch<React.SetStateAction<Map<string, WindowAttention>>>
 }) {
-  const [scopedRepositoryOverlay, setScopedRepositoryOverlay] = useState<{ surface: PluginSurfaceId; cwd: string; launch?: import('../../lib/plugins/runLaunch').PluginRunLaunchService } | null>(null)
+  const [scopedRepositoryOverlay, setScopedRepositoryOverlay] = useDistinctState<{ surface: PluginSurfaceId; cwd: string; launch?: import('../../lib/plugins/runLaunch').PluginRunLaunchService } | null>(null)
   const {
     workspaceContext, workspaceId, workspaceCwd, spacesState, workspacesEnabled, toggleWorkspaces,
     workspaceLaunched, setWorkspaceLaunched, workspaceHasSession, setWorkspaceHasSession,
@@ -724,7 +725,7 @@ function OpenTuiWorkspace({
   })
   // Retain the explicit creation target while its session is being prepared.
   const [composerPreferredTargetKey, setComposerPreferredTargetKey] = useWorkspaceState<string | null>('composerPreferredTargetKey', null)
-  const [composerPreparingTargetKey, setComposerPreparingTargetKey] = useState<string | null>(null)
+  const [composerPreparingTargetKey, setComposerPreparingTargetKey] = useDistinctState<string | null>(null)
   const composerPreparingTargetKeyRef = useRef<string | null>(null)
   // Stable predicate the panes poll through, so none of them re-subscribes
   // when the reader's load state flips.
@@ -759,7 +760,7 @@ function OpenTuiWorkspace({
   const sidebarTags = useMemo(() => popularSessionTags(sessions), [sessions])
   // The project's worktrees, read only while the rail is scoped to the project and includes them.
   // Seeded from the last read, so a workspace switch draws the rail's scope at once instead of after a spawn.
-  const [worktreePaths, setWorktreePaths] = useState<readonly string[]>(() => (workspaceCwd && peekTuiWorktreePaths(workspaceCwd)) || NO_WORKTREES)
+  const [worktreePaths, setWorktreePaths] = useDistinctState<readonly string[]>(() => (workspaceCwd && peekTuiWorktreePaths(workspaceCwd)) || NO_WORKTREES)
   useEffect(() => {
     if (allProjects || !includeWorktrees || !workspaceCwd) return
     let cancelled = false
@@ -842,6 +843,8 @@ function OpenTuiWorkspace({
   // the loader's entry, so the transcript is in its first render rather than a second one after
   // it; the selection effect still checks it and reloads an evicted or stale one.
   const detailLoader = useTranscriptSessionLoader()
+  // Plain state: it is set in the transition that drops the live reply it replaces, and an eager
+  // setter would let an update from outside commit it first.
   const [sessionDetail, setSessionDetail] = useState<TuiSessionDetail | null>(() => {
     const shown = selectedSessionKey ? sessions.find(session => sessionKey(session) === selectedSessionKey) : undefined
     const detail = shown && !shown.isPending ? detailLoader.peek(shown, density, showToolCalls)?.detail : undefined
@@ -1238,7 +1241,7 @@ function OpenTuiWorkspace({
   // session or every prompt (⌃S in the panel flips it, and it is remembered).
   // A session with nothing sent yet falls back to every prompt, so history is
   // never empty just because this chat is new.
-  const [composerHistoryScope, setComposerHistoryScope] = useState<ComposerHistoryScope>(readComposerHistoryScope)
+  const [composerHistoryScope, setComposerHistoryScope] = useDistinctState<ComposerHistoryScope>(readComposerHistoryScope)
   // This session's prompts come from its own transcript as well as from what
   // this TUI recorded: prompts sent before history recorded sessions, or from
   // another client, are in the transcript and nowhere else. Only a transcript
@@ -1317,7 +1320,7 @@ function OpenTuiWorkspace({
   // the last RECENT_WRITE_ACTIVE_MS marks the row as active. The set keeps its
   // identity while its members do, and the only timer is the one that retires
   // the next mark, so an idle rail never re-renders the root.
-  const [recentWriteClock, setRecentWriteClock] = useState(0)
+  const [recentWriteClock, setRecentWriteClock] = useDistinctState(0)
   const recentlyWrittenRef = useRef<{ keys: ReadonlySet<string>; signature: string; nextExpiry: number | null }>({
     keys: new Set(), signature: '', nextExpiry: null,
   })
@@ -1799,7 +1802,7 @@ function OpenTuiWorkspace({
     sidebarSessionEntriesRef.current = sidebarSessionEntries
   }, [sidebarEntries, sidebarSessionEntries])
   const sidebarSortLabel = sidebarSort === 'project' ? 'PROJECT' : 'TIME'
-  const [sidebarSubagentCursor, setSidebarSubagentCursor] = useState<string | null>(null)
+  const [sidebarSubagentCursor, setSidebarSubagentCursor] = useDistinctState<string | null>(null)
   useEffect(() => { setSidebarSubagentCursor(null) }, [selectedSessionKey])
   useEffect(() => { if (sidebarSubagentCursor && !sidebarEntries.some(entry => entry.key === sidebarSubagentCursor)) setSidebarSubagentCursor(null) }, [sidebarEntries, sidebarSubagentCursor])
   const selectedSidebarEntryIndex = useMemo(() => {
@@ -2033,9 +2036,10 @@ function OpenTuiWorkspace({
     composerAffordancesInFlightRef, composerAffordancesCacheRef, committedSessionKeyRef,
     applyComposerAffordances, clearComposerAffordances,
   }, target, key), [applyComposerAffordances, clearComposerAffordances])
+  const { composerEngaged, engageComposer } = useComposerEngagement(composerActive, committedSessionKey)
   useEffect(() => runComposerAffordancesClearEffect({
     transcriptSession, committedSessionKey, clearComposerAffordances, composerAffordancesCacheRef,
-    applyComposerAffordances, composerActiveRef, fetchComposerAffordances,
+    applyComposerAffordances, fetchComposerAffordances,
   }), [committedSessionKey, fetchComposerAffordances])
   // Composer engagement: warm the send path while the user types, then fetch
   // the deferred Claude affordances. Prewarm spawns the pool Query the send
@@ -2044,10 +2048,10 @@ function OpenTuiWorkspace({
   // Claude branch reuse the warm Query instead of spawning a second CLI.
   const composerPrewarmInFlightRef = useRef(new Set<string>())
   useEffect(() => runComposerPrewarmEffect({
-    transcriptSession, committedSessionKey, sessionsByKeyRef, composerActive,
+    transcriptSession, committedSessionKey, sessionsByKeyRef, composerEngaged,
     composerAffordancesCacheRef, composerPrewarmInFlightRef, tuiModelOverride, tuiEffort,
     fetchComposerAffordances,
-  }), [committedSessionKey, composerActive, fetchComposerAffordances, tuiEffort, tuiModelOverride])
+  }), [committedSessionKey, composerEngaged, fetchComposerAffordances, tuiEffort, tuiModelOverride])
   const composerSlashHint = useMemo(() => {
     if (!composerSlashOpen) return ''
     const provider = selectedSession?.provider ?? 'claude'
@@ -3620,7 +3624,7 @@ function OpenTuiWorkspace({
   // A click on the composer's status row acts on the segment under the pointer:
   // model and effort open the model picker, the folder shows its full path, and
   // the branch and change counts open the Git view for the composer's session.
-  const [composerStatusHover, setComposerStatusHover] = useState<{ site: 'chat' | 'dock'; index: number } | null>(null)
+  const [composerStatusHover, setComposerStatusHover] = useDistinctState<{ site: 'chat' | 'dock'; index: number } | null>(null)
   const hoverComposerStatus = useStableEvent((site: 'chat' | 'dock', event: { x: number; currentTarget: { x: number } | null }, segments: InlineTextSegment[], width: number) => {
     const index = inlineSegmentIndexAt(segments, width, event.x - (event.currentTarget?.x ?? 0))
     const next = index !== null && segments[index]?.action ? { site, index } : null
@@ -3651,7 +3655,7 @@ function OpenTuiWorkspace({
   // The composer window's backdrop leaves the spaces rail uncovered (see backdropHole.ts). The rail's rect
   // is read on every layout pass while the window is open — a rail that just mounted or grew has no
   // geometry until layout runs — and the listener is gone while the window is closed.
-  const [composerBackdropHole, setComposerBackdropHole] = useState<Rect | null>(null)
+  const [composerBackdropHole, setComposerBackdropHole] = useDistinctState<Rect | null>(null)
   useLayoutEffect(() => {
     if (!composerWindowOpen) return
     const measure = () => {
@@ -3665,7 +3669,7 @@ function OpenTuiWorkspace({
   }, [composerWindowOpen, renderer])
 
   // A chat tied to no repository (lib/scratchSessions.ts): the dialog's Scratch row.
-  const [newSessionScratch, setNewSessionScratch] = useState(false)
+  const [newSessionScratch, setNewSessionScratch] = useDistinctState(false)
   useEffect(() => { if (!newSessionModalOpen) setNewSessionScratch(false) }, [newSessionModalOpen])
 
   const openNewSessionModal = useStableEvent(() => {
@@ -3716,7 +3720,7 @@ function OpenTuiWorkspace({
   // The Spaces manager's "New space" borrows the new-session folder picker. Both take keys ahead of the
   // workspace, and the manager's come first, so it closes while the picker is up and reopens with the result.
   const folderPickerForSpaceRef = useRef(false)
-  const [spacesPickedFolder, setSpacesPickedFolder] = useState<string | undefined>()
+  const [spacesPickedFolder, setSpacesPickedFolder] = useDistinctState<string | undefined>()
   const browseFolderForSpace = useStableEvent((from: string) => {
     if (!isPluginEnabled('files')) { showNotice('info', 'Folder browsing needs Files · turn it on in Plugins'); return }
     folderPickerForSpaceRef.current = true
@@ -4180,7 +4184,7 @@ function OpenTuiWorkspace({
   // to each of those shells instead of a session, and none of the session
   // machinery (turn stream, permissions, queue) is involved.
   type ComposerTerminalTarget = { id: string; name: string }
-  const [composerTerminalTargets, setComposerTerminalTargets] = useState<ComposerTerminalTarget[]>([])
+  const [composerTerminalTargets, setComposerTerminalTargets] = useDistinctState<ComposerTerminalTarget[]>([])
   const composerTerminalTargetsRef = useRef(composerTerminalTargets)
   composerTerminalTargetsRef.current = composerTerminalTargets
   const sendComposerMessage = useStableEvent(async (draftOverride?: string, attachmentsOverride?: SendAttachment[], isRetry?: boolean, promptPartsOverride?: ComposerPromptPart[], retryTurnRequestId?: string) => {
@@ -4968,6 +4972,7 @@ function OpenTuiWorkspace({
       }
     }
     if (!composerActiveRef.current) return
+    engageComposer()
     if (!composerTextareaRef.current) return
     const imageMimeType = pasteImageMimeType(event.metadata?.mimeType) ?? inferPastedImageMimeType(event.bytes)
     if (imageMimeType) {
@@ -5105,7 +5110,7 @@ function OpenTuiWorkspace({
     return pinned
   })
 
-  const [sessionMenuRequest, setSessionMenuRequest] = useState<{ key: string; action: string; ready?: boolean } | null>(null)
+  const [sessionMenuRequest, setSessionMenuRequest] = useDistinctState<{ key: string; action: string; ready?: boolean } | null>(null)
   const openSessionMenuDialog = useStableEvent((session: Session, action: string) => {
     selectTabSession(session)
     setSessionMenuRequest({ key: sessionKey(session), action })
@@ -6337,7 +6342,7 @@ function OpenTuiWorkspace({
     if (point.x <= area.x || point.x >= area.x + area.width - 1 || point.y >= area.y + area.height - 1) return { kind: 'edge' }
     return null
   }
-  const [floatDockHint, setFloatDockHint] = useState<{ label: string; rect: { x: number; y: number; width: number; height: number }; x: number; y: number } | null>(null)
+  const [floatDockHint, setFloatDockHint] = useDistinctState<{ label: string; rect: { x: number; y: number; width: number; height: number }; x: number; y: number } | null>(null)
   const moveFloatGesture = (event: { x: number; y: number }) => runMoveFloatGesture({ isolatedView: engineeringLayout.active,
     floatGestureRef, floatingWindow, checkpointWindowLayout, floatDockTarget, windowAreaRect,
     rectOf, dropTargetAt, nestedDropPlan, setFloatDockHint, windowNumberOffset, readerAreaWidth,
@@ -6944,7 +6949,7 @@ function OpenTuiWorkspace({
 
   // Focus history is read by a command and by the open switcher. Recording
   // a visit should not schedule a second render of the entire workspace.
-  const [recentWindowsOnly, setRecentWindowsOnly] = useState(false)
+  const [recentWindowsOnly, setRecentWindowsOnly] = useDistinctState(false)
   const windowFocusTrail = useWorkspaceRef<string[]>('windowFocusTrail', [])
   const currentVisitKey = splitFocusIndex === null ? (shownPopoverTab ? surfaceWindowKey(shownPopoverTab) : null) : splitFocusIndex === FLOATING_PANE_INDEX ? floatingKey : windowItems[splitFocusIndex] ? windowItemKey(windowItems[splitFocusIndex]!) : null
   useEffect(() => {
@@ -7258,7 +7263,7 @@ function OpenTuiWorkspace({
       composerDraft, toggleFullscreenMode,
     })) return
     if (handleComposerKeys({
-      composerActive, isCtrl, handled, pasteSystemClipboardToComposer, key, composerMention,
+      engageComposer, composerActive, isCtrl, handled, pasteSystemClipboardToComposer, key, composerMention,
       composerMentionResults, setComposerMentionDismissedStart, setComposerMention,
       setComposerMentionResults, composerSlashOpen, composerSlashCommands,
       setComposerSlashDismissed, setComposerSlashIndex, composerHistoryOpen, cancelComposerHistory,
@@ -7482,7 +7487,7 @@ function OpenTuiWorkspace({
   // slot, hidden while it is a background tab or past what fits, or floating.
   // React keeps a child mounted while its key stays under the same parent, and
   // a mounted surface keeps its view — the file shown, the diff's cursor, the PR.
-  const [, setSurfaceGeometryEpoch] = useState(0)
+  const [, setSurfaceGeometryEpoch] = useDistinctState(0)
   // Only surface windows are placed from the laid-out frames; with none, a new geometry has nothing
   // to move, and re-rendering the root for it cost two renders on every workspace switch.
   const surfaceGeometryUsedRef = useRef(false)

@@ -2,7 +2,8 @@
 // shows being opened, and doing its next step. Work that needs judgement becomes
 // a prompt in that session's composer; ready and merge go to the review surface,
 // which asks before it changes anything on GitHub.
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useDistinctState } from '../../useDistinctState'
+import { useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react'
 import { buildPrHandoffPrompt, PR_ACTION_LABELS, resolvePrNextAction } from '../../../../lib/github/prWork'
 import { threadDocument } from '../../threadDocument'
 import type { GithubPrDetail } from '../../../../lib/github/types'
@@ -42,7 +43,7 @@ export function useSessionPrActions(host: {
   notify: (message: string) => void
 }) {
   // A prompt for a session that is not the composer's yet waits for it, so it never lands in another chat's draft.
-  const [waiting, setWaiting] = useState<{ key: string; prompt: string } | null>(null)
+  const [waiting, setWaiting] = useDistinctState<{ key: string; prompt: string } | null>(null)
   const targetKey = host.composerTargetSession ? sessionKey(host.composerTargetSession) : null
   const insert = useStableEvent((prompt: string) => host.insertPrompt(prompt))
   useEffect(() => {

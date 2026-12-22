@@ -14,6 +14,7 @@ execFileSync('git', ['add', 'README.md'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'baseline'])
 const coordination = await import('../lib/agentCoordination')
 const sdk = await import('../lib/agentCoordinationSdkTools')
+const pi = await import('../lib/coordinatorPiTools')
 const bridge = await import('../lib/coordinatorBridgeServer')
 const { AgentViewerCoordinatorPlugin } = await import('../lib/opencodePlugin/agentViewerCoordinator.mjs')
 
@@ -57,7 +58,7 @@ async function adapter(provider: string, identity: ExternalProtocolIdentity): Pr
     }
   }
   const tools: any[] = provider === 'claude' ? sdk.buildCoordinatorSdkTools(identity)
-    : provider === 'pi' ? sdk.buildCoordinatorPiTools(identity) : sdk.buildCoordinatorCopilotTools(identity)
+    : provider === 'pi' ? pi.buildCoordinatorPiTools(identity) : sdk.buildCoordinatorCopilotTools(identity)
   assert.deepEqual(tools.map((tool) => tool.name).sort(), expectedToolsFor(identity.role), `${provider}: ${identity.role} tool inventory`)
   for (const name of requiredTools.filter((entry) => expectedToolsFor(identity.role).includes(entry))) {
     const tool = tools.find((entry) => entry.name === name)

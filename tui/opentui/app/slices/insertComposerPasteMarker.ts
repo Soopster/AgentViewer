@@ -1,8 +1,9 @@
 /** @jsxImportSource @opentui/react */
+import { useDistinctState } from '../../useDistinctState'
 import type { RefObject } from 'react'
 import type { SetStateAction } from 'react'
 import type { Dispatch } from 'react'
-import React, { useRef, useState } from 'react'
+import React, { useRef,  } from 'react'
 import { type TextareaRenderable } from '@opentui/core'
 import { useStableEvent } from '../../useStableEvent'
 import { type SendAttachment, type Session } from '../../../../lib/types'
@@ -102,7 +103,7 @@ export function useInsertComposerPasteMarkerGroup(ctx: UseInsertComposerPasteMar
     setComposerHistoryIndex(0)
   })
 
-  const [voiceStatus, setVoiceStatus] = useState('')
+  const [voiceStatus, setVoiceStatus] = useDistinctState('')
   const voiceJob = useRef<{ controller: AbortController; stop?: () => void } | null>(null)
 
   return {

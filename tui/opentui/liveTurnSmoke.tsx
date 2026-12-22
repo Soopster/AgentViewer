@@ -9,6 +9,8 @@ import { testRender, act } from './testRender'
 import type { ThreadedMessage } from '../../lib/threading'
 import { createLiveTranscriptStore, LiveTurnProvider, onlyContentGrew, paced, useLiveContent } from './liveTurn'
 import { runningAnimationBeats, subscribeAnimationBeat } from './app/animationClock'
+import { createLiveCardFormatter } from './app/liveCards'
+import { useDistinctState } from './useDistinctState'
 import { createComposerSessions } from '../../lib/composerSessions'
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -116,6 +118,31 @@ for (let i = 0; i < 10; i++) await act(async () => { publish([text('a', `hello $
 const frame = setup.captureCharFrame()
 assert(frame.includes('a:hello 9'), `the window shows the newest text:\n${frame}`)
 assert.strictEqual(shapeRenders, before, 'text that grew did not render the component holding the shape')
+
+// A finished message is formatted once for as long as the turn runs; a changed one is a new object.
+const card = createLiveCardFormatter()
+const finished = tool('t1', 'ls', 'done')
+const first = card(finished, 'balanced')
+assert.strictEqual(card(finished, 'balanced'), first, 'an unchanged message keeps its card')
+assert(card(tool('t1', 'ls', 'other'), 'balanced') !== first, 'a changed message gets a new one')
+assert(card(finished, 'dense') !== first, 'density changes the card')
+const stamped = card(finished, 'dense', { timestamp: '2026-01-01T00:00:00.000Z' })
+assert.strictEqual(stamped.timestampMs, Date.UTC(2026, 0, 1), 'a message with no time takes the one it is given')
+assert(card(finished, 'dense', { timestamp: '2026-01-01T00:00:01.000Z' }) !== stamped, 'and another time is another card')
+assert(card(finished, 'dense', { timestamp: '2026-01-01T00:00:01.000Z', activeForms: new Map() }) !== card(finished, 'dense', { timestamp: '2026-01-01T00:00:01.000Z', activeForms: new Map() }), 'so is another task list')
+assert.strictEqual(card(text('live-claude-assistant:0', 'words'), 'balanced').key, 'live-claude-assistant:0')
+
+// An equal value, set again after a change, does not render its component.
+let distinctRenders = 0
+let setDistinct: React.Dispatch<React.SetStateAction<number>> = () => {}
+function Distinct() { distinctRenders += 1; const [value, set] = useDistinctState(0); setDistinct = set; return <text>{String(value)}</text> }
+const distinct = await testRender(<Distinct />, { width: 10, height: 2 })
+await act(async () => { setDistinct(1) })
+const afterChange = distinctRenders
+for (let i = 0; i < 3; i++) await act(async () => { setDistinct(1); setDistinct(value => value) })
+assert.strictEqual(distinctRenders, afterChange, 'an equal value does not render')
+await act(async () => { setDistinct(value => value + 1); setDistinct(value => value + 1) })
+assert(distinct.captureCharFrame().includes('3'), 'updaters queued together each see the last')
 
 console.log('liveTurnSmoke: ok')
 process.exit(0)

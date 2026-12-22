@@ -1,7 +1,8 @@
+import { useDistinctState } from '../../useDistinctState'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
 /** @jsxImportSource @opentui/react */
 import { useComposerSessionState } from '../../../../lib/composerSessions'
-import React, { useState } from 'react'
+import React, {  } from 'react'
 import { readComposerStash } from '../../../../lib/tuiComposerState'
 import { type SendState } from '../../../../lib/types'
 import { type RewindCandidate } from '../../rewindTargets'
@@ -21,17 +22,17 @@ export function useComposerListState(ctx: UseComposerListStateContext) {
 
   // Shelved drafts survive a restart: the whole point of stashing a prompt is
   // that you are not ready to send it, and "not ready" outlives one session.
-  const [composerStash, setComposerStash] = useState<ComposerDraftSnapshot[]>(() =>
+  const [composerStash, setComposerStash] = useDistinctState<ComposerDraftSnapshot[]>(() =>
     readComposerStash(isComposerDraftSnapshot))
-  const [composerStashOpen, setComposerStashOpen] = useState(false)
+  const [composerStashOpen, setComposerStashOpen] = useDistinctState(false)
   // /rewind's prompt picker: the prompts it lists are frozen when it opens.
-  const [composerRewindItems, setComposerRewindItems] = useState<RewindCandidate[] | null>(null)
-  const [composerRewindIndex, setComposerRewindIndex] = useState(0)
-  const [composerStashIndex, setComposerStashIndex] = useState(0)
-  const [composerSlashIndex, setComposerSlashIndex] = useState(0)
-  const [composerSlashDismissed, setComposerSlashDismissed] = useState(false)
-  const [composerHistoryOpen, setComposerHistoryOpen] = useState(false)
-  const [composerHistoryIndex, setComposerHistoryIndex] = useState(0)
+  const [composerRewindItems, setComposerRewindItems] = useDistinctState<RewindCandidate[] | null>(null)
+  const [composerRewindIndex, setComposerRewindIndex] = useDistinctState(0)
+  const [composerStashIndex, setComposerStashIndex] = useDistinctState(0)
+  const [composerSlashIndex, setComposerSlashIndex] = useDistinctState(0)
+  const [composerSlashDismissed, setComposerSlashDismissed] = useDistinctState(false)
+  const [composerHistoryOpen, setComposerHistoryOpen] = useDistinctState(false)
+  const [composerHistoryIndex, setComposerHistoryIndex] = useDistinctState(0)
   const [composerLiveSlashCommands, setComposerLiveSlashCommands] = useComposerSessionState<SlashCommandSuggestion[]>(composerSessions, composerOwnerKey, 'composerLiveSlashCommands', [])
   const [composerSendState, setComposerSendState] = useComposerSessionState<SendState>(composerSessions, composerOwnerKey, 'composerSendState', 'idle')
   // Transient stream UI belongs to the session that started the turn, not the
@@ -40,7 +41,7 @@ export function useComposerListState(ctx: UseComposerListStateContext) {
   const [composerActivitySessionKey, setComposerActivitySessionKey] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'composerActivitySessionKey', null)
   const [composerSendStartedAt, setComposerSendStartedAt] = useComposerSessionState<number | null>(composerSessions, composerOwnerKey, 'composerSendStartedAt', null)
   const [interruptPressActive, setInterruptPressActive] = useComposerSessionState(composerSessions, composerOwnerKey, 'interruptPressActive', false)
-  const [backgroundingTasks, setBackgroundingTasks] = useState(false)
+  const [backgroundingTasks, setBackgroundingTasks] = useDistinctState(false)
 
   return {
     composerStash, setComposerStash, composerStashOpen, setComposerStashOpen, composerRewindItems,

@@ -1,3 +1,4 @@
+import { readAcpPermissionRule } from './acpPermissionRules'
 import { registerProviderDiagnostics } from './providerDiagnostics'
 // Persistent ACP (Agent Client Protocol) subprocess pool for the main
 // session backend — the viewer-facing counterpart to lib/claudePool.ts.
@@ -155,17 +156,9 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
   return { promise, resolve }
 }
 
-/**
- * A rule that answers a session's permission request without a person. The pool
- * knows nothing about what makes a request safe; whoever owns the session says.
- * Returning false queues the request for the UI as usual.
- */
-export type AcpPermissionRule = (request: RequestPermissionRequest) => boolean
-const permissionRules = new Map<string, AcpPermissionRule>()
-
 /** Only ever a single use: a rule never selects an "always" option. */
 function ruleApproval(sessionId: string, request: RequestPermissionRequest): RequestPermissionResponse | null {
-  const rule = permissionRules.get(sessionId)
+  const rule = readAcpPermissionRule(sessionId)
   const once = request.options.find((option) => option.kind === 'allow_once')
   if (!rule || !once) return null
   try {
@@ -801,12 +794,6 @@ export function resolveAcpElicitation(sessionId: string, requestId: string, resp
 /** The live session's models, else the last list this agent gave, else null. */
 export function acpModelState(sessionId: string, agentKind: AcpAgentKind): AcpModelState | null {
   return getPool().modelState(sessionId) ?? lastModelStateByAgent.get(acpAgentKey(agentKind)) ?? null
-}
-
-/** Sets or, with null, removes the session's permission rule. */
-export function setAcpPermissionRule(sessionId: string, rule: AcpPermissionRule | null): void {
-  if (rule) permissionRules.set(sessionId, rule)
-  else permissionRules.delete(sessionId)
 }
 
 export function setAcpSessionModel(sessionId: string, model: string): Promise<void> {

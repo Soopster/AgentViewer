@@ -1,7 +1,8 @@
+import { useDistinctState } from '../../useDistinctState'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
 /** @jsxImportSource @opentui/react */
 import { useComposerSessionState } from '../../../../lib/composerSessions'
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useMemo, useRef,  } from 'react'
 import { useStableEvent } from '../../useStableEvent'
 import { defaultPermissionOptionIndex, type PendingPermission, type PermissionOption } from '../../../../lib/permissions'
 import { useComposerListState } from '../state/composerListState'
@@ -32,13 +33,13 @@ export function useComposerStashGroup(ctx: UseComposerStashGroupContext) {
   // Pending tool-approval requests surfaced from the live SSE stream (Claude
   // canUseTool, Copilot/OpenCode permission events, Codex approvals). The
   // overlay below the composer lets the user allow/reject them, matching native.
-  const [nativePendingPermissions, setPendingPermissions] = useState<PendingPermission[]>([])
-  const [asyncQuestionPrompt, setAsyncQuestionPrompt] = useState<PendingPermission | null>(null)
+  const [nativePendingPermissions, setPendingPermissions] = useDistinctState<PendingPermission[]>([])
+  const [asyncQuestionPrompt, setAsyncQuestionPrompt] = useDistinctState<PendingPermission | null>(null)
   const pendingPermissions = useMemo(() => asyncQuestionPrompt
     ? [...nativePendingPermissions, asyncQuestionPrompt] : nativePendingPermissions,
   [nativePendingPermissions, asyncQuestionPrompt])
-  const [permissionActionLoading, setPermissionActionLoading] = useState<string | null>(null)
-  const [permissionOptionIndex, setPermissionOptionIndex] = useState(0)
+  const [permissionActionLoading, setPermissionActionLoading] = useDistinctState<string | null>(null)
+  const [permissionOptionIndex, setPermissionOptionIndex] = useDistinctState(0)
   // Which permission `permissionOptionIndex` was last moved for. The index is
   // reset to 0 from several places (a turn starting, an answer landing, an
   // interrupt); that is the wrong opening cursor for a `defaultToDeny` ask, and

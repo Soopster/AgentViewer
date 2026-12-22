@@ -8,7 +8,7 @@ import { stripToolCallBlocks, type ThreadedMessage } from '../../../../lib/threa
 import { buildTaskRegistry } from '../../../../lib/taskRegistry'
 import { type TuiDensity } from '../../../theme'
 import { CARD_PROFILE } from '../perf'
-import { isLiveAssistantTextMessage } from '../liveStream'
+import { createLiveCardFormatter } from '../liveCards'
 import { computeTurnDurationsMs } from '../../../../lib/threading'
 import { type TuiSessionDetail } from '../../../../lib/tui/service'
 import { attachedTranscriptCardsForVariant, getTranscriptCardsSync } from '../../sessionDetailWorkerClient'
@@ -25,6 +25,8 @@ export type TranscriptCardsContext = {
   density: TuiDensity
   baseTaskContext: { activeForms: ReturnType<typeof buildTaskActiveForms>; taskRegistry: ReturnType<typeof buildTaskRegistry>; }
 }
+
+const liveCard = createLiveCardFormatter((message) => `live:${message.uuid}`)
 
 export function runTranscriptCards(ctx: TranscriptCardsContext) {
   const {
@@ -52,26 +54,11 @@ export function runTranscriptCards(ctx: TranscriptCardsContext) {
     ? visibleLiveMessages
     : stripToolCallBlocks(visibleLiveMessages)
   const liveTimestampBase = liveTurnStartedAt ?? latestBaseAndBridgeTimestamp + 1
-  const liveCards = liveMessages.map((message, index) => {
-    const timestampedMessage = message.timestamp
-      ? message
-      : { ...message, timestamp: new Date(liveTimestampBase + index).toISOString() }
-    const formatted = formatTranscriptCard(
-      timestampedMessage,
-      density,
-      baseTaskContext.activeForms,
-      baseTaskContext.taskRegistry,
-    )
-    return {
-      ...formatted,
-      // Live prose changes every few milliseconds. Render its already-
-      // formatted text lines synchronously while it grows; the markdown
-      // renderer is intentionally restored when the durable card replaces
-      // this overlay, avoiding a blank async-markdown frame per new block.
-      markdownContent: isLiveAssistantTextMessage(message) ? undefined : formatted.markdownContent,
-      key: `live:${message.uuid}`,
-    }
-  })
+  const liveCards = liveMessages.map((message, index) => liveCard(message, density, {
+    timestamp: message.timestamp || new Date(liveTimestampBase + index).toISOString(),
+    activeForms: baseTaskContext.activeForms,
+    taskRegistry: baseTaskContext.taskRegistry,
+  }))
 
   // Live turns normally follow every persisted/bridge card. Preserve the
   // existing append order without scanning and sorting the live suffix on

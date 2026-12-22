@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useDistinctState } from '../../useDistinctState'
+import { useRef, useSyncExternalStore } from 'react'
 import { toast } from '../../toastStore'
 import { useWorkspaceContext, useWorkspaceState, workspaceStorageKey } from '../../workspaceContext'
 import { readComposerDraft, readComposerDraftParts } from '../../../../lib/tuiComposerState'
@@ -18,10 +19,10 @@ export function useWorkspaceContextGroup() {
   }
   const [workspaceLaunched, setWorkspaceLaunched] = useWorkspaceState('workspaceLaunched', false)
   const [workspaceHasSession, setWorkspaceHasSession] = useWorkspaceState('workspaceHasSession', false)
-  const [spacesMenuOpen, setSpacesMenuOpen] = useState(false)
-  const [spacesMenuSelection, setSpacesMenuSelection] = useState<string | undefined>()
-  const [spacesCloseId, setSpacesCloseId] = useState<string | undefined>()
-  const [spacesQuickSwitch, setSpacesQuickSwitch] = useState(false)
+  const [spacesMenuOpen, setSpacesMenuOpen] = useDistinctState(false)
+  const [spacesMenuSelection, setSpacesMenuSelection] = useDistinctState<string | undefined>()
+  const [spacesCloseId, setSpacesCloseId] = useDistinctState<string | undefined>()
+  const [spacesQuickSwitch, setSpacesQuickSwitch] = useDistinctState(false)
   const spacesKeyRef = useRef<((key: { name: string; sequence: string; ctrl: boolean; shift: boolean }) => boolean) | null>(null)
   const openSpaces = (id?: string, close = false, quickSwitch = false) => {
     if (!workspacesEnabled && !quickSwitch) { toast.info('Enable workspaces with Ctrl+B, Shift+W'); return }

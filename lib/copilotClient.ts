@@ -13,7 +13,7 @@ import {
   type ElicitationHandler,
   type AutoTier,
 } from '@microsoft/copilot-sdk'
-import { getCoordinatorCopilotTools } from './coordinatorProviderBindings'
+import { getCoordinatorCopilotTools } from './coordinatorCopilotTools'
 import { selectIdleProviderPoolEvictions } from './providerPoolPolicy'
 import { clearWaitingSession, getRunningSession, setWaitingSession } from './sessionRuntime'
 
@@ -122,7 +122,7 @@ export function copilotSessionConfigOverrides(sessionId?: string): SessionOption
   }
 
   // Coordinator sessions get their coord_* tools registered by session id
-  // (see lib/agentCoordinationSdkTools.ts) right after beginExecutionPhase
+  // (see lib/coordinatorCopilotTools.ts) right after beginExecutionPhase
   // creates them, before the first resumeSession call — every other Copilot
   // session (sessionId omitted at the initial createSession call, or simply
   // not a coordinator participant) gets none.
