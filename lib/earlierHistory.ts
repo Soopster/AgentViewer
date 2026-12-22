@@ -4,6 +4,18 @@ const COMPACTION_SUMMARY = 'This session is being continued from a previous conv
 
 /** The summary Claude writes at a compaction: what came before it is not loaded. */
 export function compactionSummary(messages: SessionMessage[]): SessionMessage | undefined {
+  // Asked on every open of a transcript, whose array is never changed in place; most have no
+  // summary, so the answer took a scan of all of it each time.
+  const known = summaries.get(messages)
+  if (known) return known.found
+  const found = findCompactionSummary(messages)
+  summaries.set(messages, { found })
+  return found
+}
+
+const summaries = new WeakMap<SessionMessage[], { found: SessionMessage | undefined }>()
+
+function findCompactionSummary(messages: SessionMessage[]): SessionMessage | undefined {
   return messages.find(message => {
     if (message.type !== 'user' || message.origin?.kind?.startsWith('subagent')) return false
     const content = (message.message as { content?: unknown } | undefined)?.content

@@ -14,7 +14,7 @@ export function sinceYouLeft(cards: readonly TuiTranscriptCard[], mark: LastSeen
   // Another client looked more recently than this one did.
   if (seenAt > mark.at) start = cards.findIndex(card => (card.timestampMs ?? 0) > seenAt)
   else {
-    const at = cards.findIndex(card => card.key === mark.cardKey)
+    const at = cards.findLastIndex(card => card.key === mark.cardKey)
     // Compacted or rewound away: where the reading stopped is unknown.
     start = at < 0 ? -1 : at + 1
   }

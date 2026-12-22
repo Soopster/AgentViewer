@@ -895,8 +895,8 @@ function OpenTuiWorkspace({
   const {
     pendingBookmarkCursorRef, followTail,
     setFollowTail, pendingNewCount, setPendingNewCount, unreadBoundaryKey, setUnreadBoundaryKey,
-    resumeMarkerKey, setResumeMarkerKey, bootstrapped, setBootstrapped, restoredReaderState,
-    setRestoredReaderState, contextUsage, setContextUsage, contextUsageStatus,
+    resumeMarkerKey, setResumeMarkerKey, bootstrapped, setBootstrapped, restoredReaderStateRef,
+    contextUsage, setContextUsage, contextUsageStatus,
     setContextUsageStatus, renameSessionKey, setRenameSessionKey, renameDraft, setRenameDraft,
     renameDraftRef, composerActive, setComposerActive, composerWindowOpen, setComposerWindowOpen,
     composerHidden, setComposerHidden, composerDraftState,
@@ -2473,8 +2473,12 @@ function OpenTuiWorkspace({
   // else the one focused last, else a new window. Browsing the rail is
   // debounced, or every j would remount a window.
   const showSelectedSessionInWindow = useStableEvent(() => {
-    if (!selectedSession || !selectedSessionKey || shownPopoverTab) return
-    const key = selectedSessionKey
+    if (selectedSession && selectedSessionKey) placeSessionInWindow(selectedSessionKey)
+  })
+  // Called with the selection itself where the target is known (a tab), so the root renders once
+  // for both; the effect above then finds the session already laid out.
+  const placeSessionInWindow = useStableEvent((key: string) => {
+    if (shownPopoverTab) return
     if (laidOutWindowKeys.has(key) || parkedWindowKeysRef.current.has(key)) return
     if (legacyReaderSlot && reconciledSplitTree) {
       const tree = adoptPrimaryWindow(reconciledSplitTree, key)
@@ -3212,7 +3216,7 @@ function OpenTuiWorkspace({
     setSelectedSessionKey, providerSwitchRef, setProviderInstanceId, setProvider, setSessionDetail,
     setTranscriptCursorKey, setExpandedCardKeys, setCollapsedCardKeys, setFollowTail,
     setPendingNewCount, setUnreadBoundaryKey, setResumeMarkerKey, setSearchMode, setSearchQuery,
-    setSearchMatchIndex, setRestoredReaderState, setError, refreshSessions,
+    setSearchMatchIndex, restoredReaderStateRef, setError, refreshSessions,
   }, nextProvider, targetSession, nextInstanceId))
 
   // Select a session that is already an open tab. If the tab belongs to a
@@ -3237,14 +3241,15 @@ function OpenTuiWorkspace({
     clearClosedSession(key)
   })
 
-  const selectTabSession = useStableEvent((session: Session) => {
+  /** True when the session was selected and still needs a window, which the selection effect gives it. */
+  const selectTabSession = useStableEvent((session: Session): boolean => {
     setActivePopoverTab(null)
     const key = sessionKey(session)
     setComposerPaneTargetKey(key)
     const existing = windowItems.findIndex(item => windowItemKey(item) === key)
-    if (existing >= 0) { setSelectedSessionKey(key); focusSplitPane(existing); return }
-    if (floatingKey === key) { setSelectedSessionKey(key); focusSplitPane(FLOATING_PANE_INDEX); return }
-    if (windowStackFor(key)) { activateWindowTab(key); setOverviewPendingTarget(key); return }
+    if (existing >= 0) { setSelectedSessionKey(key); focusSplitPane(existing); return false }
+    if (floatingKey === key) { setSelectedSessionKey(key); focusSplitPane(FLOATING_PANE_INDEX); return false }
+    if (windowStackFor(key)) { activateWindowTab(key); setOverviewPendingTarget(key); return false }
     setWorkspaceHasSession(true); setWorkspaceLaunched(true)
     const targetProvider: ProviderSelection = session.provider ?? 'claude'
     // A tab from another instance than the one the list is narrowed to is not
@@ -3252,9 +3257,16 @@ function OpenTuiWorkspace({
     const outsideInstance = providerInstanceId !== null && (session.providerInstanceId ?? targetProvider) !== providerInstanceId
     if (provider !== 'all' && (targetProvider !== provider || outsideInstance)) {
       void chooseProvider(targetProvider, session)
-      return
+      return false
     }
-    setSelectedSessionKey(sessionKey(session))
+    setSelectedSessionKey(key)
+    return true
+  })
+  // Switching tabs is a selection and nothing else, so the window takes the session in the same
+  // render. Callers of selectTabSession that also change the layout leave it to the effect:
+  // placing here works from the layout as it was before their change.
+  const switchToTab = useStableEvent((session: Session) => {
+    if (selectTabSession(session) && openTabByKey.has(sessionKey(session))) placeSessionInWindow(sessionKey(session))
   })
 
   // Diagnostics is the diagnostics plugin's; every opener names the session to read.
@@ -4417,21 +4429,21 @@ function OpenTuiWorkspace({
     committedSessionKey, tabReaderPositionsRef, setTranscriptCursorKey, setExpandedCardKeys,
     setCollapsedCardKeys, setFollowTail, setPendingNewCount, setUnreadBoundaryKey,
     setResumeMarkerKey, setSearchMode, setScrollbackExpanded, setSearchQuery, setSearchMatchIndex,
-    setRestoredReaderState, workspaceId: engineeringLayout.active ? `${workspaceId}:engineering` : workspaceId,
+    restoredReaderStateRef, applyRestoredReaderState: () => { syncTranscriptScroll(); persistReaderState() }, workspaceId: engineeringLayout.active ? `${workspaceId}:engineering` : workspaceId,
   }), [committedSessionKey, engineeringLayout.active])
 
   useEffect(() => runExpansionResetEffect({
     transcriptCards, setExpandedCardKeys, setCollapsedCardKeys,
   }), [transcriptCards])
 
-  useEffect(() => runTranscriptScrollSyncEffect({
+  const syncTranscriptScroll = useStableEvent(() => runTranscriptScrollSyncEffect({
     transcriptCards, previousTranscriptRef, committedSessionKey, setTranscriptCursorKey,
-    setPendingNewCount, setUnreadBoundaryKey, restoredReaderState, transcriptIndexByKey,
+    setPendingNewCount, setUnreadBoundaryKey, restoredReaderState: restoredReaderStateRef.current, transcriptIndexByKey,
     visibleTranscriptCards, setFollowTail, setResumeMarkerKey, setComposerLiveTodos, followTail,
     readCursorIndex,
-  }), [
+  }))
+  useEffect(() => { syncTranscriptScroll() }, [
     followTail,
-    restoredReaderState,
     committedSessionKey,
     transcriptCards,
     visibleTranscriptCards,
@@ -4470,7 +4482,7 @@ function OpenTuiWorkspace({
   // Saves the reader position, debounced. Run when its inputs change, and when
   // the cursor moves (the cursor is not root state, so it is subscribed to).
   const persistReaderState = useStableEvent(() => runPersistReaderState({
-    readerStateWriteTimeoutRef, selectedSessionKey, restoredReaderState, readTranscriptCursorKey,
+    readerStateWriteTimeoutRef, selectedSessionKey, restoredReaderState: restoredReaderStateRef.current, readTranscriptCursorKey,
     followTail, expandedKeysRevisionRef, collapsedKeysRevisionRef, readerStatePersistSignatureRef,
     transcriptCards, expandedCardKeys, collapsedCardKeys, workspaceId: engineeringLayout.active ? `${workspaceId}:engineering` : workspaceId, setError,
   }))
@@ -4478,7 +4490,6 @@ function OpenTuiWorkspace({
     collapsedCardKeys,
     expandedCardKeys,
     followTail,
-    restoredReaderState,
     selectedSessionKey,
     transcriptCards,
   ])
@@ -5489,7 +5500,7 @@ function OpenTuiWorkspace({
   // The strip's entry at `index`: a session tab or a popover tab.
   const selectStripIndex = useStableEvent((index: number) => {
     if (syncingTabSelectionRef.current) return
-    if (index < visibleTabSessions.length) { const tab = visibleTabSessions[index]; if (tab) selectTabSession(tab); return }
+    if (index < visibleTabSessions.length) { const tab = visibleTabSessions[index]; if (tab) switchToTab(tab); return }
     const id = popoverTabs[index - visibleTabSessions.length]
     if (id) showPopoverTab(id)
   })
@@ -7778,7 +7789,7 @@ function OpenTuiWorkspace({
         tabCloseHit={tabCloseHit}
         showPopoverTab={showPopoverTab}
         tabAt={tabAt}
-        selectTabSession={selectTabSession}
+        selectTabSession={switchToTab}
         showPreviewBar={showPreviewBar}
         selectedSession={selectedSession}
         previewBarText={previewBarText}

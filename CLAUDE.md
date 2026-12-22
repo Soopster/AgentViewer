@@ -785,6 +785,15 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   ~19%; the mounted window does not matter (160 and 240 cards measured the same). The harness itself
   was ~10% (a `findDescendantById` per press, now cached). Further gains here need OpenTUI's paint
   or fewer cells changing per frame, not a smaller React tree.
+- **A tab switch selects and places the window in one render** (`switchToTab`). An effect used to move the
+  session into the window after the selection had rendered. Only plain tab switches may use it: callers of
+  `selectTabSession` that also change the layout would place from the layout before their change (it reopened a
+  window being closed). What was restored for a reader is a ref (`restoredReaderStateRef`), since only effects read
+  it. Commits per switch 14.2 → 9.3, root renders 4 → 3 (`INPUT_COUNT_RENDERS=1`,
+  tab-switch at 500ms a press). No smoke pins the count: a paused reader's own restore render hides the difference.
+- **`tui:inputperf`'s frame time leaves out `yieldFrame`.** OpenTUI's loop yields after each frame callback and React
+  commits land there, so every commit was also counted as a slow frame: tab-switch read 41-48 frames over budget
+  and has 3-4. Frame numbers recorded before December 22, 2026 carry that error; commit numbers do not.
 - **`tui:inputperf` samples the scene with `lastSceneTimeMs`**, not by wrapping `root.render`: 0.6
   removed the JS paint pass, and every scenario had been exiting before measuring anything.
 - **Measure with `npm run tui:navperf`** (`tui/opentui/navPerf.tsx`) before changing any of this. It
@@ -2879,8 +2888,13 @@ output, and allocator arenas.
 - **Launching and browsing load neither the Claude SDK nor zod on the main isolate** (~13MB and ~3.5MB on their own).
   Session info goes to the worker for every provider until this isolate has loaded a runtime (`delegateForInfo`).
   Code a launch or a selection reaches checks its input by hand and imports a schema only to act
-  (`lib/plan-review/service.ts`, `lib/tamagotchi/store.ts`). `browseSendPathSmoke.tsx` pins it. Real app at launch,
-  interleaved: 134-147 → 125-127MB in one round; a noisier second round had one pair level.
+  (`lib/plan-review/service.ts`, `lib/tamagotchi/store.ts`). `browseSendPathSmoke.tsx` pins it with an
+  allow-list (`LAUNCH_PACKAGES`): only the renderer, React and the light patch parser may load at launch. Real app at launch,
+  interleaved: footprint 153-158 → 140-144MB, main-isolate heap 46 → 38MB, modules 1,094 → 981.
+- **Settle a memory A/B on heap after a collection, not footprint.** A preload that runs `Bun.gc(true)` and reads
+  `heapStats()` on a signal, after the same keys in the real app, agreed to 0.3MB between runs; footprint alone ranged
+  over 90MB for one build. What is left on the main isolate is mostly code: importing the app is 14MB of heap,
+  and live typed arrays outside the native renderer total 0.5MB.
 - **Two things that look like levers and are not:** a full `Bun.gc(true)` in both isolates frees
   nothing measurable from the settled footprint (the retained arena is high-water, not garbage), and
   `--smol` changes nothing either. JSC's wasm tier flags (`BUN_JSC_useBBQJIT=0`) do shrink the

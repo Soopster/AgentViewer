@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { RestoredReaderState } from '../effects/session'
 import type { LiveTranscriptStore } from '../../liveTurn'
 import type { RefObject } from 'react'
 import type { MutableRefObject } from 'react'
@@ -654,7 +655,7 @@ export function runReconcileSelectedRunningRegistry(ctx: ReconcileSelectedRunnin
 export type PersistReaderStateContext = {
   readerStateWriteTimeoutRef: React.RefObject<NodeJS.Timeout | null>
   selectedSessionKey: string | null
-  restoredReaderState: { sessionKey: string | null; loaded: boolean; state: TuiSessionReaderState | null; }
+  restoredReaderState: RestoredReaderState
   readTranscriptCursorKey: () => string | null
   followTail: boolean
   expandedKeysRevisionRef: React.RefObject<number>
@@ -786,7 +787,7 @@ export type ChooseProviderContext = {
   setSearchMode: React.Dispatch<React.SetStateAction<boolean>>
   setSearchQuery: React.Dispatch<React.SetStateAction<string>>
   setSearchMatchIndex: React.Dispatch<React.SetStateAction<number>>
-  setRestoredReaderState: React.Dispatch<React.SetStateAction<{ sessionKey: string | null; loaded: boolean; state: TuiSessionReaderState | null; }>>
+  restoredReaderStateRef: React.RefObject<RestoredReaderState>
   setError: React.Dispatch<React.SetStateAction<string | null>>
   refreshSessions: (nextProvider: ProviderSelection, preserveSelection?: boolean, foreground?: boolean) => Promise<void>
 }
@@ -797,7 +798,7 @@ export async function runChooseProvider(ctx: ChooseProviderContext, nextProvider
     setSelectedSessionKey, providerSwitchRef, setProviderInstanceId, setProvider, setSessionDetail,
     setTranscriptCursorKey, setExpandedCardKeys, setCollapsedCardKeys, setFollowTail,
     setPendingNewCount, setUnreadBoundaryKey, setResumeMarkerKey, setSearchMode, setSearchQuery,
-    setSearchMatchIndex, setRestoredReaderState, setError, refreshSessions,
+    setSearchMatchIndex, restoredReaderStateRef, setError, refreshSessions,
   } = ctx
   if (targetSession === undefined) targetSession = null
   if (nextInstanceId === undefined) nextInstanceId = null
@@ -825,7 +826,7 @@ export async function runChooseProvider(ctx: ChooseProviderContext, nextProvider
   setSearchMode(false)
   setSearchQuery('')
   setSearchMatchIndex(0)
-  setRestoredReaderState({ sessionKey: null, loaded: false, state: null })
+  restoredReaderStateRef.current = { sessionKey: null, loaded: false, state: null }
   setError(null)
 
   try {

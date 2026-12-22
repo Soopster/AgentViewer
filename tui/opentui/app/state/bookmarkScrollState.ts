@@ -1,9 +1,9 @@
 /** @jsxImportSource @opentui/react */
 import { useRef, useState } from 'react'
 import { useEngineeringWorkspaceState } from '../../engineering/state'
-import { useWorkspaceState, useQuietWorkspaceState } from '../../workspaceContext'
+import { useWorkspaceRef, useWorkspaceState, useQuietWorkspaceState } from '../../workspaceContext'
 import { type MessageBookmark } from '../../../../lib/messageBookmarks'
-import { type TuiSessionReaderState } from '../../../../lib/tuiState'
+import type { RestoredReaderState } from '../effects/session'
 import { type ContextUsage } from '../../../../lib/types'
 import { sessionKey } from '../sessionList'
 
@@ -23,15 +23,8 @@ export function useBookmarkScrollState() {
   // first commit can load the transcript instead of waiting for the bootstrap read to finish again.
   const [bootstrapped, setBootstrapped] = useWorkspaceState('bootstrapped', false, false)
   // Kept by the workspace (not persisted), so a remount starts with what it last restored.
-  const [restoredReaderState, setRestoredReaderState] = useWorkspaceState<{
-    sessionKey: string | null
-    loaded: boolean
-    state: TuiSessionReaderState | null
-  }>('restoredReaderState', {
-    sessionKey: null,
-    loaded: false,
-    state: null,
-  }, false)
+  // A ref: only effects read it, and as state it rendered the root once more per session opened.
+  const restoredReaderStateRef = useWorkspaceRef<RestoredReaderState>('restoredReaderState', { sessionKey: null, loaded: false, state: null })
   const [contextUsage, setContextUsage] = useState<ContextUsage | null>(null)
   const [contextUsageStatus, setContextUsageStatus] = useState<'idle' | 'loading' | 'unavailable' | 'ready'>('idle')
   const [renameSessionKey, setRenameSessionKey] = useState<string | null>(null)
@@ -48,8 +41,8 @@ export function useBookmarkScrollState() {
   return {
     pendingBookmarkCursorRef, followTail,
     setFollowTail, pendingNewCount, setPendingNewCount, unreadBoundaryKey, setUnreadBoundaryKey,
-    resumeMarkerKey, setResumeMarkerKey, bootstrapped, setBootstrapped, restoredReaderState,
-    setRestoredReaderState, contextUsage, setContextUsage, contextUsageStatus,
+    resumeMarkerKey, setResumeMarkerKey, bootstrapped, setBootstrapped, restoredReaderStateRef,
+    contextUsage, setContextUsage, contextUsageStatus,
     setContextUsageStatus, renameSessionKey, setRenameSessionKey, renameDraft, setRenameDraft,
     renameDraftRef, composerActive, setComposerActive, composerWindowOpen, setComposerWindowOpen,
     composerHidden, setComposerHidden, composerDraftState,

@@ -418,6 +418,7 @@ process.env.AGENT_VIEWER_PERF_LOG = perfLog
 // variance in these numbers actually is.
 process.env.AGENT_VIEWER_TUI_METRICS = '1'
 process.env.AGENT_VIEWER_TUI_METRICS_INTERVAL = '5'
+process.env.AGENT_VIEWER_TUI_METRICS_HEAP = '0'
 process.env.AGENT_VIEWER_TUI_METRICS_LOG = metricsLog
 
 const bunTestSpecifier = 'bun:test'
@@ -611,18 +612,29 @@ type RendererInternals = {
   loop(): Promise<void>
   frameId: number
   lastSceneTimeMs: number
+  yieldFrame(): Promise<void>
 }
 const rendererInternals = setup.renderer as unknown as RendererInternals
 const frameTimes: number[] = []
 let treeWorst = 0
 let nativeWorst = 0
 let treeMsThisFrame = 0
+// The loop hands the thread back after each frame callback, and React commits land in that gap. They
+// are timed by the Profiler above; left in here, every commit was also counted as a slow frame.
+let yieldedMs = 0
+const originalYield = rendererInternals.yieldFrame.bind(setup.renderer)
+rendererInternals.yieldFrame = async () => {
+  const startedAt = performance.now()
+  await originalYield()
+  yieldedMs += performance.now() - startedAt
+}
 const originalLoop = rendererInternals.loop.bind(setup.renderer)
 rendererInternals.loop = async () => {
   const frameBefore = rendererInternals.frameId
   const startedAt = performance.now()
+  const yieldedBefore = yieldedMs
   await originalLoop()
-  const durationMs = performance.now() - startedAt
+  const durationMs = performance.now() - startedAt - (yieldedMs - yieldedBefore)
   treeMsThisFrame = rendererInternals.frameId === frameBefore ? 0 : rendererInternals.lastSceneTimeMs
   if (!profileWindowOpen || rendererInternals.frameId === frameBefore) return
   frameTimes.push(durationMs)

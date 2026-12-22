@@ -97,7 +97,7 @@ export type TranscriptScrollSyncEffectContext = {
   setTranscriptCursorKey: (action: string | null | ((previous: string | null) => string | null)) => void
   setPendingNewCount: React.Dispatch<React.SetStateAction<number>>
   setUnreadBoundaryKey: React.Dispatch<React.SetStateAction<string | null>>
-  restoredReaderState: { sessionKey: string | null; loaded: boolean; state: TuiSessionReaderState | null; }
+  restoredReaderState: RestoredReaderState
   transcriptIndexByKey: TranscriptIndexLookup
   visibleTranscriptCards: TuiTranscriptCard[]
   setFollowTail: React.Dispatch<React.SetStateAction<boolean>>
@@ -229,23 +229,19 @@ export type TranscriptCursorEffectContext = {
   setScrollbackExpanded: React.Dispatch<React.SetStateAction<boolean>>
   setSearchQuery: React.Dispatch<React.SetStateAction<string>>
   setSearchMatchIndex: React.Dispatch<React.SetStateAction<number>>
-  setRestoredReaderState: React.Dispatch<React.SetStateAction<{ sessionKey: string | null; loaded: boolean; state: TuiSessionReaderState | null; }>>
+  restoredReaderStateRef: React.RefObject<RestoredReaderState>
+  /** Places and saves the reader from a state that arrived after this effect ran. */
+  applyRestoredReaderState: () => void
   workspaceId: string
 }
 
-type RestoredReaderState = { sessionKey: string | null; loaded: boolean; state: TuiSessionReaderState | null }
-/** The same restore again (a workspace remount) keeps the stored object, so it re-renders nothing. */
-function keepRestored(next: RestoredReaderState) {
-  return (current: RestoredReaderState) => current.sessionKey === next.sessionKey && current.loaded === next.loaded
-    && (current.state === next.state || JSON.stringify(current.state) === JSON.stringify(next.state)) ? current : next
-}
-
+export type RestoredReaderState = { sessionKey: string | null; loaded: boolean; state: TuiSessionReaderState | null }
 export function runTranscriptCursorEffect(ctx: TranscriptCursorEffectContext) {
   const {
     committedSessionKey, tabReaderPositionsRef, setTranscriptCursorKey, setExpandedCardKeys,
     setCollapsedCardKeys, setFollowTail, setPendingNewCount, setUnreadBoundaryKey,
     setResumeMarkerKey, setSearchMode, setScrollbackExpanded, setSearchQuery, setSearchMatchIndex,
-    setRestoredReaderState, workspaceId,
+    restoredReaderStateRef, applyRestoredReaderState, workspaceId,
   } = ctx
   let cancelled = false
   const saved = committedSessionKey ? tabReaderPositionsRef.current.get(committedSessionKey) : undefined
@@ -261,11 +257,11 @@ export function runTranscriptCursorEffect(ctx: TranscriptCursorEffectContext) {
   setScrollbackExpanded(saved?.scrollbackExpanded ?? false)
   setSearchQuery(saved?.searchQuery ?? '')
   setSearchMatchIndex(saved?.searchMatchIndex ?? 0)
-  setRestoredReaderState(keepRestored({
+  restoredReaderStateRef.current = {
     sessionKey: committedSessionKey,
     loaded: saved !== undefined || committedSessionKey == null,
     state: saved?.state ?? null,
-  }))
+  }
 
   if (saved) {
     return () => { cancelled = true }
@@ -281,11 +277,7 @@ export function runTranscriptCursorEffect(ctx: TranscriptCursorEffectContext) {
     try {
       const state = await readTuiSessionReaderState(workspaceStorageKey(workspaceId, committedSessionKey))
       if (cancelled) return
-      setRestoredReaderState(keepRestored({
-        sessionKey: committedSessionKey,
-        loaded: true,
-        state,
-      }))
+      restoredReaderStateRef.current = { sessionKey: committedSessionKey, loaded: true, state }
       if (state) {
         setExpandedCardKeys((current) => sameKeys(current, state.expandedKeys) ? current : new Set(state.expandedKeys))
         setCollapsedCardKeys((current) => sameKeys(current, state.collapsedKeys) ? current : new Set(state.collapsedKeys))
@@ -297,12 +289,9 @@ export function runTranscriptCursorEffect(ctx: TranscriptCursorEffectContext) {
       }
     } catch {
       if (cancelled) return
-      setRestoredReaderState({
-        sessionKey: committedSessionKey,
-        loaded: true,
-        state: null,
-      })
+      restoredReaderStateRef.current = { sessionKey: committedSessionKey, loaded: true, state: null }
     }
+    applyRestoredReaderState()
   })()
 
   return () => {

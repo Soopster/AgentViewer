@@ -47,6 +47,8 @@ const METRICS_INTERVAL_SEC = Math.max(
   5,
   Number.parseInt(process.env.AGENT_VIEWER_TUI_METRICS_INTERVAL ?? '', 10) || 15,
 )
+// Reading heap stats walks the whole heap, on the thread being timed. The frame harnesses turn it off.
+const SAMPLE_HEAP = process.env.AGENT_VIEWER_TUI_METRICS_HEAP !== '0'
 // Forces a full GC immediately before each sample so heap readings reflect
 // live (post-collection) retained memory rather than whatever garbage hasn't
 // been swept yet — much clearer signal for spotting leaks, at the cost of an
@@ -320,7 +322,7 @@ export function startTuiMetricsLogger(): void {
       },
     }
 
-    const jsc = await loadBunJsc()
+    const jsc = SAMPLE_HEAP ? await loadBunJsc() : null
     if (jsc) {
       try {
         const h = jsc.heapStats()

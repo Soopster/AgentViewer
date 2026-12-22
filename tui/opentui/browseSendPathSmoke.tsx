@@ -98,6 +98,9 @@ if (!setup.captureCharFrame().includes('Browse fixture')) {
   console.error(`the fixture sessions never rendered:\n${setup.captureCharFrame()}`)
   process.exit(1)
 }
+// The renderer, React, and the patch parser transcript diffs need. Anything else is loaded by the
+// feature that uses it, when it is used.
+const LAUNCH_PACKAGES = /^(@opentui\/(core|react)(-[a-z0-9-]+)?|react|react-reconciler|scheduler|web-tree-sitter|@pierre\/(diffs|trees))$/
 // Bare package imports never reach onResolve, so these are read from what was evaluated.
 const evaluated = Object.keys(require.cache)
 if (!evaluated.some(file => file.endsWith('lib/tamagotchi/store.ts'))) {
@@ -105,8 +108,8 @@ if (!evaluated.some(file => file.endsWith('lib/tamagotchi/store.ts'))) {
   process.exit(1)
 }
 for (const file of evaluated) {
-  const heavy = /node_modules\/(zod|@anthropic-ai\/claude-agent-sdk)\//.exec(file.replaceAll('\\', '/'))
-  if (heavy) resolved.add(heavy[1]!)
+  const name = file.replaceAll('\\', '/').split('/node_modules/').at(-1)!.match(/^(@[^/]+\/)?[^/]+/)?.[0]
+  if (file.includes('node_modules') && name && !LAUNCH_PACKAGES.test(name)) resolved.add(name)
 }
 if (resolved.size > 0) {
   console.error(`browsing loaded the send path: ${[...resolved].join(', ')}`)

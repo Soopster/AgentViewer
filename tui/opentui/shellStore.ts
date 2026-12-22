@@ -13,7 +13,7 @@ import { updateWorkspaceResource, forgetWorkspaceResource, isWorkspaceClosed } f
 // because typed characters must echo without a perceptible lag.
 
 import type { ChildProcess } from 'node:child_process'
-import { WasmBridge } from '@wterm/core'
+import type { WasmBridge } from '@wterm/core'
 
 import { hostedTerminalEnv } from '../../lib/inheritedIdentityEnv.mjs'
 import { PTY_SUPPORTED, clampPtySize, resizePty, spawnPty } from '../../lib/ptyBridge'
@@ -102,7 +102,8 @@ export async function startShell(options: { cwd: string; cols: number; rows: num
   const id = `shell-${counter}`
   const cols = clampPtySize(options.cols, 80)
   const rows = clampPtySize(options.rows, 24)
-  const term = await WasmBridge.load()
+  // Loaded with the first shell: the store itself is part of every launch.
+  const term = await (await import('@wterm/core')).WasmBridge.load()
   if (isWorkspaceClosed(options.ownerId)) { throw new Error('Workspace has been closed') }
   term.init(cols, rows)
   const { exec, args, name } = shellCommand()

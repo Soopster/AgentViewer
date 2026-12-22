@@ -20,6 +20,7 @@ process.chdir(dataDir)
 const metricsPath = path.join(dataDir, 'nav-metrics.jsonl')
 process.env.AGENT_VIEWER_TUI_METRICS = '1'
 process.env.AGENT_VIEWER_TUI_METRICS_INTERVAL = '5'
+process.env.AGENT_VIEWER_TUI_METRICS_HEAP = '0'
 process.env.AGENT_VIEWER_TUI_METRICS_LOG = metricsPath
 
 const { default: OpenTuiApp } = await import('./App')
