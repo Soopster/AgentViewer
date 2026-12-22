@@ -98,6 +98,8 @@ if (perSelection > 10) fail(`the root rendered ${perSelection} times per selecti
 // window and render the whole root again to fill it.
 const controller = spacesController!
 const home = controller.activeWorkspace()!
+const railBefore = setup.renderer.root.findDescendantById('session-tab-strip')
+if (!railBefore) fail('no tab strip to compare')
 await act(async () => { controller.addWorkspace(controller.activeSpace()!.id) }); await settle(900)
 if (controller.activeWorkspace()!.id === home.id) fail('the second workspace did not open')
 const beforeReturn = readRootRenderCount()
@@ -105,6 +107,16 @@ await act(async () => { controller.activate(controller.activeSpace()!.id, home.i
 const returnRenders = readRootRenderCount() - beforeReturn
 if (!/preview-window-\d says 11/.test(setup.captureCharFrame())) fail(`the transcript did not come back with its workspace:\n${setup.captureCharFrame()}`)
 if (returnRenders !== 1) fail(`returning to a workspace rendered the root ${returnRenders} times`)
+if (setup.renderer.root.findDescendantById('session-tab-strip') !== railBefore) fail('returning to a workspace built it again')
+
+// Left with a menu open, it comes back without the menu.
+const second = controller.activeSpace()!.workspaces.find(workspace => workspace.id !== home.id)!
+act(() => { setup.mockInput.pressKey('v') }); await settle(300)
+if (!setup.captureCharFrame().includes('SCROLLBACK')) fail(`the view menu did not open:\n${setup.captureCharFrame()}`)
+await act(async () => { controller.activate(controller.activeSpace()!.id, second.id) }); await settle(500)
+await act(async () => { controller.activate(controller.activeSpace()!.id, home.id) }); await settle(900)
+if (setup.captureCharFrame().includes('SCROLLBACK')) fail('a workspace came back with the menu it was left with')
+if (!/preview-window-\d says 11/.test(setup.captureCharFrame())) fail('the rebuilt workspace lost its transcript')
 
 // With a tool window focused last, the preview's own window still takes the next session, in its place.
 const runtime = spacesController!.runtime(spacesController!.activeWorkspace()!)

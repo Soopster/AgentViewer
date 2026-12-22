@@ -35,7 +35,7 @@ import type { TuiDensity, TuiThemePalette } from '../../theme'
 import { usePinnedSessionDetail } from '../usePinnedSessionDetail'
 import type { SyntaxStyle } from '@opentui/core'
 import type { TuiPluginCapture, TuiPluginKeyHandler, TuiProvidedPluginServices, TuiPluginServices, TuiPluginView, TuiPluginViewProps } from './pluginTypes'
-import { WorkspaceViewContext, useWorkspaceContext } from '../workspaceContext'
+import { WorkspaceViewContext, WorkspaceVisitContext, useWorkspaceContext } from '../workspaceContext'
 import { workspacePluginState } from '../windowViewState'
 import { tuiPluginViews } from './pluginViews'
 import { PopoverDetachButton } from '../dockedPopover'
@@ -116,12 +116,13 @@ class PluginErrorBoundary extends React.Component<{ onError: (error: Error) => v
 }
 
 function PluginSurface(props: PluginSurfaceHostProps) {
+  const visit = useContext(WorkspaceVisitContext)
   const disabled = useDisabledPlugins().has(getPluginSurface(props.surfaceId).pluginId)
   const popupIcons = useTuiPopupIconSet()
   // Keyed by surface: an overlay host handed a different surface (one view's
-  // command opening another's) must load that view, not keep the last one.
+  // command opening another's) must load that view, not keep the last one. So must one whose workspace was away.
   return <TuiIconSetContext.Provider value={popupIcons}>
-    {disabled ? <DisabledPluginSurface {...props} /> : <ActivePluginSurface key={props.surfaceId} {...props} />}
+    {disabled ? <DisabledPluginSurface {...props} /> : <ActivePluginSurface key={`${props.surfaceId}:${visit}`} {...props} />}
   </TuiIconSetContext.Provider>
 }
 

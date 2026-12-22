@@ -1,15 +1,15 @@
 /** @jsxImportSource @opentui/react */
 import { useDistinctState } from '../../useDistinctState'
-import { useRef, useSyncExternalStore } from 'react'
+import { useRef } from 'react'
 import { toast } from '../../toastStore'
-import { useWorkspaceContext, useWorkspaceState, workspaceStorageKey } from '../../workspaceContext'
+import { useSpacesState, useWorkspaceContext, useWorkspaceState, workspaceStorageKey } from '../../workspaceContext'
 import { readComposerDraft, readComposerDraftParts } from '../../../../lib/tuiComposerState'
 
 export function useWorkspaceContextGroup() {
   const workspaceContext = useWorkspaceContext()!
   const workspaceId = workspaceContext.runtime.workspace.id
   const workspaceCwd = workspaceContext.space.cwd
-  const spacesState = useSyncExternalStore(workspaceContext.controller.subscribe, workspaceContext.controller.getSnapshot, workspaceContext.controller.getSnapshot)
+  const spacesState = useSpacesState(workspaceContext)
   const workspacesEnabled = spacesState.workspacesEnabled !== false
   const toggleWorkspaces = () => {
     const next = !workspacesEnabled

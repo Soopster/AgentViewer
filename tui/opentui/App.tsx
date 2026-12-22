@@ -111,7 +111,7 @@ import type { WindowLayoutAction } from './WindowLayoutPicker'
 import type { ContextMenuItem } from './ContextMenu'
 import { startSpacesBackground } from './spacesBackground'
 import { SpacesController, canonicalSpacePath } from './spacesStore'
-import { WorkspaceContext, WorkspaceViewContext, useWorkspaceContext, useWorkspaceState, useQuietWorkspaceState, useWorkspaceRef, workspaceStorageKey } from './workspaceContext'
+import { WorkspaceViewContext, useWorkspaceContext, useWorkspaceState, useQuietWorkspaceState, useWorkspaceRef, workspaceStorageKey } from './workspaceContext'
 import { WorkspaceTabs, WorkspaceLauncher, SpacesManager, NEW_SPACE_ID } from './SpacesNavigation'
 import { SidebarFilters } from './app/SidebarFilters'
 import { SidebarStatus } from './app/SidebarChrome'
@@ -404,6 +404,7 @@ const EMPTY_COMPOSER_INDEX = indexComposerMessages([])
 const NO_WORKTREES: readonly string[] = []
 const NO_PROVIDERS: ProviderSelection[] = []
 const NO_SESSIONS: Session[] = []
+const NO_TOOL_ACTIVITIES: TuiLiveToolActivity[] = []
 import { viewMenuItems as buildViewMenuItems, viewMenuItemKey, type ViewMenuItem } from './app/overlays/TranscriptViewMenuOverlay'
 import { VIEW_STUDIO_WIDTH } from './app/viewStudioLayout'
 import { CUSTOM_VIEW_NAME_MAX, VIEW_SPEC_BASES, builtinDraftId, isPluginViewId, newCustomViewId, registerViewSidePanelSurfaces, viewTabDisplay, type CustomView } from '../viewSpec'
@@ -514,6 +515,7 @@ import { useWorkspaceContextGroup } from './app/slices/workspaceContext'
 import { EngineeringFrame, type EngineeringKeyHandler } from './engineering/EngineeringFrame'
 import { EngineeringInspectorWindow } from './engineering/EngineeringInspectorWindow'
 import { useEngineeringLayout, useEngineeringWorkspaceState } from './engineering/state'
+import { KeptWorkspaces } from './KeptWorkspaces'
 import { PaneResizeProvider, usePaneResize } from './paneResize'
 import { ResizeReadout } from './ResizeReadout'
 
@@ -566,9 +568,10 @@ export default function OpenTuiApp({ startupCommand }: { startupCommand?: string
   const { width, height } = useTerminalDimensions()
   const welcomeKey = useRef<((key: { name: string; sequence: string; ctrl: boolean; shift: boolean }) => boolean) | null>(null)
   useKeyboard(key => { if (!workspace) { if (welcomeKey.current?.(key)) key.preventDefault(); key.stopPropagation() } })
+  const [view] = useState(() => <WorkspaceSelection pendingStartupCommand={pendingStartupCommand} />)
   const contextValue = useMemo(() => space && workspace ? { controller, runtime: controller.runtime(workspace), space } : null, [controller, workspace, space])
   if (!space || !workspace || !contextValue) return <box width={width} height={height}><WelcomeMouseHover /><SpacesManager controller={controller} theme={LIGHT_THEME} width={width} height={height} onClose={() => {}} onKeyHandlerReady={handler => { welcomeKey.current = handler }} /></box>
-  return <WorkspaceContext.Provider value={contextValue}><WorkspaceSelection key={workspace.id} pendingStartupCommand={pendingStartupCommand} /></WorkspaceContext.Provider>
+  return <KeptWorkspaces id={workspace.id} value={contextValue}>{view}</KeptWorkspaces>
 }
 
 function WelcomeMouseHover() {
@@ -772,7 +775,8 @@ function OpenTuiWorkspace({
   // Pins are the session inbox's (`inbox.pinnedAt`), the same pins the web's ★
   // sets, so pinning in either UI shows in both. Workspace pins kept from before
   // still count until unpinned, which moves them out of the workspace for good.
-  const sidebarPinnedKeys = useMemo(() => {
+  // Every switch makes a new `spaces`; the rail rebuilds its rows only when what it takes from it differs.
+  const pinnedKeyList = useSteadyValue(useMemo(() => {
     const keys = new Set(legacySidebarPinnedKeys)
     for (const session of sessions) if (session.inbox?.pinnedAt !== undefined) keys.add(sessionKey(session))
     // Other Spaces' older workspace pins count too when their pinned sessions are lifted here.
@@ -782,10 +786,11 @@ function OpenTuiWorkspace({
         if (Array.isArray(pinned)) for (const key of pinned) if (typeof key === 'string') keys.add(key)
       }
     }
-    return keys
-  }, [legacySidebarPinnedKeys, sessions, liftAcrossSpaces, workspacesEnabled, spacesState.spaces])
+    return [...keys]
+  }, [legacySidebarPinnedKeys, sessions, liftAcrossSpaces, workspacesEnabled, spacesState.spaces]))
+  const sidebarPinnedKeys = useMemo(() => new Set(pinnedKeyList), [pinnedKeyList])
   // What the other Spaces (and workspaces) have open: their tabs and the transcript each shows.
-  const otherWorkspaceOpenSessions = useMemo(() => {
+  const otherWorkspaceOpenSessions = useSteadyValue(useMemo(() => {
     const controller = workspaceContext?.controller
     if (!workspacesEnabled || !controller) return NO_SESSIONS
     const found = new Map<string, Session>()
@@ -794,7 +799,7 @@ function OpenTuiWorkspace({
       for (const session of workspaceOpenSessions(controller.runtime(workspace))) found.set(sessionKey(session), session)
     }
     return found.size ? [...found.values()] : NO_SESSIONS
-  }, [workspacesEnabled, spacesState.spaces, workspaceId, workspaceContext?.controller])
+  }, [workspacesEnabled, spacesState.spaces, workspaceId, workspaceContext?.controller]))
   const otherSpaceOpenSessions = liftAcrossSpaces ? otherWorkspaceOpenSessions : NO_SESSIONS
   // Each Space has its own provider; lifting another Space's pinned and running sessions means reading its provider too.
   const otherSpaceProviders = useMemo(() => {
@@ -845,9 +850,7 @@ function OpenTuiWorkspace({
   // the loader's entry, so the transcript is in its first render rather than a second one after
   // it; the selection effect still checks it and reloads an evicted or stale one.
   const detailLoader = useTranscriptSessionLoader()
-  // Plain state: it is set in the transition that drops the live reply it replaces, and an eager
-  // setter would let an update from outside commit it first.
-  const [sessionDetail, setSessionDetail] = useState<TuiSessionDetail | null>(() => {
+  const [sessionDetail, setSessionDetail] = useDistinctState<TuiSessionDetail | null>(() => {
     const shown = selectedSessionKey ? sessions.find(session => sessionKey(session) === selectedSessionKey) : undefined
     const detail = shown && !shown.isPending ? detailLoader.peek(shown, density, showToolCalls)?.detail : undefined
     if (detail) sessionDetailOwnerKeys.set(detail, selectedSessionKey!)
@@ -2325,7 +2328,7 @@ function OpenTuiWorkspace({
   const visibleAwaitingPersistedTurn = composerActivityVisible && awaitingPersistedTurn
   const visibleLiveText = composerActivityVisible && hasLiveText
   const visibleComposerError = composerActivityVisible ? composerError : null
-  const visibleLiveToolActivities = composerActivityVisible ? liveToolActivities : []
+  const visibleLiveToolActivities = composerActivityVisible ? liveToolActivities : NO_TOOL_ACTIVITIES
   const visibleRunningToolCount = composerActivityVisible ? activeRunningToolCount : 0
   // The live tools row as the view shapes it. Hidden means an empty list, which also drops its rows from the dock's height.
   const toolsRowActivities = useMemo(() => {
@@ -7677,6 +7680,12 @@ function OpenTuiWorkspace({
   })
 
   const modalScrimOpen = Boolean(worktreeModalOpen || worktreeConfirm  || (pluginOverlay && getPluginSurface(pluginOverlay).scrim) || teammatesModalOpen || remoteCoordinatorTarget || (fileHistoryPath && gitRepoCwd) || windowPickerOpen || pluginManagerOpen)
+  // Left like this, a workspace is built again on return (KeptWorkspaces) rather than coming back with a menu open or half a reply.
+  workspaceContext.runtime.passing = Boolean(modalScrimOpen || pluginOverlay || providerMenuOpen || themeMenuOpen || transcriptViewMenuOpen
+    || commandPaletteOpen || exitConfirmOpen || newSessionModalOpen || spacesMenuOpen || contextMenu || windowSwitcherOpen || windowBroadcastOpen
+    || attentionOpen || modelPickerOpen || windowControlMode || sessionDrag || sessionPressing || splitDividerDragging || treeDividerDrag
+    || searchMode || sessionSearchMode || composerStashOpen || composerHistoryOpen || splitChordPending || commandChordPending || chordHelp
+    || viewDraft || renameDraft || reattachedRunning || awaitingPersistedTurn || composerSendState !== 'idle' || liveTranscriptMessages.length)
   // Popovers that take the whole screen from its top row, which the spaces bars must not paint over.
   const fullScreenPopoverOpen = Boolean(pluginOverlay && getPluginSurface(pluginOverlay).fullScreen) || folderPickerForNewSession
   return (

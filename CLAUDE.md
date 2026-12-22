@@ -699,7 +699,7 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   They go through the saved transcript's own pipeline, expanded text left unformatted until it is read (`deferTranscriptCardSearchText`):
   1,000 finished calls retain 16MB rather than 35MB. `STREAM_KIND=tools`, `STREAM_SESSIONS=n` and `STREAM_MEMORY=1` measure the rest.
 - **Setting state to an equal value usually still renders the component once**, so the root's state hooks are `useDistinctState`,
-  whose setter skips equal values (`useWorkspaceState`'s does too). `sessionDetail` stays plain: it is set in the transition that drops the live reply. Root renders
+  whose setter skips equal values (`useWorkspaceState`'s does too). Root renders
   per selection or tab switch 3 → 2, per view change 1.5 → 1, and commits per streamed delta 3 → 2. `INPUT_COUNT_SETS=1` with `INPUT_COUNT_RENDERS=1`
   lists who sets state and whether to an equal value. `liveTurnSmoke.tsx`.
 - **`tui:streamperf` runs React's production build**, as the app does; `STREAM_REACT_DEV=1` gives render times.
@@ -759,7 +759,12 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   it did so for whichever conversation was selected. Together: TUI footprint −35-40MB, boot CPU
   −0.3-0.7s. `browseSendPathSmoke.tsx` traces module resolution through launch and browsing; each
   of the two was verified to fail it on its own.
-- **A workspace switch remounts the whole root, so a remount must not re-learn what the workspace
+- **A switch hides the workspace left and shows the one returned to** (`KeptWorkspaces.tsx`, React's `Activity`). It keeps one hidden workspace, for
+  2 minutes; a resize, closing it, or leaving it mid-something (`runtime.passing`: a menu, a drag, a streaming reply; add new transient root state there)
+  builds it again. Hidden, effects are off, so **an effect's cleanup must be undone by running the effect again**, and `findDescendantById` skips it.
+  Plugin views still mount afresh (`WorkspaceVisitContext`). State from the spaces goes through `useSpacesState`, which holds still for a workspace that is not
+  on screen. Between two workspaces of 120 sessions: render per switch 26-29 → 8.2-8.5ms, for ~2MB of heap. `keptWorkspacesSmoke.tsx`.
+- **A first visit remounts the whole root, so a remount must not re-learn what the workspace
   already knew.** State a mount re-derives (measured sizes, `bootstrapped`, the restored reader
   state, the live-turn registry's last answer, reported models, provider instances) is
   `useWorkspaceState(key, initial, false)`, and setters fed by a re-read keep the old value when it

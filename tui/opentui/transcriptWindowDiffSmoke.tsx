@@ -84,6 +84,11 @@ const fail = (message: string): never => {
   console.error(`${message}\n${setup.captureCharFrame()}`)
   process.exit(1)
 }
+// Held as a hand holds it: the press focuses the window, whose header then moves what is under the pointer.
+const click = async (x: number, y: number) => {
+  await act(async () => { await setup.mockMouse.pressDown(x, y) }); await settle(120)
+  await act(async () => { await setup.mockMouse.release(x, y) }); await settle(200)
+}
 const check = (condition: unknown, message: string) => { if (!condition) fail(message) }
 const waitFor = async (label: string, test: () => boolean) => {
   const deadline = Date.now() + 10_000
@@ -228,7 +233,7 @@ try {
   await act(async () => { await setup.mockMouse.moveTo(backgroundPane.x + 20, backgroundPane.y) }); await settle(100)
   check(!addNoteAction() && inkAt(codeX, bodyY).bg === baseInk.bg, 'leaving the diff row did not clear hover')
   await act(async () => { await setup.mockMouse.moveTo(backgroundPane.x + 20, bodyY) }); await settle(100)
-  await act(async () => { await setup.mockMouse.click(add.x, add.y) }); await settle(200)
+  await click(add.x, add.y)
   check(paneHas(1, 'Draft note'), 'background add-note action did not open its editor')
   check(!paneHas(0, 'Draft note'), 'background note editor leaked into the selected transcript')
   await act(async () => { for (let i = 0; i < 'BACKGROUND_NOTE_ONLY'.length; i++) setup.mockInput.pressBackspace() }); await settle(80)
@@ -248,7 +253,7 @@ try {
   await escape()
   check(runtime.values.get('composerDraft') === 'ALPHA_DRAFT', 'fixture did not create the first session draft')
   await act(async () => { runtime.set(`draft:${keys[1]}`, 'BRAVO_DRAFT') }); await settle(100)
-  await act(async () => { await setup.mockMouse.click(sendX + 2, sendY) }); await settle(400)
+  await click(sendX + 2, sendY); await settle(200)
   check(runtime.values.get('composerPaneTargetKey') === keys[1], 'background note targeted another transcript composer')
   check(setup.captureCharFrame().includes('EDITED_BACKGROUND_NOTE'), 'background diff note was not inserted into composer')
   check(String(runtime.values.get('composerDraft') ?? '').includes('EDITED_BACKGROUND_NOTE'), 'composer draft did not receive background note')

@@ -212,7 +212,9 @@ export function renderTranscriptDiffNoteCard(
       {onSendToComposer ? (
         <box flexDirection="row">
           <box flexGrow={1} />
-          <text fg={theme.green} wrapMode="none" onMouseUp={(event) => {
+          <text fg={theme.green} wrapMode="none" onMouseDown={(event) => {
+            if (event.button !== 0) return
+            // On the press: it focuses the window too, which can move this from under the release.
             event.stopPropagation()
             onSendToComposer()
           }}>Send to composer</text>

@@ -12,7 +12,7 @@ import type { TuiThemePalette } from '../theme'
 import type { SpacesController, Workspace } from './spacesStore'
 import { SPACES_MANAGER_HINT, spaceLabels, workspaceCloseWarnings } from '../../lib/spaces/labels'
 import { closeWorkspaceResources, subscribeWorkspaceResources, workspaceResources, workspaceResourceVersion } from './workspaceResources'
-import { useWorkspaceContext } from './workspaceContext'
+import { useSpacesState, useWorkspaceContext } from './workspaceContext'
 import { MODAL_CONTENT_Z_INDEX, NAVIGATION_Z_INDEX } from './layers'
 import type { ViewIconSet, ViewTabStyle } from '../viewSpec'
 import { tuiIcon, tuiControlLabel } from './icons'
@@ -35,7 +35,7 @@ function SpacesRailView({ theme, width, onManage, iconSet = 'standard', under = 
 }) {
   const context = useWorkspaceContext()!
   useSyncExternalStore(context.controller.subscribeAttention, context.controller.getAttentionVersion, context.controller.getAttentionVersion)
-  const state = useSyncExternalStore(context.controller.subscribe, context.controller.getSnapshot, context.controller.getSnapshot)
+  const state = useSpacesState(context)
   useSyncExternalStore(subscribeWorkspaceResources, workspaceResourceVersion, workspaceResourceVersion)
   const spaceCount = Math.min(4, state.spaces.length)
   // One space is the folder you are in: one row naming it, with the manage controls at its end.
@@ -129,7 +129,7 @@ function WorkspaceTabsView({ theme, width, onManage, under = false, style, iconS
 }) {
   const context = useWorkspaceContext()!
   useSyncExternalStore(context.controller.subscribeAttention, context.controller.getAttentionVersion, context.controller.getAttentionVersion)
-  const state = useSyncExternalStore(context.controller.subscribe, context.controller.getSnapshot, context.controller.getSnapshot)
+  const state = useSpacesState(context)
   useSyncExternalStore(subscribeWorkspaceResources, workspaceResourceVersion, workspaceResourceVersion)
   const space = state.spaces.find(space => space.id === state.activeSpaceId)!
   // Keep tabs at 12 columns, keeping the active workspace visible on narrow

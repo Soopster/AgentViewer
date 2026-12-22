@@ -1,7 +1,8 @@
 // The enabled plugins' strip readings, for a composer strip. Readings are
 // compared before they are stored, so a source that re-emits the same text does
 // not re-render its host.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { useSteadyState } from './steady'
 import { allPluginManifests } from './catalog'
 import { useDisabledPlugins } from './useDisabledPlugins'
 import { watchBundled, type BarItemContext, type BarItemReading } from './barItems'
@@ -29,7 +30,7 @@ export function useStripItems(renderer: PluginRenderer, cwd: string, sessionKey:
 function useReadings(specs: StripItemSpecRef[], cwd: string, sessionKey: string | null, services: BarItemContext['services'], active: boolean) {
   const latest = useRef(services)
   latest.current = services
-  const [readings, setReadings] = useState<Record<string, BarItemReading | undefined>>({})
+  const [readings, setReadings] = useSteadyState<Record<string, BarItemReading | undefined>>({})
   useEffect(() => {
     if (!active || specs.length === 0) return
     const stops = specs.map(spec => {
