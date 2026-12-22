@@ -6,7 +6,7 @@ import React from 'react'
 import assert from 'node:assert/strict'
 import { measureEditText, type ScrollBoxRenderable } from '@opentui/core'
 import { testRender, act } from './testRender'
-import { TranscriptScrollbar, scrollMarkerRows, scrollMarkerTargets, trackThumb, trackOffsetAt, type TranscriptTrack } from './app/ScrollMarkers'
+import { TranscriptScrollbar, scrollMarkerRows, scrollMarkerTargets, trackThumb, steadyThumb, trackOffsetAt, type TranscriptTrack } from './app/ScrollMarkers'
 import { RowHeightIndex } from './rowHeightIndex'
 import { DARK_THEME } from '../theme'
 import type { TuiTranscriptCard } from '../format'
@@ -58,6 +58,23 @@ for (const rows of [2, 13, 40, 90, 200]) {
 assert.deepEqual(trackThumb(trackOf(Array(100).fill(2), 0, 20), 20), { top: 0, size: 2 })
 assert.deepEqual(trackThumb(trackOf(Array(100).fill(2), 180, 20), 20), { top: 18, size: 2 })
 assert.deepEqual(trackThumb(trackOf(Array(100).fill(2), 90, 20), 20), { top: 9, size: 2 })
+{
+  // A card mounted while scrolling down is taller than its estimate: the longer transcript rounds the
+  // thumb a row up, against the wheel. It holds, and still goes back when the reader does.
+  const before = { ...trackOf(Array(100).fill(2), 86, 20), at: { index: 43, row: 0 } }
+  const from = { track: before, thumb: trackThumb(before, 20) }
+  const grown = (at: { index: number; row: number }) => ({ ...trackOf([...Array(99).fill(2), 12], 87, 20), at })
+  assert.equal(from.thumb.top, 9)
+  assert.equal(trackThumb(grown({ index: 43, row: 1 }), 20).top, 8, 'the fixture rounds back')
+  assert.equal(steadyThumb(from, grown({ index: 43, row: 1 }), 20).top, 9, 'the thumb does not move against the scroll')
+  assert.equal(steadyThumb(from, grown({ index: 42, row: 1 }), 20).top, 8, 'scrolling back moves it')
+  assert.equal(steadyThumb(from, grown({ index: 43, row: 0 }), 20).top, 9, 'nor when the correction lands after it')
+  const end = { ...trackOf(Array(100).fill(2), 180, 20), at: { index: 90, row: 0 } }
+  assert.equal(steadyThumb({ track: end, thumb: { top: 17, size: 2 } }, end, 20).top, 18, 'the end of the transcript is exact')
+  assert.equal(steadyThumb(null, grown({ index: 43, row: 1 }), 20).top, 8)
+  const doubled = { ...trackOf(Array(200).fill(2), 87, 20), at: { index: 43, row: 1 } }
+  assert.equal(steadyThumb(from, doubled, 20).top, trackThumb(doubled, 20).top, 'a transcript that really grew is not held')
+}
 assert.equal(trackOffsetAt(trackOf(Array(100).fill(2), 0, 20), 20, 18, 0), 180, 'the last row reaches the end')
 
 // The real thing: 100 cards of two rows, of which the scrollbox mounts a 20-card window.

@@ -791,6 +791,10 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   window being closed). What was restored for a reader is a ref (`restoredReaderStateRef`), since only effects read
   it. Commits per switch 14.2 → 9.3, root renders 4 → 3 (`INPUT_COUNT_RENDERS=1`,
   tab-switch at 500ms a press). No smoke pins the count: a paused reader's own restore render hides the difference.
+- **The transcript scrollbar's thumb never steps one row back on a height correction** (`steadyThumb` in
+  `app/ScrollMarkers.tsx`). A window slide can find the transcript a row longer than estimated, a frame after the
+  scroll, and rounding moved the thumb against the wheel. `readerWindowSmoke` failed on it about one run in six under
+  load; reproduce such a failure with four copies at once.
 - **A workspace switch draws its transcript in the mount's own render**: `sessionDetail` starts from the workspace's
   loader entry instead of null, which had cost a second whole-root render to fill an empty window. 19 switches at 600
   messages: root renders 39 → 19, commits over budget 28 → 19, render time 496 → 414ms. **Measure it with

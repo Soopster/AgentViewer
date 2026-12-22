@@ -54,6 +54,8 @@ export type TranscriptTrack = {
   /** Where the viewport's top sits on that scale. */
   top: number
   viewport: number
+  /** The card at the viewport's top and the row into it: where the reader is, whatever heights are known. */
+  at?: { index: number; row: number }
 }
 
 export const trackTotal = (track: TranscriptTrack) => track.lead + track.cards.total + track.trail
@@ -66,6 +68,23 @@ export function trackThumb(track: TranscriptTrack, rows: number): { top: number;
   const range = total - track.viewport
   const top = Math.round((Math.max(0, Math.min(track.top, range)) / range) * (rows - size))
   return { top, size }
+}
+
+type Thumb = { top: number; size: number }
+/**
+ * The thumb after a scroll. Cards are estimated until they mount, so a sliding window can correct the
+ * transcript's length by a row or so, often a frame after the scroll, and round the thumb back while
+ * the reader is still or moving on. It waits there instead, and the next rows scrolled carry it on.
+ * A larger step is the transcript itself changing, and the ends are always exact.
+ */
+export function steadyThumb(from: { thumb: Thumb; track: TranscriptTrack } | null, track: TranscriptTrack, rows: number): Thumb {
+  const thumb = trackThumb(track, rows)
+  if (!from?.track.at || !track.at) return thumb
+  if (track.top <= 0 || track.top >= trackTotal(track) - track.viewport) return thumb
+  const moved = Math.sign(track.at.index - from.track.at.index || track.at.row - from.track.at.row)
+  const step = thumb.top - from.thumb.top
+  if (Math.abs(step) !== 1 || step === moved || from.thumb.top + thumb.size > rows) return thumb
+  return { top: from.thumb.top, size: thumb.size }
 }
 
 /** The track offset a press on row `row` asks for, keeping the thumb's grab point under the pointer. */
@@ -171,10 +190,11 @@ export function readTranscriptTrack(sb: ScrollBoxRenderable, heights: RowHeightI
   let anchor = low
   while (anchor > first && indexOf(children[anchor]!) === undefined) anchor--
   const anchorTop = children[anchor]!.y - contentY
+  const anchorIndex = indexOf(children[anchor]!)!
   const top = scrollTop < firstTop
     ? (firstIndex === 0 ? scrollTop : heights.offset(firstIndex) - (firstTop - scrollTop))
-    : lead + heights.offset(indexOf(children[anchor]!)!) + (scrollTop - anchorTop)
-  const track: TranscriptTrack = { lead, cards: heights, trail, top, viewport }
+    : lead + heights.offset(anchorIndex) + (scrollTop - anchorTop)
+  const track: TranscriptTrack = { lead, cards: heights, trail, top, viewport, at: { index: anchorIndex, row: scrollTop - anchorTop } }
   // The ends are exact: the window holding the transcript's first or last card at its own edge.
   if (firstIndex === 0 && scrollTop <= 0) track.top = 0
   else if (lastIndex === heights.length - 1 && scrollTop >= scrollHeight - viewport) track.top = trackTotal(track) - viewport
@@ -235,7 +255,7 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
       lastSignature = signature
       const track = readTranscriptTrack(sb, heights, keyIndex)
       if (!track) return
-      const thumb = trackThumb(track, rows)
+      const thumb = steadyThumb(stateRef.current, track, rows)
       const total = trackTotal(track)
       const geometry = `${total}:${track.lead}:${track.cards.length}:${heights?.revision}`
       if (markers && markerSignature !== geometry) {
