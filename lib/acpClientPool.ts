@@ -1,3 +1,4 @@
+import { killProcessTree } from './processTree.mjs'
 import { readAcpPermissionRule } from './acpPermissionRules'
 import { registerProviderDiagnostics } from './providerDiagnostics'
 // Persistent ACP (Agent Client Protocol) subprocess pool for the main
@@ -510,10 +511,8 @@ class AcpClientPool {
     this.cleaningChildren.add(child)
     if (child.exitCode !== null || child.signalCode !== null) return
     const pid = child.pid
-    if (typeof pid !== 'number') {
-      try { child.kill('SIGTERM') } catch { /* already exited */ }
-      return
-    }
+    if (typeof pid !== 'number') return
+    if (process.platform === 'win32') { killProcessTree(child, 'SIGKILL'); return }
     // Both agents spawn their real worker in its own session, escaping this
     // process's group (the actual `claude` CLI for claude-agent-acp; codex
     // app-server's sandboxed exec helper for codex-acp) — a plain group
@@ -527,8 +526,7 @@ class AcpClientPool {
       for (const descendantPid of collectDescendantPids(pid)) {
         try { process.kill(descendantPid, sig) } catch { /* already exited */ }
       }
-      try { process.kill(-pid, sig) } catch { /* already exited */ }
-      try { child.kill(sig) } catch { /* already exited */ }
+      killProcessTree(child, sig)
     }
     killTree('SIGTERM')
     let ticks = 0

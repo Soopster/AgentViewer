@@ -35,6 +35,7 @@
  * runs under vanilla `node`, with no tsx/bun loader — see how it's spawned
  * in bin/agent-viewer.mjs (`spawn(process.execPath, [entrypoint, ...])`).
  */
+import { killProcessTree } from '../lib/processTree.mjs'
 import { spawn } from 'node:child_process'
 import { Readable, Writable } from 'node:stream'
 import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk/unstable'
@@ -149,7 +150,7 @@ export async function runAcpProviderTick(options) {
   child.stderr.on('data', (chunk) => options.onOutput?.(chunk, 'stderr'))
 
   const abortListener = () => {
-    try { child.kill('SIGTERM') } catch { /* already exited */ }
+    killProcessTree(child, 'SIGTERM')
   }
   options.signal?.addEventListener('abort', abortListener, { once: true })
 
@@ -186,7 +187,7 @@ export async function runAcpProviderTick(options) {
   } finally {
     options.signal?.removeEventListener('abort', abortListener)
     if (child.exitCode === null && child.signalCode === null) {
-      try { child.kill('SIGKILL') } catch { /* already exited */ }
+      killProcessTree(child, 'SIGKILL')
     }
     let timer
     const outcome = await Promise.race([closed, new Promise(resolve => { timer = setTimeout(() => resolve(null), 5000) })]).finally(() => clearTimeout(timer))

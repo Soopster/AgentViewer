@@ -23,6 +23,7 @@
 // 5s — so the result is cached and single-flighted, and a stale answer is served
 // immediately while a refresh runs behind it. Without that this would spawn an
 // agent every five seconds, forever.
+import { killProcessTree } from './processTree.mjs'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { Readable, Writable } from 'node:stream'
 import {
@@ -134,12 +135,7 @@ async function withProbe<T>(agentKind: AcpAgentKind, use: (probe: Probe) => Prom
     // End stdin first: the agent sees EOF and stops writing, which is what lets
     // the read side finish cleanly instead of being cut mid-chunk.
     try { child.stdin?.end() } catch { /* already closed */ }
-    try {
-      if (child.pid) process.kill(-child.pid, 'SIGKILL')
-    } catch {
-      // The group may already be gone, or the platform may not have one.
-      try { child.kill('SIGKILL') } catch { /* already gone */ }
-    }
+    killProcessTree(child, 'SIGKILL')
   }
   let settled = false
   const timer = setTimeout(() => { if (!settled) kill() }, PROBE_TIMEOUT_MS)

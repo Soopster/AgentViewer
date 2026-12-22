@@ -1,3 +1,4 @@
+import { killProcessTree } from './processTree.mjs'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -247,6 +248,6 @@ export class AhpTerminalManager {
     terminal.child.stdin.end()
     terminal.child.stdout.destroy()
     terminal.child.stderr.destroy()
-    terminal.child.kill(process.platform === 'win32' ? undefined : 'SIGKILL')
+    killProcessTree(terminal.child, 'SIGKILL')
   }
 }

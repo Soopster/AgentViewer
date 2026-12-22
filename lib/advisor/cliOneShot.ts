@@ -1,6 +1,7 @@
 // A one-turn, tool-less call through a provider's own CLI, for advisors that have no in-process one-shot (Pi, Copilot).
 // The prompt goes on stdin (never argv: it holds a transcript), the CLI runs in an empty scratch directory so there is
 // nothing for it to read, and the answer is its plain output. Anything the CLI persists about the call is removed.
+import { killProcessTree } from '../processTree.mjs'
 import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
@@ -19,7 +20,7 @@ async function runInScratch(run: Run, prompt: string, signal: AbortSignal, clean
     return await new Promise<string>((resolve, reject) => {
       const child = spawn(run.command, run.args, { cwd: scratch, env: { ...process.env, ...run.env }, stdio: ['pipe', 'pipe', 'pipe'], detached: true })
       let out = '', err = '', settled = false
-      const kill = () => { try { if (child.pid) process.kill(-child.pid, 'SIGKILL') } catch {} }
+      const kill = () => killProcessTree(child, 'SIGKILL')
       const finish = (action: () => void) => { if (settled) return; settled = true; clearTimeout(timer); signal.removeEventListener('abort', onAbort); kill(); action() }
       const onAbort = () => finish(() => reject(new Error('The advisor call was cancelled.')))
       const timer = setTimeout(() => finish(() => reject(new Error(`${run.command} did not answer within ${DEADLINE_MS / 1000}s.`))), DEADLINE_MS)

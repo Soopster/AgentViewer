@@ -1,3 +1,4 @@
+import { killProcessTree } from '../../../lib/processTree.mjs'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { resolveLspCommand } from './editorLspCommand'
@@ -309,11 +310,11 @@ export class EditorLspSession {
       child.stdin.write(shutdownFrame(this.nextId++))
     } catch { /* the pipe is already gone */ }
     const timer = setTimeout(() => {
-      if (!child.killed) child.kill('SIGKILL')
+      if (child.exitCode === null && child.signalCode === null) killProcessTree(child, 'SIGKILL')
     }, SHUTDOWN_GRACE_MS)
     timer.unref?.()
     child.once('exit', () => clearTimeout(timer))
-    child.kill()
+    killProcessTree(child, 'SIGTERM')
   }
 
   private handleData(chunk: Buffer): void {

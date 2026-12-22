@@ -6,6 +6,7 @@
 // decides what it hosts: turns started through an attached TUI run server-side,
 // which is what lets them outlive the client.
 
+import { killProcessTree } from '../lib/processTree.mjs'
 import { spawn } from 'node:child_process'
 import { existsSync, openSync, readdirSync, statSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -150,7 +151,7 @@ export async function stopDaemon(port = 3000, graceMs = 8_000) {
   }
   // The daemon leads its own process group (detached), so the web server and
   // its sidecar go with it.
-  const signal = (name) => { try { process.kill(-record.pid, name) } catch { try { process.kill(record.pid, name) } catch {} } }
+  const signal = (name) => killProcessTree({ pid: record.pid }, name)
   signal('SIGTERM')
   const deadline = Date.now() + graceMs
   while (processAlive(record.pid) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100))

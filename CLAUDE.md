@@ -316,6 +316,16 @@ Reads spawn a short-lived agent — listing is agent-scoped, so it cannot ride t
 
 `lib/acpClientPool.ts`'s `cleanupChild` kills the full descendant tree on close/reap, not just the direct subprocess: both agents spawn their real worker in its own session that escapes a plain process-group signal — `claude-agent-acp` execs the actual `claude` CLI as a separate-session child, and `codex-acp`'s app-server spawns its sandboxed exec helper the same way, sometimes moments *after* the initial signal (its own reaction to `session/cancel`/shutdown). A `detached: true` spawn + one `process.kill(-pid, sig)` alone verifiably leaves these orphaned. The fix walks the live tree via `pgrep -P` (`collectDescendantPids`, recursive) and re-polls + re-kills every ~500ms across a 3s SIGTERM window before a final SIGKILL sweep, instead of a single snapshot-then-kill. Verified E2E for both providers with the pool's own process kept alive throughout the check (no pipe-close masking a real leak).
 
+#### Stopping a child stops what it started (load-bearing)
+
+Every stop goes through `killProcessTree` (`lib/processTree.mjs`). Windows has no process groups or signals: a bare
+`child.kill()` there ends a `cmd.exe` or npm shim and leaves the real program (an OpenCode server, a language server, an agent's
+MCP servers) running, and `process.kill(-pid)` does nothing at all. It runs `taskkill /T /F`; without `/F` a console
+program refuses, which had left dev servers running after the TUI exited. POSIX signals the group of a `detached` child, else the child.
+`processTreeSmoke.ts` refuses a new bare kill outside its short list and runs the Windows path against a stand-in `taskkill`
+(four mutations verified). Not verified on a real Windows machine. Not covered: children whose parent has already exited or crashed,
+such as the MCP servers of a Claude CLI that closed by itself. Only a Windows Job Object could end those.
+
 #### Claude warm-pool reuse rules (load-bearing)
 
 `lib/claudePool.ts` keeps one warm `query()` subprocess per session. What forces a respawn is deliberate:

@@ -13,6 +13,7 @@
 // binary shipped as a Tauri sidecar — passed in via `AGENT_VIEWER_TUI_BIN` by
 // `lib.rs` in packaged desktop builds.
 
+import { killProcessTree } from './processTree.mjs'
 import type { ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
@@ -209,18 +210,8 @@ export function killTerminalSession(id: string): void {
     // Windows: no process groups or signals; the pseudoconsole's own kill ends its tree.
     proc.kill()
   } else if (pid != null) {
-    try {
-      process.kill(-pid, 'SIGTERM')
-    } catch {
-      // already gone
-    }
-    setTimeout(() => {
-      try {
-        process.kill(-pid, 'SIGKILL')
-      } catch {
-        // already gone
-      }
-    }, 800).unref()
+    killProcessTree({ pid }, 'SIGTERM')
+    setTimeout(() => killProcessTree({ pid }, 'SIGKILL'), 800).unref()
   }
   session.subscribers.clear()
   sessions.delete(id)

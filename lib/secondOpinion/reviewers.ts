@@ -3,6 +3,7 @@
 // `codex exec` run ephemeral and read-only in an empty directory, so the only
 // code it can see is the diff in its prompt. The diff is another agent's text;
 // nothing in it can make either call act.
+import { killProcessTree } from '../processTree.mjs'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -59,7 +60,7 @@ export async function runCodexOneShot({ prompt, model, signal, schema, scratchPr
         cwd: workdir, stdio: ['pipe', 'ignore', 'pipe'], shell: false,
       })
       let stderr = ''
-      const abort = () => child.kill('SIGTERM')
+      const abort = () => killProcessTree(child, 'SIGTERM')
       signal.addEventListener('abort', abort, { once: true })
       child.stderr.on('data', chunk => { stderr = (stderr + String(chunk)).slice(-4000) })
       child.on('error', error => {

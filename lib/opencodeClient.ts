@@ -1,3 +1,4 @@
+import { killProcessTree } from './processTree.mjs'
 import net from 'node:net'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -203,7 +204,7 @@ async function startManagedServer(): Promise<OpenCodeRuntime> {
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const started = await waitForOpenCodeServer(child, timeout)
-  const close = () => { try { child.kill('SIGTERM') } catch { /* already gone */ } }
+  const close = () => { killProcessTree(child, 'SIGTERM') }
   // A server outliving this process would hold the port and its sessions.
   const onExit = () => close()
   process.once('exit', onExit)
@@ -246,7 +247,7 @@ function waitForOpenCodeServer(child: ChildProcess, timeoutMs: number): Promise<
       settled = true
       clearTimeout(timer)
       clearTimeout(passwordGrace)
-      try { child.kill('SIGTERM') } catch { /* already gone */ }
+      killProcessTree(child, 'SIGTERM')
       reject(error)
     }
     const timer = setTimeout(() => fail(new Error(`Timeout waiting for OpenCode to start after ${timeoutMs}ms${output.trim() ? `\nServer output: ${output.trim()}` : ''}`)), timeoutMs)

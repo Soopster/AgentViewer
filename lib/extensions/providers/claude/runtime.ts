@@ -1,3 +1,4 @@
+import { killProcessTree } from '../../../processTree.mjs'
 import { claudeQuestionAnnotations, claudeQuestionOutcomeCapability, isQuestionUnansweredOutcome, type QuestionAnnotation, type QuestionUnansweredOutcome } from '../../../claudeQuestionOutcomes'
 // Provider architecture extraction: SDK behavior preserved from the session backend.
 import { pendingClaudeDialogs, pendingClaudeElicitations, pendingClaudePermissions, listPendingClaudeElicitations, listPendingClaudePrompts, CLAUDE_PERMISSION_MODES, type PendingClaudePermission, claudePermissionDecision, type ClaudePermissionModeValue, pendingClaudePermissionKey, claudeResultErrorMessage, createClaudeUserDialogBridge, createClaudeDeltaCoalescer } from './helpers'
@@ -275,20 +276,7 @@ export async function runClaudeBangShellCommand(command: string, cwd: string | u
             resolve({ stdout: '', stderr: err instanceof Error ? err.message : 'Failed to run command' });
             return;
         }
-        const killTree = (signal: NodeJS.Signals) => {
-            const pid = child.pid;
-            try {
-                if (pid != null && process.platform !== 'win32') {
-                    process.kill(-pid, signal);
-                    return;
-                }
-            }
-            catch { /* group already gone — fall through to direct kill */ }
-            try {
-                child.kill(signal);
-            }
-            catch { /* already gone */ }
-        };
+        const killTree = (signal: NodeJS.Signals) => killProcessTree(child, signal);
         const append = (current: string, chunk: Buffer): string => {
             if (current.length >= CLAUDE_BANG_SHELL_OUTPUT_CAP) {
                 truncated = true;

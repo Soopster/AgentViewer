@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { killProcessTree } from '../lib/processTree.mjs'
 import { spawn } from 'node:child_process'
 import { accessSync, constants as fsConstants, existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
@@ -303,7 +304,7 @@ Autonomous Coordinator:
 function forwardSignals(child) {
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => {
-      child.kill(signal)
+      killProcessTree(child, signal)
     })
   }
 }
@@ -320,7 +321,7 @@ function superviseChildren(children) {
     if (stopping) return
     stopping = true
     for (const child of children) {
-      if (child.exitCode === null && child.signalCode === null) child.kill(signal)
+      if (child.exitCode === null && child.signalCode === null) killProcessTree(child, signal)
     }
   }
   for (const signal of ['SIGINT', 'SIGTERM']) {
@@ -880,12 +881,12 @@ Run \`agent-viewer coord <subcommand> --help\` for subcommand-specific options.`
     } else {
       const bunLauncher = resolveBunLauncher()
       if (!bunLauncher.command) {
-        child.kill('SIGTERM')
+        killProcessTree(child, 'SIGTERM')
         failMissingBun()
       } else {
         const resolvedAhpPort = Number(ahpPort || process.env.AGENT_VIEWER_AHP_PORT || Number(webPort) + 1)
         if (!Number.isSafeInteger(resolvedAhpPort) || resolvedAhpPort < 1 || resolvedAhpPort > 65535) {
-          child.kill('SIGTERM')
+          killProcessTree(child, 'SIGTERM')
           throw new Error(`Invalid AHP port: ${ahpPort || process.env.AGENT_VIEWER_AHP_PORT}`)
         }
         const ahpEntrypoint = fileURLToPath(new URL('./agent-viewer-ahp.ts', import.meta.url))
@@ -896,7 +897,7 @@ Run \`agent-viewer coord <subcommand> --help\` for subcommand-specific options.`
           { stdio: 'inherit', env: { ...process.env, AGENT_VIEWER_SCHEDULES: '0' } },
         )
         ahp.on('error', (error) => {
-          child.kill('SIGTERM')
+          killProcessTree(child, 'SIGTERM')
           if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
             failMissingBun()
             return

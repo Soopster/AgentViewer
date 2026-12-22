@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { killProcessTree } from '../lib/processTree.mjs'
 import { launchDetachedWorker } from './agent-viewer-coord-detached.mjs'
 import { reconcileWorkerAttempt, workerAttemptUnresolved } from './agent-viewer-coord-attempts.mjs'
 import { spawn } from 'node:child_process'
@@ -117,7 +118,7 @@ function executableCheck(name, ...envNames) {
     child.on('exit', (status) => finish(status))
     timer = setTimeout(() => {
       timedOut = true
-      child.kill('SIGKILL')
+      killProcessTree(child, 'SIGKILL')
     }, PROVIDER_CHECK_TIMEOUT_MS)
     timer.unref?.()
   })
@@ -275,7 +276,9 @@ async function restart() {
     if (!verifiedWorker) {
       throw new Error(`Refusing to signal pid ${record.pid}: it is not the recorded Agent Viewer Coordinator worker`)
     } else {
-      process.kill(Number(record.pid), 'SIGTERM')
+      // POSIX: the worker stops its own provider child. Windows cannot ask, so the tree goes at once.
+      if (process.platform === 'win32') killProcessTree({ pid: Number(record.pid) }, 'SIGKILL')
+      else process.kill(Number(record.pid), 'SIGTERM')
       const deadline = Date.now() + WORKER_STOP_TIMEOUT_MS
       while (processAlive(Number(record.pid)) && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 50))

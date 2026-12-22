@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { killProcessTree } from '../lib/processTree.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { appendFile, chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
@@ -76,16 +77,7 @@ function providerChildRunning(child) {
 
 function signalProviderChild(child, signal) {
   if (!providerChildRunning(child)) return
-  let signaled = false
-  if (process.platform !== 'win32' && Number.isInteger(child.pid)) {
-    try {
-      process.kill(-child.pid, signal)
-      signaled = true
-    } catch { /* process group may already be gone */ }
-  }
-  if (!signaled) {
-    try { child.kill(signal) } catch { /* child may have exited between checks */ }
-  }
+  killProcessTree(child, signal)
 }
 
 function clearProviderChild(child) {

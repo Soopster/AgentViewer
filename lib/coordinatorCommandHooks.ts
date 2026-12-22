@@ -1,3 +1,4 @@
+import { killProcessTree } from './processTree.mjs'
 import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -89,7 +90,7 @@ export function runCommandHook(hook: CoordinatorCommandHook, payload: Coordinato
       resolve()
       return
     }
-    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
+    const timer = setTimeout(() => killProcessTree(child, 'SIGKILL'), timeoutMs)
     const done = () => { clearTimeout(timer); resolve() }
     child.on('error', done)
     child.on('exit', done)

@@ -1,4 +1,5 @@
 // Where a thread works: its own git worktree, made ready by the project's setup command.
+import { killProcessTree } from '../processTree.mjs'
 import { execFile, spawn } from 'node:child_process'
 import type { ProjectWorktree } from './model'
 
@@ -32,7 +33,7 @@ export function runSetupCommand(command: string, worktree: ProjectWorktree, sign
     let output = '', stopped = ''
     // Its own process group, so stopping it also stops what it started.
     const child = spawn(command, { shell: true, cwd: worktree.path, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, AGENT_VIEWER_REPOSITORY: worktree.repoRoot } })
-    const kill = (name: NodeJS.Signals) => { try { if (process.platform === 'win32') child.kill(name); else if (child.pid) process.kill(-child.pid, name) } catch { /* already gone */ } }
+    const kill = (name: NodeJS.Signals) => killProcessTree(child, name)
     const stop = (why: string) => { if (stopped) return; stopped = why; kill('SIGTERM'); setTimeout(() => kill('SIGKILL'), 3_000).unref?.() }
     const abort = () => stop('The setup command was stopped')
     const timer = setTimeout(() => stop(`The setup command took longer than ${Math.round(timeoutMs / 60_000)} minutes`), timeoutMs)
