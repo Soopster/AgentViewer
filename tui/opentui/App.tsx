@@ -838,9 +838,16 @@ function OpenTuiWorkspace({
   })
   const surfacePanelPlacement = viewSpec.sidePanelPlacement ?? globalSurfacePanelPlacement
   const setSelectedSessionKey = setSelectedSessionKeyState
-  // Only the mounted reader owns a strong reference. On remount the selection
-  // effect reuses the budgeted loader entry or reloads an evicted transcript.
-  const [sessionDetail, setSessionDetail] = useState<TuiSessionDetail | null>(null)
+  // Only the mounted reader owns a strong reference. A remount (a workspace switch) starts from
+  // the loader's entry, so the transcript is in its first render rather than a second one after
+  // it; the selection effect still checks it and reloads an evicted or stale one.
+  const detailLoader = useTranscriptSessionLoader()
+  const [sessionDetail, setSessionDetail] = useState<TuiSessionDetail | null>(() => {
+    const shown = selectedSessionKey ? sessions.find(session => sessionKey(session) === selectedSessionKey) : undefined
+    const detail = shown && !shown.isPending ? detailLoader.peek(shown, density, showToolCalls)?.detail : undefined
+    if (detail) sessionDetailOwnerKeys.set(detail, selectedSessionKey!)
+    return detail ?? null
+  })
   const sessionDetailRef = useRef<TuiSessionDetail | null>(sessionDetail)
   useLayoutEffect(() => {
     sessionDetailRef.current = sessionDetail

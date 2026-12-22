@@ -94,6 +94,18 @@ if (framesWithoutStrip) fail(`the tab strip closed for ${framesWithoutStrip} fra
 if (areaTops.size !== 1) fail(`the transcript moved between rows ${[...areaTops].join(', ')} while browsing`)
 if (perSelection > 10) fail(`the root rendered ${perSelection} times per selection`)
 
+// Coming back to a workspace draws its transcript in the first render. It used to draw an empty
+// window and render the whole root again to fill it.
+const controller = spacesController!
+const home = controller.activeWorkspace()!
+await act(async () => { controller.addWorkspace(controller.activeSpace()!.id) }); await settle(900)
+if (controller.activeWorkspace()!.id === home.id) fail('the second workspace did not open')
+const beforeReturn = readRootRenderCount()
+await act(async () => { controller.activate(controller.activeSpace()!.id, home.id) }); await settle(900)
+const returnRenders = readRootRenderCount() - beforeReturn
+if (!/preview-window-\d says 11/.test(setup.captureCharFrame())) fail(`the transcript did not come back with its workspace:\n${setup.captureCharFrame()}`)
+if (returnRenders !== 1) fail(`returning to a workspace rendered the root ${returnRenders} times`)
+
 // With a tool window focused last, the preview's own window still takes the next session, in its place.
 const runtime = spacesController!.runtime(spacesController!.activeWorkspace()!)
 const { arrangePaneTree } = await import('./windowSplitTree')
