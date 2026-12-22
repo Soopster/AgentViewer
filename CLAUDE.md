@@ -717,6 +717,12 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   - Root renders: typing in the session search 49 → 0, the command palette 48 → 0, the `/` menu 47 → 8. Render time per key 3.2 → 1.3ms,
     3.0 → 0.6ms and 3.2 → 0.8ms. Browsing is level; a tab switch and a workspace switch cost ~0.4-0.6ms more, for the ~50 `Drawn` regions
     visited whenever the root does render. `rootStateSmoke.tsx`.
+- **A step along the rail moves a highlight, not the selection** (`app/railBrowse.ts`). The selection is the root's, so a step used to render
+  the whole app to move one row's colour, and again when the session opened. The highlight is a cell; the session it rests on is
+  selected, placed in its window and drawn in one render, once its transcript is read (or 150ms later). **Any key but a rail step selects the
+  highlighted session first** (`flushSync` at the top of the root's key handler), and `setSelectedSessionKey` ends the browsing, so
+  new code never sees a highlight ahead of the selection. Render per step with `j` held 6.4 → 1.9ms, per session opened ~22 → ~16ms; what
+  is left of that is mostly the new transcript's cards. `railBrowseSmoke.tsx`.
 - **Setting state to an equal value usually still renders the component once**, so the root's state hooks are `useDistinctState`,
   whose setter skips equal values (`useWorkspaceState`'s does too). Root renders
   per selection or tab switch 3 → 2, per view change 1.5 → 1, and commits per streamed delta 3 → 2. `INPUT_COUNT_SETS=1` with `INPUT_COUNT_RENDERS=1`

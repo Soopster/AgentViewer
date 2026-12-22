@@ -17,6 +17,7 @@ import { useStableEvent } from '../../useStableEvent'
 import { sessionTranscriptUpdatedAt } from '../../sessionRefreshPolicy'
 import { warmTranscriptAsync } from '../../sessionDetailWorkerClient'
 import { type ContextUsage, type ProviderSelection, type RunningSessionRef, type Session } from '../../../../lib/types'
+import type { RailBrowse } from '../railBrowse'
 import { type SidebarEntry } from '../types'
 import { VELOCITY_SCROLL_RESET_MS, VELOCITY_SCROLL_RAMP_MS, VELOCITY_SCROLL_MAX_STEP } from '../layoutConstants'
 import { clamp } from '../util'
@@ -71,8 +72,7 @@ export type UseRefreshSelectedSessionDetailGroupContext = {
   resumeMarkerKeyCell: Cell<string | null>
   transcriptIndexByKey: TranscriptIndexLookup
   setSidebarSubagentCursor: React.Dispatch<React.SetStateAction<string | null>>
-  setSelectedSessionKey: React.Dispatch<React.SetStateAction<string | null>>
-  setComposerPaneTargetKey: React.Dispatch<React.SetStateAction<string | null>>
+  railBrowse: RailBrowse
   sidebarEntriesCell: ReadableCell<SidebarEntry[]>
   selectedSidebarEntryIndexCell: ReadableCell<number>
   sidebarSubagentCursorCell: Cell<string | null>
@@ -123,8 +123,8 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     setLiveTranscriptMessages, liveToolIndexesRef, liveToolInputJsonRef, setComposerLiveText,
     setAwaitingPersistedTurn, sessionDetailRef, visibleTranscriptCards, jumpToTranscriptIndex,
     setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKeyCell,
-    transcriptIndexByKey, setSidebarSubagentCursor, setSelectedSessionKey,
-    setComposerPaneTargetKey, sidebarEntriesCell, selectedSidebarEntryIndexCell, sidebarSubagentCursorCell, selectedSession,
+    transcriptIndexByKey, setSidebarSubagentCursor, railBrowse,
+    sidebarEntriesCell, selectedSidebarEntryIndexCell, sidebarSubagentCursorCell, selectedSession,
     readCursorIndex, setTranscriptCursorKey, groupedToolView, resolvedExpandedKeys,
     agentToolCursorByGroupKeyCell, setAgentToolCursorByGroupKey, velocityScrollEnabled,
     velocityScrollStateRef, height, focusMode, searchMatchesCell, searchMatchIndexCell,
@@ -206,18 +206,18 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
 
   const focusSidebarEntry = useStableEvent((entry: SidebarEntry | undefined) => {
     if (!entry) return
-    if (entry.type === 'project' || (entry.type === 'subagent' && entry.entry.kind === 'summary')) setSidebarSubagentCursor(entry.key)
+    if (entry.type === 'project' || (entry.type === 'subagent' && entry.entry.kind === 'summary')) { railBrowse.cancel(); setSidebarSubagentCursor(entry.key) }
     else {
       setSidebarSubagentCursor(null)
       const session = sidebarEntrySession(entry)
-      if (session) { const key = sessionKey(session); setSelectedSessionKey(key); setComposerPaneTargetKey(key) }
+      if (session) railBrowse.browse(session)
     }
     setError(null)
   })
   const moveSelection = useStableEvent((delta: number) => {
     const sidebarEntries = sidebarEntriesCell.get(), sidebarSubagentCursor = sidebarSubagentCursorCell.get(), selectedSidebarEntryIndex = selectedSidebarEntryIndexCell.get()
     if (!sidebarEntries.length) return
-    const current = sidebarSubagentCursor ?? (selectedSession ? sessionKey(selectedSession) : null)
+    const current = sidebarSubagentCursor ?? railBrowse.browsedKeyCell.get() ?? (selectedSession ? sessionKey(selectedSession) : null)
     // The reveal index already locates the highlighted row. A closed reader
     // can retain a different rail cursor, so preserve the fallback in that case.
     const highlighted = sidebarEntries[selectedSidebarEntryIndex]

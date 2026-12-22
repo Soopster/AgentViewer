@@ -92,7 +92,7 @@ const shown = frame.match(/preview-window-(\d) says 11/)![1]
 if (new RegExp(`preview-window-(?!${shown})\\d says`).test(frame)) fail(`more than one session has a window:\n${frame}`)
 if (framesWithoutStrip) fail(`the tab strip closed for ${framesWithoutStrip} frames while browsing`)
 if (areaTops.size !== 1) fail(`the transcript moved between rows ${[...areaTops].join(', ')} while browsing`)
-if (perSelection > 10) fail(`the root rendered ${perSelection} times per selection`)
+if (perSelection > 3) fail(`the root rendered ${perSelection} times per selection`)
 
 // Coming back to a workspace draws its transcript in the first render. It used to draw an empty
 // window and render the whole root again to fill it.

@@ -379,6 +379,8 @@ export type SessionDetailLoadEffectContext = {
   awaitingPersistedTurnRef: React.MutableRefObject<boolean>
   liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
   refreshSelectedSessionDetail: (session: Session, foreground?: boolean) => Promise<void>
+  /** The session the rail opened in the render that selected it. */
+  browsedSessionOpenedRef: React.RefObject<string | null>
 }
 
 export function runSessionDetailLoadEffect(ctx: SessionDetailLoadEffectContext) {
@@ -386,9 +388,11 @@ export function runSessionDetailLoadEffect(ctx: SessionDetailLoadEffectContext) 
     bootstrapped, selectedSessionTarget, selectedSession, setSessionDetail, setLoadingDetail,
     setError, navSelectStartRef, sessionsByKeyRef, loader, densityRef, showToolCallsRef,
     sessionDetailMtimeRef, sessionDetailCacheRef, awaitingPersistedTurnRef,
-    liveTranscriptBaselineRef, refreshSelectedSessionDetail,
+    liveTranscriptBaselineRef, refreshSelectedSessionDetail, browsedSessionOpenedRef,
   } = ctx
   if (!bootstrapped) return
+  const alreadyOpened = browsedSessionOpenedRef.current
+  browsedSessionOpenedRef.current = null
   if (!selectedSessionTarget || selectedSession?.isPending) {
     setSessionDetail(null)
     setLoadingDetail(false)
@@ -404,6 +408,7 @@ export function runSessionDetailLoadEffect(ctx: SessionDetailLoadEffectContext) 
   const target = selectedSessionTarget
   const navStartedAt = performance.now()
   const targetKey = sessionKey(target)
+  if (alreadyOpened === targetKey) return
   navSelectStartRef.current = { key: targetKey, at: navStartedAt }
   const targetLastModified = sessionTranscriptUpdatedAt(target, sessionsByKeyRef.current.get(targetKey))
   const shared = loader.peek(target, densityRef.current, showToolCallsRef.current)

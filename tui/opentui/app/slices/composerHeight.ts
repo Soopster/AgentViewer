@@ -102,14 +102,13 @@ export function useComposerHeightGroup(ctx: UseComposerHeightGroupContext) {
     const model = formatModelChipValue(rawModel)
     return model && model.toLowerCase() !== 'unknown' ? model : null
   }, [composerTargetSession, composerTargetSessionInfo, selectedSessionKey])
-  const composerModelLookupSettled = useDerived([tuiReportedModelByKeyCell], () => Boolean(
+  const composerModelLookupSettledCell = useDerivedCell([tuiReportedModelByKeyCell], () => Boolean(
     composerTargetSessionIdentity
     && Object.prototype.hasOwnProperty.call(tuiReportedModelByKeyCell.get(), composerTargetSessionIdentity),
-  ))
-  const composerModelKnown = useDerived([composerCurrentModelCell], () => Boolean(composerCurrentModelCell.get()))
+  ), [composerTargetSessionIdentity])
 
   return {
     presentationHidesComposer, composerDockHeight, composerDockTextareaHeight,
-    composerTargetSessionInfo, composerCurrentModelCell, composerModelLookupSettled, composerModelKnown,
+    composerTargetSessionInfo, composerCurrentModelCell, composerModelLookupSettledCell,
   }
 }

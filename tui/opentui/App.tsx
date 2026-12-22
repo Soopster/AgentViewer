@@ -167,7 +167,7 @@ import { mainTranscriptBudget } from './sessionCacheBudget'
 
 import { setBorderTheme } from './borderThemes'
 import { registerRootKeyDispatch } from './mouseKeys'
-import { useKeyboard, usePaste, useRenderer, useSelectionHandler, useTerminalDimensions } from '@opentui/react'
+import { flushSync, useKeyboard, usePaste, useRenderer, useSelectionHandler, useTerminalDimensions } from '@opentui/react'
 import {
   formatProviderLabel,
   formatSessionProject,
@@ -489,6 +489,7 @@ import { useActiveStripIndexGroup } from './app/slices/activeStripIndex'
 import { useTranscriptViewportRowsGroup } from './app/slices/transcriptViewportRows'
 import { useVisibleTabsGroup } from './app/slices/visibleTabs'
 import { LiveTurnProvider } from './liveTurn'
+import { isRailStep, useRailBrowse } from './app/railBrowse'
 import { openReasoning } from './app/overlays/LiveTurnPreviews'
 import { liveService } from './shell/liveServices'
 import { useSplitPaneRunningKeysGroup } from './app/slices/splitPaneRunningKeys'
@@ -852,7 +853,16 @@ function OpenTuiWorkspace({
     })
   })
   const surfacePanelPlacement = viewSpec.sidePanelPlacement ?? globalSurfacePanelPlacement
-  const setSelectedSessionKey = setSelectedSessionKeyState
+  // Whatever selects a session by name ends the browsing that was under way.
+  const setSelectedSessionKey: typeof setSelectedSessionKeyState = useStableEvent((action) => { railBrowse.cancel(); setSelectedSessionKeyState(action) })
+  const browsedSessionOpenedRef = useRef<string | null>(null)
+  const railBrowse = useRailBrowse({
+    selectedKey: selectedSessionKey,
+    select: (key) => { setSelectedSessionKeyState(key); setComposerPaneTargetKey(key) },
+    open: (session) => openBrowsedSession(session),
+    read: (session, since) => readBrowsedSession(session, since),
+  })
+  const { browsedKeyCell } = railBrowse
   // Only the mounted reader owns a strong reference. A remount (a workspace switch) starts from
   // the loader's entry, so the transcript is in its first render rather than a second one after
   // it; the selection effect still checks it and reloads an evicted or stale one.
@@ -1824,11 +1834,13 @@ function OpenTuiWorkspace({
   const sidebarSubagentCursorCell = useCell<string | null>(null), setSidebarSubagentCursor = sidebarSubagentCursorCell.set
   useEffect(() => { setSidebarSubagentCursor(null) }, [selectedSessionKey])
   useCellEffect([sidebarEntriesCell, sidebarSubagentCursorCell], () => { const sidebarSubagentCursor = sidebarSubagentCursorCell.get(), sidebarEntries = sidebarEntriesCell.get(); if (sidebarSubagentCursor && !sidebarEntries.some(entry => entry.key === sidebarSubagentCursor)) setSidebarSubagentCursor(null) })
-  const selectedSidebarEntryIndexCell = useDerivedCell([sidebarEntriesCell, sidebarSubagentCursorCell], () => {
+  // The row the rail highlights. Selecting the session it is already on leaves this as it was, and the rail with it.
+  const listedSelectionKey = selectedIndex >= 0 && sessions[selectedIndex] ? sessionKey(sessions[selectedIndex]) : null
+  const highlightedSessionKeyCell = useDerivedCell([browsedKeyCell], () => browsedKeyCell.get() ?? listedSelectionKey, [listedSelectionKey])
+  const selectedSidebarEntryIndexCell = useDerivedCell([sidebarEntriesCell, sidebarSubagentCursorCell, highlightedSessionKeyCell], () => {
     const sidebarSubagentCursor = sidebarSubagentCursorCell.get(), sidebarEntries = sidebarEntriesCell.get()
     if (sidebarSubagentCursor) { const child = sidebarEntries.findIndex(entry => entry.key === sidebarSubagentCursor); if (child >= 0) return child }
-    const selected = selectedIndex >= 0 ? sessions[selectedIndex] : null
-    const selectedKey = selected && sessionKey(selected)
+    const selectedKey = highlightedSessionKeyCell.get()
     const idx = selectedKey
       ? sidebarEntries.findIndex((entry) => {
           const entrySession = sidebarEntrySession(entry)
@@ -1836,7 +1848,7 @@ function OpenTuiWorkspace({
         })
       : -1
     return idx >= 0 ? idx : 0
-  }, [selectedIndex, sessions])
+  }, [])
 
 
   // The rail owns this state now (coordinatorStore). The root needs only the
@@ -1881,7 +1893,7 @@ function OpenTuiWorkspace({
   const composerDockChromeHeight = (fullscreenMode ? 1 : COMPOSER_DOCK_CHROME_HEIGHT) + stripExtraRows
   const {
     presentationHidesComposer, composerDockHeight, composerDockTextareaHeight,
-    composerTargetSessionInfo, composerCurrentModelCell, composerModelLookupSettled, composerModelKnown,
+    composerTargetSessionInfo, composerCurrentModelCell, composerModelLookupSettledCell,
   } = useComposerHeightGroup({
     composerHeightPreference: manualComposerHeight, composerSize: viewSpec.composerSize, stripExtraRows,
     embeddedComposer, composerDraftLines, height, reservedHeaderRows: headerRows, fullscreenMode, composerDockChromeHeight,
@@ -1897,7 +1909,7 @@ function OpenTuiWorkspace({
   } = useComposerReadouts({
     composerTargetSession, selectedSessionKey, contextUsageCell,
     sessionContextUsageCacheRef, composerPermissionModeCell, theme, composerCurrentModelCell,
-    composerAccentColor, composerModelLookupSettled, tuiEffortCell, tuiOpenCodeAgentCell,
+    composerAccentColor, composerModelLookupSettledCell, tuiEffortCell, tuiOpenCodeAgentCell,
     composerCodexModeCell, composerCodexApprovalCell, tuiCopilotModeCell, composerCopilotPermissionModeCell,
     composerCopilotContextTierCell, composerEnableWorkflowCell, composerTargetSessionInfo,
     selectedDocument: sessionDetail && rawDocument(sessionDetail), viewSpec,
@@ -2479,6 +2491,26 @@ function OpenTuiWorkspace({
   const showSelectedSessionInWindow = useStableEvent(() => {
     if (selectedSession && selectedSessionKey) placeSessionInWindow(selectedSessionKey)
   })
+  // The session the rail's highlight came to rest on, in the render that selects it.
+  const openBrowsedSession = useStableEvent((session: Session) => {
+    const key = sessionKey(session)
+    placeSessionInWindow(key)
+    if (!bootstrapped || session.isPending) return
+    selectedSessionKeyRef.current = key
+    browsedSessionOpenedRef.current = key
+    void refreshSelectedSessionDetail(session, true)
+  })
+  const readBrowsedSession = useStableEvent((session: Session, since: number) => {
+    const key = sessionKey(session)
+    navSelectStartRef.current = { key, at: since }
+    const revision = sessionTranscriptUpdatedAt(session, sessionsByKeyRef.current.get(key))
+    // A running session is read again whatever is at hand, and a read under way takes the next one when it ends.
+    if (session.isPending || revision === undefined || foregroundLoadInFlightRef.current || liveTranscriptBaselineRef.current.has(key)
+      || runningSessionsRef.current.some(running => sessionKey(running) === key)) return null
+    const held = loader.peek(session, densityRef.current, showToolCallsRef.current)
+    if (held?.revision !== undefined && held.revision >= revision) return null
+    return loader.read(session, densityRef.current, showToolCallsRef.current, revision)
+  })
   // Called with the selection itself where the target is known (a tab), so the root renders once
   // for both; the effect above then finds the session already laid out.
   const placeSessionInWindow = useStableEvent((key: string) => {
@@ -2758,9 +2790,9 @@ function OpenTuiWorkspace({
   // The composer can explicitly target another window's session. Resolve
   // metadata for that actual target
   // instead of waiting for a reader-detail load that may never happen.
-  useEffect(() => {
+  useCellEffect([composerCurrentModelCell, composerModelLookupSettledCell], () => {
     const targetKey = composerTargetSessionIdentity
-    if (!bootstrapped || !targetKey || composerModelKnown || composerModelLookupSettled) return
+    if (!bootstrapped || !targetKey || composerCurrentModelCell.get() || composerModelLookupSettledCell.get()) return
     const target = composerTargetSessionRef.current
     if (!target || sessionKey(target) !== targetKey) return
     // The selected session's transcript is being read, which brings its model or asks for it.
@@ -2768,7 +2800,7 @@ function OpenTuiWorkspace({
     if (target.provider === 'claude-acp' || target.provider === 'codex-acp' || target.provider === 'acp') return
     const cached = sessionDetailCacheRef.current.get(targetKey) ?? null
     refreshSessionMetadata(target, false, cached ?? undefined, cached, false)
-  }, [bootstrapped, composerModelKnown, composerModelLookupSettled, composerTargetSessionIdentity, refreshSessionMetadata, selectedSessionKey])
+  }, [bootstrapped, composerTargetSessionIdentity, refreshSessionMetadata, selectedSessionKey])
   const {
     refreshSelectedSessionDetail, prefetchSessionDetail, jumpToTranscriptTail,
     jumpToUnreadBoundary, jumpToResumeMarker, focusSidebarEntry, moveSelection, moveCursor,
@@ -2786,8 +2818,8 @@ function OpenTuiWorkspace({
     setLiveTranscriptMessages, liveToolIndexesRef, liveToolInputJsonRef, setComposerLiveText,
     setAwaitingPersistedTurn, sessionDetailRef, visibleTranscriptCards, jumpToTranscriptIndex,
     setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKeyCell,
-    transcriptIndexByKey, setSidebarSubagentCursor, setSelectedSessionKey,
-    setComposerPaneTargetKey, sidebarEntriesCell, selectedSidebarEntryIndexCell, sidebarSubagentCursorCell, selectedSession,
+    transcriptIndexByKey, setSidebarSubagentCursor, railBrowse,
+    sidebarEntriesCell, selectedSidebarEntryIndexCell, sidebarSubagentCursorCell, selectedSession,
     readCursorIndex, setTranscriptCursorKey, groupedToolView, resolvedExpandedKeys,
     agentToolCursorByGroupKeyCell, setAgentToolCursorByGroupKey, velocityScrollEnabled,
     velocityScrollStateRef, height, focusMode, searchMatchesCell, searchMatchIndexCell,
@@ -4084,12 +4116,11 @@ function OpenTuiWorkspace({
 
 
   const revealSidebarRow = useRef<RevealRow | null>(null)
-  const sidebarRowElementsCell = useDerivedCell([sidebarEntriesCell, sidebarSubagentCursorCell, buildSidebarRowCell], () => {
+  const sidebarRowElementsCell = useDerivedCell([sidebarEntriesCell, sidebarSubagentCursorCell, highlightedSessionKeyCell, buildSidebarRowCell], () => {
     const sidebarEntries = sidebarEntriesCell.get(), sidebarSubagentCursor = sidebarSubagentCursorCell.get(), buildSidebarRow = buildSidebarRowCell.get()
-    const selected = selectedIndex >= 0 ? sessions[selectedIndex] : null
-    return <VirtualSidebarRows entries={sidebarEntries} selectedKey={sidebarSubagentCursor ?? (selected ? sessionKey(selected) : null)} build={buildSidebarRow}
+    return <VirtualSidebarRows entries={sidebarEntries} selectedKey={sidebarSubagentCursor ?? highlightedSessionKeyCell.get()} build={buildSidebarRow}
       density={density} explorer={railExplorer} scroll={sidebarScrollRef} reveal={revealSidebarRow} />
-  }, [selectedIndex, sessions, density, railExplorer, sidebarScrollRef])
+  }, [density, railExplorer, sidebarScrollRef])
 
   // Stable scrollbar config objects so the two long-lived <scrollbox>
   // renderables don't see a fresh prop reference on every render.
@@ -4318,7 +4349,7 @@ function OpenTuiWorkspace({
     bootstrapped, selectedSessionTarget, selectedSession, setSessionDetail, setLoadingDetail,
     setError, navSelectStartRef, sessionsByKeyRef, loader, densityRef, showToolCallsRef,
     sessionDetailMtimeRef, sessionDetailCacheRef, awaitingPersistedTurnRef,
-    liveTranscriptBaselineRef, refreshSelectedSessionDetail,
+    liveTranscriptBaselineRef, refreshSelectedSessionDetail, browsedSessionOpenedRef,
   }), [bootstrapped, loader, refreshSelectedSessionDetail, selectedSession?.isPending, selectedSessionIdentity, selectedSessionTarget])
 
   // Close the nav-latency sample: this effect runs after the commit that put the
@@ -7128,6 +7159,8 @@ function OpenTuiWorkspace({
   })
 
   useKeyboard(rootKeyHandlerRef.current = (key) => {
+    // A key that acts on the highlighted session needs it selected, and the handler that render makes.
+    if (key.eventType !== 'release' && browsedKeyCell.get() && !isRailStep(key) && flushSync(railBrowse.settle)) { rootKeyHandlerRef.current?.(key); return }
     const sentHistory = sentHistoryCell.get()
     const interruptPressActive = interruptPressActiveCell.get()
     const commandChordPending = commandChordPendingCell.get(), splitChordPending = splitChordPendingCell.get(), livePromptSuggestion = livePromptSuggestionCell.get(), searchMatches = searchMatchesCell.get(), normalizedSearchQuery = normalizedSearchQueryCell.get()
