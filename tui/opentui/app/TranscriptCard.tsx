@@ -1215,9 +1215,12 @@ export function TranscriptCardInner({
   // What a command printed goes under the diff of what it changed, or it buries the diff.
   const outputBelowDiff = card.category === 'diff' ? visibleBodyLines.filter(line => line.belowDiff) : []
   const shownBodyLines = outputBelowDiff.length > 0 ? visibleBodyLines.filter(line => !line.belowDiff) : visibleBodyLines
-  const renderBodyLines = (lines: TuiTranscriptCardLine[], part: string) => groupLinesByBackground(lines, (line) => transcriptBackground(line, theme) ?? cardBg).map((group) => (
-    <box key={`${card.key}:${part}:${group.start}`} paddingX={1} backgroundColor={group.background}>
-      <SpanText fg={bubbleTextColor} wrapMode="none" selectable {...selectionColors}>
+  // A line group on the card's own background needs no box of its own: padding is all it would add.
+  const renderBodyLines = (lines: TuiTranscriptCardLine[], part: string) => groupLinesByBackground(lines, (line) => transcriptBackground(line, theme) ?? cardBg).map((group) => {
+    const key = `${card.key}:${part}:${group.start}`
+    const ownBackground = group.background !== cardBg
+    const text = (
+      <SpanText key={ownBackground ? undefined : key} marginX={ownBackground ? undefined : 1} fg={bubbleTextColor} wrapMode="none" selectable {...selectionColors}>
         {group.lines.map((line, offset) => {
           const lineIndex = group.start + offset
           const lineColor = imessageUserBubble ? bubbleTextColor : transcriptColor(line, theme)
@@ -1237,33 +1240,18 @@ export function TranscriptCardInner({
           )
         })}
       </SpanText>
-    </box>
-  ))
-  return (
-    <box
-      flexDirection="column"
-      marginBottom={densityState.cardGap}
-      alignSelf={centeredCard ? 'center' : undefined}
-      width={readableCardWidth}
-    >
-      {landmarks.map((landmark, landmarkIndex) => {
-        const color = landmark.kind === 'resume'
-          ? theme.cyan
-          : landmark.kind === 'unread'
-            ? theme.amber
-            : landmark.kind === 'day'
-              ? theme.violet
-              : theme.dim
-        return (
-          <box key={`${card.key}:landmark:${landmarkIndex}`} paddingX={1}>
-            <text fg={color} selectable {...selectionColors} {...turnSummaryMouseProps(landmark)}>{fitText(landmark.text, landmarkWidth)}</text>
-          </box>
-        )
-      })}
-
+    )
+    return ownBackground ? <box key={`${key}:band`} paddingX={1} backgroundColor={group.background}>{text}</box> : text
+  })
+  // With nothing above it and the row's full width, the card is the row. Keyed apart from the wrapped
+  // form: a card that gains a landmark must not hand its border to the wrapper.
+  const wrapped = landmarks.length > 0 || Boolean(userBubble) || cardWidth !== readableCardWidth
+  const row = { marginBottom: densityState.cardGap, alignSelf: centeredCard ? 'center' as const : undefined }
+  const body = (
       <box
+        key="card"
         id={`${card.images?.length ? 'card-content' : 'card'}:${card.key}`}
-        alignSelf={userBubble ? 'flex-end' : undefined}
+        {...(wrapped ? { alignSelf: userBubble ? 'flex-end' as const : undefined } : row)}
         width={cardWidth}
         // Use an explicit empty edge set for the borderless stream/chat
         // presentation. The native renderer can retain a prior `border=true`
@@ -1273,6 +1261,8 @@ export function TranscriptCardInner({
         borderColor={streamMode ? undefined : borderColor}
         backgroundColor={cardBg}
         flexDirection="column"
+        paddingLeft={densityState.bodyIndent}
+        paddingBottom={densityState.bodyPad}
         title={streamMode ? undefined : cardTitle}
         titleColor={streamMode ? undefined : cardTitleColor}
         onMouseDown={(event) => {
@@ -1280,7 +1270,6 @@ export function TranscriptCardInner({
           onSelectCard(card.key)
         }}
       >
-        <box flexDirection="column" paddingLeft={densityState.bodyIndent} paddingBottom={densityState.bodyPad}>
           {expandedDiffLabel ? (
             <box id={`expanded-diff-header:${card.key}`} width={bodyInnerWidth + 1} paddingLeft={1}>
               <SpanText fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none" selectable {...selectionColors}>
@@ -1294,11 +1283,9 @@ export function TranscriptCardInner({
             // Keyed apart from the fallback branch: both are a box holding one <text>, and a reused
             // text loses its `content` prop when the fallback (children) replaces it, which
             // OpenTUI 0.6.6 resets to undefined and refuses to paint.
-            <box key="md-paragraph" paddingX={1}>
-              {/* One plain paragraph: drawn identically without <markdown> — see isPlainMarkdownParagraph. */}
-              <text content={paragraphContent(card.markdownContent, theme, bubbleTextColor)}
+            // One plain paragraph: drawn identically without <markdown> — see isPlainMarkdownParagraph.
+              <text key="md-paragraph" marginX={1} content={paragraphContent(card.markdownContent, theme, bubbleTextColor)}
                 fg={bubbleTextColor} width={markdownWidth} wrapMode="word" selectable {...selectionColors} />
-            </box>
           ) : shouldRenderSyntaxMarkdown && card.markdownContent && syntaxStyle ? (
             <box paddingX={1}>
               <SelectableMarkdown
@@ -1664,16 +1651,31 @@ export function TranscriptCardInner({
             <box flexDirection="column" marginTop={1}>{renderBodyLines(outputBelowDiff, 'output')}</box>
           ) : null}
           {isThinkingCard ? (
-            <box paddingX={1} marginTop={bodyLines.length > 0 ? 1 : 0}>
-              <text fg={thinkingMode ? theme.cyan : theme.dim}>
+              <text marginX={1} marginTop={bodyLines.length > 0 ? 1 : 0} fg={thinkingMode ? theme.cyan : theme.dim}>
                 {thinkingMode ? '✦ thinking shown · i to fold' : isExpanded ? 'Enter to collapse thinking transcript' : 'Enter to view thinking transcript'}
               </text>
-            </box>
           ) : null}
-        </box>
       </box>
-    </box>
   )
+  return wrapped ? (
+    <box key="row" flexDirection="column" {...row} width={readableCardWidth}>
+      {landmarks.map((landmark, landmarkIndex) => {
+        const color = landmark.kind === 'resume'
+          ? theme.cyan
+          : landmark.kind === 'unread'
+            ? theme.amber
+            : landmark.kind === 'day'
+              ? theme.violet
+              : theme.dim
+        return (
+          <box key={`${card.key}:landmark:${landmarkIndex}`} paddingX={1}>
+            <text fg={color} selectable {...selectionColors} {...turnSummaryMouseProps(landmark)}>{fitText(landmark.text, landmarkWidth)}</text>
+          </box>
+        )
+      })}
+      {body}
+    </box>
+  ) : body
 }
 
 /** A thinking line in a view that recolours reasoning, else null (the line's own tone colour). */

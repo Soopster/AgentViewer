@@ -2,6 +2,7 @@
 import { projectedPrefix } from './liveProjection'
 import { subscribeTranscriptEvent } from '../transcriptEvents'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { parseColor, StyledText } from '@opentui/core'
 import type { BoxRenderable, MouseEvent, Renderable, ScrollBoxRenderable } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
 import type { TuiTranscriptCard } from '../../format'
@@ -284,10 +285,19 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
     const index = Math.min(heights.length - 1, heights.at(Math.max(0, offset)))
     onSeek(index, Math.max(0, Math.round(offset - heights.offset(index))))
   }
+  // The whole column is one text. A box and a text per marked row was a fifth of all an opened session built.
+  const markersNow = state?.markers
+  const markerText = useMemo(() => {
+    if (!markersNow?.size) return null
+    const color = { error: parseColor(theme.red), edit: parseColor(theme.green), prompt: parseColor(theme.cyan) }
+    return new StyledText(Array.from({ length: rows }, (_, row) => {
+      const kind = markersNow.get(row)?.kind
+      return { __isChunk: true as const, text: `${kind ? scrollMarkerGlyph(kind, iconSet) : ' '}${row < rows - 1 ? '\n' : ''}`, fg: kind && color[kind] }
+    }))
+  }, [markersNow, rows, theme, iconSet])
   if (!state) return null
   const { thumb } = state
   const thumbColor = focused ? theme.cyan : theme.border
-  const color = { error: theme.red, edit: theme.green, prompt: theme.cyan }
   return (
     <>
       <box ref={barRef} id="transcript-scrollbar" position="absolute" top={0} right={1} width={1} height={rows} zIndex={2}
@@ -308,11 +318,13 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
       >
         <ScrollbarThumb id="transcript-scrollbar-thumb" top={thumb.top} size={thumb.size} style={style} color={thumbColor} />
       </box>
-      {[...state.markers].map(([row, { kind, key }]) => (
-        <box key={row} id={`scroll-marker:${kind}:${row}`} position="absolute" top={row} right={0} width={1} height={1} zIndex={2} onMouseDown={event => { if (onJump && event.button === 0) { event.stopPropagation(); onJump(key) } }}>
-          <text fg={color[kind]} wrapMode="none" selectable={false}>{scrollMarkerGlyph(kind, iconSet)}</text>
-        </box>
-      ))}
+      {markerText ? <text id="scroll-markers" position="absolute" top={0} right={0} width={1} height={rows} zIndex={2} wrapMode="none" selectable={false} content={markerText}
+        onMouseDown={event => {
+          const target = event.button === 0 && onJump ? stateRef.current?.markers.get(event.y - (barRef.current?.y ?? 0)) : undefined
+          if (!target) return
+          event.stopPropagation()
+          onJump!(target.key)
+        }} /> : null}
     </>
   )
 })

@@ -723,6 +723,13 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   highlighted session first** (`flushSync` at the top of the root's key handler), and `setSelectedSessionKey` ends the browsing, so
   new code never sees a highlight ahead of the selection. Render per step with `j` held 6.4 → 1.9ms, per session opened ~22 → ~16ms; what
   is left of that is mostly the new transcript's cards. `railBrowseSmoke.tsx`.
+- **A window mounts two screens of cards until it is read** (`read` in `SplitTranscriptPane.tsx`: focused, or scrolled up), then the six that
+  reading needs. Browsing used to build the other four for every session passed. The window's row budget is also held through small changes of
+  height (`heldRowsRef`): a dock opening moved its far edge by a card, which can be a hundred rows of Markdown. Cards added above hold the
+  text still unless the view is **at the bottom**, never merely `followTail`, which the wheel leaves set. `openedWindowSmoke.tsx`.
+- **A card is as few renderables as its look needs.** A box that only pads becomes a margin on the text or padding on the card, and the
+  scroll markers are one text, not a box and a text per row (a fifth of what an open built). With the above: render per session opened
+  16.6 → 11.2ms, per tab switch 11 → 8ms. Check a change to a card with `viewSpecParitySmoke.tsx`.
 - **Setting state to an equal value usually still renders the component once**, so the root's state hooks are `useDistinctState`,
   whose setter skips equal values (`useWorkspaceState`'s does too). Root renders
   per selection or tab switch 3 → 2, per view change 1.5 → 1, and commits per streamed delta 3 → 2. `INPUT_COUNT_SETS=1` with `INPUT_COUNT_RENDERS=1`

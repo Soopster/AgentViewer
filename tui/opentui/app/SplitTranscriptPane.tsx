@@ -627,7 +627,7 @@ export function SplitTranscriptPaneInner({
   useEffect(() => {
     let cancelled = false
     void readTuiSessionBookmarkIds({ sessionId: session.sessionId, provider: session.provider } as Session)
-      .then((ids) => { if (!cancelled) setBookmarkedKeys(new Set(ids)) })
+      .then((ids) => { if (!cancelled) setBookmarkedKeys(ids.length ? new Set(ids) : EMPTY_EXPANDED_KEYS) })
       .catch(() => { if (!cancelled) setBookmarkedKeys(EMPTY_EXPANDED_KEYS) })
     return () => { cancelled = true }
   }, [key, session.provider, session.sessionId])
@@ -1234,7 +1234,12 @@ export function SplitTranscriptPaneInner({
     read()
     return subscribeTranscriptEvent(paneRenderer, 'frame', read)
   }, [visible, paneScrollbackLike, followTail, paneRenderer])
+  // Focused or scrolled since it opened. Until then only what is on screen, and a screen above it, is worth mounting.
+  const [read, setRead] = useState(focused)
+  if (focused && !read) setRead(true)
+  const onRead = useStableEvent(() => setRead(true))
   useReaderWindowSliding({
+    onRead,
     store: windowStore, scrollRef, gaugeRef: windowGaugeRef, fixupRef: scrollFixupRef,
     cards: allPaneCards, cursorKey, cursorIndex, followTail, setFollowTail, active: visible, holdRef: restoreHold,
     scrollbackSyncedKeyRef: paneScrollbackLike ? scrollbackSyncedCursorKeyRef : undefined,
@@ -1287,7 +1292,7 @@ export function SplitTranscriptPaneInner({
   const openPaneDiffNote = useCallback((selection: SelectedLineRange, cardKey?: string) => diffControls.openDiffNote(key, selection, cardKey), [diffControls.openDiffNote, key])
   const sendPaneDiffNote = useCallback((...args: Parameters<TranscriptWindowInputs['sendDiffNoteToComposer']>) => diffControls.sendDiffNoteToComposer(key, ...args), [diffControls.sendDiffNoteToComposer, key])
   const windowInputs: TranscriptWindowInputs = {
-    viewportRows: bodyRows,
+    viewportRows: bodyRows, read,
     resident: scrollbackPage?.resident,
     paneCount,
     blockRestore,

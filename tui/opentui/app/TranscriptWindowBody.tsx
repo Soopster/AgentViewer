@@ -73,6 +73,8 @@ export type TranscriptWindowInputs = Pick<TranscriptCardVariantInputs,
   windowStore: ReaderWindowStore
   resident?: ReaderWindow
   viewportRows: number
+  /** Focused or scrolled since it opened: worth the overscan that reading needs. */
+  read: boolean
   paneCount?: number
   blockRestore: React.RefObject<TranscriptBlockRestore | null>
   visibleTranscriptCards: TuiTranscriptCard[]
@@ -130,6 +132,8 @@ export type ReaderWindowSlidingOptions = {
   /** SCROLLBACK: a cursor the scroll poll parked must not recenter the window it was parked in. */
   scrollbackSyncedKeyRef?: React.RefObject<string | null>
   onScrolled?: (scrollTop: number) => void
+  /** The viewport was moved up: someone is reading here. */
+  onRead?: () => void
   /** The cursor the window last recentered for. A restore sets it, so the restored cursor is not a move. */
   recenterKeyRef?: React.MutableRefObject<string | null>
 }
@@ -140,7 +144,7 @@ export type ReaderWindowSlidingOptions = {
 // transcript window runs its own, against its own store.
 export function useReaderWindowSliding({
   store, scrollRef, gaugeRef, fixupRef, cards, cursorKey, cursorIndex, followTail, setFollowTail,
-  active, holdRef, scrollbackSyncedKeyRef, onScrolled, recenterKeyRef,
+  active, holdRef, scrollbackSyncedKeyRef, onScrolled, onRead, recenterKeyRef,
 }: ReaderWindowSlidingOptions): void {
   const renderer = useRenderer()
   const totalCards = cards.length
@@ -225,6 +229,7 @@ export function useReaderWindowSliding({
       if (!sb) return
       const scrollTop = sb.scrollTop
       if (seen.top >= 0 && scrollTop !== seen.top) seen.direction = scrollTop > seen.top ? 1 : -1
+      if (scrollTop < seen.top && scrollTop < sb.scrollHeight - sb.viewport.height) onRead?.()
       seen.top = scrollTop
       if (holdRef?.current) return
       const pending = fixupRef.current
@@ -352,9 +357,17 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // A card-count cap still protects pathological runs of one-line cards.
   // Large grids multiply every mounted Yoga node. Keep two viewports plus a slide
   // per tile, independent of focus, and preserve the same scroll anchors.
-  const rowBudget = (inputs.paneCount ?? 1) > 2
+  // A window nobody has focused or scrolled keeps two: passing sessions in the rail opened each with
+  // four more screens of cards that were thrown away unseen.
+  const readingRows = (inputs.paneCount ?? 1) > 2
     ? gridReaderRows(inputs.viewportRows)
     : Math.max(120, inputs.viewportRows * 6)
+  const neededRows = inputs.read || !followTail || readerWindowStart !== null ? readingRows : Math.min(readingRows, Math.max(40, inputs.viewportRows * 2))
+  // Held through small changes of height: a dock that opens, or the next workspace's, moved the far edge by a
+  // card each time, and that card can be a hundred rows of Markdown, built and thrown away off screen.
+  const heldRowsRef = useRef(0)
+  const rowBudget = neededRows < heldRowsRef.current && neededRows > heldRowsRef.current * 0.75 ? heldRowsRef.current : neededRows
+  useLayoutEffect(() => { heldRowsRef.current = rowBudget }, [rowBudget])
   // A card's measured height outlives the window that measured it, so a card scrolled past keeps its
   // real height when the index is rebuilt (every poll that adds a message rebuilds it). Without it the
   // whole-transcript scale fell back to estimates whenever the window slid, and the scrollbar jumped.
@@ -987,8 +1000,10 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     }
     readerScrollFixupRef.current = null
     const sb = transcriptScrollRef.current
-    // Following the tail, sticky scroll pins the bottom in the same pass.
-    if (!sb || !prev || prev.sessionKey !== sessionKey || followTail) return
+    if (!sb || !prev || prev.sessionKey !== sessionKey) return
+    // At the bottom, sticky scroll pins it in the same pass. `followTail` alone does not say so: the wheel moves off
+    // the bottom without clearing it.
+    if (followTail && sb.scrollTop >= sb.scrollHeight - sb.viewport.height - 1) return
     const retained = new Set<string>()
     const lastRetained = Math.min(prev.window.end, transcriptRenderEnd)
     for (let index = Math.max(prev.window.start, transcriptRenderStart); index < lastRetained; index += 1) {

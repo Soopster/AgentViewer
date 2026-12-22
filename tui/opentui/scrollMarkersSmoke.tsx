@@ -84,6 +84,7 @@ const heightsRef = { current: { rows: new RowHeightIndex(Array(TOTAL).fill(2)) }
 let setWindow: (start: number) => void = () => {}
 let setAppearance: (appearance: { style: ViewScrollbarStyle; iconSet: ViewIconSet }) => void = () => {}
 const seeks: Array<[number, number]> = []
+const jumps: string[] = []
 const scrollRef: { current: ScrollBoxRenderable | null } = { current: null }
 const Harness = () => {
   const [start, setStart] = React.useState(20)
@@ -95,7 +96,7 @@ const Harness = () => {
       <scrollbox ref={scrollRef} style={{ height: 20 }} scrollY scrollbarOptions={{ trackOptions: { foregroundColor: DARK_THEME.surface2, backgroundColor: DARK_THEME.surface2 } }}>
         {cards.slice(start, start + 20).map((c) => <box key={c.key} id={`card:${c.key}`} height={2}><text>{c.key}</text></box>)}
       </scrollbox>
-      <TranscriptScrollbar scrollRef={scrollRef} heightsRef={heightsRef} cards={cards} rows={20} theme={DARK_THEME} focused markers {...appearance} onSeek={(index, offset) => { seeks.push([index, offset]) }} />
+      <TranscriptScrollbar scrollRef={scrollRef} heightsRef={heightsRef} cards={cards} rows={20} theme={DARK_THEME} focused markers {...appearance} onJump={(key) => { jumps.push(key) }} onSeek={(index, offset) => { seeks.push([index, offset]) }} />
     </box>
   )
 }
@@ -148,6 +149,17 @@ for (const [style, glyphs] of [['thin', '││'], ['pill', '╻╹'], ['dotted'
   assert.deepEqual(thumb(), before, `${style} preserves thumb geometry`)
   assert.equal(lines.slice(before.top, before.top + before.size).map(line => line[12]).join(''), glyphs)
   assert.equal(lines[18]?.[markerColumn], NERD_FONT_ICONS.error, 'the icon set applies in the marker column')
+}
+
+// The marker column is one text; a press on a marked row jumps to that row's card, and on a blank one does nothing.
+{
+  const column = setup.renderer.root.findDescendantById('scroll-markers')!
+  await act(async () => { await setup.mockMouse.click(column.x, column.y + setup.captureCharFrame().split('\n').findIndex(line => (line[markerColumn] ?? ' ') !== ' ')) })
+  assert.equal(jumps.length, 1, 'a press on a marker did not jump')
+  const blank = setup.captureCharFrame().split('\n').slice(0, 20).findIndex(line => line[markerColumn] === ' ')
+  assert.ok(blank >= 0, 'the fixture marks every row')
+  await act(async () => { await setup.mockMouse.click(column.x, column.y + blank) })
+  assert.equal(jumps.length, 1, 'a press beside the markers jumped')
 }
 
 // Pressing the track's last row seeks to the end; a press on the thumb keeps its grab point.
