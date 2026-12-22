@@ -48,6 +48,9 @@ import { isLiveAssistantTextMessage, makeLiveUserMessage, codexQuestionLiveMessa
 import { sessionKey } from '../sessionList'
 import { keepEmpty, keepFiltered, touchMapEntry } from '../collections'
 import { CODEX_LIVE_ASSISTANT_UUID, CLAUDE_LIVE_ASSISTANT_UUID_PREFIX } from '../composerConstants'
+import { apiRetryStatus, type LiveTurnStatus } from '../../../../lib/liveTurnStatus'
+import { fastModeShortfall } from '../../../../lib/fastMode'
+import { compactionFailureText } from '../../../../lib/claudeSystemNotices'
 
 export type SendComposerMessageContext = {
   composerTargetSessionRef: React.RefObject<Session | null>
@@ -99,7 +102,7 @@ export type SendComposerMessageContext = {
   setComposerLiveReasoning: React.Dispatch<React.SetStateAction<string>>
   setComposerThinkingTokens: React.Dispatch<React.SetStateAction<number>>
   setLivePromptSuggestion: React.Dispatch<React.SetStateAction<string | null>>
-  setLiveStatus: React.Dispatch<React.SetStateAction<'requesting' | 'compacting' | 'retrying' | null>>
+  setLiveStatus: React.Dispatch<React.SetStateAction<LiveTurnStatus>>
   setLiveSubagentText: React.Dispatch<React.SetStateAction<Record<string, string>>>
   setLiveOutputTokens: React.Dispatch<React.SetStateAction<number>>
   setLiveToolActivities: React.Dispatch<React.SetStateAction<TuiLiveToolActivity[]>>
@@ -117,6 +120,7 @@ export type SendComposerMessageContext = {
   tuiModelOverride: Record<string, string>
   taskBudgetTokens: number | null
   composerEnableWorkflow: boolean
+  composerFastMode: boolean
   tuiOpenCodeAgent: string
   tuiEffort: TuiEffort
   tuiCopilotMode: 'interactive' | 'plan' | 'autopilot' | 'shell'
@@ -177,7 +181,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     markSessionRunning, ownedTurnKeyRef, setComposerActivitySessionKey, selectedSessionKeyRef,
     sessionDetail, sessionDetailCacheRef, liveTranscriptBaselineRef, liveToolIndexesRef,
     liveToolInputJsonRef, setLocalCommandOutputs, tuiModelOverride, taskBudgetTokens,
-    composerEnableWorkflow, tuiOpenCodeAgent, tuiEffort, tuiCopilotMode,
+    composerEnableWorkflow, composerFastMode, tuiOpenCodeAgent, tuiEffort, tuiCopilotMode,
     composerCopilotContextTier, composerPermissionMode, composerCopilotPermissionMode,
     tuiAddedDirsByKey, tuiCodexModeByKey, composerCodexApproval, sessionContextUsageCacheRef,
     tuiPermissionModeByKeyRef, setTuiPermissionModeByKey, setOpenTabSessions, setSessions,
@@ -601,6 +605,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
           approvalPolicy: composerCodexApproval,
           taskBudgetTokens,
           enableWorkflow: composerEnableWorkflow,
+          fastMode: composerFastMode,
         }),
         additionalDirectories: targetSession.provider === 'claude'
           ? tuiAddedDirsByKey[sessionKey(targetSession)]
@@ -881,12 +886,15 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       if (parsedRecord.type === 'system' && parsedRecord.subtype === 'status') {
         const status = parsedRecord.status === 'requesting' || parsedRecord.status === 'compacting' ? parsedRecord.status : null
         setLiveStatus(status)
+        if (parsedRecord.compact_result === 'failed') showNotice('error', compactionFailureText(parsedRecord), 8000)
       }
+      const shortfall = composerFastMode ? fastModeShortfall(parsedRecord) : null
+      if (shortfall) showNotice('info', shortfall, 8000)
       // The Claude SDK auto-retries transient API errors and emits an api_retry
       // system message per attempt. Surface it as the live "Retrying…" status
       // (same as Pi's native retry); it clears on the next delta/result.
       if (parsedRecord.type === 'system' && parsedRecord.subtype === 'api_retry') {
-        setLiveStatus('retrying')
+        setLiveStatus(apiRetryStatus(parsedRecord))
       }
       if (parsedRecord.type === 'system' && parsedRecord.subtype === 'thinking_tokens') {
         if (typeof parsedRecord.estimated_tokens === 'number') {

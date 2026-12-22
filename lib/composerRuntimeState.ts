@@ -1,5 +1,6 @@
 import type { SendState } from './types'
 import type { WebComposerQueueDurability } from './webComposerQueue'
+import { liveTurnStatusText, type LiveTurnStatus } from './liveTurnStatus'
 
 export type ComposerRuntimePhase =
   | 'preparing'
@@ -36,7 +37,7 @@ export type ComposerRuntimeInput = {
   awaitingPersistedTurn: boolean
   reattachedRunning: boolean
   interrupting: boolean
-  liveStatus: 'requesting' | 'compacting' | 'retrying' | null
+  liveStatus: LiveTurnStatus
   hasLiveOutput: boolean
   activeToolCount: number
   queuedCount: number
@@ -134,6 +135,17 @@ export function deriveComposerRuntimeState(input: ComposerRuntimeInput): Compose
         queue,
         label: 'Retrying provider request',
         detail: `The runtime is recovering from a transient provider error.${queued}`,
+        tone: 'warning',
+      }
+    }
+    if (input.liveStatus?.startsWith('usage-limit:')) {
+      return {
+        phase: 'retrying',
+        transport: 'active',
+        transcript: input.hasLiveOutput ? 'live' : 'idle',
+        queue,
+        label: 'Waiting for usage limit',
+        detail: `${liveTurnStatusText(input.liveStatus)}.${queued}`,
         tone: 'warning',
       }
     }

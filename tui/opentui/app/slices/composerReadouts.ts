@@ -37,6 +37,7 @@ export type ComposerReadoutsContext = {
   composerCopilotPermissionModeCell: ReadableCell<TuiCopilotPermissionMode>
   composerCopilotContextTierCell: ReadableCell<TuiCopilotContextTier>
   composerEnableWorkflowCell: Cell<boolean>
+  composerFastModeCell: Cell<boolean>
   composerTargetSessionInfo: SessionInfo | null
   /** Messages of the session on screen, for the cost estimate. */
   selectedDocument: RawDocument | null
@@ -49,7 +50,7 @@ export function useComposerReadouts(ctx: ComposerReadoutsContext) {
     sessionContextUsageCacheRef, composerPermissionModeCell, theme, composerCurrentModelCell,
     composerAccentColor, composerModelLookupSettledCell, tuiEffortCell, tuiOpenCodeAgentCell,
     composerCodexModeCell, composerCodexApprovalCell, tuiCopilotModeCell, composerCopilotPermissionModeCell,
-    composerCopilotContextTierCell, composerEnableWorkflowCell, composerTargetSessionInfo, selectedDocument, viewSpec,
+    composerCopilotContextTierCell, composerEnableWorkflowCell, composerFastModeCell, composerTargetSessionInfo, selectedDocument, viewSpec,
   } = ctx
 
   const composerContextUsageCell = useDerivedCell([contextUsageCell], () => {
@@ -83,11 +84,11 @@ export function useComposerReadouts(ctx: ComposerReadoutsContext) {
   }, [linkedPr?.url, sessionStats])
   // One-line chip summarising the active model, explicit effort, and any
   // provider-specific send knobs.
-  const baseComposerKnobSegmentsCell = useDerivedCell([composerPlanLimitsCell, composerModelLookupSettledCell, stripStatsCell, composerPermissionModeCell, composerCurrentModelCell, composerContextUsageCell, sessionCostUsdCell, tuiEffortCell, tuiOpenCodeAgentCell, composerCodexModeCell, composerCodexApprovalCell, tuiCopilotModeCell, composerCopilotPermissionModeCell, composerCopilotContextTierCell, composerEnableWorkflowCell], () => runComposerKnobSegments({
+  const baseComposerKnobSegmentsCell = useDerivedCell([composerPlanLimitsCell, composerModelLookupSettledCell, stripStatsCell, composerPermissionModeCell, composerCurrentModelCell, composerContextUsageCell, sessionCostUsdCell, tuiEffortCell, tuiOpenCodeAgentCell, composerCodexModeCell, composerCodexApprovalCell, tuiCopilotModeCell, composerCopilotPermissionModeCell, composerCopilotContextTierCell, composerEnableWorkflowCell, composerFastModeCell], () => runComposerKnobSegments({
     composerTargetSession, composerPermissionMode: composerPermissionModeCell.get(), theme, composerCurrentModel: composerCurrentModelCell.get(),
     composerAccentColor, composerModelLookupSettled: composerModelLookupSettledCell.get(), composerContextUsage: composerContextUsageCell.get(), composerPlanLimits: composerPlanLimitsCell.get(), sessionCostUsd: sessionCostUsdCell.get(), stripStats: stripStatsCell.get(),
     tuiEffort: tuiEffortCell.get(), tuiOpenCodeAgent: tuiOpenCodeAgentCell.get(), composerCodexMode: composerCodexModeCell.get(), composerCodexApproval: composerCodexApprovalCell.get(), tuiCopilotMode: tuiCopilotModeCell.get(),
-    composerCopilotPermissionMode: composerCopilotPermissionModeCell.get(), composerCopilotContextTier: composerCopilotContextTierCell.get(), composerEnableWorkflow: composerEnableWorkflowCell.get(),
+    composerCopilotPermissionMode: composerCopilotPermissionModeCell.get(), composerCopilotContextTier: composerCopilotContextTierCell.get(), composerEnableWorkflow: composerEnableWorkflowCell.get(), composerFastMode: composerFastModeCell.get(),
     permissionGlyphs: viewSpec.permissionGlyphs, iconSet: viewSpec.composerIconSet ?? viewSpec.iconSet,
   }), [viewSpec.permissionGlyphs, viewSpec.composerIconSet, viewSpec.iconSet, composerAccentColor, theme, composerTargetSession?.provider, theme.amber, theme.cyan, theme.dim, theme.green, theme.red, theme.violet])
   const composerWorkingDirectory = composerTargetSessionInfo?.cwd ?? composerTargetSession?.cwd ?? null

@@ -31,6 +31,7 @@ const SLASH_COMMANDS_BY_PROVIDER = {
     { command: '/fork', description: 'Continue in a copy of this conversation' },
     { command: '/exit', description: 'Exit' },
     { command: '/model', description: 'Switch the active model', argumentHint: '[model]' },
+    { command: '/fast', description: 'Turn fast mode on or off for this conversation', argumentHint: '[on|off]' },
     { command: '/agents', description: 'Manage subagents' },
     { command: '/permissions', description: 'Review or change tool permissions' },
     { command: '/memory', description: 'Edit Claude memory files' },
@@ -52,6 +53,7 @@ const SLASH_COMMANDS_BY_PROVIDER = {
   // `supports_inline_args()` plus the in-CLI hint shape.
   codex: [
     { command: '/model', description: 'choose what model and reasoning effort to use', argumentHint: '[model]' },
+    { command: '/fast', description: 'turn the fast service tier on or off for this chat', argumentHint: '[on|off]' },
     { command: '/ide', description: 'include current selection, open files, and other context from your IDE', argumentHint: '[context]' },
     { command: '/permissions', description: 'choose what Codex is allowed to do' },
     { command: '/keymap', description: 'remap TUI shortcuts', argumentHint: '[shortcut]' },

@@ -19,7 +19,7 @@ import { claudeDynamicMcpServerNames, getClaudeDynamicMcpServers, parseClaudeDyn
 import { listClaudeHookEvents } from "../../../claudeHookEvents";
 import { broadcastClaudeMessage, broadcastClaudeRecycled, broadcastClaudeTurnEnd, broadcastClaudeTurnStart } from "../../../claudeHarness";
 import { noteClaudeCommandsChanged } from "../../../claudeCommandsStore";
-import { claudeAgentPolicyOptions, claudeQueryBudgetOptions, parseClaudeAgentPolicy, type ClaudeAgentPolicy } from "../../../claudeRuntimePolicy";
+import { claudeAgentPolicyOptions, claudeQueryBudgetOptions, claudeTurnSettings, parseClaudeAgentPolicy, type ClaudeAgentPolicy } from "../../../claudeRuntimePolicy";
 import { claudeSessionPersistenceQueryOptions, claudeSessionStoreOptions } from "../../../claudeSessionStore";
 import { withClaudeResumeTouchRecorded } from "../../../claudeResumeTouch";
 import { claudeProcessSpawnOptions, claudeProcessTransportStatus } from "../../../claudeProcessSpawner";
@@ -1126,6 +1126,7 @@ export async function createClaudeStream(sessionId: string, signal: AbortSignal,
         ? body.maxBudgetUsd
         : undefined;
     const enableWorkflow = body.enableWorkflow === true;
+    const fastMode = body.fastMode === true;
     // /add-dir: extra working-directory roots, fixed at spawn (no live control).
     const additionalDirectories = Array.isArray(body.additionalDirectories)
         ? body.additionalDirectories.filter((dir): dir is string => typeof dir === 'string' && dir.trim() !== '')
@@ -1175,6 +1176,7 @@ export async function createClaudeStream(sessionId: string, signal: AbortSignal,
             taskBudgetTotal,
             maxBudgetUsd,
             enableWorkflow,
+            fastMode,
             additionalDirectories,
             turnRequestId,
             fallbackModel,
@@ -1196,6 +1198,7 @@ export async function createClaudeStream(sessionId: string, signal: AbortSignal,
         taskBudgetTotal,
         maxBudgetUsd,
         enableWorkflow,
+        fastMode,
         additionalDirectories,
         turnRequestId,
         fallbackModel,
@@ -1230,6 +1233,7 @@ export type ClaudeStreamColdArgs = {
     taskBudgetTotal: number | undefined;
     maxBudgetUsd: number | undefined;
     enableWorkflow: boolean;
+    fastMode: boolean;
     additionalDirectories: string[] | undefined;
     turnRequestId: string | undefined;
     fallbackModel: string | undefined;
@@ -1237,7 +1241,7 @@ export type ClaudeStreamColdArgs = {
     checkpoint?: Promise<TurnCheckpoint | null>;
 };
 export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promise<Response> {
-    const { sessionId, signal, userMessage, attachments, bangShell, isPendingSession, permissionMode, manualPermissions, detachOnClientAbort, model, effort, resumeSessionAt, resumeDropsTurn, forkSessionOnSend, cwdOverride, taskBudgetTotal, maxBudgetUsd, enableWorkflow, additionalDirectories, turnRequestId, fallbackModel, agentPolicy, checkpoint, } = args;
+    const { sessionId, signal, userMessage, attachments, bangShell, isPendingSession, permissionMode, manualPermissions, detachOnClientAbort, model, effort, resumeSessionAt, resumeDropsTurn, forkSessionOnSend, cwdOverride, taskBudgetTotal, maxBudgetUsd, enableWorkflow, fastMode, additionalDirectories, turnRequestId, fallbackModel, agentPolicy, checkpoint, } = args;
     // Build the user message in the same SDKUserMessage shape the pool uses,
     // and push it onto a queue-based input stream. Two reasons:
     //   1) The stream stays open after turn 1 ends, so the SDK's Query
@@ -1269,6 +1273,7 @@ export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promis
         taskBudgetTokens: taskBudgetTotal,
         maxBudgetUsd,
         enableWorkflow,
+        fastMode,
         additionalDirectories,
         agentPolicy,
     };
@@ -1374,7 +1379,7 @@ export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promis
                     // then decline to reuse.
                     systemPrompt: { type: 'preset', preset: 'claude_code', excludeDynamicSections: true, snapshot: true },
                     ...claudeQueryBudgetOptions(taskBudgetTotal, maxBudgetUsd),
-                    ...(enableWorkflow ? { settings: { enableWorkflows: true } } : {}),
+                    ...claudeTurnSettings({ enableWorkflow, fastMode }),
                     ...(additionalDirectories?.length ? { additionalDirectories } : {}),
                     // See lib/claudePool.ts's spawn() for why this needs no compat-check
                     // entry: a Coordinator-owned session's tools are bound once here, on
@@ -1495,6 +1500,7 @@ export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promis
                     const messageSessionId = typeof msg.session_id === 'string' && msg.session_id ? msg.session_id : undefined;
                     try {
                         claudePoolModule().reportClaudePluginLoadFailures(messageSessionId ?? realizedSessionId ?? sessionId, msg, reportedPluginFailures);
+                        claudePoolModule().reportClaudeLostWrites(messageSessionId ?? realizedSessionId ?? sessionId, msg);
                     }
                     catch { /* attention bookkeeping must not stop the cold turn */ }
                     if (!emittedSessionEvent && messageSessionId) {
@@ -1648,6 +1654,7 @@ export type ClaudeStreamPooledArgs = {
     taskBudgetTotal: number | undefined;
     maxBudgetUsd: number | undefined;
     enableWorkflow: boolean;
+    fastMode: boolean;
     additionalDirectories: string[] | undefined;
     turnRequestId: string | undefined;
     fallbackModel: string | undefined;
@@ -1657,7 +1664,7 @@ export type ClaudeStreamPooledArgs = {
     checkpoint?: Promise<unknown>;
 };
 export async function createClaudeStreamPooled(args: ClaudeStreamPooledArgs): Promise<Response> {
-    const { sessionId, signal, userMessage, attachments, bangShell, permissionMode, manualPermissions, model, effort, cwdOverride, taskBudgetTotal, maxBudgetUsd, enableWorkflow, additionalDirectories, isPendingSession, turnRequestId, fallbackModel, agentPolicy, checkpoint, } = args;
+    const { sessionId, signal, userMessage, attachments, bangShell, permissionMode, manualPermissions, model, effort, cwdOverride, taskBudgetTotal, maxBudgetUsd, enableWorkflow, fastMode, additionalDirectories, isPendingSession, turnRequestId, fallbackModel, agentPolicy, checkpoint, } = args;
     // Bash mode builds its own transcript-shaped messages after the command runs.
     let pushMessage: SDKUserMessage | null = null;
     if (bangShell == null) {
@@ -1772,6 +1779,7 @@ export async function createClaudeStreamPooled(args: ClaudeStreamPooledArgs): Pr
                             taskBudgetTokens: taskBudgetTotal,
                             maxBudgetUsd,
                             enableWorkflow,
+                            fastMode,
                             additionalDirectories,
                             agentPolicy,
                             isPendingSession,

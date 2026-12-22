@@ -18,6 +18,7 @@ import { TIMELINE_TARGET_TOP_GUTTER_PX } from '../constants'
 import { type ActiveTranscriptFilter } from '../types'
 import { rowContainsMessage } from '../timelineRows'
 import { inlineImageRefs } from '@/lib/web/inlineImageRefs'
+import { rewindSkippedText } from '@/lib/claudeSystemNotices'
 
 export type HandleExportContext = {
   session: Session | null
@@ -113,9 +114,10 @@ export async function runHandleRewind(ctx: HandleRewindContext) {
       contentPreview: selectedRewindTarget.content.replace(/\s+/g, ' ').trim().slice(0, 160),
       filesChanged,
     })
-    setSessionActionNotice(filesChanged.length > 0
+    const previewed = filesChanged.length > 0
       ? `Previewed ${filesChanged.length} file change${filesChanged.length === 1 ? '' : 's'}.`
-      : 'No tracked file changes at that prompt.')
+      : 'No tracked file changes at that prompt.'
+    setSessionActionNotice([previewed, rewindSkippedText(data)].filter(Boolean).join(' '))
   } catch (err) {
     setSessionActionError(err instanceof Error ? err.message : 'Failed to rewind files')
   } finally {
@@ -202,7 +204,8 @@ export async function runHandleApplyRewind(ctx: HandleApplyRewindContext) {
 
     const fileCount = Array.isArray(data.filesChanged) ? data.filesChanged.length : rewindPreview.filesChanged.length
     setRewindPreview(null)
-    setSessionActionNotice(fileCount > 0 ? `Rewound ${fileCount} file${fileCount === 1 ? '' : 's'}.` : 'Rewind complete.')
+    const rewound = fileCount > 0 ? `Rewound ${fileCount} file${fileCount === 1 ? '' : 's'}.` : 'Rewind complete.'
+    setSessionActionNotice([rewound, rewindSkippedText(data)].filter(Boolean).join(' '))
   } catch (err) {
     setSessionActionError(err instanceof Error ? err.message : 'Failed to rewind files')
   } finally {

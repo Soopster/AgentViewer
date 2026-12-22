@@ -185,6 +185,7 @@ export type ExecuteCommandPaletteContext = {
   openComposerStashList: () => void
   setThinkingMode: React.Dispatch<React.SetStateAction<boolean>>
   setComposerEnableWorkflow: React.Dispatch<React.SetStateAction<boolean>>
+  setFastMode: (enabled?: boolean) => Promise<void>
   setPluginManagerOpen: React.Dispatch<React.SetStateAction<boolean>>
   setRenameSessionKey: React.Dispatch<React.SetStateAction<string | null>>
   setRenameDraft: React.Dispatch<React.SetStateAction<string>>
@@ -204,6 +205,7 @@ export type ExecuteCommandPaletteContext = {
 }
 
 import { resolveHostCommand } from './hostCommands'
+import { providerHasFastMode } from '../../../../lib/fastMode'
 import './palette/windows'
 import './palette/view'
 import './palette/navigation'
@@ -244,7 +246,7 @@ export function runExecuteCommandPalette(ctx: ExecuteCommandPaletteContext, id: 
     selectStripIndex, activeStripIndex, tabStripLength, shownPopoverTab, closePopoverTab,
     closeSessionTab, setComposerHidden, setComposerActive, openComposerWindow,
     pasteSystemClipboardToComposer, toggleComposerHidden, stashComposerPrompt, popComposerStash,
-    openComposerStashList, setThinkingMode, setComposerEnableWorkflow, setPluginManagerOpen,
+    openComposerStashList, setThinkingMode, setComposerEnableWorkflow, setFastMode, setPluginManagerOpen,
     setRenameSessionKey, setRenameDraft, copyCliCommand,
     toggleSidebarSort, sidebarSort,
     toggleHideScratch, toggleLiftAcrossSpaces, toggleSelectedSessionSettled, toggleShowSettled, setSidebarView,
@@ -319,6 +321,7 @@ export type RunTuiLocalCommandContext = {
   composerLiveSlashCommands: SlashCommandSuggestion[]
   setLocalCommandOutputs: React.Dispatch<React.SetStateAction<ThreadedMessage[]>>
   openEditorAt: (path: string | null, line: number | null) => void
+  setFastMode: (enabled?: boolean) => Promise<void>
 }
 
 export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Session, text: string) {
@@ -331,7 +334,7 @@ export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Se
     setFocusedPane, setSessionSearchMode, setExitConfirmOpen, renderer, openModelPicker,
     switchComposerModel, composerCurrentModel, contextUsage, composerPermissionMode,
     tuiAddedDirsByKey, setTuiAddedDirsByKey, composerLiveSlashCommands, setLocalCommandOutputs,
-    openEditorAt,
+    openEditorAt, setFastMode,
   } = ctx
   const match = /^\/(\S+)\s*([\s\S]*)$/.exec(text.trim())
   if (!match) return false
@@ -347,6 +350,11 @@ export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Se
     const goal = match[2]!.trim()
     if (goal) setTimeout(() => { void sendComposerMessage(goal) }, 0)
     else showNotice('info', 'Codex is in Plan mode — ⇧Tab returns to Default', 4000)
+    return true
+  }
+  if (command === 'fast' && providerHasFastMode(targetProvider)) {
+    const wanted = match[2]!.trim().toLowerCase()
+    void setFastMode(wanted === 'on' ? true : wanted === 'off' ? false : undefined)
     return true
   }
   // Native terminal-UI commands answered by the TUI surface that does the

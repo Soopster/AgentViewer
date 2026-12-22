@@ -8,6 +8,7 @@ import { NO_SUBAGENT_TEXT, speakingSubagents } from '../../liveTurn'
 import { turnBurst } from '../../turnBurst'
 import React, { useRef,  } from 'react'
 import { type TuiLiveToolActivity, type TuiEffort, type TuiPermissionMode, type TuiCodexApproval } from '../types'
+import { type LiveTurnStatus } from '../../../../lib/liveTurnStatus'
 
 export type UseLiveTurnStateContext = {
   composerSessions: ComposerSessions
@@ -20,11 +21,13 @@ export function useLiveTurnState(ctx: UseLiveTurnStateContext) {
   } = ctx
 
   const livePromptSuggestionCell = useComposerSessionCell<string | null>(composerSessions, composerOwnerKey, 'livePromptSuggestion', null), setLivePromptSuggestion = livePromptSuggestionCell.set
-  const liveStatusCell = useComposerSessionCell<'requesting' | 'compacting' | 'retrying' | null>(composerSessions, composerOwnerKey, 'liveStatus', null), setLiveStatus = liveStatusCell.set
+  const liveStatusCell = useComposerSessionCell<LiveTurnStatus>(composerSessions, composerOwnerKey, 'liveStatus', null), setLiveStatus = liveStatusCell.set
   const [speakingSubagentIds, setLiveSubagentText] = useComposerSessionSelect<Record<string, string>, string>(composerSessions, composerOwnerKey, 'liveSubagentText', NO_SUBAGENT_TEXT, speakingSubagents)
   const liveOutputTokensCell = useComposerSessionCell(composerSessions, composerOwnerKey, 'liveOutputTokens', 0), setLiveOutputTokens = liveOutputTokensCell.set
   const liveToolActivitiesCell = useComposerSessionCell<TuiLiveToolActivity[]>(composerSessions, composerOwnerKey, 'liveToolActivities', [], turnBurst), setLiveToolActivities = liveToolActivitiesCell.set
   const taskBudgetTokensCell = useCell<number | null>(null), setTaskBudgetTokens = taskBudgetTokensCell.set
+  // Per session: it is billed, so turning it on in one chat must not turn it on in another.
+  const composerFastModeCell = useComposerSessionCell(composerSessions, composerOwnerKey, 'fastMode', false)
   const composerEnableWorkflowCell = useCell(false), setComposerEnableWorkflow = composerEnableWorkflowCell.set
   // Provider-agnostic send knobs. Forwarded into the streamTuiSessionTurn
   // body so the TUI composer matches the web composer's send-time controls
@@ -42,7 +45,7 @@ export function useLiveTurnState(ctx: UseLiveTurnStateContext) {
   return {
     livePromptSuggestionCell, setLivePromptSuggestion, liveStatusCell, setLiveStatus, speakingSubagentIds,
     setLiveSubagentText, liveOutputTokensCell, setLiveOutputTokens, liveToolActivitiesCell,
-    setLiveToolActivities, taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow,
+    setLiveToolActivities, taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow, composerFastModeCell,
     tuiEffortCell, setTuiEffort, tuiPermissionModeByKeyCell, setTuiPermissionModeByKey,
     tuiPermissionModeByKeyRef, tuiCodexApprovalByKeyCell, setTuiCodexApprovalByKey, tuiAddedDirsByKeyCell,
     setTuiAddedDirsByKey,

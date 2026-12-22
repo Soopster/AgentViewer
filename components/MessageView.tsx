@@ -216,7 +216,7 @@ function MessageViewInner({
   const {
     inputText, setInputText, sendState, setSendState, sendError, setSendError,
     livePromptSuggestion, setLivePromptSuggestion, liveStatus, setLiveStatus, taskBudgetTokens,
-    setTaskBudgetTokens, enableWorkflow, setEnableWorkflow, liveSubagentText, setLiveSubagentText,
+    setTaskBudgetTokens, enableWorkflow, setEnableWorkflow, fastMode, setFastMode, liveSubagentText, setLiveSubagentText,
     contextUsage, setContextUsage, sessionInfo, setSessionInfo, composerGitSummary,
     setComposerGitSummary, branchSwitcherOpen, setBranchSwitcherOpen, availableModels,
     setAvailableModels, modelsLoading, setModelsLoading, selectedModel, setSelectedModel,
@@ -470,7 +470,7 @@ function MessageViewInner({
   } = useScrollRafRefGroup()
   const {
     autoFollowRef, timelineRowsRef, handledTargetMessageRequestRef, initialScrollDoneRef,
-    sessionCapabilities, activeProvider, cliCommand, modelOptions, selectedModelValue,
+    sessionCapabilities, activeProvider, cliCommand, modelOptions, fastAvailable, selectedModelValue,
     selectedModelInfo, composerAgentOptions, composerMentionAgentOptions, composerModeOptions,
     effortOptions, loadedComposerDraftKey, setLoadedComposerDraftKey, attachmentReadsRef,
     composerDraftKey,
@@ -979,14 +979,14 @@ function MessageViewInner({
     setAwaitingPersistedTurn, setAutoFollow, pendingMessageBaselineRef, messages,
     liveToolIndexesRef, liveToolInputJsonRef, abortControllerRef, resumeFromMessageId,
     selectedAgent, selectedCopilotMode, selectedCopilotContextTier, selectedPermissionMode, setSelectedPermissionMode,
-    taskBudgetTokens, enableWorkflow, selectedCodexApproval, setContextUsage,
+    taskBudgetTokens, enableWorkflow, fastMode, setFastMode, fastAvailable, selectedCodexApproval, setContextUsage,
     liveTurnSessionHandoffRef, composerSessions, composerOwnerKey, onFork, setSessionActionNotice,
     setSelectedCopilotMode, setLiveSlashCommands, setSessionInfo, queueLiveSubagentDelta,
     removeLiveSubagentEntry, setPendingPermissions, composerQueueTargetKey, queueLiveAssistantText,
     queueLiveReasoningText, setLiveThinkingTokens, flushLiveAssistantTextNow, refreshSessionModels,
     setResumeFromMessageId, transientRetryTimerRef, activeWebComposerOwnerRef,
     composerQueueClaimInFlightRef, setQueuedSends,
-  }, retryOverride), [attachments, canUseChannelBridge, canUseIdeBridge, clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, enableWorkflow, flushLiveAssistantTextNow, messages, modelsLoading, onFork, queueLiveAssistantText, queueLiveReasoningText, refreshSessionModels, resizeComposer, resumeFromMessageId, selectedAgent, selectedCopilotContextTier, selectedCopilotMode, selectedCodexApproval, selectedEffort, selectedModel, selectedPermissionMode, setSelectedPermissionMode, session, taskBudgetTokens, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, pushedCopilotAttachmentsRef, turnProducedOutputRef, transientRetryCountRef, transientRetryTimerRef, pendingSendOnModelsReadyRef, pendingMessageBaselineRef, liveTurnSessionHandoffRef, steeredUserTextsRef, textareaRef, liveToolIndexesRef, liveToolInputJsonRef, setInputText, setSendState, setSendError, setLivePromptSuggestion, setLiveStatus, setContextUsage, setSessionInfo, setSelectedCopilotMode, setSteeredNotice, setAttachments, setFailedSend, setOptimisticContextText, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThinkingTokens, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
+  }, retryOverride), [attachments, canUseChannelBridge, canUseIdeBridge, clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, enableWorkflow, fastMode, fastAvailable, flushLiveAssistantTextNow, messages, modelsLoading, onFork, queueLiveAssistantText, queueLiveReasoningText, refreshSessionModels, resizeComposer, resumeFromMessageId, selectedAgent, selectedCopilotContextTier, selectedCopilotMode, selectedCodexApproval, selectedEffort, selectedModel, selectedPermissionMode, setSelectedPermissionMode, session, taskBudgetTokens, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, pushedCopilotAttachmentsRef, turnProducedOutputRef, transientRetryCountRef, transientRetryTimerRef, pendingSendOnModelsReadyRef, pendingMessageBaselineRef, liveTurnSessionHandoffRef, steeredUserTextsRef, textareaRef, liveToolIndexesRef, liveToolInputJsonRef, setInputText, setSendState, setSendError, setLivePromptSuggestion, setLiveStatus, setContextUsage, setSessionInfo, setSelectedCopilotMode, setSteeredNotice, setAttachments, setFailedSend, setOptimisticContextText, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThinkingTokens, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
 
   // Flush queued sends once the active turn finishes. Restores the queued
   // text into the composer so sendMessage picks it up and fires naturally.
@@ -2264,6 +2264,9 @@ function MessageViewInner({
         setTaskBudgetTokens={setTaskBudgetTokens}
         enableWorkflow={enableWorkflow}
         setEnableWorkflow={setEnableWorkflow}
+        fastMode={fastMode}
+        setFastMode={setFastMode}
+        fastAvailable={fastAvailable}
         sessionCapabilities={sessionCapabilities}
         previewingRewind={previewingRewind}
         applyingRewind={applyingRewind}

@@ -16,6 +16,7 @@ import { postViewerAttention } from './viewerAttention'
 import { appendClaudeHookEvent } from './claudeHookEvents'
 import { drainCooperativeInbox, recordCoordinatorBackgroundObservation } from './agentCoordination'
 import { claudePluginLoadFailures } from './claudeSdkFeatures'
+import { lostWritesText } from './claudeSystemNotices'
 
 export type ClaudeViewerContext = {
   getSessionId(): string
@@ -42,6 +43,16 @@ export function reportClaudePluginLoadFailures(
     count++
   }
   return count
+}
+
+/** Sent once, as the CLI exits, when no turn may be listening. So it is a note, not only a transcript row. */
+export function reportClaudeLostWrites(sessionId: string, message: unknown): boolean {
+  const record = message as Record<string, unknown> | null
+  if (record?.type !== 'system' || record.subtype !== 'session_writes_lost') return false
+  const affected = Array.isArray(record.transcript_session_ids) && typeof record.transcript_session_ids[0] === 'string'
+    ? record.transcript_session_ids[0] : sessionId
+  postViewerAttention({ sessionId: affected, provider: 'claude', title: 'Claude could not save this session', detail: lostWritesText(record) })
+  return true
 }
 
 function textResult(value: unknown) {

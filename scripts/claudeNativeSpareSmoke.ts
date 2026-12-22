@@ -83,6 +83,7 @@ let refusal: string | undefined
 let queriedCold = 0
 let sent = 0
 let closed = 0
+const flagSettings: Record<string, unknown>[] = []
 let confirmedPermissionMode: Sdk.PermissionMode | undefined
 let pendingClaim: ReturnType<typeof deferred<{ sessionId: string; cwd: string; sdkMcpSettled: boolean }>> | undefined
 function fakeQuery() {
@@ -92,7 +93,7 @@ function fakeQuery() {
     initializationResult: async () => ({}),
     setPermissionMode: async () => confirmedPermissionMode ? { mode: confirmedPermissionMode } : undefined,
     setModel: async () => {},
-    applyFlagSettings: async () => {},
+    applyFlagSettings: async (settings: Record<string, unknown>) => { flagSettings.push(settings) },
     close: () => { exit.resolve(); closed++ },
   }) as unknown as Sdk.Query
 }
@@ -150,6 +151,19 @@ await entry.whenConfigured()
 await entry.whenInitialized()
 assert.equal(entry.reused, true)
 assert.equal(queriedCold, 0)
+// Fast mode is billed, so it must reach a warm process, leave it when turned off, and survive a prewarm that has no say.
+const setFast = async (fastMode: boolean | undefined) => {
+  const next = pool.acquireClaudeSession({ ...opts, permissionMode: 'default', fastMode })
+  assert.equal(next.reused, true, 'fast mode never costs a respawn')
+  await next.whenConfigured()
+}
+await setFast(false)
+assert.deepEqual(flagSettings, [], 'off on a session that never had it sends nothing')
+await setFast(true)
+await setFast(true)
+await setFast(undefined)
+await setFast(false)
+assert.deepEqual(flagSettings, [{ fastMode: true }, { fastMode: false }])
 confirmedPermissionMode = 'default'
 assert.equal(await entry.setPermissionMode('plan'), 'default')
 confirmedPermissionMode = undefined

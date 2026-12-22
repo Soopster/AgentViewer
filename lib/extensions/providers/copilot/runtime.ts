@@ -169,7 +169,7 @@ export const pendingCopilotElicitations = globalThis.__agentViewerPendingCopilot
 export function pendingCopilotPermissionKey(sessionId: string, permissionId: string): string {
     return `${sessionId}:${permissionId}`;
 }
-export function copilotPermissionRequestedPayload(sessionId: string, requestId: string, permissionRequest: CopilotPermissionRequest): Record<string, unknown> {
+export function copilotPermissionRequestedPayload(sessionId: string, requestId: string, permissionRequest: CopilotPermissionRequest, commandSummary?: string): Record<string, unknown> {
     return {
         type: 'copilot_event',
         event: {
@@ -180,23 +180,24 @@ export function copilotPermissionRequestedPayload(sessionId: string, requestId: 
             data: {
                 requestId,
                 permissionRequest,
+                ...(commandSummary ? { commandSummary } : {}),
             },
         },
     };
 }
-export function copilotPermissionRequestedEvent(sessionId: string, requestId: string, permissionRequest: CopilotPermissionRequest): string {
-    return JSON.stringify(copilotPermissionRequestedPayload(sessionId, requestId, permissionRequest));
+export function copilotPermissionRequestedEvent(sessionId: string, requestId: string, permissionRequest: CopilotPermissionRequest, commandSummary?: string): string {
+    return JSON.stringify(copilotPermissionRequestedPayload(sessionId, requestId, permissionRequest, commandSummary));
 }
-export function createCopilotPermissionBridge(sessionId: string, enqueue: (chunk: string) => void, activeIds: Set<string>, canAwaitUser: () => boolean): (request: CopilotPermissionRequest) => Promise<Exclude<CopilotPermissionRequestResult, {
+export function createCopilotPermissionBridge(sessionId: string, enqueue: (chunk: string) => void, activeIds: Set<string>, canAwaitUser: () => boolean): (request: CopilotPermissionRequest, invocation?: { commandSummary?: string }) => Promise<Exclude<CopilotPermissionRequestResult, {
     kind: 'no-result';
 }>> {
-    return (request) => {
+    return (request, invocation) => {
         if (!canAwaitUser()) {
             return Promise.resolve({ kind: 'user-not-available' });
         }
         const requestId = `agent-viewer-${Date.now()}-${Math.random().toString(36).slice(2)}`;
         activeIds.add(requestId);
-        enqueue(`data: ${copilotPermissionRequestedEvent(sessionId, requestId, request)}\n\n`);
+        enqueue(`data: ${copilotPermissionRequestedEvent(sessionId, requestId, request, invocation?.commandSummary)}\n\n`);
         if (!canAwaitUser()) {
             activeIds.delete(requestId);
             return Promise.resolve({ kind: 'user-not-available' });
@@ -209,7 +210,7 @@ export function createCopilotPermissionBridge(sessionId: string, enqueue: (chunk
                     activeIds.delete(requestId);
                     resolve(result);
                 },
-                requestPayload: copilotPermissionRequestedPayload(sessionId, requestId, request),
+                requestPayload: copilotPermissionRequestedPayload(sessionId, requestId, request, invocation?.commandSummary),
             });
         });
     };

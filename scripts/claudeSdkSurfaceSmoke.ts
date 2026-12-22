@@ -18,8 +18,15 @@ import { claudePermissionModeFromFrame } from '../lib/claudePermissionMode'
 import { effortToSdk } from '../lib/claudePool'
 import { formatClaudeRuntimeCounts, formatClaudeRuntimeDetailLines } from '../lib/claudeSdkFeatures'
 import { classifyClaudeUsageMessage, isClaudeUsageLimitError } from '../lib/claudeUsageLimits'
-import { defaultPermissionOptionIndex, extractClaudePermission, permissionMcpServerLabel, permissionOptionsFor } from '../lib/permissions'
+import { defaultPermissionOptionIndex, extractClaudePermission, extractCopilotPermission, permissionMcpServerLabel, permissionOptionsFor } from '../lib/permissions'
 import { isTransientSendError } from '../lib/transientError'
+import { rewindSkippedText } from '../lib/claudeSystemNotices'
+import { apiRetryStatus, liveTurnStatusText } from '../lib/liveTurnStatus'
+import { fastModeShortfall, modelHasFastMode } from '../lib/fastMode'
+import { claudeTurnSettings } from '../lib/claudeRuntimePolicy'
+import { mapCodexModelsToSessionModels } from '../lib/codexMapper'
+import { describeClaudeSystem } from '../components/message-item/claudeSystemModel'
+import { effortPickerOptions } from '../tui/opentui/app/pickers'
 import { buildThreadedMessages } from '../lib/threading'
 import { formatMessageExpanded, formatTranscriptCards } from '../tui/format'
 import type { SystemMessagePayload } from '../lib/types'
@@ -338,5 +345,73 @@ liveResults.map(block => block.tool_result_meta))
 assert.equal(claudePermissionModeFromFrame({ type: 'system', subtype: 'init', permissionMode: 'dontAsk' }), 'dontAsk')
 assert.equal(claudePermissionModeFromFrame({ type: 'system', subtype: 'status', permissionMode: 'auto' }), 'auto')
 assert.equal(claudePermissionModeFromFrame({ type: 'assistant', subtype: 'status', permissionMode: 'auto' }), undefined)
+
+// --- lost writes, compaction size, usage-limit waits, rewind gaps, fast mode ---
+const systemRow = (payload: Record<string, unknown>) => ({ type: 'system', uuid: `row-${String(payload.subtype)}`, session_id: 's', ...payload })
+const cardText = (payload: Record<string, unknown>) => {
+  const threaded = buildThreadedMessages(normalizeClaudeHistoryMessages([{ type: 'system', uuid: 'row', session_id: 's', message: payload }]))
+  assert.equal(threaded.length, 1, `${String(payload.subtype)} produced no row`)
+  const live = normalizeClaudeStreamThreadedMessage(systemRow(payload))
+  assert.ok(live, `${String(payload.subtype)} is dropped while streaming`)
+  assert.deepEqual(formatTranscriptCards([live]).map(card => card.lines), formatTranscriptCards(threaded).map(card => card.lines), 'live and reloaded cards differ')
+  const block = threaded[0]!.blocks[0] as { subtype: string; payload: SystemMessagePayload }
+  const web = describeClaudeSystem(block.subtype, block.payload)
+  return { tui: JSON.stringify(formatTranscriptCards(threaded)), expanded: JSON.stringify(formatMessageExpanded(threaded, threaded[0]!.uuid!)), web: `${web.detailPreview}\n${web.body}`, tone: web.tone }
+}
+const lost = cardText({ subtype: 'session_writes_lost', error_code: 'ENOSPC', lost: ['transcript', 'global_config'], transcript_session_ids: ['s'] })
+for (const text of [lost.tui, lost.expanded, lost.web]) {
+  assert.match(text, /could not save part of this conversation/)
+}
+assert.match(lost.web, /disk was full/)
+assert.equal(lost.tone, 'var(--red)')
+const compacted = cardText({ subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 180_000, post_tokens: 24_300, duration_ms: 12_340 } })
+for (const text of [compacted.tui, compacted.expanded, compacted.web]) assert.match(text, /180k → 24\.3k tokens · 12\.3s · auto/)
+// CLIs from before post_tokens still say what they know.
+assert.match(cardText({ subtype: 'compact_boundary', compact_metadata: { trigger: 'manual', pre_tokens: 900 } }).web, /from 900 tokens · manual/)
+
+const resetsAt = Math.floor(Date.now() / 1000) + 3600
+const limitRetry = { subtype: 'api_retry', attempt: 1, max_retries: 10, retry_delay_ms: 1000, error_status: 429, usage_limit: { resets_at: resetsAt } }
+const waiting = cardText(limitRetry)
+for (const text of [waiting.tui, waiting.expanded, waiting.web]) assert.match(text, /Usage limit reached; Claude continues when it resets at/)
+assert.equal(apiRetryStatus(limitRetry), `usage-limit:${resetsAt}`)
+assert.equal(apiRetryStatus({ subtype: 'api_retry' }), 'retrying')
+assert.match(liveTurnStatusText(`usage-limit:${resetsAt}`) ?? '', /Usage limit reached/)
+assert.match(liveTurnStatusText('retrying') ?? '', /transient/)
+assert.equal(liveTurnStatusText('requesting'), null)
+
+assert.equal(rewindSkippedText({ canRewind: true, filesChanged: ['a'] }), null)
+// A real rewind counts failed backups in both fields; each file is reported once.
+const gaps = rewindSkippedText({ skippedLinks: 3, skippedForFailedBackup: 1 }) ?? ''
+assert.match(gaps, /2 files could not be restored/)
+assert.match(gaps, /1 file had no usable backup/)
+
+assert.equal(fastModeShortfall({ type: 'result', fast_mode_state: 'on' }), null)
+assert.equal(fastModeShortfall({ type: 'result' }), null, 'an older CLI that says nothing is not a shortfall')
+assert.match(fastModeShortfall({ type: 'result', fast_mode_state: 'off', fast_mode_disabled_reason: 'extra_usage_disabled' }) ?? '', /extra usage is not enabled/)
+assert.match(fastModeShortfall({ type: 'result', fast_mode_state: 'cooldown' }) ?? '', /rate limit/)
+const fastModels = [
+  { value: 'default', displayName: 'Default', description: '', resolvedModel: 'claude-a' },
+  { value: 'quick', displayName: 'Quick', description: '', resolvedModel: 'claude-b', supportsFastMode: true },
+]
+assert.equal(modelHasFastMode(fastModels, null), false)
+assert.equal(modelHasFastMode(fastModels, 'claude-b'), true)
+assert.equal(modelHasFastMode(fastModels, 'something-else'), null)
+assert.equal(modelHasFastMode([], 'quick'), null)
+assert.deepEqual(claudeTurnSettings({ enableWorkflow: true, fastMode: true }), { settings: { enableWorkflows: true, fastMode: true } })
+assert.deepEqual(claudeTurnSettings({ fastMode: false }), {})
+
+const codexModels = mapCodexModelsToSessionModels([
+  { model: 'a', displayName: 'A', description: '', supportedReasoningEfforts: ['low', 'max', 'ultra'], serviceTiers: [{ id: 'priority' }] },
+  { model: 'b', displayName: 'B', description: '', serviceTiers: [] },
+])
+assert.deepEqual(codexModels.map(model => model.supportsFastMode), [true, false])
+assert.deepEqual(effortPickerOptions('codex', codexModels[0] as never).map(option => option.value), ['auto', 'low', 'max'])
+
+const copilotAsk = (commandSummary?: string) => extractCopilotPermission({ type: 'copilot_event', event: { type: 'permission.requested', data: {
+  requestId: 'r', permissionRequest: { kind: 'shell', fullCommandText: 'rm -rf build', intention: 'Clean up' }, ...(commandSummary ? { commandSummary } : {}),
+} } })
+assert.equal(copilotAsk()?.reason, 'Clean up')
+assert.equal(copilotAsk('Deletes the\nbuild folder')?.reason, 'Clean up · Copilot says this command: Deletes the build folder')
+assert.equal(copilotAsk('Deletes nothing')?.command, 'rm -rf build', 'the summary never replaces the command')
 
 console.log('Claude SDK surface smoke passed')

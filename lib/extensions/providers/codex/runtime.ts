@@ -446,12 +446,9 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
     const turnRequestId = parseTurnRequestId(body);
     const model = typeof body.model === 'string' ? body.model : null;
     const effort = parseEffort(body);
-    // Codex's app-server accepts `low`/`medium`/`high` for `effort`
-    // (mirrors the CLI's `/reasoning` setting). `off`/`minimal`/`xhigh`/`max`
-    // are not valid there, so drop them and let Codex use its thread default.
-    const codexEffort = effort === 'low' || effort === 'medium' || effort === 'high'
-        ? effort
-        : undefined;
+    // Every current Codex model lists low to max. `off` and `minimal` are not
+    // Codex levels, so drop them and let the thread's default stand.
+    const codexEffort = effort === 'off' || effort === 'minimal' ? undefined : effort;
     const attachments = parseAttachments(body);
     const cwdOverride = typeof body.cwd === 'string' && body.cwd.trim() ? body.cwd.trim() : undefined;
     const approvalPolicy = parseCodexApprovalPolicy(body);
@@ -1264,6 +1261,9 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
                     ...(hasResearchToolPolicy('codex', sessionId) ? { sandboxPolicy: { type: 'readOnly' as const, networkAccess: false } } : {}),
                     model: model ?? undefined,
                     effort: codexEffort,
+                    // For this turn only: `serviceTier` would stay on the thread, and off means
+                    // whatever the user's own Codex config says.
+                    ...(body.fastMode === true ? { serviceTierForTurn: CODEX_FAST_TIER } : {}),
                     // Override the app-server's approval policy only when the user picks one
                     // in the composer (otherwise the configured default is used). This is
                     // what makes the exec/patch approval prompts appear interactively.
@@ -1508,6 +1508,7 @@ export function readMemoryDiagnostics(): Record<string, number> {
 }
 
 import type { ProviderRuntime } from '../types'
+import { CODEX_FAST_TIER } from '../../../fastMode'
 export const runtime = {
   createSession: createSession,
   streamTurn: streamTurn,

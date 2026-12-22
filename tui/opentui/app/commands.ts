@@ -165,6 +165,7 @@ export const COMMANDS: PaletteCommand[] = [
   { id: 'mode', label: 'Cycle provider mode', key: '', category: 'Session' },
   { id: 'model', label: 'Composer settings', key: 'Alt+M', category: 'Session' },
   { id: 'workflow', label: 'Toggle workflow tool', key: 'composer ⌃W', category: 'Session' },
+  { id: 'fast-mode', label: 'Toggle fast mode (Claude, Codex)', key: '/fast', category: 'Session' },
   // App
   { id: 'shortcut-guide', label: 'Keyboard shortcut guide', key: '?', category: 'App' },
   { id: 'refresh', label: 'Refresh sessions', key: 'r', category: 'App' },

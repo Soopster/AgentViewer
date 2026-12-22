@@ -6,6 +6,7 @@ import { type WebComposerQueueDurability } from '@/lib/webComposerQueue'
 import { type GitSummary } from '@/lib/gitProvider'
 import { type QueuedWebSend, type CopilotContextTier } from '../types'
 import { getWebComposerQueueStore } from '../composerStorage'
+import { type LiveTurnStatus } from '@/lib/liveTurnStatus'
 
 export type UseInputTextGroupContext = {
   composerSessions: ComposerSessions
@@ -21,9 +22,10 @@ export function useInputTextGroup(ctx: UseInputTextGroupContext) {
   const [sendState, setSendState] = useComposerSessionState<SendState>(composerSessions, composerOwnerKey, 'sendState', 'idle')
   const [sendError, setSendError] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'sendError', null)
   const [livePromptSuggestion, setLivePromptSuggestion] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'livePromptSuggestion', null)
-  const [liveStatus, setLiveStatus] = useComposerSessionState<'requesting' | 'compacting' | 'retrying' | null>(composerSessions, composerOwnerKey, 'liveStatus', null)
+  const [liveStatus, setLiveStatus] = useComposerSessionState<LiveTurnStatus>(composerSessions, composerOwnerKey, 'liveStatus', null)
   const [taskBudgetTokens, setTaskBudgetTokens] = useState<number | null>(null)
   const [enableWorkflow, setEnableWorkflow] = useState(false)
+  const [fastMode, setFastMode] = useComposerSessionState(composerSessions, composerOwnerKey, 'fastMode', false)
   const [liveSubagentText, setLiveSubagentText] = useComposerSessionState<Record<string, string>>(composerSessions, composerOwnerKey, 'liveSubagentText', {})
   const [contextUsage, setContextUsage] = useComposerSessionState<ContextUsage | null>(composerSessions, composerOwnerKey, 'contextUsage', null)
   const [sessionInfo, setSessionInfo] = useComposerSessionState<SessionInfo | null>(composerSessions, composerOwnerKey, 'sessionInfo', null)
@@ -79,7 +81,7 @@ export function useInputTextGroup(ctx: UseInputTextGroupContext) {
   return {
     inputText, setInputText, sendState, setSendState, sendError, setSendError,
     livePromptSuggestion, setLivePromptSuggestion, liveStatus, setLiveStatus, taskBudgetTokens,
-    setTaskBudgetTokens, enableWorkflow, setEnableWorkflow, liveSubagentText, setLiveSubagentText,
+    setTaskBudgetTokens, enableWorkflow, setEnableWorkflow, fastMode, setFastMode, liveSubagentText, setLiveSubagentText,
     contextUsage, setContextUsage, sessionInfo, setSessionInfo, composerGitSummary,
     setComposerGitSummary, branchSwitcherOpen, setBranchSwitcherOpen, availableModels,
     setAvailableModels, modelsLoading, setModelsLoading, selectedModel, setSelectedModel,

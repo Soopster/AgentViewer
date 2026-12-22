@@ -8,6 +8,7 @@ import { type TimelineRow } from '../types'
 import { assistantDisplayName } from '../liveStream'
 import { normalizeSelectValue } from '../composerUi'
 import { composerDraftStorageKey } from '../composerStorage'
+import { modelHasFastMode, providerHasFastMode } from '@/lib/fastMode'
 
 export type UseAutoFollowRefGroupContext = {
   sessionInfo: SessionInfo | null
@@ -52,6 +53,8 @@ export function useAutoFollowRefGroup(ctx: UseAutoFollowRefGroupContext) {
     () => modelOptions.find((model) => model.value === selectedModelValue) ?? null,
     [modelOptions, selectedModelValue],
   )
+  // An unset model is the provider's default, which the list describes under its own name.
+  const fastAvailable = providerHasFastMode(activeProvider) ? modelHasFastMode(availableModels, selectedModel) : undefined
   const composerAgentOptions = useMemo(
     () => composerOptions.agents?.filter((agent) => normalizeSelectValue(agent.value)) ?? [],
     [composerOptions.agents],
@@ -68,7 +71,7 @@ export function useAutoFollowRefGroup(ctx: UseAutoFollowRefGroupContext) {
     if (!selectedModelInfo?.supportsEffort) return []
     if (activeProvider === 'opencode') return []
     const levels = selectedModelInfo.supportedEffortLevels?.filter((level) => {
-      if (activeProvider === 'codex') return level === 'low' || level === 'medium' || level === 'high'
+      if (activeProvider === 'codex') return level !== 'off' && level !== 'minimal'
       if (activeProvider === 'copilot') return level === 'low' || level === 'medium' || level === 'high' || level === 'xhigh'
       if (activeProvider === 'claude') return level === 'low' || level === 'medium' || level === 'high' || level === 'xhigh' || level === 'max'
       if (activeProvider === 'pi') return level === 'off' || level === 'minimal' || level === 'low' || level === 'medium' || level === 'high' || level === 'xhigh' || level === 'max'
@@ -85,7 +88,7 @@ export function useAutoFollowRefGroup(ctx: UseAutoFollowRefGroupContext) {
 
   return {
     autoFollowRef, timelineRowsRef, handledTargetMessageRequestRef, initialScrollDoneRef,
-    sessionCapabilities, activeProvider, cliCommand, modelOptions, selectedModelValue,
+    sessionCapabilities, activeProvider, cliCommand, modelOptions, fastAvailable, selectedModelValue,
     selectedModelInfo, composerAgentOptions, composerMentionAgentOptions, composerModeOptions,
     effortOptions, loadedComposerDraftKey, setLoadedComposerDraftKey, attachmentReadsRef,
     composerDraftKey,

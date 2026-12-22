@@ -81,6 +81,8 @@ registerHostCommand(['workflow'], (ctx, id, locals) => {
     }
 })
 
+registerHostCommand(['fast-mode'], (ctx) => { void ctx.setFastMode() })
+
 registerHostCommand(['cli'], (ctx, id, locals) => {
     const { copyCliCommand } = ctx
     switch (id) {

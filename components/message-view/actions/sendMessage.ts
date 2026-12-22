@@ -32,6 +32,9 @@ import { SENT_HISTORY_MAX, writePersistedSentHistory, STREAM_STALL_SENTINEL, CLA
 import { extractSseFrames, extractLiveToolStart, upsertThreadedMessage, updateLiveToolThreadInput, extractCompletedToolKey, completeLiveToolThread, extractLiveToolStopIndex, extractStreamingAssistantText, shouldReplaceLiveAssistantText, extractStreamingReasoningText } from '../liveStream'
 import { buildPendingMessageBaseline, retargetPendingMessageBaseline } from '../threadedCompare'
 import { getWebComposerQueueStore } from '../composerStorage'
+import { apiRetryStatus, type LiveTurnStatus } from '@/lib/liveTurnStatus'
+import { fastModeShortfall, providerHasFastMode } from '@/lib/fastMode'
+import { compactionFailureText } from '@/lib/claudeSystemNotices'
 
 export type SendMessageContext = {
   session: Session | null
@@ -77,7 +80,7 @@ export type SendMessageContext = {
   setLiveToolActivities: Dispatch<SetStateAction<LiveToolActivity[]>>
   setLiveThreadedMessages: Dispatch<SetStateAction<ThreadedMessage[]>>
   setLivePromptSuggestion: Dispatch<SetStateAction<string | null>>
-  setLiveStatus: Dispatch<SetStateAction<'requesting' | 'compacting' | 'retrying' | null>>
+  setLiveStatus: Dispatch<SetStateAction<LiveTurnStatus>>
   clearLiveSubagentText: () => void
   setAwaitingPersistedTurn: Dispatch<SetStateAction<boolean>>
   setAutoFollow: Dispatch<SetStateAction<boolean>>
@@ -94,6 +97,9 @@ export type SendMessageContext = {
   setSelectedPermissionMode: Dispatch<SetStateAction<ClaudeComposerPermissionMode>>
   taskBudgetTokens: number | null
   enableWorkflow: boolean
+  fastMode: boolean
+  setFastMode: Dispatch<SetStateAction<boolean>>
+  fastAvailable: boolean | null | undefined
   selectedCodexApproval: 'auto' | 'untrusted' | 'on-request' | 'never'
   setContextUsage: Dispatch<SetStateAction<ContextUsage | null>>
   liveTurnSessionHandoffRef: MutableRefObject<string | null>
@@ -135,7 +141,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
     setAwaitingPersistedTurn, setAutoFollow, pendingMessageBaselineRef, messages,
     liveToolIndexesRef, liveToolInputJsonRef, abortControllerRef, resumeFromMessageId,
     selectedAgent, selectedCopilotMode, selectedCopilotContextTier, selectedPermissionMode, setSelectedPermissionMode,
-    taskBudgetTokens, enableWorkflow, selectedCodexApproval, setContextUsage,
+    taskBudgetTokens, enableWorkflow, fastMode, setFastMode, fastAvailable, selectedCodexApproval, setContextUsage,
     liveTurnSessionHandoffRef, composerSessions, composerOwnerKey, onFork, setSessionActionNotice,
     setSelectedCopilotMode, setLiveSlashCommands, setSessionInfo, queueLiveSubagentDelta,
     removeLiveSubagentEntry, setPendingPermissions, composerQueueTargetKey, queueLiveAssistantText,
@@ -151,6 +157,21 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
     const localCommand = matchPluginComposerSlashCommand(draft, 'web', session.provider ?? 'claude')
     if (localCommand) {
       if (!dispatchPluginCommand(localCommand.id, pluginComposerSlashInput(localCommand, draft), session)) setSendError(`The composer command /${localCommand.composerSlash!.name} is unavailable.`)
+      return
+    }
+    const fast = providerHasFastMode(session.provider) ? /^\/fast(?:\s+(on|off))?$/i.exec(draft.trim()) : null
+    if (fast) {
+      const next = fast[1] ? fast[1].toLowerCase() === 'on' : !fastMode
+      if (next && fastAvailable === false) {
+        setSendError('The selected model has no fast mode. Choose another model first.')
+        return
+      }
+      setFastMode(next)
+      setSessionActionNotice(next ? 'Fast mode is on for this chat. It uses more of your plan or costs more per token.' : 'Fast mode is off.')
+      setInputText('')
+      inputTextRef.current = ''
+      if (textareaRef.current) textareaRef.current.value = ''
+      window.requestAnimationFrame(resizeComposer)
       return
     }
   }
@@ -382,6 +403,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           approvalPolicy: selectedCodexApproval,
           taskBudgetTokens,
           enableWorkflow,
+          fastMode,
         }),
         resumeSessionAt: resumeFromMessageId ?? undefined,
         // Same message: it's both the fork point and the prompt UUID of the
@@ -568,14 +590,17 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           if (parsed?.type === 'system' && parsed.subtype === 'status') {
             const next = parsed.status === 'requesting' || parsed.status === 'compacting' ? parsed.status : null
             setLiveStatus(next)
+            if (parsed.compact_result === 'failed') setSessionActionNotice(compactionFailureText(parsed))
           }
+          const shortfall = fastMode ? fastModeShortfall(parsed) : null
+          if (shortfall) setSessionActionNotice(shortfall)
           // The Claude SDK auto-retries transient API errors (overload/network)
           // and emits an api_retry system message per attempt. Surface it as the
           // live "Retrying…" status — same UX Pi gets natively — so a multi-second
           // SDK retry reads as recovery instead of a hang. It clears when the next
           // assistant delta / result arrives (those setLiveStatus(null) below).
           if (parsed?.type === 'system' && parsed.subtype === 'api_retry') {
-            setLiveStatus('retrying')
+            setLiveStatus(apiRetryStatus(parsed))
           }
           // Pi surfaces auto-retry / auto-compaction as non-fatal progress so the
           // turn doesn't look hung while it recovers (mirrors native Pi).

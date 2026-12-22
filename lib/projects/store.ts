@@ -16,7 +16,7 @@ export function projectDirectory(id: string): string {
   return path.join(projectsDirectory(), id)
 }
 
-export const anyProjects = () => existsSync(projectsDirectory())
+export const anyProjects = () => existsSync(/* turbopackIgnore: true */ projectsDirectory())
 
 const projectFile = (id: string) => path.join(projectDirectory(id), 'project.json')
 
@@ -66,7 +66,7 @@ export async function updateProject(id: string, change: (project: Project) => vo
 /** Every project, newest first: a list ordered by change would move under the reader
  * whenever a thread worked. Ones that cannot be read are named rather than dropped. */
 export async function listProjects(): Promise<{ projects: Project[]; problems: string[] }> {
-  const names = await readdir(projectsDirectory()).catch(() => [] as string[])
+  const names = await readdir(/* turbopackIgnore: true */ projectsDirectory()).catch(() => [] as string[])
   const projects: Project[] = [], problems: string[] = []
   for (const name of names.filter(entry => PROJECT_ID.test(entry))) {
     try { const project = await readProject(name); if (project) projects.push(project) } catch (error) { problems.push(error instanceof Error ? error.message : String(error)) }

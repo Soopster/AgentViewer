@@ -26,6 +26,7 @@ import { buildThreadedMessages, type ThreadedMessage } from './threading'
 import { mcpResourceLinks } from './mcpArtifacts'
 import { recordRawFrames } from './rawFrames'
 import type { CodexReasoningMetadata } from './codexReasoning'
+import { CODEX_FAST_TIER } from './fastMode'
 
 function isPendingCodexThread(thread: CodexThread): boolean {
   return !thread.path && !thread.preview && (thread.turns?.length ?? 0) === 0
@@ -620,6 +621,7 @@ export function mapCodexModelsToSessionModels(models: Array<{
   displayName: string
   description: string
   supportedReasoningEfforts?: Array<string | { reasoningEffort?: string | null }> | null
+  serviceTiers?: Array<{ id: string }> | null
 }>): SessionModelInfo[] {
   const reasoningEfforts = (value: Array<string | { reasoningEffort?: string | null }> | null | undefined) =>
     (value ?? [])
@@ -634,6 +636,7 @@ export function mapCodexModelsToSessionModels(models: Array<{
     description: model.description || '',
     supportsEffort: reasoningEfforts(model.supportedReasoningEfforts).length > 0,
     supportedEffortLevels: reasoningEfforts(model.supportedReasoningEfforts),
+    supportsFastMode: model.serviceTiers?.some(tier => tier.id === CODEX_FAST_TIER) === true,
   }))
 }
 

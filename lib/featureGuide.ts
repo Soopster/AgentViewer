@@ -31,6 +31,14 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'fast-mode', added: '2026-12-23', title: 'Fast mode for Claude and Codex',
+    area: 'Composer', command: 'fast-mode',
+    summary: 'Run the same model faster for one chat, on the Claude and Codex models that offer it.',
+    tui: ['Type /fast (or /fast on, /fast off) in the composer, or run “Toggle fast mode” from the command palette. The composer shows fast:on while it is on.'],
+    web: ['Open ⋯ in the composer and tick Fast mode, or send /fast. A Fast chip stays beside the composer while it is on.'],
+    notes: ['It uses more of your plan or costs more per token, so it starts off in every chat and is not kept after a restart.', 'If a Claude turn ran at standard speed anyway, a notice says why.', 'Codex now also takes the Extra high and Max effort levels its models list.'],
+  },
+  {
     id: 'projects', added: '2026-12-21', title: 'Projects: one conversation, many threads',
     area: 'Agents', plugin: 'projects', command: 'projects',
     summary: 'Talk to one coordinator about a piece of work. It hands parts to threads, each a full session on its own branch with any provider, and shows which of them need you.',

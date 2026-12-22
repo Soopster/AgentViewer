@@ -125,11 +125,12 @@ import {
 } from './claudeHarness'
 import { claudeArtifactStore } from './claudeArtifactStore'
 import { noteClaudeCommandsChanged } from './claudeCommandsStore'
-import { createClaudeViewerQueryExtensions, reportClaudePluginLoadFailures } from './claudeViewerIntegration'
+import { createClaudeViewerQueryExtensions, reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeViewerIntegration'
 import {
   claudeAgentPolicyKey,
   claudeAgentPolicyOptions,
   claudeQueryBudgetOptions,
+  claudeTurnSettings,
   type ClaudeAgentPolicy,
 } from './claudeRuntimePolicy'
 import { claudeSessionPersistenceQueryOptions } from './claudeSessionStore'
@@ -316,6 +317,8 @@ export type ClaudePoolAcquireOptions = {
   maxBudgetUsd?: number
   /** Opt this session into the Workflow tool (settings.enableWorkflows). Recycles on change. */
   enableWorkflow?: boolean
+  /** Fast mode, applied live. Undefined (a prewarm) leaves the entry as it is. */
+  fastMode?: boolean
   /** Extra working-directory roots (/add-dir). No live control, so recycles on change. */
   additionalDirectories?: string[]
   /** Immutable role-scoped SDK policy. Recycles on change. */
@@ -452,6 +455,7 @@ type EntryState = {
   taskBudgetTokens: number | undefined
   maxBudgetUsd: number | undefined
   enableWorkflow: boolean | undefined
+  fastMode: boolean | undefined
   additionalDirectories: string | undefined
   agentPolicyKey: string
   /** The Coordinator MCP binding this subprocess was spawned with, compared by identity. */
@@ -485,6 +489,7 @@ type InternalEntry = {
   desiredModel: string | undefined
   desiredPermissionMode: PermissionMode | undefined
   desiredEffort: ReasoningEffortLevel | undefined
+  desiredFastMode: boolean | undefined
   lastActivityAt: number
   /**
    * True while a run() turn holds this entry. LRU eviction and the idle sweep
@@ -678,7 +683,7 @@ class ClaudePool {
       // and does nothing.
       systemPrompt: { type: 'preset', preset: 'claude_code', excludeDynamicSections: true, snapshot: true },
       ...claudeQueryBudgetOptions(opts.taskBudgetTokens, opts.maxBudgetUsd),
-      ...(opts.enableWorkflow ? { settings: { enableWorkflows: true } } : {}),
+      ...claudeTurnSettings(opts),
       ...(opts.additionalDirectories?.length ? { additionalDirectories: opts.additionalDirectories } : {}),
       // Coordinator-owned sessions get their coord_* tools bound in-process at
       // spawn time (see lib/agentCoordinationSdkTools.ts) — immutable for the
@@ -834,6 +839,7 @@ class ClaudePool {
         taskBudgetTokens: opts.taskBudgetTokens,
         maxBudgetUsd: opts.maxBudgetUsd,
         enableWorkflow: opts.enableWorkflow,
+        fastMode: opts.fastMode,
         additionalDirectories: additionalDirectoriesKey(opts.additionalDirectories),
         agentPolicyKey: claudeAgentPolicyKey(opts.agentPolicy),
         coordinatorMcpServers: getCoordinatorMcpServers(opts.sessionId),
@@ -850,6 +856,7 @@ class ClaudePool {
       desiredModel: opts.model,
       desiredPermissionMode: opts.permissionMode,
       desiredEffort: opts.effort,
+      desiredFastMode: opts.fastMode,
       inTurn: false,
       pendingRecycleReason: null,
       alive: true,
@@ -916,7 +923,7 @@ class ClaudePool {
         // An init frame can repeat on every turn. Surface each distinct load
         // failure once for this process, including an init received before a
         // run() subscriber attaches. Keep the original frame in the stream.
-        try { reportClaudePluginLoadFailures(entry.sessionId, message, entry.reportedPluginFailures) }
+        try { reportClaudePluginLoadFailures(entry.sessionId, message, entry.reportedPluginFailures); reportClaudeLostWrites(entry.sessionId, message) }
         catch { /* attention bookkeeping must not stop the query pump */ }
         // Fan messages out to harness observers (second tabs, a page reloaded
         // mid-turn) so the events SSE can refetch the canonical window in real
@@ -1036,8 +1043,14 @@ class ClaudePool {
         () => 'apply-effort-failed' as const,
       )
       : Promise.resolve(null)
-    const [modelResult, permissionResult, effortResult] = await Promise.all([modelChange, permissionChange, effortChange])
-    const failure = modelResult ?? permissionResult ?? effortResult
+    const fastModeChange = opts.fastMode !== undefined && opts.fastMode !== (entry.state.fastMode ?? false)
+      ? entry.query.applyFlagSettings({ fastMode: opts.fastMode }).then(
+        () => { entry.state.fastMode = opts.fastMode; return null },
+        () => 'apply-fast-mode-failed' as const,
+      )
+      : Promise.resolve(null)
+    const [modelResult, permissionResult, effortResult, fastModeResult] = await Promise.all([modelChange, permissionChange, effortChange, fastModeChange])
+    const failure = modelResult ?? permissionResult ?? effortResult ?? fastModeResult
     if (!failure) return
     // acquire() fires this without awaiting it, so by the time a live
     // setModel/setPermissionMode rejects, the caller may already be mid-turn
@@ -1059,6 +1072,7 @@ class ClaudePool {
   private hasLiveChanges(entry: InternalEntry, opts: ClaudePoolAcquireOptions): boolean {
     if (opts.model && opts.model !== entry.desiredModel) return true
     if (opts.permissionMode && opts.permissionMode !== entry.desiredPermissionMode) return true
+    if (opts.fastMode !== undefined && opts.fastMode !== (entry.desiredFastMode ?? false)) return true
     const nextEffort = effortToSdk(opts.effort).effort
     return Boolean(opts.effort !== entry.desiredEffort && nextEffort)
   }
@@ -1067,6 +1081,7 @@ class ClaudePool {
     if (opts.model) entry.desiredModel = opts.model
     if (opts.permissionMode) entry.desiredPermissionMode = opts.permissionMode
     if (effortToSdk(opts.effort).effort) entry.desiredEffort = opts.effort
+    if (opts.fastMode !== undefined) entry.desiredFastMode = opts.fastMode
   }
 
   private queueConfiguration(entry: InternalEntry, apply: () => Promise<void>): Promise<void> {
@@ -1272,6 +1287,7 @@ class ClaudePool {
         taskBudgetTokens: options.taskBudgetTokens,
         maxBudgetUsd: options.maxBudgetUsd,
         enableWorkflow: options.enableWorkflow,
+        fastMode: options.fastMode,
         additionalDirectories: additionalDirectoriesKey(options.additionalDirectories),
         agentPolicyKey: claudeAgentPolicyKey(options.agentPolicy),
         coordinatorMcpServers: getCoordinatorMcpServers(sessionId),
@@ -1287,6 +1303,7 @@ class ClaudePool {
       desiredModel: options.model,
       desiredPermissionMode: options.permissionMode,
       desiredEffort: options.effort,
+      desiredFastMode: options.fastMode,
       lastActivityAt: Date.now(),
       inTurn: false,
       pendingRecycleReason: null,
@@ -1669,7 +1686,7 @@ export function adoptClaudeSession(args: {
   return getPool().adopt(args)
 }
 
-export { reportClaudePluginLoadFailures } from './claudeViewerIntegration'
+export { reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeViewerIntegration'
 
 /**
  * Build the wire-format SDKUserMessage from either a plain text prompt or a

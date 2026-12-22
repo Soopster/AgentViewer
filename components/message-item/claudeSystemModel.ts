@@ -1,6 +1,8 @@
 import type { SystemMessagePayload } from '@/lib/types'
 import { claudeStartupFailureHint, claudeTaskEndCause, formatClaudeRuntimeCounts, formatClaudeRuntimeDetailLines } from '@/lib/claudeSdkFeatures'
 import { fmtTokens, safeJson } from './format'
+import { compactionText } from '@/lib/claudeSystemNotices'
+import { usageLimitResetsAt, usageLimitWaitText } from '@/lib/liveTurnStatus'
 
 function formatClaudeTimestamp(value: unknown): string | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null
@@ -72,7 +74,7 @@ function claudeSystemPreview(context: ClaudeSystemContext) {
     return withRuntime(`${content.replace(/\s+/g, ' ').trim()}${stopped}`)
   }
   if (content.trim()) return withRuntime(content.replace(/\s+/g, ' ').trim())
-  if (subtype === 'compact_boundary') return withRuntime('Conversation compacted')
+  if (subtype === 'compact_boundary') return withRuntime(compactionText(payload))
   if (subtype === 'task_started' && typeof payload.description === 'string') return withRuntime(payload.description)
   if (subtype === 'task_progress' && typeof payload.summary === 'string') return withRuntime(payload.summary)
   if (subtype === 'task_updated') {
@@ -148,6 +150,8 @@ function claudeSystemPreview(context: ClaudeSystemContext) {
   if (subtype === 'elicitation_complete' && typeof payload.mcp_server_name === 'string') return `${payload.mcp_server_name} elicitation complete`
   if (subtype === 'mirror_error' && typeof payload.error === 'string') return payload.error
   if (subtype === 'api_retry') {
+    const resetsAt = usageLimitResetsAt(payload)
+    if (resetsAt !== null) return usageLimitWaitText(resetsAt)
     const attempt = typeof payload.attempt === 'number' ? payload.attempt : undefined
     const max = typeof payload.max_retries === 'number' ? payload.max_retries : undefined
     const delayMs = typeof payload.retry_delay_ms === 'number' ? payload.retry_delay_ms : undefined
@@ -258,11 +262,6 @@ function claudeSystemBadges(context: ClaudeSystemContext) {
   }
   nextBadges.push(...formatClaudeRuntimeCounts(payload))
   if (subtype === 'memory_recall' && typeof payload.mode === 'string') nextBadges.push(payload.mode)
-  if (subtype === 'compact_boundary' && payload.compact_metadata && typeof payload.compact_metadata === 'object') {
-    const compact = payload.compact_metadata as { trigger?: unknown; pre_tokens?: unknown }
-    if (typeof compact.trigger === 'string') nextBadges.push(compact.trigger)
-    if (typeof compact.pre_tokens === 'number') nextBadges.push(`${fmtTokens(compact.pre_tokens)} pre`)
-  }
   return [...new Set(nextBadges)]
 
 }
@@ -361,7 +360,9 @@ function claudeSystemBody(context: ClaudeSystemContext) {
     const noResponse = payload.no_response && typeof payload.no_response === 'object'
       ? payload.no_response as { waited_ms?: unknown; retry_wait_ms?: unknown }
       : null
+    const resetsAt = usageLimitResetsAt(payload)
     const lines = [
+      resetsAt !== null ? usageLimitWaitText(resetsAt) : '',
       typeof payload.attempt === 'number' && typeof payload.max_retries === 'number'
         ? `Attempt ${payload.attempt} of ${payload.max_retries}`
         : '',
@@ -412,7 +413,7 @@ function claudeSystemTone({ subtype, payload, errorCode, isRefusal }: ClaudeSyst
     || errorCode === 'billing_error'
   return isHardError
     ? 'var(--red)'
-    : payload.level === 'warning'
+    : payload.level === 'warning' && subtype !== 'session_writes_lost'
     ? 'var(--yellow)'
     : subtype === 'hook_response' && (hookOutcome === 'error' || hookOutcome === 'cancelled')
     ? 'var(--yellow)'
@@ -440,6 +441,8 @@ function claudeSystemTone({ subtype, payload, errorCode, isRefusal }: ClaudeSyst
     ? 'var(--yellow)'
     // A refusal with no fallback ends the turn — red, not the fallback's yellow.
     : subtype === 'model_refusal_no_fallback'
+    ? 'var(--red)'
+    : subtype === 'session_writes_lost'
     ? 'var(--red)'
     : subtype === 'worker_shutting_down'
     ? 'var(--yellow)'

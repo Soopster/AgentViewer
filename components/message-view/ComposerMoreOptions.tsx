@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 // chip beside the button, so nothing that affects the next send is hidden.
 export function ComposerMoreOptions({
   claude, taskBudgetTokens, setTaskBudgetTokens, enableWorkflow, setEnableWorkflow,
+  fastMode, setFastMode, fastAvailable,
   rollbackCount, rollbackTurns, setRollbackTurns, onRollbackPreview, rollbackBusy, previewing,
 }: {
   claude: boolean
@@ -12,6 +13,10 @@ export function ComposerMoreOptions({
   setTaskBudgetTokens: (tokens: number | null) => void
   enableWorkflow: boolean
   setEnableWorkflow: (enabled: boolean) => void
+  fastMode: boolean
+  setFastMode: (enabled: boolean) => void
+  /** Undefined: this provider has none. Null: not known for this model yet. */
+  fastAvailable: boolean | null | undefined
   rollbackCount: number
   rollbackTurns: number
   setRollbackTurns: (turns: number) => void
@@ -19,7 +24,8 @@ export function ComposerMoreOptions({
   rollbackBusy: boolean
   previewing: boolean
 }) {
-  if (!claude && rollbackCount === 0) return null
+  const hasFast = fastAvailable !== undefined
+  if (!claude && !hasFast && rollbackCount === 0) return null
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 0 auto' }}>
       {claude && taskBudgetTokens !== null && (
@@ -30,6 +36,11 @@ export function ComposerMoreOptions({
       {claude && enableWorkflow && (
         <button type="button" className="av-web-composer-option-chip av-hover-control" onClick={() => setEnableWorkflow(false)} title="Turn Workflow off">
           Workflow ×
+        </button>
+      )}
+      {hasFast && fastMode && (
+        <button type="button" className="av-web-composer-option-chip av-hover-control" onClick={() => setFastMode(false)} title={fastAvailable === false ? 'This model has no fast mode, so turns run at standard speed. Click to turn it off.' : 'Turn fast mode off'}>
+          Fast{fastAvailable === false ? ' (not on this model)' : ''} ×
         </button>
       )}
       <Popover>
@@ -59,6 +70,12 @@ export function ComposerMoreOptions({
                 <input type="checkbox" checked={enableWorkflow} onChange={(event) => setEnableWorkflow(event.target.checked)} />
               </label>
             </>
+          )}
+          {hasFast && (
+            <label title={fastAvailable === false ? 'The selected model has no fast mode' : 'The same model, served faster. It uses more of your plan or costs more per token.'}>
+              <span>Fast mode</span>
+              <input type="checkbox" checked={fastMode} disabled={fastAvailable === false && !fastMode} onChange={(event) => setFastMode(event.target.checked)} />
+            </label>
           )}
           {rollbackCount > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { modelHasFastMode, providerHasFastMode } from '../../lib/fastMode'
 import { Drawn, createStoredCell, useCell, useCellEffect, useDerived, markRootRender, drawn, type ReadableCell, useDerivedCell, useSteadyDerivedCell, useDerivedData } from './cell'
 import { SpanText } from './SpanText'
 import { useDistinctState } from './useDistinctState'
@@ -980,7 +981,7 @@ function OpenTuiWorkspace({
     setSteeredSendNotice, steeredEchoCounterRef, steeredComposerSendsRef, livePromptSuggestionCell,
     setLivePromptSuggestion, liveStatusCell, setLiveStatus, speakingSubagentIds, setLiveSubagentText,
     liveOutputTokensCell, setLiveOutputTokens, liveToolActivitiesCell, setLiveToolActivities,
-    taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow, tuiEffortCell, setTuiEffort,
+    taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow, composerFastModeCell, tuiEffortCell, setTuiEffort,
     tuiPermissionModeByKeyCell, setTuiPermissionModeByKey, tuiPermissionModeByKeyRef,
     tuiCodexApprovalByKeyCell, setTuiCodexApprovalByKey, tuiAddedDirsByKeyCell, setTuiAddedDirsByKey,
   } = useReattachedRunningKeyRefGroup({
@@ -1911,7 +1912,7 @@ function OpenTuiWorkspace({
     sessionContextUsageCacheRef, composerPermissionModeCell, theme, composerCurrentModelCell,
     composerAccentColor, composerModelLookupSettledCell, tuiEffortCell, tuiOpenCodeAgentCell,
     composerCodexModeCell, composerCodexApprovalCell, tuiCopilotModeCell, composerCopilotPermissionModeCell,
-    composerCopilotContextTierCell, composerEnableWorkflowCell, composerTargetSessionInfo,
+    composerCopilotContextTierCell, composerEnableWorkflowCell, composerFastModeCell, composerTargetSessionInfo,
     selectedDocument: sessionDetail && rawDocument(sessionDetail), viewSpec,
   })
   const composerIconSet = viewSpec.composerIconSet ?? viewSpec.iconSet
@@ -3159,6 +3160,26 @@ function OpenTuiWorkspace({
     showNotice('info', `Model set to ${found?.displayName || value}`, 4000)
   })
 
+  /** Undefined flips it. Refused only when the provider's list says this model has none. */
+  const setFastMode = useStableEvent(async (requested?: boolean) => {
+    const target = composerTargetSession
+    if (!target || !providerHasFastMode(target.provider)) {
+      showNotice('info', 'Fast mode is a Claude and Codex setting', 4000)
+      return
+    }
+    const next = requested ?? !composerFastModeCell.get()
+    if (next) {
+      const metadata = await readTuiSessionMetadata(target).catch(() => null)
+      const model = tuiModelOverrideCell.get()[sessionKey(target)] || metadata?.currentModel
+      if (modelHasFastMode(metadata?.models ?? [], model) === false) {
+        showNotice('info', `${model || 'This model'} has no fast mode. /model picks another`, 6000)
+        return
+      }
+    }
+    composerSessions.set(sessionKey(target), 'fastMode', false, next)
+    showNotice('info', next ? 'Fast mode is on for this chat. It uses more of your plan or costs more per token' : 'Fast mode is off', 5000)
+  })
+
   const applyModelPickerEffort = useStableEvent((value: string | undefined) => {
     if (value) setTuiEffort(value as TuiEffort)
     if (modelPicker.get().permissions.length > 0) modelPicker.set((picker) => ({ ...picker, focus: 'permissions' }))
@@ -3818,7 +3839,7 @@ function OpenTuiWorkspace({
     setFocusedPane, setSessionSearchMode, setExitConfirmOpen, renderer, openModelPicker,
     switchComposerModel, composerCurrentModel: composerCurrentModelCell.get(), contextUsage: contextUsageCell.get(), composerPermissionMode: composerPermissionModeCell.get(),
     tuiAddedDirsByKey: tuiAddedDirsByKeyCell.get(), setTuiAddedDirsByKey, composerLiveSlashCommands: composerLiveSlashCommandsCell.get(), setLocalCommandOutputs,
-    openEditorAt,
+    openEditorAt, setFastMode,
   }, target, text))
 
   const copyCoordinationJoinCommand = useStableEvent((runId: string) => {
@@ -4165,7 +4186,7 @@ function OpenTuiWorkspace({
     markSessionRunning, ownedTurnKeyRef, setComposerActivitySessionKey, selectedSessionKeyRef,
     sessionDetail, sessionDetailCacheRef, liveTranscriptBaselineRef, liveToolIndexesRef,
     liveToolInputJsonRef, setLocalCommandOutputs, tuiModelOverride: tuiModelOverrideCell.get(), taskBudgetTokens: taskBudgetTokensCell.get(),
-    composerEnableWorkflow: composerEnableWorkflowCell.get(), tuiOpenCodeAgent: tuiOpenCodeAgentCell.get(), tuiEffort: tuiEffortCell.get(), tuiCopilotMode: tuiCopilotModeCell.get(),
+    composerEnableWorkflow: composerEnableWorkflowCell.get(), composerFastMode: composerFastModeCell.get(), tuiOpenCodeAgent: tuiOpenCodeAgentCell.get(), tuiEffort: tuiEffortCell.get(), tuiCopilotMode: tuiCopilotModeCell.get(),
     composerCopilotContextTier: composerCopilotContextTierCell.get(), composerPermissionMode: composerPermissionModeCell.get(), composerCopilotPermissionMode: composerCopilotPermissionModeCell.get(),
     tuiAddedDirsByKey: tuiAddedDirsByKeyCell.get(), tuiCodexModeByKey: tuiCodexModeByKeyCell.get(), composerCodexApproval: composerCodexApprovalCell.get(), sessionContextUsageCacheRef,
     tuiPermissionModeByKeyRef, setTuiPermissionModeByKey, setOpenTabSessions, setSessions,
@@ -6869,6 +6890,7 @@ function OpenTuiWorkspace({
       agent: session.provider === 'opencode' ? tuiOpenCodeAgent || undefined : undefined,
       mode: session.provider === 'copilot' ? tuiCopilotMode : undefined,
       contextTier: session.provider === 'copilot' && tuiCopilotContextTierByKey[key] !== 'default' ? tuiCopilotContextTierByKey[key] : undefined,
+      fastMode: providerHasFastMode(session.provider) && composerSessions.get(key, 'fastMode', false) ? true : undefined,
     })
   })
 
@@ -6972,7 +6994,7 @@ function OpenTuiWorkspace({
     selectStripIndex, activeStripIndex, tabStripLength, shownPopoverTab, closePopoverTab,
     closeSessionTab, setComposerHidden, setComposerActive, openComposerWindow,
     pasteSystemClipboardToComposer, toggleComposerHidden, stashComposerPrompt, popComposerStash,
-    openComposerStashList, setThinkingMode, setComposerEnableWorkflow, setPluginManagerOpen,
+    openComposerStashList, setThinkingMode, setComposerEnableWorkflow, setFastMode, setPluginManagerOpen,
     setRenameSessionKey, setRenameDraft, copyCliCommand,
     toggleSidebarSort, sidebarSort,
     toggleHideScratch, toggleLiftAcrossSpaces, toggleSelectedSessionSettled, toggleShowSettled, setSidebarView: railSectionsOn ? cycleRailSection : setSidebarView,

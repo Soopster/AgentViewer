@@ -17,6 +17,8 @@ import { type TuiSessionDetail } from '../../../../lib/tui/service'
 import { type SendState } from '../../../../lib/types'
 import { type TuiLiveToolActivity } from '../types'
 import { LIVE_PREVIEW_HEIGHT } from '../inlineText'
+import { liveTurnStatusText, type LiveTurnStatus } from '../../../../lib/liveTurnStatus'
+import { providerHasFastMode } from '../../../../lib/fastMode'
 
 export function liveHookStatus(messages: readonly ThreadedMessage[], targetKey: string | null): string | null {
   if (!targetKey) return null
@@ -62,6 +64,7 @@ export type ComposerKnobSegmentsContext = {
   composerCopilotPermissionMode: TuiCopilotPermissionMode
   composerCopilotContextTier: TuiCopilotContextTier
   composerEnableWorkflow: boolean
+  composerFastMode: boolean
   permissionGlyphs?: 'default' | 'arrows' | 'none'
   iconSet?: ViewIconSet
 }
@@ -71,7 +74,7 @@ export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
     composerTargetSession, composerPermissionMode, theme, composerCurrentModel,
     composerAccentColor, composerModelLookupSettled, composerContextUsage, composerPlanLimits,
     sessionCostUsd, stripStats, tuiEffort, tuiOpenCodeAgent, composerCodexMode, composerCodexApproval, tuiCopilotMode,
-    composerCopilotPermissionMode, composerCopilotContextTier, composerEnableWorkflow,
+    composerCopilotPermissionMode, composerCopilotContextTier, composerEnableWorkflow, composerFastMode,
     permissionGlyphs = 'default', iconSet,
   } = ctx
   const parts: InlineTextSegment[] = []
@@ -83,6 +86,10 @@ export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
       text: `${permissionGlyphs === 'none' ? '' : permissionGlyphs === 'arrows' && composerPermissionMode !== 'plan' ? tuiGlyph(iconSet, '»') : PERMISSION_MODE_GLYPH[composerPermissionMode] ?? ''} ${PERMISSION_MODE_LABEL[composerPermissionMode] ?? composerPermissionMode}`.trim(),
       fg: composerPermissionMode === 'bypassPermissions' ? theme.red : composerPermissionMode === 'plan' ? theme.dim : theme.amber,
     })
+  }
+  // Billed, so it goes where a narrow border does not cut it off.
+  if (providerHasFastMode(composerTargetSession?.provider) && composerFastMode) {
+    parts.push({ text: 'fast:on', fg: theme.amber })
   }
   const afterMode = parts.length
   if (composerCurrentModel) {
@@ -155,7 +162,7 @@ export type ComposerStatusBlockHeightContext = {
   hideLiveText: boolean
   liveAssistantTextCardVisible: boolean
   visibleAwaitingPersistedTurn: boolean
-  liveStatus: 'requesting' | 'compacting' | 'retrying' | null
+  liveStatus: LiveTurnStatus
   hasLiveReasoning: boolean
   hideLiveReasoning: boolean
   reattachedRunning: boolean
@@ -194,7 +201,7 @@ return (() => {
       : 2
   }
   if (visibleAwaitingPersistedTurn && !embeddedComposer) rows += 2
-  if ((liveStatus === 'retrying' || liveStatus === 'compacting') && visibleComposerSending) rows += 2
+  if (liveTurnStatusText(liveStatus) !== null && visibleComposerSending) rows += 2
   if (visibleComposerSending && hasLiveReasoning && !hideLiveReasoning) rows += composerTargetSession?.provider === 'codex' ? 3 : LIVE_PREVIEW_HEIGHT
   // Reattached-turn banner (rendered when a turn runs without an owned stream).
   if (!visibleComposerSending && reattachedRunning && !visibleAwaitingPersistedTurn && !embeddedComposer) rows += 2

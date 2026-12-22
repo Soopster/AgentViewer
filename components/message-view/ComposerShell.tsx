@@ -122,6 +122,9 @@ type ComposerShellProps = {
   setTaskBudgetTokens: Dispatch<SetStateAction<number | null>>
   enableWorkflow: boolean
   setEnableWorkflow: Dispatch<SetStateAction<boolean>>
+  fastMode: boolean
+  setFastMode: Dispatch<SetStateAction<boolean>>
+  fastAvailable: boolean | null | undefined
   sessionCapabilities: SessionCapabilities | undefined
   previewingRewind: boolean
   applyingRewind: boolean
@@ -239,7 +242,7 @@ export function ComposerShell(props: ComposerShellProps) {
     selectedModelInfo, composerAgentOptions, selectedAgent, setSelectedAgent, composerModeOptions,
     selectedCopilotMode, commitCopilotModeSelection, selectedPermissionMode,
     commitClaudePermissionSelection, selectedCodexApproval, setSelectedCodexApproval,
-    taskBudgetTokens, setTaskBudgetTokens, enableWorkflow, setEnableWorkflow, sessionCapabilities,
+    taskBudgetTokens, setTaskBudgetTokens, enableWorkflow, setEnableWorkflow, fastMode, setFastMode, fastAvailable, sessionCapabilities,
     previewingRewind,
     applyingRewind, rollbackCandidates, rollbackTurns, setRollbackTurns, handleRollbackPreview,
     resumeFromMessageId, setResumeFromMessageId, pendingPermissions, sessionActionLoading,
@@ -1109,6 +1112,9 @@ export function ComposerShell(props: ComposerShellProps) {
                 setTaskBudgetTokens={setTaskBudgetTokens}
                 enableWorkflow={enableWorkflow}
                 setEnableWorkflow={setEnableWorkflow}
+                fastMode={fastMode}
+                setFastMode={setFastMode}
+                fastAvailable={fastAvailable}
                 rollbackCount={sessionCapabilities?.rollback ? rollbackCandidates.length : 0}
                 rollbackTurns={rollbackTurns}
                 setRollbackTurns={setRollbackTurns}

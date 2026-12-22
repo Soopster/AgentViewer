@@ -11,6 +11,7 @@ import { type WebComposerQueueDurability } from '@/lib/webComposerQueue'
 import { deriveComposerRuntimeState } from '@/lib/composerRuntimeState'
 import { type GitSummary } from '@/lib/gitProvider'
 import { type QueuedWebSend, type PendingMessageBaseline, type LiveToolActivity } from '../types'
+import { liveTurnStatusText, type LiveTurnStatus } from '@/lib/liveTurnStatus'
 
 export type UseActiveToolCountGroupContext = {
   liveToolActivities: LiveToolActivity[]
@@ -25,7 +26,7 @@ export type UseActiveToolCountGroupContext = {
   canUseChannelBridge: boolean
   channelBridge: ChannelBridge
   interrupting: boolean
-  liveStatus: 'requesting' | 'compacting' | 'retrying' | null
+  liveStatus: LiveTurnStatus
   liveAssistantText: string
   liveThreadedMessages: ThreadedMessage[]
   activeQueuedSends: QueuedWebSend[]
@@ -128,10 +129,8 @@ export function useActiveToolCountGroup(ctx: UseActiveToolCountGroupContext) {
     ? activeQueuedSends.length > 0
       ? 'Turn complete; syncing transcript. Next message queued.'
       : 'Turn complete; syncing transcript.'
-    : liveStatus === 'retrying'
-    ? 'Retrying after a transient error…'
-    : liveStatus === 'compacting'
-    ? 'Compacting conversation to free up context…'
+    : liveTurnStatusText(liveStatus) !== null
+    ? liveTurnStatusText(liveStatus)!
     : session?.provider === 'claude' && liveToolActivities.some(activity => activity.status === 'running'
       && /^(Bash|Agent|Task)$/.test(activity.toolUse?.name ?? activity.label)
       && activity.toolUse?.input?.run_in_background !== true)

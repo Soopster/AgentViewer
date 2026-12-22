@@ -13,10 +13,11 @@ import { type TuiLiveToolActivity, type TuiEffort } from '../types'
 import { type InlineTextSegment, renderInlineTextSegments } from '../inlineText'
 import { ComposerWaitingStatus } from '../chrome'
 import { ComposerStatusMessage } from './ComposerStatusMessage'
+import { liveTurnStatusText, type LiveTurnStatus } from '../../../../lib/liveTurnStatus'
 
 type ComposerStatusStackProps = {
   presentationHidesComposer: boolean
-  liveStatus: 'requesting' | 'compacting' | 'retrying' | null
+  liveStatus: LiveTurnStatus
   visibleComposerSending: boolean
   theme: TuiThemePalette
   width: number
@@ -73,14 +74,12 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
   } = props
   return (
     !presentationHidesComposer ? <>
-      {(liveStatus === 'retrying' || liveStatus === 'compacting') && visibleComposerSending ? (
+      {liveTurnStatusText(liveStatus) !== null && visibleComposerSending ? (
         <box backgroundColor={theme.surface2} paddingX={1} paddingTop={1} flexDirection="row">
           <text fg={theme.amber} wrapMode="none">{'▌ '}</text>
           <text fg={theme.amber} wrapMode="none">
             {fitText(
-              liveStatus === 'retrying'
-                ? '● Retrying after a transient error…'
-                : '● Compacting conversation to free up context…',
+              `● ${liveTurnStatusText(liveStatus)}`,
               Math.max(width - 6, 16),
             )}
           </text>

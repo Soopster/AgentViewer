@@ -191,6 +191,15 @@ export function claudeAgentPolicyKey(policy: ClaudeAgentPolicy | undefined): str
   return policy ? JSON.stringify(policy) : ''
 }
 
+/** Flag-tier settings for one session; the cold and pooled paths must agree on them. */
+export function claudeTurnSettings(options: { enableWorkflow?: boolean; fastMode?: boolean }): Pick<Options, 'settings'> {
+  const settings = {
+    ...(options.enableWorkflow ? { enableWorkflows: true } : {}),
+    ...(options.fastMode ? { fastMode: true } : {}),
+  }
+  return Object.keys(settings).length > 0 ? { settings } : {}
+}
+
 /** Shared cold/pooled query budget options; keeps both execution paths exact. */
 export function claudeQueryBudgetOptions(
   taskBudgetTokens: number | undefined,

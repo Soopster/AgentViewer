@@ -93,7 +93,7 @@ function effortLevelsForModel(
 ): ReasoningEffortLevel[] {
   if (!provider || provider === 'all' || provider === 'opencode' || model?.supportsEffort === false) return []
   const allowed: ReasoningEffortLevel[] = provider === 'codex'
-    ? ['low', 'medium', 'high']
+    ? (model?.supportedEffortLevels?.length ? ['low', 'medium', 'high', 'xhigh', 'max'] : ['low', 'medium', 'high'])
     : provider === 'copilot'
       ? ['low', 'medium', 'high', 'xhigh']
       : ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']

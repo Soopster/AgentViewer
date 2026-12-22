@@ -1,3 +1,4 @@
+import { providerHasFastMode } from './fastMode'
 import type { ReasoningEffortLevel, SendAttachment, Session } from './types'
 
 export type ComposerDraftPayload = {
@@ -16,6 +17,7 @@ export type ComposerTurnOptions = {
   approvalPolicy?: string
   taskBudgetTokens?: number | null
   enableWorkflow?: boolean
+  fastMode?: boolean
 }
 
 /** Provider policy shared by HTTP and in-process submissions. UI-only options
@@ -38,6 +40,7 @@ export function prepareComposerTurnRequest(session: Session, draft: ComposerDraf
     nativeCommands: provider === 'copilot' ? true : undefined,
     taskBudgetTokens: options.taskBudgetTokens ?? undefined,
     enableWorkflow: provider === 'claude' && options.enableWorkflow ? true : undefined,
+    fastMode: providerHasFastMode(provider) && options.fastMode ? true : undefined,
     isPendingSession: session.isPending === true ? true : undefined,
     cwd: session.cwd ?? undefined,
     detachOnClientAbort: true,

@@ -62,6 +62,8 @@ export { textNeedsTuiMermaid, ensureTuiMermaidRenderer } from './format/mermaid'
 export { blocksNeedTuiAnsi, ensureTuiAnsiHighlighter } from './format/ansi'
 import { attachTuiAnsiRuns } from './format/ansi'
 import { cardBlockLines } from '../lib/plugins/cardBlocks'
+import { compactionText, lostWritesText } from '../lib/claudeSystemNotices'
+import { usageLimitResetsAt, usageLimitWaitText } from '../lib/liveTurnStatus'
 
 function countNonBlankLines(value: string): number {
   let count = 0
@@ -714,6 +716,12 @@ function formatBlockContent(block: ThreadedBlock, activeForms?: TaskActiveForms,
           : block.payload.level === 'suggestion' ? 'result_ok'
           : 'system'
         return [line(`${truncateLine(text)}${stopped}`, kind)]
+      }
+      if (block.subtype === 'session_writes_lost') return [line(truncateLine(lostWritesText(block.payload)), 'result_error')]
+      if (block.subtype === 'compact_boundary') return [line(withClaudeRuntimeSuffix(compactionText(block.payload), block.payload), 'system')]
+      if (block.subtype === 'api_retry') {
+        const resetsAt = usageLimitResetsAt(block.payload)
+        if (resetsAt !== null) return [line(usageLimitWaitText(resetsAt), 'result_error')]
       }
       return [line(withClaudeRuntimeSuffix(`system ${block.subtype}`, block.payload), 'system')]
     }
@@ -1689,6 +1697,10 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
           ...(explanation ? [line(`  ${truncateLine(explanation)}`, 'dim')] : []),
         ]
       }
+      if (block.subtype === 'session_writes_lost') return [line(lostWritesText(block.payload), 'result_error')]
+      if (block.subtype === 'compact_boundary') {
+        return [line(compactionText(block.payload), 'system'), ...claudeRuntimeDetailCardLines(block.payload)]
+      }
       if (block.subtype === 'worker_shutting_down') {
         const reason = typeof block.payload.reason === 'string' && block.payload.reason ? block.payload.reason : 'unknown'
         return [line(`worker shutting down`, 'result_error'), line(`  reason: ${reason}`, 'dim')]
@@ -1760,6 +1772,8 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         const status = typeof block.payload.error_status === 'number' ? block.payload.error_status : null
         const head = attempt != null && max != null ? `api retry ${attempt}/${max}` : 'api retry'
         const lines: TuiTranscriptCardLine[] = [line(head, 'result_error')]
+        const resetsAt = usageLimitResetsAt(block.payload)
+        if (resetsAt !== null) lines.push(line(`  ${usageLimitWaitText(resetsAt)}`, 'dim'))
         if (delayMs != null) lines.push(line(`  delay: ${(delayMs / 1000).toFixed(1)}s`, 'dim'))
         if (status != null) lines.push(line(`  HTTP ${status}`, 'dim'))
         // A first-byte timeout retries with error_status null (SDK 0.3.261);

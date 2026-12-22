@@ -12,6 +12,7 @@ import { attachMcpResultSidecar, mcpResourceLinks } from './mcpArtifacts'
 import { recordRawFrame } from './rawFrames'
 import { claudeStartupFailureHint } from './claudeSdkFeatures'
 import { attachAskUserResultSidecar } from './askUserAnswers'
+import { lostWritesText } from './claudeSystemNotices'
 
 function asObject(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -170,6 +171,11 @@ function normalizeSystemMessage(value: unknown, fallbackSubtype: string): System
     const reason = typeof record.reason === 'string' && record.reason ? record.reason : 'unknown'
     payload.content = `Claude worker shutting down (${reason.replace(/_/g, ' ')})`
     payload.level = 'notice'
+  }
+
+  if (subtype === 'session_writes_lost') {
+    payload.content = lostWritesText(record)
+    payload.level = 'warning'
   }
 
   return payload

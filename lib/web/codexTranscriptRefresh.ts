@@ -13,7 +13,7 @@ export function codexTranscriptRefresh(resolvePath: () => Promise<string | null>
     try {
       path ??= await resolvePath()
       if (!path) return true
-      const file = await stat(path)
+      const file = await stat(/* turbopackIgnore: true */ path)
       const next = `${file.ino}:${file.size}:${file.mtimeMs}:${file.ctimeMs}`
       // Recheck once after connecting to cover a write racing the initial
       // read. Keep a periodic SDK backstop for changes invisible to stat.

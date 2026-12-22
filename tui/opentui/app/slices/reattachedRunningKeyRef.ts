@@ -62,7 +62,7 @@ export function useReattachedRunningKeyRefGroup(ctx: UseReattachedRunningKeyRefG
   const {
     livePromptSuggestionCell, setLivePromptSuggestion, liveStatusCell, setLiveStatus, speakingSubagentIds,
     setLiveSubagentText, liveOutputTokensCell, setLiveOutputTokens, liveToolActivitiesCell,
-    setLiveToolActivities, taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow,
+    setLiveToolActivities, taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow, composerFastModeCell,
     tuiEffortCell, setTuiEffort, tuiPermissionModeByKeyCell, setTuiPermissionModeByKey,
     tuiPermissionModeByKeyRef, tuiCodexApprovalByKeyCell, setTuiCodexApprovalByKey, tuiAddedDirsByKeyCell,
     setTuiAddedDirsByKey,
@@ -84,7 +84,7 @@ export function useReattachedRunningKeyRefGroup(ctx: UseReattachedRunningKeyRefG
     setSteeredSendNotice, steeredEchoCounterRef, steeredComposerSendsRef, livePromptSuggestionCell,
     setLivePromptSuggestion, liveStatusCell, setLiveStatus, speakingSubagentIds, setLiveSubagentText,
     liveOutputTokensCell, setLiveOutputTokens, liveToolActivitiesCell, setLiveToolActivities,
-    taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow, tuiEffortCell, setTuiEffort,
+    taskBudgetTokensCell, composerEnableWorkflowCell, setComposerEnableWorkflow, composerFastModeCell, tuiEffortCell, setTuiEffort,
     tuiPermissionModeByKeyCell, setTuiPermissionModeByKey, tuiPermissionModeByKeyRef,
     tuiCodexApprovalByKeyCell, setTuiCodexApprovalByKey, tuiAddedDirsByKeyCell, setTuiAddedDirsByKey,
   }

@@ -376,6 +376,13 @@ export function extractOpenCodeQuestionReply(payload: unknown): string | null {
   return properties ? stringField(properties, 'requestID') ?? null : null
 }
 
+/** The runtime's plain-language account of a shell command. It is a guess and not a safety verdict, so it is named as Copilot's. */
+function copilotPermissionReason(permission: Record<string, unknown>, data: Record<string, unknown>): string | undefined {
+  const summary = stringField(data, 'commandSummary')?.replace(/\s+/g, ' ').trim()
+  const parts = [stringField(permission, 'intention'), summary ? `Copilot says this command: ${revealRuleText(summary)}` : undefined].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : undefined
+}
+
 export function extractCopilotPermission(payload: unknown): PendingPermission | null {
   const record = asRecord(payload)
   if (!record || record.type !== 'copilot_event') return null
@@ -391,7 +398,7 @@ export function extractCopilotPermission(payload: unknown): PendingPermission | 
     id,
     provider: 'copilot',
     toolName: stringField(permission, 'kind'),
-    reason: stringField(permission, 'intention'),
+    reason: copilotPermissionReason(permission, data),
     ...copilotPermissionSummary(permission),
     ...copilotPermissionPayload(permission),
   }

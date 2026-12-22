@@ -56,7 +56,7 @@ assert.equal(planComposerRetry(new TransientAwareSendError('rate limit', 429, 'l
 for (const provider of ['claude', 'codex', 'opencode', 'copilot', 'pi', 'lmstudio'] as const) {
   const request = prepareComposerTurnRequest({ sessionId: 'target', provider, isPending: true, cwd: '/workspace' }, { message: 'hello', attachments: [] }, {
     turnRequestId: 'stable-across-retry', model: '', agent: 'agent', mode: 'mode', contextTier: 'tier',
-    permissionMode: 'default', approvalPolicy: 'on-request', enableWorkflow: true, taskBudgetTokens: 0,
+    permissionMode: 'default', approvalPolicy: 'on-request', enableWorkflow: true, fastMode: true, taskBudgetTokens: 0,
   })
   assert.equal(request.agent, provider === 'opencode' ? 'agent' : undefined)
   assert.equal(request.mode, provider === 'copilot' ? 'mode' : undefined)
@@ -65,6 +65,7 @@ for (const provider of ['claude', 'codex', 'opencode', 'copilot', 'pi', 'lmstudi
   assert.equal(request.approvalPolicy, provider === 'codex' ? 'on-request' : undefined)
   assert.equal(request.manualPermissions, provider === 'claude' || provider === 'copilot' ? true : undefined)
   assert.equal(request.enableWorkflow, provider === 'claude' ? true : undefined)
+  assert.equal(request.fastMode, provider === 'claude' || provider === 'codex' ? true : undefined)
   assert.equal(request.turnRequestId, 'stable-across-retry')
   assert.equal(request.taskBudgetTokens, 0)
   assert.equal(request.model, undefined)

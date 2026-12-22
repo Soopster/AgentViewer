@@ -301,6 +301,10 @@ export type SessionModelInfo = {
   supportsEffort?: boolean
   supportedEffortLevels?: ReasoningEffortLevel[]
   supportsLongContext?: boolean
+  /** Claude fast mode, or a Codex model with the fast service tier. */
+  supportsFastMode?: boolean
+  /** The concrete model an alias such as `opus` stands for. */
+  resolvedModel?: string
 }
 
 export type SessionComposerAgentOption = {

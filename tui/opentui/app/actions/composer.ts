@@ -41,6 +41,7 @@ import { type SlashCommandSuggestion } from '../../../../lib/slashCommands'
 import { type readViewSessionComposerOptions } from '../../../../lib/sessionBackend'
 import { COMPOSER_AFFORDANCES_CACHE_MAX } from '../timing'
 import { touchMapEntry } from '../collections'
+import { type LiveTurnStatus } from '../../../../lib/liveTurnStatus'
 
 export type CancelComposerSendContext = {
   composerTargetSession: Session | null
@@ -73,7 +74,7 @@ export type CancelComposerSendContext = {
   restoreComposerPromptPartExtmarks: (parts: ComposerPromptPart[], text: string) => void
   setComposerSendState: React.Dispatch<React.SetStateAction<SendState>>
   setAwaitingPersistedTurn: React.Dispatch<React.SetStateAction<boolean>>
-  setLiveStatus: React.Dispatch<React.SetStateAction<'requesting' | 'compacting' | 'retrying' | null>>
+  setLiveStatus: React.Dispatch<React.SetStateAction<LiveTurnStatus>>
   setComposerLiveText: React.Dispatch<React.SetStateAction<string>>
   setComposerLiveReasoning: React.Dispatch<React.SetStateAction<string>>
   setComposerThinkingTokens: React.Dispatch<React.SetStateAction<number>>

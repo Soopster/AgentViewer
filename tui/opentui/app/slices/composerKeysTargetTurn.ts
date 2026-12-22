@@ -17,6 +17,7 @@ import { waitingPreview } from '../../previewWindow'
 import { QUESTION_PREVIEW_MAX_LINES } from '../pickers'
 import { runQuestionPickerPlan } from '../derived/questionPicker'
 import { runComposerStatusBlockHeight } from '../derived/composerStatus'
+import { type LiveTurnStatus } from '../../../../lib/liveTurnStatus'
 
 export type UseComposerKeysTargetTurnGroupContext = {
   accessoryRows?: number
@@ -47,7 +48,7 @@ export type UseComposerKeysTargetTurnGroupContext = {
   composerSendState: SendState
   hideLiveText: boolean
   liveAssistantTextCardVisible: boolean
-  liveStatusCell: Cell<'requesting' | 'compacting' | 'retrying' | null>
+  liveStatusCell: Cell<LiveTurnStatus>
   hasLiveReasoning: boolean
   hideLiveReasoning: boolean
   composerTargetSession: Session | null
