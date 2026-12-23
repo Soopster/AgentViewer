@@ -1,3 +1,4 @@
+import type { LiveTurnBaseline } from '../types'
 /** @jsxImportSource @opentui/react */
 import { useCell, useDerived, type Cell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
@@ -61,13 +62,7 @@ export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPen
   const composerCursorOffsetRef = useRef<number | null>(null)
   const terminalSelectionRef = useRef<{ text: string; capturedAt: number } | null>(null)
   const liveToolIndexesRef = composerSessions.ref<Map<number, string>>(composerOwnerKey, 'liveToolIndexesRef', new Map())
-  const liveToolInputJsonRef = composerSessions.ref<Map<number, string>>(composerOwnerKey, 'liveToolInputJsonRef', new Map())
-  const liveTranscriptBaselineRef = useRef(new Map<string, {
-    count: number
-    lastFingerprint: string | null
-    sequenceFingerprint: string
-    startedAt: number
-  }>())
+  const liveTranscriptBaselineRef = useRef(new Map<string, LiveTurnBaseline>())
   const awaitingPersistedTurnRef = composerSessions.ref(composerOwnerKey, 'awaitingPersistedTurnRef', false)
   const liveTextFlushTimerRef = composerSessions.ref<ReturnType<typeof setTimeout> | null>(composerOwnerKey, 'liveTextFlushTimerRef', null)
   const pendingLiveTextRef = composerSessions.ref(composerOwnerKey, 'pendingLiveTextRef', '')
@@ -130,7 +125,7 @@ export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPen
 
   return {
     composerInterruptPendingRef, composerTextareaRef, composerPastePartTypeIdRef,
-    composerCursorOffsetRef, terminalSelectionRef, liveToolIndexesRef, liveToolInputJsonRef,
+    composerCursorOffsetRef, terminalSelectionRef, liveToolIndexesRef,
     liveTranscriptBaselineRef, awaitingPersistedTurnRef,
     liveTextFlushTimerRef, pendingLiveTextRef, pendingLiveReasoningRef, liveTextTargetSessionRef,
     loadingDetailRef, foregroundLoadInFlightRef, pendingForegroundLoadRef, navSelectStartRef,

@@ -92,12 +92,12 @@ export const IS_WINDOWS = typeof process !== 'undefined' && process.platform ===
 export const NATIVE_OSC_ENABLED = !IS_WINDOWS
 // toBmpSafe (astral-plane / variation-selector stripping for native OSC writers)
 // now lives in ./bmp and is imported above — shared with the toast store.
-// If the Claude send stream goes fully silent for this long — no data AND no
-// heartbeat (the server pulses one every 15s) — the socket is presumed dead.
+// If the send stream goes fully silent for this long — no data AND no
+// heartbeat (lib/streamHeartbeat.ts sends one every 15s) — the socket is presumed dead.
 // We stop reading and let the persisted-detail poll surface the rest of the
 // still-running turn instead of blocking on read() for minutes.
-export const CLAUDE_STREAM_STALL_MS = 45000
-export const STREAM_STALL_SENTINEL = Symbol('claude-stream-stall')
+export const STREAM_STALL_MS = 45000
+export const STREAM_STALL_SENTINEL = Symbol('stream-stall')
 // Coalesce live streaming-text flushes to roughly one display frame. Uses a timer, NOT
 // requestAnimationFrame: OpenTUI's RAF only fires on the renderer's frame loop,
 // which goes idle during a pure-text streaming turn (deltas touch a ref and

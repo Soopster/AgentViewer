@@ -23,7 +23,7 @@ import { type PlaybookSummary } from '../../../../lib/agentProtocol'
 import { type Session } from '../../../../lib/types'
 import { AttentionInboxPopover, type AttentionItem } from '../../AttentionInboxPopover'
 import { type PermissionResponse } from '../../../../lib/permissions'
-import { type NoticeTone } from '../types'
+import { type LiveTurnBaseline, type NoticeTone } from '../types'
 import { writeClipboard } from '../clipboard'
 import { sessionKey } from '../sessionList'
 import { type WindowSurfaceId, PinnedSessionDetail } from '../SplitTranscriptPane'
@@ -224,7 +224,7 @@ export type RenderSplitPaneContext = {
   transcriptView: TuiTranscriptView
   viewSpec: ViewSpec
   splitPaneLiveMessages: Map<string, ThreadedMessage[]>
-  liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
+  liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   splitPaneRunningKeys: Set<string>
   badgeForWindow: (key: string, compact?: boolean) => string | null
   watchedCoordinator: ProtocolRunSnapshot | null

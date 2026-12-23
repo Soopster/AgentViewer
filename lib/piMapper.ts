@@ -12,6 +12,7 @@ import type {
   SessionModelInfo,
   ReasoningEffortLevel,
 } from './types'
+import { assistantContentToBlocks, piLiveMessageUuid, piSavedMessageUuid, toolResultContentToBlocks } from './piContent'
 import { PI_CAPABILITIES } from './provider'
 import type { PiSessionListEntry } from './piClient'
 import { thinJson } from './plugins/thinJson'
@@ -69,57 +70,6 @@ function userContentToBlocks(content: string | AnyContent[]): string | ContentBl
   return blocks.length > 0 ? blocks : ''
 }
 
-function assistantContentToBlocks(content: AnyContent[]): ContentBlock[] {
-  const blocks: ContentBlock[] = []
-  for (const item of content) {
-    switch (item.type) {
-      case 'text':
-        blocks.push({ type: 'text', text: String(item.text ?? '') })
-        break
-      case 'thinking':
-        blocks.push({
-          type: 'thinking',
-          thinking: String(item.thinking ?? ''),
-          signature: item.thinkingSignature,
-        })
-        break
-      case 'toolCall':
-        blocks.push({
-          type: 'tool_use',
-          id: item.id,
-          name: item.name,
-          input: item.arguments ?? {},
-        })
-        break
-      default:
-        blocks.push({ type: item.type, ...item })
-    }
-  }
-  return blocks
-}
-
-function toolResultContentToBlocks(content: AnyContent[]): string | ContentBlock[] {
-  const hasImages = content.some((item: AnyContent) => item.type === 'image')
-  if (!hasImages) {
-    return content
-      .filter((item: AnyContent) => item.type === 'text')
-      .map((item: AnyContent) => String(item.text ?? ''))
-      .join('\n')
-  }
-  const blocks: ContentBlock[] = []
-  for (const item of content) {
-    if (item.type === 'text') {
-      blocks.push({ type: 'text', text: String(item.text ?? '') })
-    } else if (item.type === 'image') {
-      blocks.push({
-        type: 'image',
-        source: { type: 'base64', media_type: String(item.mimeType ?? ''), data: String(item.data ?? '') },
-      })
-    }
-  }
-  return blocks
-}
-
 export function piAgentMessageFingerprint(message: AgentMessage): string {
   try {
     return JSON.stringify(message)
@@ -166,7 +116,8 @@ function mapSingleMessage(
 ): SessionMessage[] {
   const role = (msg as { role: string }).role
   const ts = messageTimestamp(msg)
-  const uuid = providerMessageId ? `pi-${sessionId}-${providerMessageId}` : `pi-${sessionId}-live-${index}`
+  const uuid = providerMessageId ? piSavedMessageUuid(sessionId, providerMessageId)
+    : piLiveMessageUuid(sessionId, (msg as { timestamp?: number }).timestamp, index)
 
   switch (role) {
     case 'user': {
@@ -256,7 +207,7 @@ function mapSingleMessage(
       const be = msg as { role: 'bashExecution'; command: string; output: string; exitCode: number | undefined; cancelled: boolean; truncated: boolean; fullOutputPath?: string; timestamp: number; excludeFromContext?: boolean }
       const notes = [
         be.truncated ? `[output truncated${be.fullOutputPath ? ` — full output: ${be.fullOutputPath}` : ''}]` : '',
-        be.cancelled ? 'Cancelled' : be.exitCode !== undefined && be.exitCode !== 0 ? `Exit code ${be.exitCode}` : '',
+        be.cancelled ? 'Cancelled' : be.exitCode != null && be.exitCode !== 0 ? `Exit code ${be.exitCode}` : '',
         be.excludeFromContext ? '[excluded from context]' : '',
       ].filter(Boolean).join('\n')
       const row = (suffix: string, content: string): SessionMessage => ({

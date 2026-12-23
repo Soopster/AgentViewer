@@ -33,14 +33,15 @@ try {
       if (!/^\/api\/sessions\/[^/]+\/messages$/.test(url.pathname) || options?.method !== 'POST') return nativeFetch(input, options)
       return new Response(new ReadableStream({ start(controller) {
         window.__turn = data => controller.enqueue(new TextEncoder().encode(`event: message\ndata: ${JSON.stringify(data)}\n\n`))
-        window.__event = event => window.__turn({ type: 'stream_event', session_id: 'alpha', parent_tool_use_id: null, uuid: 'x', event })
+        window.__event = (event, parent = null) => window.__turn({ type: 'stream_event', session_id: 'alpha', parent_tool_use_id: parent, uuid: 'x', event })
       } }), { headers: { 'Content-Type': 'text/event-stream' } })
     }
   })
   await page.goto(origin, { waitUntil: 'domcontentloaded' })
   const row = id => page.locator(`[data-session-key="claude:${id}"]`).first()
   const open = async id => { await row(id).click(); await page.getByText(`${id} message 29.`).first().waitFor(); await page.waitForTimeout(500) }
-  const reply = () => page.locator('[data-timeline-key="live:assistant"]').innerText()
+  const keys = () => page.evaluate(() => [...document.querySelectorAll('[data-timeline-key^="live:"]')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(node => node.dataset.timelineKey))
+  const reply = () => page.locator('[data-timeline-key="live:threaded:0"]').innerText()
   const fromEnd = () => page.evaluate(() => { const n = document.querySelector('.av-timeline-scroll'); return Math.round(n.scrollHeight - n.clientHeight - n.scrollTop) })
   let line = 0
   const grow = async count => { for (let i = 0; i < count; i++) { await page.evaluate(text => window.__event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }), `\n\nLine ${++line} of the reply.`); await page.waitForTimeout(40) } await page.waitForTimeout(150) }
@@ -53,6 +54,7 @@ try {
   await page.evaluate(() => { window.__event({ type: 'message_start', message: { id: 'm', role: 'assistant', content: [] } }); window.__event({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }) })
   await grow(3)
   assert.match(await reply(), /Line 3 of/, 'the reply is drawn')
+  assert.deepEqual(await keys(), ['live:user', 'live:threaded:0'], 'and nothing else is, while it is written')
   await grow(20)
   assert.match(await reply(), /Line 23 of/, 'and drawn again as it grows')
   assert.equal(await fromEnd(), 0, 'the view follows a growing reply')
@@ -78,6 +80,27 @@ try {
     window.__event({ type: 'content_block_stop', index: 1 })
   })
   await page.getByText('echo reader-tool').first().waitFor({ timeout: 3000 })
+  await page.waitForTimeout(200)
+  assert.deepEqual(await keys(), ['live:user', 'live:threaded:0', 'live:threaded:1', 'live:assistant'], 'the tool is under the reply, and what the turn is doing under both')
+  // The finished block takes the id it is saved under without being drawn anew.
+  await page.evaluate(() => {
+    document.querySelector('[data-timeline-key="live:threaded:0"]').__same = true
+    const text = [...document.querySelectorAll('[data-timeline-key="live:threaded:0"] p')].map(node => node.textContent).join('\n\n')
+    window.__turn({ type: 'assistant', uuid: 'saved-text', session_id: 'alpha', parent_tool_use_id: null, message: { role: 'assistant', content: [{ type: 'text', text }] } })
+    window.__event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'words of a sub-agent' } }, 'tool-1')
+    window.__turn({ type: 'user', uuid: 'r', session_id: 'alpha', parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tool-1', content: 'reader-tool output' }] } })
+    window.__event({ type: 'message_start', message: { id: 'm2', role: 'assistant', content: [] } })
+    window.__event({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } })
+    window.__event({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'Weighing the output.' } })
+  })
+  await page.getByText('Weighing the output.').first().waitFor({ timeout: 3000 })
+  assert.ok(await page.evaluate(() => document.querySelector('[data-timeline-key="live:threaded:0"]').__same), 'the finished reply keeps its element')
+  await page.evaluate(() => window.__event({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'The second reply.' } }))
+  await page.getByText('The second reply.').first().waitFor({ timeout: 3000 })
+  await page.waitForTimeout(200)
+  assert.deepEqual(await keys(), ['live:user', ...[0, 1, 2, 3].map(place => `live:threaded:${place}`)], 'the thought stays above the reply that followed it')
+  assert.doesNotMatch(await page.locator('body').innerText(), /words of a sub-agent/, 'a sub-agent does not write into the reply')
+  assert.doesNotMatch(await reply(), /The second reply/, 'a new reply is a row of its own')
   assert.deepEqual(errors, [])
   console.log('Web live reader: a growing reply and its tool are drawn, following stops and resumes with the reader, and a switch never blanks')
 } finally { await browser.close() }

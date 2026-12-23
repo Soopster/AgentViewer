@@ -83,15 +83,15 @@ export const TIMELINE_CALIBRATION_MAX_RATIO = 2
 // the durable rows are normally present within a poll or two; this only fires
 // when a write is lost/delayed so "Syncing transcript…" can never stick forever.
 export const AWAITING_PERSISTED_TURN_TIMEOUT_MS = 15000
-// If the Claude send stream goes fully silent for this long — no data AND no
-// heartbeat (the server pulses one every 15s) — the socket is presumed dead.
+// If the send stream goes fully silent for this long — no data AND no
+// heartbeat (lib/streamHeartbeat.ts sends one every 15s) — the socket is presumed dead.
 // We stop owning the stream and hand off to the persisted-window SSE + /running
 // reattach poll, which keep rendering the still-running turn. Three missed
 // heartbeats is a confident "dead, not slow" signal.
-export const CLAUDE_STREAM_STALL_MS = 45000
+export const STREAM_STALL_MS = 45000
 // Unique marker so the read/stall race can tell a stall timeout from a real
 // ReadableStream read result.
-export const STREAM_STALL_SENTINEL = Symbol('claude-stream-stall')
+export const STREAM_STALL_SENTINEL = Symbol('stream-stall')
 export const PROGRAMMATIC_SCROLL_SUPPRESSION_MS = 120
 export const ESTIMATED_CHARS_PER_LINE = 92
 export const TIMELINE_BOTTOM_GUTTER_PX = 72

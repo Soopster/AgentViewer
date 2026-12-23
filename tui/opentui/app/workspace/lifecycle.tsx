@@ -56,7 +56,7 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
     tuiPermissionModeByKeyCell, tuiPermissionModeByKeyRef, openTabSessions, expandedKeysRevisionRef,
     collapsedKeysRevisionRef, loader, sessionDetailCacheRef, sessionContextUsageCacheRef,
     sessionMetadataFetchedAtRef, sessionMetadataInFlightRef, composerTextareaRef, composerCursorOffsetRef,
-    liveToolIndexesRef, liveToolInputJsonRef, liveTranscriptBaselineRef, awaitingPersistedTurnRef, loadingDetailRef,
+    liveToolIndexesRef, liveTranscriptBaselineRef, awaitingPersistedTurnRef, loadingDetailRef,
     backgroundRefreshInFlightRef, sessionDetailMtimeRef, selectedSessionKeyRef, openTabSessionsRef,
     runningSessionsRef, tabsEnabledRef, exitConfirmOpenRef, densityRef, showToolCallsRef, composerActiveRef,
     composerDraftRef, searchModeRef, sessionSearchModeRef, composerFocusBlocked,
@@ -76,7 +76,7 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
   useEffect(() => runMetricsGaugeEffect({
     sessions, runningSessionsRef, sessionDetail, sessionDetailCacheRef, loader,
     sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, sessionMetadataInFlightRef,
-    liveToolIndexesRef, liveToolInputJsonRef, liveTranscriptBaselineRef,
+    liveToolIndexesRef, liveTranscriptBaselineRef,
     backgroundRefreshInFlightRef, sessionDetailMtimeRef,
   }), [sessions.length, sessionDetail])
   useEffect(() => {

@@ -2,6 +2,7 @@ import type { MutableRefObject } from 'react'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import { useCallback } from 'react'
+import type { ThreadedMessage } from '../../../lib/threading'
 import { LIVE_TEXT_FLUSH_MS } from '../liveContent'
 
 /** The next frame at least LIVE_TEXT_FLUSH_MS after the last flush. The ref always holds the frame to cancel. */
@@ -16,12 +17,10 @@ function requestLiveFlush(flush: () => void, frame: MutableRefObject<number | nu
 
 export type UseFlushLiveAssistantTextGroupContext = {
   liveAssistantFlushFrameRef: MutableRefObject<number | null>
-  pendingLiveAssistantTextRef: MutableRefObject<string | null>
-  setLiveAssistantText: Dispatch<SetStateAction<string>>
+  pendingLiveReplyRef: MutableRefObject<ThreadedMessage | null>
+  setLiveReply: Dispatch<SetStateAction<ThreadedMessage | null>>
   pendingLiveReasoningTextRef: MutableRefObject<string | null>
   setLiveReasoningText: Dispatch<SetStateAction<string>>
-  liveAssistantTextRef: MutableRefObject<string>
-  liveReasoningTextRef: MutableRefObject<string>
   setLiveThinkingTokens: Dispatch<SetStateAction<number>>
   liveSubagentFlushFrameRef: MutableRefObject<number | null>
   setLiveSubagentText: Dispatch<SetStateAction<Record<string, string>>>
@@ -30,24 +29,24 @@ export type UseFlushLiveAssistantTextGroupContext = {
 
 export function useFlushLiveAssistantTextGroup(ctx: UseFlushLiveAssistantTextGroupContext) {
   const {
-    liveAssistantFlushFrameRef, pendingLiveAssistantTextRef, setLiveAssistantText,
-    pendingLiveReasoningTextRef, setLiveReasoningText, liveAssistantTextRef, liveReasoningTextRef,
+    liveAssistantFlushFrameRef, pendingLiveReplyRef, setLiveReply,
+    pendingLiveReasoningTextRef, setLiveReasoningText,
     setLiveThinkingTokens, liveSubagentFlushFrameRef, setLiveSubagentText, liveSubagentTextRef,
   } = ctx
 
   const flushLiveAssistantText = useCallback(() => {
     liveAssistantFlushFrameRef.current = null
-    const nextText = pendingLiveAssistantTextRef.current
-    if (nextText != null) {
-      pendingLiveAssistantTextRef.current = null
-      setLiveAssistantText(nextText)
+    const reply = pendingLiveReplyRef.current
+    if (reply) {
+      pendingLiveReplyRef.current = null
+      setLiveReply(reply)
     }
     const nextReasoning = pendingLiveReasoningTextRef.current
     if (nextReasoning != null) {
       pendingLiveReasoningTextRef.current = null
       setLiveReasoningText(nextReasoning)
     }
-  }, [pendingLiveAssistantTextRef, liveAssistantFlushFrameRef, pendingLiveReasoningTextRef, setLiveAssistantText, setLiveReasoningText])
+  }, [pendingLiveReplyRef, liveAssistantFlushFrameRef, pendingLiveReasoningTextRef, setLiveReply, setLiveReasoningText])
 
   const flushLiveAssistantTextNow = useCallback(() => {
     if (liveAssistantFlushFrameRef.current != null) {
@@ -62,34 +61,30 @@ export function useFlushLiveAssistantTextGroup(ctx: UseFlushLiveAssistantTextGro
       window.cancelAnimationFrame(liveAssistantFlushFrameRef.current)
       liveAssistantFlushFrameRef.current = null
     }
-    liveAssistantTextRef.current = ''
-    pendingLiveAssistantTextRef.current = null
-    setLiveAssistantText('')
-    liveReasoningTextRef.current = ''
+    pendingLiveReplyRef.current = null
+    setLiveReply(null)
     pendingLiveReasoningTextRef.current = null
     setLiveReasoningText('')
     setLiveThinkingTokens(0)
-  }, [liveAssistantTextRef, pendingLiveAssistantTextRef, liveAssistantFlushFrameRef, liveReasoningTextRef, pendingLiveReasoningTextRef, setLiveAssistantText, setLiveReasoningText, setLiveThinkingTokens])
+  }, [pendingLiveReplyRef, liveAssistantFlushFrameRef, pendingLiveReasoningTextRef, setLiveReply, setLiveReasoningText, setLiveThinkingTokens])
 
-  const queueLiveAssistantText = useCallback((deltaText: string, replace: boolean) => {
-    const nextText = replace ? deltaText : `${liveAssistantTextRef.current}${deltaText}`
-    liveAssistantTextRef.current = nextText
-    pendingLiveAssistantTextRef.current = nextText
+  const requestReplyFlush = useCallback(() => {
     if (liveAssistantFlushFrameRef.current == null) {
       liveAssistantFlushFrameRef.current = requestLiveFlush(flushLiveAssistantText, liveAssistantFlushFrameRef)
     }
-  }, [flushLiveAssistantText, liveAssistantTextRef, pendingLiveAssistantTextRef, liveAssistantFlushFrameRef])
+  }, [flushLiveAssistantText, liveAssistantFlushFrameRef])
 
-  // Reasoning is always append-only (no replace semantics like the codex
-  // realtime answer transcript), and piggybacks on the assistant flush frame.
-  const queueLiveReasoningText = useCallback((deltaText: string) => {
-    const nextText = `${liveReasoningTextRef.current}${deltaText}`
-    liveReasoningTextRef.current = nextText
-    pendingLiveReasoningTextRef.current = nextText
-    if (liveAssistantFlushFrameRef.current == null) {
-      liveAssistantFlushFrameRef.current = requestLiveFlush(flushLiveAssistantText, liveAssistantFlushFrameRef)
-    }
-  }, [flushLiveAssistantText, liveAssistantFlushFrameRef, liveReasoningTextRef, pendingLiveReasoningTextRef])
+  /** The row being written, whole. */
+  const queueLiveReply = useCallback((reply: ThreadedMessage) => {
+    pendingLiveReplyRef.current = reply
+    requestReplyFlush()
+  }, [requestReplyFlush, pendingLiveReplyRef])
+
+  /** The current thought so far; empty once something has followed it. Shares the reply's flush frame. */
+  const queueLiveReasoningText = useCallback((thought: string) => {
+    pendingLiveReasoningTextRef.current = thought
+    requestReplyFlush()
+  }, [requestReplyFlush, pendingLiveReasoningTextRef])
 
   const flushLiveSubagentText = useCallback(() => {
     liveSubagentFlushFrameRef.current = null
@@ -127,7 +122,7 @@ export function useFlushLiveAssistantTextGroup(ctx: UseFlushLiveAssistantTextGro
   }, [liveSubagentTextRef, liveSubagentFlushFrameRef, setLiveSubagentText])
 
   return {
-    flushLiveAssistantTextNow, clearLiveAssistantText, queueLiveAssistantText,
+    flushLiveAssistantTextNow, clearLiveAssistantText, queueLiveReply,
     queueLiveReasoningText, queueLiveSubagentDelta, removeLiveSubagentEntry, clearLiveSubagentText,
   }
 }

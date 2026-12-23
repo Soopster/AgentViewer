@@ -208,35 +208,6 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
           )}
         </div>
       )}
-      {row.liveToolActivities && row.liveToolActivities.length > 0 && !streamMode && (
-        <div style={{ margin: '0 0 10px 38px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {row.liveToolActivities.map((activity) => (
-            <span
-              key={activity.key}
-              style={{
-                height: 22,
-                padding: '0 8px',
-                borderRadius: 999,
-                border: `1px solid ${activity.status === 'running' ? 'rgba(56,217,245,0.25)' : 'rgba(45,212,160,0.22)'}`,
-                background: activity.status === 'running' ? 'rgba(56,217,245,0.08)' : 'rgba(45,212,160,0.08)',
-                color: activity.status === 'running' ? 'var(--cyan)' : 'var(--green)',
-                fontFamily: "'IBM Plex Mono', monospace",
-                fontSize: 10,
-                letterSpacing: '0.05em',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-              title={activity.detail ?? activity.label}
-            >
-              <span>{activity.label}</span>
-              <span style={{ color: activity.status === 'running' ? 'var(--cyan)' : 'var(--green)' }}>
-                {activity.status === 'running' ? 'RUNNING' : 'DONE'}
-              </span>
-            </span>
-          ))}
-        </div>
-      )}
       {streamMode && row.streamTurnHint !== undefined ? (
         <div className="av-stream-turn-rule">{row.streamTurnHint}</div>
       ) : null}

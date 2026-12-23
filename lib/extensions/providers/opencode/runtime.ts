@@ -721,10 +721,14 @@ export async function createOpenCodeStream(sessionId: string, signal: AbortSigna
                     lastActivityAt: () => lastActivityAt,
                     probe: async () => {
                         try {
-                            const statusMap = await client.session.status({ ...OPENCODE_OPTIONS });
-                            const status = (statusMap as Record<string, {
+                            // Statuses are per directory. Asked without one, the server answers for its own, where
+                            // this session is missing and so reads as idle: a quiet tool ended the turn.
+                            const statusMap = await client.session.status({
+                                ...OPENCODE_OPTIONS, query: sessionDirectory ? { directory: sessionDirectory } : undefined,
+                            });
+                            const status = openCodeData<Record<string, {
                                 type?: string;
-                            }>)?.[targetSessionId];
+                            }>>(statusMap)?.[targetSessionId];
                             if (!status)
                                 return 'idle';
                             return status.type === 'busy' || status.type === 'retry' ? 'running' : 'idle';

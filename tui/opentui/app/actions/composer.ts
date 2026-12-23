@@ -17,7 +17,7 @@ import { interruptTuiSessionTurn } from '../../../../lib/tui/service'
 import { type ProviderSelection, type RunningSessionRef, type SendAttachment, type SendState, type Session } from '../../../../lib/types'
 import { type PendingPermission } from '../../../../lib/permissions'
 import { join } from 'node:path'
-import { type ComposerPromptPart, type QueuedComposerSend, type TuiLiveToolActivity, type SteeredComposerSend } from '../types'
+import { type LiveTurnBaseline, type ComposerPromptPart, type QueuedComposerSend, type TuiLiveToolActivity, type SteeredComposerSend } from '../types'
 import { sessionKey } from '../sessionList'
 import { keepEmpty, keepFiltered } from '../collections'
 import { readFile, stat } from 'node:fs/promises'
@@ -53,7 +53,7 @@ export type CancelComposerSendContext = {
   setComposerDraft: (action: React.SetStateAction<string>) => void
   composerRetryTimerRef: React.MutableRefObject<NodeJS.Timeout | null>
   composerRetryCountRef: React.MutableRefObject<number>
-  liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
+  liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   composerInterruptPendingRef: React.MutableRefObject<boolean>
   composerAbortRef: React.MutableRefObject<AbortController | null>
   reattachedRunningKeyRef: React.MutableRefObject<string | null>
@@ -80,7 +80,6 @@ export type CancelComposerSendContext = {
   setComposerThinkingTokens: React.Dispatch<React.SetStateAction<number>>
   pendingLiveReasoningRef: React.MutableRefObject<string>
   liveToolIndexesRef: React.MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: React.MutableRefObject<Map<number, string>>
   liveTextFlushTimerRef: React.MutableRefObject<NodeJS.Timeout | null>
   pendingLiveTextRef: React.MutableRefObject<string>
   liveTextTargetSessionRef: React.MutableRefObject<Session | null>
@@ -100,7 +99,7 @@ export function cancelComposerSend(ctx: CancelComposerSendContext) {
     composerPromptPartsRef, setComposerMentionAttachments, setComposerPromptParts,
     restoreComposerPromptPartExtmarks, setComposerSendState, setAwaitingPersistedTurn,
     setLiveStatus, setComposerLiveText, setComposerLiveReasoning, setComposerThinkingTokens,
-    pendingLiveReasoningRef, liveToolIndexesRef, liveToolInputJsonRef, liveTextFlushTimerRef,
+    pendingLiveReasoningRef, liveToolIndexesRef, liveTextFlushTimerRef,
     pendingLiveTextRef, liveTextTargetSessionRef, setLiveSubagentText, setLiveToolActivities,
   } = ctx
   const target = composerTargetSession
@@ -156,7 +155,9 @@ export function cancelComposerSend(ctx: CancelComposerSendContext) {
   // vanishing and reappearing on the next poll. The send's AbortError handler
   // checks composerInterruptPendingRef to avoid undoing this. The awaiting
   // timeout (AWAITING_PERSISTED_TURN_TIMEOUT_MS) is the escape hatch.
-  const reconcileInterrupt = Boolean(targetKey && liveTranscriptBaselineRef.current.has(targetKey))
+  const baseline = targetKey ? liveTranscriptBaselineRef.current.get(targetKey) : undefined
+  if (baseline) baseline.interrupted = true
+  const reconcileInterrupt = Boolean(baseline)
   composerInterruptPendingRef.current = reconcileInterrupt
   if (composerAbortRef.current) {
     composerAbortRef.current.abort()
@@ -224,7 +225,6 @@ export function cancelComposerSend(ctx: CancelComposerSendContext) {
     setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => liveMessageSessionKey(message) !== targetKey))
   }
   liveToolIndexesRef.current.clear()
-  liveToolInputJsonRef.current.clear()
   if (liveTextFlushTimerRef.current != null) {
     clearTimeout(liveTextFlushTimerRef.current)
     liveTextFlushTimerRef.current = null

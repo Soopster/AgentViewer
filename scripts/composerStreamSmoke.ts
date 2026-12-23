@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import * as web from '../components/message-view/liveStream'
 import * as terminal from '../tui/opentui/app/liveStream'
+import { createSseFrameReader } from '../lib/composerStream'
 import { planComposerRetry } from '../lib/composerRetry'
 import { prepareComposerTurnRequest } from '../lib/composerSubmission'
 import { MAX_TRANSIENT_SEND_RETRIES, TransientAwareSendError } from '../lib/transientError'
@@ -38,7 +39,18 @@ for (const decoder of [web, terminal]) {
     const second = decoder.extractSseFrames(first.remaining + wire.slice(split))
     assert.deepEqual([...first.frames, ...second.frames], [{ event: 'update', data: 'one\ntwo' }, { event: 'message', data: 'final' }])
     assert.equal(second.remaining, '')
+    const reader = createSseFrameReader()
+    assert.deepEqual([...reader.push(wire.slice(0, split)), ...reader.push(wire.slice(split)), ...reader.end()], [...first.frames, ...second.frames])
   }
+}
+{
+  // A large frame in many pieces, a stream cut before its last blank line, and time in proportion to its size.
+  const reader = createSseFrameReader()
+  const big = `data: ${'x'.repeat(8_000_000)}`
+  const started = performance.now()
+  for (let at = 0; at < big.length; at += 8_000) assert.equal(reader.push(big.slice(at, at + 8_000)).length, 0)
+  assert.ok(performance.now() - started < 1500, 'a large frame is not read again for each piece of it')
+  assert.equal(reader.end()[0]?.data.length, 8_000_000)
 }
 const terminalOnly = { type: 'codex_realtime_transcript_done', role: 'assistant', text: 'final realtime answer' }
 assert.equal(web.extractStreamingAssistantText(terminalOnly), null)

@@ -153,24 +153,69 @@ export function mapAcpBufferedMessage(
   }
 }
 
+/** A mapped row, or with `append` the next piece of the row that already has its id. */
+export type AcpMappedUpdate = { message: SessionMessage; append: boolean }
+
+/**
+ * Turns a session's updates into transcript rows, one per message. ACP sends a reply in pieces and a
+ * tool's name and arguments in stages, so an update may continue a row already made: a piece of text
+ * keeps the id of the first, and a tool call is sent again whole. Kept for one turn or one read.
+ */
+export function createAcpUpdateMapper(sessionId: string, provider: AcpProvider) {
+  let open: { uuid: string; kind: string } | null = null
+  const tools = new Map<string, SessionMessage>()
+  return (entry: AcpBufferedMessage): AcpMappedUpdate | null => {
+    const update = entry.message.kind === 'stop' ? null : entry.message.update
+    const started = update?.sessionUpdate === 'tool_call_update' ? tools.get(update.toolCallId) : undefined
+    const message = mapAcpBufferedMessage(sessionId, provider, entry)
+    if (message) {
+      recordRawFrame(message.session_id, message.uuid, { source: 'acp.jsonrpc', messageType: entry.message.kind, payload: entry.message })
+    }
+    if (update?.sessionUpdate === 'tool_call' && message) tools.set(update.toolCallId, message)
+    if (update?.sessionUpdate === 'tool_call_update' && !message && started && (update.title || update.rawInput)) {
+      const use = (started.message as ApiMessage).content[0] as ToolUseBlock
+      const next: SessionMessage = { ...started, message: apiMessage('assistant', [{
+        ...use,
+        name: update.title ?? use.name,
+        input: update.rawInput && typeof update.rawInput === 'object' ? update.rawInput as Record<string, unknown> : use.input,
+      }]) }
+      tools.set(update.toolCallId, next)
+      return { message: next, append: false }
+    }
+    if (!message) return null
+    const kind = update?.sessionUpdate ?? 'stop'
+    const continues = open?.kind === kind && kind.endsWith('_chunk')
+    if (continues) return { message: { ...message, uuid: open!.uuid }, append: true }
+    open = { uuid: message.uuid, kind }
+    return { message, append: false }
+  }
+}
+
+function joinBlocks(blocks: ContentBlock[], next: ContentBlock[]): ContentBlock[] {
+  const last = blocks.at(-1)
+  const first = next[0]
+  if (last?.type === 'text' && first?.type === 'text') return [...blocks.slice(0, -1), textBlock(String(last.text) + String(first.text)), ...next.slice(1)]
+  if (last?.type === 'thinking' && first?.type === 'thinking') return [...blocks.slice(0, -1), { ...last, thinking: String(last.thinking) + String(first.thinking) }, ...next.slice(1)]
+  return [...blocks, ...next]
+}
+
 export function mapAcpBufferedMessages(
   sessionId: string,
   provider: AcpProvider,
   buffered: AcpBufferedMessage[],
 ): SessionMessage[] {
-  return buffered
-    .map((entry) => {
-      const message = mapAcpBufferedMessage(sessionId, provider, entry)
-      if (message) {
-        recordRawFrame(message.session_id, message.uuid, {
-          source: 'acp.jsonrpc',
-          messageType: entry.message?.kind,
-          payload: entry.message,
-        })
-      }
-      return message
-    })
-    .filter((msg): msg is SessionMessage => msg !== null)
+  const map = createAcpUpdateMapper(sessionId, provider)
+  const rows = new Map<string, SessionMessage>()
+  for (const entry of buffered) {
+    const mapped = map(entry)
+    if (!mapped) continue
+    const { message, append } = mapped
+    const held = append ? rows.get(message.uuid) : undefined
+    rows.set(message.uuid, held
+      ? { ...held, message: { ...held.message, content: joinBlocks((held.message as ApiMessage).content as ContentBlock[], (message.message as ApiMessage).content as ContentBlock[]) } as ApiMessage }
+      : message)
+  }
+  return [...rows.values()]
 }
 
 // Re-exported for callers that only need the raw update-kind narrowing

@@ -74,6 +74,7 @@ export function runReattachRunningEffect(ctx: ReattachRunningEffectContext) {
 }
 
 export type OptimisticTextTimeoutEffectContext = {
+  replyUnsaved: () => boolean
   awaitingPersistedTurn: boolean
   setOptimisticUserText: Dispatch<SetStateAction<string | null>>
   setSteeredUserTexts: Dispatch<SetStateAction<SteeredSendEntry[]>>
@@ -84,19 +85,22 @@ export type OptimisticTextTimeoutEffectContext = {
   awaitingPersistedTurnRef: MutableRefObject<boolean>
   setAwaitingPersistedTurn: Dispatch<SetStateAction<boolean>>
   pendingMessageBaselineRef: MutableRefObject<PendingMessageBaseline | null>
-  liveToolIndexesRef: MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: MutableRefObject<Map<number, string>>
 }
 
 export function runOptimisticTextTimeoutEffect(ctx: OptimisticTextTimeoutEffectContext) {
   const {
-    awaitingPersistedTurn, setOptimisticUserText, setSteeredUserTexts, clearLiveAssistantText,
+    replyUnsaved, awaitingPersistedTurn, setOptimisticUserText, setSteeredUserTexts, clearLiveAssistantText,
     setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText,
     awaitingPersistedTurnRef, setAwaitingPersistedTurn, pendingMessageBaselineRef,
-    liveToolIndexesRef, liveToolInputJsonRef,
   } = ctx
   if (!awaitingPersistedTurn) return
   const timer = window.setTimeout(() => {
+    // Nothing of the reply is saved yet: let the composer go, but keep the reply on screen until it is.
+    if (replyUnsaved()) {
+      awaitingPersistedTurnRef.current = false
+      setAwaitingPersistedTurn(false)
+      return
+    }
     setOptimisticUserText(null)
     setSteeredUserTexts([])
     clearLiveAssistantText()
@@ -106,8 +110,6 @@ export function runOptimisticTextTimeoutEffect(ctx: OptimisticTextTimeoutEffectC
     awaitingPersistedTurnRef.current = false
     setAwaitingPersistedTurn(false)
     pendingMessageBaselineRef.current = null
-    liveToolIndexesRef.current.clear()
-    liveToolInputJsonRef.current.clear()
   }, AWAITING_PERSISTED_TURN_TIMEOUT_MS)
   return () => window.clearTimeout(timer)
 }
@@ -117,8 +119,9 @@ export type OptimisticTextEffectContext = {
   session: Session | null
   pendingMessageBaselineRef: MutableRefObject<PendingMessageBaseline | null>
   messages: SessionMessage[]
-  liveAssistantTextRef: MutableRefObject<string>
+  interrupting: boolean
   liveThreadedMessages: ThreadedMessage[]
+  sendInFlightRef: MutableRefObject<boolean>
   setOptimisticUserText: Dispatch<SetStateAction<string | null>>
   setSteeredUserTexts: Dispatch<SetStateAction<SteeredSendEntry[]>>
   clearLiveAssistantText: () => void
@@ -127,21 +130,20 @@ export type OptimisticTextEffectContext = {
   clearLiveSubagentText: () => void
   awaitingPersistedTurnRef: MutableRefObject<boolean>
   setAwaitingPersistedTurn: Dispatch<SetStateAction<boolean>>
-  liveToolIndexesRef: MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: MutableRefObject<Map<number, string>>
   autoFollow: boolean
   scrollTimelineToBottom: (behavior?: ScrollBehavior) => void
 }
 
 export function runOptimisticTextEffect(ctx: OptimisticTextEffectContext) {
   const {
-    awaitingPersistedTurn, session, pendingMessageBaselineRef, messages, liveAssistantTextRef,
-    liveThreadedMessages, setOptimisticUserText, setSteeredUserTexts, clearLiveAssistantText,
+    awaitingPersistedTurn, session, pendingMessageBaselineRef, messages, interrupting,
+    liveThreadedMessages, sendInFlightRef, setOptimisticUserText, setSteeredUserTexts, clearLiveAssistantText,
     setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText,
-    awaitingPersistedTurnRef, setAwaitingPersistedTurn, liveToolIndexesRef, liveToolInputJsonRef,
+    awaitingPersistedTurnRef, setAwaitingPersistedTurn,
     autoFollow, scrollTimelineToBottom,
   } = ctx
-  if (!awaitingPersistedTurn || !session) return
+  // After the wait for a saved reply is given up, the live one stays until a read has it (runOptimisticTextTimeoutEffect).
+  if (!session || (!awaitingPersistedTurn && sendInFlightRef.current)) return
 
   const baseline = pendingMessageBaselineRef.current
   if (!baseline || baseline.sessionId !== session.sessionId) return
@@ -157,9 +159,14 @@ export function runOptimisticTextEffect(ctx: OptimisticTextEffectContext) {
     || currentLastUuid !== baseline.lastUuid
     || currentLastFingerprint !== baseline.lastFingerprint
   const persistedAssistantArrived = changedMessages.some((message) => message.type === 'assistant')
-  const liveAssistantVisible = liveAssistantTextRef.current.trim().length > 0 || liveThreadedMessages.length > 0
+  const liveAssistantVisible = liveThreadedMessages.length > 0
+  // A provider saves a turn's first rows well before its last. Swapping the live rows for those took
+  // the end of the reply off the screen until the next read.
+  const lastLive = liveThreadedMessages.findLast((message) => message.role === 'assistant')
+  const replySaved = !awaitingPersistedTurn || interrupting || !lastLive || lastLive.uuid.startsWith('live-') || lastLive.uuid.includes('-live-')
+    || changedMessages.some((message) => message.uuid === lastLive.uuid)
 
-  if (persistedTurnArrived && (persistedAssistantArrived || !liveAssistantVisible)) {
+  if (persistedTurnArrived && ((persistedAssistantArrived && replySaved) || !liveAssistantVisible)) {
     setOptimisticUserText(null)
     setSteeredUserTexts([])
     clearLiveAssistantText()
@@ -169,8 +176,6 @@ export function runOptimisticTextEffect(ctx: OptimisticTextEffectContext) {
     awaitingPersistedTurnRef.current = false
     setAwaitingPersistedTurn(false)
     pendingMessageBaselineRef.current = null
-    liveToolIndexesRef.current.clear()
-    liveToolInputJsonRef.current.clear()
     if (autoFollow) {
       window.requestAnimationFrame(() => scrollTimelineToBottom())
     }
@@ -225,8 +230,6 @@ export type SessionResetEffectContext = {
   setRowMeasurementVersion: Dispatch<SetStateAction<number>>
   setPersistedMeasurementVersion: Dispatch<SetStateAction<number>>
   pendingMessageBaselineRef: MutableRefObject<PendingMessageBaseline | null>
-  liveToolIndexesRef: MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: MutableRefObject<Map<number, string>>
   initialScrollDoneRef: RefObject<boolean>
   followBaselineRef: RefObject<{ top: number; height: number } | null>
 }
@@ -247,8 +250,8 @@ export function runSessionResetEffect(ctx: SessionResetEffectContext) {
     measurementFrameRef, timelineHeightOverrideRef,
     wheelScrollCompensationUntilRef, activeTimelineScrollAnchorRef,
     pendingTimelineAnchorRestoreRef, setTimelineHeightOverride, setRowMeasurementVersion,
-    setPersistedMeasurementVersion, pendingMessageBaselineRef, liveToolIndexesRef,
-    liveToolInputJsonRef, initialScrollDoneRef, followBaselineRef,
+    setPersistedMeasurementVersion, pendingMessageBaselineRef,
+    initialScrollDoneRef, followBaselineRef,
   } = ctx
   const handoffSessionId = liveTurnSessionHandoffRef.current
   if (
@@ -309,8 +312,6 @@ export function runSessionResetEffect(ctx: SessionResetEffectContext) {
   setPersistedMeasurementVersion(0)
   if (!sendInFlightRef.current && !awaitingPersistedTurnRef.current) {
     pendingMessageBaselineRef.current = null
-    liveToolIndexesRef.current.clear()
-    liveToolInputJsonRef.current.clear()
   }
   initialScrollDoneRef.current = false
   followBaselineRef.current = null

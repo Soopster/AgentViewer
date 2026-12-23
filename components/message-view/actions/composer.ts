@@ -223,8 +223,6 @@ export type CancelSendContext = {
   setLiveToolActivities: Dispatch<SetStateAction<LiveToolActivity[]>>
   setLiveThreadedMessages: Dispatch<SetStateAction<ThreadedMessage[]>>
   clearLiveSubagentText: () => void
-  liveToolIndexesRef: MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: MutableRefObject<Map<number, string>>
 }
 
 export function runCancelSend(ctx: CancelSendContext) {
@@ -235,8 +233,7 @@ export function runCancelSend(ctx: CancelSendContext) {
     queuedSendsRef, composerQueueTargetKey, commitQueuedSends, setAttachments,
     pendingMessageBaselineRef, setInterrupting, awaitingPersistedTurnRef, setAwaitingPersistedTurn,
     setReattachedRunning, optimisticUserText, setOptimisticUserText, clearLiveAssistantText,
-    setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText, liveToolIndexesRef,
-    liveToolInputJsonRef,
+    setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText,
   } = ctx
   if (session) {
     fetch(`/api/sessions/${session.sessionId}/interrupt`, {
@@ -340,8 +337,6 @@ export function runCancelSend(ctx: CancelSendContext) {
     setLiveThreadedMessages([])
     clearLiveSubagentText()
     pendingMessageBaselineRef.current = null
-    liveToolIndexesRef.current.clear()
-    liveToolInputJsonRef.current.clear()
   }
   textareaRef.current?.focus()
 }

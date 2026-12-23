@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { LiveTurnBaseline } from '../types'
 import { useDistinctState } from '../../useDistinctState'
 import { threadDocument } from '../../threadDocument'
 import type { ViewSpec } from '../../../viewSpec'
@@ -24,7 +25,7 @@ export type UseTaskPanelMessagesGroupContext = {
   showToolCalls: boolean
   bridgeTranscriptEntries: { kind: 'sent' | 'reply'; text: string; timestamp: string; }[]
   selectedSessionTarget: Session | null
-  liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
+  liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   transcriptView: TuiTranscriptView
   viewSpec: ViewSpec
   isChatLikeView: boolean

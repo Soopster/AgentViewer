@@ -112,3 +112,13 @@ export type DensityState = { bodyLines: number; bodyIndent: number; cardGap: num
 export type MenuPoint = { x: number; y: number }
 export type WindowItem = { kind: 'session'; session: Session } | { kind: 'surface'; surface: WindowSurfaceId }
 export type RunningRegistryEntry = Awaited<ReturnType<typeof listTuiRunningSessions>>[number]
+
+/** What a session's saved transcript held when a turn was sent from here, to tell the turn's own rows from older ones. */
+export type LiveTurnBaseline = {
+  count: number
+  lastFingerprint: string | null
+  sequenceFingerprint: string
+  startedAt: number
+  /** Stopped by the person: the reply it was writing may never be saved. */
+  interrupted?: boolean
+}

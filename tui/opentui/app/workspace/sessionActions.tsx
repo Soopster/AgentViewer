@@ -81,7 +81,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     activeComposerTurnRequestIdRef, steeredComposerSendsRef, setLiveStatus, setLiveSubagentText,
     setLiveToolActivities, setTuiPermissionModeByKey, tuiPermissionModeByKeyRef, setOpenTabSessions,
     providerSwitchRef, composerAbortRef, composerRetryCountRef, composerRetryTimerRef, composerInterruptPendingRef,
-    composerTextareaRef, liveToolIndexesRef, liveToolInputJsonRef, liveTranscriptBaselineRef, liveTextFlushTimerRef,
+    composerTextareaRef, liveToolIndexesRef, liveTranscriptBaselineRef, liveTextFlushTimerRef,
     pendingLiveTextRef, pendingLiveReasoningRef, liveTextTargetSessionRef,
   } = interaction
   const {
@@ -224,7 +224,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     composerPromptPartsRef, setComposerMentionAttachments, setComposerPromptParts,
     restoreComposerPromptPartExtmarks, setComposerSendState, setAwaitingPersistedTurn,
     setLiveStatus, setComposerLiveText, setComposerLiveReasoning, setComposerThinkingTokens,
-    pendingLiveReasoningRef, liveToolIndexesRef, liveToolInputJsonRef, liveTextFlushTimerRef,
+    pendingLiveReasoningRef, liveToolIndexesRef, liveTextFlushTimerRef,
     pendingLiveTextRef, liveTextTargetSessionRef, setLiveSubagentText, setLiveToolActivities,
   }))
 

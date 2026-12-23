@@ -103,8 +103,7 @@ export type TimelineRow = {
   onCancelQueued?: () => void
   activityDetail?: string
   activityTone?: 'running' | 'syncing'
-  liveToolActivities?: LiveToolActivity[]
-  /** The reply being streamed: `message` holds a copy up to a second old, and the row reads the rest. */
+  /** The reply being streamed, or the turn's status: `message` holds a copy up to a second old, and the row reads the rest. */
   live?: LiveRowSource
   showForkControls?: boolean
   allowFork?: boolean
@@ -117,6 +116,8 @@ export type TranscriptFilter = 'all' | 'user' | 'assistant' | 'system' | 'tools'
 export type SteeredSendEntry = {
   text: string
   messageUuid?: string
+  /** How many live rows came before it; unset until Claude says it has reached the message. */
+  afterRows?: number
   state?: Extract<ClaudeCommandLifecycleState, 'queued' | 'started' | 'completed'>
 }
 export type ActiveTranscriptFilter = Exclude<TranscriptFilter, 'all'>

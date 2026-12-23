@@ -20,7 +20,7 @@ import { readWebReaderSection } from '@/lib/web/readerBootstrap'
 import type { ProtocolAgent } from '@/lib/agentProtocol'
 import Link from 'next/link'
 import { isClaudeComposerPermissionMode } from '@/lib/claudePermissionMode'
-import { memo, useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useDeferredValue, useSyncExternalStore } from 'react'
+import { memo, useState, useRef, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useDeferredValue, useSyncExternalStore } from 'react'
 import type {
   ApiMessage,
   SendState,
@@ -44,7 +44,6 @@ import {
   normalizeClaudeStreamThreadedMessage,
   parseClaudeStreamToolInput,
 } from '@/lib/claudeMapper'
-import { normalizeCodexStreamArtifactMessage } from '@/lib/codexMapper'
 import { getSlashCommandSuggestions, filterSlashCommands, normalizeSlashCommandSuggestions, type SlashCommandSuggestion } from '@/lib/slashCommands'
 import { getProviderComposer } from '@/lib/providerComposer'
 import { isPendingRequestGone, PENDING_REQUEST_GONE_NOTICE } from '@/lib/pendingRequestGone'
@@ -73,7 +72,7 @@ import { useComposerAccessories } from '@/lib/plugins/useComposerAccessories'
 import { webPluginCommands } from './shell/pluginCommands'
 import { isPluginEnabled } from '@/lib/plugins/enablement'
 import { useDisabledPlugins } from '@/lib/plugins/useDisabledPlugins'
-import { sameUserMessage } from '@/lib/composerTranscript'
+import { codexPromptId, sameUserMessage } from '@/lib/composerTranscript'
 import { createComposerSessions, useComposerSessionState } from '@/lib/composerSessions'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import { ArrowUp, ChartNetwork, ChevronDown, CircleAlert, CircleCheck, Clock3, FileCode2, Filter, Fullscreen, GitBranch, LoaderCircle, Maximize2, Minimize2, MonitorUp, PanelRight, Paperclip, Plug, Radio, RotateCcw, Search, Square, Terminal, TriangleAlert, X } from 'lucide-react'
@@ -121,8 +120,9 @@ import {
   type TimelineScrollAnchor,
 } from '@/lib/timelineVirtualizer'
 import type { ComposerDraft, QueuedWebSend, PendingMessageBaseline, TimelineRow, TimelineEstimateBucket, TimelineEstimateCalibration, ActiveTranscriptFilter, Props, CopilotContextTier, FailedSend, RewindPreview, RollbackPreview, SteeredSendEntry, LiveToolActivity, MentionResult, TimelineEstimateSample } from './message-view/types'
-import { writeLocalStorageValue, readLocalStorageValue, readPersistedSentHistory, COMPOSER_DRAFT_SAVE_DEBOUNCE_MS, SCROLL_IDLE_MS, WHEEL_SCROLL_COMPENSATION_MS, PROGRAMMATIC_SCROLL_SUPPRESSION_MS, TIMELINE_TARGET_TOP_GUTTER_PX, AWAITING_PERSISTED_TURN_TIMEOUT_MS, SENT_HISTORY_MAX, writePersistedSentHistory, STREAM_STALL_SENTINEL, CLAUDE_STREAM_STALL_MS, TRANSCRIPT_FILTERS, TRANSCRIPT_FILTER_LABELS } from './message-view/constants'
-import { assistantDisplayName, extractSseFrames, extractLiveToolStart, upsertThreadedMessage, updateLiveToolThreadInput, extractCompletedToolKey, completeLiveToolThread, extractLiveToolStopIndex, extractStreamingAssistantText, shouldReplaceLiveAssistantText, extractStreamingReasoningText, extractTextContent } from './message-view/liveStream'
+import { writeLocalStorageValue, readLocalStorageValue, readPersistedSentHistory, COMPOSER_DRAFT_SAVE_DEBOUNCE_MS, SCROLL_IDLE_MS, WHEEL_SCROLL_COMPENSATION_MS, PROGRAMMATIC_SCROLL_SUPPRESSION_MS, TIMELINE_TARGET_TOP_GUTTER_PX, AWAITING_PERSISTED_TURN_TIMEOUT_MS, SENT_HISTORY_MAX, writePersistedSentHistory, STREAM_STALL_SENTINEL, STREAM_STALL_MS, TRANSCRIPT_FILTERS, TRANSCRIPT_FILTER_LABELS } from './message-view/constants'
+import { extractTextContent } from './message-view/liveStream'
+import { LIVE_THINKING_UUID_PREFIX } from '@/lib/liveTurnFeed'
 import { withProviderQuery, isDurableSessionMessage, sessionMessageFingerprint, messagesChangedSinceBaseline, buildPendingMessageBaseline, retargetPendingMessageBaseline, threadedMessageKey, threadedMessageEqual } from './message-view/threadedCompare'
 import { estimateTimelineRowHeight, timelineEstimateBucket, calibratedTimelineRowHeight } from './message-view/heightEstimate'
 import { timelineRowMatchesTranscriptFilters, timelineRowSearchText, groupAgentsToolRows, decorateStreamTurnLandmarks, resolveTimelineTargetMessageId, rowContainsMessage } from './message-view/timelineRows'
@@ -170,7 +170,7 @@ import { useActiveQueuedSendsGroup } from './message-view/slices/activeQueuedSen
 import { useInputTextGroup } from './message-view/slices/inputText'
 import { useTeamAttentionGroup } from './message-view/slices/teamAttention'
 import { useLazyRef } from './message-view/liveHelpers'
-import { liveAssistantBlocks, type LiveRowSource } from './message-view/liveContent'
+import { LIVE_STATUS_UUID, liveAssistantBlocks, type LiveRowSource } from './message-view/liveContent'
 
 function MessageViewInner({
   hideCoordinator = false,
@@ -383,8 +383,8 @@ function MessageViewInner({
   const reattachedRunningRef = composerSessions.ref(composerOwnerKey, 'reattachedRunningRef', false)
   useEffect(() => { reattachedRunningRef.current = reattachedRunning }, [reattachedRunning])
   const {
-    liveAssistantText, setLiveAssistantText, liveReasoningText, setLiveReasoningText,
-    hasLiveText, setLiveThinkingTokens, liveToolActivities, setLiveToolActivities,
+    setLiveReply, liveReasoningText, setLiveReasoningText,
+    hasLiveText, hasLiveReasoning, setLiveThinkingTokens, liveToolActivities, setLiveToolActivities,
     liveThreadedMessages, setLiveThreadedMessages, pendingPermissions, setPendingPermissions,
     awaitingPersistedTurn, setAwaitingPersistedTurn, autoFollow, setAutoFollow, scrollPosition,
     commitTimelineScrollTop, commitTimelineScrollTopIfDrifted,
@@ -430,20 +430,17 @@ function MessageViewInner({
   const {
     turnProducedOutputRef, transientRetryCountRef, transientRetryTimerRef,
     pendingSendOnModelsReadyRef, pendingMessageBaselineRef, liveTurnSessionHandoffRef,
-    liveAssistantTextRef, pendingLiveAssistantTextRef, liveAssistantFlushFrameRef,
+    pendingLiveReplyRef, liveAssistantFlushFrameRef,
   } = useTurnProducedOutputRefGroup({
     composerSessions, composerOwnerKey,
   })
   // Reasoning shares the assistant flush frame (one RAF flushes both buffers).
-  const liveReasoningTextRef = composerSessions.ref(composerOwnerKey, 'liveReasoningTextRef', '')
   const pendingLiveReasoningTextRef = composerSessions.ref<string | null>(composerOwnerKey, 'pendingLiveReasoningTextRef', null)
   // Ref-backed source of truth for per-subagent streamed text. Deltas mutate
   // this ref and a single RAF flushes a fresh snapshot into state, so a burst
   // of subagent tokens collapses to one render of the card that shows them.
   const liveSubagentTextRef = composerSessions.ref<Record<string, string>>(composerOwnerKey, 'liveSubagentTextRef', {})
   const liveSubagentFlushFrameRef = composerSessions.ref<number | null>(composerOwnerKey, 'liveSubagentFlushFrameRef', null)
-  const liveToolIndexesRef = composerSessions.ref(composerOwnerKey, 'liveToolIndexesRef', new Map<number, string>())
-  const liveToolInputJsonRef = composerSessions.ref(composerOwnerKey, 'liveToolInputJsonRef', new Map<number, string>())
   const rowHeightsRef = useLazyRef(() => new Map<string, number>())
   const timelineEstimateCalibrationRef = useLazyRef(
     () => new Map<TimelineEstimateBucket | 'all', TimelineEstimateCalibration>(),
@@ -488,11 +485,11 @@ function MessageViewInner({
     awaitingPersistedTurnRef.current = awaitingPersistedTurn
   }, [awaitingPersistedTurn])
   const {
-    flushLiveAssistantTextNow, clearLiveAssistantText, queueLiveAssistantText,
+    flushLiveAssistantTextNow, clearLiveAssistantText, queueLiveReply,
     queueLiveReasoningText, queueLiveSubagentDelta, removeLiveSubagentEntry, clearLiveSubagentText,
   } = useFlushLiveAssistantTextGroup({
-    liveAssistantFlushFrameRef, pendingLiveAssistantTextRef, setLiveAssistantText,
-    pendingLiveReasoningTextRef, setLiveReasoningText, liveAssistantTextRef, liveReasoningTextRef,
+    liveAssistantFlushFrameRef, pendingLiveReplyRef, setLiveReply,
+    pendingLiveReasoningTextRef, setLiveReasoningText,
     setLiveThinkingTokens, liveSubagentFlushFrameRef, setLiveSubagentText, liveSubagentTextRef,
   })
 
@@ -716,8 +713,8 @@ function MessageViewInner({
     measurementFrameRef, timelineHeightOverrideRef,
     wheelScrollCompensationUntilRef, activeTimelineScrollAnchorRef,
     pendingTimelineAnchorRestoreRef, setTimelineHeightOverride, setRowMeasurementVersion,
-    setPersistedMeasurementVersion, pendingMessageBaselineRef, liveToolIndexesRef,
-    liveToolInputJsonRef, initialScrollDoneRef, followBaselineRef,
+    setPersistedMeasurementVersion, pendingMessageBaselineRef,
+    initialScrollDoneRef, followBaselineRef,
   }), [clearLiveAssistantText, commitTimelineScrollTop, composerOwnerKey])
 
   useEffect(() => {
@@ -911,22 +908,27 @@ function MessageViewInner({
   })
 
   useLayoutEffect(() => runOptimisticTextEffect({
-    awaitingPersistedTurn, session, pendingMessageBaselineRef, messages, liveAssistantTextRef,
-    liveThreadedMessages, setOptimisticUserText, setSteeredUserTexts, clearLiveAssistantText,
+    awaitingPersistedTurn, session, pendingMessageBaselineRef, messages, interrupting,
+    liveThreadedMessages, sendInFlightRef, setOptimisticUserText, setSteeredUserTexts, clearLiveAssistantText,
     setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText,
-    awaitingPersistedTurnRef, setAwaitingPersistedTurn, liveToolIndexesRef, liveToolInputJsonRef,
+    awaitingPersistedTurnRef, setAwaitingPersistedTurn,
     autoFollow, scrollTimelineToBottom,
-  }), [autoFollow, awaitingPersistedTurn, clearLiveAssistantText, hasLiveText, liveThreadedMessages.length, messages, scrollTimelineToBottom, session])
+  }), [autoFollow, awaitingPersistedTurn, clearLiveAssistantText, liveThreadedMessages, interrupting, messages, scrollTimelineToBottom, session])
 
   // Escape hatch for a persisted row that never lands. Without this, a lost or
   // badly delayed write leaves the composer stuck on "Syncing transcript…"
   // indefinitely (the reconcile effect above only resolves on arrival). After a
   // bounded wait we tear down the live overlay and reveal whatever the poll has.
+  const replyUnsaved = useEffectEvent(() => {
+    const baseline = pendingMessageBaselineRef.current
+    return Boolean(baseline && !interrupting && liveThreadedMessages.some((message) => message.role === 'assistant')
+      && !messagesChangedSinceBaseline(messages.filter(isDurableSessionMessage), baseline).some((message) => message.type === 'assistant'))
+  })
   useEffect(() => runOptimisticTextTimeoutEffect({
+    replyUnsaved,
     awaitingPersistedTurn, setOptimisticUserText, setSteeredUserTexts, clearLiveAssistantText,
     setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText,
     awaitingPersistedTurnRef, setAwaitingPersistedTurn, pendingMessageBaselineRef,
-    liveToolIndexesRef, liveToolInputJsonRef,
   }), [awaitingPersistedTurn, clearLiveAssistantText, clearLiveSubagentText])
 
   // 'Interrupting…' is only meaningful while we're waiting for the interrupted
@@ -953,9 +955,8 @@ function MessageViewInner({
     queuedSendsRef, composerQueueTargetKey, commitQueuedSends, setAttachments,
     pendingMessageBaselineRef, setInterrupting, awaitingPersistedTurnRef, setAwaitingPersistedTurn,
     setReattachedRunning, optimisticUserText, setOptimisticUserText, clearLiveAssistantText,
-    setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText, liveToolIndexesRef,
-    liveToolInputJsonRef,
-  }), [clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, optimisticUserText, session, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, transientRetryCountRef, transientRetryTimerRef, pendingMessageBaselineRef, steeredUserTextsRef, textareaRef, liveToolIndexesRef, liveToolInputJsonRef, setInputText, setSendState, setSendError, setAttachments, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
+    setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText,
+  }), [clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, optimisticUserText, session, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, transientRetryCountRef, transientRetryTimerRef, pendingMessageBaselineRef, steeredUserTextsRef, textareaRef, setInputText, setSendState, setSendError, setAttachments, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
 
   const backgroundClaudeTasks = useCallback(async () => runBackgroundClaudeTasks({
     session, backgroundingTasks, setBackgroundingTasks, setSessionActionError,
@@ -978,16 +979,16 @@ function MessageViewInner({
     setOptimisticContextText, clearLiveAssistantText, setLiveToolActivities,
     setLiveThreadedMessages, setLivePromptSuggestion, setLiveStatus, clearLiveSubagentText,
     setAwaitingPersistedTurn, setAutoFollow, pendingMessageBaselineRef, messages,
-    liveToolIndexesRef, liveToolInputJsonRef, abortControllerRef, resumeFromMessageId,
+    abortControllerRef, resumeFromMessageId,
     selectedAgent, selectedCopilotMode, selectedCopilotContextTier, selectedPermissionMode, setSelectedPermissionMode,
     taskBudgetTokens, enableWorkflow, fastMode, setFastMode, fastAvailable, selectedCodexApproval, setContextUsage,
     liveTurnSessionHandoffRef, composerSessions, composerOwnerKey, onFork, setSessionActionNotice,
     setSelectedCopilotMode, setLiveSlashCommands, setSessionInfo, queueLiveSubagentDelta,
-    removeLiveSubagentEntry, setPendingPermissions, composerQueueTargetKey, queueLiveAssistantText,
+    removeLiveSubagentEntry, setPendingPermissions, composerQueueTargetKey, queueLiveReply,
     queueLiveReasoningText, setLiveThinkingTokens, flushLiveAssistantTextNow, refreshSessionModels,
     setResumeFromMessageId, transientRetryTimerRef, activeWebComposerOwnerRef,
     composerQueueClaimInFlightRef, setQueuedSends,
-  }, retryOverride), [attachments, canUseChannelBridge, canUseIdeBridge, clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, enableWorkflow, fastMode, fastAvailable, flushLiveAssistantTextNow, messages, modelsLoading, onFork, queueLiveAssistantText, queueLiveReasoningText, refreshSessionModels, resumeFromMessageId, selectedAgent, selectedCopilotContextTier, selectedCopilotMode, selectedCodexApproval, selectedEffort, selectedModel, selectedPermissionMode, setSelectedPermissionMode, session, taskBudgetTokens, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, pushedCopilotAttachmentsRef, turnProducedOutputRef, transientRetryCountRef, transientRetryTimerRef, pendingSendOnModelsReadyRef, pendingMessageBaselineRef, liveTurnSessionHandoffRef, steeredUserTextsRef, textareaRef, liveToolIndexesRef, liveToolInputJsonRef, setInputText, setSendState, setSendError, setLivePromptSuggestion, setLiveStatus, setContextUsage, setSessionInfo, setSelectedCopilotMode, setSteeredNotice, setAttachments, setFailedSend, setOptimisticContextText, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThinkingTokens, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
+  }, retryOverride), [attachments, canUseChannelBridge, canUseIdeBridge, clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, enableWorkflow, fastMode, fastAvailable, flushLiveAssistantTextNow, messages, modelsLoading, onFork, queueLiveReply, queueLiveReasoningText, refreshSessionModels, resumeFromMessageId, selectedAgent, selectedCopilotContextTier, selectedCopilotMode, selectedCodexApproval, selectedEffort, selectedModel, selectedPermissionMode, setSelectedPermissionMode, session, taskBudgetTokens, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, pushedCopilotAttachmentsRef, turnProducedOutputRef, transientRetryCountRef, transientRetryTimerRef, pendingSendOnModelsReadyRef, pendingMessageBaselineRef, liveTurnSessionHandoffRef, steeredUserTextsRef, textareaRef, setInputText, setSendState, setSendError, setLivePromptSuggestion, setLiveStatus, setContextUsage, setSessionInfo, setSelectedCopilotMode, setSteeredNotice, setAttachments, setFailedSend, setOptimisticContextText, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThinkingTokens, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
 
   // Flush queued sends once the active turn finishes. Restores the queued
   // text into the composer so sendMessage picks it up and fires naturally.
@@ -1294,19 +1295,9 @@ function MessageViewInner({
   }, [liveThreadedMessages, session?.provider])
   const liveSending = sendState === 'sending'
   const liveRowSource = useMemo<LiveRowSource>(() => ({
-    sessions: composerSessions, ownerKey: composerOwnerKey, activeToolCount, sending: liveSending,
+    sessions: composerSessions, ownerKey: composerOwnerKey, activeToolCount, showTools, sending: liveSending,
     showReasoning: session?.provider !== 'codex' && showLiveReasoning,
-  }), [composerSessions, composerOwnerKey, activeToolCount, liveSending, session?.provider, showLiveReasoning])
-  // Built from this view's settled copy; the row on screen reads the text as it arrives (useLiveRow).
-  const liveAssistantMessage = useMemo<ThreadedMessage | null>(() => (showLiveTimelineOverlay && (liveSending || awaitingPersistedTurn) && !(codexThinking && !hasLiveText)
-    ? {
-        role: 'assistant',
-        uuid: 'live-assistant',
-        sessionId: session?.sessionId,
-        provider: session?.provider,
-        blocks: liveAssistantBlocks({ text: liveAssistantText, reasoning: liveReasoningText, tokens: 0 }, liveRowSource),
-      }
-    : null), [awaitingPersistedTurn, codexThinking, hasLiveText, liveAssistantText, liveReasoningText, liveRowSource, liveSending, session?.provider, session?.sessionId, showLiveTimelineOverlay])
+  }), [composerSessions, composerOwnerKey, activeToolCount, showTools, liveSending, session?.provider, showLiveReasoning])
   const rewindCandidates = useMemo(() => {
     const candidates = []
     if (sessionCapabilities?.fileRewind) {
@@ -1378,13 +1369,31 @@ function MessageViewInner({
     })().catch((error: unknown) => setSessionActionError(error instanceof Error ? error.message : 'Could not cancel the queued message'))
   }, [session, setSteeredUserTexts, setSessionActionNotice, setSessionActionError])
   const liveThreadedVisible = useMemo(
-    () => visibleTranscriptMessages(showTools ? liveThreadedMessages : stripToolCallBlocks(liveThreadedMessages), viewStyle).filter(message => message.blocks.some(block => block.type !== 'thinking' || hasReasoningContent(block))),
-    [liveThreadedMessages, showTools, viewStyle],
+    () => visibleTranscriptMessages(showTools ? liveThreadedMessages : stripToolCallBlocks(liveThreadedMessages), viewStyle).filter(message =>
+      (showLiveReasoning || !message.uuid.startsWith(LIVE_THINKING_UUID_PREFIX)) && message.blocks.some(block => block.type !== 'thinking' || hasReasoningContent(block))),
+    [liveThreadedMessages, showLiveReasoning, showTools, viewStyle],
   )
+  const lastLiveRow = liveThreadedVisible.at(-1)
+  const writingReply = lastLiveRow?.role === 'assistant' && lastLiveRow.blocks.at(-1)?.type === 'text'
+  // What the turn is doing, below its rows, while it is not writing. Drawn from its own store (useLiveRow).
+  const liveAssistantMessage = useMemo<ThreadedMessage | null>(() => (showLiveTimelineOverlay && !codexThinking
+    && (liveSending ? !writingReply || hasLiveReasoning : awaitingPersistedTurn && liveThreadedVisible.length === 0)
+    ? {
+        role: 'assistant',
+        uuid: LIVE_STATUS_UUID,
+        sessionId: session?.sessionId,
+        provider: session?.provider,
+        blocks: liveAssistantBlocks({ reasoning: liveReasoningText, tokens: 0 }, liveRowSource),
+      }
+    : null), [awaitingPersistedTurn, codexThinking, hasLiveReasoning, liveReasoningText, liveRowSource, liveSending, liveThreadedVisible.length, session?.provider, session?.sessionId, showLiveTimelineOverlay, writingReply])
   const liveTimelineRows = useMemo<TimelineRow[]>(() => {
     if (!showLiveTimelineOverlay) return []
     const rows: TimelineRow[] = []
-    if (liveUserMessage && !liveThreadedVisible.some(message => sameUserMessage(message, liveUserMessage))) {
+    // Codex sends the prompt back as the turn's first row, with whatever context was added to it, so the
+    // two texts can differ. Any user row there means the prompt has a row already.
+    const promptShown = liveThreadedMessages.some(message => message.role === 'user'
+      && (message.provider === 'codex' || message.blocks[0]?.type === 'bash_input' || (liveUserMessage && sameUserMessage(message, liveUserMessage))))
+    if (liveUserMessage && !promptShown) {
       rows.push({
         key: 'live:user',
         message: liveUserMessage,
@@ -1392,6 +1401,51 @@ function MessageViewInner({
         dimmed: true,
       })
     }
+
+    const steered = steeredUserTexts.flatMap((entry, index) => {
+      const message: ThreadedMessage = {
+        role: 'user',
+        uuid: `live-user-steer-${index}`,
+        sessionId: session?.sessionId,
+        provider: session?.provider,
+        providerInstanceId: session?.providerInstanceId,
+        blocks: [{ type: 'text', text: entry.text }],
+      }
+      // Codex sends the message back as a row of its own, in its place.
+      if (liveThreadedMessages.some(row => (entry.messageUuid && codexPromptId(row) === entry.messageUuid) || sameUserMessage(row, message))) return []
+      // Claude can withdraw one that has not started; other providers have no such control.
+      const queuedUuid = session?.provider === 'claude' && entry.state !== 'started' && entry.state !== 'completed' ? entry.messageUuid : undefined
+      const row: TimelineRow = {
+        ...(queuedUuid ? { onCancelQueued: () => cancelSteeredQueued(queuedUuid) } : {}),
+        key: `live:steered:${index}`,
+        message,
+        showSession: false,
+        dimmed: true,
+        previewBadge: entry.state === 'queued'
+          ? 'steered · queued'
+          : entry.state === 'started'
+          ? 'steered · running'
+          : entry.state === 'completed'
+          ? 'steered · done'
+          : undefined,
+      }
+      return [{ row, after: entry.afterRows ?? Infinity }]
+    })
+    // Rows are only ever added at the end, so a row's place names it even when its id becomes the saved one.
+    const places = new Map(liveThreadedMessages.map((message, index) => [message.uuid, index]))
+    const placeSteered = (before: number) => { while (steered.length && steered[0]!.after <= before) rows.push(steered.shift()!.row) }
+    liveThreadedVisible.forEach((msg, index) => {
+      const place = places.get(msg.uuid) ?? index
+      placeSteered(place)
+      rows.push({
+        key: `live:threaded:${place}`,
+        message: msg,
+        live: index === liveThreadedVisible.length - 1 && writingReply ? liveRowSource : undefined,
+        showSession: false,
+        dimmed: true,
+      })
+    })
+    placeSteered(liveThreadedMessages.length)
 
     if (liveAssistantMessage) {
       rows.push({
@@ -1403,60 +1457,24 @@ function MessageViewInner({
         previewBadge: liveTurnBadge,
         activityDetail: liveTurnActivityDetail,
         activityTone: liveTurnTone,
-        liveToolActivities: session?.provider !== 'claude' ? liveToolActivities : undefined,
       })
     }
-
-    liveThreadedVisible.forEach((msg, index) => {
-      rows.push({
-        key: `live:threaded:${msg.provider ?? 'claude'}:${msg.uuid}`,
-        message: msg,
-        showSession: false,
-        dimmed: true,
-        previewBadge: index === 0 && !liveAssistantMessage ? liveTurnBadge : undefined,
-        activityDetail: index === 0 && !liveAssistantMessage ? liveTurnActivityDetail : undefined,
-        activityTone: index === 0 && !liveAssistantMessage ? liveTurnTone : undefined,
-      })
-    })
-
-    // Messages steered into the running turn — newest input, shown last.
-    steeredUserTexts.forEach((entry, index) => {
-      // Claude can withdraw one that has not started; other providers have no such control.
-      const queuedUuid = session?.provider === 'claude' && entry.state !== 'started' && entry.state !== 'completed' ? entry.messageUuid : undefined
-      rows.push({
-        ...(queuedUuid ? { onCancelQueued: () => cancelSteeredQueued(queuedUuid) } : {}),
-        key: `live:steered:${index}`,
-        message: {
-          role: 'user',
-          uuid: `live-user-steer-${index}`,
-          sessionId: session?.sessionId,
-          provider: session?.provider,
-          blocks: [{ type: 'text', text: entry.text }],
-        },
-        showSession: false,
-        dimmed: true,
-        previewBadge: entry.state === 'queued'
-          ? 'steered · queued'
-          : entry.state === 'started'
-          ? 'steered · running'
-          : entry.state === 'completed'
-          ? 'steered · done'
-          : undefined,
-      })
-    })
+    // Messages the turn has not reached yet: newest input, shown last.
+    rows.push(...steered.map(entry => entry.row))
 
     return rows
   }, [
-    awaitingPersistedTurn,
     liveAssistantMessage,
     liveRowSource,
-    liveToolActivities,
+    liveThreadedMessages,
     liveThreadedVisible,
+    writingReply,
     liveTurnActivityDetail,
     liveTurnBadge,
     liveTurnTone,
     liveUserMessage,
     session?.provider,
+    session?.providerInstanceId,
     session?.sessionId,
     showLiveTimelineOverlay,
     steeredUserTexts,

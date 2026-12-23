@@ -18,7 +18,7 @@ import { sessionTranscriptUpdatedAt } from '../../sessionRefreshPolicy'
 import { warmTranscriptAsync } from '../../sessionDetailWorkerClient'
 import { type ContextUsage, type ProviderSelection, type RunningSessionRef, type Session } from '../../../../lib/types'
 import type { RailBrowse } from '../railBrowse'
-import { type SidebarEntry } from '../types'
+import { type LiveTurnBaseline, type SidebarEntry } from '../types'
 import { VELOCITY_SCROLL_RESET_MS, VELOCITY_SCROLL_RAMP_MS, VELOCITY_SCROLL_MAX_STEP } from '../layoutConstants'
 import { clamp } from '../util'
 import { isLightThemeMode } from '../themes'
@@ -33,7 +33,7 @@ export type UseRefreshSelectedSessionDetailGroupContext = {
   runningSessionsRef: React.RefObject<RunningSessionRef[]>
   loadingDetailRef: React.RefObject<boolean>
   backgroundRefreshInFlightRef: React.RefObject<Set<string>>
-  liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
+  liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   awaitingPersistedTurnRef: React.MutableRefObject<boolean>
   sessionDetailMtimeRef: React.RefObject<Map<string, number>>
   foregroundLoadInFlightRef: React.RefObject<boolean>
@@ -59,7 +59,6 @@ export type UseRefreshSelectedSessionDetailGroupContext = {
   ownsComposerStream: (key: string) => boolean
   setLiveTranscriptMessages: React.Dispatch<React.SetStateAction<ThreadedMessage[]>>
   liveToolIndexesRef: React.MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: React.MutableRefObject<Map<number, string>>
   setComposerLiveText: React.Dispatch<React.SetStateAction<string>>
   setAwaitingPersistedTurn: React.Dispatch<React.SetStateAction<boolean>>
   sessionDetailRef: React.RefObject<TuiSessionDetail | null>
@@ -120,7 +119,7 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     selectedSessionKeyRef, setContextUsage, setContextUsageStatus, refreshSessionMetadata,
     setError, detailRequestRef, openTabSessionsRef, sessionContextUsageCacheRef,
     sessionMetadataFetchedAtRef, pendingLiveTextRef, liveTranscriptStore, ownsComposerStream,
-    setLiveTranscriptMessages, liveToolIndexesRef, liveToolInputJsonRef, setComposerLiveText,
+    setLiveTranscriptMessages, liveToolIndexesRef, setComposerLiveText,
     setAwaitingPersistedTurn, sessionDetailRef, visibleTranscriptCards, jumpToTranscriptIndex,
     setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKeyCell,
     transcriptIndexByKey, setSidebarSubagentCursor, railBrowse,
@@ -144,7 +143,7 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     setError, refreshSelectedSessionDetail, detailRequestRef, openTabSessionsRef,
     sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, pendingLiveTextRef,
     liveTranscriptStore, ownsComposerStream, setLiveTranscriptMessages, liveToolIndexesRef,
-    liveToolInputJsonRef, setComposerLiveText, setAwaitingPersistedTurn, sessionDetailRef,
+    setComposerLiveText, setAwaitingPersistedTurn, sessionDetailRef,
   }, session, foreground), [refreshSessionMetadata, loader])
 
   // Worker-only warm for a sidebar neighbour. Never touches display state,

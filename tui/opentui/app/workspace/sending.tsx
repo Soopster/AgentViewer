@@ -83,7 +83,7 @@ export function useComposerSending({ props, shell, selection, interaction, lifec
     setSentHistory, setHistoryIndex, setDraftBeforeHistory, setOpenTabSessions, sessionRequestRef,
     sessionDetailCacheRef, sessionContextUsageCacheRef, composerAbortRef, activeComposerSendCleanupRef,
     composerTurnProducedOutputRef, composerRetryCountRef, composerRetryTimerRef, composerInterruptPendingRef,
-    composerTextareaRef, liveToolIndexesRef, liveToolInputJsonRef, liveTranscriptBaselineRef,
+    composerTextareaRef, liveToolIndexesRef, liveTranscriptBaselineRef,
     awaitingPersistedTurnRef, liveTextFlushTimerRef, pendingLiveTextRef, pendingLiveReasoningRef,
     liveTextTargetSessionRef, selectedSessionKeyRef, exitInProgressRef, composerDraftRef,
   } = interaction
@@ -141,7 +141,7 @@ export function useComposerSending({ props, shell, selection, interaction, lifec
     setLiveSubagentText, setLiveOutputTokens, setLiveToolActivities, setPendingPermissions,
     markSessionRunning, ownedTurnKeyRef, setComposerActivitySessionKey, selectedSessionKeyRef,
     sessionDetail, sessionDetailCacheRef, liveTranscriptBaselineRef, liveToolIndexesRef,
-    liveToolInputJsonRef, setLocalCommandOutputs, tuiModelOverride: tuiModelOverrideCell.get(), taskBudgetTokens: taskBudgetTokensCell.get(),
+    setLocalCommandOutputs, tuiModelOverride: tuiModelOverrideCell.get(), taskBudgetTokens: taskBudgetTokensCell.get(),
     composerEnableWorkflow: composerEnableWorkflowCell.get(), composerFastMode: composerFastModeCell.get(), tuiOpenCodeAgent: tuiOpenCodeAgentCell.get(), tuiEffort: tuiEffortCell.get(), tuiCopilotMode: tuiCopilotModeCell.get(),
     composerCopilotContextTier: composerCopilotContextTierCell.get(), composerPermissionMode: composerPermissionModeCell.get(), composerCopilotPermissionMode: composerCopilotPermissionModeCell.get(),
     tuiAddedDirsByKey: tuiAddedDirsByKeyCell.get(), tuiCodexModeByKey: tuiCodexModeByKeyCell.get(), composerCodexApproval: composerCodexApprovalCell.get(), sessionContextUsageCacheRef,

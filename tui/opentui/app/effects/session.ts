@@ -33,7 +33,7 @@ import { readTuiRuntimeActivity } from '../../../../lib/tui/service'
 import { type AgentProvider, type RunningSessionRef } from '../../../../lib/types'
 import { extractPendingPermissions, type PendingPermission } from '../../../../lib/permissions'
 import { join } from 'node:path'
-import { type RunningRegistryEntry } from '../types'
+import { type LiveTurnBaseline, type RunningRegistryEntry } from '../types'
 import { livePollMs, openDelayMs, prefetchRadius } from '../behavior'
 import { sameJson } from '../perf'
 import { readTuiSubagentSummaries } from '../../../../lib/tui/reads'
@@ -377,7 +377,7 @@ export type SessionDetailLoadEffectContext = {
   sessionDetailMtimeRef: React.RefObject<Map<string, number>>
   sessionDetailCacheRef: React.RefObject<TranscriptDetailCache>
   awaitingPersistedTurnRef: React.MutableRefObject<boolean>
-  liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
+  liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   refreshSelectedSessionDetail: (session: Session, foreground?: boolean) => Promise<void>
   /** The session the rail opened in the render that selected it. */
   browsedSessionOpenedRef: React.RefObject<string | null>

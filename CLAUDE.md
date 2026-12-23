@@ -447,7 +447,7 @@ picked up afterwards, so nothing published during catch-up is lost. It reads lik
 ordering; it is the thing that closes the reconnect gap. `MessageView.tsx` uses a custom absolute-positioning virtual scroll (`ResizeObserver` per-row + RAF batching), not `react-window`.
 
 **A streaming reply is a row's own content, not `MessageView` state** (`components/message-view/liveContent.ts`). The root
-holds only whether there is live text, and a copy that catches up once a second; the live row and sub-agent cards read the
+holds the turn's rows, and a copy of the one being written that catches up once a second; that row and sub-agent cards read the
 text themselves (`useLiveRow`, `useLiveSubagentText`), at most every 30ms, and Markdown reads only the end of a growing text
 (`createMarkdownProjector`). `MessageItem`'s memo compares the message (`threadedMessageEqual`): it once compared the uuid and
 block count, so a reply stayed at its first words and a tool card never got its result. A new field on `ThreadedMessage` goes in
@@ -981,6 +981,16 @@ A turn renders from the live stream, then hands over to the persisted transcript
 defect found by driving the real TUI in a PTY against each provider and timing
 it against the native CLI (see the composer flow harness in memory).
 
+- **Live rows carry the ids and blocks their saved rows will have**, for every provider. `lib/liveTurnRows.ts` maps OpenCode,
+  Copilot, Pi and ACP frames; `lib/liveTurnFeed.ts` holds one whole turn for the Web, Claude and Codex included. Text that streams
+  under one id per turn put each reply over the last one, so key it by message. Sub-agent frames (`parent_tool_use_id`) are dropped:
+  their block indexes also start at zero. The overlay goes only when the last live reply is among the saved rows.
+  `liveTurnRowsSmoke.ts` and `liveTurnFeedSmoke.ts` replay turns recorded from each provider (`scripts/fixtures/live-turns/`), and
+  `webLiveTurnsSmoke.mjs` replays them in Chrome, checking every frame drawn.
+- **A provider's step is not its turn.** Copilot's `assistant.turn_end` closes one model step; a Codex `error` with `willRetry`
+  is sent as `turn-retry`, never `error`; OpenCode's session status must be asked for the session's directory, or a quiet tool reads as idle.
+  Every stream sends heartbeats (`lib/streamHeartbeat.ts`), and the clients' stall guard arms on the first. `turnStreamsSmoke.ts`.
+- **A plugin cannot change the text of a `!command`** (`applyPluginBeforeTurn`): context added to it was run by the shell.
 - **A read never finalizes a turn this client is still streaming.** Codex persists
   the user row at turn start; a foreground read that saw it (and no live reply
   yet) deleted the baseline and cleared the overlay mid-turn, so the stream's end

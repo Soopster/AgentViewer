@@ -299,7 +299,7 @@ export function isCopilotAssistantMessage(event: CopilotSessionEvent): event is 
 }> {
     return event.type === 'assistant.message';
 }
-export function findCopilotHistoryCompletion(events: CopilotSessionEvent[], baselineCount: number, allowFinalMessageFallback: boolean): Extract<CopilotSessionEvent, {
+export function findCopilotHistoryCompletion(events: CopilotSessionEvent[], baselineCount: number, allowStepFallback: boolean): Extract<CopilotSessionEvent, {
     type: 'assistant.message';
 }> | null {
     const currentEvents = events.slice(Math.max(0, baselineCount));
@@ -316,14 +316,19 @@ export function findCopilotHistoryCompletion(events: CopilotSessionEvent[], base
             err.stack = error.data.stack;
         throw err;
     }
-    const hasCompletionSignal = turnEvents.some((event) => event.type === 'session.idle' || (event.type as string) === 'session.task_complete');
     const assistant = turnEvents.findLast(isCopilotAssistantMessage);
     if (!assistant)
         return null;
-    const hasToolRequests = Array.isArray(assistant.data.toolRequests) && assistant.data.toolRequests.length > 0;
-    return hasCompletionSignal || (allowFinalMessageFallback && !hasToolRequests)
-        ? assistant
-        : null;
+    if (turnEvents.some((event) => (event.type === 'session.idle' && event.data.mode !== 'autopilot') || (event.type as string) === 'session.task_complete'))
+        return assistant;
+    // The journal keeps no idle event. A step is over at its `turn_end`; the turn is over only when
+    // the last step ended without asking for a tool, or another step follows.
+    const root = turnEvents.filter((event) => !(event as { agentId?: string }).agentId);
+    const lastStart = root.findLastIndex((event) => event.type === 'assistant.turn_start');
+    const step = root.slice(Math.max(0, lastStart));
+    const stepEnded = step.some((event) => event.type === 'assistant.turn_end');
+    const askedForTool = step.some((event) => event.type === 'assistant.message' && (event.data.toolRequests?.length ?? 0) > 0);
+    return allowStepFallback && stepEnded && !askedForTool ? assistant : null;
 }
 export async function runAction({ sessionId, body, provider }: SessionActionParams): Promise<Record<string, unknown>> {
     const resolvedProvider = "copilot";
@@ -493,6 +498,10 @@ async function setCopilotModel(session: Awaited<ReturnType<typeof acquireCopilot
         await session.switchModel(model, { ...options, compactionDecision: 'compact' });
     }
 }
+const COPILOT_STEP_END_GRACE_MS = 3000;
+const COPILOT_HISTORY_POLL_QUIET_MS = 5000;
+/** Root events that say another step is under way. */
+const COPILOT_WORK_EVENTS = new Set<string>(['assistant.turn_start', 'model.call_start', 'tool.execution_start', 'user.message']);
 export async function createCopilotStream(sessionId: string, signal: AbortSignal, body: Record<string, unknown>): Promise<Response> {
     const userMessage = String(body.message ?? '').trim();
     const turnRequestId = parseTurnRequestId(body);
@@ -527,14 +536,11 @@ export async function createCopilotStream(sessionId: string, signal: AbortSignal
             let elicitationHandlerInstalled = false;
             let broadcastedTurnStart = false;
             let turnTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
-            let finalMessageFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+            let stepEndTimer: ReturnType<typeof setTimeout> | null = null;
             let historyPollCancelled = false;
             let finishTurn: (() => void) | null = null;
             let failTurn: ((error: Error) => void) | null = null;
-            // Captured from the root assistant.turn_start so we can complete the turn
-            // on the matching authoritative assistant.turn_end (faster + more reliable
-            // than the 1.5s assistant.message heuristic / session.idle / history poll).
-            let currentTurnId: string | null = null;
+            let lastEventAt = Date.now();
             const streamedAssistantMessageIds = new Set<string>();
             const seenUsageEventIds = new Set<string>();
             const bridgedPermissionIds = new Set<string>();
@@ -569,29 +575,24 @@ export async function createCopilotStream(sessionId: string, signal: AbortSignal
                     /* downstream already closed */
                 }
             };
-            const clearFinalMessageFallback = () => {
-                if (finalMessageFallbackTimer == null)
+            const clearStepEndFallback = () => {
+                if (stepEndTimer == null)
                     return;
-                clearTimeout(finalMessageFallbackTimer);
-                finalMessageFallbackTimer = null;
+                clearTimeout(stepEndTimer);
+                stepEndTimer = null;
             };
-            const scheduleFinalMessageFallback = (event: Extract<CopilotSessionEvent, {
-                type: 'assistant.message';
-            }>) => {
+            // `assistant.turn_end` closes one model step, and a turn that uses tools has many: the next
+            // step's `turn_start` follows at once. Only a step nothing follows ends the turn, and only for a
+            // CLI that reports no idle. Ending at the first one cut the stream off at the first tool call.
+            const armStepEndFallback = () => {
                 if (turnAgentMode === 'autopilot')
                     return;
-                if (Array.isArray(event.data.toolRequests) && event.data.toolRequests.length > 0)
-                    return;
-                clearFinalMessageFallback();
-                finalMessageFallbackTimer = setTimeout(() => {
-                    finalMessageFallbackTimer = null;
+                clearStepEndFallback();
+                stepEndTimer = setTimeout(() => {
+                    stepEndTimer = null;
                     finishTurn?.();
-                }, 1500);
-                if (typeof finalMessageFallbackTimer === 'object' && finalMessageFallbackTimer && 'unref' in finalMessageFallbackTimer) {
-                    (finalMessageFallbackTimer as {
-                        unref: () => void;
-                    }).unref();
-                }
+                }, COPILOT_STEP_END_GRACE_MS);
+                stepEndTimer.unref?.();
             };
             const sleep = (ms: number) => new Promise<void>((resolve) => {
                 const timer = setTimeout(resolve, ms);
@@ -625,11 +626,11 @@ export async function createCopilotStream(sessionId: string, signal: AbortSignal
                 let activeContextTier = contextTier;
                 const turnComplete = new Promise<void>((resolve, reject) => {
                     finishTurn = () => {
-                        clearFinalMessageFallback();
+                        clearStepEndFallback();
                         resolve();
                     };
                     failTurn = (error) => {
-                        clearFinalMessageFallback();
+                        clearStepEndFallback();
                         reject(error);
                     };
                 });
@@ -640,6 +641,7 @@ export async function createCopilotStream(sessionId: string, signal: AbortSignal
                     // deadline out. Only sustained SILENCE (no events at all) times out;
                     // a long autopilot run that keeps emitting is never killed.
                     armTurnInactivityTimeout();
+                    lastEventAt = Date.now();
                     recordCopilotLiveTranscriptEvent(sessionId, event);
                     broadcastLiveSessionActivity('copilot', sessionId);
                     // Only the root agent's turn lifecycle ends our turn; sub-agent
@@ -649,24 +651,18 @@ export async function createCopilotStream(sessionId: string, signal: AbortSignal
                     }).agentId;
                     if (event.type === 'assistant.message') {
                         streamedAssistantMessageIds.add(event.data.messageId);
-                        scheduleFinalMessageFallback(event);
                     }
-                    else if (event.type === 'assistant.turn_start') {
-                        if (!eventAgentId)
-                            currentTurnId = event.data.turnId ?? currentTurnId;
-                        clearFinalMessageFallback();
-                    }
-                    else if (event.type === 'assistant.turn_end') {
-                        // Authoritative completion. Match the captured root turnId so a stale
-                        // or sub-agent turn_end can't end the turn early; if we never saw a
-                        // turn_start, accept it rather than risk hanging on the heuristics.
-                        if (!eventAgentId && (currentTurnId == null || event.data.turnId === currentTurnId)) {
-                            finishTurn?.();
-                        }
-                    }
-                    else if ((event.type as string) === 'session.idle' || (event.type as string) === 'session.task_complete') {
+                    if (!eventAgentId && COPILOT_WORK_EVENTS.has(event.type))
+                        clearStepEndFallback();
+                    if (event.type === 'assistant.turn_end' && !eventAgentId)
+                        armStepEndFallback();
+                    else if (event.type === 'assistant.idle' && !eventAgentId && turnAgentMode !== 'autopilot')
                         finishTurn?.();
-                    }
+                    // In autopilot an idle is a pause between continuations, not the end.
+                    else if (event.type === 'session.idle' && event.data.mode !== 'autopilot')
+                        finishTurn?.();
+                    else if (event.type === 'session.autopilot_stopped' || (event.type as string) === 'session.task_complete')
+                        finishTurn?.();
                     if (event.type === 'assistant.usage') {
                         const usage = mapCopilotUsageToContextUsage(event, modelsById, activeContextTier);
                         if (usage) {
@@ -963,6 +959,10 @@ export async function createCopilotStream(sessionId: string, signal: AbortSignal
                             await sleep(1000);
                             if (historyPollCancelled || cleanedUp || !session)
                                 return;
+                            // Reads the whole journal, and only a missed ending needs it.
+                            if (Date.now() - lastEventAt < COPILOT_HISTORY_POLL_QUIET_MS)
+                                continue;
+                            lastEventAt = Date.now();
                             const events = await withTimeout(readCopilotHistoryFromSession(session), 5000, 'Copilot history poll').catch(() => null);
                             if (!events)
                                 continue;
@@ -991,11 +991,12 @@ export async function createCopilotStream(sessionId: string, signal: AbortSignal
                     turnTimeoutTimer = null;
                 }
                 historyPollCancelled = true;
-                clearFinalMessageFallback();
+                clearStepEndFallback();
                 resolvePendingCopilotPermissions(sessionId, bridgedPermissionIds, { kind: 'user-not-available' });
                 resolvePendingCopilotElicitations(sessionId, bridgedElicitationIds, { action: 'cancel' });
                 if (manualPermissionHandlerInstalled) {
-                    setCopilotPermissionHandler(sessionId, approveAll);
+                    // Work left in the background can still ask. Nobody is here to answer it, which is not a yes.
+                    setCopilotPermissionHandler(sessionId, () => ({ kind: 'user-not-available' }));
                 }
                 if (elicitationHandlerInstalled) {
                     setCopilotElicitationHandler(sessionId, () => ({ action: 'decline' }));

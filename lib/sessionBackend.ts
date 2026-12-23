@@ -1,3 +1,4 @@
+import { withStreamHeartbeat } from './streamHeartbeat';
 import { observePluginRuntimeResponse } from './plugins/runtimeEventStream'
 // Provider architecture extraction: SDK behavior preserved from the session backend.
 import { steerViewSession } from './sessionSteering'
@@ -76,7 +77,7 @@ export async function streamViewSessionTurn(params: SendMessageParams): Promise<
         })).catch(() => null)
         : undefined;
     const runtime = await getProviderRuntime(provider);
-    return observePluginRuntimeResponse(await runtime.streamTurn({ ...params, provider, providerInstanceId }, checkpoint), { provider, providerInstanceId, sessionId: params.sessionId });
+    return withStreamHeartbeat(observePluginRuntimeResponse(await runtime.streamTurn({ ...params, provider, providerInstanceId }, checkpoint), { provider, providerInstanceId, sessionId: params.sessionId }));
 }
 export async function forkViewSession(params: ForkParams): Promise<{
     sessionId: string;

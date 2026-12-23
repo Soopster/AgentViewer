@@ -1,51 +1,10 @@
 'use client'
 import { extractClaudeStreamToolUse } from '../../lib/claudeMapper'
-import { upsertComposerMessage } from '../../lib/composerTranscript'
 import { isOpenCodeAssistantStreamEnvelope } from '../../lib/opencodeStreamEvents'
 import type { ThreadedMessage } from '../../lib/threading'
 import type { ToolUseBlock, Session, SessionInfo } from '../../lib/types'
-export { extractSseFrames, extractTextContent, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText } from '../../lib/composerStream'
+export { createSseFrameReader, extractSseFrames, extractTextContent, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText } from '../../lib/composerStream'
 
-// Append-only reasoning/thinking deltas, kept separate from the answer so the UI
-// can stream them as a distinct dim "thinking" block (matching the native CLIs).
-
-export const upsertThreadedMessage = upsertComposerMessage
-export function completeLiveToolThread(messages: ThreadedMessage[], key: string): ThreadedMessage[] {
-  const targetUuid = `live-tool:${key}`
-  return messages.map((message) => {
-    if (message.uuid !== targetUuid) return message
-    return {
-      ...message,
-      blocks: message.blocks.map((block) => {
-        if (block.type !== 'tool_thread') return block
-        if (block.result) return block
-        return {
-          ...block,
-          result: {
-            type: 'tool_result',
-            tool_use_id: block.toolUse.id,
-            content: 'Tool call emitted in live preview. Final output will appear when the transcript syncs.',
-          },
-        }
-      }),
-    }
-  })
-}
-export function updateLiveToolThreadInput(
-  messages: ThreadedMessage[],
-  key: string,
-  input: Record<string, unknown>): ThreadedMessage[] {
-  const targetUuid = `live-tool:${key}`
-  return messages.map((message) => {
-    if (message.uuid !== targetUuid) return message
-    return {
-      ...message,
-      blocks: message.blocks.map((block) => block.type === 'tool_thread'
-        ? { ...block, toolUse: { ...block.toolUse, input } }
-        : block),
-    }
-  })
-}
 function formatToolLabel(name: string): string {
   return name
     .split(/[_-]/)
@@ -194,7 +153,8 @@ export function extractLiveToolStart(payload: unknown): { index: number; key: st
     }
   }
 
-  if (record.type !== 'stream_event') return null
+  // A sub-agent's calls are its own.
+  if (record.type !== 'stream_event' || record.parent_tool_use_id) return null
 
   const event = record.event
   if (!event || typeof event !== 'object') return null
@@ -218,27 +178,6 @@ export function extractLiveToolStart(payload: unknown): { index: number; key: st
     detail: serverName ?? undefined,
     ...(toolUse ? { toolUse } : {}),
   }
-}
-export function extractLiveToolStopIndex(payload: unknown): number | null {
-  if (!payload || typeof payload !== 'object') return null
-  const record = payload as Record<string, unknown>
-
-  if (record.type === 'codex_item_completed') {
-    const item = record.item
-    if (!item || typeof item !== 'object') return null
-    const itemRecord = item as Record<string, unknown>
-    return typeof itemRecord.id === 'string' ? 0 : null
-  }
-
-  if (record.type !== 'stream_event') return null
-
-  const event = record.event
-  if (!event || typeof event !== 'object') return null
-  const eventRecord = event as Record<string, unknown>
-
-  return eventRecord.type === 'content_block_stop' && typeof eventRecord.index === 'number'
-    ? eventRecord.index
-    : null
 }
 export function extractCompletedToolKey(payload: unknown): string | null {
   if (!payload || typeof payload !== 'object') return null

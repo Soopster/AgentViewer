@@ -13,7 +13,7 @@ import { setActiveTheme, type TuiDensity, type TuiThemeMode, type TuiTranscriptV
 import { readTuiDensity, readTuiDiffLayout, readTuiFocusMode, readTuiStickyHeaders, readTuiLightweightWindows, readTuiBorders, readTuiProvider, readTuiProviderInstances, readTuiRailVisible, readTuiSidebarSort, readTuiHideScratchSessions, readTuiSidebarWidth, readTuiShowToolCalls, readTuiTabsEnabled, readTuiTabOrientation, readTuiSplitPanes, readTuiSplitOrientation, readTuiSplitReaderShare, readTuiDaemonWarning, readTuiTheme, readTuiThemeFollow, readTuiTranscriptView, readTuiTranscriptWidth, readTuiVelocityScroll, type TuiProviderInstanceChoice, type TuiDiffLayout, type TuiSidebarSort, type TuiTranscriptWidth } from '../../../../lib/tui/service'
 import { type ProviderSelection } from '../../../../lib/types'
 import { type SplitPaneOrientation } from '../../splitPaneState'
-import { type PaneFocus, type NoticeTone } from '../types'
+import { type LiveTurnBaseline, type PaneFocus, type NoticeTone } from '../types'
 import { coordinatorAlertDelivery } from '../../../../lib/coordinatorSignals'
 import { subscribeInteractiveCoordinatorNotifications, getInteractiveCoordinatorNotifications } from '../../interactiveCoordinatorStore'
 import { holdDelivery } from '../../../../lib/plugins/deliveryGate'
@@ -357,8 +357,7 @@ export type MetricsGaugeEffectContext = {
   sessionMetadataFetchedAtRef: React.RefObject<Map<string, number>>
   sessionMetadataInFlightRef: React.RefObject<Set<string>>
   liveToolIndexesRef: React.MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: React.MutableRefObject<Map<number, string>>
-  liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
+  liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   backgroundRefreshInFlightRef: React.RefObject<Set<string>>
   sessionDetailMtimeRef: React.RefObject<Map<string, number>>
 }
@@ -367,7 +366,7 @@ export function runMetricsGaugeEffect(ctx: MetricsGaugeEffectContext) {
   const {
     sessions, runningSessionsRef, sessionDetail, sessionDetailCacheRef, loader,
     sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, sessionMetadataInFlightRef,
-    liveToolIndexesRef, liveToolInputJsonRef, liveTranscriptBaselineRef,
+    liveToolIndexesRef, liveTranscriptBaselineRef,
     backgroundRefreshInFlightRef, sessionDetailMtimeRef,
   } = ctx
 return registerTuiMetricsGauge(() => ({
@@ -383,7 +382,6 @@ return registerTuiMetricsGauge(() => ({
   sessionMetadataFetchedAt: sessionMetadataFetchedAtRef.current.size,
   sessionMetadataInFlight: sessionMetadataInFlightRef.current.size,
   liveToolIndexes: liveToolIndexesRef.current.size,
-  liveToolInputJson: liveToolInputJsonRef.current.size,
   liveTranscriptBaseline: liveTranscriptBaselineRef.current.size,
   backgroundRefreshInFlight: backgroundRefreshInFlightRef.current.size,
   sessionDetailMtime: sessionDetailMtimeRef.current.size,

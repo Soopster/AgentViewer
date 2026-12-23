@@ -28,7 +28,9 @@ import { formatSessionTitle } from '../../../format'
 import { type ThreadedMessage } from '../../../../lib/threading'
 import { clearComposerQueueTarget, createComposerQueueItemId, rekeyComposerQueueTarget, removeComposerQueueItem, restoreComposerDraftPayload, selectComposerQueueTarget } from '../../../../lib/composerAttachments'
 import { runTuiSessionAction, streamTuiSessionTurn, sendTuiCrossSessionMessage, listTuiRunningSessions, listTuiAddressableSessions, type TuiSessionDetail } from '../../../../lib/tui/service'
-import { extractClaudeStreamToolInputDelta, extractClaudeStreamToolResults, extractClaudeStreamToolUse, normalizeClaudeStreamThreadedMessage, parseClaudeStreamToolInput } from '../../../../lib/claudeMapper'
+import { extractClaudeStreamToolInputDelta, extractClaudeStreamToolResults, extractClaudeStreamToolUse, normalizeClaudeStreamThreadedMessage } from '../../../../lib/claudeMapper'
+import { applyLiveTurnUpdate, createLiveTurnRows, createToolInputReader } from '../../../../lib/liveTurnRows'
+import { hasLiveTurnRows } from '../../../../lib/liveTurnProviders'
 import { normalizeCodexStreamThreadedMessage } from '../../../../lib/codexMapper'
 import { type ContextUsage, type ProviderSelection, type RunningSessionRef, type SendAttachment, type SendState, type Session } from '../../../../lib/types'
 import { commandResultExpectsTranscript, isNativeComposerCommandText } from '../../../../lib/composerCommands'
@@ -41,10 +43,10 @@ import { extractPendingPermission, extractPermissionReply, type PendingPermissio
 import { summarizeDurableSessionMessages } from '../../messageFingerprint'
 import { join, resolve } from 'node:path'
 import { isComposerTargetReady } from '../../splitPaneState'
-import { type ComposerPromptPart, type QueuedComposerSend, type ComposerDraftSnapshot, type SseFrame, type TuiLiveToolActivity, type TuiEffort, type TuiMentionResult, type SteeredComposerSend, type TuiCodexApproval, type TuiCopilotPermissionMode, type TuiCopilotContextTier, type ComposerSubmission, type NoticeTone } from '../types'
+import { type LiveTurnBaseline, type ComposerPromptPart, type QueuedComposerSend, type ComposerDraftSnapshot, type SseFrame, type TuiLiveToolActivity, type TuiEffort, type TuiMentionResult, type SteeredComposerSend, type TuiCodexApproval, type TuiCopilotPermissionMode, type TuiCopilotContextTier, type ComposerSubmission, type NoticeTone } from '../types'
 import { notifyAfterMs } from '../behavior'
-import { NATIVE_OSC_ENABLED, liveTextFlushMs, STREAM_STALL_SENTINEL, CLAUDE_STREAM_STALL_MS, NOTIFY_AFTER_MS, NOTIFY_PREVIEW_CHARS } from '../timing'
-import { bindClaudeLiveRows, isLiveAssistantTextMessage, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractOpenCodeLiveToolThread, extractOpenCodeLiveSubagent, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractCopilotFinalAssistantMessage, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, liveAssistantTextKey, extractSseFrames } from '../liveStream'
+import { NATIVE_OSC_ENABLED, liveTextFlushMs, STREAM_STALL_SENTINEL, STREAM_STALL_MS, NOTIFY_AFTER_MS, NOTIFY_PREVIEW_CHARS } from '../timing'
+import { bindClaudeLiveRows, codexLiveTextUuid, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, createSseFrameReader } from '../liveStream'
 import { sessionKey } from '../sessionList'
 import { keepEmpty, keepFiltered, touchMapEntry } from '../collections'
 import { CODEX_LIVE_ASSISTANT_UUID, CLAUDE_LIVE_ASSISTANT_UUID_PREFIX } from '../composerConstants'
@@ -113,9 +115,8 @@ export type SendComposerMessageContext = {
   selectedSessionKeyRef: React.RefObject<string | null>
   sessionDetail: TuiSessionDetail | null
   sessionDetailCacheRef: React.RefObject<TranscriptDetailCache>
-  liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
+  liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   liveToolIndexesRef: React.MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: React.MutableRefObject<Map<number, string>>
   setLocalCommandOutputs: React.Dispatch<React.SetStateAction<ThreadedMessage[]>>
   tuiModelOverride: Record<string, string>
   taskBudgetTokens: number | null
@@ -180,7 +181,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     setLiveSubagentText, setLiveOutputTokens, setLiveToolActivities, setPendingPermissions,
     markSessionRunning, ownedTurnKeyRef, setComposerActivitySessionKey, selectedSessionKeyRef,
     sessionDetail, sessionDetailCacheRef, liveTranscriptBaselineRef, liveToolIndexesRef,
-    liveToolInputJsonRef, setLocalCommandOutputs, tuiModelOverride, taskBudgetTokens,
+    setLocalCommandOutputs, tuiModelOverride, taskBudgetTokens,
     composerEnableWorkflow, composerFastMode, tuiOpenCodeAgent, tuiEffort, tuiCopilotMode,
     composerCopilotContextTier, composerPermissionMode, composerCopilotPermissionMode,
     tuiAddedDirsByKey, tuiCodexModeByKey, composerCodexApproval, sessionContextUsageCacheRef,
@@ -565,7 +566,6 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     startedAt: sendStartedAt,
   })
   liveToolIndexesRef.current.clear()
-  liveToolInputJsonRef.current.clear()
   setLiveTranscriptMessages((prev) => [
     ...prev.filter((message) => liveMessageSessionKey(message) !== targetKey),
     makeLiveUserMessage(targetSession, trimmed),
@@ -580,10 +580,13 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
 
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
   let replyAccumulator = ''
-  let codexLiveMessageAccumulator = ''
-  const claudeLiveTextByIndex = new Map<number, string>()
-  const providerLiveTextByKey = new Map<string, string>()
-  let copilotFinalMessageSeen = false
+  /** Reply text as it stands, by the row it is drawn in. */
+  const liveTextByRow = new Map<string, string>()
+  /** The session as live rows name it: a new one gets its real id during its first turn. */
+  let liveSession = targetSession
+  const liveTurn = hasLiveTurnRows(targetSession.provider) ? createLiveTurnRows(() => liveSession) : null
+  let reasoningOpen = false
+  const liveToolInputs = new Map<number, ReturnType<typeof createToolInputReader>>()
   let commandResultWithoutTranscript = false
 
   try {
@@ -630,7 +633,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     reader = res.body?.getReader()
     if (!reader) throw new Error('No response body')
     const decoder = new TextDecoder()
-    let sseBuffer = ''
+    const sse = createSseFrameReader()
     let firstOutputRecorded = false
     const noteFirstOutput = () => {
       if (firstOutputRecorded) return
@@ -642,11 +645,60 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       )
     }
 
-    const activeSubagentIdRef = { current: '' }
+    const scheduleLiveTextFlush = () => {
+      liveTextTargetSessionRef.current = targetSession
+      // One flush path for every provider: coalesce through a render-loop-
+      // independent timer (see LIVE_TEXT_FLUSH_MS — must NOT be requestAnimationFrame).
+      if (liveTextFlushTimerRef.current == null) {
+        liveTextFlushTimerRef.current = setTimeout(flushLiveText, liveTextFlushMs())
+      }
+    }
+    /** The model is writing its reply; `text` is all of the block it is writing. */
+    const noteReplyText = (text: string) => {
+      noteFirstOutput()
+      // Committed assistant output — this turn must not be blind-retried.
+      composerTurnProducedOutputRef.current = true
+      reasoningOpen = false
+      setLiveStatus(null)
+      replyAccumulator = text
+      pendingLiveTextRef.current = text
+      scheduleLiveTextFlush()
+    }
+    const pushLiveText = (uuid: string, delta: string, replace: boolean) => {
+      const text = replace ? delta : `${liveTextByRow.get(uuid) ?? ''}${delta}`
+      liveTextByRow.set(uuid, text)
+      liveTextBatch.push(makeLiveAssistantTextMessage(liveSession, text, uuid))
+      noteReplyText(text)
+    }
+
+    /** A `!command` and its output, in the shape the saved entries thread into, in place of the plain echo. */
+    const showLiveBash = (command: string, stdout: string, stderr: string) => {
+      const bashMessage: ThreadedMessage = {
+        role: 'user',
+        uuid: `live-bash:${sendStartedAt}`,
+        sessionId: liveSession.sessionId,
+        providerInstanceId: liveSession.providerInstanceId,
+        provider: liveSession.provider ?? 'claude',
+        blocks: [
+          { type: 'bash_input', command },
+          { type: 'bash_output', stdout: stdout.trim(), stderr: stderr.trim() },
+        ],
+      }
+      setLiveTranscriptMessages((prev) => upsertThreadedMessage(
+        prev.filter((message) => !(message.uuid === 'live-user' && liveMessageSessionKey(message) === sessionKey(liveSession))),
+        bashMessage,
+      ))
+    }
+
+    // Stall watchdog. A server that sends heartbeats is never quiet for long, so once one has been
+    // heard, silence means a dead connection, not a slow turn. Race each read against a timeout and
+    // recover through the reattach path instead of blocking on read() for minutes. An older daemon
+    // sends them for Claude alone, and others are left to take their time.
+    let stallGuard = targetSession.provider === 'claude'
 
     const handleFrame = (frame: SseFrame) => {
-      // Liveness pulse only — receiving it already reset the stall race.
-      if (frame.event === 'heartbeat') return
+      // Receiving it already reset the stall race.
+      if (frame.event === 'heartbeat') { stallGuard = true; return }
       let parsed: unknown = null
       try {
         parsed = JSON.parse(frame.data)
@@ -661,6 +713,10 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
             ? { ...targetSession, sessionId: receipt.sessionId } : targetSession
           setLiveTranscriptMessages(previous => acknowledgeComposerMessage(previous, owner, messageUuid))
         }
+        return
+      }
+      if (frame.event === 'turn-retry' || (frame.event === 'opencode-status' && (parsed as { type?: string } | null)?.type === 'retry')) {
+        setLiveStatus('retrying')
         return
       }
       if (frame.event === 'error') {
@@ -701,6 +757,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
           const updated: Session = { ...targetSession, sessionId: realId, isPending: false }
           const newKey = sessionKey(updated)
           realizedTargetKey = newKey
+          liveSession = updated
           const baseline = liveTranscriptBaselineRef.current.get(oldKey)
           if (baseline) {
             liveTranscriptBaselineRef.current.delete(oldKey)
@@ -737,21 +794,10 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         const bash = parsed as { command?: unknown; stdout?: unknown; stderr?: unknown }
         noteFirstOutput()
         composerTurnProducedOutputRef.current = true
-        const bashMessage: ThreadedMessage = {
-          role: 'user',
-          uuid: `live-bash:${sendStartedAt}`,
-          sessionId: targetSession.sessionId,
-          providerInstanceId: targetSession.providerInstanceId,
-          provider: targetSession.provider ?? 'claude',
-          blocks: [
-            { type: 'bash_input', command: typeof bash.command === 'string' ? bash.command : trimmed.slice(1).trim() },
-            { type: 'bash_output', stdout: typeof bash.stdout === 'string' ? bash.stdout.trim() : '', stderr: typeof bash.stderr === 'string' ? bash.stderr.trim() : '' },
-          ],
-        }
-        setLiveTranscriptMessages((prev) => upsertThreadedMessage(
-          prev.filter((message) => !(liveMessageSessionKey(message) === targetKey && message.uuid === 'live-user')),
-          bashMessage,
-        ))
+        showLiveBash(
+          typeof bash.command === 'string' ? bash.command : trimmed.slice(1).trim(),
+          typeof bash.stdout === 'string' ? bash.stdout : '', typeof bash.stderr === 'string' ? bash.stderr : '',
+        )
         return
       }
       if (frame.event === 'opencode-todos' && Array.isArray(parsed)) {
@@ -811,7 +857,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
             setLocalCommandOutputs((prev) => upsertThreadedMessage(prev, {
               role: 'user',
               uuid: `live-command-result:${sendStartedAt}`,
-              sessionId: targetSession.sessionId,
+              sessionId: liveSession.sessionId,
               providerInstanceId: targetSession.providerInstanceId,
               provider: targetSession.provider,
               timestamp: new Date().toISOString(),
@@ -826,7 +872,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       if (!parsed) return
       const parsedRecord = parsed as Record<string, unknown>
       if (parsedRecord.type === 'codex_reasoning') {
-        const threaded = normalizeCodexStreamThreadedMessage(parsed, targetSession.sessionId)
+        const threaded = normalizeCodexStreamThreadedMessage(parsed, liveSession.sessionId)
         const block = threaded?.blocks.find(block => block.type === 'thinking')
         if (block?.type === 'thinking') {
           noteFirstOutput()
@@ -838,7 +884,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       const pendingPermission = extractPendingPermission(parsed)
       if (pendingPermission) {
         noteFirstOutput()
-        const codexQuestionMessage = codexQuestionLiveMessage(pendingPermission, targetSession)
+        const codexQuestionMessage = codexQuestionLiveMessage(pendingPermission, liveSession)
         if (codexQuestionMessage) {
           composerTurnProducedOutputRef.current = true
           setLiveTranscriptMessages((prev) => upsertThreadedMessage(prev, codexQuestionMessage))
@@ -946,6 +992,11 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         })
       }
 
+      // The rest of a sub-agent's frames belong to its own transcript. Its blocks count from zero
+      // too, so they would otherwise be written into the main reply's rows.
+      if ((parsedRecord.type === 'stream_event' || parsedRecord.type === 'assistant' || parsedRecord.type === 'user')
+        && parsedRecord.parent_tool_use_id) return
+
       const claudeToolUse = extractClaudeStreamToolUse(parsed)
       if (claudeToolUse) {
         noteFirstOutput()
@@ -954,14 +1005,14 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         const startIndex = streamEventIndex(parsed, 'content_block_start')
         if (startIndex != null) {
           liveToolIndexesRef.current.set(startIndex, claudeToolUse.id)
-          liveToolInputJsonRef.current.set(startIndex, '')
+          liveToolInputs.set(startIndex, createToolInputReader())
         }
         setLiveToolActivities((prev) => [...prev, { key: claudeToolUse.id, label: claudeToolUse.name, status: 'running' }])
         setLiveTranscriptMessages((prev) => upsertThreadedMessage(prev, {
           role: 'assistant',
           uuid: `live-tool:${claudeToolUse.id}`,
           timestamp: new Date().toISOString(),
-          sessionId: targetSession.sessionId,
+          sessionId: liveSession.sessionId,
           providerInstanceId: targetSession.providerInstanceId,
           provider: targetSession.provider ?? 'claude',
           blocks: [{
@@ -976,9 +1027,8 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       if (toolInputDelta) {
         const toolKey = liveToolIndexesRef.current.get(toolInputDelta.index)
         if (toolKey) {
-          const accumulated = `${liveToolInputJsonRef.current.get(toolInputDelta.index) ?? ''}${toolInputDelta.partialJson}`
-          liveToolInputJsonRef.current.set(toolInputDelta.index, accumulated)
-          const input = parseClaudeStreamToolInput(accumulated)
+          // Reading it means parsing all of it again, so not for every piece of a long one.
+          const input = liveToolInputs.get(toolInputDelta.index)?.push(toolInputDelta.partialJson)
           if (input) {
             setLiveTranscriptMessages((prev) => updateLiveToolThreadInput(prev, toolKey, input))
           }
@@ -989,16 +1039,15 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       if (stopIndex != null) {
         const toolKey = liveToolIndexesRef.current.get(stopIndex)
         if (toolKey) {
-          const accumulated = liveToolInputJsonRef.current.get(stopIndex)
-          const finalInput = accumulated ? parseClaudeStreamToolInput(accumulated) : null
-          if (finalInput) {
+          const finalInput = liveToolInputs.get(stopIndex)?.finish()
+          if (finalInput && Object.keys(finalInput).length > 0) {
             setLiveTranscriptMessages((prev) => updateLiveToolThreadInput(prev, toolKey, finalInput))
           }
           // content_block_stop only means the call finished streaming — the
           // tool itself runs after this, so the card stays running until its
           // tool_result arrives below.
         }
-        liveToolInputJsonRef.current.delete(stopIndex)
+        liveToolInputs.delete(stopIndex)
         liveToolIndexesRef.current.delete(stopIndex)
       }
 
@@ -1012,35 +1061,6 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
           : activity))
       }
 
-      const openCodeToolThread = extractOpenCodeLiveToolThread(parsed, targetSession)
-      if (openCodeToolThread) {
-        noteFirstOutput()
-        composerTurnProducedOutputRef.current = true
-        setLiveTranscriptMessages((prev) => upsertThreadedMessage(prev, openCodeToolThread))
-      }
-
-      const openCodeSubagent = extractOpenCodeLiveSubagent(parsed)
-      if (openCodeSubagent) {
-        noteFirstOutput()
-        activeSubagentIdRef.current = openCodeSubagent.agentId
-        setLiveSubagentText((prev) => ({
-          ...prev,
-          [openCodeSubagent.agentId]: `Agent: ${openCodeSubagent.name}`,
-        }))
-        const label = openCodeSubagent.type === 'agent'
-          ? `Running agent: ${openCodeSubagent.name}`
-          : `Running subtask: ${openCodeSubagent.name}`
-        const agentCard: ThreadedMessage = {
-          role: 'assistant',
-          uuid: `live-subagent:${openCodeSubagent.agentId}`,
-          sessionId: targetSession.sessionId,
-          providerInstanceId: targetSession.providerInstanceId,
-          provider: targetSession.provider ?? 'opencode',
-          blocks: [{ type: 'text', text: label }],
-        }
-        setLiveTranscriptMessages((prev) => upsertThreadedMessage(prev, agentCard))
-      }
-
       if (targetSession.provider === 'codex') {
         const codexToolActivity = extractCodexLiveToolActivity(parsedRecord)
         if (codexToolActivity) {
@@ -1048,7 +1068,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
           composerTurnProducedOutputRef.current = true
           setLiveToolActivities((prev) => applyLiveToolActivity(prev, codexToolActivity))
         }
-        setLiveTranscriptMessages((prev) => appendCodexLiveToolOutput(prev, parsedRecord, targetSession))
+        setLiveTranscriptMessages((prev) => appendCodexLiveToolOutput(prev, parsedRecord, liveSession))
       }
 
       const codexCompletionItem = parsedRecord.type === 'codex_item_completed' && parsedRecord.item && typeof parsedRecord.item === 'object'
@@ -1068,7 +1088,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
             const outputMessage: ThreadedMessage = {
               role: 'user',
               uuid: `live-local-command:${typeof synthetic.id === 'string' ? synthetic.id : sendStartedAt}`,
-              sessionId: targetSession.sessionId,
+              sessionId: liveSession.sessionId,
               providerInstanceId: targetSession.providerInstanceId,
               provider: 'claude',
               timestamp: new Date().toISOString(),
@@ -1084,140 +1104,81 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       }
       if (targetSession.provider === 'claude') {
         if (parsedRecord.type === 'assistant' && !parsedRecord.parent_tool_use_id) {
-          setLiveTranscriptMessages((prev) => bindClaudeLiveRows(prev, parsedRecord, sessionKey(targetSession)))
+          setLiveTranscriptMessages((prev) => bindClaudeLiveRows(prev, parsedRecord, sessionKey(liveSession), trimmed.startsWith('/') ? undefined : liveSession))
           // The block is finished. Block indexes start again with the next
           // model message, whose text must not continue this one.
-          claudeLiveTextByIndex.clear()
+          liveTextByRow.clear()
         }
         const threaded = normalizeClaudeStreamThreadedMessage(parsed)
         if (threaded) {
           setLiveTranscriptMessages((prev) => upsertThreadedMessage(prev, { ...threaded, providerInstanceId: targetSession.providerInstanceId }))
         }
       } else if (targetSession.provider === 'codex') {
-        const threaded = normalizeCodexStreamThreadedMessage(parsed, targetSession.sessionId)
-        if (threaded || codexCompletionIsText) {
-          setLiveTranscriptMessages((prev) => {
-            const withoutStreamingText = codexCompletionIsText
-              ? prev.filter((message) => message.uuid !== CODEX_LIVE_ASSISTANT_UUID)
-              : prev
-            return threaded
-              ? upsertThreadedMessage(withoutStreamingText, { ...threaded, providerInstanceId: targetSession.providerInstanceId })
-              : withoutStreamingText
-          })
-        }
+        const threaded = normalizeCodexStreamThreadedMessage(parsed, liveSession.sessionId)
+        // Text with no item of its own (a plan outline, a voice transcript) is superseded by the next reply.
         if (codexCompletionIsText) {
-          pendingLiveTextRef.current = ''
-          setComposerLiveText('')
+          setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => message.uuid !== CODEX_LIVE_ASSISTANT_UUID))
         }
-      } else if (targetSession.provider === 'copilot') {
-        const threaded = extractCopilotFinalAssistantMessage(parsed, targetSession)
-        if (threaded) {
-          noteFirstOutput()
-          copilotFinalMessageSeen = true
-          const finalText = extractStreamingAssistantText(parsed)
-          if (finalText) replyAccumulator = finalText
-          pendingLiveTextRef.current = ''
-          setComposerLiveText('')
-          setLiveTranscriptMessages((prev) => upsertThreadedMessage(
-            prev.filter((message) => (
-              liveMessageSessionKey(message) !== targetKey
-              || !isLiveAssistantTextMessage(message)
-            )),
-            threaded,
-          ))
-          return
-        }
+        // A finished item has the id its text streamed under, so it takes that row's place.
+        if (threaded) setLiveTranscriptMessages((prev) => upsertThreadedMessage(prev, { ...threaded, providerInstanceId: targetSession.providerInstanceId }))
       }
 
       if (targetSession.provider === 'codex' && codexCompletionIsText) {
         const finalText = extractStreamingAssistantText(parsed)
-        if (finalText) replyAccumulator = finalText
+        if (finalText) noteReplyText(finalText)
         return
       }
 
       // Reasoning streams on its own channel; capture it before the answer
       // bail-out so a thinking-only frame still updates the dim preview.
-      const reasoningDelta = extractStreamingReasoningText(parsed)
+      const change = liveTurn?.apply(parsed)
+      const reasoningDelta = change?.thinking ?? extractStreamingReasoningText(parsed)
       if (reasoningDelta) {
         noteFirstOutput()
         setLiveStatus(null)
-        pendingLiveReasoningRef.current = `${pendingLiveReasoningRef.current}${reasoningDelta}`
-        liveTextTargetSessionRef.current = targetSession
-        if (liveTextFlushTimerRef.current == null) {
-          liveTextFlushTimerRef.current = setTimeout(flushLiveText, liveTextFlushMs())
+        // Thinking that resumes after a reply or a tool is a new thought, not more of the last one.
+        pendingLiveReasoningRef.current = `${reasoningOpen ? pendingLiveReasoningRef.current : ''}${reasoningDelta}`
+        reasoningOpen = true
+        scheduleLiveTextFlush()
+      }
+
+      if (change) {
+        if (change.textOnly) change.rows.forEach(liveTextBatch.push)
+        else setLiveTranscriptMessages((prev) => applyLiveTurnUpdate(prev, change, liveSession.sessionId, upsertThreadedMessage))
+        if (change.text) noteReplyText(change.text)
+        else if (change.rows.length > 0) {
+          noteFirstOutput()
+          // A tool call is a side effect — never blind-retry past this point.
+          composerTurnProducedOutputRef.current = true
+          reasoningOpen = false
+          setLiveStatus(null)
         }
       }
+      if (liveTurn && parsedRecord.type !== 'pi_bash_delta') return
 
       const delta = extractStreamingAssistantText(parsed)
       if (!delta) return
-      noteFirstOutput()
-      // Committed assistant output — this turn must not be blind-retried.
-      composerTurnProducedOutputRef.current = true
-      setLiveStatus(null)
-
-      // Route agent/subtask text to liveSubagentText so it appears as ↪ subagent: <text>
-      // in the status footer, visually distinct from the main model's text.
-      const agentId = activeSubagentIdRef.current
-      if (targetSession.provider === 'opencode' && agentId) {
-        const replace = shouldReplaceLiveAssistantText(parsed)
-        setLiveSubagentText((prev) => ({
-          ...prev,
-          [agentId]: replace ? delta : (prev[agentId] ?? '') + delta,
-        }))
-        return
-      }
-
       const replace = shouldReplaceLiveAssistantText(parsed)
-      replyAccumulator = replace ? delta : `${replyAccumulator}${delta}`
       if (targetSession.provider === 'claude') {
         const textBlockIndex = streamEventIndex(parsed, 'content_block_delta')
-        if (textBlockIndex != null) {
-          const blockText = `${claudeLiveTextByIndex.get(textBlockIndex) ?? ''}${delta}`
-          claudeLiveTextByIndex.set(textBlockIndex, blockText)
-          liveTextBatch.push(makeLiveAssistantTextMessage(
-            targetSession,
-            blockText,
-            `${CLAUDE_LIVE_ASSISTANT_UUID_PREFIX}${textBlockIndex}`,
-          ))
-        }
+        if (textBlockIndex != null) pushLiveText(`${CLAUDE_LIVE_ASSISTANT_UUID_PREFIX}${textBlockIndex}`, delta, false)
+        else noteReplyText(delta)
       } else if (targetSession.provider === 'codex') {
         const visibleText = extractCodexVisibleAssistantText(parsed)
-        if (visibleText) {
-          codexLiveMessageAccumulator = shouldReplaceCodexVisibleAssistantText(parsed)
-            ? visibleText
-            : `${codexLiveMessageAccumulator}${visibleText}`
-          liveTextBatch.push(makeLiveAssistantTextMessage(
-            targetSession,
-            codexLiveMessageAccumulator,
-            CODEX_LIVE_ASSISTANT_UUID,
-          ))
-        }
+        if (visibleText) pushLiveText(codexLiveTextUuid(parsedRecord), visibleText, shouldReplaceCodexVisibleAssistantText(parsed))
+        else noteReplyText(delta)
+      } else if (parsedRecord.type === 'pi_bash_delta') {
+        // The user's own `!command`: its output belongs to the row that asked for it.
+        const output = `${liveTextByRow.get('bash') ?? ''}${delta}`
+        liveTextByRow.set('bash', output)
+        noteFirstOutput()
+        composerTurnProducedOutputRef.current = true
+        showLiveBash(typeof parsedRecord.command === 'string' ? parsedRecord.command : trimmed.replace(/^!+/, '').trim(), output, '')
       } else {
-        const liveMessageKey = liveAssistantTextKey(parsedRecord, targetSession.provider)
-        const liveMessageText = replace
-          ? delta
-          : `${providerLiveTextByKey.get(liveMessageKey) ?? ''}${delta}`
-        providerLiveTextByKey.set(liveMessageKey, liveMessageText)
-        liveTextBatch.push(makeLiveAssistantTextMessage(targetSession, liveMessageText, liveMessageKey))
-      }
-      pendingLiveTextRef.current = replace ? delta : `${pendingLiveTextRef.current}${delta}`
-      liveTextTargetSessionRef.current = targetSession
-      // One flush path for every provider: coalesce through a render-loop-
-      // independent timer (see LIVE_TEXT_FLUSH_MS — must NOT be
-      // requestAnimationFrame). opencode used to flush synchronously here, but
-      // that was only a workaround for the OpenTUI RAF freeze the timer now
-      // solves generically — so the provider split is gone.
-      if (liveTextFlushTimerRef.current == null) {
-        liveTextFlushTimerRef.current = setTimeout(flushLiveText, liveTextFlushMs())
+        pushLiveText(`live-${targetSession.provider ?? 'assistant'}-assistant`, delta, replace)
       }
     }
 
-    // Stall watchdog: only Claude emits server heartbeats, so only Claude can
-    // be confidently judged dead-vs-slow. Race each read against a timeout; on
-    // a stall, stop owning the stream and fall through to the completion path
-    // (awaitingPersistedTurn + a detail refresh) so the still-running turn keeps
-    // rendering from the persisted log instead of a frozen "sending" spinner.
-    const stallGuard = targetSession.provider === 'claude'
     let streamStalled = false
     while (true) {
       let readResult: ReadableStreamReadResult<Uint8Array>
@@ -1226,7 +1187,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         readPromise.catch(() => {}) // abandoned on stall; swallow its rejection
         let stallTimer: ReturnType<typeof setTimeout> | undefined
         const stallPromise = new Promise<typeof STREAM_STALL_SENTINEL>((resolve) => {
-          stallTimer = setTimeout(() => resolve(STREAM_STALL_SENTINEL), CLAUDE_STREAM_STALL_MS)
+          stallTimer = setTimeout(() => resolve(STREAM_STALL_SENTINEL), STREAM_STALL_MS)
         })
         const raced = await Promise.race([readPromise, stallPromise])
         if (stallTimer) clearTimeout(stallTimer)
@@ -1237,10 +1198,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       }
       const { done, value } = readResult
       if (done) break
-      sseBuffer += decoder.decode(value, { stream: true })
-      const { frames, remaining } = extractSseFrames(sseBuffer)
-      sseBuffer = remaining
-      for (const frame of frames) {
+      for (const frame of sse.push(decoder.decode(value, { stream: true }))) {
         handleFrame(frame)
       }
     }
@@ -1259,28 +1217,9 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       }
     }
 
-    if (sseBuffer.trim()) {
-      const { frames } = extractSseFrames(`${sseBuffer}\n\n`)
-      for (const frame of frames) {
-        handleFrame(frame)
-      }
-    }
+    for (const frame of sse.end(decoder.decode())) handleFrame(frame)
 
     liveTextBatch.flush()
-
-    if (targetSession.provider === 'copilot' && !copilotFinalMessageSeen && replyAccumulator.trim()) {
-      setLiveTranscriptMessages((prev) => upsertThreadedMessage(
-        prev.filter((message) => (
-          liveMessageSessionKey(message) !== targetKey
-          || !isLiveAssistantTextMessage(message)
-        )),
-        makeLiveAssistantTextMessage(
-          targetSession,
-          replyAccumulator,
-          `live-copilot:fallback:${sendStartedAt}`,
-        ),
-      ))
-    }
 
     setSentHistory((prev) => [...prev, {
       text: submission.visibleText.trim(),
@@ -1304,7 +1243,6 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       liveTranscriptBaselineRef.current.delete(targetKey)
       setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => liveMessageSessionKey(message) !== targetKey))
       liveToolIndexesRef.current.clear()
-      liveToolInputJsonRef.current.clear()
       setAwaitingPersistedTurn(false)
     } else {
       setAwaitingPersistedTurn(true)
@@ -1361,7 +1299,6 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       if (composerInterruptPendingRef.current) {
         composerInterruptPendingRef.current = false
         liveToolIndexesRef.current.clear()
-        liveToolInputJsonRef.current.clear()
         if (liveTextFlushTimerRef.current != null) {
           clearTimeout(liveTextFlushTimerRef.current)
           liveTextFlushTimerRef.current = null
@@ -1374,7 +1311,6 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => liveMessageSessionKey(message) !== targetKey))
       setAwaitingPersistedTurn(false)
       liveToolIndexesRef.current.clear()
-      liveToolInputJsonRef.current.clear()
       if (liveTextFlushTimerRef.current != null) {
         clearTimeout(liveTextFlushTimerRef.current)
         liveTextFlushTimerRef.current = null
@@ -1400,7 +1336,6 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       liveTranscriptBaselineRef.current.delete(targetKey)
       setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => liveMessageSessionKey(message) !== targetKey))
       liveToolIndexesRef.current.clear()
-      liveToolInputJsonRef.current.clear()
       if (composerRetryTimerRef.current) clearTimeout(composerRetryTimerRef.current)
       composerRetryTimerRef.current = setTimeout(() => {
         composerRetryTimerRef.current = null
@@ -1453,7 +1388,6 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     const failedQueue = selectComposerQueueTarget(queuedComposerSendsRef.current, targetKey)
     commitQueuedComposerSends(clearComposerQueueTarget(queuedComposerSendsRef.current, targetKey))
     liveToolIndexesRef.current.clear()
-    liveToolInputJsonRef.current.clear()
     if (!isCurrentTarget()) {
       const key = sessionKey(targetSession)
       const restored = restoreComposerDraftPayload({ text: readWorkspaceDraft(key), attachments: [] }, failedQueue, { text: failedDraft, attachments: sendAttachments })

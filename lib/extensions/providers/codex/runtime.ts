@@ -728,6 +728,15 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
                 turnOutputUsage = advanceCodexTurnOutputUsage(turnOutputUsage, tokenUsage);
                 reportTurnUsage(turnOutputUsage.outputTokens);
             };
+            const reportError = (params: ErrorNotification, fallback: string) => {
+                // Codex reconnects by itself and the turn goes on: an `error` frame would end it for the client.
+                if (params.willRetry) {
+                    safeEnqueue(`event: turn-retry\ndata: ${JSON.stringify({ message: params.error?.message ?? null })}\n\n`);
+                    return;
+                }
+                safeEnqueue(`event: error\ndata: ${JSON.stringify({ error: params.error?.message || fallback })}\n\n`);
+                scheduleCompletionClose(unsubscribe);
+            };
             const activateTargetTurn = (turnId: string) => {
                 if (!turnId || targetTurnId)
                     return;
@@ -796,11 +805,7 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
                     }
                     if (notification.method === 'error') {
                         const params = notification.params as ErrorNotification;
-                        const message = params.error?.message || 'Codex turn failed';
-                        safeEnqueue(`event: error\ndata: ${JSON.stringify({ error: message })}\n\n`);
-                        if (!params.willRetry) {
-                            scheduleCompletionClose(unsubscribe);
-                        }
+                        reportError(params, 'Codex turn failed');
                         continue;
                     }
                     if (isCodexIdleStatusNotification(notification, sessionId)) {
@@ -836,11 +841,7 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
                     if (!targetTurnId && directOperationStarted) {
                         if (notification.method === 'error') {
                             const params = notification.params as ErrorNotification;
-                            const message = params.error?.message || 'Codex operation failed';
-                            safeEnqueue(`event: error\ndata: ${JSON.stringify({ error: message })}\n\n`);
-                            if (!params.willRetry) {
-                                scheduleCompletionClose(unsubscribe);
-                            }
+                            reportError(params, 'Codex operation failed');
                             continue;
                         }
                         if (isCodexIdleStatusNotification(notification, sessionId)) {
@@ -899,11 +900,7 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
                     // does.
                     if (notification.method === 'error') {
                         const params = notification.params as ErrorNotification;
-                        const message = params.error?.message || 'Codex turn failed';
-                        safeEnqueue(`event: error\ndata: ${JSON.stringify({ error: message })}\n\n`);
-                        if (!params.willRetry) {
-                            scheduleCompletionClose(unsubscribe);
-                        }
+                        reportError(params, 'Codex turn failed');
                         continue;
                     }
                     if (completionSeen)

@@ -440,16 +440,21 @@ class AcpClientPool {
     }
   }
 
+  private record(entry: AcpPoolEntry, message: ActiveSessionMessage): void {
+    entry.buffer.push({ index: entry.nextIndex, receivedAt: Date.now(), message })
+    entry.nextIndex += 1
+    if (entry.buffer.length > BUFFER_CAP) entry.buffer.splice(0, entry.buffer.length - BUFFER_CAP)
+  }
+
   private async pumpUpdates(entry: AcpPoolEntry): Promise<void> {
     try {
       for (;;) {
         if (!entry.alive) return
         const message = await entry.session.nextUpdate()
         entry.lastActivityAt = Date.now()
-        const index = entry.nextIndex
-        entry.nextIndex += 1
-        entry.buffer.push({ index, receivedAt: Date.now(), message })
-        if (entry.buffer.length > BUFFER_CAP) entry.buffer.splice(0, entry.buffer.length - BUFFER_CAP)
+        // The prompt was recorded when it was sent; an agent that repeats it adds nothing.
+        if (entry.inTurn && message.kind === 'session_update' && message.update.sessionUpdate === 'user_message_chunk') continue
+        this.record(entry, message)
         if (message.kind === 'session_update' && message.update.sessionUpdate === 'config_option_update') {
           entry.configOptions = message.update.configOptions
           this.rememberModels(entry)
@@ -575,6 +580,8 @@ class AcpClientPool {
       this.notifyActivity(entry)
       throw err
     }
+    // Agents do not send a prompt back, and this buffer is the live session's transcript.
+    this.record(entry, { kind: 'session_update', update: { sessionUpdate: 'user_message_chunk', content: { type: 'text', text } } } as ActiveSessionMessage)
     void prompt.then(
       () => {
         // Prefer the ordered `stop` update as the terminal boundary. A short

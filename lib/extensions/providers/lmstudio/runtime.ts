@@ -111,9 +111,11 @@ export async function createLmstudioStream(sessionId: string, signal: AbortSigna
                 close();
                 return;
             }
+            const turn = new AbortController();
+            const ended = AbortSignal.any([signal, turn.signal]);
             setRunningSession(sessionId, {
                 provider: 'lmstudio',
-                interrupt: async () => undefined,
+                interrupt: async () => turn.abort(),
             });
             broadcastLiveSessionTurnStart('lmstudio', sessionId);
             safeEnqueue(`event: turn-accepted\ndata: ${JSON.stringify({ sessionId, provider: 'lmstudio' })}\n\n`);
@@ -125,7 +127,7 @@ export async function createLmstudioStream(sessionId: string, signal: AbortSigna
                 // usually only on the final chunk), which is exactly the frame's
                 // contract — forward it whenever it moves rather than accumulating.
                 const reportTurnUsage = createTurnUsageReporter(safeEnqueue);
-                const result = await streamLmstudioChatCompletion(record.messages, userMessage, model, signal, (delta) => {
+                const result = await streamLmstudioChatCompletion(record.messages, userMessage, model, ended, (delta) => {
                     if (delta.content) {
                         broadcastLiveSessionActivity('lmstudio', sessionId);
                         safeEnqueue(`data: ${JSON.stringify({ type: 'lmstudio_delta', delta: delta.content })}\n\n`);
@@ -136,7 +138,7 @@ export async function createLmstudioStream(sessionId: string, signal: AbortSigna
                 await appendLmstudioTurn(sessionId, userMessage, result.text, result.model, result.usage);
             }
             catch (err) {
-                if (!signal.aborted) {
+                if (!ended.aborted) {
                     safeEnqueue(`event: error\ndata: ${JSON.stringify({ error: err instanceof Error ? err.message : 'Unknown LM Studio error' })}\n\n`);
                 }
             }

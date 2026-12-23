@@ -251,13 +251,10 @@ export function estimateTimelineRowHeight(
 
   const headerHeight = 82
   const previewHeight = row.previewBadge ? (row.activityDetail ? 42 : 28) : 0
-  const liveToolsHeight = row.liveToolActivities && row.liveToolActivities.length > 0
-    ? 34 * Math.ceil(row.liveToolActivities.length / 3) + 10
-    : 0
   const blockGap = Math.max(message.blocks.length - 1, 0) * 8
   const blockHeight = message.blocks.reduce((total: number, block: ThreadedBlock) => total + estimateThreadedBlockHeight(block), 0)
   const densityAdjustment = density === 'comfortable' ? 16 : density === 'dense' ? -24 : 0
-  const estimated = headerHeight + previewHeight + liveToolsHeight + blockGap + blockHeight + densityAdjustment
+  const estimated = headerHeight + previewHeight + blockGap + blockHeight + densityAdjustment
   return Math.max(estimated, message.role === 'system' ? 120 : ESTIMATED_TIMELINE_ROW_HEIGHT)
 }
 export function calibratedTimelineRowHeight(

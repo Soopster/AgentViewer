@@ -8,6 +8,7 @@ import { type LiveToolActivity } from '../types'
 import { TIMELINE_SCROLL_COMMIT_PX, readPersistedSentHistory } from '../constants'
 
 const hasContent = (text: string) => text.trim().length > 0
+const writesText = (reply: ThreadedMessage | null) => Boolean(reply?.blocks.some(block => block.type === 'text'))
 
 export type UseLiveAssistantTextGroupContext = {
   composerSessions: ComposerSessions
@@ -19,8 +20,7 @@ export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext)
     composerSessions, composerOwnerKey,
   } = ctx
 
-  const [liveAssistantText, setLiveAssistantText] = useComposerSessionState(composerSessions, composerOwnerKey, 'liveAssistantText', '', liveSettlePace)
-  const [hasLiveText] = useComposerSessionSelect(composerSessions, composerOwnerKey, 'liveAssistantText', '', hasContent)
+  const [hasLiveText, setLiveReply] = useComposerSessionSelect<ThreadedMessage | null, boolean>(composerSessions, composerOwnerKey, 'liveReply', null, writesText)
   // Reasoning/thinking streams on its own channel so it renders as a distinct
   // dim block above the answer (like the native CLIs) instead of being folded
   // into the reply text.
@@ -69,7 +69,7 @@ export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext)
   const sentHistoryRef = useRef(sentHistory)
 
   return {
-    liveAssistantText, setLiveAssistantText, liveReasoningText, setLiveReasoningText,
+    setLiveReply, liveReasoningText, setLiveReasoningText,
     hasLiveText, hasLiveReasoning, setLiveThinkingTokens, liveToolActivities, setLiveToolActivities,
     liveThreadedMessages, setLiveThreadedMessages, pendingPermissions, setPendingPermissions,
     awaitingPersistedTurn, setAwaitingPersistedTurn, autoFollow, setAutoFollow, scrollPosition,

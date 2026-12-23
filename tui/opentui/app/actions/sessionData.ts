@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/react */
+import { liveReplySaved } from '../../../../lib/composerTranscript'
+import { getComposerHistoryIndex } from '../../composerHistoryIndex'
 import type { RestoredReaderState } from '../effects/session'
 import type { LiveTranscriptStore } from '../../liveTurn'
 import type { RefObject } from 'react'
@@ -25,7 +27,7 @@ import { resolve } from 'node:path'
 import { CLAUDE_METADATA_REFRESH_MS, DEFAULT_METADATA_REFRESH_MS, CLAUDE_BACKGROUND_METADATA_REFRESH_MS, DEFAULT_BACKGROUND_METADATA_REFRESH_MS, METADATA_REQUEST_TIMEOUT_MS } from '../timing'
 import { readTuiSessionsAsync } from '../../sessionDetailWorkerClient'
 import { type ProviderSelection } from '../../../../lib/types'
-import { type PendingInboxEdit } from '../types'
+import { type LiveTurnBaseline, type PendingInboxEdit } from '../types'
 import { withPendingInboxEdits, sessionsShallowEqual } from '../sessionList'
 import { keepEmpty } from '../collections'
 import { extractPendingPermissions, type PendingPermission } from '../../../../lib/permissions'
@@ -54,7 +56,7 @@ export type RefreshSelectedSessionDetailContext = {
   runningSessionsRef: React.RefObject<RunningSessionRef[]>
   loadingDetailRef: React.RefObject<boolean>
   backgroundRefreshInFlightRef: React.RefObject<Set<string>>
-  liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
+  liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   awaitingPersistedTurnRef: React.MutableRefObject<boolean>
   sessionDetailMtimeRef: React.RefObject<Map<string, number>>
   foregroundLoadInFlightRef: React.RefObject<boolean>
@@ -81,7 +83,6 @@ export type RefreshSelectedSessionDetailContext = {
   ownsComposerStream: (key: string) => boolean
   setLiveTranscriptMessages: React.Dispatch<React.SetStateAction<ThreadedMessage[]>>
   liveToolIndexesRef: React.MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: React.MutableRefObject<Map<number, string>>
   setComposerLiveText: React.Dispatch<React.SetStateAction<string>>
   setAwaitingPersistedTurn: React.Dispatch<React.SetStateAction<boolean>>
   sessionDetailRef: React.RefObject<TuiSessionDetail | null>
@@ -97,7 +98,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
     setError, refreshSelectedSessionDetail, detailRequestRef, openTabSessionsRef,
     sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, pendingLiveTextRef,
     liveTranscriptStore, ownsComposerStream, setLiveTranscriptMessages, liveToolIndexesRef,
-    liveToolInputJsonRef, setComposerLiveText, setAwaitingPersistedTurn, sessionDetailRef,
+    setComposerLiveText, setAwaitingPersistedTurn, sessionDetailRef,
   } = ctx
   if (foreground === undefined) foreground = true
   const cacheKeyForGuards = sessionKey(session)
@@ -114,6 +115,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
   if (
     !foreground
     && liveTranscriptBaselineRef.current.has(cacheKeyForGuards)
+    && ownsComposerStream(cacheKeyForGuards)
     && !awaitingPersistedTurnRef.current
     && reattachedRunningKeyRef.current !== cacheKeyForGuards
   ) return
@@ -242,30 +244,25 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
         // Applied in the commit below, with the detail that replaces
         // it: dropping the live overlay as an urgent update committed a frame
         // before the persisted rows, and the reply blinked out between them.
-        const turnLanded = awaitingPersistedTurnRef.current
-          ? progress.settled
-          : progress.assistant
+        const turnLanded = (awaitingPersistedTurnRef.current ? progress.settled : progress.assistant)
+          && (liveBaseline.interrupted || !awaitingPersistedTurnRef.current || liveReplySaved(
+            liveTranscriptStore.latest().filter((message) => liveMessageSessionKey(message) === cacheKeyForGuards),
+            getComposerHistoryIndex(detail, liveBaseline.count),
+          ))
         // While this client still streams the turn, a read can only ever be
         // ahead of the prompt, never past the reply: Codex persists the user
         // row at turn start, and finalizing on it dropped the baseline and
         // the live overlay mid-turn — so the stream's end had nothing left
         // to reconcile and sat in Syncing until the escape hatch.
         const streamStillOwned = ownsComposerStream(cacheKeyForGuards)
+        // Until then the live rows stay, and a saved row hides its own echo as it is drawn
+        // (visibleComposerMessages), so a prompt steered into the turn is not dropped with the first.
         reconcileLiveOverlay = streamStillOwned || (liveAssistantVisible && !turnLanded)
-          ? () => {
-              if (!progress.user) return
-              setLiveTranscriptMessages((prev) => {
-                const next = prev.filter((message) => !(liveMessageSessionKey(message) === cacheKeyForGuards && message.role === 'user'
-                  // An accepted Claude prompt has its saved id, and is hidden by it (heldComposerMessages).
-                  && (message.provider !== 'claude' || message.uuid.startsWith('live-'))))
-                return next.length === prev.length ? prev : next
-              })
-            }
+          ? null
           : () => {
               liveTranscriptBaselineRef.current.delete(cacheKeyForGuards)
               setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => liveMessageSessionKey(message) !== cacheKeyForGuards))
               liveToolIndexesRef.current.clear()
-              liveToolInputJsonRef.current.clear()
               setComposerLiveText('')
               setAwaitingPersistedTurn(false)
             }

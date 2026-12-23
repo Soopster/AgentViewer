@@ -13,7 +13,7 @@ assert.equal(sessionSelectionKey(personal), 'personal:shared')
 assert.equal(sessionSelectionKey({ sessionId: 'shared', provider: 'codex' }), 'codex:shared')
 const tabs = renderToStaticMarkup(<TabBar tabs={sessions} activeId={sessionSelectionKey(personal)} onSelect={() => {}} onClose={() => {}} />)
 assert.equal((tabs.match(/av-active/g) ?? []).length, 1)
-assert.match(tabs, /title="Personal instance" class="av-session-tab av-hover-control av-active"/)
+assert.match(tabs, /title="Personal instance"[^>]* class="av-session-tab av-hover-control av-active"/)
 const dashboard = renderToStaticMarkup(<RunDashboard sessions={sessions} selectedSession={personal} messages={[]} loading={false}
   providerLabel="all" scopeLabel={null} onSelectSession={() => {}} />)
 assert.equal((dashboard.match(/av-selected/g) ?? []).length, 1, 'dashboard selection must distinguish matching native IDs in configured instances')

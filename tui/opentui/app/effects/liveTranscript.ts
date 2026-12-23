@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { LiveTurnBaseline } from '../types'
 import { threadDocument } from '../../threadDocument'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -12,7 +13,7 @@ import { liveMessageSessionKey } from '../../liveTranscriptState'
 import { type ThreadedMessage } from '../../../../lib/threading'
 import { AWAITING_PERSISTED_TURN_TIMEOUT_MS } from '../timing'
 import { keepFiltered } from '../collections'
-import { type ComposerHistory, heldComposerMessages } from '../../../../lib/composerTranscript'
+import { liveReplySaved, type ComposerHistory, heldComposerMessages } from '../../../../lib/composerTranscript'
 import { rawDocument } from '../../rawTranscript'
 import { hasLiveAssistantMessage } from '../liveStream'
 import { sessionKey } from '../sessionList'
@@ -67,31 +68,35 @@ export function runTranscriptCardsSyncEffect(ctx: TranscriptCardsSyncEffectConte
 }
 
 export type LiveOverlayTimeoutEffectContext = {
+  sessionDetailRef: React.RefObject<TuiSessionDetail | null>
   awaitingPersistedTurn: boolean
   composerActivitySessionKey: string | null
-  liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
+  liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   setLiveTranscriptMessages: React.Dispatch<React.SetStateAction<ThreadedMessage[]>>
   liveToolIndexesRef: React.MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: React.MutableRefObject<Map<number, string>>
   setComposerLiveText: React.Dispatch<React.SetStateAction<string>>
   setAwaitingPersistedTurn: React.Dispatch<React.SetStateAction<boolean>>
 }
 
 export function runLiveOverlayTimeoutEffect(ctx: LiveOverlayTimeoutEffectContext) {
   const {
-    awaitingPersistedTurn, composerActivitySessionKey, liveTranscriptBaselineRef,
-    setLiveTranscriptMessages, liveToolIndexesRef, liveToolInputJsonRef, setComposerLiveText,
+    sessionDetailRef, awaitingPersistedTurn, composerActivitySessionKey, liveTranscriptBaselineRef,
+    setLiveTranscriptMessages, liveToolIndexesRef, setComposerLiveText,
     setAwaitingPersistedTurn,
   } = ctx
   if (!awaitingPersistedTurn) return
   const timer = setTimeout(() => {
     const key = composerActivitySessionKey
-    if (key) {
+    const baseline = key ? liveTranscriptBaselineRef.current.get(key) : undefined
+    const detail = sessionDetailRef.current
+    const shown = detail?.info && sessionKey(detail.info) === key ? rawDocument(detail) : null
+    // Nothing of the reply is saved yet: stop waiting, but keep it on screen until a later read has it.
+    const kept = Boolean(baseline && !baseline.interrupted && shown && !shown.progress(baseline.count).assistant)
+    if (key && !kept) {
       liveTranscriptBaselineRef.current.delete(key)
       setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => liveMessageSessionKey(message) !== key))
     }
-    liveToolIndexesRef.current.clear()
-    liveToolInputJsonRef.current.clear()
+    if (!kept) liveToolIndexesRef.current.clear()
     setComposerLiveText('')
     setAwaitingPersistedTurn(false)
   }, AWAITING_PERSISTED_TURN_TIMEOUT_MS)
@@ -101,7 +106,7 @@ export function runLiveOverlayTimeoutEffect(ctx: LiveOverlayTimeoutEffectContext
 export type LiveTranscriptOverlayEffectContext = {
   selectedSessionTarget: Session | null
   sessionDetail: TuiSessionDetail | null
-  liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
+  liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   hasLiveText: boolean
   liveTranscriptMessages: ThreadedMessage[]
   liveTranscriptMessagesForSession: ThreadedMessage[]
@@ -110,7 +115,6 @@ export type LiveTranscriptOverlayEffectContext = {
   setLiveTranscriptMessages: React.Dispatch<React.SetStateAction<ThreadedMessage[]>>
   persistedComposerMessages: ComposerHistory
   liveToolIndexesRef: React.MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: React.MutableRefObject<Map<number, string>>
   setComposerLiveText: React.Dispatch<React.SetStateAction<string>>
   setAwaitingPersistedTurn: React.Dispatch<React.SetStateAction<boolean>>
 }
@@ -119,7 +123,7 @@ export function runLiveTranscriptOverlayEffect(ctx: LiveTranscriptOverlayEffectC
   const {
     selectedSessionTarget, sessionDetail, liveTranscriptBaselineRef, hasLiveText,
     liveTranscriptMessages, liveTranscriptMessagesForSession, awaitingPersistedTurn, ownsComposerStream,
-    setLiveTranscriptMessages, persistedComposerMessages, liveToolIndexesRef, liveToolInputJsonRef,
+    setLiveTranscriptMessages, persistedComposerMessages, liveToolIndexesRef,
     setComposerLiveText, setAwaitingPersistedTurn,
   } = ctx
   if (!selectedSessionTarget || !sessionDetail) return
@@ -134,9 +138,9 @@ export function runLiveTranscriptOverlayEffect(ctx: LiveTranscriptOverlayEffectC
   if (!persistedTurnArrived) return
   const liveAssistantVisible = hasLiveText
     || hasLiveAssistantMessage(liveTranscriptMessagesForSession, key)
-  const turnLanded = awaitingPersistedTurn
-    ? progress.settled
-    : progress.assistant
+  const turnLanded = (awaitingPersistedTurn ? progress.settled : progress.assistant)
+    && (baseline.interrupted || !awaitingPersistedTurn
+      || liveReplySaved(liveTranscriptMessages.filter((message) => liveMessageSessionKey(message) === key), persistedComposerMessages))
   // See refreshSelectedSessionDetail: never finalize under a live stream.
   const streamStillOwned = ownsComposerStream(key)
   if (streamStillOwned || (liveAssistantVisible && !turnLanded)) {
@@ -164,7 +168,6 @@ export function runLiveTranscriptOverlayEffect(ctx: LiveTranscriptOverlayEffectC
   liveTranscriptBaselineRef.current.delete(key)
   setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => liveMessageSessionKey(message) !== key))
   liveToolIndexesRef.current.clear()
-  liveToolInputJsonRef.current.clear()
   setComposerLiveText('')
   setAwaitingPersistedTurn(false)
 }

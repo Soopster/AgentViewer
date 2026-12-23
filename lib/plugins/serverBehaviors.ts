@@ -108,7 +108,10 @@ export async function applyPluginBeforeTurn(context: PluginBeforeTurnContext): P
   const fromPlugin = typeof context.body[PLUGIN_FOLLOW_UP_FIELD] === 'string'
   // A turn the user sent ends any run of plugin follow-ups.
   if (!fromPlugin) state().followUps.delete(targetKey(context.target))
+  const typed = context.body.message
   const body = await host().beforeTurn(context)
+  // A `!command` goes to a shell as it stands: context added to it would be run.
+  if (typeof typed === 'string' && typed.trimStart().startsWith('!')) body.message = typed
   delete body[PLUGIN_FOLLOW_UP_FIELD]
   if (typeof body.cwd === 'string' && body.cwd.trim()) {
     const directories = (state().directories ??= new Map())

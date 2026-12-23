@@ -1,4 +1,5 @@
 import type { ThreadedMessage } from './threading'
+import { hasLiveTurnRows } from './liveTurnProviders'
 import { sessionIdentityKey, type SessionIdentity } from './sessionIdentity'
 
 // Asked for every live message at every update; messages are replaced, never edited.
@@ -66,8 +67,10 @@ export type ComposerHistory = ReturnType<typeof indexComposerMessages> | {
   recentUsers: ThreadedMessage[]
 }
 export function visibleComposerMessages(live: ThreadedMessage[], index: ComposerHistory): ThreadedMessage[] {
-  const { recentUsers } = index
+  // Each echo stands for one saved prompt, so sending the same words twice shows them twice.
+  const recentUsers = [...index.recentUsers]
   return live.filter(message => {
+    if (message.role === 'assistant' && hasLiveTurnRows(message.provider)) return true
     // Keep the stream's tool state until the turn settles. A polled item can
     // precede its result/output; dropping the live row loses subsequent deltas.
     if ((message.provider === 'codex' || message.provider === 'claude') && message.blocks.some(block => block.type === 'tool_thread')) return true
@@ -77,8 +80,22 @@ export function visibleComposerMessages(live: ThreadedMessage[], index: Composer
     const saved = hit.reasoning
     if (saved && message.blocks.some(block => block.type === 'thinking' && block.reasoning)
       && JSON.stringify(saved.blocks) !== JSON.stringify(message.blocks)) return true
-    return !hit.found && !(message.uuid === 'live-user' && recentUsers.some(saved => sameUserMessage(message, saved)))
+    if (hit.found) return false
+    const echoOf = message.uuid.startsWith('live-user') ? recentUsers.findIndex(saved => sameUserMessage(message, saved)) : -1
+    if (echoOf >= 0) recentUsers.splice(echoOf, 1)
+    return echoOf < 0
   })
+}
+/**
+ * Whether the last reply shown live is in the saved transcript. A provider can save a turn's first rows
+ * well before its last, and dropping the live rows then took the reply off the screen until the next
+ * read. A row still under a temporary id cannot be looked up, and does not hold anything up.
+ */
+export function liveReplySaved(live: ThreadedMessage[], index: ComposerHistory): boolean {
+  const last = live.findLast(message => message.role === 'assistant')
+  if (!last || last.uuid.startsWith('live-') || last.uuid.includes('-live-')) return true
+  const key = `${messageOwner(last)}\u0000${last.uuid}`
+  return 'lookup' in index ? index.lookup(key, last.uuid).found : index.ids.has(key)
 }
 /**
  * The live rows to hold on to once a read has caught up. Claude's saved rows are only hidden: they say

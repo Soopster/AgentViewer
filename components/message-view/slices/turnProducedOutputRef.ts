@@ -1,3 +1,4 @@
+import type { ThreadedMessage } from '../../../lib/threading'
 import type { ComposerSessions } from '../../../lib/composerSessions'
 import { type PendingMessageBaseline } from '../types'
 
@@ -26,13 +27,12 @@ export function useTurnProducedOutputRefGroup(ctx: UseTurnProducedOutputRefGroup
   const pendingSendOnModelsReadyRef = composerSessions.ref<string | null>(composerOwnerKey, 'pendingSendOnModelsReadyRef', null)
   const pendingMessageBaselineRef = composerSessions.ref<PendingMessageBaseline | null>(composerOwnerKey, 'pendingMessageBaselineRef', null)
   const liveTurnSessionHandoffRef = composerSessions.ref<string | null>(composerOwnerKey, 'liveTurnSessionHandoffRef', null)
-  const liveAssistantTextRef = composerSessions.ref(composerOwnerKey, 'liveAssistantTextRef', '')
-  const pendingLiveAssistantTextRef = composerSessions.ref<string | null>(composerOwnerKey, 'pendingLiveAssistantTextRef', null)
+  const pendingLiveReplyRef = composerSessions.ref<ThreadedMessage | null>(composerOwnerKey, 'pendingLiveReplyRef', null)
   const liveAssistantFlushFrameRef = composerSessions.ref<number | null>(composerOwnerKey, 'liveAssistantFlushFrameRef', null)
 
   return {
     turnProducedOutputRef, transientRetryCountRef, transientRetryTimerRef,
     pendingSendOnModelsReadyRef, pendingMessageBaselineRef, liveTurnSessionHandoffRef,
-    liveAssistantTextRef, pendingLiveAssistantTextRef, liveAssistantFlushFrameRef,
+    pendingLiveReplyRef, liveAssistantFlushFrameRef,
   }
 }

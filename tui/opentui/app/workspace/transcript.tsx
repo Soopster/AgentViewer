@@ -36,13 +36,13 @@ export function useTranscriptModel({ shell, selection, interaction, lifecycle, a
     density, transcriptView, isChatLikeView, viewSpec,
   } = shell
   const {
-    showToolCalls, sessionDetail,
+    showToolCalls, sessionDetail, sessionDetailRef,
   } = selection
   const {
     setError, bridgeTranscriptEntries, ownsComposerStream, awaitingPersistedTurn, setAwaitingPersistedTurn,
     setTranscriptCursorKey, setFollowTail, setPendingNewCount, setUnreadBoundaryKey, composerActivitySessionKey,
     composerSendStartedAt, hasLiveText, setComposerLiveText, liveTranscriptMessages, setLiveTranscriptMessages,
-    localCommandOutputs, scrollbackSyncedCursorKeyRef, liveToolIndexesRef, liveToolInputJsonRef,
+    localCommandOutputs, scrollbackSyncedCursorKeyRef, liveToolIndexesRef,
     liveTranscriptBaselineRef,
   } = interaction
   const {
@@ -109,7 +109,7 @@ export function useTranscriptModel({ shell, selection, interaction, lifecycle, a
   useLayoutEffect(() => runLiveTranscriptOverlayEffect({
     selectedSessionTarget, sessionDetail, liveTranscriptBaselineRef, hasLiveText,
     liveTranscriptMessages, liveTranscriptMessagesForSession, awaitingPersistedTurn, ownsComposerStream,
-    setLiveTranscriptMessages, persistedComposerMessages, liveToolIndexesRef, liveToolInputJsonRef,
+    setLiveTranscriptMessages, persistedComposerMessages, liveToolIndexesRef,
     setComposerLiveText, setAwaitingPersistedTurn,
   }), [awaitingPersistedTurn, hasLiveText, liveTranscriptMessages, liveTranscriptMessagesForSession, selectedSessionIdentity, selectedSessionTarget, sessionDetail])
 
@@ -117,8 +117,9 @@ export function useTranscriptModel({ shell, selection, interaction, lifecycle, a
   // completed turn never arrive, force-reveal the polled transcript after a
   // bounded wait so the live overlay / "Syncing…" state can't stick forever.
   useEffect(() => runLiveOverlayTimeoutEffect({
+    sessionDetailRef,
     awaitingPersistedTurn, composerActivitySessionKey, liveTranscriptBaselineRef,
-    setLiveTranscriptMessages, liveToolIndexesRef, liveToolInputJsonRef, setComposerLiveText,
+    setLiveTranscriptMessages, liveToolIndexesRef, setComposerLiveText,
     setAwaitingPersistedTurn,
   }), [awaitingPersistedTurn, composerActivitySessionKey])
 

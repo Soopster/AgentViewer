@@ -42,7 +42,7 @@ function StreamingOverlay() {
       awaitingPersistedTurn: false, ownsComposerStream: () => true,
       setLiveTranscriptMessages: update => { cleanupUpdates++; setMessages(update) },
       persistedComposerMessages: persistedIndex,
-      liveToolIndexesRef: { current: new Map() }, liveToolInputJsonRef: { current: new Map() },
+      liveToolIndexesRef: { current: new Map() },
       setComposerLiveText: () => { throw new Error('owned stream must remain live') },
       setAwaitingPersistedTurn: () => { throw new Error('owned stream must remain live') },
     })

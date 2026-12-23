@@ -21,7 +21,7 @@ import type { TurnCheckpoint } from "../../../checkpoints";
 import { appendPortableComposerContext, assertComposerAttachmentsSupported, planComposerAttachments, resolveLocalComposerAttachmentPath } from "../../../composerAttachments";
 import type { AgentProvider, SendAttachment, ReasoningEffortLevel } from "../../../types";
 import type { DynamicToolSpec } from "../../../codex-schema/v2";
-import type { AgentEvent as PiAgentEvent, AgentMessage as PiAgentMessage } from '@earendil-works/pi-agent-core';
+import type { AgentEvent as PiAgentEvent } from '@earendil-works/pi-agent-core';
 import { beginPiSessionOperation, compactPiSession, createPiAgentSession, evictPiAgentSession, forkPiSession, markPiAgentSessionUsed, openPiAgentSession, piPoolSize, piSessionEntryCacheDiagnostics, piSessionOperationCount, setPiSessionName } from "../../../piClient";
 import { cancelPendingPiUiRequests, createPiUiBridge, ensurePiExtensionUiBound, installPiUiHandler, listPendingPiUiPayloads, pendingPiUiRequestCount, respondPiUiPermission, respondPiUiQuestion, type PiUiHandler } from "../../../piExtensionUi";
 import { decodePiModelValue } from "../../../piMapper";
@@ -321,7 +321,6 @@ export async function createPiStream(sessionId: string, signal: AbortSignal, bod
             const PI_DELTA_SUBTYPES = new Set(['text_delta', 'thinking_delta', 'toolcall_delta']);
             let pendingPiDelta: {
                 type: 'message_update';
-                message: PiAgentMessage;
                 assistantMessageEvent: Record<string, unknown>;
             } | null = null;
             let piDeltaFlushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -348,21 +347,27 @@ export async function createPiStream(sessionId: string, signal: AbortSignal, bod
                 const { partial: _partial, ...lightSubEvent } = event.assistantMessageEvent as Record<string, unknown> & {
                     partial?: unknown;
                 };
+                // The message so far is left out for the same reason: it made each frame as long as the
+                // reply, so a reply's bytes grew with its square. A starting tool still says which it is.
+                if (lightSubEvent.type === 'toolcall_start') {
+                    const call = (event.message as { content?: Array<{ id?: string; name?: string }> }).content?.[lightSubEvent.contentIndex as number];
+                    if (call?.id && call.name) lightSubEvent.toolCall = { type: 'toolCall', id: call.id, name: call.name };
+                }
                 const subType = lightSubEvent.type;
                 if (typeof subType !== 'string' || !PI_DELTA_SUBTYPES.has(subType) || typeof lightSubEvent.delta !== 'string') {
                     flushPendingPiDelta();
-                    safeEnqueue(`data: ${JSON.stringify({ type: 'pi_event', event: { ...event, assistantMessageEvent: lightSubEvent } })}\n\n`);
+                    safeEnqueue(`data: ${JSON.stringify({ type: 'pi_event', event: { type: 'message_update', assistantMessageEvent: lightSubEvent } })}\n\n`);
                     return;
                 }
                 const pendingSub = pendingPiDelta?.assistantMessageEvent;
                 if (!pendingPiDelta || pendingSub?.type !== subType || pendingSub?.contentIndex !== lightSubEvent.contentIndex) {
                     flushPendingPiDelta();
-                    pendingPiDelta = { type: 'message_update', message: event.message, assistantMessageEvent: lightSubEvent };
+                    pendingPiDelta = { type: 'message_update', assistantMessageEvent: lightSubEvent };
                     piDeltaFlushTimer ??= setTimeout(flushPendingPiDelta, PI_DELTA_FLUSH_MS);
                     return;
                 }
                 const mergedDelta = `${String(pendingSub.delta ?? '')}${lightSubEvent.delta}`;
-                const merged = { type: 'message_update' as const, message: event.message, assistantMessageEvent: { ...lightSubEvent, delta: mergedDelta } };
+                const merged = { type: 'message_update' as const, assistantMessageEvent: { ...lightSubEvent, delta: mergedDelta } };
                 if (mergedDelta.length >= PI_DELTA_SPILL_CHARS) {
                     pendingPiDelta = merged;
                     flushPendingPiDelta();
@@ -664,6 +669,13 @@ export async function createPiStream(sessionId: string, signal: AbortSignal, bod
                     broadcastLiveSessionActivity('pi', targetSessionId);
                     emitPiEvent(agentEvent);
                     if (event.type === 'message_end' && event.message.role === 'assistant') {
+                        // Pi saves the message as soon as its listeners return; its live row then takes the saved id.
+                        const saved = event.message;
+                        queueMicrotask(() => {
+                            const entry = agentSession.sessionManager.getLeafEntry();
+                            if (cleanedUp || entry?.type !== 'message' || entry.message.role !== 'assistant' || entry.message.timestamp !== saved.timestamp) return;
+                            safeEnqueue(`data: ${JSON.stringify({ type: 'pi_message_saved', timestamp: saved.timestamp, entryId: entry.id })}\n\n`);
+                        });
                         turnOutputTokens += Math.max(0, event.message.usage.output);
                         reportTurnUsage(turnOutputTokens);
                     }

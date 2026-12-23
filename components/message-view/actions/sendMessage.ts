@@ -1,5 +1,4 @@
 import { claudePermissionModeFromFrame, type ClaudeComposerPermissionMode } from '@/lib/claudePermissionMode'
-import { liveToolPace } from '../liveContent'
 import { matchPluginComposerSlashCommand, pluginComposerSlashInput } from '../../../lib/plugins/composerSlash'
 import { dispatchPluginCommand } from '../../../lib/plugins/commandBus'
 import { prepareComposerTurnRequest } from '@/lib/composerSubmission'
@@ -18,8 +17,8 @@ import { projectComposerContext, referencedComposerAttachments } from '@/lib/com
 import { type SendState, type ContextUsage, type SessionInfo, type SendAttachment, type ReasoningEffortLevel } from '@/lib/types'
 import { type ThreadedMessage } from '@/lib/threading'
 import { recordClientPerf } from '@/lib/clientPerf'
-import { applyClaudeLiveToolResults, extractClaudeStreamToolResults, extractClaudeStreamToolInputDelta, normalizeClaudeStreamThreadedMessage, parseClaudeStreamToolInput } from '@/lib/claudeMapper'
-import { normalizeCodexStreamArtifactMessage } from '@/lib/codexMapper'
+import { extractClaudeStreamToolResults } from '@/lib/claudeMapper'
+import { createLiveTurnFeed } from '@/lib/liveTurnFeed'
 import { normalizeSlashCommandSuggestions, type SlashCommandSuggestion } from '@/lib/slashCommands'
 import { extractCopilotPushedAttachments, extractPendingPermission, extractPermissionReply, type PendingPermission } from '@/lib/permissions'
 import { parseClaudeCommandLifecycle } from '@/lib/claudeCommandLifecycle'
@@ -29,8 +28,9 @@ import { commandResultExpectsTranscript, isNativeComposerCommandText } from '@/l
 import { deliverComposerSteer } from '@/lib/composerSteering'
 import { clearComposerQueueTarget, createComposerQueueItemId, mergeComposerAttachments, restoreComposerDraftPayload, selectComposerQueueTarget } from '@/lib/composerAttachments'
 import { type QueuedWebSend, type PendingMessageBaseline, type CopilotContextTier, type FailedSend, type SteeredSendEntry, type LiveToolActivity } from '../types'
-import { SENT_HISTORY_MAX, writePersistedSentHistory, STREAM_STALL_SENTINEL, CLAUDE_STREAM_STALL_MS } from '../constants'
-import { extractSseFrames, extractLiveToolStart, upsertThreadedMessage, updateLiveToolThreadInput, extractCompletedToolKey, completeLiveToolThread, extractLiveToolStopIndex, extractStreamingAssistantText, shouldReplaceLiveAssistantText, extractStreamingReasoningText } from '../liveStream'
+import { SENT_HISTORY_MAX, writePersistedSentHistory, STREAM_STALL_SENTINEL, STREAM_STALL_MS } from '../constants'
+import { createSseFrameReader } from '@/lib/composerStream'
+import { extractLiveToolStart, extractCompletedToolKey } from '../liveStream'
 import { buildPendingMessageBaseline, retargetPendingMessageBaseline } from '../threadedCompare'
 import { getWebComposerQueueStore } from '../composerStorage'
 import { apiRetryStatus, type LiveTurnStatus } from '@/lib/liveTurnStatus'
@@ -86,8 +86,6 @@ export type SendMessageContext = {
   setAutoFollow: Dispatch<SetStateAction<boolean>>
   pendingMessageBaselineRef: MutableRefObject<PendingMessageBaseline | null>
   messages: SessionMessage[]
-  liveToolIndexesRef: MutableRefObject<Map<number, string>>
-  liveToolInputJsonRef: MutableRefObject<Map<number, string>>
   abortControllerRef: MutableRefObject<AbortController | null>
   resumeFromMessageId: string | null
   selectedAgent: string
@@ -114,7 +112,7 @@ export type SendMessageContext = {
   removeLiveSubagentEntry: (parentId: string) => void
   setPendingPermissions: Dispatch<SetStateAction<PendingPermission[]>>
   composerQueueTargetKey: string | null
-  queueLiveAssistantText: (deltaText: string, replace: boolean) => void
+  queueLiveReply: (reply: ThreadedMessage) => void
   queueLiveReasoningText: (deltaText: string) => void
   setLiveThinkingTokens: Dispatch<SetStateAction<number>>
   flushLiveAssistantTextNow: () => void
@@ -139,12 +137,12 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
     setOptimisticContextText, clearLiveAssistantText, setLiveToolActivities,
     setLiveThreadedMessages, setLivePromptSuggestion, setLiveStatus, clearLiveSubagentText,
     setAwaitingPersistedTurn, setAutoFollow, pendingMessageBaselineRef, messages,
-    liveToolIndexesRef, liveToolInputJsonRef, abortControllerRef, resumeFromMessageId,
+    abortControllerRef, resumeFromMessageId,
     selectedAgent, selectedCopilotMode, selectedCopilotContextTier, selectedPermissionMode, setSelectedPermissionMode,
     taskBudgetTokens, enableWorkflow, fastMode, setFastMode, fastAvailable, selectedCodexApproval, setContextUsage,
     liveTurnSessionHandoffRef, composerSessions, composerOwnerKey, onFork, setSessionActionNotice,
     setSelectedCopilotMode, setLiveSlashCommands, setSessionInfo, queueLiveSubagentDelta,
-    removeLiveSubagentEntry, setPendingPermissions, composerQueueTargetKey, queueLiveAssistantText,
+    removeLiveSubagentEntry, setPendingPermissions, composerQueueTargetKey, queueLiveReply,
     queueLiveReasoningText, setLiveThinkingTokens, flushLiveAssistantTextNow, refreshSessionModels,
     setResumeFromMessageId, transientRetryTimerRef, activeWebComposerOwnerRef,
     composerQueueClaimInFlightRef, setQueuedSends,
@@ -297,7 +295,12 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           // Echo it into the live overlay immediately — it's part of the
           // running turn now, like typing in the provider's native CLI.
           const messageUuid = typeof result.messageUuid === 'string' ? result.messageUuid : undefined
-          const nextSteeredEntries = [...steeredUserTextsRef.current, { text: queueText, messageUuid }]
+          const nextSteeredEntries = [...steeredUserTextsRef.current, {
+            text: queueText,
+            messageUuid,
+            // Claude says when it reaches the message. Elsewhere it belongs where the turn stands now.
+            afterRows: session.provider === 'claude' ? undefined : composerSessions.get<ThreadedMessage[]>(composerOwnerKey, 'liveThreadedMessages', []).length,
+          }]
           steeredUserTextsRef.current = nextSteeredEntries
           setSteeredUserTexts(nextSteeredEntries)
           return
@@ -367,8 +370,6 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
   setAwaitingPersistedTurn(false)
   setAutoFollow(true)
   pendingMessageBaselineRef.current = buildPendingMessageBaseline(messages, session.sessionId)
-  liveToolIndexesRef.current.clear()
-  liveToolInputJsonRef.current.clear()
 
 
   const controller = new AbortController()
@@ -425,16 +426,14 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
 
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
-    let sseBuffer = ''
-    // A tool's input arrives a few characters at a time and is parsed from its start each time, so it
-    // is parsed when it is about to be drawn, not for every piece.
-    const unreadToolInputs = new Map<number, string>()
-    const readToolInputs = () => {
-      for (const [index, toolKey] of unreadToolInputs) {
-        const input = parseClaudeStreamToolInput(liveToolInputJsonRef.current.get(index) ?? '')
-        if (input) setLiveThreadedMessages((prev) => updateLiveToolThreadInput(prev, toolKey, input))
-      }
-      unreadToolInputs.clear()
+    const sse = createSseFrameReader()
+    /** The session as live rows name it: a new one gets its real id during its first turn. */
+    let liveSession = session
+    const feed = createLiveTurnFeed(() => liveSession)
+    let rowsShownAt = 0
+    const showLiveRows = () => {
+      rowsShownAt = Date.now()
+      setLiveThreadedMessages(feed.rows)
     }
     let firstOutputRecorded = false
     const noteFirstOutput = () => {
@@ -445,11 +444,11 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
         performance.now() - sendPerfStartedAt,
       )
     }
-    // Stall watchdog: only Claude emits server heartbeats, so only Claude can
-    // be confidently judged dead-vs-slow. Race each read against a timeout; if
-    // neither data nor a heartbeat lands within the window, treat the socket as
-    // dead and recover via reattach instead of blocking on read() for minutes.
-    const stallGuard = session.provider === 'claude'
+    // Stall watchdog. A server that sends heartbeats is never quiet for long, so once one has been
+    // heard, silence means a dead connection, not a slow turn. Race each read against a timeout and
+    // recover through the reattach path instead of blocking on read() for minutes. An older daemon
+    // sends them for Claude alone, and others are left to take their time.
+    let stallGuard = session.provider === 'claude'
     let streamStalled = false
     while (true) {
       let readResult: ReadableStreamReadResult<Uint8Array>
@@ -458,7 +457,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
         readPromise.catch(() => {}) // abandoned on stall; swallow its rejection
         let stallTimer: ReturnType<typeof setTimeout> | undefined
         const stallPromise = new Promise<typeof STREAM_STALL_SENTINEL>((resolve) => {
-          stallTimer = setTimeout(() => resolve(STREAM_STALL_SENTINEL), CLAUDE_STREAM_STALL_MS)
+          stallTimer = setTimeout(() => resolve(STREAM_STALL_SENTINEL), STREAM_STALL_MS)
         })
         const raced = await Promise.race([readPromise, stallPromise])
         if (stallTimer) clearTimeout(stallTimer)
@@ -468,15 +467,13 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
         readResult = await reader.read()
       }
       const { done, value } = readResult
-      if (done) break
-      sseBuffer += decoder.decode(value, { stream: true })
-      const { frames, remaining } = extractSseFrames(sseBuffer)
-      sseBuffer = remaining
+      // The end of the stream can hold a last frame without its closing blank line.
+      const frames = done ? sse.end(decoder.decode()) : sse.push(decoder.decode(value, { stream: true }))
 
       for (const frame of frames) {
         if (frame.event === 'heartbeat') {
-          // Liveness pulse only — receiving it already reset the stall race on
-          // this iteration; nothing else to do.
+          // Receiving it already reset the stall race on this iteration.
+          stallGuard = true
           continue
         }
 
@@ -492,6 +489,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
         if (frame.event === 'session') {
           try {
             const parsed = JSON.parse(frame.data)
+            if (typeof parsed.sessionId === 'string' && parsed.sessionId) liveSession = { ...liveSession, sessionId: parsed.sessionId }
             if (resumeFromMessageId && parsed.sessionId && parsed.sessionId !== session.sessionId) {
               liveTurnSessionHandoffRef.current = parsed.sessionId
               composerSessions.rekey(composerOwnerKey, sessionIdentityKey({ ...session, sessionId: parsed.sessionId }))
@@ -528,8 +526,14 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           try {
             const parsed = JSON.parse(frame.data) as { type?: string }
             if (parsed.type === 'busy') setLiveStatus('requesting')
+            else if (parsed.type === 'retry') setLiveStatus('retrying')
             else if (parsed.type === 'idle') setLiveStatus(null)
           } catch { /* ignore */ }
+          continue
+        }
+
+        if (frame.event === 'turn-retry') {
+          setLiveStatus('retrying')
           continue
         }
 
@@ -537,6 +541,18 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           // Todos are surfaced through the polling refresh today, but
           // catching the frame here drops it cleanly rather than letting
           // the generic JSON.parse below fail on a non-data frame.
+          continue
+        }
+
+        // The user's own `!command`: its output belongs to the row that asked for it.
+        if (frame.event === 'bash-output') {
+          try {
+            const parsed = JSON.parse(frame.data) as { command?: string; stdout?: string; stderr?: string }
+            noteFirstOutput()
+            turnProducedOutputRef.current = true
+            feed.showBash(parsed.command ?? '', parsed.stdout ?? '', parsed.stderr ?? '')
+            showLiveRows()
+          } catch { /* ignore malformed output */ }
           continue
         }
 
@@ -629,7 +645,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
               const nextSteeredEntries = lifecycleState === 'cancelled' || lifecycleState === 'discarded'
                 ? currentSteeredEntries.filter((entry) => entry.messageUuid !== commandUuid)
                 : currentSteeredEntries.map((entry) => entry.messageUuid === commandUuid
-                  ? { ...entry, state: lifecycleState }
+                  ? { ...entry, state: lifecycleState, afterRows: entry.afterRows ?? (lifecycleState === 'queued' ? undefined : feed.rows.length) }
                   : entry)
               steeredUserTextsRef.current = nextSteeredEntries
               setSteeredUserTexts(nextSteeredEntries)
@@ -680,96 +696,41 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
             })()
             if (nextQueuedSends !== queuedSendsRef.current) commitQueuedSends(nextQueuedSends)
           }
+          // Which tools are running, for the status line; their cards are rows of the feed.
           const toolStart = extractLiveToolStart(parsed)
           if (toolStart) {
-            noteFirstOutput()
-            // A tool call is a real side effect — once one starts, this turn
-            // must never be silently auto-retried (it could re-run the tool).
-            turnProducedOutputRef.current = true
-            if (parsed.type === 'stream_event') {
-              liveToolIndexesRef.current.set(toolStart.index, toolStart.key)
-              liveToolInputJsonRef.current.set(toolStart.index, '')
-            }
-            setLiveToolActivities((prev) => {
-              const existing = prev.filter((activity) => activity.key !== toolStart.key)
-              return [...existing, { key: toolStart.key, label: toolStart.label, detail: toolStart.detail, status: 'running', toolUse: 'toolUse' in toolStart ? toolStart.toolUse : undefined }]
-            })
-            const liveToolUse = 'toolUse' in toolStart ? toolStart.toolUse : undefined
-            if (liveToolUse && session.provider === 'claude') {
-              setLiveThreadedMessages((prev) => upsertThreadedMessage(prev, {
-                role: 'assistant',
-                uuid: `live-tool:${toolStart.key}`,
-                sessionId: session.sessionId,
-                provider: session.provider,
-                blocks: [{
-                  type: 'tool_thread',
-                  toolUse: liveToolUse,
-                  result: null,
-                }],
-              }))
-            }
+            setLiveToolActivities((prev) => [
+              ...prev.filter((activity) => activity.key !== toolStart.key),
+              { key: toolStart.key, label: toolStart.label, detail: toolStart.detail, status: 'running', toolUse: toolStart.toolUse },
+            ])
           }
-
-          const toolInputDelta = extractClaudeStreamToolInputDelta(parsed)
-          if (toolInputDelta) {
-            const toolKey = liveToolIndexesRef.current.get(toolInputDelta.index)
-            if (toolKey) {
-              const accumulated = `${liveToolInputJsonRef.current.get(toolInputDelta.index) ?? ''}${toolInputDelta.partialJson}`
-              liveToolInputJsonRef.current.set(toolInputDelta.index, accumulated)
-              unreadToolInputs.set(toolInputDelta.index, toolKey)
-              liveToolPace.request(readToolInputs)
-            }
-          }
-
+          const doneTools = new Set(extractClaudeStreamToolResults(parsed).map((result) => result.tool_use_id))
           const completedToolKey = extractCompletedToolKey(parsed)
-          if (completedToolKey) {
-            setLiveToolActivities((prev) => prev.map((activity) =>
-              activity.key === completedToolKey
-                ? { ...activity, status: 'done' }
-                : activity
-            ))
-            if (session.provider === 'claude') {
-              setLiveThreadedMessages((prev) => completeLiveToolThread(prev, completedToolKey))
-            }
+          if (completedToolKey) doneTools.add(completedToolKey)
+          if (doneTools.size > 0) {
+            setLiveToolActivities((prev) => prev.map((activity) => doneTools.has(activity.key) ? { ...activity, status: 'done' } : activity))
           }
 
-          const toolStopIndex = extractLiveToolStopIndex(parsed)
-          if (toolStopIndex != null && parsed.type !== 'codex_item_completed') {
-            const activityKey = liveToolIndexesRef.current.get(toolStopIndex)
-            if (activityKey) {
-              const accumulated = liveToolInputJsonRef.current.get(toolStopIndex)
-              const finalInput = accumulated ? parseClaudeStreamToolInput(accumulated) : null
-              if (finalInput) {
-                setLiveThreadedMessages((prev) => updateLiveToolThreadInput(prev, activityKey, finalInput))
-              }
-              setLiveToolActivities((prev) => prev.map((activity) =>
-                activity.key === activityKey
-                  ? { ...activity, status: 'done' }
-                  : activity
-              ))
-              if (session.provider === 'claude') {
-                setLiveThreadedMessages((prev) => completeLiveToolThread(prev, activityKey))
+          const change = feed.apply(parsed)
+          if (change) {
+            // A notice ("retrying", say) is a row too, but not the reply starting.
+            if (parsed.type !== 'system') {
+              noteFirstOutput()
+              setLiveStatus(null)
+            }
+            queueLiveReasoningText(feed.thought)
+            if (change !== 'thinking') {
+              // A reply or a tool call: this turn must never be silently retried past this point.
+              if (feed.rows.some((row) => row.role === 'assistant')) turnProducedOutputRef.current = true
+              // The row being written reads its own text; the view needs a new list only when a row
+              // comes or changes, and now and then for search and the overview.
+              if (feed.reply?.role === 'assistant') queueLiveReply(feed.reply)
+              if (change === 'rows' || Date.now() - rowsShownAt >= 1000) {
+                // Together, or a thought that has just become a row is drawn twice, there and as the current one.
+                flushLiveAssistantTextNow()
+                showLiveRows()
               }
             }
-            unreadToolInputs.delete(toolStopIndex)
-            liveToolInputJsonRef.current.delete(toolStopIndex)
-            liveToolIndexesRef.current.delete(toolStopIndex)
-          }
-
-          const deltaText = extractStreamingAssistantText(parsed)
-          if (deltaText) {
-            noteFirstOutput()
-            // Committed assistant output — don't blind-retry past this point.
-            turnProducedOutputRef.current = true
-            setLiveStatus(null)
-            queueLiveAssistantText(deltaText, shouldReplaceLiveAssistantText(parsed))
-          }
-
-          const reasoningDelta = extractStreamingReasoningText(parsed)
-          if (reasoningDelta) {
-            noteFirstOutput()
-            setLiveStatus(null)
-            queueLiveReasoningText(reasoningDelta)
           }
 
           if (parsed?.type === 'system' && parsed.subtype === 'thinking_tokens') {
@@ -781,38 +742,19 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           // refused partial from the live overlay so it doesn't linger; the
           // banner itself arrives through the normal threaded path.
           if (parsed?.type === 'system' && parsed.subtype === 'model_refusal_fallback') {
-            const retracted = Array.isArray(parsed.retracted_message_uuids)
-              ? new Set(parsed.retracted_message_uuids.filter((u: unknown): u is string => typeof u === 'string'))
-              : null
-            if (retracted && retracted.size > 0) {
-              setLiveThreadedMessages((prev) => prev.filter((m) => !retracted.has(m.uuid)))
-            }
+            feed.retract(new Set(Array.isArray(parsed.retracted_message_uuids) ? parsed.retracted_message_uuids : []))
             clearLiveAssistantText()
-          }
-
-          if (session.provider === 'claude') {
-            const results = extractClaudeStreamToolResults(parsed)
-            if (results.length) {
-              setLiveThreadedMessages(previous => applyClaudeLiveToolResults(previous, results))
-            }
-            const threaded = normalizeClaudeStreamThreadedMessage(parsed)
-            if (threaded) {
-              setLiveThreadedMessages((prev) => upsertThreadedMessage(prev, { ...threaded, providerInstanceId: session.providerInstanceId }))
-            }
-          } else if (session.provider === 'codex') {
-            const threaded = normalizeCodexStreamArtifactMessage(parsed, session.sessionId)
-            if (threaded) {
-              setLiveThreadedMessages((prev) => upsertThreadedMessage(prev, { ...threaded, providerInstanceId: session.providerInstanceId }))
-            }
+            showLiveRows()
           }
         } catch {
           /* ignore malformed stream payloads */
         }
       }
+      if (done) break
     }
 
     if (streamStalled) {
-      // The send stream went silent past CLAUDE_STREAM_STALL_MS. The turn keeps
+      // The send stream went silent past STREAM_STALL_MS. The turn keeps
       // running server-side (detachOnClientAbort), so don't interrupt it — drop
       // our dead live stream and let the persisted-window SSE + /running
       // reattach poll render the rest. Keeps the partial output visible and the
@@ -835,19 +777,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
       return
     }
 
-    sseBuffer += decoder.decode()
-
-    if (sseBuffer.trim()) {
-      const { frames } = extractSseFrames(`${sseBuffer}\n\n`)
-      for (const frame of frames) {
-        if (frame.event !== 'error') continue
-        try {
-          const parsed = JSON.parse(frame.data)
-          throw new TransientAwareSendError(parsed.error ?? 'Unknown agent error', parsed.apiErrorStatus, parsed.usageLimit as UsageLimitKind | undefined)
-        } catch (e) { throw e }
-      }
-    }
-
+    showLiveRows()
     flushLiveAssistantTextNow()
     setSendState('idle')
     setLiveStatus(null)
@@ -899,8 +829,6 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
       setLiveToolActivities([])
       setLiveThreadedMessages([])
       clearLiveSubagentText()
-      liveToolIndexesRef.current.clear()
-      liveToolInputJsonRef.current.clear()
       if (transientRetryTimerRef.current) clearTimeout(transientRetryTimerRef.current)
       transientRetryTimerRef.current = setTimeout(() => {
         transientRetryTimerRef.current = null
@@ -939,8 +867,6 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
     awaitingPersistedTurnRef.current = false
     setAwaitingPersistedTurn(false)
     pendingMessageBaselineRef.current = null
-    liveToolIndexesRef.current.clear()
-    liveToolInputJsonRef.current.clear()
     textareaRef.current?.focus()
   } finally {
     abortControllerRef.current = null

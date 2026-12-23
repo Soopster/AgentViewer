@@ -11,7 +11,7 @@ import { broadcastLiveSessionActivity, broadcastLiveSessionTurnEnd, broadcastLiv
 import { PendingRequestGoneError } from "../../../pendingRequestGone";
 import { clearRunningSession, setRunningSession } from "../../../sessionRuntime";
 import { acpPoolSize, acpPendingRequests, acquireAcpSession, closeAcpSession, getAcpSessionError, interruptAcpSession, peekAcpSession, readAcpMessagesSince, resolveAcpElicitation, respondAcpPermissionDecision, sendAcpPrompt, setAcpSessionModel, waitForAcpActivity } from "../../../acpClientPool";
-import { mapAcpBufferedMessages } from "../../../acpMapper";
+import { createAcpUpdateMapper } from "../../../acpMapper";
 import { acpAgentKindOf } from "../../../acpAgentSpawn";
 import type { TurnCheckpoint } from "../../../checkpoints";
 import { rememberSessionInstances, withSessionInstance } from "../../../sessionInstances";
@@ -104,6 +104,7 @@ export async function createAcpStream(provider: AcpProvider, sessionId: string, 
             // current tail so this SSE stream sends only updates caused by the new
             // prompt instead of replaying every prior ACP message on every send.
             let lastIndex = readAcpMessagesSince(sessionId, Number.MAX_SAFE_INTEGER).latestIndex;
+            const mapUpdate = createAcpUpdateMapper(sessionId, provider);
             let claimedTurn = false;
             try {
                 if (requestAborted && !detachOnClientAbort)
@@ -128,9 +129,9 @@ export async function createAcpStream(provider: AcpProvider, sessionId: string, 
                     if (messages.length > 0) {
                         lastIndex = latestIndex;
                         broadcastLiveSessionActivity(provider, sessionId);
-                        const mapped = mapAcpBufferedMessages(sessionId, provider, messages);
-                        for (const msg of mapped) {
-                            safeEnqueue(`data: ${JSON.stringify({ type: 'acp_message', message: msg })}\n\n`);
+                        for (const entry of messages) {
+                            const mapped = mapUpdate(entry);
+                            if (mapped) safeEnqueue(`data: ${JSON.stringify({ type: 'acp_message', ...mapped })}\n\n`);
                         }
                     }
                     const entry = peekAcpSession(sessionId);

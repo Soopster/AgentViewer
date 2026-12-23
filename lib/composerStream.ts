@@ -36,6 +36,34 @@ export function extractSseFrames(buffer: string): { frames: SseFrame[]; remainin
   }
 }
 
+/** Reads frames off a stream in pieces. A frame can be megabytes and arrive in hundreds of them, so only the new text is searched. */
+export function createSseFrameReader() {
+  let buffer = ''
+  let heldReturn = ''
+  const push = (piece: string): SseFrame[] => {
+    let next = heldReturn + piece
+    heldReturn = next.endsWith('\r') ? '\r' : ''
+    if (heldReturn) next = next.slice(0, -1)
+    if (next.includes('\r')) next = next.replace(/\r\n/g, '\n')
+    const from = Math.max(0, buffer.length - 1)
+    buffer += next
+    if (buffer.indexOf('\n\n', from) < 0) return []
+    const { frames, remaining } = extractSseFrames(buffer)
+    buffer = remaining
+    return frames
+  }
+  return {
+    push,
+    /** What is left once the stream closes: its last frame may lack the closing blank line. */
+    end(piece = ''): SseFrame[] {
+      const frames = push(piece)
+      const rest = buffer
+      buffer = heldReturn = ''
+      return rest.trim() ? [...frames, ...extractSseFrames(`${rest}\n\n`).frames] : frames
+    },
+  }
+}
+
 export function extractTextContent(content: unknown): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''

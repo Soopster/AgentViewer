@@ -110,6 +110,10 @@ try {
   console.log('Views: each mod view is a catalog surface with its own command, on the Web round trip too; a command into another plugin is refused.')
 
   const { streamViewSessionTurn } = await import('../lib/sessionBackend')
+  const { applyPluginBeforeTurn } = await import('../lib/plugins/serverBehaviors')
+  const patched = async (message: string) => (await applyPluginBeforeTurn({ target: { provider: 'codex', sessionId: 'fixture' }, signal: new AbortController().signal, body: { message } })).message
+  assert.equal(await patched('hello'), 'hello [mod:fixture]')
+  assert.equal(await patched('!echo hi'), '!echo hi', 'a shell command reaches the shell as it was typed')
   const send = (message: string) => streamViewSessionTurn({ provider: 'codex', sessionId: 'fixture', body: { message }, signal: new AbortController().signal })
   assert.equal((await send('hello')).status, 200)
   assert.equal(submissions.at(-1)!.message, 'hello [mod:fixture]', 'beforeTurn patched the message on the shared send path')

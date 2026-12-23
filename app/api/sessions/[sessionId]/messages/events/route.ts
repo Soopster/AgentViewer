@@ -152,6 +152,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
   let lastReadMs = 0
   let lastReadEnd = 0
   let refetchTimer: ReturnType<typeof setTimeout> | undefined
+  let refetchDue = 0
   let fallbackTimer: ReturnType<typeof setTimeout> | undefined
   let heartbeatTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -240,11 +241,18 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
 
   const scheduleRefetch = (debounceMs: number = refetchDebounceMs) => {
     if (signal.aborted) return
-    if (refetchTimer) return
+    const delay = refetchDelay(debounceMs, lastReadMs, performance.now() - lastReadEnd)
+    const due = performance.now() + delay
+    // A finished message must not wait behind the slower refresh its own streaming asked for.
+    if (refetchTimer) {
+      if (due >= refetchDue) return
+      clearTimeout(refetchTimer)
+    }
+    refetchDue = due
     refetchTimer = setTimeout(() => {
       refetchTimer = undefined
       void refetch()
-    }, refetchDelay(debounceMs, lastReadMs, performance.now() - lastReadEnd))
+    }, delay)
   }
 
   const scheduleFallback = () => {
@@ -691,6 +699,7 @@ async function pumpCodex({ sessionId, provider, limit, backfill, offset, media, 
       if (method === 'error') {
         // ErrorNotification carries a TurnError on `.error`, not a flat message.
         const params = event.notification.params as ErrorNotification
+        if (params.willRetry) continue
         enqueue('error', { error: params.error?.message ?? 'Codex error' })
         close()
         return

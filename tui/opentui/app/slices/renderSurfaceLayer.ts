@@ -22,7 +22,7 @@ import { type TuiDiffLayout, type TuiTranscriptWidth } from '../../../../lib/tui
 import { type ProtocolRunSnapshot } from '../../../../lib/agentProtocol'
 import { type SendState, type Session } from '../../../../lib/types'
 import { type SplitPaneOrientation } from '../../splitPaneState'
-import { type MenuPoint, type PaneFocus } from '../types'
+import { type LiveTurnBaseline, type MenuPoint, type PaneFocus } from '../types'
 import { SURFACE_PANEL_MIN_ROWS, SURFACE_PANEL_MIN_WIDTH, SURFACE_PANEL_MAX_WIDTH } from '../layoutConstants'
 import { clamp } from '../util'
 import { type WindowSurfaceId, type SplitPaneHandle } from '../SplitTranscriptPane'
@@ -76,7 +76,7 @@ export type UseRenderSurfaceLayerGroupContext = {
   transcriptView: TuiTranscriptView
   viewSpec: ViewSpec
   splitPaneLiveMessages: Map<string, ThreadedMessage[]>
-  liveTranscriptBaselineRef: React.RefObject<Map<string, { count: number; lastFingerprint: string | null; sequenceFingerprint: string; startedAt: number; }>>
+  liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   splitPaneRunningKeys: Set<string>
   badgeForWindow: (key: string, compact?: boolean) => string | null
   watchedCoordinator: ProtocolRunSnapshot | null
