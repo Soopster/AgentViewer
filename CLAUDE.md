@@ -477,6 +477,12 @@ so showing a kept one bumps `tailRequest`.
 (`lib/trailingPace.ts` in `lib/sessionReads.ts`): a running turn changes the transcript on every poll.
 Removing a session cancels its waiting run, or it would be indexed again after deletion.
 
+**Small reads asked for at the same moment travel as one request** (`lib/web/batch.ts`, `/api/web/batch`). Chrome opens six
+connections to a host and two are event streams, so opening a session's ~11 reads queued behind each other. Read with
+`fetchJson`, `readJson` or `sharedJson`, never a bare `fetch`, and a GET listed in `lib/web/batchRoutes.ts` joins in; answers stream back
+one by one, and whatever a batch leaves out is asked for alone. List only small JSON GETs declared `read` in `routeScopes.ts`, never a
+transcript. `webReaderBootstrapSmoke.ts` (in `routes:smoke`).
+
 **A live re-read waits in proportion to what the last one cost** (`lib/web/refetchDelay.ts`, applied
 in the events route's window pump). A busy turn finishes several messages a second, and on a long
 session each re-read is about 100ms of parsing, so back-to-back reads held half a core.

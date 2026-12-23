@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/web/batch'
 import type { Session } from '../../../lib/types'
 import type { RefObject } from 'react'
 import { type Dispatch, type SetStateAction } from 'react'
@@ -72,9 +73,7 @@ export function runBridgeLoadEffect(ctx: BridgeLoadEffectContext) {
     try {
       const query = new URLSearchParams({ provider: session.provider ?? 'claude', sessionId: session.sessionId })
       if (session.providerInstanceId) query.set('providerInstanceId', session.providerInstanceId)
-      const res = await fetch(`/api/bridge-messages?${query}`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json() as { messages: Array<{ kind: 'sent' | 'reply'; text: string; timestamp: string }> }
+      const data = await readJson<{ messages: Array<{ kind: 'sent' | 'reply'; text: string; timestamp: string }> }>(`/api/bridge-messages?${query}`, 'Bridge messages could not be read')
       if (isMounted) {
         setBridgeTranscriptEntries(data.messages)
         persistedBridgeCountRef.current = data.messages.length

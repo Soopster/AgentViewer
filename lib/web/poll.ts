@@ -1,4 +1,5 @@
 // Polling for the Web app that costs nothing while nobody is looking.
+import { fetchJson, type JsonResponse } from './batch'
 
 export type PollOptions = {
   /** Interval while the page is hidden. Omit to stop until it is visible again. */
@@ -53,7 +54,7 @@ export function startPoll(task: () => unknown, everyMs: number, options: PollOpt
   }
 }
 
-export type SharedJson = { ok: boolean; status: number; body: unknown }
+export type SharedJson = JsonResponse
 
 const shared = new Map<string, { finishedAt?: number; read: Promise<SharedJson> }>()
 
@@ -64,8 +65,7 @@ export function sharedJson(url: string, maxAgeMs = 0): Promise<SharedJson> {
   if (held && (held.finishedAt === undefined || now - held.finishedAt < maxAgeMs)) return held.read
   const entry = {
     finishedAt: undefined as number | undefined,
-    read: fetch(url, { cache: 'no-store' }).then(async response =>
-      ({ ok: response.ok, status: response.status, body: await response.json().catch(() => null) })),
+    read: fetchJson(url),
   }
   shared.set(url, entry)
   const discard = () => { if (shared.get(url) === entry) shared.delete(url) }

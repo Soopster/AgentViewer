@@ -4,7 +4,7 @@ import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import { useCallback } from 'react'
 import { type SessionInfo, type SessionModelInfo } from '@/lib/types'
-import { readJsonResponse } from '@/lib/httpResponse'
+import { readJson } from '@/lib/web/batch'
 import { messageToCopyText } from '@/lib/threadedMessageText'
 import { type TimelineRow, type CopilotContextTier } from '../types'
 import { withProviderQuery } from '../threadedCompare'
@@ -57,8 +57,7 @@ export function useBuildBookmarkMetaGroup(ctx: UseBuildBookmarkMetaGroupContext)
   const refreshSessionModels = useCallback(({ preserveSelection }: { preserveSelection: boolean }) => {
     if (!modelSessionId) return
     setModelsLoading(true)
-    fetch(withProviderQuery(`/api/sessions/${modelSessionId}/models`, modelSessionProvider, modelSessionProviderInstanceId))
-      .then(readJsonResponse)
+    readJson<any>(withProviderQuery(`/api/sessions/${modelSessionId}/models`, modelSessionProvider, modelSessionProviderInstanceId), 'Models could not be read')
       .then(data => {
         if (data.error) return
         const nextModels = Array.isArray(data.models) ? data.models.filter((model: SessionModelInfo) => normalizeSelectValue(model.value)) : []

@@ -7,6 +7,7 @@ import { createContext, use, useEffect, useMemo, useState } from 'react'
 import remarkGfm from 'remark-gfm'
 import type { PluggableList } from 'unified'
 import { remarkGithubReferences } from '@/lib/github/autolink'
+import { readJson } from '@/lib/web/batch'
 import type { GithubLinkPreview, GithubRepoRef } from '@/lib/github/types'
 
 type GithubRepoValue = { cwd: string; repo: GithubRepoRef | null }
@@ -18,12 +19,7 @@ const previewReads = new Map<string, { at: number; read: Promise<GithubLinkPrevi
 const PREVIEW_TTL_MS = 60_000
 const MAX_PREVIEWS = 200
 
-async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url)
-  const body = await response.json().catch(() => ({})) as T & { error?: string }
-  if (!response.ok) throw new Error(body.error ?? `Request failed (${response.status})`)
-  return body
-}
+const getJson = <T,>(url: string) => readJson<T>(url, 'Request failed')
 
 function readRepo(cwd: string): Promise<GithubRepoRef | null> {
   let read = repoReads.get(cwd)

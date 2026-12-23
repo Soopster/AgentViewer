@@ -9,6 +9,7 @@ try {
     const path = String(input)
     calls.push(path)
     if (path === '/api/web/startup') return new Promise(resolve => { respondToStartup = resolve })
+    if (path === '/api/web/batch') return Response.json(null, { status: 404 })
     return Response.json({ source: path })
   }
   const startup = createWebStartupReader()
@@ -22,7 +23,7 @@ try {
   assert.deepEqual(results.map(result => (result.body as { source: string }).source), [
     'startup', 'startup', 'startup', '/api/views', '/api/spaces',
   ])
-  assert.deepEqual(calls, ['/api/web/startup', '/api/views', '/api/spaces'])
+  assert.deepEqual(calls, ['/api/web/startup', '/api/web/batch', '/api/views', '/api/spaces'])
   assert.deepEqual((await startup.read('/api/views')).body, { source: '/api/views' })
 } finally {
   globalThis.fetch = fetchBefore

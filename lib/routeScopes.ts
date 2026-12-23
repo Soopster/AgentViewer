@@ -39,7 +39,6 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/sessions/[sessionId]/messages/[uuid]/raw': { GET: 'write' },
   '/api/sessions/[sessionId]/messages/[uuid]/image': { GET: 'read' },
   '/api/sessions/[sessionId]/messages/earlier': { GET: 'read' },
-  '/api/sessions/[sessionId]/reader': { GET: 'read' },
   '/api/sessions/[sessionId]/models': { GET: 'read' },
   '/api/sessions/[sessionId]/diagnostics': { GET: 'read' },
   '/api/sessions/[sessionId]/plan-limits': { GET: 'read' },
@@ -126,6 +125,8 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/projects': { GET: 'read', POST: 'write', PUT: 'write' },
   '/api/chief-of-staff': { GET: 'read', POST: 'write' },
   '/api/web/startup': { GET: 'read' },
+  // Several GETs in one request; it answers only routes declared `read` here.
+  '/api/web/batch': { POST: 'read' },
   '/api/sidebar-preferences': { GET: 'read', PATCH: 'write' },
   '/api/spaces': { GET: 'read', POST: 'write' },
   '/api/provider/instances': { GET: 'read' },

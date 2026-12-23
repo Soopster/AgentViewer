@@ -1,5 +1,6 @@
 'use client'
 
+import { readJson } from '@/lib/web/batch'
 import { startPoll } from '@/lib/web/poll'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CircleCheck, Pause, Pencil, Play, Target, Trash2, X } from 'lucide-react'
@@ -84,10 +85,8 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
     if (!current) return null
     const requestId = ++requestIdRef.current
     try {
-      const response = await fetch(goalUrl(current), { cache: 'no-store', signal })
-      const data = await response.json().catch(() => ({})) as { goal?: SessionGoal | null; error?: string }
+      const data = await readJson<{ goal?: SessionGoal | null }>(goalUrl(current), 'Goal read failed', signal)
       if (signal.aborted || requestId !== requestIdRef.current) return null
-      if (!response.ok) throw new Error(data.error ?? `Goal read failed (${response.status})`)
       const next = data.goal ?? null
       setGoal(next)
       return next

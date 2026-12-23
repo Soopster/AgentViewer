@@ -18,6 +18,7 @@ import type { PersistedSearchResponse } from '../../lib/session-index/types'
 import { buildPrHandoffPrompt, resolvePrNextAction } from '../../lib/github/prWork'
 import { githubRepoArgument } from '../../lib/github/links'
 import { readGitSummary, subscribeGitSummary } from '../../lib/web/gitSummary'
+import { sharedJson } from '../../lib/web/poll'
 import type { GithubPrDetail } from '../../lib/github/types'
 import { tightestPlanLimit } from '../../lib/sessionStripStats'
 import type { ClaudePlanLimits } from '../../lib/claudePlanLimits'
@@ -48,8 +49,8 @@ function pollJson<T>(url: string, read: (body: T) => void, next: () => number): 
   const load = async () => {
     try {
       if (document.visibilityState !== 'hidden') {
-        const response = await fetch(url)
-        if (response.ok && live) read(await response.json() as T)
+        const response = await sharedJson(url, 1000)
+        if (response.ok && live) read(response.body as T)
       }
     } catch { /* the last reading stays */ }
     if (live) timer = setTimeout(() => { void load() }, next())

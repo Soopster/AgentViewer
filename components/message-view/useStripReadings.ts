@@ -2,6 +2,7 @@
 // The strip's readings the web has to fetch: Claude plan windows and the linked
 // pull request. Each is asked for only while the view shows it.
 import { useEffect, useState } from 'react'
+import { sharedJson } from '@/lib/web/poll'
 import { githubRepoArgument } from '@/lib/github/links'
 import { stripLimitEntries, stripPrEntry, type StripStatEntry } from '@/lib/sessionStripStats'
 import type { ClaudePlanLimits } from '@/lib/claudePlanLimits'
@@ -18,8 +19,8 @@ function usePolled<T>(url: string | null, everyMs: number): T | null {
     let live = true
     const load = () => {
       if (document.visibilityState === 'hidden') return
-      void fetch(url).then(async (response) => {
-        if (response.ok && live) setRead({ url, value: await response.json() as T })
+      void sharedJson(url, 1000).then(response => {
+        if (response.ok && live) setRead({ url, value: response.body as T })
       }).catch(() => { /* the last reading stays */ })
     }
     load()
