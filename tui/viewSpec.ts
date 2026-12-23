@@ -159,6 +159,8 @@ export type ViewSpec = {
   turnBoundaries: ViewTurnBoundaries
   turnFooter: boolean
   showThinking: boolean
+  showClaudeSummaries: boolean
+  showBackgroundNotifications: boolean
   showSubagents: boolean
   /** Day separators and time-gap rules. */
   timeMarkers: boolean
@@ -375,7 +377,7 @@ const CARDS: ViewSpec = {
   stripFolder: true, stripGit: 'full', stripHints: true, stripLayout: 'stats-left',
   stripLimits: 'tightest', stripPr: false, stripTokens: false, stripCache: false, stripLines: false, stripDuration: false, stripPlugins: true, stripRows: 'one',
   cardFilter: 'all', toolGrouping: 'none', agentCards: 'none', foldDefault: 'default', dimAutoFolded: false,
-  turnBoundaries: 'rules', turnFooter: false, showThinking: true, showSubagents: true, timeMarkers: true,
+  turnBoundaries: 'rules', turnFooter: false, showThinking: true, showClaudeSummaries: true, showBackgroundNotifications: true, showSubagents: true, timeMarkers: true,
   iconSet: 'standard', messageLayout: 'markers', promptMarker: '❯', replyMarker: 'tone', markerColor: 'role', promptBand: 'stream', promptRule: true,
   userBold: true, thinking: 'tone', toolRows: 'default', activityMarker: 'static',
   turnRuleGlyph: '─', diffMarkers: 'plain', toolHints: true, timeFormat: 'auto', toolColors: 'themed', toolLabels: 'default', cardBorder: 'single', promptRuleStyle: 'heavy', taskMarkers: 'box', tableBorder: 'single', hangIndent: true, cardGap: 'auto', markerAccent: 'default', proseColumns: 'auto', toolWidth: 'auto',
@@ -533,6 +535,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'dimAutoFolded', section: 'Content', label: 'Dim folded tools', help: 'Folded technical cards drawn in the quiet style.', options: ON_OFF },
   { key: 'turnBoundaries', section: 'Content', label: 'Turn boundaries', help: 'What separates one turn from the next.',
     options: [{ value: 'rules', label: 'rules' }, { value: 'summary-only', label: 'summary rules' }, { value: 'summary-line', label: 'summary line', terminalOnly: true }, { value: 'timed-line', label: 'duration and time', terminalOnly: true }, { value: 'gaps', label: 'blank gaps' }, { value: 'none', label: 'none' }] },
+  { key: 'showClaudeSummaries', section: 'Content', label: 'Claude summaries', help: 'Show standalone Claude thinking text as progress summaries.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
+  { key: 'showBackgroundNotifications', section: 'Content', label: 'Background notices', help: 'Show task notifications, including completed and failed background commands.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
   { key: 'showThinking', section: 'Content', label: 'Thinking', help: 'Show or hide the model\'s reasoning blocks.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
   { key: 'showSubagents', section: 'Agents', label: 'Subagent messages', help: 'Show or hide what spawned subagents said.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
   { key: 'timeMarkers', section: 'Content', label: 'Dates and gaps', help: 'Day separators and "2h later" rules between messages.', options: ON_OFF },
@@ -1065,7 +1069,7 @@ export const WEB_VIEW_FIELDS: ReadonlySet<ViewSpecKey> = new Set<ViewSpecKey>([
   'diffLayout', 'stickyHeaders', 'promptNavigation', 'sessionRail', 'contextSidebar', 'composerWidth',
   'composer', 'composerStatus', 'composerBorder', 'composerSize', 'workingAnimation',
   'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripPlugins', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
-  'showThinking', 'showSubagents', 'turnBoundaries', 'thinking',
+  'showThinking', 'showClaudeSummaries', 'showBackgroundNotifications', 'showSubagents', 'turnBoundaries', 'thinking',
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
   'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',

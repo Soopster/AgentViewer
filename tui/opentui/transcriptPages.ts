@@ -201,7 +201,7 @@ export class TranscriptPages {
       const end = Math.min(total - (query.skip ?? 0), query.offset === undefined ? total : query.offset + count)
       return { start: Math.max(0, end - count), end: Math.max(0, end) }
     }
-    const cacheKey = JSON.stringify([key, query.scrollback?.showThinking, query.scrollback?.showSubagents])
+    const cacheKey = JSON.stringify([key, query.scrollback])
     let transient: CompiledDisplay['parts'] | undefined
     let direct: PageRange | undefined
     let sheet = this.documents.get(cacheKey)

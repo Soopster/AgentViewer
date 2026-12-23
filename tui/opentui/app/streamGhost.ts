@@ -13,7 +13,15 @@ export function isStreamGhostCard(card: TuiTranscriptCard): boolean {
   return !hasTranscriptText(card.lines) && !hasExpandedContent(card)
 }
 
+export function visibleTranscriptContent(card: TuiTranscriptCard, view: import('../scrollbackDocument').ScrollbackView) {
+  if (!view.showSubagents && card.subagentDepth) return false
+  if (card.contentKind === 'summary') return view.showClaudeSummaries !== false
+  if (card.contentKind === 'notification') return view.showBackgroundNotifications !== false
+  return view.showThinking || !isThinkingOnlyCard(card)
+}
+
 export function isThinkingOnlyCard(card: TuiTranscriptCard): boolean {
+  if (card.contentKind) return card.contentKind === 'thinking'
   return Boolean(card.thinkingTranscript) || (card.lines.length > 0 && card.lines.every(line => line.tone === 'thinking'))
 }
 

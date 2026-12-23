@@ -115,6 +115,31 @@ assert.ok(sharedDefault)
 assert.equal(sharedDefault.name, 'My Default')
 assert.equal(customViewSpec(sharedDefault).messageLayout, 'continuous')
 assert.equal(customViewSpec(sharedDefault).iconSet, 'slant')
+const { visibleCardsForTranscriptView, lightweightTranscriptRows } = await import('./app/transcriptRows')
+const { scrollbackGroups } = await import('./scrollbackDocument')
+const { visibleTranscriptMessages } = await import('../../lib/transcriptVisibility')
+const visibilityMessages = buildThreadedMessages([
+  { ...message('assistant', [{ type: 'thinking', thinking: 'Tracing the leak.' }]), provider: 'claude' },
+  message('user', '<task-notification><task-id>check</task-id><summary>Check completed</summary></task-notification>'),
+  { ...message('assistant', [{ type: 'thinking', thinking: 'Reasoning', reasoning: { tokens: 8 } }]), provider: 'codex' },
+  message('assistant', 'Ordinary answer'),
+])
+const visibilityCards = formatTranscriptCards(visibilityMessages)
+assert.deepEqual(visibilityCards.map(card => card.contentKind), ['summary', 'notification', 'thinking', undefined])
+assert.match(visibilityCards[0]!.lines[0]!.text, /Tracing the leak.*summary/)
+assert.equal(visibilityCards[1]!.role, 'assistant')
+const defaults = customViewSpec(sharedDefault)
+assert.deepEqual([defaults.showClaudeSummaries, defaults.showBackgroundNotifications, defaults.showThinking], [true, true, false])
+for (let mask = 0; mask < 8; mask++) {
+  const overrides = { showClaudeSummaries: !!(mask & 1), showBackgroundNotifications: !!(mask & 2), showThinking: !!(mask & 4) }
+  const spec = customViewSpec(normalizeCustomViews([{ ...seededView, base: 'scrollback', overrides }])[0]!)
+  const expected = visibilityMessages.filter((_, i) => i === 3 || (mask & (1 << i))).map(row => row.uuid)
+  const rows = visibilityCards.map(card => ({ card }))
+  assert.deepEqual([...scrollbackGroups(rows, spec, row => row.card)].flat().map(row => row.card.key), expected)
+  assert.deepEqual(visibleCardsForTranscriptView(visibilityCards, spec).map(card => card.key), expected)
+  assert.deepEqual(lightweightTranscriptRows(visibilityCards, spec).map(card => card.key), expected)
+  assert.deepEqual(visibleTranscriptMessages(visibilityMessages, spec).map(row => row.uuid), expected)
+}
 for (const iconSet of ['nerd-font', 'powerline'] as const) {
   const preset = getPluginViews().find(view => view.id === `view-studio.${iconSet}`)
   assert.ok(preset)

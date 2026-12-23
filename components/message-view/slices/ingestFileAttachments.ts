@@ -16,6 +16,8 @@ import { useState, useRef, useCallback, useMemo, useSyncExternalStore } from 're
 import { type SendAttachment } from '@/lib/types'
 import { blockParsersVersion, subscribeBlockParsers } from '@/lib/blockRegistry'
 import { readJsonResponse } from '@/lib/httpResponse'
+import { useWebViewStyle } from '../webViewStyle'
+import { visibleTranscriptMessages } from '@/lib/transcriptVisibility'
 import { buildThreadedMessages, buildThreadedMessagesIncremental, computeTurnDurationsMs, stripToolCallBlocks, type IncrementalThreadingCache, type ThreadedMessage } from '@/lib/threading'
 import { measureSync } from '@/lib/clientPerf'
 import { pathBasename } from '@/lib/projectPaths'
@@ -324,9 +326,11 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
   }, [focusComposer, sessionCapabilities?.resumeAtMessage, inputTextRef, setInputText, setAttachments])
 
   const threadedFull = useThreadedTranscript(messages, prevThreadingRef, threadedCacheRef)
+  const { showThinking, showClaudeSummaries, showBackgroundNotifications } = useWebViewStyle()
   const threaded = useMemo(
-    () => (showTools ? threadedFull : stripToolCallBlocks(threadedFull)),
-    [threadedFull, showTools],
+    () => visibleTranscriptMessages(showTools ? threadedFull : stripToolCallBlocks(threadedFull),
+      { showThinking, showClaudeSummaries, showBackgroundNotifications }),
+    [threadedFull, showTools, showThinking, showClaudeSummaries, showBackgroundNotifications],
   )
   const turnDurations = useMemo(() => computeTurnDurationsMs(threadedFull), [threadedFull])
 

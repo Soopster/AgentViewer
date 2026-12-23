@@ -41,6 +41,7 @@ export type TuiTranscriptCodeBlock = {
 }
 
 export type TuiTranscriptCard = {
+  contentKind?: ReturnType<typeof import('../../lib/transcriptVisibility').transcriptContentKind>
   thinkingTranscript?: boolean
   images?: string[]
   asyncQuestions?: import('../../lib/permissions').PendingQuestion[]

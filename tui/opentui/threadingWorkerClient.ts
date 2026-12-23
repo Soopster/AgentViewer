@@ -1074,7 +1074,7 @@ export async function readTranscriptRange(query: PageQuery, signal?: AbortSignal
   const owner = sessionIdentityKey(query.session)
   const key = JSON.stringify([owner, query.revision, query.generation,
     query.density, query.showToolCalls, query.count, query.skip ?? 0, query.offset,
-    query.scrollback?.showThinking, query.scrollback?.showSubagents, query.knownDirectory])
+    query.scrollback, query.knownDirectory])
   const w = ensureWorker()
   let flight = pageFlights.get(key)
   if (!flight) {

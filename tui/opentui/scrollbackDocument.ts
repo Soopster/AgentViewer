@@ -1,13 +1,13 @@
 import { linkScrollbackPositions } from './scrollbackPositions'
 import type { TuiTranscriptCard as Card } from '../format'
 import { mergeFileEditStats } from '../../lib/turnEditStats'
-import { isStreamGhostCard, isThinkingOnlyCard, streamGroupKey } from './app/streamGhost'
+import { isStreamGhostCard, visibleTranscriptContent, streamGroupKey } from './app/streamGhost'
 import { mergeSubagentRun } from './app/subagentCards'
 import { latestTaskStrip, type TaskStripState } from './app/todoStripModel'
 import { canonicalToolName } from '../format/tools'
 import type { PageRow } from './transcriptPages'
 
-export type ScrollbackView = { showThinking: boolean; showSubagents: boolean }
+export type ScrollbackView = import('../../lib/transcriptVisibility').TranscriptVisibility & { showThinking: boolean; showSubagents: boolean }
 // Only the navigation fields cross the worker boundary for offscreen rows.
 // Keep prompt previews for sticky headers and the outline, never reply bodies.
 // Use contiguous numeric columns for height and activity scans. A pane
@@ -92,8 +92,7 @@ function* visibleRows(input: Iterable<PageRow>, view: ScrollbackView, hydrate: (
   const merge = () => agents.length === 1 ? agents[0]! : { card: mergeSubagentRun(agents.map(hydrate)) }
   for (const row of input) {
     const { card } = row
-    if (card.category === 'system' || (!view.showThinking && isThinkingOnlyCard(card))
-      || (!view.showSubagents && card.subagentDepth)) continue
+    if (card.category === 'system' || !visibleTranscriptContent(card, view)) continue
     if (card.subagents) {
       agents.push(row)
       continue

@@ -12,7 +12,7 @@ export type WebViewStyle = Partial<ViewSpec>
 export const WEB_STYLE_FIELDS = [
   'composer', 'composerStatus', 'composerBorder', 'composerSize', 'workingAnimation',
   'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripPlugins', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
-  'showThinking', 'showSubagents', 'turnBoundaries', 'thinking',
+  'showThinking', 'showClaudeSummaries', 'showBackgroundNotifications', 'showSubagents', 'turnBoundaries', 'thinking',
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
   'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',

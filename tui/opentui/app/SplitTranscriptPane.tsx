@@ -464,7 +464,8 @@ export function SplitTranscriptPaneInner({
   const { cards, status, error, range, detail: persistedPaneDetail } = useTranscriptCards({
     session, density, showToolCalls, focused, active,
     shouldYield: shouldYieldToForeground,
-    scrollback: indexed ? { showThinking: viewSpec.showThinking, showSubagents: viewSpec.showSubagents } : undefined,
+    scrollback: indexed ? { showThinking: viewSpec.showThinking, showSubagents: viewSpec.showSubagents,
+      showClaudeSummaries: viewSpec.showClaudeSummaries, showBackgroundNotifications: viewSpec.showBackgroundNotifications } : undefined,
     offset: pageOffset,
     pageSize: !background ? undefined
       : indexed ? (pageOffset === undefined ? scrollbackTailSize(height, paneCount) : READER_CARD_WINDOW * 2)
@@ -534,7 +535,7 @@ export function SplitTranscriptPaneInner({
       suffix = cards.slice(prefix).filter(card => !liveKeys.has(card.key)).concat(liveCards)
     }
     const merged = withLiveSuffix(cards, prefix, suffix)
-    return streamGrouping ? lightweightTranscriptRows(merged) : visibleCardsForTranscriptView(merged, viewSpec)
+    return streamGrouping ? lightweightTranscriptRows(merged, viewSpec) : visibleCardsForTranscriptView(merged, viewSpec)
   }, [cards, liveCards, viewSpec, streamGrouping, scrollbackPage])
   // Counted against the persisted cards: live cards are additions and must not
   // push history out of the window while a turn streams. Kept with the

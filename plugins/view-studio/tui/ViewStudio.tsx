@@ -316,8 +316,17 @@ function specimenSource() {
 const NOOP = () => {}
 const NO_SET = new Set<string>()
 
-function ViewSpecimen({ spec, theme, width, density, cursor }: { spec: ViewSpec; theme: TuiThemePalette; width: number; density: TuiDensity; cursor: boolean }) {
-  const cards = useMemo(() => visibleCardsForTranscriptView(specimenSource(), spec), [spec])
+const visibilitySample = formatTranscriptCards(buildThreadedMessages([
+  { type: 'assistant', uuid: 'summary', session_id: 'sample', provider: 'claude', parent_tool_use_id: null,
+    message: { role: 'assistant', content: [{ type: 'thinking', thinking: 'Checking the build cache.' }] } },
+  { type: 'user', uuid: 'notice', session_id: 'sample', provider: 'claude', parent_tool_use_id: null,
+    message: { role: 'user', content: '<task-notification><task-id>build</task-id><summary>Background build finished</summary></task-notification>' } },
+  { type: 'assistant', uuid: 'thought', session_id: 'sample', provider: 'codex', parent_tool_use_id: null,
+    message: { role: 'assistant', content: [{ type: 'thinking', thinking: 'Compare build times.' }] } },
+]))
+
+function ViewSpecimen({ spec, theme, width, density, cursor, visibility }: { visibility: boolean; spec: ViewSpec; theme: TuiThemePalette; width: number; density: TuiDensity; cursor: boolean }) {
+  const cards = useMemo(() => visibleCardsForTranscriptView(visibility ? visibilitySample : specimenSource(), spec), [spec, visibility])
   const landmarks = useMemo(() => computeAllLandmarks(
     cards, -1, -1, 0, null, spec.flow === 'stream', viewQuietTurns(spec), spec.timeMarkers, undefined,
     viewPlainTurnSummary(spec) ? historicalTurnSummaries(cards, spec.turnBoundaries === 'timed-line', spec.timeFormat) : undefined,
@@ -498,7 +507,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
                 : marked('header') ? <Placeholder theme={theme} text={focusMode ? 'focus mode hides the header' : 'reader header off'} /> : null}
               <MockRow theme={theme} marked={marked('cards')}>
                 {focus === 'transcriptIconSet' ? <text fg={theme.muted} wrapMode="none">{`${tuiIcon(spec.transcriptIconSet ?? spec.iconSet, 'success', '●')} Result  ${tuiIcon(spec.transcriptIconSet ?? spec.iconSet, 'error', '×')} Error`}</text> : null}
-                <ViewSpecimen spec={spec} theme={theme} width={columnWidth} density={density} cursor={spec.cursor === 'card'} />
+                <ViewSpecimen visibility={focus === 'showClaudeSummaries' || focus === 'showBackgroundNotifications' || focus === 'showThinking'} spec={spec} theme={theme} width={columnWidth} density={density} cursor={spec.cursor === 'card'} />
               </MockRow>
               {hint
                 ? <MockRow theme={theme} marked={marked('hint')}><text fg={theme.dim} wrapMode="none">{streamLandmarkText(hint, columnWidth, viewPlainTurnSummary(spec))}</text></MockRow>

@@ -33,7 +33,7 @@ export function useTranscriptCards({ session, density, showToolCalls, active, fo
   const revision = sessionTranscriptUpdatedAt(session)
   const paged = loader.readRange && pageSize && !active && !focused && revision !== undefined ? pageSize : undefined
   const [generation, setGeneration] = useState(0)
-  const request = paged ? JSON.stringify([owner, revision, generation, paged, scrollback?.showThinking, scrollback?.showSubagents, offset]) : null
+  const request = paged ? JSON.stringify([owner, revision, generation, paged, scrollback, offset]) : null
   const [failed, setFailed] = useState<string | null>(null)
   const useRange = request !== null && request !== failed
   const cachedCards = () => {

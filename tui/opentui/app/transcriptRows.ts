@@ -1,6 +1,6 @@
 import { hasCardImages, hasCardPatch } from '../transcriptBodies'
 import { projectLiveSuffix } from './liveProjection'
-import { isStreamGhostCard, isThinkingOnlyCard, streamGroupKey } from './streamGhost'
+import { isStreamGhostCard, isThinkingOnlyCard, visibleTranscriptContent, streamGroupKey } from './streamGhost'
 export { isStreamGhostCard } from './streamGhost'
 import { BUILTIN_VIEW_SPECS, type ViewSpec, type ViewTimeFormat } from '../../viewSpec'
 import { type ScrollBoxRenderable, type Renderable, TextAttributes } from '@opentui/core'
@@ -408,9 +408,16 @@ export function visibleCardsForTranscriptView(cards: TuiTranscriptCard[], view: 
   return rows
 }
 
-export function lightweightTranscriptRows(cards: TuiTranscriptCard[]) {
-  return projectLiveSuffix(cards, lightweightTranscriptRows, part =>
-    groupStreamToolCards(mergeSubagentCards(part.filter(card => card.category !== 'system'))).filter(card => !isStreamGhostCard(card)))
+// Lightweight grouping and the full view can share a source and spec, but
+// must never reuse one another's projected prefix.
+const lightweightVariants = new WeakMap<ViewSpec, object>()
+export function lightweightTranscriptRows(cards: TuiTranscriptCard[], spec = BUILTIN_VIEW_SPECS.scrollback) {
+  let variant = lightweightVariants.get(spec)
+  if (!variant) lightweightVariants.set(spec, variant = {})
+  return projectLiveSuffix(cards, variant, part => {
+    const shown = part.filter(card => card.category !== 'system' && visibleTranscriptContent(card, spec))
+    return groupStreamToolCards(mergeSubagentCards(shown)).filter(card => !isStreamGhostCard(card))
+  })
 }
 
 function projectTranscriptCards(cards: TuiTranscriptCard[], spec: ViewSpec): TuiTranscriptCard[] {
@@ -419,8 +426,8 @@ function projectTranscriptCards(cards: TuiTranscriptCard[], spec: ViewSpec): Tui
       || (['activity-log', 'compact-counts'].includes(spec.toolRows) && card.lines.some(line => line.tone === 'result_error')))
     : spec.cardFilter === 'prompts' ? cards.filter(card => card.role === 'user' && card.category === 'conversation')
     : cards
-  const shown = spec.showThinking && spec.showSubagents ? filtered : filtered.filter(card =>
-    (spec.showThinking || !isThinkingOnlyCard(card)) && (spec.showSubagents || !card.subagentDepth))
+  const shown = spec.showThinking && spec.showSubagents && spec.showClaudeSummaries && spec.showBackgroundNotifications
+    ? filtered : filtered.filter(card => visibleTranscriptContent(card, spec))
   const merged = mergeSubagentCards(shown)
   // Agents view drops the empty assistant shells a tool-only message leaves
   // behind (a header and a "No visible content" row each) before grouping, so

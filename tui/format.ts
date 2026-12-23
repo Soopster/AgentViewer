@@ -27,6 +27,7 @@ import {
 } from './format/tasks'
 
 import { inlineImageBlock } from '../lib/imageContent'
+import { summaryForDisplay, transcriptContentKind } from '../lib/transcriptVisibility'
 import { reasoningLabel, latestReasoningSummary, hasReasoningContent, thinkingTranscriptText } from '../lib/reasoningDisplay'
 import type { PluginToolCard, ToolResultBlock } from '../lib/types'
 import { readAsyncQuestions } from '../lib/asyncQuestions'
@@ -580,7 +581,7 @@ function formatBlockContent(block: ThreadedBlock, activeForms?: TaskActiveForms,
     case 'plugin_block':
       return pluginSystemCardLines(block.card, false)
     case 'task_notification':
-      return [line(`task ${block.status}: ${truncateLine(tidyTaskSummary(block.summary || block.taskId))}`, 'thinking')]
+      return [line(`task ${block.status}: ${truncateLine(tidyTaskSummary(block.summary || block.taskId))}`, 'muted')]
     case 'system_reminder':
       return [line(`system reminder: ${truncateLine(block.content)}`, 'system')]
     case 'coordinator_brief':
@@ -1141,6 +1142,11 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
     }
   }
   if (cleaned) message = { ...message, blocks: cleaned }
+  const contentKind = transcriptContentKind(message)
+  if (contentKind === 'summary') message = summaryForDisplay(message)
+  // SDK notifications arrive as injected user or system messages. Draw them
+  // outside tool groups without creating a new user turn or prompt marker.
+  if (contentKind === 'notification') message = { ...message, role: 'assistant' }
   const baseLabel = message.role === 'assistant'
     ? getAssistantLabel(message.provider)
     : message.role.toUpperCase()
@@ -1172,7 +1178,7 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
   const asyncQuestions = message.blocks.some(block => block.type === 'tool_thread' && block.toolUse.input.asyncUserInput === true)
   const subagentsOnly = message.blocks.length > 0 && message.blocks.every(block => block.type === 'text' && block.subagentActivity)
   // Drawn as plain rows: as a tool card each record would get a header of its own and be folded.
-  const category = asyncQuestions || subagentsOnly ? 'conversation' : blockAnalysis.category
+  const category = asyncQuestions || subagentsOnly || contentKind === 'notification' ? 'conversation' : blockAnalysis.category
   const reasoningOnly = message.blocks.length > 0 && message.blocks.every(block => block.type === 'thinking' && block.reasoning)
   const autoFold = reasoningOnly || (category !== 'conversation' && category !== 'insight')
   const previewSourceLines = previewLines
@@ -1197,6 +1203,7 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
     label,
     category,
     autoFold,
+    contentKind,
     thinkingTranscript: reasoningOnly || undefined,
     compactSummary,
     usageSummary: formatUsageSummary(message),
@@ -1591,7 +1598,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
     }
 
     case 'task_notification':
-      return [line(`task ${block.status}: ${truncateLine(block.summary || block.taskId)}`, 'thinking')]
+      return [line(`task ${block.status}: ${truncateLine(block.summary || block.taskId)}`, 'muted')]
     case 'system_reminder':
       return [line(`system reminder: ${truncateLine(block.content)}`, 'system')]
     case 'coordinator_brief':

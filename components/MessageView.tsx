@@ -7,6 +7,7 @@ import { shellUsageStore, shellStopStore } from '@/lib/plugins/shellUsage'
 import { runHandleDeleteSession } from './message-view/actions/deleteSession'
 
 import { beginProviderLoading } from '@/lib/providerLoading'
+import { visibleTranscriptMessages } from '@/lib/transcriptVisibility'
 import { hasReasoningContent } from '@/lib/reasoningDisplay'
 
 import { VoiceInput } from './VoiceInput'
@@ -1400,8 +1401,8 @@ function MessageViewInner({
     })().catch((error: unknown) => setSessionActionError(error instanceof Error ? error.message : 'Could not cancel the queued message'))
   }, [session, setSteeredUserTexts, setSessionActionNotice, setSessionActionError])
   const liveThreadedVisible = useMemo(
-    () => (showTools ? liveThreadedMessages : stripToolCallBlocks(liveThreadedMessages)).filter(message => message.blocks.some(block => block.type !== 'thinking' || hasReasoningContent(block))),
-    [liveThreadedMessages, showTools],
+    () => visibleTranscriptMessages(showTools ? liveThreadedMessages : stripToolCallBlocks(liveThreadedMessages), viewStyle).filter(message => message.blocks.some(block => block.type !== 'thinking' || hasReasoningContent(block))),
+    [liveThreadedMessages, showTools, viewStyle],
   )
   const liveTimelineRows = useMemo<TimelineRow[]>(() => {
     if (!showLiveTimelineOverlay) return []
