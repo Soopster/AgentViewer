@@ -6,22 +6,17 @@ import { memo, useState, useEffect, useMemo } from 'react'
 
 import { sameProjectPath } from '@/lib/projectPaths'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
-import { ChevronDown, ChevronRight, Folder, FolderOpen } from 'lucide-react'
 import { sessionActivityMs } from '@/lib/sessionListModel'
 import { isDateBucketCollapsedByDefault, splitSidebarDates } from '@/lib/sessionSidebarModel'
 import type { Session } from '@/lib/types'
 
 import { sessionTabKey } from './presentation'
 
+import { ExplorerChevron, ExplorerFolderIcon } from './ExplorerIcons'
 import { SessionBatches } from './SessionBatches'
 import { SessionRowGroup } from './SessionRowGroup'
 
 const EMPTY_SESSIONS: Session[] = []
-
-function ExplorerChevron({ collapsed }: { collapsed: boolean }) {
-  const Icon = collapsed ? ChevronRight : ChevronDown
-  return <Icon size={14} aria-hidden="true" className="shrink-0 text-[var(--text-3)]" />
-}
 
 export const ProjectGroup = memo(function ProjectGroup({
   name,
@@ -115,18 +110,17 @@ export const ProjectGroup = memo(function ProjectGroup({
 
   // The TUI's explorer: folders and date folders on indent guides, one quiet row each.
   if (explorer) {
-    const FolderIcon = collapsed ? Folder : FolderOpen
     return (
       <div>
         <div className={`av-project-header av-explorer-folder ${isProjectSelected ? 'av-selected' : ''}`}>
           <button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${name}`} aria-expanded={!collapsed}
             onClick={() => setCollapsed((value) => !value)} className="flex shrink-0 cursor-pointer items-center gap-1">
             <ExplorerChevron collapsed={collapsed} />
-            {onSelectProject && <FolderIcon size={14} aria-hidden="true" className="text-[var(--amber)]" />}
+            {onSelectProject && <ExplorerFolderIcon collapsed={collapsed} />}
           </button>
           <span onClick={() => onSelectProject ? onSelectProject(projectKey, name, sessions) : setCollapsed((value) => !value)}
             title={`${name} · ${sessions.length} session${sessions.length === 1 ? '' : 's'}`}
-            className="av-explorer-name min-w-0 flex-1 truncate" style={tone ? { color: tone, fontWeight: 600 } : undefined}>
+            className="av-explorer-name min-w-0 flex-1 truncate" style={tone ? { fontWeight: 600 } : undefined}>
             {name}
           </span>
         </div>

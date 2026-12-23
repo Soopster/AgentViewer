@@ -212,10 +212,10 @@ function Viewer() {
   }, [clearCreationError, clearProjectTranscript, navigateDashboard])
 
   const openCommandPalette = useCallback(() => setCommandPaletteOpen(true), [])
-  const openCoordinator = useCallback(() => {
+  const openCoordinator = useCallback((runId?: string) => {
     clearCreationError()
     clearProjectTranscript()
-    setDashboardRun(null)
+    setDashboardRun(runId ?? null)
     navigateDashboard('agents')
   }, [clearCreationError, clearProjectTranscript, navigateDashboard])
 

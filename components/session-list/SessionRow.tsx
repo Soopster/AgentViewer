@@ -79,7 +79,7 @@ export const SessionRow = memo(function SessionRow({
       data-session-key={sessionTabKey(session)}
       style={{
         // Compact rows are one line, the TUI's outside comfortable density.
-        padding: rows.explorer ? '3px 12px 3px var(--av-explorer-indent, 12px)' : rows.compact ? '4px 12px 4px 24px' : '6px 12px 6px 24px',
+        padding: rows.explorer ? '1px 12px 1px var(--av-explorer-indent, 12px)' : rows.compact ? '4px 12px 4px 24px' : '6px 12px 6px 24px',
         // Windowed lists already bound the mounted rows. Measure their real
         // height on mount so they don't resize again near the viewport.
         contentVisibility: rows.windowRows ? undefined : 'auto',

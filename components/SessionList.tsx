@@ -10,7 +10,8 @@ import { sidebarFilterSelectClassName, providerNativeSelectClassName, collapsedP
 import { sessionTabKey, providerLabel } from './session-list/presentation'
 import { ShowProviderContext, EMPTY_TEAM_ATTENTION, TeamAttentionContext, SidebarRowsContext } from './session-list/contexts'
 import { SessionContextMenu, type SessionMenuState } from './session-list/SessionContextMenu'
-import { SidebarCoordinatorRuns } from './session-list/SidebarCoordinatorRuns'
+import { CoordinatorFilters, coordinatorSummary, SidebarCoordinatorRuns } from './session-list/SidebarCoordinatorRuns'
+import { useCoordinatorRail } from './session-list/useCoordinatorRail'
 import { type SessionListProps, type CollapsedPanel } from './session-list/types'
 import { SessionRow } from './session-list/SessionRow'
 import { SessionRowGroup } from './session-list/SessionRowGroup'
@@ -114,6 +115,7 @@ function SessionListInner({
 
   const expandAndFocus = useCallback((target: 'provider' | 'search' | 'project' | 'view') => {
     setOpen(true)
+    setSidebarTabState('sessions') // The Coordinator tab has filters of its own.
     requestAnimationFrame(() => {
       if (target === 'provider') providerSelectRef.current?.focus()
       if (target === 'search') searchInputRef.current?.focus()
@@ -203,6 +205,7 @@ function SessionListInner({
     setSidebarTabState(tab)
     try { window.localStorage.setItem('agentViewer:sidebarTab', tab) } catch { /* ignore */ }
   }
+  const coordinatorRail = useCoordinatorRail(sidebarTab === 'coordinator' && !collapsed)
   const selectSection = (next: RailSection) => {
     setSidebarTab(next === 'coordinator' ? 'coordinator' : 'sessions')
     if (next !== 'coordinator') setRailSection(next)
@@ -303,7 +306,9 @@ function SessionListInner({
     section,
     sortMode,
   ])
-  const summaryText = loading
+  const summaryText = sidebarTab === 'coordinator' && !collapsed
+    ? coordinatorSummary(coordinatorRail)
+    : loading
     ? 'syncing…'
     : sortMode === 'time'
     ? filteredSessions.length === sessions.length
@@ -1069,7 +1074,8 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
           </div>
         </div>
         {railEdge === 'top' && activityBar}
-        {!fixedSection && <div role="group" aria-label="Session filters" className={cn('grid gap-1.5 px-3', explorer ? 'border-b border-[var(--border)] py-1' : 'py-2')}>
+        {!collapsed && sidebarTab === 'coordinator' && <CoordinatorFilters rail={coordinatorRail} />}
+        {!fixedSection && sidebarTab === 'sessions' && <div role="group" aria-label="Session filters" className={cn('grid gap-1.5 px-3', explorer ? 'border-b border-[var(--border)] py-1' : 'py-2')}>
           {searchEnabled && <div className="relative">
             <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-3)]" />
             <Input
@@ -1200,7 +1206,9 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
               </button>
             ))}
           </div>}
-          {sidebarTab === 'coordinator' ? <SidebarCoordinatorRuns onOpenRun={() => onOpenCoordinator()} />
+          {sidebarTab === 'coordinator' ? <SidebarCoordinatorRuns entries={coordinatorRail.entries} error={coordinatorRail.error} loading={coordinatorRail.loading}
+              query={coordinatorRail.query} filter={coordinatorRail.filter} toggleFold={coordinatorRail.toggleFold} selectedId={selectedId}
+              onOpenRun={onOpenCoordinator} onOpenSession={onSelect} />
             : fixedSection ? section !== 'spaces' && (
               <section aria-label={section === 'active' ? 'Needs you · running' : 'Open sessions'}>
                 <h2 className="border-b border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-2)]">

@@ -1371,13 +1371,13 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 12px 3px 8px;
+  padding: 1px 12px 1px 8px;
   font-size: 13px;
   user-select: none;
   background: var(--surface);
 }
 .av-explorer-name { color: var(--text); cursor: pointer; }
-.av-explorer-branch { position: relative; --av-explorer-indent: 30px; }
+.av-explorer-branch { position: relative; --av-explorer-indent: 30px; --av-explorer-guide: color-mix(in srgb, var(--text-3) 55%, var(--surface)); }
 .av-explorer-branch-date { --av-explorer-indent: 48px; }
 .av-explorer-branch::before {
   content: '';
@@ -1387,19 +1387,47 @@ body {
   bottom: 0;
   left: 17px;
   width: 1px;
-  background: var(--border-2);
+  background: var(--av-explorer-guide);
   pointer-events: none;
 }
 .av-explorer-branch-date::before { left: 37px; }
+/* Teammates branch from their lead's badge: ├─ for each, └─ for the last. */
+.av-explorer-team { --av-explorer-indent: 74px; }
+.av-explorer-team > * { position: relative; }
+.av-explorer-team > *::before,
+.av-explorer-team > :not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 55px;
+  top: 0;
+  border-left: 1px solid var(--av-explorer-guide);
+  pointer-events: none;
+}
+.av-explorer-team > *::before {
+  width: 14px;
+  height: 50%;
+  border-bottom: 1px solid var(--av-explorer-guide);
+}
+.av-explorer-team > :not(:last-child)::after { bottom: 0; }
 .av-explorer-date {
   display: flex;
   width: 100%;
   align-items: center;
   gap: 4px;
-  padding: 3px 12px 3px 30px;
-  font-size: 12px;
+  padding: 1px 12px 1px 30px;
+  font-size: 13px;
   color: var(--text-3);
   cursor: pointer;
+}
+.av-explorer-run { color: var(--text-2); }
+.av-explorer-agent {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 12px 1px var(--av-explorer-indent, 12px);
+  font-size: 13px;
+  text-align: left;
 }
 .av-explorer-date:hover { background: var(--surface-2); color: var(--text-2); }
 .av-session-row.av-explorer-row,

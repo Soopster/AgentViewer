@@ -32,7 +32,7 @@ export type SessionListProps = {
   onChangeScope: (mode: 'all' | 'project') => void
   onToggleWorktrees: (include: boolean) => void
   onOpenCommandPalette: () => void
-  onOpenCoordinator: () => void
+  onOpenCoordinator: (runId?: string) => void
   canOpenGit: boolean
   onOpenGit: () => void
   onNewSession?: () => void

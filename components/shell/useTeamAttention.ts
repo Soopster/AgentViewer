@@ -1,5 +1,6 @@
 import { sharedJson, startPoll } from '@/lib/web/poll'
 import { useEffect, useState } from 'react'
+import { readReviewedResults } from '@/lib/web/coordinatorReviewed'
 import { teamAttentionMark } from '@/lib/coordinatorAttention'
 
 type AttentionEntry = {
@@ -32,11 +33,7 @@ export function useTeamAttention(visible: boolean): TeamAttention {
         const data = response.body as { attention?: AttentionEntry[] } | null
         const next: TeamAttention = {}
         for (const entry of data?.attention ?? []) {
-          let reviewed: string[] = []
-          try {
-            const stored: unknown = JSON.parse(localStorage.getItem(`coordinator:seen:v1:${entry.provider}:${entry.sessionId}`) || '[]')
-            if (Array.isArray(stored)) reviewed = stored.filter((value): value is string => typeof value === 'string')
-          } catch { /* unreadable markers re-show results */ }
+          const reviewed = readReviewedResults(entry.provider, entry.sessionId)
           const mark = teamAttentionMark(entry, reviewed)
           if (mark) next[`${entry.provider}:${entry.sessionId}`] = mark
         }

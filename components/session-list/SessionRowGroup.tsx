@@ -30,7 +30,7 @@ const SubagentSidebarRow = memo(function SubagentSidebarRow({
       className="av-session-row av-hover-control"
       title={summary.taskDescription || summary.agentId}
       style={{
-        padding: explorer ? '3px 12px 3px calc(var(--av-explorer-indent, 12px) + 16px)' : '7px 16px 7px 44px',
+        padding: explorer ? '1px 12px 1px calc(var(--av-explorer-indent, 12px) + 16px)' : '7px 16px 7px 44px',
         borderBottom: explorer ? undefined : '1px solid var(--border)',
         cursor: 'pointer',
         display: 'flex',
@@ -131,7 +131,7 @@ export const SessionRowGroup = memo(function SessionRowGroup({
           {subagentCount > 0 && (
             <div
               style={{
-                padding: explorer ? '3px 12px 3px calc(var(--av-explorer-indent, 12px) + 16px)' : '4px 16px 4px 32px',
+                padding: explorer ? '1px 12px 1px calc(var(--av-explorer-indent, 12px) + 16px)' : '4px 16px 4px 32px',
                 fontSize: 11,
                 color: 'var(--text-3)',
               }}

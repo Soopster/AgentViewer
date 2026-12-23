@@ -6,6 +6,7 @@ import React, { useState } from 'react'
 import { TextAttributes } from '@opentui/core'
 import { getProviderAccent, type TuiThemePalette } from '../../theme'
 import type { Session } from '../../../lib/types'
+import { providerBadge } from '../../../lib/providerBadge'
 import type { ViewIconSet } from '../../viewSpec'
 import { fitText } from '../textLayout'
 import { tuiIcon } from '../icons'
@@ -14,10 +15,9 @@ import { sidebarQuietColor } from './SidebarChrome'
 import { mixHexColor } from './transcriptStyle'
 import { sessionKey } from './sessionList'
 
-const BADGES: Readonly<Record<string, string>> = { claude: 'CC', codex: 'CX', opencode: 'OC', copilot: 'GH', pi: 'PI', 'claude-acp': 'CC', 'codex-acp': 'CX', acp: 'AC' }
-export const explorerBadge = (provider: Session['provider']) => BADGES[provider ?? 'claude'] ?? 'AI'
+export { providerBadge as explorerBadge }
 /** Whether a list needs provider badges: only when they would not all read the same. */
-export const hasMixedProviders = (sessions: readonly Session[]) => new Set(sessions.map(session => explorerBadge(session.provider))).size > 1
+export const hasMixedProviders = (sessions: readonly Session[]) => new Set(sessions.map(session => providerBadge(session.provider))).size > 1
 export const explorerGuideColor = (theme: TuiThemePalette) => mixHexColor(sidebarQuietColor(theme), theme.surface, 0.45) ?? theme.border
 export const explorerChevron = (iconSet: ViewIconSet | undefined, collapsed: boolean) =>
   collapsed ? tuiIcon(iconSet, 'prompt', '▸') : tuiIcon(iconSet, 'chevron-down', '▾')
@@ -87,7 +87,7 @@ export function ExplorerOpenSessions({ sessions, selectedKey, titleOf, collapsed
           onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); onClose(session) } }}>
           <text fg={sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{lit ? `${tuiIcon(iconSet, 'error', '×')} ` : '  '}</text>
         </box>
-        {badges ? <text fg={getProviderAccent(session.provider ?? 'claude')} attributes={TextAttributes.BOLD} wrapMode="none" selectable={false}>{`${explorerBadge(session.provider)} `}</text> : null}
+        {badges ? <text fg={getProviderAccent(session.provider ?? 'claude')} attributes={TextAttributes.BOLD} wrapMode="none" selectable={false}>{`${providerBadge(session.provider)} `}</text> : null}
         <text fg={theme.text} wrapMode="none" selectable={false}>{fitText(title, titleCells)}</text>
         {room - titleCells > 3 ? <text fg={sidebarQuietColor(theme)} wrapMode="none" selectable={false}>{` ${fitText(project, Math.min(project.length, room - titleCells - 1))}`}</text> : null}
       </box>

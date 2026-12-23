@@ -29,7 +29,8 @@ import {
   toggleCoordinatorFold,
   type CoordinatorSidebarEntry,
 } from './coordinatorStore'
-import { COORDINATOR_PICKER_FILTERS, type CoordinatorPickerFilter, type CoordinatorPickerState } from '../../lib/coordinatorSignals'
+import { COORDINATOR_PICKER_FILTERS, type CoordinatorPickerState } from '../../lib/coordinatorSignals'
+import { COORDINATOR_FILTER_LABELS } from '../../lib/coordinatorSidebarModel'
 import { SidebarChip, SidebarFiltersRule, SidebarSearchRow, type SidebarFilterMenu } from './app/SidebarFilters'
 
 // Herdr's Goto-picker states. The glyph follows the agent's name and the label
@@ -281,11 +282,6 @@ export const CoordinatorFilters = memo(function CoordinatorFilters({ theme, icon
     <SidebarFiltersRule idPrefix="coordinator" theme={theme} />
   </box>
 })
-
-/** The chip labels for herdr's picker filter: the words the rows already use for each state. */
-export const COORDINATOR_FILTER_LABELS: Record<CoordinatorPickerFilter, string> = {
-  all: 'All', blocked: 'Needs you', working: 'Working', done: 'To review', idle: 'Idle',
-}
 
 function runStatusMark(status: string, theme: TuiThemePalette): { glyph: string; color: string } {
   switch (status) {
