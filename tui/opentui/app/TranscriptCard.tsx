@@ -149,12 +149,13 @@ export function renderCardMarkdownBody(opts: {
   selectionColors: SelectionColors
   keyPrefix: string
   linkCwd?: string
+  streaming?: boolean
 }): React.ReactNode | null {
   const {
     markdownContent, markdownFallbackLines, shouldRenderSyntaxMarkdown,
-    syntaxStyle, theme, fg, width, selectionColors, keyPrefix, linkCwd,
+    syntaxStyle, theme, fg, width, selectionColors, keyPrefix, linkCwd, streaming,
   } = opts
-  if (shouldRenderSyntaxMarkdown && markdownContent && syntaxStyle && isPlainMarkdownParagraph(markdownContent)) {
+  if (shouldRenderSyntaxMarkdown && markdownContent && syntaxStyle && !streaming && isPlainMarkdownParagraph(markdownContent)) {
     return <text content={paragraphContent(markdownContent, theme, fg)}
       fg={fg} width={width} wrapMode="word" selectable {...selectionColors} />
   }
@@ -168,6 +169,7 @@ export function renderCardMarkdownBody(opts: {
         width={width}
         selectionColors={selectionColors}
         borderColor={theme.border}
+        streaming={streaming}
       />
     )
   }
@@ -891,6 +893,7 @@ export function TranscriptCardInner({
       width: streamTextWidth,
       selectionColors,
       keyPrefix: `${card.key}:stream`,
+      streaming: card.streaming,
     })
     // The band can lay out the marker and body itself. Short Markdown and
     // plain text already own their width; virtual rows and fallback lines
@@ -1279,7 +1282,7 @@ export function TranscriptCardInner({
               </SpanText>
             </box>
           ) : null}
-          {shouldRenderSyntaxMarkdown && card.markdownContent && syntaxStyle && isPlainMarkdownParagraph(card.markdownContent) ? (
+          {shouldRenderSyntaxMarkdown && card.markdownContent && syntaxStyle && !card.streaming && isPlainMarkdownParagraph(card.markdownContent) ? (
             // Keyed apart from the fallback branch: both are a box holding one <text>, and a reused
             // text loses its `content` prop when the fallback (children) replaces it, which
             // OpenTUI 0.6.6 resets to undefined and refuses to paint.
@@ -1296,6 +1299,7 @@ export function TranscriptCardInner({
                 width={markdownWidth}
                 selectionColors={selectionColors}
                 borderColor={theme.border}
+                streaming={card.streaming}
               />
             </box>
           ) : markdownFallbackLines ? (

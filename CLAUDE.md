@@ -693,6 +693,10 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   queued in a transition stays with the persisted reply that replaces it. `npm run tui:streamperf` at 100 deltas/s,
   root renders per second: reply 83 → 8, subagent 101 → 0.6, tool input 200 → 8; CPU ms/s 622 → 515, 505 → 236,
   773 → 527. `liveTurnSmoke.tsx` pins it.
+- **A growing reply is drawn by the saved reply's own view** (`card.streaming` → `<markdown streaming>`), never as lines with its code blocks listed below
+  them. That older form drew code out of order, and each block's short text was a slice that kept the whole reply as it stood then: 100MB for a 200KB reply.
+  Give `<markdown>` the same `tableOptions` / `taskMarkers` objects each render: a new one restyles every block already drawn. At 200KB with 1,000 code
+  blocks: heap held 175 → 84MB, CPU 647 → 466 ms/s, frames 43 → 56 a second. `liveMarkdownSmoke.tsx`.
 - **What a running turn tells the root goes through one pace** (`turnBurst` in `tui/opentui/turnBurst.ts`). A tool call
   changes the turn when it starts and when it ends, and two stores (the live messages and `liveToolActivities`) each rendered the
   whole root for each. The first event after a quiet spell goes straight through, with everything else its tick changes; the rest

@@ -71,6 +71,8 @@ export type TuiTranscriptCard = {
   codeBlocks?: TuiTranscriptCodeBlock[]
   editDiff?: string
   markdownContent?: string
+  /** The text is still arriving. */
+  streaming?: boolean
   hasMermaidDiagrams?: boolean
   /** Spawn-chain depth for subagent messages (1 = spawned by main loop). */
   subagentDepth?: number

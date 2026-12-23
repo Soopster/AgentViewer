@@ -24,10 +24,8 @@ export function createLiveCardFormatter(keyOf: (message: ThreadedMessage) => str
     if (held && held.density === density && held.timestamp === timestamp && held.activeForms === activeForms && held.taskRegistry === taskRegistry) return held.card
     const card = formatTranscriptCard(message.timestamp === timestamp ? message : { ...message, timestamp }, density, activeForms, taskRegistry, undefined, true)
     card.key = keyOf(message)
-    // Live prose changes every few milliseconds. Its already formatted lines are drawn while it
-    // grows; the durable card that replaces it brings the markdown renderer back, which would
-    // otherwise blank for a frame at each new block.
-    if (isLiveAssistantTextMessage(message)) card.markdownContent = undefined
+    // A growing reply is drawn by the saved reply's own view, told that more is coming.
+    if (isLiveAssistantTextMessage(message)) card.streaming = true
     deferTranscriptCardSearchText(card, message.blocks)
     formatted.set(message, { density, timestamp, activeForms, taskRegistry, card })
     return card

@@ -139,20 +139,24 @@ export function extractCodeBlocksFromBlocks(blocks: ThreadedBlock[], formatExpan
       continue
     }
     const contextText = readableContextText(block.text)
-    const matches = Array.from(contextText.matchAll(CODE_FENCE_RE))
-    let replaced = contextText
-    for (const match of matches) {
+    // One pass over the text: replacing each fence in turn copied all of it once per fence.
+    const parts: string[] = []
+    let end = 0
+    for (const match of contextText.matchAll(CODE_FENCE_RE)) {
+      parts.push(contextText.slice(end, match.index))
+      end = match.index + match[0].length
       const lang = ((match[1] ?? '').trim() || 'text').toLowerCase()
       const content = (match[2] ?? '').trimEnd()
       if (MERMAID_LANGS.has(lang)) {
         hasMermaidDiagrams = true
-        replaced = replaced.replace(match[0], renderMermaidForTui(content))
+        parts.push(renderMermaidForTui(content))
       } else {
         all.push({ key: `cb${n++}`, lang, filetype: normalizeTuiCodeFiletype(lang), content })
-        replaced = replaced.replace(match[0], `[code: ${lang}]`)
+        parts.push(`[code: ${lang}]`)
       }
     }
-    const processed = sanitizeLine(replaced).trim().split('\n')
+    parts.push(contextText.slice(end))
+    const processed = sanitizeLine(parts.join('')).trim().split('\n')
       .map((l) => line(l.trimEnd()))
       .filter((l) => l.text.trim().length > 0)
     lines.push(...processed)

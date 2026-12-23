@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { displayHighlightClient } from './displayHighlightClient'
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MarkdownRenderable, SyntaxStyle } from '@opentui/core'
 import { useWindowVisible } from './windowActivity'
 import { TranscriptViewportContext, VirtualTranscriptRows } from './VirtualTranscriptRows'
@@ -18,6 +18,8 @@ export type SelectableMarkdownProps = {
   width: number
   selectionColors: SelectionColors
   borderColor: string
+  /** More is still to come: the text grows at its end, in one renderable that reads only what is new. */
+  streaming?: boolean
 }
 
 export function NativeSelectableMarkdown({
@@ -27,12 +29,19 @@ export function NativeSelectableMarkdown({
   width,
   selectionColors,
   borderColor,
+  streaming = false,
 }: SelectableMarkdownProps) {
   const markdownRef = useRef<MarkdownRenderable | null>(null)
 
   useLayoutEffect(() => {
     applySelectionColorsToTree(markdownRef.current, selectionColors)
   }, [content, syntaxStyle, selectionColors.selectionBg, selectionColors.selectionFg])
+
+  // Kept while they say the same: a new object restyles every block already drawn.
+  const { unchecked, checked } = markdownTaskMarkers()
+  const taskMarkers = useMemo(() => ({ unchecked, checked }), [unchecked, checked])
+  const borderStyle = markdownTableBorder()
+  const tableOptions = useMemo(() => ({ widthMode: 'content', borders: true, borderStyle, borderColor, selectable: true }) as const, [borderStyle, borderColor])
 
   return (
     <markdown
@@ -41,10 +50,10 @@ export function NativeSelectableMarkdown({
       content={content}
       syntaxStyle={syntaxStyle}
       fg={fg}
-      streaming={false}
+      streaming={streaming}
       width={width}
-      taskMarkers={markdownTaskMarkers()}
-      tableOptions={{ widthMode: 'content', borders: true, borderStyle: markdownTableBorder(), borderColor, selectable: true }}
+      taskMarkers={taskMarkers}
+      tableOptions={tableOptions}
     />
   )
 }
@@ -55,7 +64,7 @@ export const NATIVE_MARKDOWN_LIMIT = 16_384
 export function SelectableMarkdown(props: SelectableMarkdownProps) {
   const visible = useWindowVisible()
   const [parsed, setParsed] = useState<{ source: string; blocks: MarkdownBlock[] } | null>(null)
-  const large = props.content.length > NATIVE_MARKDOWN_LIMIT
+  const large = !props.streaming && props.content.length > NATIVE_MARKDOWN_LIMIT
   const viewport = React.useContext(TranscriptViewportContext)
   useEffect(() => {
     if (!large || !visible || !viewport || parsed?.source === props.content) return
