@@ -1073,7 +1073,7 @@ export const WEB_VIEW_FIELDS: ReadonlySet<ViewSpecKey> = new Set<ViewSpecKey>([
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
   'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',
-  'messageLayout', 'promptTimestamps', 'replyTimestamps', 'turnFooter', 'completedTurnHint', 'liveReasoning', 'scrollbar',
+  'messageLayout', 'promptTimestamps', 'replyTimestamps', 'turnFooter', 'completedTurnHint', 'liveReasoning', 'streamReveal', 'scrollbar',
   'tabIcons', 'borders', 'borderTheme', 'showToolCalls', 'sidebarView', 'sidePanel',
 ])
 

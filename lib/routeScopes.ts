@@ -46,6 +46,8 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/sessions/[sessionId]/subagents': { GET: 'read' },
   '/api/sessions/[sessionId]/subagents/[agentId]/messages': { GET: 'read' },
   '/api/sessions/[sessionId]/running': { GET: 'read' },
+  // What a watching device sees of a running turn: the transcript as it is written.
+  '/api/sessions/[sessionId]/turn': { GET: 'read' },
   '/api/sessions/[sessionId]/provenance': { GET: 'read' },
   '/api/sessions/[sessionId]/bookmarks': { GET: 'read', POST: 'write' },
   '/api/sessions/[sessionId]/inbox': { GET: 'read', POST: 'write' },

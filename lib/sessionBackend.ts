@@ -23,6 +23,7 @@ import type { AgentProvider } from "./types";
 // and the TUI's transcript Worker is a separate JS VM that only ever reads.
 // Re-exported here so every existing caller of sessionBackend is unaffected.
 import { resolveProvider } from "./sessionReads";
+import { relayTurn, turnRelayEnabled } from "./turnRelay";
 type SendMessageParams = {
     sessionId: string;
     signal: AbortSignal;
@@ -37,6 +38,8 @@ type ForkParams = {
 export async function streamViewSessionTurn(params: SendMessageParams): Promise<Response> {
     const provider = await resolveProvider(params.provider);
     const providerInstanceId = currentProviderInstanceId(provider);
+    const startedAt = Date.now();
+    const typed = String(params.body.message ?? '').trim();
     try {
         params = { ...params, body: await applyPluginBeforeTurn({
             target: { provider, providerInstanceId, sessionId: params.sessionId },
@@ -77,7 +80,12 @@ export async function streamViewSessionTurn(params: SendMessageParams): Promise<
         })).catch(() => null)
         : undefined;
     const runtime = await getProviderRuntime(provider);
-    return withStreamHeartbeat(observePluginRuntimeResponse(await runtime.streamTurn({ ...params, provider, providerInstanceId }, checkpoint), { provider, providerInstanceId, sessionId: params.sessionId }));
+    const target = { provider, providerInstanceId, sessionId: params.sessionId };
+    // A turn that outlives its client is read by the server, so the client leaving means nothing to it.
+    const relayed = params.body.detachOnClientAbort === true && turnRelayEnabled();
+    const signal = relayed ? new AbortController().signal : params.signal;
+    const turn = observePluginRuntimeResponse(await runtime.streamTurn({ ...params, signal, provider, providerInstanceId }, checkpoint), target);
+    return withStreamHeartbeat(relayed ? relayTurn(turn, target, { turnRequestId, message: typed, startedAt }) : turn);
 }
 export async function forkViewSession(params: ForkParams): Promise<{
     sessionId: string;

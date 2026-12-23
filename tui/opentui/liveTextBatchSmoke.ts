@@ -14,9 +14,9 @@ const batch = createLiveTextBatch(update => { state = update(state); publishes++
 const input = [message('one', 'a'), message('two', 'b'), message('one', 'abc'),
   message('one', 'other session', 'b'), message('one', 'other provider', 'a', 'codex')]
 for (const next of input) batch.push(next)
-assert.equal(publishes, 0)
+assert.equal(publishes, 1, 'the first text is shown at once, and the rest of the burst waits')
 batch.flush()
-assert.equal(publishes, 1)
+assert.equal(publishes, 2)
 assert.deepEqual(state, input.reduce(upsertThreadedMessage, [] as ThreadedMessage[]))
 // Flush at the tool boundary, then continue an earlier block without moving it.
 batch.push(message('three', 'before tool'))
@@ -27,6 +27,7 @@ await new Promise(resolve => setTimeout(resolve, 30))
 assert.deepEqual(state.map(item => item.uuid), ['one', 'two', 'one', 'one', 'three', 'tool'])
 assert.deepEqual(state[4].blocks, [{ type: 'text', text: 'continued' }])
 // A canceled/failed send cannot publish later, including after an explicit flush.
+batch.push(message('three', 'continued.'))
 const before = publishes
 batch.push(message('canceled', 'must not appear'))
 batch.cancel()

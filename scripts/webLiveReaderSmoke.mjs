@@ -33,6 +33,7 @@ try {
       if (!/^\/api\/sessions\/[^/]+\/messages$/.test(url.pathname) || options?.method !== 'POST') return nativeFetch(input, options)
       return new Response(new ReadableStream({ start(controller) {
         window.__turn = data => controller.enqueue(new TextEncoder().encode(`event: message\ndata: ${JSON.stringify(data)}\n\n`))
+        window.__close = () => controller.close()
         window.__event = (event, parent = null) => window.__turn({ type: 'stream_event', session_id: 'alpha', parent_tool_use_id: parent, uuid: 'x', event })
       } }), { headers: { 'Content-Type': 'text/event-stream' } })
     }
@@ -101,6 +102,29 @@ try {
   assert.deepEqual(await keys(), ['live:user', ...[0, 1, 2, 3].map(place => `live:threaded:${place}`)], 'the thought stays above the reply that followed it')
   assert.doesNotMatch(await page.locator('body').innerText(), /words of a sub-agent/, 'a sub-agent does not write into the reply')
   assert.doesNotMatch(await reply(), /The second reply/, 'a new reply is a row of its own')
+
+  // Reply reveal: a view can hold back the line or paragraph being written.
+  for (const [reveal, text, shown, held] of [
+    ['lines', ['First line.\n', 'Second '], /First line\.$/, /Second/],
+    ['paragraphs', ['One.\nStill one.\n\n', 'Two.\nStill '], /One\.\s+Still one\.$/, /Two/],
+  ]) {
+    await page.evaluate(reveal => localStorage.setItem('agentViewer:viewStyle', JSON.stringify({ streamReveal: reveal })), reveal)
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await open('alpha')
+    await input.fill('go'); await input.press('Enter')
+    await page.waitForFunction(() => window.__event)
+    const write = async text => { await page.evaluate(text => window.__event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }), text); await page.waitForTimeout(200) }
+    await page.evaluate(() => { window.__event({ type: 'message_start', message: { id: 'm', role: 'assistant', content: [] } }); window.__event({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }) })
+    await write(text[0].slice(0, 4))
+    assert.deepEqual(await keys(), ['live:user', 'live:assistant'], `${reveal}: only the turn's status, until there is something to show`)
+    await write(text[0].slice(4)); await write(text[1])
+    assert.deepEqual(await keys(), ['live:user', 'live:threaded:0'])
+    assert.match((await reply()).trim(), shown, `${reveal}: what is complete is drawn`)
+    assert.doesNotMatch(await reply(), held, `${reveal}: what is being written is not`)
+    await page.evaluate(() => window.__close())
+    await page.waitForTimeout(300)
+    assert.match(await reply(), held, `${reveal}: the end of the turn shows the rest`)
+  }
   assert.deepEqual(errors, [])
-  console.log('Web live reader: a growing reply and its tool are drawn, following stops and resumes with the reader, and a switch never blanks')
+  console.log('Web live reader: a growing reply and its tool are drawn, following stops and resumes with the reader, a switch never blanks, and a view can hold back unfinished text')
 } finally { await browser.close() }

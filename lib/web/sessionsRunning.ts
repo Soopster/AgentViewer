@@ -115,6 +115,9 @@ function releaseIfUnused(): void {
   })
 }
 
+/** The last answer, up to a few seconds old. Good for showing a turn, not for deciding that none runs. */
+export const knownSessionsRunning = () => runtime
+
 /** Sidebar, Spaces, plugin observers and transcript reattach share one stream. */
 export function subscribeSessionsRunning(listener: (value: RuntimeActivity) => void, replay = true): () => void {
   runtimeListeners.add(listener)

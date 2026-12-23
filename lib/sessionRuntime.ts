@@ -1,3 +1,4 @@
+import { relaySteer } from './turnRelay'
 import { publishPluginRuntimeEvent } from './plugins/runtimeEvents'
 import type { AgentProvider } from './types'
 import { currentProviderInstance } from './providerInstances'
@@ -102,6 +103,7 @@ type SessionRuntimeState = {
   pendingInterrupts: Map<string, PendingInterrupt>
   /** Optional for compatibility with state created before a development HMR. */
   steerReceipts?: Map<string, SteerReceipt>
+  runningListeners?: Set<() => void>
 }
 
 declare global {
@@ -162,6 +164,14 @@ migrateRuntimeKeys(runningSessions)
 migrateRuntimeKeys(waitingSessions)
 migrateRuntimeKeys(getSessionRuntimeState().waitingObservations!)
 
+const runningListeners = getSessionRuntimeState().runningListeners ??= new Set()
+
+/** Told when a turn starts or leaves the registry. */
+export function onRunningSessionsChanged(listener: () => void): () => void {
+  runningListeners.add(listener)
+  return () => { runningListeners.delete(listener) }
+}
+
 export function setRunningSession(sessionId: string, session: RunningSession): void {
   // A new foreground turn supersedes the prior Stop-hook pause snapshot. The
   // next Stop callback will publish a fresh waiting state if work remains.
@@ -172,6 +182,7 @@ export function setRunningSession(sessionId: string, session: RunningSession): v
   const prior = runningSessions.get(key)
   const startedAt = prior?.startedAt ?? session.startedAt ?? Date.now()
   runningSessions.set(key, instance && instance !== session.provider ? { ...session, providerInstanceId: instance, startedAt } : { ...session, startedAt })
+  if (!prior) for (const listener of runningListeners) listener()
   if (!prior || (session.requestId !== undefined && prior.requestId !== session.requestId)) publishPluginRuntimeEvent({ type: 'turn.started', source: 'runtime-registry', target: { provider: session.provider, sessionId, ...(instance ? { providerInstanceId: instance } : {}) } })
   const pendingKey = currentProviderInstance() ? key : pendingInterrupts.has(key) ? key : sessionId
   const pending = pendingInterrupts.get(pendingKey)
@@ -233,6 +244,7 @@ export function clearRunningSession(sessionId: string, requestId?: string): bool
   if (requestId && running.requestId !== requestId) return false
   const deleted = runningSessions.delete(key)
   if (deleted) {
+    for (const listener of runningListeners) listener()
     publishPluginRuntimeEvent({ type: 'turn.settled', source: 'runtime-registry', target: { provider: running.provider, sessionId, ...(running.providerInstanceId ? { providerInstanceId: running.providerInstanceId } : {}) } })
     notifyTurnSettled({
       sessionId,
@@ -288,7 +300,9 @@ export async function steerRunningSession(sessionId: string, text: string, reque
   if (!running?.steer) return { delivered: false }
   if (requestId && running.requestId !== requestId) return { delivered: false }
   const result = await running.steer(text)
-  return { delivered: true, messageUuid: typeof result === 'string' ? result : undefined }
+  const messageUuid = typeof result === 'string' ? result : undefined
+  relaySteer({ provider: running.provider, providerInstanceId: running.providerInstanceId, sessionId }, text, messageUuid)
+  return { delivered: true, messageUuid }
 }
 
 function pruneSteerReceipts(now: number): void {

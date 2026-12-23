@@ -73,7 +73,7 @@ import { webPluginCommands } from './shell/pluginCommands'
 import { isPluginEnabled } from '@/lib/plugins/enablement'
 import { useDisabledPlugins } from '@/lib/plugins/useDisabledPlugins'
 import { codexPromptId, sameUserMessage } from '@/lib/composerTranscript'
-import { createComposerSessions, useComposerSessionState } from '@/lib/composerSessions'
+import { createComposerSessions, useComposerSessionSelect, useComposerSessionState } from '@/lib/composerSessions'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import { ArrowUp, ChartNetwork, ChevronDown, CircleAlert, CircleCheck, Clock3, FileCode2, Filter, Fullscreen, GitBranch, LoaderCircle, Maximize2, Minimize2, MonitorUp, PanelRight, Paperclip, Plug, Radio, RotateCcw, Search, Square, Terminal, TriangleAlert, X } from 'lucide-react'
 import MessageItem, { MessageDensityProvider, ViewModeProvider, DiffStyleProvider, DiffOptionsProvider, type MessageDensity, type WebViewMode } from './MessageItem'
@@ -120,10 +120,11 @@ import {
   type TimelineScrollAnchor,
 } from '@/lib/timelineVirtualizer'
 import type { ComposerDraft, QueuedWebSend, PendingMessageBaseline, TimelineRow, TimelineEstimateBucket, TimelineEstimateCalibration, ActiveTranscriptFilter, Props, CopilotContextTier, FailedSend, RewindPreview, RollbackPreview, SteeredSendEntry, LiveToolActivity, MentionResult, TimelineEstimateSample } from './message-view/types'
-import { writeLocalStorageValue, readLocalStorageValue, readPersistedSentHistory, COMPOSER_DRAFT_SAVE_DEBOUNCE_MS, SCROLL_IDLE_MS, WHEEL_SCROLL_COMPENSATION_MS, PROGRAMMATIC_SCROLL_SUPPRESSION_MS, TIMELINE_TARGET_TOP_GUTTER_PX, AWAITING_PERSISTED_TURN_TIMEOUT_MS, SENT_HISTORY_MAX, writePersistedSentHistory, STREAM_STALL_SENTINEL, STREAM_STALL_MS, TRANSCRIPT_FILTERS, TRANSCRIPT_FILTER_LABELS } from './message-view/constants'
+import { writeLocalStorageValue, readLocalStorageValue, readPersistedSentHistory, COMPOSER_DRAFT_SAVE_DEBOUNCE_MS, SCROLL_IDLE_MS, WHEEL_SCROLL_COMPENSATION_MS, PROGRAMMATIC_SCROLL_SUPPRESSION_MS, TIMELINE_TARGET_TOP_GUTTER_PX, AWAITING_PERSISTED_TURN_TIMEOUT_MS, SENT_HISTORY_MAX, writePersistedSentHistory, STREAM_STALL_MS, TRANSCRIPT_FILTERS, TRANSCRIPT_FILTER_LABELS } from './message-view/constants'
 import { extractTextContent } from './message-view/liveStream'
 import { LIVE_THINKING_UUID_PREFIX } from '@/lib/liveTurnFeed'
-import { withProviderQuery, isDurableSessionMessage, sessionMessageFingerprint, messagesChangedSinceBaseline, buildPendingMessageBaseline, retargetPendingMessageBaseline, threadedMessageKey, threadedMessageEqual } from './message-view/threadedCompare'
+import { revealedMessage } from '@/lib/liveReveal'
+import { withProviderQuery, isDurableSessionMessage, sessionMessageFingerprint, messagesChangedSinceBaseline, buildJoinedTurnBaseline, buildPendingMessageBaseline, retargetPendingMessageBaseline, threadedMessageKey, threadedMessageEqual } from './message-view/threadedCompare'
 import { estimateTimelineRowHeight, timelineEstimateBucket, calibratedTimelineRowHeight } from './message-view/heightEstimate'
 import { timelineRowMatchesTranscriptFilters, timelineRowSearchText, groupAgentsToolRows, decorateStreamTurnLandmarks, resolveTimelineTargetMessageId, rowContainsMessage } from './message-view/timelineRows'
 import { OpenCodeTodosBanner } from './message-view/OpenCodeTodosBanner'
@@ -140,7 +141,8 @@ import { TimelineBody } from './message-view/TimelineBody'
 import { TranscriptFilterToggle } from './message-view/TranscriptFilterToggle'
 import { SessionPrBar } from './github/SessionPrBar'
 import { MessageViewTopBar } from './message-view/MessageViewTopBar'
-import { runSendMessage } from './message-view/actions/sendMessage'
+import { followWhileRunning, leaveWhenUnseen } from './message-view/effects/joinTurn'
+import { runSendMessage, runJoinTurn, type SendMessageContext } from './message-view/actions/sendMessage'
 import { runHandleKeyDown, runCancelSend, runIngestFileAttachments, runPrewarmComposer, runInsertMention, runInsertPromptText } from './message-view/actions/composer'
 import { runRespondToPermission, runRespondToQuestion } from './message-view/actions/permissions'
 import { runHandleExport, runHandleRewind, runHandleRollbackPreview, runHandleApplyRewind, runHandleApplyRollback, runHandleForkFromMessage, runRunSessionAction, runToggleBookmark, runHandleJumpToMessage, runHandleVisualizerSelectMessage } from './message-view/actions/sessionActions'
@@ -945,7 +947,7 @@ function MessageViewInner({
   // start/own a turn, and clears as soon as the server reports the turn done.
   useEffect(() => runReattachRunningEffect({
     session, projectView, setReattachedRunning, setRunningProbeReadyKey, sendInFlightRef,
-    awaitingPersistedTurnRef, reattachedRunningRef, setPendingPermissions,
+    awaitingPersistedTurnRef, reattachedRunningRef, setPendingPermissions, pendingMessageBaselineRef,
   }), [projectView, session?.provider, session?.providerInstanceId, session?.sessionId])
 
   const cancelSend = useCallback(() => runCancelSend({
@@ -963,11 +965,7 @@ function MessageViewInner({
     setSessionActionNotice, textareaRef,
   }), [backgroundingTasks, session, textareaRef])
 
-  const sendMessage = useCallback(async (retryOverride?: {
-    text: string
-    attachments: SendAttachment[]
-    turnRequestId?: string
-  }) => runSendMessage({
+  const sendContext = (): SendMessageContext => ({
     session, setSendError, modelsLoading, selectedModel, pendingSendOnModelsReadyRef, textareaRef,
     inputTextRef, attachments, attachmentReadsRef, channelBridgeRef, canUseChannelBridge,
     setInputText, setAttachments, ideBridgeRef, canUseIdeBridge, sendInFlightRef,
@@ -988,7 +986,21 @@ function MessageViewInner({
     queueLiveReasoningText, setLiveThinkingTokens, flushLiveAssistantTextNow, refreshSessionModels,
     setResumeFromMessageId, transientRetryTimerRef, activeWebComposerOwnerRef,
     composerQueueClaimInFlightRef, setQueuedSends,
-  }, retryOverride), [attachments, canUseChannelBridge, canUseIdeBridge, clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, enableWorkflow, fastMode, fastAvailable, flushLiveAssistantTextNow, messages, modelsLoading, onFork, queueLiveReply, queueLiveReasoningText, refreshSessionModels, resumeFromMessageId, selectedAgent, selectedCopilotContextTier, selectedCopilotMode, selectedCodexApproval, selectedEffort, selectedModel, selectedPermissionMode, setSelectedPermissionMode, session, taskBudgetTokens, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, pushedCopilotAttachmentsRef, turnProducedOutputRef, transientRetryCountRef, transientRetryTimerRef, pendingSendOnModelsReadyRef, pendingMessageBaselineRef, liveTurnSessionHandoffRef, steeredUserTextsRef, textareaRef, setInputText, setSendState, setSendError, setLivePromptSuggestion, setLiveStatus, setContextUsage, setSessionInfo, setSelectedCopilotMode, setSteeredNotice, setAttachments, setFailedSend, setOptimisticContextText, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThinkingTokens, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
+  })
+  const sendMessage = useCallback(async (retryOverride?: {
+    text: string
+    attachments: SendAttachment[]
+    turnRequestId?: string
+  }) => runSendMessage(sendContext(), retryOverride), [attachments, canUseChannelBridge, canUseIdeBridge, clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, enableWorkflow, fastMode, fastAvailable, flushLiveAssistantTextNow, messages, modelsLoading, onFork, queueLiveReply, queueLiveReasoningText, refreshSessionModels, resumeFromMessageId, selectedAgent, selectedCopilotContextTier, selectedCopilotMode, selectedCodexApproval, selectedEffort, selectedModel, selectedPermissionMode, setSelectedPermissionMode, session, taskBudgetTokens, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, pushedCopilotAttachmentsRef, turnProducedOutputRef, transientRetryCountRef, transientRetryTimerRef, pendingSendOnModelsReadyRef, pendingMessageBaselineRef, liveTurnSessionHandoffRef, steeredUserTextsRef, textareaRef, setInputText, setSendState, setSendError, setLivePromptSuggestion, setLiveStatus, setContextUsage, setSessionInfo, setSelectedCopilotMode, setSteeredNotice, setAttachments, setFailedSend, setOptimisticContextText, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThinkingTokens, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
+
+  // A turn this window did not send, or sent before it was reloaded, is followed as it is written.
+  const joinTurn = useEffectEvent((controller: AbortController) => runJoinTurn(sendContext(), controller, () => messagesRef.current))
+  const messagesRef = useRef(messages)
+  useLayoutEffect(() => { messagesRef.current = messages }, [messages])
+  const canJoinTurn = reattachedRunning && !loading && !projectView && Boolean(session) && !session?.isPending
+  const joinControllerRef = useRef<AbortController | null>(null)
+  useEffect(() => canJoinTurn ? followWhileRunning(joinTurn, joinControllerRef) : undefined, [canJoinTurn, composerOwnerKey])
+  useEffect(() => leaveWhenUnseen(joinControllerRef), [composerOwnerKey])
 
   // Flush queued sends once the active turn finishes. Restores the queued
   // text into the composer so sendMessage picks it up and fires naturally.
@@ -1241,6 +1253,12 @@ function MessageViewInner({
     setPluginOverlay(command.opens)
     return true
   }), [isProject, session, canUseChannelBridge, canUseIdeBridge, channelBridgeRef, ideBridgeRef, executePluginAction, composerAccessories.controller, threadedFull, insertPromptText, setInputText, inputTextRef, setAttachments, textareaRef, setSessionActionNotice, setSessionActionError])
+  // Each read can hold more from before a joined turn, or its prompt. The turn's own rows stay live.
+  const joinedBaseline = useMemo(() => {
+    const baseline = pendingMessageBaselineRef.current
+    if (!baseline?.joined) return null
+    return pendingMessageBaselineRef.current = buildJoinedTurnBaseline(messages, baseline.sessionId, baseline.joined)
+  }, [messages, sendState, pendingMessageBaselineRef])
   const {
     activeToolCount, modelsPending, sendBusy, canSubmitMessage, composerConfig,
     composerPlaceholder, composerRuntime, composerStatus, composerStatusDetail,
@@ -1260,7 +1278,7 @@ function MessageViewInner({
       msg.origin?.kind === 'bridge' || visiblePersistedMessageKeys.has(threadedMessageKey(msg))
     )
   }, [threadedWithBridge, visiblePersistedMessageKeys])
-  const liveUserMessage = useMemo<ThreadedMessage | null>(() => (showLiveTimelineOverlay && optimisticUserText
+  const liveUserMessage = useMemo<ThreadedMessage | null>(() => (showLiveTimelineOverlay && optimisticUserText && !joinedBaseline?.joined?.promptSaved
     ? {
         role: 'user',
         uuid: 'live-user',
@@ -1269,7 +1287,7 @@ function MessageViewInner({
         providerInstanceId: session?.providerInstanceId,
         blocks: [{ type: 'text', text: optimisticContextText || optimisticUserText }],
       }
-    : null), [optimisticUserText, optimisticContextText, session?.provider, session?.providerInstanceId, session?.sessionId, showLiveTimelineOverlay])
+    : null), [optimisticUserText, optimisticContextText, session?.provider, session?.providerInstanceId, session?.sessionId, showLiveTimelineOverlay, joinedBaseline])
   const sessionCostUsd = useMemo(() => estimateSessionCostUsd(messages, selectedModel), [messages, selectedModel])
   // The open session's usage, for the Omni bar. The project feed is not one session's.
   const usageKey = !isProject && session ? sessionIdentityKey(session) : null
@@ -1296,8 +1314,9 @@ function MessageViewInner({
   const liveSending = sendState === 'sending'
   const liveRowSource = useMemo<LiveRowSource>(() => ({
     sessions: composerSessions, ownerKey: composerOwnerKey, activeToolCount, showTools, sending: liveSending,
+    reveal: liveSending ? viewStyle.streamReveal ?? 'live' : 'live',
     showReasoning: session?.provider !== 'codex' && showLiveReasoning,
-  }), [composerSessions, composerOwnerKey, activeToolCount, showTools, liveSending, session?.provider, showLiveReasoning])
+  }), [composerSessions, composerOwnerKey, activeToolCount, showTools, liveSending, session?.provider, showLiveReasoning, viewStyle.streamReveal])
   const rewindCandidates = useMemo(() => {
     const candidates = []
     if (sessionCapabilities?.fileRewind) {
@@ -1375,9 +1394,14 @@ function MessageViewInner({
   )
   const lastLiveRow = liveThreadedVisible.at(-1)
   const writingReply = lastLiveRow?.role === 'assistant' && lastLiveRow.blocks.at(-1)?.type === 'text'
+  // A view can hold a reply back until it has a whole line, paragraph or all of it (Reply reveal).
+  const showsText = (message: ThreadedMessage) => revealedMessage(message, liveRowSource.reveal).blocks.at(-1)?.type === 'text'
+  const [arrivedTextShows] = useComposerSessionSelect<ThreadedMessage | null, boolean>(composerSessions, composerOwnerKey, 'liveReply', null,
+    reply => Boolean(writingReply && reply && reply.uuid === lastLiveRow.uuid && showsText(reply)))
+  const replyHeld = Boolean(writingReply && !arrivedTextShows && !showsText(lastLiveRow))
   // What the turn is doing, below its rows, while it is not writing. Drawn from its own store (useLiveRow).
   const liveAssistantMessage = useMemo<ThreadedMessage | null>(() => (showLiveTimelineOverlay && !codexThinking
-    && (liveSending ? !writingReply || hasLiveReasoning : awaitingPersistedTurn && liveThreadedVisible.length === 0)
+    && (liveSending ? !writingReply || replyHeld || hasLiveReasoning : awaitingPersistedTurn && liveThreadedVisible.length === 0)
     ? {
         role: 'assistant',
         uuid: LIVE_STATUS_UUID,
@@ -1385,7 +1409,7 @@ function MessageViewInner({
         provider: session?.provider,
         blocks: liveAssistantBlocks({ reasoning: liveReasoningText, tokens: 0 }, liveRowSource),
       }
-    : null), [awaitingPersistedTurn, codexThinking, hasLiveReasoning, liveReasoningText, liveRowSource, liveSending, liveThreadedVisible.length, session?.provider, session?.sessionId, showLiveTimelineOverlay, writingReply])
+    : null), [awaitingPersistedTurn, codexThinking, hasLiveReasoning, liveReasoningText, liveRowSource, liveSending, liveThreadedVisible.length, replyHeld, session?.provider, session?.sessionId, showLiveTimelineOverlay, writingReply])
   const liveTimelineRows = useMemo<TimelineRow[]>(() => {
     if (!showLiveTimelineOverlay) return []
     const rows: TimelineRow[] = []
@@ -1437,6 +1461,7 @@ function MessageViewInner({
     liveThreadedVisible.forEach((msg, index) => {
       const place = places.get(msg.uuid) ?? index
       placeSteered(place)
+      if (replyHeld && msg === lastLiveRow && msg.blocks.length === 1) return
       rows.push({
         key: `live:threaded:${place}`,
         message: msg,
@@ -1468,6 +1493,8 @@ function MessageViewInner({
     liveRowSource,
     liveThreadedMessages,
     liveThreadedVisible,
+    lastLiveRow,
+    replyHeld,
     writingReply,
     liveTurnActivityDetail,
     liveTurnBadge,

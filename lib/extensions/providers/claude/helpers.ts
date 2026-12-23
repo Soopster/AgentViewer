@@ -1,3 +1,4 @@
+import { createDeltaPace } from '../../../deltaPace';
 import { registerProviderDiagnostics } from '../../../providerDiagnostics'
 // Provider architecture extraction: SDK behavior preserved from the session backend.
 import { createTurnUsageReporter } from '../runtimeCore'
@@ -291,13 +292,9 @@ export function createClaudeDeltaCoalescer(enqueue: (chunk: string) => void) {
         kind: 'text_delta' | 'thinking_delta';
         text: string;
     } | null = null;
-    let flushTimer: ReturnType<typeof setTimeout> | null = null;
     const trackTurnUsage = createClaudeTurnUsageTracker(enqueue);
     const flush = () => {
-        if (flushTimer) {
-            clearTimeout(flushTimer);
-            flushTimer = null;
-        }
+        pace.cancel();
         if (!pending)
             return;
         const msg = pending;
@@ -319,7 +316,7 @@ export function createClaudeDeltaCoalescer(enqueue: (chunk: string) => void) {
             flush();
             pending = msg;
             pendingKey = key;
-            scheduleFlush();
+            pace.request();
             return;
         }
         const mergedText = pendingKey.text + key.text;
@@ -341,20 +338,15 @@ export function createClaudeDeltaCoalescer(enqueue: (chunk: string) => void) {
             flush();
             return;
         }
-        scheduleFlush();
+        pace.request();
     };
-    const scheduleFlush = () => {
-        if (flushTimer)
-            return;
-        flushTimer = setTimeout(() => {
-            flushTimer = null;
-            // The downstream may have closed between scheduling and firing.
-            try {
-                flush();
-            }
-            catch { /* stream already closed */ }
-        }, CLAUDE_DELTA_FLUSH_MS);
-    };
+    const pace = createDeltaPace(() => {
+        // The downstream may have closed since the text arrived.
+        try {
+            flush();
+        }
+        catch { /* stream already closed */ }
+    }, CLAUDE_DELTA_FLUSH_MS);
     return { emit, flush };
 }
 

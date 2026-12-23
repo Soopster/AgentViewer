@@ -8,7 +8,8 @@ import React, { useState } from 'react'
 import { testRender, act } from './testRender'
 import type { ThreadedMessage } from '../../lib/threading'
 import { createTurnBurst } from './turnBurst'
-import { createLiveTranscriptStore, LiveTurnProvider, onlyContentGrew, paced, useLiveContent } from './liveTurn'
+import { createLiveTranscriptStore, LiveTurnProvider, onlyContentGrew, useLiveContent } from './liveTurn'
+import { createDeltaPace } from '../../lib/deltaPace'
 import { runningAnimationBeats, subscribeAnimationBeat } from './app/animationClock'
 import { createLiveCardFormatter } from './app/liveCards'
 import { useDistinctState } from './useDistinctState'
@@ -108,12 +109,12 @@ store.dispose()
 
 // Readers are paced: at once when quiet, then once per interval, with the last one delivered.
 let calls = 0
-const pace = paced(() => { calls += 1 }, () => 40)
-for (let i = 0; i < 20; i++) pace.notify()
+const pace = createDeltaPace(() => { calls += 1 }, () => 40)
+for (let i = 0; i < 20; i++) pace.request()
 assert.strictEqual(calls, 1, 'the first is immediate and the rest wait')
 await wait(70)
 assert.strictEqual(calls, 2, 'the rest arrive as one')
-pace.notify(); pace.notify(); pace.cancel()
+pace.request(); pace.request(); pace.cancel()
 const held = calls
 await wait(60)
 assert.strictEqual(calls, held, 'a cancelled reader is not called')

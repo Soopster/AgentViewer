@@ -645,12 +645,17 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       )
     }
 
+    let liveTextFlushedAt = -Infinity
+    const flushLiveTextNow = () => { liveTextFlushedAt = performance.now(); flushLiveText() }
     const scheduleLiveTextFlush = () => {
       liveTextTargetSessionRef.current = targetSession
       // One flush path for every provider: coalesce through a render-loop-
       // independent timer (see LIVE_TEXT_FLUSH_MS — must NOT be requestAnimationFrame).
       if (liveTextFlushTimerRef.current == null) {
-        liveTextFlushTimerRef.current = setTimeout(flushLiveText, liveTextFlushMs())
+        // At once after a quiet spell, as createDeltaPace does; the timer is a ref because interrupting clears it.
+        const due = liveTextFlushedAt + liveTextFlushMs() - performance.now()
+        if (due <= 1) flushLiveTextNow()
+        else liveTextFlushTimerRef.current = setTimeout(flushLiveTextNow, due)
       }
     }
     /** The model is writing its reply; `text` is all of the block it is writing. */

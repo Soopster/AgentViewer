@@ -4,7 +4,7 @@ import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { MutableRefObject } from 'react'
 import { extractPendingPermissions, type PendingPermission } from '@/lib/permissions'
-import { subscribeSessionsRunning } from '@/lib/web/sessionsRunning'
+import { knownSessionsRunning, subscribeSessionsRunning } from '@/lib/web/sessionsRunning'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import { type ThreadedMessage } from '@/lib/threading'
 import { type PendingMessageBaseline, type SteeredSendEntry, type LiveToolActivity } from '../types'
@@ -33,12 +33,13 @@ export type ReattachRunningEffectContext = {
   awaitingPersistedTurnRef: MutableRefObject<boolean>
   reattachedRunningRef: MutableRefObject<boolean>
   setPendingPermissions: Dispatch<SetStateAction<PendingPermission[]>>
+  pendingMessageBaselineRef: MutableRefObject<PendingMessageBaseline | null>
 }
 
 export function runReattachRunningEffect(ctx: ReattachRunningEffectContext) {
   const {
     session, projectView, setReattachedRunning, setRunningProbeReadyKey, sendInFlightRef,
-    awaitingPersistedTurnRef, reattachedRunningRef, setPendingPermissions,
+    awaitingPersistedTurnRef, reattachedRunningRef, setPendingPermissions, pendingMessageBaselineRef,
   } = ctx
   if (!session || projectView) {
     setReattachedRunning(false)
@@ -49,15 +50,20 @@ export function runReattachRunningEffect(ctx: ReattachRunningEffectContext) {
   const sessionProvider = session.provider ?? 'claude'
   const probeKey = sessionIdentityKey(session)
   setRunningProbeReadyKey(null)
+  const runningIn = (body: ReturnType<typeof knownSessionsRunning>) => body?.running.find(candidate => sessionIdentityKey(candidate) === probeKey)
+  // Opening a session whose turn runs shows it at once. A queued send still waits for a fresh answer.
+  if (!sendInFlightRef.current && !awaitingPersistedTurnRef.current && runningIn(knownSessionsRunning())) setReattachedRunning(true)
   return subscribeSessionsRunning(body => {
     // Our own live stream supplies activity and approvals until it settles.
     if (sendInFlightRef.current || awaitingPersistedTurnRef.current) {
       if (reattachedRunningRef.current) setReattachedRunning(false)
-      return
+      // Except in a turn joined midway, whose approvals another window may answer.
+      if (!pendingMessageBaselineRef.current?.joined) return
+    } else {
+      setReattachedRunning(Boolean(runningIn(body)))
+      setRunningProbeReadyKey(probeKey)
     }
-    const entry = body.running.find(candidate => sessionIdentityKey(candidate) === probeKey)
-    setReattachedRunning(Boolean(entry))
-    setRunningProbeReadyKey(probeKey)
+    const entry = runningIn(body)
     // The original SSE may be gone after navigating away, but pending
     // approvals and questions in the live registry remain answerable by id.
     const payloads = entry?.pendingPermissions ?? entry?.pendingPrompts?.map(data => ({

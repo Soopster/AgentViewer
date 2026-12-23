@@ -451,7 +451,15 @@ holds the turn's rows, and a copy of the one being written that catches up once 
 text themselves (`useLiveRow`, `useLiveSubagentText`), at most every 30ms, and Markdown reads only the end of a growing text
 (`createMarkdownProjector`). `MessageItem`'s memo compares the message (`threadedMessageEqual`): it once compared the uuid and
 block count, so a reply stayed at its first words and a tool card never got its result. A new field on `ThreadedMessage` goes in
-that comparison.
+that comparison. A view's Reply reveal (`streamReveal`) holds text back in the row, never in the stream (`lib/liveReveal.ts`, shared with the TUI).
+
+**Anyone can follow a running turn as it is written, not only the window that sent it** (`lib/turnRelay.ts`). The web server reads each
+turn itself, so a client leaving does not reach the provider, and keeps its frames while it runs (8MB). `GET /api/sessions/[id]/turn` replays
+them, then goes on live. A reloaded page, a second window, a phone, and a send stream that broke or went silent all join
+through `readTurnFrames` and the sender's own `followTurn`. A joined turn's saved rows are left out of its baseline (`buildJoinedTurnBaseline`), or they
+are drawn twice. A prompt the server took is never sent again after a lost connection. Joined streams are let go when the session is left and
+limited to one per browser (`lib/web/liveTurnSlot.ts`): two windows have six connections between them. Not joined: turns a terminal
+runs in its own process, and an attached TUI, which still polls. `turnRelaySmoke.ts` (in `routes:smoke`), `webLiveTurnsSmoke.mjs`.
 
 **Following the end changes only when the reader moves the view** (`handleTimelineScroll`): up under content that did not shrink
 leaves it, down to the end resumes. What listens to the timeline is keyed on its node (`attachTimeline`), which mounts after the
@@ -1004,7 +1012,7 @@ it against the native CLI (see the composer flow harness in memory).
   input row and an output row, both user-role.
 - **The overlay drop and the persisted detail commit in one transition**, or the
   reply blinks out for a frame between them.
-- **Every delta coalescer flushes on a timer** (Claude `CLAUDE_DELTA_FLUSH_MS`,
+- **Every delta coalescer passes text on at once after a quiet spell, then on a timer** (`lib/deltaPace.ts`) (Claude `CLAUDE_DELTA_FLUSH_MS`,
   Codex `DELTA_FLUSH_MS`, Pi `PI_DELTA_FLUSH_MS`; OpenCode's harness already had
   one). They only flushed on a non-delta event or 4000 buffered chars, so a reply
   shorter than that appeared all at once when its block ended — Codex showed

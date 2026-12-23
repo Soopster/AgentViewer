@@ -85,6 +85,8 @@ export type PendingMessageBaseline = {
   lastFingerprint: string | null
   sessionId: string
   messagesByKey: ReadonlyMap<string, SessionMessage>
+  /** Set when this window joined a turn that was already running, some of it perhaps saved. */
+  joined?: { startedAt: number; message: string; promptSaved: boolean }
 }
 export type ComposerDraft = {
   text: string

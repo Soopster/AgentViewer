@@ -28,10 +28,11 @@ import { commandResultExpectsTranscript, isNativeComposerCommandText } from '@/l
 import { deliverComposerSteer } from '@/lib/composerSteering'
 import { clearComposerQueueTarget, createComposerQueueItemId, mergeComposerAttachments, restoreComposerDraftPayload, selectComposerQueueTarget } from '@/lib/composerAttachments'
 import { type QueuedWebSend, type PendingMessageBaseline, type CopilotContextTier, type FailedSend, type SteeredSendEntry, type LiveToolActivity } from '../types'
-import { SENT_HISTORY_MAX, writePersistedSentHistory, STREAM_STALL_SENTINEL, STREAM_STALL_MS } from '../constants'
-import { createSseFrameReader } from '@/lib/composerStream'
+import { SENT_HISTORY_MAX, writePersistedSentHistory } from '../constants'
+import { fetchRunningTurn, readTurnFrames, type JoinedTurn } from '../turnFrames'
+import { holdLiveTurnSlot, takeLiveTurnSlot } from '@/lib/web/liveTurnSlot'
 import { extractLiveToolStart, extractCompletedToolKey } from '../liveStream'
-import { buildPendingMessageBaseline, retargetPendingMessageBaseline } from '../threadedCompare'
+import { buildJoinedTurnBaseline, buildPendingMessageBaseline, retargetPendingMessageBaseline } from '../threadedCompare'
 import { getWebComposerQueueStore } from '../composerStorage'
 import { apiRetryStatus, type LiveTurnStatus } from '@/lib/liveTurnStatus'
 import { fastModeShortfall, providerHasFastMode } from '@/lib/fastMode'
@@ -127,28 +128,21 @@ export type SendMessageContext = {
 export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { text: string; attachments: SendAttachment[]; turnRequestId?: string; } | undefined) {
   const {
     session, setSendError, modelsLoading, selectedModel, pendingSendOnModelsReadyRef, textareaRef,
-    inputTextRef, attachments, attachmentReadsRef, channelBridgeRef, canUseChannelBridge,
-    setInputText, setAttachments, ideBridgeRef, canUseIdeBridge, sendInFlightRef,
-    awaitingPersistedTurnRef, reattachedRunningRef, activeTurnRequestIdRef, setSteeredNotice,
-    steeredUserTextsRef, setSteeredUserTexts, commitQueuedSends, queuedSendsRef,
-    transientRetryCountRef, turnProducedOutputRef, setReattachedRunning,
-    pushedCopilotAttachmentsRef, selectedEffort, sentHistoryRef, setSentHistory, setHistoryIndex,
-    draftBeforeHistoryRef, setSendState, setFailedSend, setInterrupting, setOptimisticUserText,
-    setOptimisticContextText, clearLiveAssistantText, setLiveToolActivities,
-    setLiveThreadedMessages, setLivePromptSuggestion, setLiveStatus, clearLiveSubagentText,
-    setAwaitingPersistedTurn, setAutoFollow, pendingMessageBaselineRef, messages,
-    abortControllerRef, resumeFromMessageId,
-    selectedAgent, selectedCopilotMode, selectedCopilotContextTier, selectedPermissionMode, setSelectedPermissionMode,
-    taskBudgetTokens, enableWorkflow, fastMode, setFastMode, fastAvailable, selectedCodexApproval, setContextUsage,
-    liveTurnSessionHandoffRef, composerSessions, composerOwnerKey, onFork, setSessionActionNotice,
-    setSelectedCopilotMode, setLiveSlashCommands, setSessionInfo, queueLiveSubagentDelta,
-    removeLiveSubagentEntry, setPendingPermissions, composerQueueTargetKey, queueLiveReply,
-    queueLiveReasoningText, setLiveThinkingTokens, flushLiveAssistantTextNow, refreshSessionModels,
-    setResumeFromMessageId, transientRetryTimerRef, activeWebComposerOwnerRef,
-    composerQueueClaimInFlightRef, setQueuedSends,
+    inputTextRef, attachments, attachmentReadsRef, channelBridgeRef, canUseChannelBridge, setInputText,
+    setAttachments, ideBridgeRef, canUseIdeBridge, sendInFlightRef, awaitingPersistedTurnRef,
+    reattachedRunningRef, activeTurnRequestIdRef, setSteeredNotice, steeredUserTextsRef,
+    setSteeredUserTexts, commitQueuedSends, queuedSendsRef, transientRetryCountRef,
+    turnProducedOutputRef, setReattachedRunning, pushedCopilotAttachmentsRef, selectedEffort,
+    sentHistoryRef, setSentHistory, setHistoryIndex, draftBeforeHistoryRef, setSendState, setFailedSend,
+    setInterrupting, setOptimisticUserText, setOptimisticContextText, clearLiveAssistantText,
+    setLiveToolActivities, setLiveThreadedMessages, setLivePromptSuggestion, setLiveStatus,
+    clearLiveSubagentText, setAwaitingPersistedTurn, setAutoFollow, pendingMessageBaselineRef, messages,
+    abortControllerRef, resumeFromMessageId, selectedAgent, selectedCopilotMode,
+    selectedCopilotContextTier, selectedPermissionMode, taskBudgetTokens, enableWorkflow, fastMode,
+    setFastMode, fastAvailable, selectedCodexApproval, composerSessions, composerOwnerKey,
+    setSessionActionNotice,
   } = ctx
   if (!session) return
-  let lastReportedPermissionMode = selectedPermissionMode
   setSendError(null)
   if (!retryOverride) {
     const draft = textareaRef.current?.value ?? inputTextRef.current
@@ -295,6 +289,8 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           // Echo it into the live overlay immediately — it's part of the
           // running turn now, like typing in the provider's native CLI.
           const messageUuid = typeof result.messageUuid === 'string' ? result.messageUuid : undefined
+          // A joined turn's own stream may have shown it already.
+          if (hasSteered(steeredUserTextsRef.current, queueText, messageUuid)) return
           const nextSteeredEntries = [...steeredUserTextsRef.current, {
             text: queueText,
             messageUuid,
@@ -373,7 +369,6 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
 
 
   const controller = new AbortController()
-  const sendPerfStartedAt = performance.now()
   // Keep the request id stable across an automatic transport retry. Codex's
   // persistent queue uses it as clientUserMessageId, so a response lost after
   // queue/add cannot manufacture a duplicate queued prompt on retry.
@@ -383,8 +378,10 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
   abortControllerRef.current = controller
   activeTurnRequestIdRef.current = turnRequestId
 
-  try {
-    const res = await fetch(`/api/sessions/${session.sessionId}/messages`, {
+  await followTurn(ctx, {
+    controller,
+    sent: { text, attachments: sendAttachments, turnRequestId },
+    open: () => fetch(`/api/sessions/${session.sessionId}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -411,11 +408,71 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
         providerInstanceId: session.providerInstanceId,
       }),
       signal: controller.signal,
-    })
-    recordClientPerf(
-      `composer.${session.provider ?? 'claude'}.send-to-ack`,
-      performance.now() - sendPerfStartedAt,
-    )
+    }),
+  })
+}
+
+const hasSteered = (entries: SteeredSendEntry[], text: string, messageUuid?: string) =>
+  entries.some((entry) => messageUuid ? entry.messageUuid === messageUuid : entry.text === text)
+
+/** Why a watcher's stream was aborted, as opposed to the turn being interrupted. */
+const LEFT_JOINED_TURN = 'left-joined-turn'
+
+type FollowedTurn = {
+  controller: AbortController
+  open: () => Promise<Response>
+} & ({
+  sent: { text: string; attachments: SendAttachment[]; turnRequestId: string }
+} | {
+  /** Someone else's turn, or this window's from before it was reloaded. */
+  sent: null
+  messages: () => SessionMessage[]
+})
+
+/** Draws a running turn from its frames, then hands over to the saved transcript. */
+async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
+  const {
+    session, setSendError, textareaRef, inputTextRef, attachments, setInputText, setAttachments,
+    sendInFlightRef, awaitingPersistedTurnRef, reattachedRunningRef, activeTurnRequestIdRef,
+    steeredUserTextsRef, setSteeredUserTexts, commitQueuedSends, queuedSendsRef, transientRetryCountRef,
+    turnProducedOutputRef, setReattachedRunning, pushedCopilotAttachmentsRef, setSendState,
+    setFailedSend, setOptimisticUserText, clearLiveAssistantText, setLiveToolActivities,
+    setLiveThreadedMessages, setLivePromptSuggestion, setLiveStatus, clearLiveSubagentText,
+    setAwaitingPersistedTurn, pendingMessageBaselineRef, messages, abortControllerRef,
+    resumeFromMessageId, selectedPermissionMode, setSelectedPermissionMode, fastMode, setContextUsage,
+    liveTurnSessionHandoffRef, composerSessions, composerOwnerKey, onFork, setSessionActionNotice,
+    setSelectedCopilotMode, setLiveSlashCommands, setSessionInfo, queueLiveSubagentDelta,
+    removeLiveSubagentEntry, setPendingPermissions, composerQueueTargetKey, queueLiveReply,
+    queueLiveReasoningText, setLiveThinkingTokens, flushLiveAssistantTextNow, refreshSessionModels,
+    setResumeFromMessageId, transientRetryTimerRef, activeWebComposerOwnerRef,
+    composerQueueClaimInFlightRef, setQueuedSends,
+  } = ctx
+  if (!session) return
+  const { controller, sent } = turn
+  let lastReportedPermissionMode = selectedPermissionMode
+  const sendPerfStartedAt = performance.now()
+  const releaseSlot = sent ? holdLiveTurnSlot() : () => {}
+  const clearTurn = () => {
+    setOptimisticUserText(null)
+    setSteeredUserTexts([])
+    clearLiveAssistantText()
+    setLiveToolActivities([])
+    setLiveThreadedMessages([])
+    clearLiveSubagentText()
+    awaitingPersistedTurnRef.current = false
+    setAwaitingPersistedTurn(false)
+    pendingMessageBaselineRef.current = null
+    setLiveStatus(null)
+  }
+
+  try {
+    const res = await turn.open()
+    if (sent) {
+      recordClientPerf(
+        `composer.${session.provider ?? 'claude'}.send-to-ack`,
+        performance.now() - sendPerfStartedAt,
+      )
+    }
 
     if (!res.ok) {
       const json = await res.json().catch(() => ({}))
@@ -424,18 +481,15 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
 
     if (!res.body) throw new Error('No response stream returned')
 
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
-    const sse = createSseFrameReader()
     /** The session as live rows name it: a new one gets its real id during its first turn. */
     let liveSession = session
-    const feed = createLiveTurnFeed(() => liveSession)
+    let feed = createLiveTurnFeed(() => liveSession)
     let rowsShownAt = 0
     const showLiveRows = () => {
       rowsShownAt = Date.now()
       setLiveThreadedMessages(feed.rows)
     }
-    let firstOutputRecorded = false
+    let firstOutputRecorded = !sent
     const noteFirstOutput = () => {
       if (firstOutputRecorded) return
       firstOutputRecorded = true
@@ -444,42 +498,47 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
         performance.now() - sendPerfStartedAt,
       )
     }
-    // Stall watchdog. A server that sends heartbeats is never quiet for long, so once one has been
-    // heard, silence means a dead connection, not a slow turn. Race each read against a timeout and
-    // recover through the reattach path instead of blocking on read() for minutes. An older daemon
-    // sends them for Claude alone, and others are left to take their time.
-    let stallGuard = session.provider === 'claude'
-    let streamStalled = false
+    const stream = readTurnFrames(res, {
+      expectsHeartbeat: session.provider === 'claude',
+      signal: controller.signal,
+      rejoin: () => fetchRunningTurn(liveSession, controller.signal),
+    })
+    let ended = false
+    /** The session this turn moved to. A replay names it again. */
+    let forkedTo: string | null = null
     while (true) {
-      let readResult: ReadableStreamReadResult<Uint8Array>
-      if (stallGuard) {
-        const readPromise = reader.read()
-        readPromise.catch(() => {}) // abandoned on stall; swallow its rejection
-        let stallTimer: ReturnType<typeof setTimeout> | undefined
-        const stallPromise = new Promise<typeof STREAM_STALL_SENTINEL>((resolve) => {
-          stallTimer = setTimeout(() => resolve(STREAM_STALL_SENTINEL), STREAM_STALL_MS)
-        })
-        const raced = await Promise.race([readPromise, stallPromise])
-        if (stallTimer) clearTimeout(stallTimer)
-        if (raced === STREAM_STALL_SENTINEL) { streamStalled = true; break }
-        readResult = raced
-      } else {
-        readResult = await reader.read()
+      const next = await stream.next().catch((error: unknown) => {
+        // The server has the prompt. Sending it again could run it twice.
+        turnProducedOutputRef.current = true
+        throw error
+      })
+      if (next.done) { ended = next.value; break }
+      const { frames, replay } = next.value
+      if (replay) {
+        // The turn from its start, after joining it or losing the connection to it. Approvals and
+        // notices in it may be long answered: the running registry says which are still open.
+        feed = createLiveTurnFeed(() => liveSession)
+        if (!turn.sent && !pendingMessageBaselineRef.current) showJoinedTurn(ctx, replay, turn.messages())
+        clearLiveAssistantText()
+        clearLiveSubagentText()
+        setLiveToolActivities([])
       }
-      const { done, value } = readResult
-      // The end of the stream can hold a last frame without its closing blank line.
-      const frames = done ? sse.end(decoder.decode()) : sse.push(decoder.decode(value, { stream: true }))
 
       for (const frame of frames) {
-        if (frame.event === 'heartbeat') {
-          // Receiving it already reset the stall race on this iteration.
-          stallGuard = true
-          continue
-        }
-
         // Transport-only receipt consumed by cross-session senders. The
         // normal composer already owns this stream, so it has nothing to do.
         if (frame.event === 'turn-accepted') continue
+
+        // A message someone added while the turn runs, perhaps this window.
+        if (frame.event === 'turn-steer') {
+          const { text, messageUuid } = JSON.parse(frame.data) as { text: string; messageUuid?: string }
+          if (!sent && !hasSteered(steeredUserTextsRef.current, text, messageUuid)) {
+            const entries = [...steeredUserTextsRef.current, { text, messageUuid, afterRows: session.provider === 'claude' ? undefined : feed.rows.length }]
+            steeredUserTextsRef.current = entries
+            setSteeredUserTexts(entries)
+          }
+          continue
+        }
 
         if (frame.event === 'context-usage') {
           try { setContextUsage(JSON.parse(frame.data)) } catch { /* ignore */ }
@@ -490,7 +549,9 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           try {
             const parsed = JSON.parse(frame.data)
             if (typeof parsed.sessionId === 'string' && parsed.sessionId) liveSession = { ...liveSession, sessionId: parsed.sessionId }
-            if (resumeFromMessageId && parsed.sessionId && parsed.sessionId !== session.sessionId) {
+            if (parsed.sessionId === forkedTo) continue
+            if (sent && resumeFromMessageId && parsed.sessionId && parsed.sessionId !== session.sessionId) {
+              forkedTo = parsed.sessionId
               liveTurnSessionHandoffRef.current = parsed.sessionId
               composerSessions.rekey(composerOwnerKey, sessionIdentityKey({ ...session, sessionId: parsed.sessionId }))
               if (pendingMessageBaselineRef.current) {
@@ -498,10 +559,11 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
               }
               onFork?.(parsed.sessionId, session)
               setSessionActionNotice('Forked a continuation from the selected point.')
-            } else if (session.isPending && parsed.sessionId) {
+            } else if (sent && session.isPending && parsed.sessionId) {
               // Swap to the real SDK session id silently. Real CLI shows no
               // "new session created" banner — the streaming reply itself
               // signals that the session is live.
+              forkedTo = parsed.sessionId
               liveTurnSessionHandoffRef.current = parsed.sessionId
               composerSessions.rekey(composerOwnerKey, sessionIdentityKey({ ...session, sessionId: parsed.sessionId }))
               if (pendingMessageBaselineRef.current) {
@@ -564,7 +626,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
             const parsed = JSON.parse(frame.data) as { message?: unknown }
             if (typeof parsed.message === 'string' && parsed.message.trim()) {
               noteFirstOutput()
-              setSessionActionNotice(parsed.message.trim())
+              if (!replay) setSessionActionNotice(parsed.message.trim())
             }
           } catch { /* ignore malformed notice */ }
           continue
@@ -574,7 +636,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           try {
             const parsed = JSON.parse(frame.data) as { message?: unknown; mode?: unknown; transcriptExpected?: unknown }
             noteFirstOutput()
-            if (typeof parsed.message === 'string' && parsed.message.trim()) {
+            if (!replay && typeof parsed.message === 'string' && parsed.message.trim()) {
               setSessionActionNotice(parsed.message.trim())
             }
             if (typeof parsed.mode === 'string') {
@@ -611,10 +673,10 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           if (parsed?.type === 'system' && parsed.subtype === 'status') {
             const next = parsed.status === 'requesting' || parsed.status === 'compacting' ? parsed.status : null
             setLiveStatus(next)
-            if (parsed.compact_result === 'failed') setSessionActionNotice(compactionFailureText(parsed))
+            if (!replay && parsed.compact_result === 'failed') setSessionActionNotice(compactionFailureText(parsed))
           }
           const shortfall = fastMode ? fastModeShortfall(parsed) : null
-          if (shortfall) setSessionActionNotice(shortfall)
+          if (shortfall && !replay) setSessionActionNotice(shortfall)
           // The Claude SDK auto-retries transient API errors (overload/network)
           // and emits an api_retry system message per attempt. Surface it as the
           // live "Retrying…" status — same UX Pi gets natively — so a multi-second
@@ -664,7 +726,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
             // flushing after this removal can't resurrect the deleted text.
             removeLiveSubagentEntry(parsed.parent_tool_use_id)
           }
-          const pendingPermission = extractPendingPermission(parsed)
+          const pendingPermission = replay ? null : extractPendingPermission(parsed)
           if (pendingPermission) {
             noteFirstOutput()
             setPendingPermissions((prev) => [
@@ -676,7 +738,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           if (repliedPermissionId) {
             setPendingPermissions((prev) => prev.filter((permission) => permission.id !== repliedPermissionId))
           }
-          const pushedAttachments = extractCopilotPushedAttachments(parsed)
+          const pushedAttachments = replay || !sent ? [] : extractCopilotPushedAttachments(parsed)
           if (pushedAttachments.length > 0) {
             pushedCopilotAttachmentsRef.current = mergeComposerAttachments(pushedCopilotAttachmentsRef.current, pushedAttachments)
             setAttachments((prev) => mergeComposerAttachments(prev, pushedAttachments))
@@ -750,20 +812,21 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           /* ignore malformed stream payloads */
         }
       }
-      if (done) break
+      if (replay) {
+        // Everything so far in one step, the reply being written included.
+        flushLiveAssistantTextNow()
+        showLiveRows()
+      }
     }
 
-    if (streamStalled) {
-      // The send stream went silent past STREAM_STALL_MS. The turn keeps
-      // running server-side (detachOnClientAbort), so don't interrupt it — drop
-      // our dead live stream and let the persisted-window SSE + /running
-      // reattach poll render the rest. Keeps the partial output visible and the
-      // composer honest ("turn still running") instead of a frozen spinner.
-      try { await reader.cancel() } catch { /* already torn down */ }
+    if (!ended) {
+      // The connection was lost and the turn could not be picked up again. If it still runs, it does so
+      // on the server, so don't interrupt it: keep the partial output visible and let the saved
+      // transcript and the /running poll show the rest.
       flushLiveAssistantTextNow()
       setSendState('idle')
       setLiveStatus(null)
-      setSessionActionNotice('Live stream stalled — reconnected to the running turn.')
+      setSessionActionNotice('Lost the live reply. Following the saved transcript.')
       // We know a turn is in flight; mark reattached so the composer reflects it
       // immediately. The /running poll reconciles and clears it when it ends.
       reattachedRunningRef.current = true
@@ -797,11 +860,13 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
       awaitingPersistedTurnRef.current = false
       setAwaitingPersistedTurn(false)
     }
+    if (!sent) return
     setResumeFromMessageId(null)
     textareaRef.current?.focus()
   } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      // User cancelled — already reset by cancelSend()
+    if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+      // The user cancelled, and cancelSend() has reset everything; or a watcher left.
+      if (controller.signal.reason === LEFT_JOINED_TURN) { clearTurn(); setSendState('idle') }
       return
     }
     const errorMessage = err instanceof Error ? err.message : 'Failed to send message'
@@ -819,7 +884,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
     // streamed no output (so a retry can't duplicate a tool call or partial
     // reply) AND we're under the retry budget. Show a "Retrying…" badge so a
     // multi-second wait reads as recovery, not a hang.
-    const retry = planComposerRetry(err, { producedOutput: turnProducedOutputRef.current, attempts: transientRetryCountRef.current })
+    const retry = sent && planComposerRetry(err, { producedOutput: turnProducedOutputRef.current, attempts: transientRetryCountRef.current })
     if (retry) {
       transientRetryCountRef.current = retry.attempt
       // Keep the turn visually "sending" with a retry status; clear only the
@@ -832,13 +897,15 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
       if (transientRetryTimerRef.current) clearTimeout(transientRetryTimerRef.current)
       transientRetryTimerRef.current = setTimeout(() => {
         transientRetryTimerRef.current = null
-        void runSendMessage(ctx, { text, attachments: sendAttachments, turnRequestId })
+        void runSendMessage(ctx, { text: sent.text, attachments: sent.attachments, turnRequestId: sent.turnRequestId })
       }, retry.delayMs)
       return
     }
     setSendState('error')
     setSendError(errorMessage)
     setLiveStatus(null)
+    if (!sent) { clearTurn(); return }
+    const { text, attachments: sendAttachments } = sent
     setFailedSend({ text, attachments: sendAttachments })
     // Restore the failed draft, queued follow-ups, and anything the user was
     // already composing, including every attachment from all three sources.
@@ -858,17 +925,10 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
       failedQueue,
       { text: '', attachments: sendAttachments },
     ).attachments)
-    setOptimisticUserText(null)
-    setSteeredUserTexts([])
-    clearLiveAssistantText()
-    setLiveToolActivities([])
-    setLiveThreadedMessages([])
-    clearLiveSubagentText()
-    awaitingPersistedTurnRef.current = false
-    setAwaitingPersistedTurn(false)
-    pendingMessageBaselineRef.current = null
+    clearTurn()
     textareaRef.current?.focus()
   } finally {
+    releaseSlot()
     abortControllerRef.current = null
     activeTurnRequestIdRef.current = null
     sendInFlightRef.current = false
@@ -891,3 +951,45 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
     }
   }
 }
+
+/** Shows a turn that was already running as if this window had sent it, down to its place in the transcript. */
+function showJoinedTurn(ctx: SendMessageContext, turn: JoinedTurn, messages: SessionMessage[]) {
+  const session = ctx.session!
+  ctx.sendInFlightRef.current = true
+  ctx.reattachedRunningRef.current = false
+  ctx.setReattachedRunning(false)
+  ctx.activeTurnRequestIdRef.current = turn.turnRequestId
+  ctx.pendingMessageBaselineRef.current = buildJoinedTurnBaseline(messages, session.sessionId, turn)
+  ctx.setSendState('sending')
+  ctx.setSendError(null)
+  ctx.setFailedSend(null)
+  ctx.setInterrupting(false)
+  ctx.setOptimisticUserText(turn.message)
+  ctx.setOptimisticContextText(turn.message)
+  ctx.steeredUserTextsRef.current = []
+  ctx.setSteeredUserTexts([])
+  ctx.setLivePromptSuggestion(null)
+  ctx.setLiveStatus(null)
+}
+
+/** Follows the turn this session is running. False when there is none to join, or a send got here first. */
+export async function runJoinTurn(ctx: SendMessageContext, controller: AbortController, messages: () => SessionMessage[]): Promise<boolean> {
+  const { session, sendInFlightRef, awaitingPersistedTurnRef, abortControllerRef } = ctx
+  if (!session || sendInFlightRef.current || awaitingPersistedTurnRef.current) return false
+  const releaseSlot = await takeLiveTurnSlot()
+  if (!releaseSlot) return false
+  try {
+    const response = await fetchRunningTurn(session, controller.signal).catch(() => null)
+    if (!response?.ok || !response.body || controller.signal.aborted || sendInFlightRef.current || awaitingPersistedTurnRef.current) {
+      void response?.body?.cancel().catch(() => {})
+      return false
+    }
+    // Claimed now, so a prompt typed before the first frame is steered into the turn or queued.
+    sendInFlightRef.current = true
+    abortControllerRef.current = controller
+    await followTurn(ctx, { controller, sent: null, open: async () => response, messages })
+    return true
+  } finally { releaseSlot() }
+}
+
+export function leaveJoinedTurn(controller: AbortController): void { controller.abort(LEFT_JOINED_TURN) }

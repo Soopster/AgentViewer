@@ -1,4 +1,5 @@
 'use client'
+import { extractTextContent } from '@/lib/composerStream'
 import { sessionMessageWindowSignature } from '../../lib/sessionMessageWindow'
 import { compactStableFingerprint } from '../../lib/compactFingerprint'
 import type { ThreadedMessage } from '../../lib/threading'
@@ -132,6 +133,25 @@ export function buildPendingMessageBaseline(messages: SessionMessage[], sessionI
     sessionId,
     messagesByKey,
   }
+}
+/**
+ * The baseline of a turn joined while it runs: everything saved before it, and its prompt once that is
+ * saved. Its other saved rows are drawn live, so they are left out until the turn is over.
+ */
+export function buildJoinedTurnBaseline(messages: SessionMessage[], sessionId: string, turn: { startedAt: number; message: string }): PendingMessageBaseline {
+  const durable = messages.filter(isDurableSessionMessage)
+  const asked = turn.message.trim()
+  const time = (message: SessionMessage) => message.timestamp ? Date.parse(message.timestamp) : NaN
+  // Some providers record whole seconds.
+  const since = Math.floor(turn.startedAt / 1000) * 1000
+  const isPrompt = (message: SessionMessage) => message.type === 'user' && asked !== '' && extractTextContent(message.message.content).includes(asked)
+  let prompt = durable.findIndex(message => isPrompt(message) && time(message) >= since)
+  if (prompt < 0) prompt = durable.findLastIndex(message => isPrompt(message) && Number.isNaN(time(message)))
+  const firstOfTurn = durable.findIndex(message => time(message) >= turn.startedAt)
+  // Codex sends the prompt back as the turn's first live row, which is the one to show.
+  const promptSaved = prompt >= 0 && durable[prompt]!.provider !== 'codex'
+  const end = promptSaved ? prompt + 1 : prompt >= 0 ? prompt : firstOfTurn >= 0 ? firstOfTurn : durable.length
+  return { ...buildPendingMessageBaseline(durable.slice(0, end), sessionId), joined: { ...turn, promptSaved } }
 }
 export function retargetPendingMessageBaseline(
   baseline: PendingMessageBaseline,

@@ -1,11 +1,13 @@
 import { getPiActivitySnapshot, subscribeToPiActivity } from './piActivity'
 import { readViewRuntimeActivity } from './sessionActivity'
+import { onRunningSessionsChanged } from './sessionRuntime'
 
 type Frame = { runtime: Uint8Array; pi: Uint8Array; piRevision: number }
 const encoder = new TextEncoder()
 const subscribers = new Set<(frame: Frame) => void>()
 let timer: ReturnType<typeof setTimeout> | undefined
 let unsubscribePi: (() => void) | undefined
+let unsubscribeRunning: (() => void) | undefined
 let lastPi: Pick<Frame, 'pi' | 'piRevision'> | undefined
 
 function encode(event: string, data: unknown): Uint8Array {
@@ -34,6 +36,12 @@ function broadcast() {
   // The in-process registry includes approvals from SDKs without change notifications.
   timer = setTimeout(broadcast, active ? 2500 : 5000)
   timer.unref?.()
+}
+
+/** A turn starting or ending is news at once, and one that is only being replaced is one piece of news. */
+function broadcastSoon() {
+  clearTimeout(timer)
+  timer = setTimeout(broadcast, 50)
 }
 
 export function sessionActivityStream(signal: AbortSignal): Response {
@@ -71,6 +79,8 @@ export function sessionActivityStream(signal: AbortSignal): Response {
           clearTimeout(timer)
           unsubscribePi?.()
           unsubscribePi = undefined
+          unsubscribeRunning?.()
+          unsubscribeRunning = undefined
           lastPi = undefined
         }
         try { controller.close() } catch { /* already cancelled */ }
@@ -80,6 +90,7 @@ export function sessionActivityStream(signal: AbortSignal): Response {
       subscribers.add(send)
       if (subscribers.size === 1) {
         unsubscribePi = subscribeToPiActivity(broadcast)
+        unsubscribeRunning = onRunningSessionsChanged(broadcastSoon)
         broadcast()
       } else {
         try { send(sample().frame) } catch { /* wait for the next shared sample */ }

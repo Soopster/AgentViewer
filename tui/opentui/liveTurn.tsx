@@ -10,6 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ThreadedBlock, ThreadedMessage } from '../../lib/threading'
 import type { ComposerSessions } from '../../lib/composerSessions'
 import { liveMessageSessionKey } from './liveTranscriptState'
+import { createDeltaPace } from '../../lib/deltaPace'
 import { liveTextFlushMs } from './app/timing'
 import { turnBurst } from './turnBurst'
 
@@ -145,24 +146,6 @@ export function LiveTurnProvider({ transcript, sessions, ownerKey, children }: L
   return <LiveTranscriptContext.Provider value={transcript}><LiveComposerContext.Provider value={composer}>{children}</LiveComposerContext.Provider></LiveTranscriptContext.Provider>
 }
 
-/** Calls through at most once per flush interval: at once when it has been quiet, else when due.
- * Producers that already batch are not delayed again; ones that do not cannot outrun the screen. */
-export function paced(listener: () => void, intervalMs: () => number = liveTextFlushMs): { notify: () => void; cancel: () => void } {
-  let last = -Infinity
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const run = () => { timer = undefined; last = performance.now(); listener() }
-  return {
-    notify() {
-      if (timer !== undefined) return
-      // A producer's own flush timer fires a hair early or late; within a millisecond is on time.
-      const due = last + intervalMs() - performance.now()
-      if (due <= 1) run()
-      else timer = setTimeout(run, due)
-    },
-    cancel() { if (timer !== undefined) clearTimeout(timer); timer = undefined },
-  }
-}
-
 const nothing = () => () => {}
 
 /** These live messages with everything streamed into them so far. */
@@ -172,8 +155,8 @@ export function useLiveContent(messages: ThreadedMessage[], enabled = true): Thr
   const held = useRef<ThreadedMessage[]>(messages)
   const subscribe = useCallback((listener: () => void) => {
     if (!live) return nothing()
-    const pace = paced(listener)
-    const stop = live.subscribe(pace.notify)
+    const pace = createDeltaPace(listener, liveTextFlushMs)
+    const stop = live.subscribe(pace.request)
     return () => { stop(); pace.cancel() }
   }, [live])
   const read = () => {
@@ -192,8 +175,8 @@ export function useLiveComposerValue<T>(name: string, initial: T, enabled = true
   const ownerKey = turn?.ownerKey ?? ''
   const subscribe = useCallback((listener: () => void) => {
     if (!composer) return nothing()
-    const pace = paced(listener)
-    const stop = composer.subscribe(ownerKey, name, pace.notify)
+    const pace = createDeltaPace(listener, liveTextFlushMs)
+    const stop = composer.subscribe(ownerKey, name, pace.request)
     return () => { stop(); pace.cancel() }
   }, [composer, ownerKey, name])
   const read = () => composer ? composer.get(ownerKey, name, initial) : initial

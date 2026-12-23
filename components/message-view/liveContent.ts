@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import type { ComposerSessions } from '../../lib/composerSessions'
 import { stripToolCallBlocks, type ThreadedMessage } from '../../lib/threading'
+import { revealedMessage, type StreamReveal } from '../../lib/liveReveal'
 import { createTurnBurst } from '../../lib/turnBurst'
 import { formatLiveThinkingTokens } from './liveHelpers'
 import type { TimelineRow } from './types'
@@ -30,6 +31,8 @@ export type LiveRowSource = {
   showTools: boolean
   activeToolCount: number
   sending: boolean
+  /** The view's Reply reveal, while the turn runs. The row's own `message` is always the whole text. */
+  reveal: StreamReveal
 }
 
 type LiveContent = { reasoning: string; tokens: number }
@@ -68,7 +71,7 @@ export function useLiveRow(row: TimelineRow): TimelineRow {
     if (!live) return { subscribe: subscribeNothing, read: () => row }
     const status = row.message.uuid === LIVE_STATUS_UUID
     let last: LiveContent | ThreadedMessage | undefined
-    let drawn = row
+    let drawn = status ? row : { ...row, message: revealedMessage(row.message, live.reveal) }
     return {
       subscribe: (listener: () => void) => {
         const stops = (status ? LIVE_FIELDS : REPLY_FIELDS).map(name => live.sessions.subscribe(live.ownerKey, name, listener))
@@ -85,7 +88,10 @@ export function useLiveRow(row: TimelineRow): TimelineRow {
         const reply = live.sessions.get<ThreadedMessage | null>(live.ownerKey, 'liveReply', null)
         if (!reply || reply === last || reply.uuid !== row.message.uuid || !isLonger(reply, row.message)) return drawn
         last = reply
-        return drawn = { ...row, message: live.showTools ? reply : stripToolCallBlocks([reply])[0] ?? row.message }
+        const message = revealedMessage(live.showTools ? reply : stripToolCallBlocks([reply])[0] ?? row.message, live.reveal)
+        // Held text arriving draws nothing.
+        if (live.reveal !== 'live' && written(message) === written(drawn.message) && message.blocks.length === drawn.message.blocks.length) return drawn
+        return drawn = { ...row, message }
       },
     }
   }, [live, row])

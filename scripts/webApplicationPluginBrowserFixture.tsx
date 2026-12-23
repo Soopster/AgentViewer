@@ -16,10 +16,11 @@ function Fixture() {
   const sendInFlightRef = useRef(false)
   const awaitingPersistedTurnRef = useRef(false)
   const reattachedRunningRef = useRef(false)
+  const pendingMessageBaselineRef = useRef(null)
   reattachedRunningRef.current = running
   useEffect(() => runReattachRunningEffect({
     session: probe, projectView: undefined, setReattachedRunning, setRunningProbeReadyKey,
-    sendInFlightRef, awaitingPersistedTurnRef, reattachedRunningRef, setPendingPermissions,
+    sendInFlightRef, awaitingPersistedTurnRef, reattachedRunningRef, setPendingPermissions, pendingMessageBaselineRef,
   }), [probe])
   const disabled = useDisabledPlugins().has('session-alerts')
   return <>

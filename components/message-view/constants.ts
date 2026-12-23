@@ -89,9 +89,6 @@ export const AWAITING_PERSISTED_TURN_TIMEOUT_MS = 15000
 // reattach poll, which keep rendering the still-running turn. Three missed
 // heartbeats is a confident "dead, not slow" signal.
 export const STREAM_STALL_MS = 45000
-// Unique marker so the read/stall race can tell a stall timeout from a real
-// ReadableStream read result.
-export const STREAM_STALL_SENTINEL = Symbol('stream-stall')
 export const PROGRAMMATIC_SCROLL_SUPPRESSION_MS = 120
 export const ESTIMATED_CHARS_PER_LINE = 92
 export const TIMELINE_BOTTOM_GUTTER_PX = 72

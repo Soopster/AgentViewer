@@ -1,3 +1,4 @@
+import { createDeltaPace } from '../../../deltaPace';
 import { hasResearchToolPolicy, RESEARCH_FILE_TOOLS } from '../../../sessionResearchPolicy';
 // Provider architecture extraction: SDK behavior preserved from the session backend.
 import { parseQuestionAnswers, commandResultEvent, createTurnUsageReporter, parseAttachments, parseEffort, parseTurnRequestId } from '../runtimeCore'
@@ -323,18 +324,15 @@ export async function createPiStream(sessionId: string, signal: AbortSignal, bod
                 type: 'message_update';
                 assistantMessageEvent: Record<string, unknown>;
             } | null = null;
-            let piDeltaFlushTimer: ReturnType<typeof setTimeout> | null = null;
             const flushPendingPiDelta = () => {
-                if (piDeltaFlushTimer) {
-                    clearTimeout(piDeltaFlushTimer);
-                    piDeltaFlushTimer = null;
-                }
+                piDeltaPace.cancel();
                 if (!pendingPiDelta)
                     return;
                 const event = pendingPiDelta;
                 pendingPiDelta = null;
                 safeEnqueue(`data: ${JSON.stringify({ type: 'pi_event', event })}\n\n`);
             };
+            const piDeltaPace = createDeltaPace(flushPendingPiDelta, PI_DELTA_FLUSH_MS);
             const emitPiEvent = (event: PiAgentEvent) => {
                 if (event.type !== 'message_update') {
                     flushPendingPiDelta();
@@ -363,7 +361,7 @@ export async function createPiStream(sessionId: string, signal: AbortSignal, bod
                 if (!pendingPiDelta || pendingSub?.type !== subType || pendingSub?.contentIndex !== lightSubEvent.contentIndex) {
                     flushPendingPiDelta();
                     pendingPiDelta = { type: 'message_update', assistantMessageEvent: lightSubEvent };
-                    piDeltaFlushTimer ??= setTimeout(flushPendingPiDelta, PI_DELTA_FLUSH_MS);
+                    piDeltaPace.request();
                     return;
                 }
                 const mergedDelta = `${String(pendingSub.delta ?? '')}${lightSubEvent.delta}`;
@@ -374,7 +372,7 @@ export async function createPiStream(sessionId: string, signal: AbortSignal, bod
                     return;
                 }
                 pendingPiDelta = merged;
-                piDeltaFlushTimer ??= setTimeout(flushPendingPiDelta, PI_DELTA_FLUSH_MS);
+                piDeltaPace.request();
             };
             try {
                 releasePiOperation = beginPiSessionOperation(sessionId, 'turn');

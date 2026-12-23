@@ -1,3 +1,4 @@
+import { createDeltaPace } from '../../../deltaPace';
 import { hasResearchToolPolicy } from '../../../sessionResearchPolicy';
 // Provider architecture extraction: SDK behavior preserved from the session backend.
 import { askPluginsAboutPermission } from '../../../plugins/permissionBridge';
@@ -551,22 +552,15 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
                 'item/reasoning/summaryTextDelta',
             ]);
             let pendingDelta: CodexNotification | null = null;
-            let deltaFlushTimer: ReturnType<typeof setTimeout> | null = null;
             const flushPendingDelta = () => {
-                if (deltaFlushTimer) {
-                    clearTimeout(deltaFlushTimer);
-                    deltaFlushTimer = null;
-                }
+                deltaPace.cancel();
                 if (!pendingDelta)
                     return;
                 const notification = pendingDelta;
                 pendingDelta = null;
                 flushNotification(notification);
             };
-            const scheduleDeltaFlush = () => {
-                if (!deltaFlushTimer)
-                    deltaFlushTimer = setTimeout(flushPendingDelta, DELTA_FLUSH_MS);
-            };
+            const deltaPace = createDeltaPace(flushPendingDelta, DELTA_FLUSH_MS);
             const emitNotification = (notification: CodexNotification) => {
                 if (!DELTA_METHODS.has(notification.method)) {
                     flushPendingDelta();
@@ -593,7 +587,7 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
                 if (!pendingDelta || pendingDelta.method !== notification.method || pendingParams?.itemId !== params.itemId || pendingParams?.summaryIndex !== params.summaryIndex || pendingParams?.contentIndex !== params.contentIndex) {
                     flushPendingDelta();
                     pendingDelta = notification;
-                    scheduleDeltaFlush();
+                    deltaPace.request();
                     return;
                 }
                 const mergedDelta = `${pendingParams?.delta ?? ''}${params.delta}`;
@@ -604,7 +598,7 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
                     return;
                 }
                 pendingDelta = merged;
-                scheduleDeltaFlush();
+                deltaPace.request();
             };
             // Prime the SSE stream before Codex startup/resume work so the TUI can
             // render "turn running" immediately and intermediaries do not buffer the
