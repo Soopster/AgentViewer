@@ -6758,6 +6758,10 @@ button.av-session-viz-graph-node:disabled {
   to { transform: translateY(0); }
 }
 
+.av-session-tab { animation: av-tab-in var(--duration-enter) ease-out; }
+@keyframes av-tab-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .av-session-tab { animation: none; } }
+
 ::view-transition-old(.fade-out) {
   animation: var(--duration-exit) ease-in vt-fade reverse;
 }

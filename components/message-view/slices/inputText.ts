@@ -1,7 +1,7 @@
 import type { ComposerSessions } from '../../../lib/composerSessions'
 import { useState, useRef, useCallback } from 'react'
 import { type SendState, type ContextUsage, type SessionInfo, type SessionModelInfo, type SessionComposerOptions, type ReasoningEffortLevel } from '@/lib/types'
-import { useComposerSessionState } from '@/lib/composerSessions'
+import { useComposerSessionSetter, useComposerSessionState } from '@/lib/composerSessions'
 import { type WebComposerQueueDurability } from '@/lib/webComposerQueue'
 import { type GitSummary } from '@/lib/gitProvider'
 import { type QueuedWebSend, type CopilotContextTier } from '../types'
@@ -26,7 +26,7 @@ export function useInputTextGroup(ctx: UseInputTextGroupContext) {
   const [taskBudgetTokens, setTaskBudgetTokens] = useState<number | null>(null)
   const [enableWorkflow, setEnableWorkflow] = useState(false)
   const [fastMode, setFastMode] = useComposerSessionState(composerSessions, composerOwnerKey, 'fastMode', false)
-  const [liveSubagentText, setLiveSubagentText] = useComposerSessionState<Record<string, string>>(composerSessions, composerOwnerKey, 'liveSubagentText', {})
+  const setLiveSubagentText = useComposerSessionSetter<Record<string, string>>(composerSessions, composerOwnerKey, 'liveSubagentText', {})
   const [contextUsage, setContextUsage] = useComposerSessionState<ContextUsage | null>(composerSessions, composerOwnerKey, 'contextUsage', null)
   const [sessionInfo, setSessionInfo] = useComposerSessionState<SessionInfo | null>(composerSessions, composerOwnerKey, 'sessionInfo', null)
   const [composerGitSummary, setComposerGitSummary] = useState<GitSummary | null>(null)
@@ -81,7 +81,7 @@ export function useInputTextGroup(ctx: UseInputTextGroupContext) {
   return {
     inputText, setInputText, sendState, setSendState, sendError, setSendError,
     livePromptSuggestion, setLivePromptSuggestion, liveStatus, setLiveStatus, taskBudgetTokens,
-    setTaskBudgetTokens, enableWorkflow, setEnableWorkflow, fastMode, setFastMode, liveSubagentText, setLiveSubagentText,
+    setTaskBudgetTokens, enableWorkflow, setEnableWorkflow, fastMode, setFastMode, setLiveSubagentText,
     contextUsage, setContextUsage, sessionInfo, setSessionInfo, composerGitSummary,
     setComposerGitSummary, branchSwitcherOpen, setBranchSwitcherOpen, availableModels,
     setAvailableModels, modelsLoading, setModelsLoading, selectedModel, setSelectedModel,

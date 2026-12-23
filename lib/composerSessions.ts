@@ -53,6 +53,12 @@ export function useComposerSessionSelect<T, S extends string | number | boolean>
   return [value, set]
 }
 
+/** The setter alone, for a caller that never draws the value. */
+export function useComposerSessionSetter<T>(store: ComposerSessions, key: string, name: string, initial: T): Dispatch<SetStateAction<T>> {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `initial` only seeds the cell
+  return useCallback((action: SetStateAction<T>) => store.set(key, name, initial, action), [store, key, name])
+}
+
 /** Delivers a store's notifications at a pace of its own. */
 export type ListenerPace = { request(listener: () => void): void; cancel(listener: () => void): void }
 

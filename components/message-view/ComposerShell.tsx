@@ -91,7 +91,6 @@ type ComposerShellProps = {
   inputTextRef: MutableRefObject<string>
   setLivePromptSuggestion: Dispatch<SetStateAction<string | null>>
   textareaRef: MutableRefObject<ContextComposerHandle | null>
-  resizeComposer: () => void
   colorTreatment: ColorTreatment
   teammatesTab: boolean
   composerTab: string
@@ -235,7 +234,7 @@ export function ComposerShell(props: ComposerShellProps) {
     handleComposerDragLeave, handleComposerDrop, timelineWidth, viewMode, composerDropActive,
     setComposerCollapsed, modelsPending, sendError, sessionActionError, sessionActionNotice,
     session, codexExternalWriter, failedSend, restoreFailedSend, sendBusy, livePromptSuggestion,
-    sendState, setInputText, inputTextRef, setLivePromptSuggestion, textareaRef, resizeComposer,
+    sendState, setInputText, inputTextRef, setLivePromptSuggestion, textareaRef,
     colorTreatment, teammatesTab, composerTab, setComposerDock, teamAttention, hasTeam, activeProvider,
     selectedModelValue, commitClaudeModelSelection, modelOptions, effortOptions, selectedEffort,
     setSelectedEffort, selectedCopilotContextTier, setSelectedCopilotContextTier,
@@ -284,13 +283,13 @@ export function ComposerShell(props: ComposerShellProps) {
   }
   const accessoryServices = useMemo(() => ({ commands: { run: (commandId: string) => { dispatchPluginCommand(commandId) } }, composer: { sendDraft: (text: string) => {
     const capturedAttachments = attachments
-    setInputText(''); inputTextRef.current = ''; setAttachments([]); resizeComposer()
+    setInputText(''); inputTextRef.current = ''; setAttachments([])
     return sendMessage({ text, attachments: capturedAttachments })
   }, stageDraft: (text: string, original: string) => {
     const current = inputTextRef.current
     const next = mergeComposerRewrite(current, original, text)
-    setInputText(next); inputTextRef.current = next; resizeComposer(); textareaRef.current?.focus()
-  } } }), [attachments, setInputText, inputTextRef, setAttachments, resizeComposer, sendMessage, textareaRef])
+    setInputText(next); inputTextRef.current = next; textareaRef.current?.focus()
+  } } }), [attachments, setInputText, inputTextRef, setAttachments, sendMessage, textareaRef])
   const accessoryTurn = useComposerTurnContext(session, sendState === 'sending', pendingPermissions.length > 0 || Boolean(sendError) || Boolean(sessionActionError) || ['blocked', 'offline', 'error', 'interrupting'].includes(composerRuntime.phase))
   return (
     !isProject && !composerCollapsed && <div
@@ -394,7 +393,6 @@ export function ComposerShell(props: ComposerShellProps) {
                 dismissSuggestion()
                 window.requestAnimationFrame(() => {
                   textareaRef.current?.focus()
-                  resizeComposer()
                 })
               }}
               title={shownSuggestion}
@@ -948,7 +946,7 @@ export function ComposerShell(props: ComposerShellProps) {
                 style={{
                   width: '100%',
                   minHeight: 44,
-                  resize: 'none',
+                  maxHeight: 260,
                   background: 'transparent',
                   border: `1px solid ${
                     sendState === 'error'
@@ -965,7 +963,7 @@ export function ComposerShell(props: ComposerShellProps) {
                   lineHeight: 1.55,
                   outline: 'none',
                   overflowX: 'hidden',
-                  overflowY: 'hidden',
+                  overflowY: 'auto',
                   transition: 'border-color 0.15s, opacity 0.15s',
                 }}
               />

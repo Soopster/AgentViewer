@@ -2,6 +2,17 @@ import type { MutableRefObject } from 'react'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import { useCallback } from 'react'
+import { LIVE_TEXT_FLUSH_MS } from '../liveContent'
+
+/** The next frame at least LIVE_TEXT_FLUSH_MS after the last flush. The ref always holds the frame to cancel. */
+let lastFlush = 0
+function requestLiveFlush(flush: () => void, frame: MutableRefObject<number | null>): number {
+  return window.requestAnimationFrame(now => {
+    if (now - lastFlush < LIVE_TEXT_FLUSH_MS) { frame.current = requestLiveFlush(flush, frame); return }
+    lastFlush = now
+    flush()
+  })
+}
 
 export type UseFlushLiveAssistantTextGroupContext = {
   liveAssistantFlushFrameRef: MutableRefObject<number | null>
@@ -65,7 +76,7 @@ export function useFlushLiveAssistantTextGroup(ctx: UseFlushLiveAssistantTextGro
     liveAssistantTextRef.current = nextText
     pendingLiveAssistantTextRef.current = nextText
     if (liveAssistantFlushFrameRef.current == null) {
-      liveAssistantFlushFrameRef.current = window.requestAnimationFrame(flushLiveAssistantText)
+      liveAssistantFlushFrameRef.current = requestLiveFlush(flushLiveAssistantText, liveAssistantFlushFrameRef)
     }
   }, [flushLiveAssistantText, liveAssistantTextRef, pendingLiveAssistantTextRef, liveAssistantFlushFrameRef])
 
@@ -76,7 +87,7 @@ export function useFlushLiveAssistantTextGroup(ctx: UseFlushLiveAssistantTextGro
     liveReasoningTextRef.current = nextText
     pendingLiveReasoningTextRef.current = nextText
     if (liveAssistantFlushFrameRef.current == null) {
-      liveAssistantFlushFrameRef.current = window.requestAnimationFrame(flushLiveAssistantText)
+      liveAssistantFlushFrameRef.current = requestLiveFlush(flushLiveAssistantText, liveAssistantFlushFrameRef)
     }
   }, [flushLiveAssistantText, liveAssistantFlushFrameRef, liveReasoningTextRef, pendingLiveReasoningTextRef])
 
@@ -89,7 +100,7 @@ export function useFlushLiveAssistantTextGroup(ctx: UseFlushLiveAssistantTextGro
 
   const scheduleLiveSubagentFlush = useCallback(() => {
     if (liveSubagentFlushFrameRef.current == null) {
-      liveSubagentFlushFrameRef.current = window.requestAnimationFrame(flushLiveSubagentText)
+      liveSubagentFlushFrameRef.current = requestLiveFlush(flushLiveSubagentText, liveSubagentFlushFrameRef)
     }
   }, [flushLiveSubagentText, liveSubagentFlushFrameRef])
 

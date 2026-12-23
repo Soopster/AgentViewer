@@ -291,9 +291,15 @@ function Viewer() {
     if (nextProvider !== provider || nextProviderInstanceId !== providerInstanceId) {
       setSessionScope('all')
     }
-    startTransition(() => navigateSession(session, nextTargetMessageId))
-    clearProjectTranscript()
-    await loadSessionTranscript(session, nextTargetMessageId)
+    // One commit: apart, the reader drew the session being left with nothing in
+    // it, threw its rows away, and then drew the next one.
+    let loaded: Promise<void> | undefined
+    startTransition(() => {
+      navigateSession(session, nextTargetMessageId)
+      clearProjectTranscript()
+      loaded = loadSessionTranscript(session, nextTargetMessageId)
+    })
+    await loaded
   }, [clearCreationError, adoptProvider, clearProjectTranscript, loadSessionTranscript, provider, providerInstanceId, navigateSession])
 
   const selectOpenTab = useCallback((session: Session) => {
@@ -332,9 +338,13 @@ function Viewer() {
 
   const selectProject = useCallback(async (projectDir: string, projectName: string, projectSessions: Session[]) => {
     clearCreationError()
-    startTransition(() => navigateProject({ key: projectName, dir: projectDir, sessions: projectSessions }))
-    clearSessionTranscript()
-    const loaded = await loadProjectTranscript(projectDir)
+    let loading: ReturnType<typeof loadProjectTranscript> | undefined
+    startTransition(() => {
+      navigateProject({ key: projectName, dir: projectDir, sessions: projectSessions })
+      clearSessionTranscript()
+      loading = loadProjectTranscript(projectDir)
+    })
+    const loaded = await loading
     if (loaded) updateProjectSessions(projectDir, loaded)
   }, [clearCreationError, navigateProject, clearSessionTranscript, loadProjectTranscript, updateProjectSessions])
 

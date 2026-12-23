@@ -1,4 +1,5 @@
 import { claudePermissionModeFromFrame, type ClaudeComposerPermissionMode } from '@/lib/claudePermissionMode'
+import { liveToolPace } from '../liveContent'
 import { matchPluginComposerSlashCommand, pluginComposerSlashInput } from '../../../lib/plugins/composerSlash'
 import { dispatchPluginCommand } from '../../../lib/plugins/commandBus'
 import { prepareComposerTurnRequest } from '@/lib/composerSubmission'
@@ -50,7 +51,6 @@ export type SendMessageContext = {
   canUseChannelBridge: boolean
   setInputText: Dispatch<SetStateAction<string>>
   setAttachments: Dispatch<SetStateAction<SendAttachment[]>>
-  resizeComposer: () => void
   ideBridgeRef: RefObject<IdeBridge>
   canUseIdeBridge: boolean
   sendInFlightRef: MutableRefObject<boolean>
@@ -130,7 +130,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
   const {
     session, setSendError, modelsLoading, selectedModel, pendingSendOnModelsReadyRef, textareaRef,
     inputTextRef, attachments, attachmentReadsRef, channelBridgeRef, canUseChannelBridge,
-    setInputText, setAttachments, resizeComposer, ideBridgeRef, canUseIdeBridge, sendInFlightRef,
+    setInputText, setAttachments, ideBridgeRef, canUseIdeBridge, sendInFlightRef,
     awaitingPersistedTurnRef, reattachedRunningRef, activeTurnRequestIdRef, setSteeredNotice,
     steeredUserTextsRef, setSteeredUserTexts, commitQueuedSends, queuedSendsRef,
     transientRetryCountRef, turnProducedOutputRef, setReattachedRunning,
@@ -171,7 +171,6 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
       setInputText('')
       inputTextRef.current = ''
       if (textareaRef.current) textareaRef.current.value = ''
-      window.requestAnimationFrame(resizeComposer)
       return
     }
   }
@@ -225,7 +224,6 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
       inputTextRef.current = ''
       if (textareaRef.current) textareaRef.current.value = ''
       setAttachments([])
-      window.requestAnimationFrame(resizeComposer)
     } catch {
       // error surfaced via the bridge panel (bridge.sendError)
     }
@@ -249,7 +247,6 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
       inputTextRef.current = ''
       if (textareaRef.current) textareaRef.current.value = ''
       setAttachments([])
-      window.requestAnimationFrame(resizeComposer)
     } catch {
       // error surfaced via the IDE bridge panel (ide.sendError)
     }
@@ -268,7 +265,6 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
     inputTextRef.current = ''
     textareaRef.current?.value !== undefined && (textareaRef.current!.value = '')
     setAttachments([])
-    window.requestAnimationFrame(resizeComposer)
     // Native steering first: deliver the message INTO the running turn
     // (Claude pushes onto the warm query's input stream, Codex turn/steer,
     // Copilot immediate mode, Pi steer(), opencode queues server-side).
@@ -374,7 +370,6 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
   liveToolIndexesRef.current.clear()
   liveToolInputJsonRef.current.clear()
 
-  window.requestAnimationFrame(resizeComposer)
 
   const controller = new AbortController()
   const sendPerfStartedAt = performance.now()
@@ -431,6 +426,16 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
     let sseBuffer = ''
+    // A tool's input arrives a few characters at a time and is parsed from its start each time, so it
+    // is parsed when it is about to be drawn, not for every piece.
+    const unreadToolInputs = new Map<number, string>()
+    const readToolInputs = () => {
+      for (const [index, toolKey] of unreadToolInputs) {
+        const input = parseClaudeStreamToolInput(liveToolInputJsonRef.current.get(index) ?? '')
+        if (input) setLiveThreadedMessages((prev) => updateLiveToolThreadInput(prev, toolKey, input))
+      }
+      unreadToolInputs.clear()
+    }
     let firstOutputRecorded = false
     const noteFirstOutput = () => {
       if (firstOutputRecorded) return
@@ -711,10 +716,8 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
             if (toolKey) {
               const accumulated = `${liveToolInputJsonRef.current.get(toolInputDelta.index) ?? ''}${toolInputDelta.partialJson}`
               liveToolInputJsonRef.current.set(toolInputDelta.index, accumulated)
-              const input = parseClaudeStreamToolInput(accumulated)
-              if (input) {
-                setLiveThreadedMessages((prev) => updateLiveToolThreadInput(prev, toolKey, input))
-              }
+              unreadToolInputs.set(toolInputDelta.index, toolKey)
+              liveToolPace.request(readToolInputs)
             }
           }
 
@@ -748,6 +751,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
                 setLiveThreadedMessages((prev) => completeLiveToolThread(prev, activityKey))
               }
             }
+            unreadToolInputs.delete(toolStopIndex)
             liveToolInputJsonRef.current.delete(toolStopIndex)
             liveToolIndexesRef.current.delete(toolStopIndex)
           }

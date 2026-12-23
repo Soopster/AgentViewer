@@ -26,7 +26,7 @@ export type MarkdownBlock = {
 }
 
 /** A GFM footnote definition, which the lexer reports as an ordinary paragraph. */
-const FOOTNOTE_DEFINITION = /^[ \t]{0,3}\[\^[^\]]+\]:/m
+const FOOTNOTE_DEFINITION = /^[ \t]{0,3}\[\^[^\]\s]+\]:/m
 
 function isDocumentScoped(text: string, tokens: ReturnType<typeof marked.lexer>): boolean {
   if (tokens.some((token) => token.type === 'def')) return true
@@ -76,4 +76,46 @@ export function projectMarkdownBlocks(text: string): MarkdownBlock[] {
   // it (a paragraph gains a line, a list gains an item).
   if (last) last.complete = false
   return blocks
+}
+
+/** Its own copy: a slice of the reply keeps the whole reply as it stood then, once per finished block. */
+function ownCopy(text: string): string {
+  return JSON.parse(JSON.stringify(text)) as string
+}
+
+/**
+ * `projectMarkdownBlocks` for a text that grows. Finished blocks are kept as they are and only the
+ * end is read again, so a delta costs the same however much has been written. Text that did not grow
+ * from the last one, and a text that cannot be split, are read whole.
+ */
+export function createMarkdownProjector(): (text: string) => MarkdownBlock[] {
+  let text = ''
+  let blocks: MarkdownBlock[] = []
+  /** Blocks before the last two, which nothing appended can change. */
+  let settled: MarkdownBlock[] = []
+  let settledLength = 0
+  let whole = false
+  return next => {
+    if (next === text) return blocks
+    const grew = text !== '' && next.startsWith(text)
+    text = next
+    if (!grew) { settled = []; settledLength = 0; whole = false }
+    if (whole) return blocks = [{ raw: next, complete: false }]
+    const tail = projectMarkdownBlocks(next.slice(settledLength))
+    // One unfinished block for several lines of source may be a text that cannot be split.
+    if (settled.length && tail.length === 1) {
+      blocks = projectMarkdownBlocks(next)
+      whole = blocks.length === 1
+      settled = []
+      settledLength = 0
+      return blocks
+    }
+    const finished = tail.slice(0, -2).map(block => ({ raw: ownCopy(block.raw), complete: true }))
+    if (finished.length) {
+      settled = [...settled, ...finished]
+      // Counted from the end: blank lines before the first block belong to no block.
+      settledLength = next.length - tail.slice(-2).reduce((total, block) => total + block.raw.length, 0)
+    }
+    return blocks = [...settled, ...tail.slice(-2)]
+  }
 }

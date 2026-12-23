@@ -27,7 +27,7 @@ export type UseActiveToolCountGroupContext = {
   channelBridge: ChannelBridge
   interrupting: boolean
   liveStatus: LiveTurnStatus
-  liveAssistantText: string
+  hasLiveText: boolean
   liveThreadedMessages: ThreadedMessage[]
   activeQueuedSends: QueuedWebSend[]
   composerQueueDurability: WebComposerQueueDurability
@@ -44,7 +44,7 @@ export function useActiveToolCountGroup(ctx: UseActiveToolCountGroupContext) {
   const {
     liveToolActivities, modelsLoading, selectedModel, sendState, awaitingPersistedTurn,
     reattachedRunning, session, inputText, attachments, canUseChannelBridge, channelBridge,
-    interrupting, liveStatus, liveAssistantText, liveThreadedMessages, activeQueuedSends,
+    interrupting, liveStatus, hasLiveText, liveThreadedMessages, activeQueuedSends,
     composerQueueDurability, steeredNotice, sendError, composerGitSummary, sessionInfo, isProject,
     pendingMessageBaselineRef, messages,
   } = ctx
@@ -72,7 +72,7 @@ export function useActiveToolCountGroup(ctx: UseActiveToolCountGroupContext) {
     reattachedRunning,
     interrupting,
     liveStatus,
-    hasLiveOutput: Boolean(liveAssistantText.trim() || liveThreadedMessages.length > 0),
+    hasLiveOutput: Boolean(hasLiveText || liveThreadedMessages.length > 0),
     activeToolCount,
     queuedCount: activeQueuedSends.length,
     queueDurability: composerQueueDurability,
@@ -82,7 +82,7 @@ export function useActiveToolCountGroup(ctx: UseActiveToolCountGroupContext) {
     awaitingPersistedTurn,
     composerQueueDurability,
     interrupting,
-    liveAssistantText,
+    hasLiveText,
     liveStatus,
     liveThreadedMessages.length,
     modelsPending,
@@ -137,9 +137,9 @@ export function useActiveToolCountGroup(ctx: UseActiveToolCountGroupContext) {
     ? 'Command running · Ctrl+B in composer to run in background'
     : activeToolCount > 0
     ? `Turn running; using ${activeToolCount} tool${activeToolCount === 1 ? '' : 's'}.`
-    : liveStatus === 'requesting' && !liveAssistantText.trim()
+    : liveStatus === 'requesting' && !hasLiveText
     ? 'Turn running; waiting for provider response.'
-    : liveAssistantText.trim()
+    : hasLiveText
     ? 'Turn running; streaming assistant response.'
     : 'Turn running.'
   const showLiveTimelineOverlay = Boolean(

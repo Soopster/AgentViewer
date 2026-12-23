@@ -2,7 +2,6 @@
 
 import { sessionSelectionKey as sessionTabKey } from '@/components/session-catalog/selectionKey'
 
-import { ViewTransition } from 'react'
 import type { Session } from '@/lib/types'
 import { pathBasename } from '@/lib/projectPaths'
 import ProviderIcon from './ProviderIcon'
@@ -55,8 +54,10 @@ export default function TabBar({ tabs, activeId, onSelect, onClose, pinned = [] 
         const title = view.tabTitle === 'folder' && folder ? folder : view.tabTitle === 'folder-title' && folder ? `${folder} · ${fullTitle}` : fullTitle
         const isPinned = pinned.includes(tabKey)
         return (
-          <ViewTransition key={tabKey} enter="fade-in" exit="fade-out" default="none">
+          // Fades in with CSS. A view transition photographs the whole page and holds
+          // later updates back until it ends, which is a lot for one small button.
           <button
+            key={tabKey}
             type="button"
             onClick={() => onSelect(session)}
             title={title}
@@ -131,7 +132,6 @@ export default function TabBar({ tabs, activeId, onSelect, onClose, pinned = [] 
               ×
             </span>}
           </button>
-          </ViewTransition>
         )
       })}
     </div>

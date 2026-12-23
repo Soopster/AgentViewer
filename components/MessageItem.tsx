@@ -2,6 +2,8 @@
 
 import { useCodeSeen } from '@/lib/comprehension/useCodeSeen'
 import { useWebViewStyle } from './message-view/webViewStyle'
+import { useLiveSubagentText } from './message-view/liveContent'
+import { threadedMessageEqual } from './message-view/threadedCompare'
 import { PluginCardBlocks } from './shell/PluginCardBlocks'
 import type { PluginBlock } from '@/lib/blockRegistry'
 import type { ShellFileChanges } from '@/lib/shellFileChanges'
@@ -25,7 +27,7 @@ import { lazy, memo, Suspense, use, useEffect, useMemo, useState, createContext 
 import { McpArtifactLinks, McpToolArtifacts } from './McpArtifacts'
 import { mcpResourceLinks } from '@/lib/mcpArtifacts'
 import { pathBasename as basename } from '@/lib/projectPaths'
-import { DEFAULT_DIFF_OPTIONS, DiffCommentComposerContext, LiveSubagentTextContext, TaskActiveFormsContext, type DiffOptions } from './messageItemShared'
+import { DEFAULT_DIFF_OPTIONS, DiffCommentComposerContext, TaskActiveFormsContext, type DiffOptions } from './messageItemShared'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import { codexThreadIdFromLink } from '@/lib/codexThreadLinks'
 import { detectGithubActivities, describeGithubActivity } from '@/lib/github/activity'
@@ -35,7 +37,7 @@ import { BeadsActivityCard } from './beads/BeadsActivityCard'
 import { githubAnchor } from './github/GithubLink'
 import { useTranscriptRemarkPlugins } from './github/repoContext'
 import remarkGfm from 'remark-gfm'
-import { projectMarkdownBlocks } from '@/lib/markdownStream'
+import { createMarkdownProjector } from '@/lib/markdownStream'
 import type { Components } from 'react-markdown'
 import { CircleHelp, PencilLine } from 'lucide-react'
 import type { ThreadedMessage, ThreadedBlock, ToolThread, TaskNotificationBlock, SystemReminderBlock, SlashCommandBlock, LocalCommandStdoutBlock, BashInputBlock, BashOutputBlock, ClaudeSystemBlock, CoordinatorBriefBlock, CoordinatorMailBlock } from '@/lib/threading'
@@ -2077,11 +2079,8 @@ function AgentCard({ thread }: { thread: ToolThread }) {
   const transcriptOwner = use(ArtifactSessionContext)
   const sessionId = use(SessionContext)
   const hydrated = use(HydrationContext)
-  // Read live text straight from context (changes every streamed token); keep
-  // it OUT of the parse memo below so a sibling subagent's token doesn't
-  // re-parse this card's completed-result JSON.
-  const liveSubagentText = use(LiveSubagentTextContext)
-  const liveText = liveSubagentText[thread.toolUse.id] ?? ''
+  // Changes with every flush, so it stays out of the parse memo below.
+  const liveText = useLiveSubagentText(thread.toolUse.id)
   const [open, setOpen] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [transcriptOpen, setTranscriptOpen] = useState(false)
@@ -2096,8 +2095,8 @@ function AgentCard({ thread }: { thread: ToolThread }) {
   const flat = useColorTreatment() === 'flat'
 
   // resultToString + JSON.parse over a completed subagent's (potentially
-  // multi-KB) result is expensive; memoize on the result identity so the
-  // per-token LiveSubagentTextContext fan-out re-render stays O(1).
+  // multi-KB) result is expensive; memoize on the result identity so a
+  // render for streamed text does not repeat it.
   const parsedResult = useMemo(() => {
     const raw = thread.result ? resultToString(thread.result.content) : ''
     let parsed: Record<string, unknown> | null = null
@@ -4311,7 +4310,8 @@ const MarkdownBlockView = memo(function MarkdownBlockView({ raw }: { raw: string
 })
 
 function MarkdownBody({ text }: { text: string }) {
-  const blocks = useMemo(() => projectMarkdownBlocks(text), [text])
+  const [project] = useState(createMarkdownProjector)
+  const blocks = useMemo(() => project(text), [project, text])
   return (
     <div style={{ fontSize: 15, wordBreak: 'break-word', lineHeight: 1.75 }}>
       {blocks.map((block, i) => (
@@ -5794,26 +5794,10 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
   )
 }
 
-// Reference equality is the fast path (incremental threading preserves refs
-// for the stable prefix). When a poll triggers a full rebuild — or a provider
-// re-creates SessionMessage objects per fetch — fall back to value-equal on
-// uuid + timestamp + block count so unchanged cards stop re-rendering.
+// Threading keeps the reference of an unchanged message, so that is the usual answer. A full
+// rebuild makes new objects, compared by content: a reply that is streaming and a tool that has just
+// finished keep their uuid, timestamp and block count, so comparing only those froze both on screen.
 const MessageItem = memo(MessageItemInner, (prev, next) =>
-  prev.showSession === next.showSession
-  && (
-    prev.message === next.message
-    || (
-      prev.message.uuid === next.message.uuid
-      && prev.message.timestamp === next.message.timestamp
-      && prev.message.blocks.length === next.message.blocks.length
-      && prev.message.blocks.every((block, index) => {
-        const following = next.message.blocks[index]
-        const rewritten = block.type === 'tool_thread' && block.result?.tool_result_meta?.rewritten_by_plugin === true
-        const nextRewritten = following?.type === 'tool_thread' && following.result?.tool_result_meta?.rewritten_by_plugin === true
-        return rewritten === nextRewritten
-      })
-    )
-  )
-)
+  prev.showSession === next.showSession && threadedMessageEqual(prev.message, next.message))
 
 export default MessageItem

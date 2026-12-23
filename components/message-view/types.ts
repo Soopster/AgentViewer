@@ -1,4 +1,5 @@
 'use client'
+import type { LiveRowSource } from './liveContent'
 import type { SessionDeleteCallback } from '@/components/session-catalog/actions'
 import type { ProtocolAgent } from '../../lib/agentProtocol'
 import type { ClaudeCommandLifecycleState } from '../../lib/claudeCommandLifecycle'
@@ -103,6 +104,8 @@ export type TimelineRow = {
   activityDetail?: string
   activityTone?: 'running' | 'syncing'
   liveToolActivities?: LiveToolActivity[]
+  /** The reply being streamed: `message` holds a copy up to a second old, and the row reads the rest. */
+  live?: LiveRowSource
   showForkControls?: boolean
   allowFork?: boolean
   allowResume?: boolean

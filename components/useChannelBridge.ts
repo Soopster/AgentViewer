@@ -19,6 +19,7 @@ import {
   type ChannelEvent,
   type ChannelPermissionRequestEvent,
 } from '@/lib/channelBridge'
+import { useSteadyValue } from '@/lib/plugins/steady'
 import {
   browserChannelBridgeOutboxStorage,
   createChannelBridgeMessageId,
@@ -301,7 +302,8 @@ export function useChannelBridge({
     [available, config, lifetime],
   )
 
-  return {
+  // The same object until something in it changes: it is handed to every plugin view.
+  return useSteadyValue({
     baseUrl,
     token,
     setBaseUrl,
@@ -316,5 +318,5 @@ export function useChannelBridge({
     unread,
     send,
     respond,
-  }
+  })
 }

@@ -136,7 +136,6 @@ export type QueuedSendsEffectContext = {
   inputTextRef: MutableRefObject<string>
   setAttachments: Dispatch<SetStateAction<SendAttachment[]>>
   textareaRef: MutableRefObject<ContextComposerHandle | null>
-  resizeComposer: () => void
   sendMessage: (retryOverride?: { text: string; attachments: SendAttachment[]; turnRequestId?: string; }) => Promise<void>
 }
 
@@ -146,7 +145,7 @@ export function runQueuedSendsEffect(ctx: QueuedSendsEffectContext) {
     sendInFlightRef, awaitingPersistedTurnRef, reattachedRunning, sendState, awaitingPersistedTurn,
     composerQueueClaimInFlightRef, composerQueueCommitCounterRef, queuedSendsRef,
     composerQueueMountedRef, setQueuedSends, setComposerQueueDurability, composerQueueTargetKeyRef,
-    commitQueuedSends, setInputText, inputTextRef, setAttachments, textareaRef, resizeComposer,
+    commitQueuedSends, setInputText, inputTextRef, setAttachments, textareaRef,
     sendMessage,
   } = ctx
   if (activeQueuedSends.length === 0) return
@@ -193,7 +192,6 @@ export function runQueuedSendsEffect(ctx: QueuedSendsEffectContext) {
         ta.value = next.text
         ta.setSelectionRange(next.text.length, next.text.length)
       }
-      resizeComposer()
       void sendMessage()
     })
   }).catch(() => {

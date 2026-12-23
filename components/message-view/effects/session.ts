@@ -228,6 +228,7 @@ export type SessionResetEffectContext = {
   liveToolIndexesRef: MutableRefObject<Map<number, string>>
   liveToolInputJsonRef: MutableRefObject<Map<number, string>>
   initialScrollDoneRef: RefObject<boolean>
+  followBaselineRef: RefObject<{ top: number; height: number } | null>
 }
 
 export function runSessionResetEffect(ctx: SessionResetEffectContext) {
@@ -247,7 +248,7 @@ export function runSessionResetEffect(ctx: SessionResetEffectContext) {
     wheelScrollCompensationUntilRef, activeTimelineScrollAnchorRef,
     pendingTimelineAnchorRestoreRef, setTimelineHeightOverride, setRowMeasurementVersion,
     setPersistedMeasurementVersion, pendingMessageBaselineRef, liveToolIndexesRef,
-    liveToolInputJsonRef, initialScrollDoneRef,
+    liveToolInputJsonRef, initialScrollDoneRef, followBaselineRef,
   } = ctx
   const handoffSessionId = liveTurnSessionHandoffRef.current
   if (
@@ -312,6 +313,7 @@ export function runSessionResetEffect(ctx: SessionResetEffectContext) {
     liveToolInputJsonRef.current.clear()
   }
   initialScrollDoneRef.current = false
+  followBaselineRef.current = null
 }
 
 export type GitSummaryEffectContext = {

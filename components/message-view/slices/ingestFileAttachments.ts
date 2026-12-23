@@ -43,7 +43,6 @@ export type UseIngestFileAttachmentsGroupContext = {
   sendInFlightRef: MutableRefObject<boolean>
   awaitingPersistedTurnRef: MutableRefObject<boolean>
   setFailedSend: Dispatch<SetStateAction<FailedSend | null>>
-  resizeComposer: () => void
   textareaRef: MutableRefObject<ContextComposerHandle | null>
   session: Session | null
   deleting: boolean
@@ -101,7 +100,7 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
   const {
     activeComposerDraftKeyRef, attachmentReadsRef, setSendError, insertContextAttachments,
     inputTextRef, setInputText, setAttachments, failedSend, sendInFlightRef,
-    awaitingPersistedTurnRef, setFailedSend, resizeComposer, textareaRef, session, deleting,
+    awaitingPersistedTurnRef, setFailedSend, textareaRef, session, deleting,
     sessionCapabilities, setDeleting, setSessionActionError, setSessionActionNotice, onDelete,
     sessionActionLoading, setSessionActionLoading, setPendingPermissions,
     commitClaudePermissionSelection, forking, setForking, onFork, forkingMessageId,
@@ -178,10 +177,9 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
     setFailedSend(null)
     setSendError(null)
     window.requestAnimationFrame(() => {
-      resizeComposer()
       textareaRef.current?.focus()
     })
-  }, [failedSend, resizeComposer, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, textareaRef, setInputText, setSendError, setAttachments, setFailedSend])
+  }, [failedSend, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, textareaRef, setInputText, setSendError, setAttachments, setFailedSend])
 
   const handleDeleteSession = useCallback(async () => runHandleDeleteSession({
     session, deleting, sessionCapabilities, setDeleting, setSessionActionError,
@@ -256,13 +254,12 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
   const focusComposer = useCallback(() => {
     setComposerCollapsed(false)
     window.requestAnimationFrame(() => {
-      resizeComposer()
       const ta = textareaRef.current
       if (!ta) return
       ta.focus()
       ta.setSelectionRange(ta.value.length, ta.value.length)
     })
-  }, [resizeComposer, textareaRef])
+  }, [textareaRef])
 
   const handleReusePrompt = useCallback((text: string) => {
     const restoredContext = readComposerContext(text)

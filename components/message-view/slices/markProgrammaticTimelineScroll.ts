@@ -11,6 +11,7 @@ export type UseMarkProgrammaticTimelineScrollGroupContext = {
   activeTimelineScrollAnchorRef: RefObject<TimelineScrollAnchor | null>
   rowLayoutRef: { current: TimelineRowLayout; }
   suppressFollowEvalUntilRef: RefObject<number>
+  followBaselineRef: RefObject<{ top: number; height: number } | null>
   commitTimelineScrollTop: (value: number) => void
   autoFollow: boolean
   setAutoFollow: Dispatch<SetStateAction<boolean>>
@@ -24,7 +25,7 @@ export type UseMarkProgrammaticTimelineScrollGroupContext = {
 export function useMarkProgrammaticTimelineScrollGroup(ctx: UseMarkProgrammaticTimelineScrollGroupContext) {
   const {
     programmaticScrollUntilRef, timelineRef, activeTimelineScrollAnchorRef, rowLayoutRef,
-    suppressFollowEvalUntilRef, commitTimelineScrollTop, autoFollow, setAutoFollow,
+    suppressFollowEvalUntilRef, followBaselineRef, commitTimelineScrollTop, autoFollow, setAutoFollow,
     markTimelineUserScrolling, scrollRafRef,
     scheduleTimelineMeasurementFlushRef,
     commitTimelineScrollTopIfDrifted, autoFollowRef,
@@ -88,9 +89,21 @@ export function useMarkProgrammaticTimelineScrollGroup(ctx: UseMarkProgrammaticT
       // The exact resting position is committed by the scroll-idle timer in
       // markTimelineUserScrolling.
       commitTimelineScrollTopIfDrifted(node.scrollTop)
-      if (now < suppressFollowEvalUntilRef.current) return
-      const distanceFromBottom = node.scrollHeight - node.scrollTop - node.clientHeight
-      setAutoFollow(distanceFromBottom <= TIMELINE_BOTTOM_GUTTER_PX + 16)
+      // Following changes only when the person moves the view: up, under content
+      // that did not shrink, leaves the end; down to the end follows it again.
+      // Where the view merely sits says nothing while a reply grows beneath it.
+      const top = node.scrollTop
+      const height = node.scrollHeight
+      const last = followBaselineRef.current
+      followBaselineRef.current = { top, height }
+      if (!last) return
+      const atEnd = height - top - node.clientHeight <= TIMELINE_BOTTOM_GUTTER_PX + 16
+      if (top < last.top && height >= last.height && !atEnd) {
+        autoFollowRef.current = false
+        setAutoFollow(false)
+      } else if (top > last.top && atEnd && now >= suppressFollowEvalUntilRef.current) {
+        setAutoFollow(true)
+      }
     })
   }, [commitTimelineScrollTopIfDrifted, markTimelineUserScrolling])
 

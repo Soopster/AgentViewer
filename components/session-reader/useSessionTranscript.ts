@@ -8,7 +8,7 @@ import { applySessionTranscriptWindow, emptySessionTranscript, type SessionTrans
 import { useSessionMessageStream } from './useSessionMessageStream'
 
 const NO_MESSAGES: SessionMessage[] = []
-const RECENT_TRANSCRIPTS = 6
+const RECENT_TRANSCRIPTS = 12
 const RECENT_MESSAGES = 8_000
 
 function rememberTranscript(recent: Map<string, SessionTranscriptWindow>, key: string, window: SessionTranscriptWindow) {
@@ -24,7 +24,9 @@ function rememberTranscript(recent: Map<string, SessionTranscriptWindow>, key: s
 }
 
 export function useSessionTranscript({ session, visible }: { session: Session | null; visible: boolean }) {
-  const [window, setWindow] = useState(emptySessionTranscript)
+  // The transcript and whose it is, in one value: a render never pairs one
+  // session with another's messages, and a switch commits both together.
+  const [{ owner, window }, setShown] = useState(() => ({ owner: null as string | null, window: emptySessionTranscript() }))
   const [loading, setLoading] = useState(false)
   const [failedLoad, setFailedLoad] = useState<{ message: string; targetMessageId?: string } | null>(null)
   const windowRef = useRef(window)
@@ -37,7 +39,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
   const publish = useCallback((next: SessionTranscriptWindow) => {
     windowRef.current = next
     messageCountRef.current = next.count
-    setWindow(next)
+    setShown({ owner: ownerRef.current, window: next })
   }, [])
   // Transcripts left behind, so going back shows one at once while the stream
   // fetches the current tail over it.
@@ -50,7 +52,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     const recent = recentRef.current.get(key)
     needsTailRef.current = true
     ownerRef.current = key
-    if (recent) publish(recent)
+    publish(recent ?? emptySessionTranscript())
     setLoading(!recent)
   }, [publish])
   const clear = useCallback(() => {
@@ -78,6 +80,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     if (target.isPending) return
     if (!targetMessageId && recentRef.current.has(key)) return showRecent(key)
     ownerRef.current = key
+    publish(emptySessionTranscript())
     const abort = new AbortController()
     loadAbortRef.current = abort
     setLoading(true)
@@ -140,7 +143,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
       Math.max(0, current.count - MESSAGE_POLL_BACKFILL), current.cursorUuid, signal)
     if (!signal.aborted) return apply(payload, target)
   }, [apply])
-  const ownsSelection = selectedKey !== null && ownerRef.current === selectedKey
+  const ownsSelection = selectedKey !== null && owner === selectedKey
   const { todos, plan } = useSessionMessageStream({
     session, enabled: visible && ownsSelection && !failedLoad && (!loading || needsTailRef.current), messageCountRef, needsInitialTail, tailRequest, onMessages: apply, poll,
   })

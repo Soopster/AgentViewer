@@ -45,7 +45,6 @@ export type HandleKeyDownContext = {
   setHistoryIndex: Dispatch<SetStateAction<number>>
   setAttachments: Dispatch<SetStateAction<SendAttachment[]>>
   setInputText: Dispatch<SetStateAction<string>>
-  resizeComposer: () => void
 }
 
 export function runHandleKeyDown(ctx: HandleKeyDownContext, e: React.KeyboardEvent<HTMLDivElement>) {
@@ -54,7 +53,7 @@ export function runHandleKeyDown(ctx: HandleKeyDownContext, e: React.KeyboardEve
     mentionResults, setMentionActiveIndex, mentionActiveIndex, insertMention, setMentionQuery,
     slashOpen, slashCommands, setSlashActiveIndex, slashActiveIndex, insertSlashCommand,
     setSlashOpen, sendMessage, sentHistory, textareaRef, inputTextRef, historyIndex,
-    draftBeforeHistoryRef, setHistoryIndex, setAttachments, setInputText, resizeComposer,
+    draftBeforeHistoryRef, setHistoryIndex, setAttachments, setInputText,
   } = ctx
   if (e.nativeEvent.isComposing || isComposingRef.current) return
   if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b'
@@ -141,7 +140,6 @@ export function runHandleKeyDown(ctx: HandleKeyDownContext, e: React.KeyboardEve
         const ta = textareaRef.current
         if (!ta) return
         ta.setSelectionRange(replacement.length, replacement.length)
-        resizeComposer()
       })
       return
     }
@@ -161,7 +159,6 @@ export function runHandleKeyDown(ctx: HandleKeyDownContext, e: React.KeyboardEve
       const ta = textareaRef.current
       if (!ta) return
       ta.setSelectionRange(replacement.length, replacement.length)
-      resizeComposer()
     })
     return
   }
@@ -177,7 +174,6 @@ export function runHandleKeyDown(ctx: HandleKeyDownContext, e: React.KeyboardEve
         const ta = textareaRef.current
         if (!ta) return
         ta.setSelectionRange(cursorPos, cursorPos)
-        resizeComposer()
       })
       return
     }
@@ -192,7 +188,6 @@ export function runHandleKeyDown(ctx: HandleKeyDownContext, e: React.KeyboardEve
       const ta = textareaRef.current
       if (!ta) return
       ta.setSelectionRange(replacement.length, replacement.length)
-      resizeComposer()
     })
     return
   }
@@ -206,7 +201,6 @@ export type CancelSendContext = {
   inputTextRef: MutableRefObject<string>
   textareaRef: MutableRefObject<ContextComposerHandle | null>
   setInputText: Dispatch<SetStateAction<string>>
-  resizeComposer: () => void
   setSessionActionNotice: Dispatch<SetStateAction<string | null>>
   transientRetryTimerRef: MutableRefObject<NodeJS.Timeout | null>
   transientRetryCountRef: MutableRefObject<number>
@@ -236,7 +230,7 @@ export type CancelSendContext = {
 export function runCancelSend(ctx: CancelSendContext) {
   const {
     session, activeTurnRequestIdRef, steeredUserTextsRef, setSteeredUserTexts, inputTextRef,
-    textareaRef, setInputText, resizeComposer, setSessionActionNotice, transientRetryTimerRef,
+    textareaRef, setInputText, setSessionActionNotice, transientRetryTimerRef,
     transientRetryCountRef, abortControllerRef, sendInFlightRef, setSendError, setSendState,
     queuedSendsRef, composerQueueTargetKey, commitQueuedSends, setAttachments,
     pendingMessageBaselineRef, setInterrupting, awaitingPersistedTurnRef, setAwaitingPersistedTurn,
@@ -281,7 +275,6 @@ export function runCancelSend(ctx: CancelSendContext) {
           inputTextRef.current = restored
           if (textareaRef.current) textareaRef.current.value = restored
           setInputText(restored)
-          window.requestAnimationFrame(resizeComposer)
         }
         if (stillQueuedUuids.length > 0) {
           setSessionActionNotice(`Interrupted · ${stillQueuedUuids.length} queued message${stillQueuedUuids.length === 1 ? '' : 's'} will still run`)
@@ -321,7 +314,6 @@ export function runCancelSend(ctx: CancelSendContext) {
       { text: '', attachments: current },
       interruptQueue,
     ).attachments)
-    window.requestAnimationFrame(resizeComposer)
   }
   if (pendingMessageBaselineRef.current) {
     // The turn had started: keep whatever the agent produced visible and
@@ -478,13 +470,12 @@ export type InsertMentionContext = {
   setMentionResults: Dispatch<SetStateAction<MentionResult[]>>
   setInputText: Dispatch<SetStateAction<string>>
   setAttachments: Dispatch<SetStateAction<SendAttachment[]>>
-  resizeComposer: () => void
 }
 
 export function runInsertMention(ctx: InsertMentionContext, entry: MentionResult) {
   const {
     mentionQuery, textareaRef, inputTextRef, insertContextAttachments, setMentionQuery,
-    setMentionResults, setInputText, setAttachments, resizeComposer,
+    setMentionResults, setInputText, setAttachments,
   } = ctx
   const mention = mentionQuery
   if (!mention) return
@@ -515,7 +506,6 @@ export function runInsertMention(ctx: InsertMentionContext, entry: MentionResult
     const caret = before.length + insertion.length
     ta.setSelectionRange(caret, caret)
     ta.focus()
-    resizeComposer()
   })
 }
 
@@ -523,12 +513,11 @@ export type InsertPromptTextContext = {
   textareaRef: MutableRefObject<ContextComposerHandle | null>
   inputTextRef: MutableRefObject<string>
   setInputText: Dispatch<SetStateAction<string>>
-  resizeComposer: () => void
 }
 
 export function runInsertPromptText(ctx: InsertPromptTextContext, text: string) {
   const {
-    textareaRef, inputTextRef, setInputText, resizeComposer,
+    textareaRef, inputTextRef, setInputText,
   } = ctx
   const trimmed = text.trim()
   if (!trimmed) return
@@ -548,6 +537,5 @@ export function runInsertPromptText(ctx: InsertPromptTextContext, text: string) 
     const caret = before.length + insertion.length
     ta.setSelectionRange(caret, caret)
     ta.focus()
-    resizeComposer()
   })
 }

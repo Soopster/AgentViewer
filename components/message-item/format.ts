@@ -5,13 +5,14 @@ export function formatStableMessageTime(value?: string): string {
   return date.toISOString().slice(11, 19) + ' UTC'
 }
 
+// Kept, because `toLocaleTimeString` looks its locale data up again on each call
+// and every row on screen shows a time.
+const clockWithSeconds = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
 export function formatLocalMessageTime(value?: string): string {
   if (!value) return ''
-  return new Date(value).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? 'Invalid Date' : clockWithSeconds.format(date)
 }
 
 export function formatClockShort(ms: number): string {

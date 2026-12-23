@@ -446,6 +446,20 @@ before its first `refetch()`** — an event arriving during that first read sets
 picked up afterwards, so nothing published during catch-up is lost. It reads like incidental
 ordering; it is the thing that closes the reconnect gap. `MessageView.tsx` uses a custom absolute-positioning virtual scroll (`ResizeObserver` per-row + RAF batching), not `react-window`.
 
+**A streaming reply is a row's own content, not `MessageView` state** (`components/message-view/liveContent.ts`). The root
+holds only whether there is live text, and a copy that catches up once a second; the live row and sub-agent cards read the
+text themselves (`useLiveRow`, `useLiveSubagentText`), at most every 30ms, and Markdown reads only the end of a growing text
+(`createMarkdownProjector`). `MessageItem`'s memo compares the message (`threadedMessageEqual`): it once compared the uuid and
+block count, so a reply stayed at its first words and a tool card never got its result. A new field on `ThreadedMessage` goes in
+that comparison.
+
+**Following the end changes only when the reader moves the view** (`handleTimelineScroll`): up under content that did not shrink
+leaves it, down to the end resumes. What listens to the timeline is keyed on its node (`attachTimeline`), which mounts after the
+session is known. **A switch is one commit**: selection and transcript change in the same transition, and the transcript
+carries its owner. Values given to every plugin view keep their identity (`useSteadyValue`), or each scroll step renders the
+open panel. A view transition photographs the whole page, so do not use one for a small element.
+`WEB_COMPOSER_ORIGIN=<server> npm run composer:web:smoke`.
+
 **The web wire is slimmer than the transcript, and a revisit is shown from memory.** The messages
 routes drop thinking signatures (`lib/web/wireMessages.ts`; nothing in a browser reads them), and the
 event stream sends only the changed suffix after verifying its overlap. Keep SSE frames as

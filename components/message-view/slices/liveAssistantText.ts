@@ -2,9 +2,12 @@ import type { ComposerSessions } from '../../../lib/composerSessions'
 import { useState, useRef } from 'react'
 import { type ThreadedMessage } from '@/lib/threading'
 import { type PendingPermission } from '@/lib/permissions'
-import { useComposerSessionState } from '@/lib/composerSessions'
+import { useComposerSessionSelect, useComposerSessionSetter, useComposerSessionState } from '@/lib/composerSessions'
+import { liveSettlePace, liveToolPace } from '../liveContent'
 import { type LiveToolActivity } from '../types'
 import { TIMELINE_SCROLL_COMMIT_PX, readPersistedSentHistory } from '../constants'
+
+const hasContent = (text: string) => text.trim().length > 0
 
 export type UseLiveAssistantTextGroupContext = {
   composerSessions: ComposerSessions
@@ -16,16 +19,18 @@ export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext)
     composerSessions, composerOwnerKey,
   } = ctx
 
-  const [liveAssistantText, setLiveAssistantText] = useComposerSessionState(composerSessions, composerOwnerKey, 'liveAssistantText', '')
+  const [liveAssistantText, setLiveAssistantText] = useComposerSessionState(composerSessions, composerOwnerKey, 'liveAssistantText', '', liveSettlePace)
+  const [hasLiveText] = useComposerSessionSelect(composerSessions, composerOwnerKey, 'liveAssistantText', '', hasContent)
   // Reasoning/thinking streams on its own channel so it renders as a distinct
   // dim block above the answer (like the native CLIs) instead of being folded
   // into the reply text.
-  const [liveReasoningText, setLiveReasoningText] = useComposerSessionState(composerSessions, composerOwnerKey, 'liveReasoningText', '')
+  const [liveReasoningText, setLiveReasoningText] = useComposerSessionState(composerSessions, composerOwnerKey, 'liveReasoningText', '', liveSettlePace)
+  const [hasLiveReasoning] = useComposerSessionSelect(composerSessions, composerOwnerKey, 'liveReasoningText', '', hasContent)
   // Live estimate of thinking tokens for the current turn, streamed by the SDK
   // as `thinking_tokens` system messages. Surfaced on the THINKING preview only.
-  const [liveThinkingTokens, setLiveThinkingTokens] = useComposerSessionState(composerSessions, composerOwnerKey, 'liveThinkingTokens', 0)
-  const [liveToolActivities, setLiveToolActivities] = useComposerSessionState<LiveToolActivity[]>(composerSessions, composerOwnerKey, 'liveToolActivities', [])
-  const [liveThreadedMessages, setLiveThreadedMessages] = useComposerSessionState<ThreadedMessage[]>(composerSessions, composerOwnerKey, 'liveThreadedMessages', [])
+  const setLiveThinkingTokens = useComposerSessionSetter(composerSessions, composerOwnerKey, 'liveThinkingTokens', 0)
+  const [liveToolActivities, setLiveToolActivities] = useComposerSessionState<LiveToolActivity[]>(composerSessions, composerOwnerKey, 'liveToolActivities', [], liveToolPace)
+  const [liveThreadedMessages, setLiveThreadedMessages] = useComposerSessionState<ThreadedMessage[]>(composerSessions, composerOwnerKey, 'liveThreadedMessages', [], liveToolPace)
   const [pendingPermissions, setPendingPermissions] = useState<PendingPermission[]>([])
   const [awaitingPersistedTurn, setAwaitingPersistedTurn] = useComposerSessionState(composerSessions, composerOwnerKey, 'awaitingPersistedTurn', false)
   const [autoFollow, setAutoFollow] = useState(false)
@@ -65,7 +70,7 @@ export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext)
 
   return {
     liveAssistantText, setLiveAssistantText, liveReasoningText, setLiveReasoningText,
-    liveThinkingTokens, setLiveThinkingTokens, liveToolActivities, setLiveToolActivities,
+    hasLiveText, hasLiveReasoning, setLiveThinkingTokens, liveToolActivities, setLiveToolActivities,
     liveThreadedMessages, setLiveThreadedMessages, pendingPermissions, setPendingPermissions,
     awaitingPersistedTurn, setAwaitingPersistedTurn, autoFollow, setAutoFollow, scrollPosition,
     commitTimelineScrollTop, commitTimelineScrollTopIfDrifted,

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-import { projectMarkdownBlocks } from '../lib/markdownStream'
+import { createMarkdownProjector, projectMarkdownBlocks } from '../lib/markdownStream'
 
 const render = (source: string) =>
   renderToStaticMarkup(React.createElement(ReactMarkdown, { remarkPlugins: [remarkGfm] } as never, source))
@@ -96,4 +96,21 @@ assert.ok(projectMarkdownBlocks(bracketProse).length > 1,
   assert.ok(previous.length >= 3, 'The finished prefix really was split into several blocks')
 }
 
-console.log('Markdown stream smoke passed (reassembly, render equivalence, document-scoped bail-out, stable prefix)')
+// ── the projector for a growing text gives what a full reading gives ───────
+{
+  let seed = 7
+  const random = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n
+  const pieces = ['word ', '\n', '\n\n', '- item\n', '1. one\n', '# Head\n', '```ts\n', '```\n', '> quote\n', '| a | b |\n', '| - | - |\n', '    code\n',
+    '[^a]: note\n', '[ref]: https://x.y\n', '[ref]', '<div>\n', '</div>\n', '---\n', '**bold** ', '`code` ', '===\n']
+  for (let run = 0; run < 400; run++) {
+    const project = createMarkdownProjector()
+    let text = ''
+    for (let step = 0; step < 40; step++) {
+      for (let n = 1 + random(3); n > 0; n--) text += pieces[random(pieces.length)]
+      if (random(60) === 0) text = text.slice(0, random(text.length + 1))
+      assert.deepEqual(project(text).map(block => block.raw), projectMarkdownBlocks(text).map(block => block.raw), JSON.stringify(text))
+    }
+  }
+}
+
+console.log('Markdown stream smoke passed (reassembly, render equivalence, document-scoped bail-out, stable prefix, growing text)')

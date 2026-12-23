@@ -16,6 +16,9 @@ export function withProviderQuery(
   const separator = path.includes('?') ? '&' : '?'
   return `${path}${separator}${params.toString()}`
 }
+function sameValue(a: unknown, b: unknown): boolean {
+  return a === b || (!!a && !!b && compactStableFingerprint(a) === compactStableFingerprint(b))
+}
 function usageEqual(a: ThreadedMessage['usage'], b: ThreadedMessage['usage']): boolean {
   return a?.input_tokens === b?.input_tokens
     && a?.output_tokens === b?.output_tokens
@@ -27,10 +30,12 @@ function threadedBlockEqual(a: ThreadedMessage['blocks'][number], b: ThreadedMes
 
   switch (a.type) {
     case 'text':
-      return a.text === (b.type === 'text' ? b.text : '')
+      return b.type === 'text' && a.text === b.text && sameValue(a.subagentActivity, b.subagentActivity)
     case 'thinking':
       return a.thinking === (b.type === 'thinking' ? b.thinking : '')
         && a.signature === (b.type === 'thinking' ? b.signature : undefined)
+        && a.reasoningText === (b.type === 'thinking' ? b.reasoningText : undefined)
+        && sameValue(a.reasoning, b.type === 'thinking' ? b.reasoning : undefined)
     case 'image':
       return a === b
     case 'system_reminder':
@@ -89,6 +94,10 @@ export function threadedMessageEqual(a: ThreadedMessage, b: ThreadedMessage): bo
     || a.provider !== b.provider
     || a.origin?.kind !== b.origin?.kind
     || !usageEqual(a.usage, b.usage)
+    || a.aborted !== b.aborted
+    || a.resumeReason !== b.resumeReason
+    || a.taskDescription !== b.taskDescription
+    || !sameValue(a.subagentRetry, b.subagentRetry)
     || a.blocks.length !== b.blocks.length) {
     return false
   }

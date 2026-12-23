@@ -14,10 +14,12 @@ export function useScrollRafRefGroup() {
   const userScrollingRef = useRef(false)
   const userScrollingTimerRef = useRef<number | null>(null)
   const suppressFollowEvalUntilRef = useRef<number>(0)
+  // Where the timeline was at the last look, so a scroll can be told from content growing under it.
+  const followBaselineRef = useRef<{ top: number; height: number } | null>(null)
 
   return {
     scrollRafRef, programmaticScrollUntilRef, wheelScrollCompensationUntilRef,
     timelineHeightOverrideRef, activeTimelineScrollAnchorRef, pendingTimelineAnchorRestoreRef,
-    userScrollingRef, userScrollingTimerRef, suppressFollowEvalUntilRef,
+    userScrollingRef, userScrollingTimerRef, suppressFollowEvalUntilRef, followBaselineRef,
   }
 }

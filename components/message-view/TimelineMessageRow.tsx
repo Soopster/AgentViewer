@@ -1,11 +1,12 @@
 import { memo, useState, useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useLiveRow } from './liveContent'
 import { messageToCopyText } from '@/lib/threadedMessageText'
 import MessageItem from '../MessageItem'
 import { DEFAULT_COLOR_TREATMENT, getCurrentColorTreatment, subscribeColorTreatment, type ColorTreatment } from '@/lib/colorTreatment'
 import { type TimelineRow } from './types'
 
 export const TimelineMessageRow = memo(function TimelineMessageRow({
-  row,
+  row: given,
   highlighted,
   forking,
   resumeTarget,
@@ -39,6 +40,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
   onReplyMessage: (text: string) => void
   onEditFromMessage: (messageId: string, text: string) => void
 }) {
+  const row = useLiveRow(given)
   const [copied, setCopied] = useState(false)
   // 'missing' is an ordinary outcome, not an error: raw frames are retained
   // only for recently mapped sessions (see lib/rawFrames.ts).

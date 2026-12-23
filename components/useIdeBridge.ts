@@ -15,6 +15,7 @@
 // See lib/ideBridge.ts and channels/agentviewer-ide.ts. Mirrors useChannelBridge.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useSteadyValue } from '@/lib/plugins/steady'
 import {
   DEFAULT_IDE_BRIDGE_URL,
   resolveIdeDiff,
@@ -257,7 +258,8 @@ export function useIdeBridge({ open, available, ownerKey }: { open: boolean; ava
     [available, config, lifetime],
   )
 
-  return {
+  // The same object until something in it changes: it is handed to every plugin view.
+  return useSteadyValue({
     baseUrl,
     token,
     setBaseUrl,
@@ -273,7 +275,7 @@ export function useIdeBridge({ open, available, ownerKey }: { open: boolean; ava
     unread,
     send,
     respondDiff,
-  }
+  })
 }
 
 export { shortPath as ideShortPath }

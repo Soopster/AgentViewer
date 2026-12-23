@@ -19,7 +19,6 @@ export type UseRemoveQueuedSendGroupContext = {
   inputTextRef: MutableRefObject<string>
   setAttachments: Dispatch<SetStateAction<SendAttachment[]>>
   textareaRef: MutableRefObject<ContextComposerHandle | null>
-  resizeComposer: () => void
   mentionQuery: { start: number; query: string; } | null
   setMentionActiveIndex: Dispatch<SetStateAction<number>>
   setMentionQuery: Dispatch<SetStateAction<{ start: number; query: string; } | null>>
@@ -34,7 +33,7 @@ export type UseRemoveQueuedSendGroupContext = {
 export function useRemoveQueuedSendGroup(ctx: UseRemoveQueuedSendGroupContext) {
   const {
     commitQueuedSends, queuedSendsRef, setInputText, inputTextRef, setAttachments, textareaRef,
-    resizeComposer, mentionQuery, setMentionActiveIndex, setMentionQuery, slashOpen,
+    mentionQuery, setMentionActiveIndex, setMentionQuery, slashOpen,
     setSlashActiveIndex, setSlashOpen, session, liveSlashCommands, inputText,
   } = ctx
 
@@ -61,9 +60,8 @@ export function useRemoveQueuedSendGroup(ctx: UseRemoveQueuedSendGroupContext) {
         ta.focus()
         ta.setSelectionRange(item.text.length, item.text.length)
       }
-      resizeComposer()
     })
-  }, [commitQueuedSends, resizeComposer, inputTextRef, textareaRef, setInputText, setAttachments])
+  }, [commitQueuedSends, inputTextRef, textareaRef, setInputText, setAttachments])
 
   const updateComposerHints = useCallback((text: string, cursor: number) => {
     const mention = detectMentionAtCursor(text, cursor)

@@ -9,6 +9,8 @@ import type { RefObject } from 'react'
 import type { ProviderComposerConfig } from '../../lib/providerComposer'
 import type { JSX } from 'react'
 import { type ThreadedMessage } from '@/lib/threading'
+import type { ContextType } from 'react'
+import { LiveSubagentSourceContext } from './liveContent'
 import { messageToCopyText } from '@/lib/threadedMessageText'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -16,7 +18,7 @@ import dynamic from 'next/dynamic'
 import { Filter, LoaderCircle, Minimize2, Search, X } from 'lucide-react'
 import { MessageDensityProvider, ViewModeProvider, DiffStyleProvider, DiffOptionsProvider, type MessageDensity, type WebViewMode } from '../MessageItem'
 import { type PierreDiffStyle } from '../PierreDiffView'
-import { QuestionAnswerComposerContext, DiffCommentComposerContext, LiveSubagentTextContext, TaskActiveFormsContext, type DiffOptions } from '../messageItemShared'
+import { QuestionAnswerComposerContext, DiffCommentComposerContext, TaskActiveFormsContext, type DiffOptions } from '../messageItemShared'
 import type { MessageVisualizerRow } from '../MessageSessionVisualizer'
 import StreamHistoryRail from '../StreamHistoryRail'
 import { type ColorTreatment } from '@/lib/colorTreatment'
@@ -63,6 +65,7 @@ type TimelineBodyProps = {
   timelineRows: TimelineRow[]
   viewMode: WebViewMode
   timelineRef: RefObject<HTMLDivElement | null>
+  attachTimeline: (node: HTMLDivElement | null) => void
   timelineContentRef: RefObject<HTMLDivElement | null>
   handleJumpToMessage: (messageId: string) => void
   stickyHeaders: boolean
@@ -82,7 +85,7 @@ type TimelineBodyProps = {
   turnDurations: Map<string, number>
   handleQuestionAnswerToComposer: (answer: string) => void
   handleDiffCommentToComposer: (prompt: string) => void
-  liveSubagentText: Record<string, string>
+  liveSubagentSource: ContextType<typeof LiveSubagentSourceContext>
   taskActiveForms: Map<string, string>
   renderTimelineRows: (start: number, end: number) => JSX.Element[]
   runningTurnLabel: string | null
@@ -99,11 +102,11 @@ export function TimelineBody(props: TimelineBodyProps) {
     messages, loading, transcriptError, onRetryTranscript, earlierHistory, handleVisualizerSelectMessage, hasLiveTimeline, transcriptSearch,
     setTranscriptSearch, filtersOpen, setFiltersOpen, transcriptFilters, setTranscriptFilters, bookmarksOnly, bookmarkIds,
     setBookmarksOnly, renderedTimelineRows, hasTranscriptFocus, timelineRows, viewMode,
-    timelineRef, timelineContentRef, handleJumpToMessage, stickyHeaders,
+    timelineRef, attachTimeline, timelineContentRef, handleJumpToMessage, stickyHeaders,
     rowLayout, scrollPosition, timelineViewportHeight, alignTimelineTarget, handleTimelineScroll, composerConfig,
     colorTreatment, handleReusePrompt, hasTranscriptTimeline, timelineHeightOverride,
     timelineWidth, density, onOpenSession, turnDurations, handleQuestionAnswerToComposer,
-    handleDiffCommentToComposer, liveSubagentText, taskActiveForms, renderTimelineRows,
+    handleDiffCommentToComposer, liveSubagentSource, taskActiveForms, renderTimelineRows,
     runningTurnLabel, autoFollow, setAutoFollow, scrollTimelineToBottom, readerAccessories,
   } = props
   const scrollTop = useSyncExternalStore(scrollPosition.subscribe, scrollPosition.getSnapshot, scrollPosition.getSnapshot)
@@ -342,7 +345,7 @@ export function TimelineBody(props: TimelineBodyProps) {
                   rowLayout={rowLayout} handleJumpToMessage={handleJumpToMessage} />
               )}
               <div
-                ref={timelineRef}
+                ref={attachTimeline}
                 onScroll={handleTimelineScroll}
                 className={cn('av-timeline-scroll', viewMode === 'stream' && 'av-stream-timeline-scroll')}
                 style={{
@@ -495,11 +498,11 @@ export function TimelineBody(props: TimelineBodyProps) {
               <DiffOptionsProvider options={diffOptions}>
               <QuestionAnswerComposerContext.Provider value={handleQuestionAnswerToComposer}>
               <DiffCommentComposerContext.Provider value={handleDiffCommentToComposer}>
-                <LiveSubagentTextContext.Provider value={liveSubagentText}>
+                <LiveSubagentSourceContext.Provider value={liveSubagentSource}>
                   <TaskActiveFormsContext.Provider value={taskActiveForms}>
                     {timelineRowElements}
                   </TaskActiveFormsContext.Provider>
-                </LiveSubagentTextContext.Provider>
+                </LiveSubagentSourceContext.Provider>
               </DiffCommentComposerContext.Provider>
               </QuestionAnswerComposerContext.Provider>
               </DiffOptionsProvider>

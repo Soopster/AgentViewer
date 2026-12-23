@@ -81,7 +81,7 @@ import MessageItem, { MessageDensityProvider, ViewModeProvider, DiffStyleProvide
 import { useChannelBridge } from './useChannelBridge'
 import { useIdeBridge } from './useIdeBridge'
 import type { PierreDiffStyle } from './PierreDiffView'
-import { DEFAULT_DIFF_OPTIONS, QuestionAnswerComposerContext, DiffCommentComposerContext, LiveSubagentTextContext, TaskActiveFormsContext, buildTaskActiveFormsForWeb, streamMessageHasContent, type DiffOptions } from './messageItemShared'
+import { DEFAULT_DIFF_OPTIONS, QuestionAnswerComposerContext, DiffCommentComposerContext, TaskActiveFormsContext, buildTaskActiveFormsForWeb, streamMessageHasContent, type DiffOptions } from './messageItemShared'
 import ProviderIcon from './ProviderIcon'
 import BranchSwitcher from './BranchSwitcher'
 import { buildTaskRegistry, buildTaskRegistryFromCodexPlan, buildTaskRegistryFromTodos } from '@/lib/taskRegistry'
@@ -169,7 +169,8 @@ import { useMessageViewPanels } from './message-view/slices/useMessageViewPanels
 import { useActiveQueuedSendsGroup } from './message-view/slices/activeQueuedSends'
 import { useInputTextGroup } from './message-view/slices/inputText'
 import { useTeamAttentionGroup } from './message-view/slices/teamAttention'
-import { useLazyRef, formatLiveThinkingTokens } from './message-view/liveHelpers'
+import { useLazyRef } from './message-view/liveHelpers'
+import { liveAssistantBlocks, type LiveRowSource } from './message-view/liveContent'
 
 function MessageViewInner({
   hideCoordinator = false,
@@ -217,7 +218,7 @@ function MessageViewInner({
   const {
     inputText, setInputText, sendState, setSendState, sendError, setSendError,
     livePromptSuggestion, setLivePromptSuggestion, liveStatus, setLiveStatus, taskBudgetTokens,
-    setTaskBudgetTokens, enableWorkflow, setEnableWorkflow, fastMode, setFastMode, liveSubagentText, setLiveSubagentText,
+    setTaskBudgetTokens, enableWorkflow, setEnableWorkflow, fastMode, setFastMode, setLiveSubagentText,
     contextUsage, setContextUsage, sessionInfo, setSessionInfo, composerGitSummary,
     setComposerGitSummary, branchSwitcherOpen, setBranchSwitcherOpen, availableModels,
     setAvailableModels, modelsLoading, setModelsLoading, selectedModel, setSelectedModel,
@@ -383,7 +384,7 @@ function MessageViewInner({
   useEffect(() => { reattachedRunningRef.current = reattachedRunning }, [reattachedRunning])
   const {
     liveAssistantText, setLiveAssistantText, liveReasoningText, setLiveReasoningText,
-    liveThinkingTokens, setLiveThinkingTokens, liveToolActivities, setLiveToolActivities,
+    hasLiveText, setLiveThinkingTokens, liveToolActivities, setLiveToolActivities,
     liveThreadedMessages, setLiveThreadedMessages, pendingPermissions, setPendingPermissions,
     awaitingPersistedTurn, setAwaitingPersistedTurn, autoFollow, setAutoFollow, scrollPosition,
     commitTimelineScrollTop, commitTimelineScrollTopIfDrifted,
@@ -438,8 +439,7 @@ function MessageViewInner({
   const pendingLiveReasoningTextRef = composerSessions.ref<string | null>(composerOwnerKey, 'pendingLiveReasoningTextRef', null)
   // Ref-backed source of truth for per-subagent streamed text. Deltas mutate
   // this ref and a single RAF flushes a fresh snapshot into state, so a burst
-  // of subagent tokens collapses to one re-render per frame instead of one per
-  // token re-rendering every mounted AgentCard via LiveSubagentTextContext.
+  // of subagent tokens collapses to one render of the card that shows them.
   const liveSubagentTextRef = composerSessions.ref<Record<string, string>>(composerOwnerKey, 'liveSubagentTextRef', {})
   const liveSubagentFlushFrameRef = composerSessions.ref<number | null>(composerOwnerKey, 'liveSubagentFlushFrameRef', null)
   const liveToolIndexesRef = composerSessions.ref(composerOwnerKey, 'liveToolIndexesRef', new Map<number, string>())
@@ -467,7 +467,7 @@ function MessageViewInner({
   const {
     scrollRafRef, programmaticScrollUntilRef, wheelScrollCompensationUntilRef,
     timelineHeightOverrideRef, activeTimelineScrollAnchorRef, pendingTimelineAnchorRestoreRef,
-    userScrollingRef, userScrollingTimerRef, suppressFollowEvalUntilRef,
+    userScrollingRef, userScrollingTimerRef, suppressFollowEvalUntilRef, followBaselineRef,
   } = useScrollRafRefGroup()
   const {
     autoFollowRef, timelineRowsRef, handledTargetMessageRequestRef, initialScrollDoneRef,
@@ -526,15 +526,6 @@ function MessageViewInner({
     return () => document.removeEventListener('mousedown', onDown)
   }, [actionsDropdownOpen])
 
-  const resizeComposer = useCallback(() => {
-    const textarea = textareaRef.current
-    if (!textarea) return
-    textarea.style.height = 'auto'
-    const next = Math.min(textarea.scrollHeight, 260)
-    textarea.style.height = `${next}px`
-    textarea.style.overflowY = textarea.scrollHeight > 260 ? 'auto' : 'hidden'
-  }, [textareaRef])
-
   // Fire-and-forget push of model/permission changes through the actions
   // route. For warm Claude sessions the server's claudePool applies these
   // live via setModel/setPermissionMode on the persistent Query; for cold
@@ -583,9 +574,6 @@ function MessageViewInner({
     }).catch(() => { /* swallow; next send carries body.mode */ })
   }, [session, selectedCopilotMode, setSelectedCopilotMode])
 
-  useLayoutEffect(() => {
-    resizeComposer()
-  }, [inputText, resizeComposer])
 
   // Load session info (git branch, summary, etc.) when session changes
   useEffect(() => {
@@ -710,8 +698,10 @@ function MessageViewInner({
     }
   }, [activeProvider, attachmentType])
 
-  // Reset context usage when switching sessions
-  useEffect(() => runSessionResetEffect({
+  // Reset what belongs to the session left. In the layout phase, and declared
+  // before the first-scroll effect: a session shown from memory places itself at
+  // its end in the same commit, and a later reset would undo that.
+  useLayoutEffect(() => runSessionResetEffect({
     liveTurnSessionHandoffRef, session, sendInFlightRef, awaitingPersistedTurnRef, setContextUsage,
     setSessionActionError, setSessionActionNotice, setResumeFromMessageId, setRewindPreview,
     setRollbackPreview, setAttachments,
@@ -727,7 +717,7 @@ function MessageViewInner({
     wheelScrollCompensationUntilRef, activeTimelineScrollAnchorRef,
     pendingTimelineAnchorRestoreRef, setTimelineHeightOverride, setRowMeasurementVersion,
     setPersistedMeasurementVersion, pendingMessageBaselineRef, liveToolIndexesRef,
-    liveToolInputJsonRef, initialScrollDoneRef,
+    liveToolInputJsonRef, initialScrollDoneRef, followBaselineRef,
   }), [clearLiveAssistantText, commitTimelineScrollTop, composerOwnerKey])
 
   useEffect(() => {
@@ -740,9 +730,8 @@ function MessageViewInner({
 
     window.requestAnimationFrame(() => {
       suppressDraftSaveRef.current = false
-      resizeComposer()
     })
-  }, [composerDraftKey, resizeComposer])
+  }, [composerDraftKey])
 
   const autoFocusedSessionsRef = useLazyRef(() => new Set<string>())
 
@@ -858,8 +847,16 @@ function MessageViewInner({
     }, SCROLL_IDLE_MS)
   }, [captureTimelineScrollAnchor, commitTimelineScrollTop])
 
+  // The timeline can mount well after the session is known, so what listens to it
+  // follows the node. Keyed on the session, the wheel listener was never added.
+  const [timelineNode, setTimelineNode] = useState<HTMLDivElement | null>(null)
+  const attachTimeline = useCallback((node: HTMLDivElement | null) => {
+    timelineRef.current = node
+    setTimelineNode(node)
+  }, [timelineRef])
+
   useEffect(() => {
-    const node = timelineRef.current
+    const node = timelineNode
     if (!node) return
 
     const updateMetrics = () => {
@@ -876,7 +873,10 @@ function MessageViewInner({
       // suppression while an upward gesture is trying to leave the tail.
       programmaticScrollUntilRef.current = 0
       suppressFollowEvalUntilRef.current = 0
-      if (event.deltaY < 0) {
+      if (event.deltaY < 0 && node.scrollTop > 0) {
+        // A look already waiting for its frame would take the end it was last
+        // pinned to for the reader coming back to it.
+        followBaselineRef.current = { top: node.scrollTop, height: node.scrollHeight }
         autoFollowRef.current = false
         setAutoFollow(false)
       }
@@ -892,7 +892,7 @@ function MessageViewInner({
       observer.disconnect()
       node.removeEventListener('wheel', handleWheel)
     }
-  }, [commitTimelineScrollTop, markTimelineUserScrolling, showVisualizer, session?.sessionId])
+  }, [commitTimelineScrollTop, markTimelineUserScrolling, timelineNode, session?.sessionId])
 
   useEffect(() => {
     if (!rewindPreview || rewindPreview.userMessageId === rewindTargetId) return
@@ -904,7 +904,7 @@ function MessageViewInner({
     scrollMountedTimelineRowIntoView,
   } = useMarkProgrammaticTimelineScrollGroup({
     programmaticScrollUntilRef, timelineRef, activeTimelineScrollAnchorRef, rowLayoutRef,
-    suppressFollowEvalUntilRef, commitTimelineScrollTop, autoFollow, setAutoFollow,
+    suppressFollowEvalUntilRef, followBaselineRef, commitTimelineScrollTop, autoFollow, setAutoFollow,
     markTimelineUserScrolling, scrollRafRef,
     scheduleTimelineMeasurementFlushRef,
     commitTimelineScrollTopIfDrifted, autoFollowRef,
@@ -916,7 +916,7 @@ function MessageViewInner({
     setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText,
     awaitingPersistedTurnRef, setAwaitingPersistedTurn, liveToolIndexesRef, liveToolInputJsonRef,
     autoFollow, scrollTimelineToBottom,
-  }), [autoFollow, awaitingPersistedTurn, clearLiveAssistantText, liveAssistantText, liveThreadedMessages.length, messages, scrollTimelineToBottom, session])
+  }), [autoFollow, awaitingPersistedTurn, clearLiveAssistantText, hasLiveText, liveThreadedMessages.length, messages, scrollTimelineToBottom, session])
 
   // Escape hatch for a persisted row that never lands. Without this, a lost or
   // badly delayed write leaves the composer stuck on "Syncing transcript…"
@@ -948,14 +948,14 @@ function MessageViewInner({
 
   const cancelSend = useCallback(() => runCancelSend({
     session, activeTurnRequestIdRef, steeredUserTextsRef, setSteeredUserTexts, inputTextRef,
-    textareaRef, setInputText, resizeComposer, setSessionActionNotice, transientRetryTimerRef,
+    textareaRef, setInputText, setSessionActionNotice, transientRetryTimerRef,
     transientRetryCountRef, abortControllerRef, sendInFlightRef, setSendError, setSendState,
     queuedSendsRef, composerQueueTargetKey, commitQueuedSends, setAttachments,
     pendingMessageBaselineRef, setInterrupting, awaitingPersistedTurnRef, setAwaitingPersistedTurn,
     setReattachedRunning, optimisticUserText, setOptimisticUserText, clearLiveAssistantText,
     setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText, liveToolIndexesRef,
     liveToolInputJsonRef,
-  }), [clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, optimisticUserText, resizeComposer, session, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, transientRetryCountRef, transientRetryTimerRef, pendingMessageBaselineRef, steeredUserTextsRef, textareaRef, liveToolIndexesRef, liveToolInputJsonRef, setInputText, setSendState, setSendError, setAttachments, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
+  }), [clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, optimisticUserText, session, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, transientRetryCountRef, transientRetryTimerRef, pendingMessageBaselineRef, steeredUserTextsRef, textareaRef, liveToolIndexesRef, liveToolInputJsonRef, setInputText, setSendState, setSendError, setAttachments, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
 
   const backgroundClaudeTasks = useCallback(async () => runBackgroundClaudeTasks({
     session, backgroundingTasks, setBackgroundingTasks, setSessionActionError,
@@ -969,7 +969,7 @@ function MessageViewInner({
   }) => runSendMessage({
     session, setSendError, modelsLoading, selectedModel, pendingSendOnModelsReadyRef, textareaRef,
     inputTextRef, attachments, attachmentReadsRef, channelBridgeRef, canUseChannelBridge,
-    setInputText, setAttachments, resizeComposer, ideBridgeRef, canUseIdeBridge, sendInFlightRef,
+    setInputText, setAttachments, ideBridgeRef, canUseIdeBridge, sendInFlightRef,
     awaitingPersistedTurnRef, reattachedRunningRef, activeTurnRequestIdRef, setSteeredNotice,
     steeredUserTextsRef, setSteeredUserTexts, commitQueuedSends, queuedSendsRef,
     transientRetryCountRef, turnProducedOutputRef, setReattachedRunning,
@@ -987,7 +987,7 @@ function MessageViewInner({
     queueLiveReasoningText, setLiveThinkingTokens, flushLiveAssistantTextNow, refreshSessionModels,
     setResumeFromMessageId, transientRetryTimerRef, activeWebComposerOwnerRef,
     composerQueueClaimInFlightRef, setQueuedSends,
-  }, retryOverride), [attachments, canUseChannelBridge, canUseIdeBridge, clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, enableWorkflow, fastMode, fastAvailable, flushLiveAssistantTextNow, messages, modelsLoading, onFork, queueLiveAssistantText, queueLiveReasoningText, refreshSessionModels, resizeComposer, resumeFromMessageId, selectedAgent, selectedCopilotContextTier, selectedCopilotMode, selectedCodexApproval, selectedEffort, selectedModel, selectedPermissionMode, setSelectedPermissionMode, session, taskBudgetTokens, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, pushedCopilotAttachmentsRef, turnProducedOutputRef, transientRetryCountRef, transientRetryTimerRef, pendingSendOnModelsReadyRef, pendingMessageBaselineRef, liveTurnSessionHandoffRef, steeredUserTextsRef, textareaRef, liveToolIndexesRef, liveToolInputJsonRef, setInputText, setSendState, setSendError, setLivePromptSuggestion, setLiveStatus, setContextUsage, setSessionInfo, setSelectedCopilotMode, setSteeredNotice, setAttachments, setFailedSend, setOptimisticContextText, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThinkingTokens, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
+  }, retryOverride), [attachments, canUseChannelBridge, canUseIdeBridge, clearLiveAssistantText, clearLiveSubagentText, commitQueuedSends, composerQueueTargetKey, enableWorkflow, fastMode, fastAvailable, flushLiveAssistantTextNow, messages, modelsLoading, onFork, queueLiveAssistantText, queueLiveReasoningText, refreshSessionModels, resumeFromMessageId, selectedAgent, selectedCopilotContextTier, selectedCopilotMode, selectedCodexApproval, selectedEffort, selectedModel, selectedPermissionMode, setSelectedPermissionMode, session, taskBudgetTokens, abortControllerRef, activeTurnRequestIdRef, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, pushedCopilotAttachmentsRef, turnProducedOutputRef, transientRetryCountRef, transientRetryTimerRef, pendingSendOnModelsReadyRef, pendingMessageBaselineRef, liveTurnSessionHandoffRef, steeredUserTextsRef, textareaRef, liveToolIndexesRef, liveToolInputJsonRef, setInputText, setSendState, setSendError, setLivePromptSuggestion, setLiveStatus, setContextUsage, setSessionInfo, setSelectedCopilotMode, setSteeredNotice, setAttachments, setFailedSend, setOptimisticContextText, setOptimisticUserText, setSteeredUserTexts, setReattachedRunning, setLiveThinkingTokens, setLiveThreadedMessages, setLiveToolActivities, setAwaitingPersistedTurn])
 
   // Flush queued sends once the active turn finishes. Restores the queued
   // text into the composer so sendMessage picks it up and fires naturally.
@@ -996,9 +996,9 @@ function MessageViewInner({
     sendInFlightRef, awaitingPersistedTurnRef, reattachedRunning, sendState, awaitingPersistedTurn,
     composerQueueClaimInFlightRef, composerQueueCommitCounterRef, queuedSendsRef,
     composerQueueMountedRef, setQueuedSends, setComposerQueueDurability, composerQueueTargetKeyRef,
-    commitQueuedSends, setInputText, inputTextRef, setAttachments, textareaRef, resizeComposer,
+    commitQueuedSends, setInputText, inputTextRef, setAttachments, textareaRef,
     sendMessage,
-  }), [activeQueuedSends, awaitingPersistedTurn, commitQueuedSends, composerQueueStorageReady, composerQueueTargetKey, reattachedRunning, resizeComposer, runningProbeReadyKey, sendMessage, sendState])
+  }), [activeQueuedSends, awaitingPersistedTurn, commitQueuedSends, composerQueueStorageReady, composerQueueTargetKey, reattachedRunning, runningProbeReadyKey, sendMessage, sendState])
 
   // A send blocked on the model list (cold LM Studio / custom-endpoint
   // connection) re-fires automatically once the fetch settles, rather than
@@ -1015,7 +1015,7 @@ function MessageViewInner({
     removeQueuedSend, editQueuedSend, updateComposerHints, slashCommands,
   } = useRemoveQueuedSendGroup({
     commitQueuedSends, queuedSendsRef, setInputText, inputTextRef, setAttachments, textareaRef,
-    resizeComposer, mentionQuery, setMentionActiveIndex, setMentionQuery, slashOpen,
+    mentionQuery, setMentionActiveIndex, setMentionQuery, slashOpen,
     setSlashActiveIndex, setSlashOpen, session, liveSlashCommands, inputText,
   })
 
@@ -1054,9 +1054,8 @@ function MessageViewInner({
     window.requestAnimationFrame(() => {
       textareaRef.current?.focus()
       textareaRef.current?.setSelectionRange(start + insertion.length, start + insertion.length)
-      resizeComposer()
     })
-  }, [resizeComposer, inputTextRef, textareaRef, setInputText, setAttachments])
+  }, [inputTextRef, textareaRef, setInputText, setAttachments])
 
   useEffect(() => {
     const receive = (event: Event) => {
@@ -1070,12 +1069,12 @@ function MessageViewInner({
 
   const insertMention = useCallback((entry: MentionResult) => runInsertMention({
     mentionQuery, textareaRef, inputTextRef, insertContextAttachments, setMentionQuery,
-    setMentionResults, setInputText, setAttachments, resizeComposer,
-  }, entry), [mentionQuery, resizeComposer, insertContextAttachments, inputTextRef, textareaRef, setInputText, setAttachments])
+    setMentionResults, setInputText, setAttachments,
+  }, entry), [mentionQuery, insertContextAttachments, inputTextRef, textareaRef, setInputText, setAttachments])
 
   const insertPromptText = useCallback((text: string) => runInsertPromptText({
-    textareaRef, inputTextRef, setInputText, resizeComposer,
-  }, text), [resizeComposer, inputTextRef, textareaRef, setInputText])
+    textareaRef, inputTextRef, setInputText,
+  }, text), [inputTextRef, textareaRef, setInputText])
 
   const handledComposerInsertRequestRef = useRef(0)
   useEffect(() => {
@@ -1103,17 +1102,16 @@ function MessageViewInner({
       const caret = command.length + 1
       ta.setSelectionRange(caret, caret)
       ta.focus()
-      resizeComposer()
     })
-  }, [inputText, resizeComposer, inputTextRef, textareaRef, setInputText])
+  }, [inputText, inputTextRef, textareaRef, setInputText])
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => runHandleKeyDown({
     isComposingRef, session, sendState, reattachedRunning, backgroundClaudeTasks, mentionQuery,
     mentionResults, setMentionActiveIndex, mentionActiveIndex, insertMention, setMentionQuery,
     slashOpen, slashCommands, setSlashActiveIndex, slashActiveIndex, insertSlashCommand,
     setSlashOpen, sendMessage, sentHistory, textareaRef, inputTextRef, historyIndex,
-    draftBeforeHistoryRef, setHistoryIndex, setAttachments, setInputText, resizeComposer,
-  }, e), [backgroundClaudeTasks, session?.provider, sendState, reattachedRunning, sendMessage, sentHistory, historyIndex, resizeComposer, mentionQuery, mentionResults, mentionActiveIndex, insertMention, slashOpen, slashCommands, slashActiveIndex, insertSlashCommand, inputTextRef, textareaRef, setInputText, setAttachments])
+    draftBeforeHistoryRef, setHistoryIndex, setAttachments, setInputText,
+  }, e), [backgroundClaudeTasks, session?.provider, sendState, reattachedRunning, sendMessage, sentHistory, historyIndex, mentionQuery, mentionResults, mentionActiveIndex, insertMention, slashOpen, slashCommands, slashActiveIndex, insertSlashCommand, inputTextRef, textareaRef, setInputText, setAttachments])
 
   const handleExport = useCallback(async () => runHandleExport({
     session, setExporting, messages, setSessionActionError,
@@ -1143,7 +1141,7 @@ function MessageViewInner({
   } = useIngestFileAttachmentsGroup({
     activeComposerDraftKeyRef, attachmentReadsRef, setSendError, insertContextAttachments,
     inputTextRef, setInputText, setAttachments, failedSend, sendInFlightRef,
-    awaitingPersistedTurnRef, setFailedSend, resizeComposer, textareaRef, session, deleting,
+    awaitingPersistedTurnRef, setFailedSend, textareaRef, session, deleting,
     sessionCapabilities, setDeleting, setSessionActionError, setSessionActionNotice, onDelete,
     sessionActionLoading, setSessionActionLoading, setPendingPermissions,
     commitClaudePermissionSelection, forking, setForking, onFork, forkingMessageId,
@@ -1225,7 +1223,7 @@ function MessageViewInner({
           insertText: insertPromptText,
           replaceText: text => {
             setInputText(text); inputTextRef.current = text; setAttachments([])
-            setComposerCollapsed(false); resizeComposer(); textareaRef.current?.focus()
+            setComposerCollapsed(false); textareaRef.current?.focus()
           },
         },
         schedules: webSchedules,
@@ -1241,7 +1239,7 @@ function MessageViewInner({
     if (command.requires === 'session' && (isProject || !session)) return false
     setPluginOverlay(command.opens)
     return true
-  }), [isProject, session, canUseChannelBridge, canUseIdeBridge, channelBridgeRef, ideBridgeRef, executePluginAction, composerAccessories.controller, threadedFull, insertPromptText, setInputText, inputTextRef, setAttachments, resizeComposer, textareaRef, setSessionActionNotice, setSessionActionError])
+  }), [isProject, session, canUseChannelBridge, canUseIdeBridge, channelBridgeRef, ideBridgeRef, executePluginAction, composerAccessories.controller, threadedFull, insertPromptText, setInputText, inputTextRef, setAttachments, textareaRef, setSessionActionNotice, setSessionActionError])
   const {
     activeToolCount, modelsPending, sendBusy, canSubmitMessage, composerConfig,
     composerPlaceholder, composerRuntime, composerStatus, composerStatusDetail,
@@ -1250,7 +1248,7 @@ function MessageViewInner({
   } = useActiveToolCountGroup({
     liveToolActivities, modelsLoading, selectedModel, sendState, awaitingPersistedTurn,
     reattachedRunning, session, inputText, attachments, canUseChannelBridge, channelBridge,
-    interrupting, liveStatus, liveAssistantText, liveThreadedMessages, activeQueuedSends,
+    interrupting, liveStatus, hasLiveText, liveThreadedMessages, activeQueuedSends,
     composerQueueDurability, steeredNotice, sendError, composerGitSummary, sessionInfo, isProject,
     pendingMessageBaselineRef, messages,
   })
@@ -1294,42 +1292,21 @@ function MessageViewInner({
       if (block?.type === 'thinking') return block
     }
   }, [liveThreadedMessages, session?.provider])
-  const liveAssistantMessage = useMemo<ThreadedMessage | null>(() => (showLiveTimelineOverlay && (sendState === 'sending' || awaitingPersistedTurn) && !(codexThinking && !liveAssistantText.trim())
+  const liveSending = sendState === 'sending'
+  const liveRowSource = useMemo<LiveRowSource>(() => ({
+    sessions: composerSessions, ownerKey: composerOwnerKey, activeToolCount, sending: liveSending,
+    showReasoning: session?.provider !== 'codex' && showLiveReasoning,
+  }), [composerSessions, composerOwnerKey, activeToolCount, liveSending, session?.provider, showLiveReasoning])
+  // Built from this view's settled copy; the row on screen reads the text as it arrives (useLiveRow).
+  const liveAssistantMessage = useMemo<ThreadedMessage | null>(() => (showLiveTimelineOverlay && (liveSending || awaitingPersistedTurn) && !(codexThinking && !hasLiveText)
     ? {
         role: 'assistant',
         uuid: 'live-assistant',
         sessionId: session?.sessionId,
         provider: session?.provider,
-        blocks: [
-          ...(session?.provider !== 'codex' && showLiveReasoning && liveReasoningText.trim()
-            ? [{ type: 'thinking' as const, thinking: liveReasoningText.trim() }]
-            : []),
-          {
-            type: 'text' as const,
-            text: liveAssistantText.trim()
-              || (activeToolCount > 0
-                ? `Using ${activeToolCount} tool${activeToolCount === 1 ? '' : 's'}…`
-                : liveReasoningText.trim()
-                ? `Thinking…${liveThinkingTokens > 0 ? ` (~${formatLiveThinkingTokens(liveThinkingTokens)} tokens)` : ''}`
-                : sendState === 'sending'
-                ? `Working…${liveThinkingTokens > 0 ? ` (~${formatLiveThinkingTokens(liveThinkingTokens)} thinking tokens)` : ''}`
-                : 'Waiting for saved response…'),
-          },
-        ],
+        blocks: liveAssistantBlocks({ text: liveAssistantText, reasoning: liveReasoningText, tokens: 0 }, liveRowSource),
       }
-    : null), [
-      activeToolCount,
-      codexThinking,
-      showLiveReasoning,
-      awaitingPersistedTurn,
-      liveAssistantText,
-      liveReasoningText,
-      liveThinkingTokens,
-      sendState,
-      session?.provider,
-      session?.sessionId,
-      showLiveTimelineOverlay,
-    ])
+    : null), [awaitingPersistedTurn, codexThinking, hasLiveText, liveAssistantText, liveReasoningText, liveRowSource, liveSending, session?.provider, session?.sessionId, showLiveTimelineOverlay])
   const rewindCandidates = useMemo(() => {
     const candidates = []
     if (sessionCapabilities?.fileRewind) {
@@ -1420,6 +1397,7 @@ function MessageViewInner({
       rows.push({
         key: 'live:assistant',
         message: liveAssistantMessage,
+        live: liveRowSource,
         showSession: false,
         dimmed: true,
         previewBadge: liveTurnBadge,
@@ -1471,6 +1449,7 @@ function MessageViewInner({
   }, [
     awaitingPersistedTurn,
     liveAssistantMessage,
+    liveRowSource,
     liveToolActivities,
     liveThreadedVisible,
     liveTurnActivityDetail,
@@ -1904,7 +1883,7 @@ function MessageViewInner({
   // without any visible scroll or shift.
   useEffect(() => {
     if (showVisualizer) return
-    const node = timelineRef.current
+    const node = timelineNode
     const content = timelineContentRef.current
     if (!node || !content) return
     const pin = () => {
@@ -1924,7 +1903,7 @@ function MessageViewInner({
     observer.observe(content)
     observer.observe(node)
     return () => observer.disconnect()
-  }, [commitTimelineScrollTopIfDrifted, hasLiveTimeline, markProgrammaticTimelineScroll, session?.sessionId, showVisualizer])
+  }, [commitTimelineScrollTopIfDrifted, hasLiveTimeline, markProgrammaticTimelineScroll, session?.sessionId, showVisualizer, timelineNode])
 
   // When autoFollow is first enabled, pin once.
   useEffect(() => {
@@ -2161,6 +2140,7 @@ function MessageViewInner({
         timelineRows={timelineRows}
         viewMode={viewMode}
         timelineRef={timelineRef}
+        attachTimeline={attachTimeline}
         timelineContentRef={timelineContentRef}
         handleJumpToMessage={handleJumpToMessage}
         stickyHeaders={stickyHeaders}
@@ -2180,7 +2160,7 @@ function MessageViewInner({
         turnDurations={turnDurations}
         handleQuestionAnswerToComposer={handleQuestionAnswerToComposer}
         handleDiffCommentToComposer={handleDiffCommentToComposer}
-        liveSubagentText={liveSubagentText}
+        liveSubagentSource={liveRowSource}
         taskActiveForms={taskActiveForms}
         renderTimelineRows={renderTimelineRows}
         runningTurnLabel={session && !isProject && !interrupting && !awaitingPersistedTurn && pendingPermissions.length === 0
@@ -2234,7 +2214,6 @@ function MessageViewInner({
         inputTextRef={inputTextRef}
         setLivePromptSuggestion={setLivePromptSuggestion}
         textareaRef={textareaRef}
-        resizeComposer={resizeComposer}
         colorTreatment={colorTreatment}
         teammatesTab={teammatesTab}
         composerTab={composerTab}

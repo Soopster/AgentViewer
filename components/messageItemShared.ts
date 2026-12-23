@@ -2,7 +2,6 @@ import { createContext } from 'react'
 import type { ThreadedMessage } from '@/lib/threading'
 import type { PierreChangeStyle, PierreInlineDiffStyle } from './PierreDiffView'
 
-export const LiveSubagentTextContext = createContext<Record<string, string>>({})
 export const TaskActiveFormsContext = createContext<Map<string, string>>(new Map())
 
 export type DiffOptions = {
