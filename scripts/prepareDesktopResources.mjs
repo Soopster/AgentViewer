@@ -62,8 +62,25 @@ function main() {
   cpSync(standaloneDir, resourcesDir, {
     recursive: true,
     // A prior production launch can recreate this runtime state after the build.
-    filter: (source) => path.basename(source) !== '.agent-viewer-data',
+    // The standalone trace also pulls in src-tauri/ (Cargo's target dir included)
+    // and the checkout's .git. Tauri's build script walks these resources and
+    // emits rerun-if-changed for every file, so a file Cargo or git is still
+    // writing fails the build with "Permission denied".
+    filter: (source) => {
+      const relative = path.relative(standaloneDir, source)
+      return path.basename(source) !== '.agent-viewer-data' && relative !== 'src-tauri' && relative !== '.git'
+    },
   })
+  // Next's externals (the hashed aliases the server requires by name) are
+  // symlinks into the source checkout's standalone node_modules. Tauri drops
+  // symlinks that leave the resource tree, so the packaged server could not
+  // load its agent SDKs (HTTP 500 on /api/sessions). Copy them as real files.
+  const externalsDir = path.join(standaloneDir, '.next', 'node_modules')
+  if (existsSync(externalsDir)) {
+    rmSync(path.join(resourcesDir, '.next', 'node_modules'), { recursive: true, force: true })
+    // cpSync(dereference) still recreates directory links; cp -L copies their targets.
+    run('cp', ['-RL', externalsDir, path.join(resourcesDir, '.next', 'node_modules')])
+  }
   // Standalone tracing intentionally excludes static/public assets — Next's
   // own docs require copying these in manually alongside server.js.
   cpSync(staticDir, path.join(resourcesDir, '.next', 'static'), { recursive: true })
