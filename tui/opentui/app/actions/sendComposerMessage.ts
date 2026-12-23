@@ -44,7 +44,7 @@ import { isComposerTargetReady } from '../../splitPaneState'
 import { type ComposerPromptPart, type QueuedComposerSend, type ComposerDraftSnapshot, type SseFrame, type TuiLiveToolActivity, type TuiEffort, type TuiMentionResult, type SteeredComposerSend, type TuiCodexApproval, type TuiCopilotPermissionMode, type TuiCopilotContextTier, type ComposerSubmission, type NoticeTone } from '../types'
 import { notifyAfterMs } from '../behavior'
 import { NATIVE_OSC_ENABLED, liveTextFlushMs, STREAM_STALL_SENTINEL, CLAUDE_STREAM_STALL_MS, NOTIFY_AFTER_MS, NOTIFY_PREVIEW_CHARS } from '../timing'
-import { isLiveAssistantTextMessage, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractOpenCodeLiveToolThread, extractOpenCodeLiveSubagent, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractCopilotFinalAssistantMessage, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, liveAssistantTextKey, extractSseFrames } from '../liveStream'
+import { bindClaudeLiveRows, isLiveAssistantTextMessage, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractOpenCodeLiveToolThread, extractOpenCodeLiveSubagent, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractCopilotFinalAssistantMessage, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, liveAssistantTextKey, extractSseFrames } from '../liveStream'
 import { sessionKey } from '../sessionList'
 import { keepEmpty, keepFiltered, touchMapEntry } from '../collections'
 import { CODEX_LIVE_ASSISTANT_UUID, CLAUDE_LIVE_ASSISTANT_UUID_PREFIX } from '../composerConstants'
@@ -1083,6 +1083,12 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         }
       }
       if (targetSession.provider === 'claude') {
+        if (parsedRecord.type === 'assistant' && !parsedRecord.parent_tool_use_id) {
+          setLiveTranscriptMessages((prev) => bindClaudeLiveRows(prev, parsedRecord, sessionKey(targetSession)))
+          // The block is finished. Block indexes start again with the next
+          // model message, whose text must not continue this one.
+          claudeLiveTextByIndex.clear()
+        }
         const threaded = normalizeClaudeStreamThreadedMessage(parsed)
         if (threaded) {
           setLiveTranscriptMessages((prev) => upsertThreadedMessage(prev, { ...threaded, providerInstanceId: targetSession.providerInstanceId }))

@@ -6,7 +6,7 @@ import { useDistinctState } from '../useDistinctState'
 import { LiveReplyLine } from './overlays/LiveTurnPreviews'
 import { scrollbackPositions } from '../scrollbackPositions'
 import { scrollbackCards } from '../scrollbackDocument'
-import { projectedPrefix, withLiveSuffix } from './liveProjection'
+import { projectedPrefix } from './liveProjection'
 import { subscribeTranscriptEvent } from '../transcriptEvents'
 import { compactStableFingerprint } from '../../../lib/compactFingerprint'
 import { searchHaystack, createLazyTranscriptIndexLookup, firstCardIndex, promptAt, promptIndex, transcriptSearchMatches } from './transcriptIndex'
@@ -59,7 +59,7 @@ import { scrollbackTailSize, READER_CARD_WINDOW, SPLIT_PANE_CARD_WINDOW, READER_
 import { clamp } from './util'
 import { liveHookStatus } from './derived/composerStatus'
 import { ComposerWaitingStatus, Spinner, TuiErrorBoundary } from './chrome'
-import { createLiveCardFormatter } from './liveCards'
+import { createLiveCardFormatter, mergeLiveCards } from './liveCards'
 import { sessionKey } from './sessionList'
 import { transcriptAccent, mixHexColor, diffHoverBackground, turnSummaryMouseProps, streamLandmarkText, streamCompletedTurnHint } from './transcriptStyle'
 import { readerRowCard, findReaderCard, findToolRow, paintReaderHover } from './readerRows'
@@ -524,17 +524,7 @@ export function SplitTranscriptPaneInner({
   const fullPaneCards = useMemo(() => {
     // Keep the last complete frame while promotion to a live/source reader is in flight.
     if (scrollbackPage) return scrollbackPage.cards
-    let prefix = cards.length
-    for (const card of liveCards) {
-      const index = firstCardIndex(cards, card.key)
-      if (index >= 0) prefix = Math.min(prefix, index)
-    }
-    let suffix = liveCards
-    if (prefix < cards.length) {
-      const liveKeys = new Set(liveCards.map(card => card.key))
-      suffix = cards.slice(prefix).filter(card => !liveKeys.has(card.key)).concat(liveCards)
-    }
-    const merged = withLiveSuffix(cards, prefix, suffix)
+    const merged = mergeLiveCards(cards, liveCards)
     return streamGrouping ? lightweightTranscriptRows(merged, viewSpec) : visibleCardsForTranscriptView(merged, viewSpec)
   }, [cards, liveCards, viewSpec, streamGrouping, scrollbackPage])
   // Counted against the persisted cards: live cards are additions and must not

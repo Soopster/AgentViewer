@@ -7,6 +7,7 @@ import type { ToolResultBlock, Session, ProviderSelection } from '../../../lib/t
 import type { TuiLiveToolActivity } from './types'
 import { liveMessageSessionKey } from '../liveTranscriptState'
 import { persistedTurnProgress } from '../messageFingerprint'
+import { CLAUDE_LIVE_ASSISTANT_UUID_PREFIX } from './composerConstants'
 
 function extractCodexTurnPlanText(payload: Record<string, unknown>): string | null {
   const plan = Array.isArray(payload.plan) ? payload.plan : []
@@ -139,14 +140,38 @@ function stringifyLiveValue(value: unknown): string {
     return String(value)
   }
 }
+// By the call's own id: the row's uuid changes once Claude reports the saved one.
+function holdsTool(message: ThreadedMessage, toolUseId: string): boolean {
+  return message.blocks.some((block) => block.type === 'tool_thread' && block.toolUse.id === toolUseId)
+}
+/**
+ * Give a finished Claude block's live row the uuid its saved row has. Claude
+ * sends one `assistant` frame per block, after the block's deltas, with that
+ * uuid. A transcript read during the turn already holds the block, and under a
+ * temporary uuid the live row was drawn again below it.
+ */
+export function bindClaudeLiveRows(messages: ThreadedMessage[], frame: Record<string, unknown>, sessionOwner: string): ThreadedMessage[] {
+  const uuid = frame.uuid
+  if (frame.type !== 'assistant' || frame.parent_tool_use_id || typeof uuid !== 'string') return messages
+  const content = (frame.message as { content?: unknown } | undefined)?.content
+  if (!Array.isArray(content)) return messages
+  const blocks = content as { type?: string; id?: string }[]
+  const toolIds = blocks.flatMap((block) => typeof block?.id === 'string' ? [block.id] : [])
+  const hasText = blocks.some((block) => block?.type === 'text')
+  const index = messages.findIndex((message) => liveMessageSessionKey(message) === sessionOwner && (
+    (hasText && message.uuid.startsWith(CLAUDE_LIVE_ASSISTANT_UUID_PREFIX))
+    || (message.uuid.startsWith('live-tool:') && toolIds.some((id) => holdsTool(message, id)))
+  ))
+  if (index < 0 || messages.some((message) => message.uuid === uuid && liveMessageSessionKey(message) === sessionOwner)) return messages
+  return messages.map((message, at) => at === index ? { ...message, uuid } : message)
+}
 // Attach a tool's real result to its live card. Until this lands the card
 // keeps `result: null`, which the formatters render as a compact running
 // state — a streaming tool is genuinely still running once its input has
 // finished streaming, so it must not be dressed up as complete.
 export function applyLiveToolResult(messages: ThreadedMessage[], result: ToolResultBlock): ThreadedMessage[] {
-  const targetUuid = `live-tool:${result.tool_use_id}`
   return messages.map((message) => {
-    if (message.uuid !== targetUuid) return message
+    if (!holdsTool(message, result.tool_use_id)) return message
     return {
       ...message,
       blocks: message.blocks.map((block) => block.type === 'tool_thread' && !block.result
@@ -159,9 +184,8 @@ export function updateLiveToolThreadInput(
   messages: ThreadedMessage[],
   key: string,
   input: Record<string, unknown>): ThreadedMessage[] {
-  const targetUuid = `live-tool:${key}`
   return messages.map((message) => {
-    if (message.uuid !== targetUuid) return message
+    if (!holdsTool(message, key)) return message
     return {
       ...message,
       blocks: message.blocks.map((block) => block.type === 'tool_thread'

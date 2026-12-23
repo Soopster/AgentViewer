@@ -70,7 +70,7 @@ export function visibleComposerMessages(live: ThreadedMessage[], index: Composer
   return live.filter(message => {
     // Keep the stream's tool state until the turn settles. A polled item can
     // precede its result/output; dropping the live row loses subsequent deltas.
-    if (message.provider === 'codex' && message.blocks.some(block => block.type === 'tool_thread')) return true
+    if ((message.provider === 'codex' || message.provider === 'claude') && message.blocks.some(block => block.type === 'tool_thread')) return true
     const key = `${messageOwner(message)}\u0000${message.uuid}`
     const hit = 'lookup' in index ? index.lookup(key, message.uuid)
       : { found: index.ids.has(key), reasoning: index.reasoning.get(key) }

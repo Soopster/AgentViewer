@@ -1,3 +1,5 @@
+import { withLiveSuffix } from './liveProjection'
+import { firstCardIndex } from './transcriptIndex'
 import type { ThreadedMessage } from '../../../lib/threading'
 import { deferTranscriptCardSearchText, formatTranscriptCard, type TuiTranscriptCard } from '../../format'
 import type { TuiDensity } from '../../theme'
@@ -30,4 +32,25 @@ export function createLiveCardFormatter(keyOf: (message: ThreadedMessage) => str
     formatted.set(message, { density, timestamp, activeForms, taskRegistry, card })
     return card
   }
+}
+
+/** Live cards after the saved ones, except that a live card whose row is
+ * already saved is drawn in that row's place. `savedKey` is the key its saved
+ * card has, for a caller whose live cards are keyed apart. */
+export function mergeLiveCards(base: TuiTranscriptCard[], live: TuiTranscriptCard[],
+  savedKey: (card: TuiTranscriptCard, index: number) => string = card => card.key): TuiTranscriptCard[] {
+  const overrides = new Map<string, TuiTranscriptCard>()
+  let prefix = base.length
+  const added: TuiTranscriptCard[] = []
+  for (const [at, card] of live.entries()) {
+    const key = savedKey(card, at)
+    const index = firstCardIndex(base, key)
+    if (index < 0) { added.push(card); continue }
+    overrides.set(key, card)
+    prefix = Math.min(prefix, index)
+  }
+  if (!overrides.size) return withLiveSuffix(base, prefix, live)
+  const suffix: TuiTranscriptCard[] = []
+  for (let i = prefix; i < base.length; i++) suffix.push(overrides.get(base[i]!.key) ?? base[i]!)
+  return withLiveSuffix(base, prefix, suffix.concat(added))
 }
