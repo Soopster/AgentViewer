@@ -58,7 +58,7 @@ import { dispatchPluginCommand } from '@/lib/plugins/commandBus'
 import { useDisabledPlugins } from '@/lib/plugins/useDisabledPlugins'
 import type { WebPluginServices } from '../shell/pluginTypes'
 import { canOfferWebPluginCommand } from '../shell/commandAvailability'
-import { setComposerStatusSlot } from '../shell/headerSlot'
+import { setComposerStatusSlot, setCornerSlot } from '../shell/headerSlot'
 import { ComposerAccessoryHost } from '../shell/ComposerAccessoryHost'
 import type { ComposerAccessoryBinding } from '../../lib/plugins/useComposerAccessories'
 import { ReasoningStatus } from './ThinkingSummary'
@@ -439,6 +439,7 @@ export function ComposerShell(props: ComposerShellProps) {
         {rollbackPreview && (
           <ComposerRollbackPreview preview={rollbackPreview} applying={applyingRewind} onApply={handleApplyRollback} onCancel={() => setRollbackPreview(null)} />
         )}
+        <div ref={setCornerSlot} className="av-corner-slot" />
         <Card
           className="av-web-composer-card"
           style={{

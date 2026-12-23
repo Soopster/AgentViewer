@@ -44,25 +44,30 @@ export function PluginWidgetHost({ slot }: { slot: Exclude<PluginWidgetSlot, 'to
   const local = useLocalPluginWidgets(!composerWidget, composerWidget ? undefined : slot)
   const headerStatus = useHeaderSlot('status')
   const composerStatus = useHeaderSlot('composer-status')
+  const composerCorner = useHeaderSlot('corner')
   if (widgets.length === 0 && local.length === 0) return null
   // A mod's card is too tall for the header and floats.
   const dock = composerWidget ? composerStatus ?? headerStatus
+    : slot === 'corner' ? composerCorner
     : slot === 'top-center' && local.length === 0 ? headerStatus : null
   if (composerWidget && !dock) return null
+  const cards = local.map(entry => (
+    <div key={`local:${entry.pluginId}:${entry.id}`} data-plugin-widget={`${entry.pluginId}:${entry.id}`}
+      style={{ pointerEvents: 'auto', minWidth: 200, maxWidth: 360, background: 'var(--surface)', border: `1px solid ${LOCAL_TONE[entry.tone]}`, borderRadius: 8, padding: '8px 10px', fontSize: 12, boxShadow: '0 6px 20px rgba(0,0,0,0.25)' }}>
+      <div style={{ fontWeight: 600, color: LOCAL_TONE[entry.tone], marginBottom: 4 }}>{entry.title}</div>
+      {entry.lines.map((line, index) => <div key={index} style={{ color: 'var(--text-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{line || '\u00a0'}</div>)}
+    </div>
+  ))
+  const dockedCorner = slot === 'corner' && dock !== null
   const content = (
-    <div data-plugin-widget-slot={slot} style={dock && !composerWidget ? { display: 'flex', alignItems: 'center', gap: 6 } : SLOT_STYLE[slot]}>
+    <div data-plugin-widget-slot={slot} className={dockedCorner ? 'av-corner-widgets' : undefined} style={dockedCorner ? undefined : dock && !composerWidget ? { display: 'flex', alignItems: 'center', gap: 6 } : SLOT_STYLE[slot]}>
       {widgets.map(({ pluginId, id, view }) => { const Widget = steady(view); return (
         <div key={`${pluginId}:${id}`} data-plugin-widget={`${pluginId}:${id}`} style={{ pointerEvents: 'auto', ...(composerWidget ? { minWidth: 0, maxWidth: '100%' } : {}) }}>
           <WidgetBoundary id={`${pluginId}:${id}`}><Widget slot={slot} services={{ notifications: webNotifications.service, 'plan-review': webPlanReview, proof: webProof, schedules: webSchedules, 'focus-mode': webFocus, repository }} /></WidgetBoundary>
         </div>
       ) })}
-      {local.map(entry => (
-        <div key={`local:${entry.pluginId}:${entry.id}`} data-plugin-widget={`${entry.pluginId}:${entry.id}`}
-          style={{ pointerEvents: 'auto', minWidth: 200, maxWidth: 360, background: 'var(--surface)', border: `1px solid ${LOCAL_TONE[entry.tone]}`, borderRadius: 8, padding: '8px 10px', fontSize: 12, boxShadow: '0 6px 20px rgba(0,0,0,0.25)' }}>
-          <div style={{ fontWeight: 600, color: LOCAL_TONE[entry.tone], marginBottom: 4 }}>{entry.title}</div>
-          {entry.lines.map((line, index) => <div key={index} style={{ color: 'var(--text-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{line || '\u00a0'}</div>)}
-        </div>
-      ))}
+      {/* A mod's card can be tall: it floats above the composer rather than squeezing the transcript. */}
+      {dockedCorner && cards.length > 0 ? <div className="av-corner-cards">{cards}</div> : cards}
     </div>
   )
   return dock ? createPortal(content, dock) : content

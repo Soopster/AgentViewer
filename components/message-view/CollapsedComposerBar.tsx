@@ -1,5 +1,6 @@
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
+import { setCornerSlot } from '../shell/headerSlot'
 
 type CollapsedComposerBarProps = {
   isProject: boolean
@@ -21,8 +22,12 @@ export function CollapsedComposerBar(props: CollapsedComposerBarProps) {
             flexShrink: 0,
             display: 'flex',
             justifyContent: 'flex-end',
+            alignItems: 'center',
+            gap: 8,
+            position: 'relative',
           }}
         >
+          <div ref={setCornerSlot} className="av-corner-slot" data-collapsed />
           <button
             type="button"
             className="av-hover-control"

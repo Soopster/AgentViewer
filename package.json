@@ -114,7 +114,7 @@
     "ahp:smoke": "bun run ./scripts/ahpSmoke.ts",
     "a2a:smoke": "bun run ./scripts/a2aFacadeSmoke.ts",
     "composer:concurrency:smoke": "bun run ./scripts/composerSessionIsolationSmoke.ts && bun run ./tui/opentui/equalPanesSmoke.tsx",
-    "composer:web:smoke": "node ./scripts/webComposerConcurrencySmoke.mjs && node ./scripts/webLiveReaderSmoke.mjs && node ./scripts/webLiveTurnsSmoke.mjs",
+    "composer:web:smoke": "node ./scripts/webComposerConcurrencySmoke.mjs && node ./scripts/webLiveReaderSmoke.mjs && node ./scripts/webLiveTurnsSmoke.mjs && node ./scripts/webCornerWidgetsSmoke.mjs",
     "plugins:permission:live": "bun run ./scripts/pluginPermissionLive.ts",
     "plugins:web:live": "node ./scripts/webPluginsLive.mjs",
     "plugins:contributor:smoke": "node ./scripts/pluginPanelContributorSmoke.mjs",
