@@ -3806,6 +3806,8 @@ share `lib/github/*`; the TUI reaches it through `lib/tui/github.ts` (attached â
 - **A feature that is off is "unavailable", never "no alerts"** (`security.ts`, `isFeatureOff`), and a secret-scanning
   alert never carries the secret value. The security route is `write`-scoped so a read-only paired device cannot see
   open vulnerabilities; the other reads are `read`.
+- **A pull request's read is shared while it runs** (`fetchPullRequestWorkspace`): closing and reopening the panel started the `gh` downloads again each
+  time, 22 at once holding ~100MB. The answer is not kept, and a mutation drops what is under way.
 - **Merge is refused server-side** unless mergeable, not draft, no failing checks, no changes requested (`assessMerge`);
   pending checks need auto-merge. Checkout is refused over a dirty tree. The UIs confirm, but the guard does not
   depend on them.

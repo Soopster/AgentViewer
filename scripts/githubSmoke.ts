@@ -260,6 +260,23 @@ assert.ok((applyComposeKey('', k('x', 'x'.repeat(30_000))) as { value: string })
 assert.deepEqual(composeView('abcdef', 4, 5), ['abcd', 'ef▏'], 'long lines wrap and the cursor trails')
 assert.deepEqual(composeView('1\n2\n3\n4', 10, 2), ['3', '4▏'], 'only the tail that fits is shown')
 
+// A pull request opened again while it is still loading waits for the same download; one asked for later is a new one.
+{
+  const { fetchPullRequestWorkspace, mutatePullRequest } = await import('../lib/githubPr')
+  const reads = () => calls().filter((call) => call.startsWith('auth status')).length
+  reset()
+  const [first, second] = [fetchPullRequestWorkspace(dir), fetchPullRequestWorkspace(dir)]
+  await Promise.allSettled([first, second])
+  assert.equal(reads(), 1, 'two readers share one download')
+  await fetchPullRequestWorkspace(dir).catch(() => {})
+  assert.equal(reads(), 2, 'a finished download is not kept')
+  reset()
+  const before = fetchPullRequestWorkspace(dir)
+  await mutatePullRequest(dir, 'octo/repo', { action: 'comment', number: 7, body: 'hi' }).catch(() => {})
+  await Promise.allSettled([before, fetchPullRequestWorkspace(dir)])
+  assert.equal(reads(), 2, 'a refresh after a change does not join a download begun before it')
+}
+
 fs.rmSync(dir, { recursive: true, force: true })
 console.log('github smoke: PASS')
 process.exit(0)

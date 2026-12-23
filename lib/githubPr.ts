@@ -121,7 +121,20 @@ async function fetchDiscussion(cwd: string, repo: string, number: number): Promi
   ].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 
-export async function fetchPullRequestWorkspace(cwd: string, selectedNumber?: number): Promise<PullRequestWorkspace> {
+// Reads under way. A panel closed and opened again, or two clients on one pull request, wait for the same download: each is several
+// `gh` commands holding megabytes of patch. The answer itself is not kept.
+const reading = new Map<string, Promise<PullRequestWorkspace>>()
+
+export function fetchPullRequestWorkspace(cwd: string, selectedNumber?: number): Promise<PullRequestWorkspace> {
+  const key = `${cwd}\u0000${selectedNumber ?? ''}`
+  const shared = reading.get(key)
+  if (shared) return shared
+  const read = readPullRequestWorkspace(cwd, selectedNumber).finally(() => { if (reading.get(key) === read) reading.delete(key) })
+  reading.set(key, read)
+  return read
+}
+
+async function readPullRequestWorkspace(cwd: string, selectedNumber?: number): Promise<PullRequestWorkspace> {
   const auth = await runGh(cwd, ['auth', 'status'])
   if (auth.code !== 0) {
     const reason = classifyGhFailure(auth)
@@ -256,6 +269,8 @@ export async function mutatePullRequest(cwd: string, repo: string, mutation: Pul
     if (mutation.startLine != null) args.push('-F', `start_line=${mutation.startLine}`, '-f', `start_side=${mutation.startSide ?? mutation.side}`)
   }
   const result = await runGh(cwd, args, { input })
+  // A read begun before this change must not answer the refresh that follows it.
+  reading.clear()
   if (result.code !== 0) throw new Error(result.stderr || 'GitHub CLI command failed.')
 }
 

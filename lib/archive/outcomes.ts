@@ -59,6 +59,7 @@ export async function readOutcomes(records: readonly ArchiveRecord[], from: numb
     }
     if (entry.commits || entry.opened || entry.merged) out.repositories.push(entry)
   }
+  for (const [old, entry] of cache) if (Date.now() - entry.at >= CACHE_MS) cache.delete(old)
   cache.set(key, { at: Date.now(), value: out })
   return out
 }

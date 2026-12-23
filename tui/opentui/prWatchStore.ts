@@ -32,6 +32,7 @@ function subscribe(session: Session, listener: () => void): () => void {
   return () => {
     entry.listeners.delete(listener)
     if (!entry.listeners.size && entry.timer) { clearInterval(entry.timer); entry.timer = null }
+    if (!entry.listeners.size && !entry.watching && entries.get(keyOf(session)) === entry) entries.delete(keyOf(session))
   }
 }
 
