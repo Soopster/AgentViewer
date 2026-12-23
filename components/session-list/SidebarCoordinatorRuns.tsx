@@ -1,6 +1,8 @@
 'use client'
-// The rail's Coordinator tab, drawn as the TUI's explorer: date folders, runs
-// under them, one row an agent, and whoever waits on you lifted to the top.
+// The rail's Coordinator tab: runs under date groups, one row an agent, and
+// whoever waits on you lifted to the top. It follows the view's rail style, as
+// the TUI's does: the explorer's folders and badges, or the sessions rail's
+// ruled headings with each agent's name in its provider's colour.
 import { PanelRightOpen, Search, X } from 'lucide-react'
 import { memo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
@@ -57,7 +59,7 @@ function agentSession({ agent }: Entry<'agent'>): Session {
   }
 }
 
-function AgentRow({ entry, selectedId, onOpen }: { entry: Entry<'agent'>; selectedId: string | null; onOpen: (session: Session) => void }) {
+function AgentRow({ entry, explorer, selectedId, onOpen }: { entry: Entry<'agent'>; explorer: boolean; selectedId: string | null; onOpen: (session: Session) => void }) {
   const { agent, taskTitle } = entry
   const state = AGENT_STATE[entry.state]
   const session = agentSession(entry)
@@ -66,12 +68,21 @@ function AgentRow({ entry, selectedId, onOpen }: { entry: Entry<'agent'>; select
   return (
     <button type="button" disabled={!agent.sessionId || external} onClick={() => onOpen(session)} data-agent-state={entry.state}
       title={[`${agent.name} · ${providerLabel(agent.provider)} · ${state.label}`, taskTitle, external && 'Runs in its own CLI'].filter(Boolean).join('\n')}
-      className={cn('av-session-row av-explorer-row av-explorer-agent disabled:cursor-default', agent.sessionId && sessionTabKey(session) === selectedId && 'av-selected')}>
+      className={cn('av-session-row disabled:cursor-default', explorer ? 'av-explorer-row av-explorer-agent' : cn('flex w-full items-center gap-1.5 py-0.5 pr-3 text-left text-[13px]', entry.key.startsWith('needs:') ? 'pl-[18px]' : isLead(entry) ? 'pl-9' : 'pl-[54px]'), agent.sessionId && sessionTabKey(session) === selectedId && 'av-selected')}>
+      {explorer ? <>
       <span className="shrink-0 text-[10px] font-semibold" style={{ color: providerChipStyle(agent.provider).color }}>{providerBadge(agent.provider)}</span>
       <span className="max-w-[60%] shrink-0 truncate" style={{ color: state.name }}>{agent.name}{isLead(entry) && <span className="ml-1.5 align-middle text-[10px]">◆</span>}</span>
       <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-3)]">{taskTitle}</span>
       {(entry.state !== 'idle' || taskTitle) && <span className="shrink-0 text-[11px]" style={{ color: state.mark }}>{state.glyph}</span>}
       <Age value={agent.lastSeenAt} />
+      </> : <>
+        {isLead(entry) && !entry.key.startsWith('needs:') && <span className="w-3 shrink-0 text-center text-[10px] text-[var(--text-3)]">◆</span>}
+        <span className="max-w-[60%] shrink-0 truncate" style={{ color: providerChipStyle(agent.provider).color }}>{agent.name}</span>
+        {(entry.state !== 'idle' || taskTitle) && <>
+          <span className="shrink-0 text-[11px]" style={{ color: state.mark }}>{state.glyph}</span>
+          <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-3)]">{taskTitle ?? state.label.toLowerCase()}</span>
+        </>}
+      </>}
     </button>
   )
 }
@@ -84,15 +95,16 @@ const Note = ({ children, error }: { children: ReactNode; error?: boolean }) => 
   <p role={error ? 'alert' : undefined} className={cn('px-3 py-4 text-xs', error ? 'text-[var(--red)]' : 'text-[var(--text-3)]')}>{children}</p>
 )
 
-export const SidebarCoordinatorRuns = memo(function SidebarCoordinatorRuns({ entries, error, loading, query, filter, toggleFold, selectedId, onOpenRun, onOpenSession }:
+export const SidebarCoordinatorRuns = memo(function SidebarCoordinatorRuns({ explorer, entries, error, loading, query, filter, toggleFold, selectedId, onOpenRun, onOpenSession }:
 Pick<CoordinatorRail, 'entries' | 'error' | 'loading' | 'query' | 'filter' | 'toggleFold'> & {
+  explorer: boolean
   selectedId: string | null
   onOpenRun: (runId: string) => void
   onOpenSession: (session: Session) => void
 }) {
   // A search opens every fold, so there is nothing to toggle.
   const searching = Boolean(query.trim())
-  const agentRows = (agents: Entry<'agent'>[]) => agents.map((entry) => <AgentRow key={entry.key} entry={entry} selectedId={selectedId} onOpen={onOpenSession} />)
+  const agentRows = (agents: Entry<'agent'>[]) => agents.map((entry) => <AgentRow key={entry.key} entry={entry} explorer={explorer} selectedId={selectedId} onOpen={onOpenSession} />)
   return (
     <div data-testid="sidebar-coordinator-runs">
       {error && <Note error>{error}</Note>}
@@ -103,29 +115,30 @@ Pick<CoordinatorRail, 'entries' | 'error' | 'loading' | 'query' | 'filter' | 'to
       {nest(entries).map(({ entry, agents, runs }) => (
         <section key={entry.key} aria-label={entry.label}>
           {entry.type === 'group' ? (
-            <h2 className="av-project-header av-explorer-folder font-semibold text-[var(--text)]">
-              <span className="flex-1">{entry.label}</span><Count value={entry.count} />
+            <h2 className={cn('font-semibold text-[var(--text)]', explorer ? 'av-project-header av-explorer-folder' : 'sticky top-0 z-[2] flex items-center gap-2 bg-[var(--surface)] px-3 py-1 text-xs')}>
+              <span className={explorer ? 'flex-1' : undefined}>{entry.label}</span>{!explorer && <Rule />}<Count value={entry.count} />
             </h2>
           ) : (
             <button type="button" aria-expanded={!entry.folded} disabled={searching} onClick={() => toggleFold(entry.key)}
-              className="av-project-header av-explorer-folder w-full text-left">
-              <span className="flex shrink-0 items-center gap-1"><ExplorerChevron collapsed={entry.folded} /><ExplorerFolderIcon collapsed={entry.folded} /></span>
-              <span className="av-explorer-name min-w-0 flex-1 truncate">{entry.label}</span><Count value={entry.count} />
+              className={cn('w-full text-left', explorer ? 'av-project-header av-explorer-folder' : 'sticky top-0 z-[2] flex cursor-pointer items-center gap-1.5 bg-[var(--surface)] px-3 pt-2 pb-0.5 text-xs text-[var(--text-3)]')}>
+              {explorer ? <span className="flex shrink-0 items-center gap-1"><ExplorerChevron collapsed={entry.folded} /><ExplorerFolderIcon collapsed={entry.folded} /></span> : <Fold folded={entry.folded} />}
+              <span className={cn('min-w-0 flex-1 truncate', explorer && 'av-explorer-name')}>{entry.label}</span><Count value={entry.count} />
             </button>
           )}
-          <div className="av-explorer-branch">
+          <div className={explorer ? 'av-explorer-branch' : undefined}>
             {agentRows(agents)}
             {runs.map(({ entry: { key, run, runId, folded, agentCount }, agents: runAgents }) => {
               const status = RUN_STATUS[run.status] ?? { glyph: '·', color: 'var(--text-3)' }
               return (
-                <div key={key}>
+                <div key={key} className={!explorer && runAgents.length > 0 ? 'mb-1.5' : undefined}>
                   <div className="group relative">
                     <button type="button" aria-expanded={!folded} disabled={searching} onClick={() => toggleFold(key)} data-run-id={runId}
-                      title={`${run.prompt.slice(0, 400)}\n${run.status} · ${agentCount} agent${agentCount === 1 ? '' : 's'}`} className="av-explorer-date av-explorer-run">
-                      <ExplorerChevron collapsed={folded} />
-                      <span className="min-w-0 flex-1 truncate text-left">{run.prompt.split('\n')[0]?.trim() || run.id}</span>
+                      title={`${run.prompt.slice(0, 400)}\n${run.status} · ${agentCount} agent${agentCount === 1 ? '' : 's'}`} className={explorer ? 'av-explorer-date av-explorer-run' : 'flex w-full cursor-pointer items-center gap-1.5 py-0.5 pr-3 pl-5 text-[13px] hover:bg-[var(--surface-2)]'}>
+                      {explorer ? <ExplorerChevron collapsed={folded} /> : <><Fold folded={folded} /><span className="w-3 shrink-0 text-center text-[11px]" style={{ color: status.color }}>{status.glyph}</span></>}
+                      <span className={cn('min-w-0 truncate text-left', explorer ? 'flex-1' : 'font-semibold text-[var(--text)]')}>{run.prompt.split('\n')[0]?.trim() || run.id}</span>
+                      {!explorer && <Rule />}
                       <span className="flex shrink-0 items-center gap-1.5 group-focus-within:invisible group-hover:invisible">
-                        <span className="text-[11px]" style={{ color: status.color }}>{status.glyph}</span>
+                        {explorer && <span className="text-[11px]" style={{ color: status.color }}>{status.glyph}</span>}
                         <Count value={agentCount} />
                         <Age value={run.updatedAt || run.createdAt} />
                       </span>
@@ -135,9 +148,9 @@ Pick<CoordinatorRail, 'entries' | 'error' | 'loading' | 'query' | 'filter' | 'to
                       <PanelRightOpen size={13} aria-hidden="true" />
                     </button>
                   </div>
-                  {runAgents.length > 0 && <div className="av-explorer-branch av-explorer-branch-date">
+                  {runAgents.length > 0 && <div className={explorer ? 'av-explorer-branch av-explorer-branch-date' : undefined}>
                     {agentRows(runAgents.filter(isLead))}
-                    <div className={cn(runAgents.some(isLead) && 'av-explorer-team')}>{agentRows(runAgents.filter((agent) => !isLead(agent)))}</div>
+                    <div className={cn((!explorer || runAgents.some(isLead)) && 'av-explorer-team', !explorer && 'av-rail-team')}>{agentRows(runAgents.filter((agent) => !isLead(agent)))}</div>
                   </div>}
                 </div>
               )
@@ -148,6 +161,9 @@ Pick<CoordinatorRail, 'entries' | 'error' | 'loading' | 'query' | 'filter' | 'to
     </div>
   )
 })
+
+const Rule = () => <span aria-hidden="true" className="av-rail-rule" />
+const Fold = ({ folded }: { folded: boolean }) => <span aria-hidden="true" className="w-3 shrink-0 text-center text-[9px] text-[var(--text-3)]">{folded ? '▶' : '▼'}</span>
 
 const Count = ({ value }: { value: number }) => <span className="shrink-0 text-[11px] font-normal text-[var(--text-3)] tabular-nums">{value}</span>
 

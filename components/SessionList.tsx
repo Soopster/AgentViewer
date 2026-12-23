@@ -1206,7 +1206,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
               </button>
             ))}
           </div>}
-          {sidebarTab === 'coordinator' ? <SidebarCoordinatorRuns entries={coordinatorRail.entries} error={coordinatorRail.error} loading={coordinatorRail.loading}
+          {sidebarTab === 'coordinator' ? <SidebarCoordinatorRuns explorer={explorer} entries={coordinatorRail.entries} error={coordinatorRail.error} loading={coordinatorRail.loading}
               query={coordinatorRail.query} filter={coordinatorRail.filter} toggleFold={coordinatorRail.toggleFold} selectedId={selectedId}
               onOpenRun={onOpenCoordinator} onOpenSession={onSelect} />
             : fixedSection ? section !== 'spaces' && (
