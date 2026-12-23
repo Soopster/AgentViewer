@@ -1,5 +1,8 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
+  // First, and not in a try: without it no request is treated as local.
+  const { installPeerGuard } = await import('./lib/peerGuard')
+  installPeerGuard()
   // The packaged app starts the Next server directly rather than through
   // bin/agent-viewer.mjs, so the server scrubs its own inherited identity.
   const { scrubInheritedAgentIdentity } = await import('./lib/inheritedIdentityEnv.mjs')

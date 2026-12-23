@@ -1,0 +1,61 @@
+// Locality comes from the socket, never from anything the client sends.
+import assert from 'node:assert/strict'
+import http, { createServer, type IncomingMessage } from 'node:http'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+const root = await mkdtemp(path.join(tmpdir(), 'peer-guard-'))
+process.chdir(root)
+const { installPeerGuard, isSameMachinePeer, localPeerHeaders } = await import('../lib/peerGuard')
+const { NextRequest } = await import('next/server')
+const { proxy } = await import('../proxy')
+
+const fake = (remoteAddress: string | undefined, localAddress = '192.168.1.5', headers = {}) =>
+  isSameMachinePeer({ socket: { remoteAddress, localAddress }, headers } as unknown as IncomingMessage)
+assert.equal(fake('127.0.0.1'), true)
+assert.equal(fake('::1'), true)
+assert.equal(fake('::ffff:127.0.0.1'), true)
+assert.equal(fake('::ffff:192.168.1.5'), true, 'this machine by its own LAN address')
+assert.equal(fake('192.168.1.20'), false)
+assert.equal(fake(undefined), false)
+assert.equal(fake('192.168.1.20', '192.168.1.5', { 'x-forwarded-for': '127.0.0.1' }), false)
+assert.equal(fake('127.0.0.1', '127.0.0.1', { 'x-forwarded-for': '100.64.0.9' }), false, 'tailscale serve')
+assert.equal(fake('127.0.0.1', '127.0.0.1', { 'x-forwarded-for': '127.0.0.1, ::1' }), true)
+
+// No guard installed: a request claiming to be local is not believed.
+const claim = new NextRequest('http://localhost/api/sessions', { headers: { 'x-agent-viewer-peer': 'undefined local' } })
+assert.equal((await proxy(claim)).status, 403)
+
+installPeerGuard()
+installPeerGuard()
+const server = createServer(async (request, response) => {
+  const headers = new Headers()
+  for (const [name, value] of Object.entries(request.headers)) headers.set(name, String(value))
+  const verdict = await proxy(new NextRequest(`http://localhost${request.url}`, { method: request.method, headers }))
+  response.writeHead(verdict.status).end()
+})
+await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+const { port } = server.address() as { port: number }
+const status = (method: string, headers: Record<string, string> = {}) => new Promise<number>((resolve, reject) => {
+  http.request({ port, method, path: '/api/remote-access', headers }, (response) => {
+    response.resume()
+    resolve(response.statusCode!)
+  }).on('error', reject).end()
+})
+
+try {
+  assert.equal(await status('GET'), 200)
+  assert.equal(await status('POST'), 200)
+  // A forwarded caller omitting Origin used to read and drive everything.
+  const away = { 'x-forwarded-for': '192.168.1.20' }
+  assert.equal(await status('GET', away), 403)
+  assert.equal(await status('POST', away), 403)
+  assert.equal(await status('GET', { ...away, origin: 'http://localhost:3000' }), 403, 'forged Origin')
+  assert.equal(await status('GET', { ...away, ...localPeerHeaders() }), 403, 'forged peer header')
+  assert.equal(await status('GET', { origin: 'http://evil.example' }), 403, 'a foreign page on this machine')
+  console.log('peer guard smoke: ok')
+} finally {
+  server.close()
+  await rm(root, { recursive: true, force: true })
+}

@@ -1,11 +1,10 @@
 // Local-first trust checks for mutating API requests, used by proxy.ts, plus
 // the pairing system behind opt-in remote/mobile access.
 //
-// Same-machine Origins are always trusted (desktop's own window navigates to
-// a real http://127.0.0.1 URL, so it already satisfies this — see the
-// "Desktop Design" section of the native-app plan). A different machine (a
-// paired phone) can never share that Origin, so it authenticates instead
-// with a credential issued via the pairing flow below.
+// A request is trusted without a credential only when its socket peer is this
+// machine (lib/peerGuard.ts) and its Origin, if any, is a local one. Anything
+// else (a paired phone, another machine) authenticates with a credential issued
+// via the pairing flow below.
 //
 // Two credential kinds, deliberately different in lifetime and storage:
 //
@@ -26,6 +25,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { isLocalPeer } from './peerHeader'
 
 export function isLocalOrigin(origin: string): boolean {
   try {
@@ -448,7 +448,8 @@ async function resolveCredential(credential: string | null, userAgent: string | 
 
 export async function evaluateRequestTrust(request: TrustableRequest): Promise<TrustVerdict> {
   const origin = request.headers.get('origin')
-  if (!origin || isLocalOrigin(origin)) {
+  // Both: the socket says which machine, the Origin says which page asked.
+  if (isLocalPeer(request.headers) && (!origin || isLocalOrigin(origin))) {
     return { trusted: true, scope: 'full', source: 'local', sessionId: null }
   }
   const userAgent = request.headers.get('user-agent')

@@ -2,6 +2,12 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { evaluateRequestTrust, isLocalOrigin } from '@/lib/remoteAuth'
 import { requiredScopeFor } from '@/lib/routeScopes'
+import { isLocalPeer } from '@/lib/peerHeader'
+import { installPeerGuard } from '@/lib/peerGuard'
+
+// Also done at startup by instrumentation.ts. Repeated here because a dev server
+// that reloads this file has not run that again; installing twice is a no-op.
+installPeerGuard()
 
 // Reject mutation requests from non-local callers unless they're trusted —
 // this prevents drive-by CSRF: a malicious page open in the same browser
@@ -48,14 +54,12 @@ export async function proxy(request: NextRequest) {
     return response
   }
 
-  // A non-local Origin means this request reached us over the network (a
-  // paired remote/mobile client — see lib/remoteAuth.ts), where GET is not
-  // "safe" the way ordinary CSRF defenses treat it: an unauthenticated GET
-  // would leak full session transcripts to anyone who can reach the LAN
-  // bind. So once remote, every method needs a trusted caller; same-machine
-  // traffic keeps its original behavior (only mutations are checked, since
-  // isTrustedRequest already trusts any local/no-origin request instantly).
-  const needsCheck = isRemoteOrigin || MUTATION_METHODS.has(request.method)
+  // A request from another machine, or from a non-local page, needs a credential
+  // for every method: an unauthenticated GET would leak full session transcripts
+  // to anyone who can reach a LAN bind. Same-machine traffic only has its
+  // mutations checked. The socket decides which machine (lib/peerGuard.ts);
+  // a client can omit or forge Origin.
+  const needsCheck = isRemoteOrigin || !isLocalPeer(request.headers) || MUTATION_METHODS.has(request.method)
   if (needsCheck) {
     const verdict = await evaluateRequestTrust(request)
     if (!verdict.trusted) {

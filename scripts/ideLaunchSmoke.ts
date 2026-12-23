@@ -135,8 +135,9 @@ for (const [name, preference, expectClaim] of [['builtin chosen', 'builtin', fal
 }
 
 // The HTTP route: only a page served to this machine may launch an editor.
+const { localPeerHeaders } = await import('../lib/peerGuard')
 const route = await import('../app/api/ide/route')
-const post = (body: unknown, headers: Record<string, string> = {}) => route.POST(new Request('http://localhost:3000/api/ide', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }))
+const post = (body: unknown, headers: Record<string, string> = {}) => route.POST(new Request('http://localhost:3000/api/ide', { method: 'POST', headers: { 'content-type': 'application/json', ...localPeerHeaders(), ...headers }, body: JSON.stringify(body) }))
 check('POST open with no Origin is refused', (await post({ action: 'open', path: file, ide: 'zed' })).status === 403)
 check('POST open from another origin is refused', (await post({ action: 'open', path: file, ide: 'zed' }, { origin: 'http://192.168.1.20:3000' })).status === 403)
 const local = await post({ action: 'open', path: file, ide: 'zed', line: 5 }, { origin: 'http://localhost:3000' })
