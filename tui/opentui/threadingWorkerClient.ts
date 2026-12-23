@@ -380,8 +380,9 @@ function scheduleHeapShrink() {
   shrinkTimer = setTimeout(() => {
     shrinkTimer = undefined
     largeEvictions = 0
-    const bun = (globalThis as { Bun?: { shrink?: () => void } }).Bun
-    bun?.shrink?.()
+    // Not `Bun.shrink()`: it also throws away all compiled code, and the next render of the root took 25ms to make it again.
+    const bun = (globalThis as { Bun?: { gc?: (sync: boolean) => void } }).Bun
+    bun?.gc?.(true)
   }, TRANSCRIPT_SETTLE_MS)
   shrinkTimer.unref()
 }

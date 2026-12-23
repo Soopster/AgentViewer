@@ -914,11 +914,12 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   (prices, prompts, tasks, whether it was compacted); per transcript, the pull request it opened. A new question becomes a header
   and a getter on `RawDocument` / `ThreadDocument`; `.array()` in an open path is the bug. `transcriptSourcePagesSmoke.ts` counts pages decoded.
   Slowest tenth of root renders while browsing: 4.6-7.5 → about 3ms.
-- **Rank root costs in the real app, not the harness.** With React's production build a root render is ~1.5-2ms, and hooks are little
-  of it. The worst (~20-25ms, about every 8s of browsing) follow a full collection: the engine clears what it learnt about all the code, and the
-  whole root runs cold. Splitting the root into sections did not shorten them. Timed per section, a cold render is about ten times
-  slower in every one of them, and it stays so with `BUN_JSC_forceCodeBlockLiveness=1`, with unlinked code kept and with `BUN_GC_TIMER_DISABLE=1`.
-  Only less root code run per render, or fewer root renders, shortens them.
+- **Rank root costs in the real app, not the harness.** With React's production build a root render is ~1.5-2ms, and hooks are little of it.
+- **Never call `Bun.shrink()` on the render thread.** It throws away all compiled code as well as garbage. The clean-up of discarded transcripts called
+  it, and the next root render took 25-40ms to compile everything again: that was the stall every ~8s of browsing, long blamed on the engine and on
+  the root's size. `Bun.gc(true)` frees the same transcripts: slowest root render 34-42 → 6-7ms and CPU ~15% lower over 30 sessions, footprint level. The
+  collection is itself a 12-22ms pause, once navigation settles. When a render is slow once, log what ran just before it.
+  `sessionCacheBudgetSmoke.ts`.
 - **The app-state file for outside readers is written at most every 2s** (`PUBLISH_EVERY_MS` in `lib/plugins/useModAppHost.ts`): it is encoded and
   written on the render thread, and was written for each session passed. Plugin views still see each change at once.
 - **A Claude session's model comes from the transcript read** (`withTranscriptModel` in `lib/tui/reads.ts`). Claude's
@@ -2904,7 +2905,9 @@ output, and allocator arenas.
   every variable of its section, including that render's `sessionDetail`. Two
   callbacks recreated at different renders each keep a scope holding the other's older copy, so
   every past render stays reachable: browsing ~42 sessions retained one transcript per session,
-  heap 1,052MB against 262MB once the ladder was broken (`sidebar-walk`, below). It came back unseen (2,050MB) and went when the root became sections, whose scopes hold less (249MB); `browseMemorySmoke.ts` now fails on it. The heap snapshot
+  heap 1,052MB against 262MB once the ladder was broken (`sidebar-walk`, below). It came back unseen (2,050MB) through `useDerivedCell`, which kept the `read` of the render that made each cell. A cell now
+  takes the newest `read` every render and a replaced one lets go of its own (`rootStateSmoke.tsx`; `browseMemorySmoke.ts` watches the whole app). Anything new
+  that keeps a closure across renders must do the same. The heap snapshot
   showed one chain alternating `buildSidebarRow` and `jumpToTranscriptIndex` 42 times. A
   `useStableEvent` wrapper is made once outside the component's scope and keeps only the latest
   closure. `useMemo` values that hold closures or JSX can form the same ladder.
@@ -2991,7 +2994,7 @@ output, and allocator arenas.
   `sessionCacheBudget.ts`, one tally per isolate). The limit used to be the cache size: the main isolate compared each
   single eviction with 32MB, so with ordinary sessions it never cleaned up at all. Settled footprint after browsing 24
   sessions, three interleaved pairs: 133-140 → 116-125MB, with `tui:navperf` unchanged and nothing evicted earlier. A cleanup is
-  one ~25ms pause on the render thread, 1.25s after navigation stops. Shrinking the cache itself to 8MB saved no more.
+  one 12-22ms pause on the render thread, 1.25s after navigation stops. Shrinking the cache itself to 8MB saved no more.
 - **Evict every per-session cache together.** `lastFormattedByKey` (in both the worker and its
   client) is keyed by `${sessionKey}|${cardsVariant}`, not by session, so evicting a session from
   the threading cache used to leave its threaded transcript *and* its card array pinned. With four

@@ -86,6 +86,32 @@ process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-root-state-')))
   view.renderer.destroy()
 }
 
+// 1b. A cell must not keep the render it was made in. The two below are replaced on alternate renders, so with either
+// holding the scope it was made in, each render holds the one before and none is ever let go.
+{
+  const count = createCell(1), renders: WeakRef<object>[] = [], cells: ReadableCell<number>[] = []
+  let step!: (n: number) => void
+  function Alternating() {
+    const [n, setN] = React.useState(0)
+    step = setN
+    const held = { n }
+    renders.push(new WeakRef(held))
+    const even = useDerivedCell([count], () => count.get() + held.n - (n % 2), [n - (n % 2)])
+    const odd = useDerivedCell([count], () => count.get() + held.n + (n % 2), [n + (n % 2)])
+    if (n === 0) cells.push(even)
+    const both = () => even.get() + odd.get()
+    return <text content={String(useDerived([even, odd], both))} />
+  }
+  const view = await testRender(<Alternating />, { width: 20, height: 2 })
+  for (let n = 1; n <= 40; n++) await act(async () => { step(n) })
+  assert.equal(cells[0]!.get(), 41, 'a replaced cell answers with the value of the one that took its place')
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  ;(globalThis as unknown as { Bun: { gc(sync: boolean): void } }).Bun.gc(true)
+  const alive = renders.filter((ref) => ref.deref()).length
+  assert(alive < 10, `${alive} of ${renders.length} renders are still held by the cells made in them`)
+  act(() => view.renderer.destroy())
+}
+
 // 2. The app.
 const specifier: string = 'bun:test'
 const { mock } = await import(specifier) as { mock: { module(name: string, factory: () => unknown): void } }

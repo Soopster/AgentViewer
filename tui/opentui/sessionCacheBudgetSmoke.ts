@@ -53,23 +53,24 @@ assert.equal(budget.trim(), 0)
 // Exercise the renderer policy without starting a worker or allocating a
 // large transcript. A new reader should postpone pending cleanup even if
 // its own payload fits comfortably in the cache.
-const runtime = (globalThis as unknown as { Bun: { shrink(): void } }).Bun
-const originalShrink = runtime.shrink
-let shrinks = 0
+const runtime = (globalThis as unknown as { Bun: { shrink(): void; gc(sync: boolean): void } }).Bun
+const originalShrink = runtime.shrink, originalGc = runtime.gc
+let cleanups = 0
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 try {
-  runtime.shrink = () => { shrinks++ }
+  runtime.gc = () => { cleanups++ }
+  runtime.shrink = () => { throw new Error('Bun.shrink drops all compiled code, so the next render is a slow one: collect with Bun.gc') }
   const large = { provider: 'codex' as const, sessionId: 'large' }
   const release = retainTranscriptSession(large)
   mainTranscriptBudget.touch(sessionIdentityKey(large), TRANSCRIPT_CACHE_BYTES + 1)
   release()
-  assert.equal(shrinks, 0)
+  assert.equal(cleanups, 0)
   await delay(750)
   const releaseNext = retainTranscriptSession({ ...large, sessionId: 'next' })
   await delay(750)
-  assert.equal(shrinks, 0, 'navigation must postpone renderer cleanup')
+  assert.equal(cleanups, 0, 'navigation must postpone renderer cleanup')
   await delay(750)
-  assert.equal(shrinks, 1, 'large eviction should trigger one idle cleanup')
+  assert.equal(cleanups, 1, 'large eviction should trigger one idle cleanup')
   releaseNext()
 
   for (let i = 0; i < 3; i++) {
@@ -80,12 +81,12 @@ try {
   await delay(750)
   const closeLast = retainTranscriptSession(large)
   await delay(750)
-  assert.equal(shrinks, 2, 'continuous navigation must not defer cleanup indefinitely')
+  assert.equal(cleanups, 2, 'continuous navigation must not defer cleanup indefinitely')
   closeLast()
 
   // Ordinary sessions are a few MB each: no single eviction is large, and together they are.
   await delay(1500)
-  shrinks = 0
+  cleanups = 0
   mainTranscriptBudget.touch('visible', TRANSCRIPT_CACHE_BYTES)
   mainTranscriptBudget.retain('visible')
   const evictSmall = () => {
@@ -96,11 +97,12 @@ try {
   }
   evictSmall(); evictSmall()
   await delay(1500)
-  assert.equal(shrinks, 0, 'a little garbage is not worth a collection')
+  assert.equal(cleanups, 0, 'a little garbage is not worth a collection')
   evictSmall()
   await delay(1500)
-  assert.equal(shrinks, 1, 'small evictions add up to one cleanup')
+  assert.equal(cleanups, 1, 'small evictions add up to one cleanup')
 } finally {
   runtime.shrink = originalShrink
+  runtime.gc = originalGc
 }
 console.log('Session cache budget passed with coordinated eviction, visibility leases and idle cleanup')

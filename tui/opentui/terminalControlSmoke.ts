@@ -31,6 +31,8 @@ assert.equal(statSync(dir).mode & 0o777, 0o700); assert.equal(statSync(control.s
 assert.equal(findControlSockets(dir).length, 1)
 
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'avc-cwd-')))
+// Not the user's own shell: its start-up files may ask something (oh-my-zsh, its update) and take what is typed.
+process.env.SHELL = '/bin/sh'
 const shellId = await startShell({ cwd, cols: 100, rows: 30, ownerId: 'ws' })
 
 async function cli(...argv: string[]) {

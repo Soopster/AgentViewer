@@ -118,33 +118,36 @@ export function drawn(from: readonly Watched[], children: () => ReactNode): Reac
 export function useCellEffect(cells: readonly Watched[], effect: EffectCallback, alsoOn: DependencyList = []): void {
   const latest = useRef(effect)
   useLayoutEffect(() => { latest.current = effect })
-  useEffect(() => {
-    let stopped = false
-    let queued = false
-    let seen = cells.map((cell) => cell.get())
-    let cleanup = latest.current()
-    // Once for everything the caller sets, after it is done.
-    const changed = () => {
-      if (queued) return
-      queued = true
-      queueMicrotask(() => {
-        queued = false
-        if (stopped) return
-        const now = cells.map((cell) => cell.get())
-        if (now.every((value, index) => Object.is(value, seen[index]))) return
-        seen = now
-        cleanup?.()
-        cleanup = latest.current()
-      })
-    }
-    const stops = cells.map((cell) => cell.subscribe(changed))
-    return () => {
-      stopped = true
-      for (const stop of stops) stop()
-      cleanup?.()
-    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...cells, ...alsoOn])
+  useEffect(() => watchCells(cells, latest), [...cells, ...alsoOn])
+}
+
+// On its own so that what stays subscribed does not hold the render that started it (see `useStableEvent`).
+function watchCells(cells: readonly Watched[], latest: { current: EffectCallback }): () => void {
+  let stopped = false
+  let queued = false
+  let seen = cells.map((cell) => cell.get())
+  let cleanup = latest.current()
+  // Once for everything the caller sets, after it is done.
+  const changed = () => {
+    if (queued) return
+    queued = true
+    queueMicrotask(() => {
+      queued = false
+      if (stopped) return
+      const now = cells.map((cell) => cell.get())
+      if (now.every((value, index) => Object.is(value, seen[index]))) return
+      seen = now
+      cleanup?.()
+      cleanup = latest.current()
+    })
+  }
+  const stops = cells.map((cell) => cell.subscribe(changed))
+  return () => {
+    stopped = true
+    for (const stop of stops) stop()
+    cleanup?.()
+  }
 }
 
 /**
@@ -190,6 +193,12 @@ type Derivation<T> = {
   cell: ReadableCell<T>
   /** Works the value out again from new inputs. Kept when it comes out the same; otherwise the value a new cell starts with. */
   renew: (cells: readonly Watched[], read: () => T, starts: readonly Watched[]) => { kept: true } | { kept: false; value?: { value: T } }
+  /** The same reading, from the newest render. */
+  refresh: (read: () => T) => void
+  /** Another cell took its place: from here on it answers with that one's value and holds nothing itself. */
+  retire: (current: () => T) => void
+  /** `cell.get`, without the checks. */
+  value: () => T
 }
 
 /**
@@ -198,16 +207,30 @@ type Derivation<T> = {
  * A change of `deps` that alters the value is a new cell, so whoever watches it hears of that too. One that does not
  * leaves the same cell holding the same object. Every step of a chain makes a new list out of the one before it, so
  * without this a changed selection at its head rendered every row of the rail at its end.
+ *
+ * `read` holds the render it was made in, and that render holds the cells there were then. Kept as made, each cell
+ * held an older render whose cells held older ones, back to the first: 2GB after browsing forty long sessions. So a cell
+ * takes the newest `read` on every render, and one that has been replaced lets go of its own.
  */
 export function useDerivedCell<T>(cells: readonly Watched[], read: () => T, deps: DependencyList): ReadableCell<T> {
   const held = useRef<Derivation<T> | null>(null)
-  return useMemo(() => {
+  const derivation = useMemo(() => {
     const starts = [...new Set(cells.flatMap((cell) => origins.get(cell) ?? [cell]))]
-    const renewed = held.current?.renew(cells, read, starts)
-    if (!renewed?.kept) held.current = derive(cells, read, starts, renewed?.value)
-    return held.current!.cell
+    const last = held.current
+    const renewed = last?.renew(cells, read, starts)
+    if (!renewed?.kept) {
+      held.current = derive(cells, read, starts, renewed?.value)
+      last?.retire(currentValue(held as { current: Derivation<T> }))
+    }
+    return held.current!
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...cells, ...deps])
+  derivation.refresh(read)
+  return derivation.cell
+}
+
+function currentValue<T>(held: { current: Derivation<T> }): () => T {
+  return () => held.current.value()
 }
 
 function derive<T>(cells: readonly Watched[], read: () => T, starts: readonly Watched[], first?: { value: T }): Derivation<T> {
@@ -219,9 +242,14 @@ function derive<T>(cells: readonly Watched[], read: () => T, starts: readonly Wa
   // Nobody watches it or has asked since it was last worked out: a new input is no reason to work it out for nobody.
   let asked = false
   let watchers = 0
-  if (first) unguarded(() => { started = readStarts(); from = readCells(); value = first.value })
+  let successor: (() => T) | null = null
+  if (first) { value = first.value; unguarded(() => { started = readStarts(); from = readCells() }) }
   const get = () => {
     checkRead(get, starts)
+    return current()
+  }
+  const current = (): T => {
+    if (successor) return successor()
     asked = true
     if (from && starts.every((start, index) => Object.is(naming(starts, start.get), started[index]))) return value
     started = readStarts()
@@ -256,6 +284,16 @@ function derive<T>(cells: readonly Watched[], read: () => T, starts: readonly Wa
       unguarded(() => { started = readStarts(); from = readCells() })
       return { kept: true }
     },
+    refresh: (nextRead) => { if (!successor) read = nextRead },
+    retire: (next) => {
+      successor = next
+      cells = []
+      read = next
+      started = []
+      from = null
+      value = undefined as T
+    },
+    value: current,
   }
 }
 
