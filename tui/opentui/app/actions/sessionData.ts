@@ -255,7 +255,9 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
           ? () => {
               if (!progress.user) return
               setLiveTranscriptMessages((prev) => {
-                const next = prev.filter((message) => !(liveMessageSessionKey(message) === cacheKeyForGuards && message.role === 'user'))
+                const next = prev.filter((message) => !(liveMessageSessionKey(message) === cacheKeyForGuards && message.role === 'user'
+                  // An accepted Claude prompt has its saved id, and is hidden by it (heldComposerMessages).
+                  && (message.provider !== 'claude' || message.uuid.startsWith('live-'))))
                 return next.length === prev.length ? prev : next
               })
             }

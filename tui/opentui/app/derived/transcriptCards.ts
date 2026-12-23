@@ -16,6 +16,8 @@ import { hasReasoningContent } from '../../../../lib/reasoningDisplay'
 
 export type TranscriptCardsContext = {
   liveTranscriptMessagesForSession: ThreadedMessage[]
+  /** Every live row, those hidden because they are saved included. */
+  liveOverlay?: ThreadedMessage[]
   baseAndBridgeTranscriptCards: TuiTranscriptCard[]
   showToolCalls: boolean
   liveTurnStartedAt: number | undefined
@@ -28,7 +30,7 @@ const liveCard = createLiveCardFormatter((message) => `live:${message.uuid}`)
 
 export function runTranscriptCards(ctx: TranscriptCardsContext) {
   const {
-    liveTranscriptMessagesForSession, baseAndBridgeTranscriptCards, showToolCalls,
+    liveTranscriptMessagesForSession, liveOverlay = liveTranscriptMessagesForSession, baseAndBridgeTranscriptCards, showToolCalls,
     liveTurnStartedAt, latestBaseAndBridgeTimestamp, density, baseTaskContext,
   } = ctx
   const profileStart = CARD_PROFILE ? performance.now() : 0
@@ -59,7 +61,7 @@ export function runTranscriptCards(ctx: TranscriptCardsContext) {
   }))
 
   // The provider's live sequence is already ordered, so nothing is sorted here.
-  const sortedCards = mergeLiveCards(baseAndBridgeTranscriptCards, liveCards, (_, index) => liveMessages[index]!.uuid)
+  const sortedCards = mergeLiveCards(baseAndBridgeTranscriptCards, liveCards, liveOverlay.map((message) => message.uuid), (_, index) => liveMessages[index]!.uuid)
 
   if (CARD_PROFILE) {
     logCardRecompute({

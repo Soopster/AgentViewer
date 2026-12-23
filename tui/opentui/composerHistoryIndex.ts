@@ -29,8 +29,9 @@ export function getComposerHistoryIndex(
   return index
 }
 
-// A streamed message usually misses all cold pages. Cache only a short
-// window of exact answers, including misses, across successive token deltas.
+// A streamed message usually misses all cold pages. Keep the exact answers,
+// including misses, across successive token deltas: every live row of the turn
+// is asked for at each one, and a long turn has hundreds.
 function pagedHistory(thread: ThreadDocument, recent: Set<string>): ComposerHistory {
   const answers = new Map<string, { found: boolean; reasoning?: ThreadedMessage }>()
   function lookup(key: string, uuid: string) {
@@ -38,7 +39,7 @@ function pagedHistory(thread: ThreadDocument, recent: Set<string>): ComposerHist
     if (cached) return cached
     const matches = indexComposerMessages(Array.from(thread.matchingRows(new Set([uuid]))))
     const answer = { found: matches.ids.has(key), reasoning: matches.reasoning.get(key) }
-    if (answers.size >= 32) answers.delete(answers.keys().next().value!)
+    if (answers.size >= 2048) answers.delete(answers.keys().next().value!)
     answers.set(key, answer)
     return answer
   }

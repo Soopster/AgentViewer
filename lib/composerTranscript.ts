@@ -80,3 +80,12 @@ export function visibleComposerMessages(live: ThreadedMessage[], index: Composer
     return !hit.found && !(message.uuid === 'live-user' && recentUsers.some(saved => sameUserMessage(message, saved)))
   })
 }
+/**
+ * The live rows to hold on to once a read has caught up. Claude's saved rows are only hidden: they say
+ * where the others belong, and a compaction can take them out of the saved transcript again. An echo
+ * still under its temporary id can never match its saved row, so that one goes.
+ */
+export function heldComposerMessages(live: ThreadedMessage[], index: ComposerHistory): ThreadedMessage[] {
+  const visible = new Set(visibleComposerMessages(live, index))
+  return live.filter(message => visible.has(message) || (message.provider === 'claude' && !message.uuid.startsWith('live-')))
+}

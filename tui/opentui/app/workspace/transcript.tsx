@@ -90,7 +90,7 @@ export function useTranscriptModel({ shell, selection, interaction, lifecycle, a
     liveTranscriptMessagesCacheRef.current = liveTranscriptMessagesForSession
   }, [liveTranscriptMessagesForSession])
   const taskPanelMessagesGroup = useTaskPanelMessagesGroup({
-    sessionDetail, liveTranscriptMessagesForSession, transcriptSession, density, showToolCalls,
+    sessionDetail, liveTranscriptMessagesForSession, liveOverlay: sessionOverlay, transcriptSession, density, showToolCalls,
     bridgeTranscriptEntries, selectedSessionTarget, liveTranscriptBaselineRef, transcriptView,
     viewSpec, isChatLikeView,
   })

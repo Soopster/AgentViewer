@@ -18,6 +18,7 @@ import { runTranscriptCards, runBaseTranscriptCards } from '../derived/transcrip
 export type UseTaskPanelMessagesGroupContext = {
   sessionDetail: TuiSessionDetail | null
   liveTranscriptMessagesForSession: ThreadedMessage[]
+  liveOverlay: ThreadedMessage[]
   transcriptSession: Session | null
   density: TuiDensity
   showToolCalls: boolean
@@ -53,7 +54,7 @@ export function createTaskMessageMerge(persisted: ThreadedMessage[]) {
 
 export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext) {
   const {
-    sessionDetail, liveTranscriptMessagesForSession, transcriptSession, density, showToolCalls,
+    sessionDetail, liveTranscriptMessagesForSession, liveOverlay, transcriptSession, density, showToolCalls,
     bridgeTranscriptEntries, selectedSessionTarget, liveTranscriptBaselineRef, viewSpec,
   } = ctx
 
@@ -148,9 +149,9 @@ export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext)
 
   // ── Live overlay — O(N_live) per delta, base cards always cache-hit ────────
   const transcriptCards = useMemo(() => runTranscriptCards({
-    liveTranscriptMessagesForSession, baseAndBridgeTranscriptCards, showToolCalls,
+    liveTranscriptMessagesForSession, liveOverlay, baseAndBridgeTranscriptCards, showToolCalls,
     liveTurnStartedAt, latestBaseAndBridgeTimestamp, density, baseTaskContext,
-  }), [baseAndBridgeTranscriptCards, baseTaskContext, density, latestBaseAndBridgeTimestamp, liveTranscriptMessagesForSession, liveTurnStartedAt, showToolCalls])
+  }), [baseAndBridgeTranscriptCards, baseTaskContext, density, latestBaseAndBridgeTimestamp, liveOverlay, liveTranscriptMessagesForSession, liveTurnStartedAt, showToolCalls])
 
   // Continue is prose-only. Stream mirrors native agent CLIs: conversation plus
   // compact operational rows, while low-level system bookkeeping stays hidden.

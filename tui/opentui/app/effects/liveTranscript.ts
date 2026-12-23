@@ -12,7 +12,7 @@ import { liveMessageSessionKey } from '../../liveTranscriptState'
 import { type ThreadedMessage } from '../../../../lib/threading'
 import { AWAITING_PERSISTED_TURN_TIMEOUT_MS } from '../timing'
 import { keepFiltered } from '../collections'
-import { type ComposerHistory, visibleComposerMessages } from '../../../../lib/composerTranscript'
+import { type ComposerHistory, heldComposerMessages } from '../../../../lib/composerTranscript'
 import { rawDocument } from '../../rawTranscript'
 import { hasLiveAssistantMessage } from '../liveStream'
 import { sessionKey } from '../sessionList'
@@ -152,9 +152,9 @@ export function runLiveTranscriptOverlayEffect(ctx: LiveTranscriptOverlayEffectC
     // participate in nested React commits when other effects update state.
     // Check the unfiltered overlay: the visible snapshot already hides echoes.
     if (progress.user
-      && visibleComposerMessages(liveTranscriptMessages, persistedComposerMessages).length < liveTranscriptMessages.length) {
+      && heldComposerMessages(liveTranscriptMessages, persistedComposerMessages).length < liveTranscriptMessages.length) {
       setLiveTranscriptMessages((prev) => {
-        const next = visibleComposerMessages(prev, persistedComposerMessages)
+        const next = heldComposerMessages(prev, persistedComposerMessages)
         return next.length === prev.length ? prev : next
       })
     }

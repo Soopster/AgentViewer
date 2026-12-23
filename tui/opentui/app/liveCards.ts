@@ -34,23 +34,42 @@ export function createLiveCardFormatter(keyOf: (message: ThreadedMessage) => str
   }
 }
 
-/** Live cards after the saved ones, except that a live card whose row is
- * already saved is drawn in that row's place. `savedKey` is the key its saved
- * card has, for a caller whose live cards are keyed apart. */
-export function mergeLiveCards(base: TuiTranscriptCard[], live: TuiTranscriptCard[],
+/**
+ * Live cards after the saved ones, with two exceptions. One whose row is already saved is drawn in
+ * that row's place. One that is not saved, but came before a live row that is, goes above that row:
+ * compacting drops what the turn did before it from the saved transcript, and those rows were
+ * otherwise drawn below everything newer. `order` is every live row's uuid as streamed, those hidden
+ * because they are saved included. `savedKey` is the key a live card's saved card has.
+ */
+export function mergeLiveCards(base: TuiTranscriptCard[], live: TuiTranscriptCard[], order: readonly string[],
   savedKey: (card: TuiTranscriptCard, index: number) => string = card => card.key): TuiTranscriptCard[] {
+  const above = new Map<string, number>()
+  let next = -1
+  for (let at = order.length - 1; at >= 0; at--) {
+    const index = firstCardIndex(base, order[at]!)
+    if (index >= 0) next = index
+    else if (next >= 0) above.set(order[at]!, next)
+  }
   const overrides = new Map<string, TuiTranscriptCard>()
-  let prefix = base.length
+  const inserted = new Map<number, TuiTranscriptCard[]>()
   const added: TuiTranscriptCard[] = []
+  let prefix = base.length
   for (const [at, card] of live.entries()) {
     const key = savedKey(card, at)
-    const index = firstCardIndex(base, key)
-    if (index < 0) { added.push(card); continue }
-    overrides.set(key, card)
+    const saved = firstCardIndex(base, key)
+    const index = saved >= 0 ? saved : above.get(key)
+    if (index === undefined) { added.push(card); continue }
+    if (saved >= 0) overrides.set(key, card)
+    else if (inserted.has(index)) inserted.get(index)!.push(card)
+    else inserted.set(index, [card])
     prefix = Math.min(prefix, index)
   }
-  if (!overrides.size) return withLiveSuffix(base, prefix, live)
+  if (prefix === base.length) return withLiveSuffix(base, prefix, live)
   const suffix: TuiTranscriptCard[] = []
-  for (let i = prefix; i < base.length; i++) suffix.push(overrides.get(base[i]!.key) ?? base[i]!)
+  for (let i = prefix; i < base.length; i++) {
+    const before = inserted.get(i)
+    if (before) suffix.push(...before)
+    suffix.push(overrides.get(base[i]!.key) ?? base[i]!)
+  }
   return withLiveSuffix(base, prefix, suffix.concat(added))
 }

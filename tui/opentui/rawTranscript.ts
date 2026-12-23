@@ -117,14 +117,19 @@ export class RawDocument {
     return this.sequence('full').summary.sequenceFingerprint === other.sequence('full').summary.sequenceFingerprint
   }
 
+  /** Compacted since the turn began: the transcript starts again, so every row in it is newer. */
+  private since(baseline: number) {
+    return this.sequence('durable').summary.count < baseline && this.compacted ? 0 : baseline
+  }
+
   progress(baseline: number) {
-    return persistedTurnProgress(this.sequence('durable'), baseline)
+    return persistedTurnProgress(this.sequence('durable'), this.since(baseline))
   }
 
   recentUserIds(baseline: number) {
     const count = this.sequence('durable').summary.count
     const ids = new Set<string>()
-    let remaining = count - baseline
+    let remaining = count - this.since(baseline)
     for (let i = this.length - 1; remaining > 0 && i >= 0; i--) {
       const row = this.at(i)!
       if (row.ephemeral === true) continue

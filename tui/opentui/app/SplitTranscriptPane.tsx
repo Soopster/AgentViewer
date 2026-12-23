@@ -497,6 +497,7 @@ export function SplitTranscriptPaneInner({
     () => !paneMessageIndex ? [] : visibleComposerMessages(liveMessages, paneMessageIndex).map((message) => liveCard(message, density)),
     [liveMessages, density, paneMessageIndex],
   )
+  const liveOrder = useMemo(() => liveMessages.map(message => message.uuid), [liveMessages])
   // A pane reads in the reader's own view. For the stream views that means the
   // reader's shaping too: bookkeeping rows dropped, tool calls grouped into
   // activity rows, and no "No visible content" stop for every tool-only
@@ -524,9 +525,9 @@ export function SplitTranscriptPaneInner({
   const fullPaneCards = useMemo(() => {
     // Keep the last complete frame while promotion to a live/source reader is in flight.
     if (scrollbackPage) return scrollbackPage.cards
-    const merged = mergeLiveCards(cards, liveCards)
+    const merged = mergeLiveCards(cards, liveCards, liveOrder)
     return streamGrouping ? lightweightTranscriptRows(merged, viewSpec) : visibleCardsForTranscriptView(merged, viewSpec)
-  }, [cards, liveCards, viewSpec, streamGrouping, scrollbackPage])
+  }, [cards, liveCards, liveOrder, viewSpec, streamGrouping, scrollbackPage])
   // Counted against the persisted cards: live cards are additions and must not
   // push history out of the window while a turn streams. Kept with the
   // window's position, so a remount does not drop the pages already loaded.
