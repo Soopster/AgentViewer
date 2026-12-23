@@ -6,15 +6,22 @@ import { useSessionRowEditing } from './useSessionRowEditing'
 import { SessionAttentionBadge } from './SessionAttentionBadge'
 import { SessionRowMetadata } from './SessionRowMetadata'
 
-import { Eye, FileText } from 'lucide-react'
+import { CircleAlert, Clock, Eye, RefreshCw } from 'lucide-react'
 import { memo, useState, useMemo, useContext, useEffect, type ReactNode } from 'react'
 import { ShowProviderContext, SidebarRowsContext } from './contexts'
 
 import type { Session } from '@/lib/types'
+import { liveStateKey } from '@/lib/sessionSidebarModel'
 
 import { Input } from '@/components/ui/input'
 
 import { timeAgo, formatTimestamp, formatStableTimestamp, formatStableTimeLabel, getSessionTitle, getSessionPreview, providerLabel, sessionTabKey } from './presentation'
+
+const EXPLORER_STATES = {
+  'needs-input': { label: 'Needs input', Icon: CircleAlert, title: 'var(--amber)', mark: 'var(--amber)' },
+  running: { label: 'Working', Icon: RefreshCw, title: 'var(--green)', mark: 'var(--green)' },
+  waiting: { label: 'Waiting', Icon: Clock, title: 'var(--green)', mark: 'var(--cyan)' },
+} as const
 
 export const SessionRow = memo(function SessionRow({
   session,
@@ -42,6 +49,10 @@ export const SessionRow = memo(function SessionRow({
   
   const rows = useContext(SidebarRowsContext)
   const showProvider = useContext(ShowProviderContext)
+  // An explorer colours a file's name by its state, as the TUI's does.
+  const liveState = rows.explorer ? rows.liveStates?.get(liveStateKey(session)) : undefined
+  const live = liveState && EXPLORER_STATES[liveState]
+  const titleColor = !rows.explorer ? undefined : live ? live.title : session.inbox?.settledAt ? 'var(--text-2)' : 'var(--text)'
   // The menu's Rename opens this row's title editor.
   useEffect(() => {
     if (rows.renameKey !== sessionTabKey(session)) return
@@ -64,11 +75,11 @@ export const SessionRow = memo(function SessionRow({
       onContextMenu={(event) => { event.preventDefault(); rows.openMenu(session, { x: event.clientX, y: event.clientY }) }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`av-session-row ${selected ? 'av-selected' : ''}`}
+      className={`av-session-row ${rows.explorer ? 'av-explorer-row ' : ''}${selected ? 'av-selected' : ''}`}
       data-session-key={sessionTabKey(session)}
       style={{
         // Compact rows are one line, the TUI's outside comfortable density.
-        padding: rows.explorer ? '4px 12px 4px 8px' : rows.compact ? '4px 12px 4px 24px' : '6px 12px 6px 24px',
+        padding: rows.explorer ? '3px 12px 3px var(--av-explorer-indent, 12px)' : rows.compact ? '4px 12px 4px 24px' : '6px 12px 6px 24px',
         // Windowed lists already bound the mounted rows. Measure their real
         // height on mount so they don't resize again near the viewport.
         contentVisibility: rows.windowRows ? undefined : 'auto',
@@ -78,10 +89,7 @@ export const SessionRow = memo(function SessionRow({
     >
       {/* Title + id */}
       <div style={{ display: 'flex', alignItems: rows.explorer ? 'center' : 'baseline', gap: 8 }}>
-        {rows.explorer && <>
-          <span className="grid size-4 shrink-0 place-items-center">{disclosure}</span>
-          <FileText size={12} aria-hidden="true" className="shrink-0 text-[var(--text-3)]" />
-        </>}
+        {rows.explorer && disclosure && <span className="-mr-1 grid size-4 shrink-0 place-items-center">{disclosure}</span>}
         <div style={{ flex: 1, minWidth: 0 }}>
         {editing === 'title' ? (
           <Input
@@ -111,7 +119,8 @@ export const SessionRow = memo(function SessionRow({
             className="av-session-title"
             style={{
               fontSize: 13,
-              fontWeight: 600,
+              fontWeight: rows.explorer ? 400 : 600,
+              color: titleColor,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
@@ -141,10 +150,11 @@ export const SessionRow = memo(function SessionRow({
           <span title="Open in a tab" aria-label="Open in a tab" role="img" data-testid="session-open-mark" style={{ alignSelf: 'center', display: 'flex', color: 'var(--cyan)', flexShrink: 0 }}><Eye size={12} aria-hidden /></span>
         )}
         <SessionAttentionBadge sessionKey={sessionTabKey(session)} />
+        {live && <span title={live.label} aria-label={live.label} role="img" data-live-state={liveState} className="flex shrink-0" style={{ color: live.mark }}><live.Icon size={12} aria-hidden /></span>}
         {editing !== 'title' && activityTime != null && (
           <span
             title={activityTitle}
-            style={{ fontSize: 11, color: 'var(--text-2)', flexShrink: 0 }}
+            style={{ fontSize: 11, color: rows.explorer ? 'var(--text-3)' : 'var(--text-2)', flexShrink: 0, ...(rows.explorer && { minWidth: 24, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }) }}
           >
             {hydrated ? timeAgo(activityTime) : formatStableTimeLabel(activityTime)}
           </span>

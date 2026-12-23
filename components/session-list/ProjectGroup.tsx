@@ -6,7 +6,7 @@ import { memo, useState, useEffect, useMemo } from 'react'
 
 import { sameProjectPath } from '@/lib/projectPaths'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
-import { Folder, FolderOpen } from 'lucide-react'
+import { ChevronDown, ChevronRight, Folder, FolderOpen } from 'lucide-react'
 import { sessionActivityMs } from '@/lib/sessionListModel'
 import { isDateBucketCollapsedByDefault, splitSidebarDates } from '@/lib/sessionSidebarModel'
 import type { Session } from '@/lib/types'
@@ -17,6 +17,11 @@ import { SessionBatches } from './SessionBatches'
 import { SessionRowGroup } from './SessionRowGroup'
 
 const EMPTY_SESSIONS: Session[] = []
+
+function ExplorerChevron({ collapsed }: { collapsed: boolean }) {
+  const Icon = collapsed ? ChevronRight : ChevronDown
+  return <Icon size={14} aria-hidden="true" className="shrink-0 text-[var(--text-3)]" />
+}
 
 export const ProjectGroup = memo(function ProjectGroup({
   name,
@@ -83,6 +88,13 @@ export const ProjectGroup = memo(function ProjectGroup({
     }
   }, [dated, projectKey, scrollToSessionKey, sessions])
 
+  const toggleDate = (key: string) => setCollapsedDates((current) => {
+    const next = new Set(current)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    return next
+  })
+
   const renderSessions = (items: Session[]) => (
     <SessionBatches items={items} sessionKey={sessionTabKey} revealKey={scrollToSessionKey}>
       {(session) => (
@@ -100,6 +112,45 @@ export const ProjectGroup = memo(function ProjectGroup({
       )}
     </SessionBatches>
   )
+
+  // The TUI's explorer: folders and date folders on indent guides, one quiet row each.
+  if (explorer) {
+    const FolderIcon = collapsed ? Folder : FolderOpen
+    return (
+      <div>
+        <div className={`av-project-header av-explorer-folder ${isProjectSelected ? 'av-selected' : ''}`}>
+          <button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${name}`} aria-expanded={!collapsed}
+            onClick={() => setCollapsed((value) => !value)} className="flex shrink-0 cursor-pointer items-center gap-1">
+            <ExplorerChevron collapsed={collapsed} />
+            {onSelectProject && <FolderIcon size={14} aria-hidden="true" className="text-[var(--amber)]" />}
+          </button>
+          <span onClick={() => onSelectProject ? onSelectProject(projectKey, name, sessions) : setCollapsed((value) => !value)}
+            title={`${name} · ${sessions.length} session${sessions.length === 1 ? '' : 's'}`}
+            className="av-explorer-name min-w-0 flex-1 truncate" style={tone ? { color: tone, fontWeight: 600 } : undefined}>
+            {name}
+          </span>
+        </div>
+        {!collapsed && (
+          <div className="av-explorer-branch">
+            {dated ? dated.map((bucket) => {
+              const bucketKey = `${projectKey}:date:${bucket.label}`
+              const folded = collapsedDates.has(bucketKey) !== isDateBucketCollapsedByDefault(bucket.label)
+              return (
+                <div key={bucketKey}>
+                  <button type="button" aria-expanded={!folded} data-date-group={bucket.label} onClick={() => toggleDate(bucketKey)}
+                    title={`${bucket.items.length} session${bucket.items.length === 1 ? '' : 's'}`} className="av-explorer-date">
+                    <ExplorerChevron collapsed={folded} />
+                    {bucket.label}
+                  </button>
+                  {!folded && <div className="av-explorer-branch av-explorer-branch-date">{renderSessions(bucket.items)}</div>}
+                </div>
+              )
+            }) : renderSessions(sessions)}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div>
@@ -121,18 +172,12 @@ export const ProjectGroup = memo(function ProjectGroup({
         }}
       >
         {/* Chevron: collapses/expands */}
-        {explorer ? (
-          <button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${name}`} aria-expanded={!collapsed}
-            onClick={() => setCollapsed((value) => !value)}
-            className="av-hover-control grid size-5 shrink-0 place-items-center rounded text-[var(--text-3)]">
-            {collapsed ? <Folder size={14} aria-hidden="true" /> : <FolderOpen size={14} aria-hidden="true" />}
-          </button>
-        ) : <span
+        <span
           onClick={() => setCollapsed(v => !v)}
           style={{ color: 'var(--text-3)', fontSize: 10, flexShrink: 0, cursor: 'pointer', padding: '2px 4px 2px 0' }}
         >
           {collapsed ? '▶' : '▼'}
-        </span>}
+        </span>
         {/* Name: loads project consolidated view */}
         <span
           onClick={() => onSelectProject ? onSelectProject(projectKey, name, sessions) : setCollapsed(v => !v)}
@@ -174,7 +219,7 @@ export const ProjectGroup = memo(function ProjectGroup({
         const folded = collapsedDates.has(bucketKey) !== isDateBucketCollapsedByDefault(bucket.label)
         return (
           <div key={bucketKey}>
-            <div onClick={() => setCollapsedDates((current) => { const next = new Set(current); if (next.has(bucketKey)) next.delete(bucketKey); else next.add(bucketKey); return next })}
+            <div onClick={() => toggleDate(bucketKey)}
               data-date-group={bucket.label}
               style={{ display: 'flex', gap: 6, padding: '4px 16px 4px 26px', fontSize: 11, color: 'var(--text-3)', cursor: 'pointer', userSelect: 'none' }}>
               <span style={{ fontSize: 9 }}>{folded ? '▶' : '▼'}</span>

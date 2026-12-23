@@ -16,7 +16,7 @@ import {
 
 const ACTIVITY_KEY = 'agentViewer:sidebarActivity'
 
-export function useSessionListModel(sessions: Session[], selectedKey?: string | null, keyOf?: (session: Session) => string, openSessions: readonly Session[] = [], { explorer = false, searchEnabled = true } = {}) {
+export function useSessionListModel(sessions: Session[], selectedKey?: string | null, keyOf?: (session: Session) => string, openSessions: readonly Session[] = [], { explorer = false, searchEnabled = true, liftActivity = true } = {}) {
   const startup = useWebStartup()
   const [searchText, setSearchText] = useState('')
   const [activeTag, setActiveTag] = useState<string | null>(null)
@@ -98,12 +98,13 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
     [indexedSessions, normalizedSearch, activeTag],
   )
   // As the TUI's rail: needs-you, running and pinned sessions lead (a search
-  // shows results in place), and COORD-* projects fold into one trailing group.
+  // shows results in place; with rail sections on, Needs you has its own
+  // section and live sessions stay in their folder), and COORD-* projects fold into one trailing group.
   const { lifted, rest } = useMemo((): { lifted: SidebarLiftedGroup<IndexedSession>[]; rest: IndexedSession[] } => normalizedSearch
     ? { lifted: [], rest: filteredSessions }
-    : liftSidebarActivity(filteredSessions, (entry) => entry.session, (session) => liveStates.get(liveStateKey(session)), isSessionPinned),
+    : liftSidebarActivity(filteredSessions, (entry) => entry.session, (session) => liftActivity ? liveStates.get(liveStateKey(session)) : undefined, isSessionPinned),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [filteredSessions, liveStates, normalizedSearch, inboxVersion])
+  [filteredSessions, liftActivity, liveStates, normalizedSearch, inboxVersion])
   const grouped = useMemo(() => groupByProject(filteredSessions), [filteredSessions])
   const { childrenByParentId } = grouped
   const groups = useMemo(() => {

@@ -1,4 +1,21 @@
 'use client'
+import { ChevronDown } from 'lucide-react'
+import type { ComponentProps } from 'react'
+import { cn } from '@/lib/utils'
+
+/** A borderless menu sized to its value: the TUI rail's "This project ▾". */
+export function QuietSelect({ ref, className, ...props }: ComponentProps<'select'>) {
+  return (
+    <span className="relative flex min-w-0 items-center">
+      <select ref={ref} {...props} className={cn(
+        'av-hover-control h-6 max-w-full min-w-0 cursor-pointer appearance-none truncate rounded bg-transparent pr-4 pl-1 text-xs text-[var(--text-2)] outline-none [field-sizing:content] focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50',
+        className,
+      )} />
+      <ChevronDown size={11} aria-hidden="true" className="pointer-events-none absolute right-0.5 text-[var(--text-3)]" />
+    </span>
+  )
+}
+
 // Scratch and settled visibility are shared with the TUI through tui.json.
 const label = { fontFamily: "'IBM Plex Sans', system-ui, sans-serif", fontSize: 11, color: 'var(--text-3)' } as const
 const checkboxLabel = 'flex cursor-pointer items-center gap-1 whitespace-nowrap'

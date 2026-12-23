@@ -1362,6 +1362,51 @@ body {
   color: var(--violet);
 }
 
+/* The explorer rail (railStyle: 'explorer'): the TUI's tree. Folders and date
+   folders hang on indent guides; rows take their indent from the branch. */
+.av-explorer-folder {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px 3px 8px;
+  font-size: 13px;
+  user-select: none;
+  background: var(--surface);
+}
+.av-explorer-name { color: var(--text); cursor: pointer; }
+.av-explorer-branch { position: relative; --av-explorer-indent: 30px; }
+.av-explorer-branch-date { --av-explorer-indent: 48px; }
+.av-explorer-branch::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 17px;
+  width: 1px;
+  background: var(--border-2);
+  pointer-events: none;
+}
+.av-explorer-branch-date::before { left: 37px; }
+.av-explorer-date {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 12px 3px 30px;
+  font-size: 12px;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.av-explorer-date:hover { background: var(--surface-2); color: var(--text-2); }
+.av-session-row.av-explorer-row,
+.av-session-row.av-explorer-row:hover,
+.av-session-row.av-explorer-row.av-selected { border-left-width: 0; }
+.av-session-row.av-explorer-row.av-selected { background: var(--surface-3); }
+
 /* Tool/message card header hover effects */
 .av-tool-header {
   transition: background 0.15s ease;

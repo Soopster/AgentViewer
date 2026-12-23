@@ -1937,7 +1937,8 @@ presentation, and that difference is preserved as `agentCards: 'none'`).
   and loads a run's agents when it is opened). NEEDS YOU, RUNNING and PINNED lead the list, and `COORD-*`
   projects fold into a COORDINATOR RUNS group that starts collapsed (`liftSidebarActivity`,
   `isCoordinatorRunProject`). Today / Yesterday / Older sub-groups appear inside a project
-  (`splitSidebarDates`). There are compact one-row entries and a right-click session menu whose resume
+  (`splitSidebarDates`). With `railStyle: 'explorer'` both draw one tree:
+  folders and date folders on indent guides, names coloured by live state, and live sessions left in place when rail sections are on. There are compact one-row entries and a right-click session menu whose resume
   command comes from `getContinueInCliCommand`, as the TUI's does. Inbox changes are optimistic through
   one store (`components/session-list/useSessionInbox.ts`) shared by the ★ ✓ z buttons, the menu and the
   lifted groups. An override is dropped only when the list delivers a newer inbox, so a row that remounts

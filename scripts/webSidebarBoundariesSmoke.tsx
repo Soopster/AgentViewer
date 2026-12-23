@@ -3,11 +3,13 @@ import { createHash } from 'node:crypto'
 import { renderToStaticMarkup } from 'react-dom/server'
 import SessionList from '../components/SessionList'
 import { SidebarProvider } from '../components/ui/sidebar'
+import { liveStateKey } from '../lib/sessionSidebarModel'
 import type { Session, SubagentSummary } from '../lib/types'
 import { bestScore, indexPaletteSessions, rankPaletteSessions, highlightedSnippetParts, highlightTermsForQuery, sessionTabKey } from '../components/command-palette/searchModel'
 import { sessionAttentionPresentation } from '../components/session-list/presentation'
 import { SidebarRowsContext } from '../components/session-list/contexts'
 import { SessionRowGroup } from '../components/session-list/SessionRowGroup'
+import { ProjectGroup } from '../components/session-list/ProjectGroup'
 import { groupByProject, indexSession } from '../lib/sessionListModel'
 
 const sessions: Session[] = [
@@ -64,6 +66,19 @@ const child: Session = { sessionId: 'child', provider: 'codex', providerInstance
 const { childrenByParentId } = groupByProject([...sessions, child].map(indexSession))
 assert.deepEqual([...childrenByParentId], [['codex@codex-work:shared', [child]]], 'a child belongs to its qualified parent only')
 assert.match(explorerRow(sessions[1]!, [child]), /aria-label="Expand subagents"/, 'a catalog child also enables the disclosure')
+// The explorer draws the TUI's tree: date folders under the project, and a name coloured by its live state.
+const day = 86_400_000
+const dated: Session[] = [0, 1, 40].map((days, index) => ({ sessionId: `dated-${index}`, provider: 'claude', summary: `Dated ${index}`, cwd: '/src/alpha', lastModified: Date.now() - days * day }))
+const explorerTree = renderToStaticMarkup(
+  <SidebarRowsContext.Provider value={{ compact: true, explorer: true, liveStates: new Map([[liveStateKey(dated[0]!), 'needs-input']]), openKeys: new Set(), openMenu: noop, renameKey: null, clearRename: noop }}>
+    <ProjectGroup explorer dateGroups name="alpha" projectKey="/src/alpha" sessions={dated} selectedId={null} selectedProject={null} hydrated={false}
+      onSelect={noop} onSelectProject={noop} onRename={noop} onTag={noop} />
+  </SidebarRowsContext.Provider>,
+)
+assert.deepEqual([...explorerTree.matchAll(/aria-expanded="(\w+)" data-date-group="([^"]+)"/g)].map(match => [match[2], match[1]]),
+  [['Today', 'true'], ['Yesterday', 'true'], ['Older', 'false']], 'the explorer lost its date folders')
+assert.match(explorerTree, /color:var\(--amber\)[^>]*>Dated 0</, 'a session waiting on the user is not coloured')
+assert.equal([...explorerTree.matchAll(/data-live-state/g)].length, 1, 'an idle session carries a live mark')
 assert.equal(sessionTabKey(sessions[1]!), 'codex-work:shared')
 assert.notEqual(sessionTabKey(sessions[0]!), sessionTabKey(sessions[1]!))
 const catalog = indexPaletteSessions(sessions)

@@ -37,7 +37,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption, nativeSelectBaseClassName } from '@/components/ui/native-select'
 import { SIDEBAR_ACTIVITY_OPTIONS, liveStateKey, openTranscriptSessions, type RailSection, type SidebarActivity } from '@/lib/sessionSidebarModel'
-import { SidebarSessionFilters } from './session-list/SidebarSessionFilters'
+import { QuietSelect, SidebarSessionFilters } from './session-list/SidebarSessionFilters'
 import { SidebarActivityBar } from './session-list/SidebarActivityBar'
 import {
   SidebarContent,
@@ -162,7 +162,7 @@ function SessionListInner({
     searchText, setSearchText, activeTag, setActiveTag, sortMode, setSortMode, filteredSessions, groups, childrenByParentId,
     showProviderPerRow, timeEntries, popularTags, hideScratch, setHideScratch, showSettled, setShowSettled, activity, setActivity,
     hiddenScratch, hiddenSettled, liftedGroups, liveStates,
-  } = useSessionListModel(sessions, selectedId, sessionTabKey, openSessions, { explorer, searchEnabled })
+  } = useSessionListModel(sessions, selectedId, sessionTabKey, openSessions, { explorer, searchEnabled, liftActivity: !sectionsEnabled })
   const openRows = useMemo(() => explorer || sectionsEnabled
     ? openTranscriptSessions(openSessions ?? [], sessions, sessionTabKey) : [], [explorer, sectionsEnabled, openSessions, sessions])
   const activeRows = useMemo(() => sectionsEnabled
@@ -225,12 +225,13 @@ function SessionListInner({
     windowRows,
     compact: compactRows || explorer,
     explorer,
+    liveStates,
     subagentSummaries,
     openKeys: new Set((openSessions ?? []).map(sessionTabKey)),
     openMenu: (session: Session, point: { x: number; y: number }) => setSessionMenu({ session, ...point }),
     renameKey,
     clearRename: () => setRenameKey(null),
-  }), [compactRows, explorer, openSessions, renameKey, subagentSummaries, windowRows])
+  }), [compactRows, explorer, liveStates, openSessions, renameKey, subagentSummaries, windowRows])
 
   useEffect(() => {
     if (previousProviderRef.current === provider) return
@@ -920,7 +921,18 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
   }
 
   // Sort, scope, scratch/settled and tags live behind one button; the dot marks a narrowing the list does not otherwise show.
-  const filtersChanged = scopeMode === 'project' || Boolean(activeTag)
+  const filtersChanged = (!explorer && scopeMode === 'project') || Boolean(activeTag)
+  // The explorer's filters are the TUI's row of quiet menus, with the scope among them.
+  const FilterSelect = explorer ? QuietSelect : NativeSelect
+  const filterSelectClassName = explorer ? undefined : cn(sidebarFilterSelectClassName, 'min-w-0 flex-1')
+  const scopeSelect = (
+    <FilterSelect aria-label="Session scope" value={scopeMode} className={explorer ? undefined : sidebarFilterSelectClassName}
+      title={canScopeToProject ? undefined : 'Select a session or project to use This project'}
+      onChange={(event) => onChangeScope(event.target.value === 'project' ? 'project' : 'all')}>
+      <NativeSelectOption value="all">All projects</NativeSelectOption>
+      <NativeSelectOption value="project" disabled={!canScopeToProject}>This project</NativeSelectOption>
+    </FilterSelect>
+  )
   const activityBar = sectionsEnabled ? (
     <SidebarActivityBar section={section} edge={railEdge} showSpaces={Boolean(spacesSlot)} onSelect={selectSection}
       badges={{
@@ -1057,7 +1069,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
           </div>
         </div>
         {railEdge === 'top' && activityBar}
-        {!fixedSection && <div role="group" aria-label="Session filters" className="grid gap-1.5 px-3 py-2">
+        {!fixedSection && <div role="group" aria-label="Session filters" className={cn('grid gap-1.5 px-3', explorer ? 'border-b border-[var(--border)] py-1' : 'py-2')}>
           {searchEnabled && <div className="relative">
             <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-3)]" />
             <Input
@@ -1086,7 +1098,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
             )}
           </div>}
           <div className="flex min-w-0 items-center gap-1.5">
-            <NativeSelect
+            <FilterSelect
               ref={providerSelectRef}
               aria-label="Provider"
               value={provider === 'all' ? 'all' : providerInstanceId}
@@ -1096,42 +1108,38 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 if (instance) onChangeProvider(instance.provider, instance.id)
               }}
               disabled={switchingProvider}
-              className={cn(sidebarFilterSelectClassName, 'min-w-0 flex-1')}
+              className={filterSelectClassName}
             >
               {providerInstances.map((instance) => (
                 <NativeSelectOption key={instance.id} value={instance.id}>{instance.displayName}</NativeSelectOption>
               ))}
               <NativeSelectOption value="all">All providers</NativeSelectOption>
-            </NativeSelect>
+            </FilterSelect>
+            {explorer && scopeSelect}
             {sidebarTab === 'sessions' && (
-              <NativeSelect aria-label="Show sessions" value={activity ?? 'all'}
-                className={cn(sidebarFilterSelectClassName, 'min-w-0 flex-1')}
+              <FilterSelect aria-label="Show sessions" value={activity ?? 'all'}
+                className={filterSelectClassName}
                 onChange={(event) => setActivity(event.target.value === 'all' ? null : event.target.value as SidebarActivity)}>
                 {SIDEBAR_ACTIVITY_OPTIONS.map(([value, label]) => <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>)}
-              </NativeSelect>
+              </FilterSelect>
             )}
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" aria-label="More filters" title="Sort, scope, scratch, settled and tags"
-                  className="av-hover-control relative shrink-0 shadow-none" style={sidebarHeaderIconActionStyle({ active: filtersChanged })}>
+                <Button variant="outline" size="sm" aria-label="More filters" title={explorer ? 'Scratch, settled and tags' : 'Sort, scope, scratch, settled and tags'}
+                  className={cn('av-hover-control relative shrink-0 shadow-none', explorer && 'ml-auto')} style={sidebarHeaderIconActionStyle({ active: filtersChanged })}>
                   <SlidersHorizontal size={14} strokeWidth={2.2} />
                   {filtersChanged && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[var(--violet)]" />}
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="start" className="grid w-64 gap-2 border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--text)]">
-                <div className="grid gap-1.5">
-                  {!explorer && <NativeSelect aria-label="Sort sessions" value={sortMode} className={sidebarFilterSelectClassName}
+                {!explorer && <div className="grid gap-1.5">
+                  <NativeSelect aria-label="Sort sessions" value={sortMode} className={sidebarFilterSelectClassName}
                     onChange={(event) => setSortMode(event.target.value === 'project' ? 'project' : 'time')}>
                     <NativeSelectOption value="project">By project</NativeSelectOption>
                     <NativeSelectOption value="time">By time</NativeSelectOption>
-                  </NativeSelect>}
-                  <NativeSelect aria-label="Session scope" value={scopeMode} className={sidebarFilterSelectClassName}
-                    title={canScopeToProject ? undefined : 'Select a session or project to use This project'}
-                    onChange={(event) => onChangeScope(event.target.value === 'project' ? 'project' : 'all')}>
-                    <NativeSelectOption value="all">All projects</NativeSelectOption>
-                    <NativeSelectOption value="project" disabled={!canScopeToProject}>This project</NativeSelectOption>
                   </NativeSelect>
-                </div>
+                  {scopeSelect}
+                </div>}
               {scopeMode === 'project' && scopeProjectName && (
                 <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] text-[var(--text-3)]">
                   <span className="truncate" title={scopeProjectName}>{scopeProjectName}</span>
@@ -1237,6 +1245,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 onSelect={onSelect}
                 onRename={onRename}
                 onTag={onTag}
+                explorer={explorer}
                 tone={group.key === 'needs-you' ? 'var(--amber)' : group.key === 'running' ? 'var(--cyan)' : 'var(--violet)'}
               />
             ))}
@@ -1257,7 +1266,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 onTag={onTag}
                 defaultCollapsed={projectDir === 'coordinator-runs'}
                 explorer={explorer}
-                dateGroups={!explorer}
+                dateGroups
               />
             ))}
             {!loading && !error && sortMode === 'time' && <SessionBatches items={timeEntries}

@@ -3,6 +3,7 @@
 import { createContext } from 'react'
 import type { SessionTeamAttention } from './types'
 import type { SubagentSummary } from '@/lib/types'
+import type { SidebarLiveState } from '@/lib/sessionSidebarModel'
 
 // The provider label repeats on every row, which is pure noise when the list
 // holds a single provider — the common case. Provided once per list rather than
@@ -20,6 +21,8 @@ export type SidebarRowsValue = {
   windowRows?: boolean
   compact: boolean
   explorer: boolean
+  /** Each live session's state by `liveStateKey`; the explorer colours names by it. */
+  liveStates?: ReadonlyMap<string, SidebarLiveState>
   subagentSummaries?: ReadonlyMap<string, SubagentSummary[]>
   /** Sessions open in a reader tab, by tab key. */
   openKeys: ReadonlySet<string>

@@ -22,6 +22,7 @@ const SubagentSidebarRow = memo(function SubagentSidebarRow({
   session: Session
   onSelect: (session: Session) => void
 }) {
+  const { explorer } = useContext(SidebarRowsContext)
   const label = summary.taskDescription?.trim() || summary.agentId
   return (
     <div
@@ -29,8 +30,8 @@ const SubagentSidebarRow = memo(function SubagentSidebarRow({
       className="av-session-row av-hover-control"
       title={summary.taskDescription || summary.agentId}
       style={{
-        padding: '7px 16px 7px 44px',
-        borderBottom: '1px solid var(--border)',
+        padding: explorer ? '3px 12px 3px calc(var(--av-explorer-indent, 12px) + 16px)' : '7px 16px 7px 44px',
+        borderBottom: explorer ? undefined : '1px solid var(--border)',
         cursor: 'pointer',
         display: 'flex',
         flexDirection: 'column',
@@ -130,7 +131,7 @@ export const SessionRowGroup = memo(function SessionRowGroup({
           {subagentCount > 0 && (
             <div
               style={{
-                padding: '4px 16px 4px 32px',
+                padding: explorer ? '3px 12px 3px calc(var(--av-explorer-indent, 12px) + 16px)' : '4px 16px 4px 32px',
                 fontSize: 11,
                 color: 'var(--text-3)',
               }}
