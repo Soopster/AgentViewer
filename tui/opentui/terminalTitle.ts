@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import type { CliRenderer } from '@opentui/core'
 import type { ViewActivityMarker } from '../viewSpec'
 import { workingMarkerGlyph } from './app/workingBlink'
 
@@ -12,35 +13,45 @@ export function titleMarker(mode: ViewActivityMarker, beat: number): string {
   return workingMarkerGlyph(mode, beat)
 }
 
-/** Writes an OSC 2 window title; control characters become spaces so a session name cannot inject sequences. */
-export function writeTerminalTitle(title: string): void {
-  if (!process.stdout.isTTY) return
+const encoder = new TextEncoder()
+
+/**
+ * Writes an OSC 2 window title; control characters become spaces so a session name cannot inject sequences.
+ * It joins the renderer's own output queue. Written to stdout instead, it landed inside an image the
+ * renderer's thread was still sending, and the terminal printed the rest of that image's data as text.
+ * False when the queue is full.
+ */
+export function writeTerminalTitle(renderer: CliRenderer, title: string): boolean {
+  if (!process.stdout.isTTY || renderer.isDestroyed) return true
+  const session = (renderer as unknown as { nativeSession?: { write?(bytes: Uint8Array): boolean } }).nativeSession
   try {
-    process.stdout.write(`\x1b]2;${title.replace(/[\x00-\x1f\x7f]/g, ' ')}\x1b\\`)
+    return session?.write?.(encoder.encode(`\x1b]2;${title.replace(/[\x00-\x1f\x7f]/g, ' ')}\x1b\\`)) ?? true
   } catch {
-    // a closed stdout has no title to set
+    // a suspended or closing terminal has no title to set
+    return false
   }
 }
 
 /**
- * Keeps the terminal title current. It writes straight to the terminal and never
+ * Keeps the terminal title current. It writes past the scene and never
  * touches React state: a tick that re-rendered the root would repaint the whole app.
  */
 export function useTerminalTitle(
+  renderer: CliRenderer,
   title: string,
   busy: boolean,
   mode: ViewActivityMarker,
-  write: (title: string) => void = writeTerminalTitle,
 ): void {
   useEffect(() => {
     const frame = (beat: number) => busy ? `${titleMarker(mode, beat)} ${title}` : title
-    write(frame(0))
-    if (!busy || mode === 'static') return
+    const still = !busy || mode === 'static'
     let beat = 0
+    if (writeTerminalTitle(renderer, frame(0)) && still) return
     const id = setInterval(() => {
-      beat += 1
-      write(frame(beat))
+      if (!still) beat += 1
+      // A title that stands still is only here to be tried again until it is taken.
+      if (writeTerminalTitle(renderer, frame(beat)) && still) clearInterval(id)
     }, TITLE_TICK_MS)
     return () => clearInterval(id)
-  }, [title, busy, mode, write])
+  }, [renderer, title, busy, mode])
 }

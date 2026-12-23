@@ -236,7 +236,7 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
   }, [selectedSessionIdentity])
   // Reflect the active session in the terminal tab/window title so users with
   // several terminals can tell them apart, with a busy marker while its turn runs.
-  // Written as OSC 2 on stdout (the renderer's native title is off on Windows);
+  // Written as OSC 2 through the renderer's output (its own title call is off on Windows);
   // the hook animates the marker itself so a tick never re-renders this root.
   const selectedSessionBusy = useDerived([runningSessionsCell], () => {
     if (!selectedSession) return false
@@ -250,7 +250,7 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
     const name = formatSessionTitle(selectedSession).slice(0, 48)
     return toBmpSafe(`${name} · ${label} · agent-viewer`)
   }, [selectedSession])
-  useTerminalTitle(terminalTitle, selectedSessionBusy, viewSpec.activityMarker)
+  useTerminalTitle(renderer, terminalTitle, selectedSessionBusy, viewSpec.activityMarker)
   useEffect(() => setSpinnerFramesStyle(viewSpec.spinnerFrames), [viewSpec.spinnerFrames])
   setToolColorMode(viewSpec.toolColors)
   setStreamRefresh(viewSpec.streamRefresh)
