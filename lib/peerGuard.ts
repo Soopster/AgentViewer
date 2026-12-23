@@ -7,12 +7,28 @@
 import http from 'node:http'
 import https from 'node:https'
 import { randomBytes } from 'node:crypto'
+import { isIP } from 'node:net'
 import { PEER_HEADER, PEER_TOKEN_KEY } from './peerHeader'
 
 const INSTALLED = Symbol.for('agentViewer.peerGuardInstalled')
 
+// Every way node:http hands a request to the application.
+const STAMPED_EVENTS = new Set(['request', 'upgrade', 'connect', 'checkContinue', 'checkExpectation'])
+
 const address = (value: string) => value.trim().replace(/^::ffff:/i, '')
 const isLoopback = (value: string) => value === '::1' || value.startsWith('127.')
+
+// A page on another domain can point its name at 127.0.0.1 (DNS rebinding) and
+// then send same-origin reads with no Origin at all. That needs a DNS name in
+// Host, so only an IP address or localhost can be this machine's own traffic.
+function isUnreboundHost(host: string | undefined): boolean {
+  if (!host) return true // not a browser
+  const name = host.replace(/:\d*$/, '').replace(/^\[|\]$/g, '').toLowerCase()
+  return name === 'localhost' || name.endsWith('.localhost') || isIP(name) !== 0
+}
+
+// Only a forwarder adds these; we read the client list from X-Forwarded-For alone.
+const FORWARDER_HEADERS = ['forwarded', 'x-real-ip', 'cf-connecting-ip', 'true-client-ip']
 
 export function isSameMachinePeer(request: http.IncomingMessage): boolean {
   const { remoteAddress, localAddress } = request.socket
@@ -20,6 +36,8 @@ export function isSameMachinePeer(request: http.IncomingMessage): boolean {
   const peer = address(remoteAddress)
   // Connecting to this machine's own LAN address is still this machine.
   if (!isLoopback(peer) && peer !== address(localAddress ?? '')) return false
+  if (!isUnreboundHost(request.headers.host)) return false
+  if (FORWARDER_HEADERS.some((name) => request.headers[name] !== undefined)) return false
   // A local forwarder (tailscale serve, a reverse proxy) names the real client.
   const forwarded = request.headers['x-forwarded-for']
   return [forwarded ?? []].flat().join(',').split(',')
@@ -45,7 +63,7 @@ export function installPeerGuard(): void {
     if (Object.hasOwn(target, INSTALLED)) continue
     const emit = target.emit
     target.emit = function (this: unknown, event: string, ...args: unknown[]) {
-      if (event === 'request' || event === 'upgrade') stamp(args[0] as http.IncomingMessage, token)
+      if (STAMPED_EVENTS.has(event)) stamp(args[0] as http.IncomingMessage, token)
       return emit.call(this, event, ...args)
     }
     target[INSTALLED] = true

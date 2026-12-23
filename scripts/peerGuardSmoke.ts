@@ -22,6 +22,11 @@ assert.equal(fake(undefined), false)
 assert.equal(fake('192.168.1.20', '192.168.1.5', { 'x-forwarded-for': '127.0.0.1' }), false)
 assert.equal(fake('127.0.0.1', '127.0.0.1', { 'x-forwarded-for': '100.64.0.9' }), false, 'tailscale serve')
 assert.equal(fake('127.0.0.1', '127.0.0.1', { 'x-forwarded-for': '127.0.0.1, ::1' }), true)
+for (const host of ['localhost:3000', '127.0.0.1:3000', '[::1]:3000', '192.168.1.5:3000']) {
+  assert.equal(fake('127.0.0.1', '127.0.0.1', { host }), true, host)
+}
+assert.equal(fake('127.0.0.1', '127.0.0.1', { host: 'evil.example:3000' }), false, 'DNS rebinding')
+assert.equal(fake('127.0.0.1', '127.0.0.1', { forwarded: 'for=192.168.1.20' }), false)
 
 // No guard installed: a request claiming to be local is not believed.
 const claim = new NextRequest('http://localhost/api/sessions', { headers: { 'x-agent-viewer-peer': 'undefined local' } })
@@ -53,6 +58,7 @@ try {
   assert.equal(await status('POST', away), 403)
   assert.equal(await status('GET', { ...away, origin: 'http://localhost:3000' }), 403, 'forged Origin')
   assert.equal(await status('GET', { ...away, ...localPeerHeaders() }), 403, 'forged peer header')
+  assert.equal(await status('GET', { host: 'evil.example' }), 403, 'rebound name')
   assert.equal(await status('GET', { origin: 'http://evil.example' }), 403, 'a foreign page on this machine')
   console.log('peer guard smoke: ok')
 } finally {
