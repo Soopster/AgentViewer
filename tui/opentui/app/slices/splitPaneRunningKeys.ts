@@ -18,6 +18,7 @@ export type UseSplitPaneRunningKeysGroupContext = {
   readerAreaWidth: number
   /** The view keeps the dock to the reader column (beside the rail) rather than the terminal's width. */
   composerInReaderColumn?: boolean
+  composerMaxWidth?: number
   composerPromptIcon?: string
   embeddedComposer?: boolean
   width: number
@@ -38,14 +39,15 @@ export function useSplitPaneRunningKeysGroup(ctx: UseSplitPaneRunningKeysGroupCo
   // switching to its tab.
   const splitPaneRunningKeys = useDerivedData([runningSessionsCell], () => new Set(runningSessionsCell.get().map(sessionKey).filter(key => windowSessionKeys.includes(key))))
 
-  const textareaInnerWidth = Math.max(rightPaneWidth - 4, 10) - (composerPromptIcon && !embeddedComposer ? 2 : 0)
+  const textareaInnerWidth = Math.max(Math.min(rightPaneWidth, ctx.composerMaxWidth ?? rightPaneWidth) - 4, 10) - (composerPromptIcon && !embeddedComposer ? 2 : 0)
   const rightSidePanelVisible = taskPanelVisible || surfacePanelOnRight
   // The right-hand panels span the full column, composer rows included, so a
   // full-width dock would be drawn over their bottom rows (the surface panel's
   // hint row, the task panel's footer). With one open the dock sits beside it.
   const readerColumn = rightSidePanelVisible || (composerInReaderColumn && !fullscreenMode)
-  const composerAreaOffset = readerColumn && showRail ? sidebarWidth : 0
-  const composerAreaWidth = readerColumn ? Math.max(30, readerAreaWidth) : width
+  const availableWidth = readerColumn ? Math.max(30, readerAreaWidth) : width
+  const composerAreaWidth = Math.min(availableWidth, ctx.composerMaxWidth ?? availableWidth)
+  const composerAreaOffset = (readerColumn && showRail ? sidebarWidth : 0) + Math.floor((availableWidth - composerAreaWidth) / 2)
   const composerDockTextareaWidth = Math.max(composerAreaWidth - (fullscreenMode ? 2 : 4), 20)
   const composerWindowWidth = Math.max(
     20,

@@ -7,7 +7,8 @@ import type { WEB_COMPOSER_PLUGIN_COMMANDS } from './lazyPanels'
 
 // Everything that adds to a message or the conversation, under one button and
 // named in words.
-export function ComposerAddMenu({ attachmentPanelOpen, onToggleAttachments, commands, onAddTeammates }: {
+export function ComposerAddMenu({ quiet, attachmentPanelOpen, onToggleAttachments, commands, onAddTeammates }: {
+  quiet?: boolean
   attachmentPanelOpen: boolean
   onToggleAttachments: () => void
   commands: typeof WEB_COMPOSER_PLUGIN_COMMANDS
@@ -19,7 +20,7 @@ export function ComposerAddMenu({ attachmentPanelOpen, onToggleAttachments, comm
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" className="av-web-composer-add av-hover-control" aria-label="Add to message" title="Add attachments and tools">＋</button>
+        <button type="button" className="av-web-composer-add av-hover-control" aria-label="Add to message" title="Add attachments and tools">{quiet ? <Paperclip size={16} /> : '＋'}</button>
       </PopoverTrigger>
       {/* The chosen action places focus itself; returning it to ＋ would take it back. */}
       <PopoverContent align="start" side="top" className="av-web-composer-add-menu w-56 p-1" onCloseAutoFocus={(event) => event.preventDefault()}>

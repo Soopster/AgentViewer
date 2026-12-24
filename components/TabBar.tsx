@@ -1,5 +1,6 @@
 'use client'
 
+import { useLayoutEffect, useRef } from 'react'
 import { sessionSelectionKey as sessionTabKey } from '@/components/session-catalog/selectionKey'
 
 import type { Session } from '@/lib/types'
@@ -30,6 +31,23 @@ type Props = {
 
 export default function TabBar({ tabs, activeId, onSelect, onClose, pinned = [] }: Props) {
   const view = useWebViewStyle()
+  const activeButton = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const button = activeButton.current
+    const strip = button?.parentElement
+    if (!button || !strip) return
+    // Keep the selection in view when a side panel changes the available width.
+    const reveal = () => {
+      const bounds = strip.getBoundingClientRect()
+      const tab = button.getBoundingClientRect()
+      if (tab.left < bounds.left) strip.scrollLeft += tab.left - bounds.left
+      else if (tab.right > bounds.right) strip.scrollLeft += tab.right - bounds.right
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(strip)
+    return () => observer.disconnect()
+  }, [activeId, tabs.length, view.tabs])
   if (tabs.length === 0 || view.tabs === false) return null
 
   return (
@@ -58,9 +76,11 @@ export default function TabBar({ tabs, activeId, onSelect, onClose, pinned = [] 
           // later updates back until it ends, which is a lot for one small button.
           <button
             key={tabKey}
+            ref={isActive ? activeButton : undefined}
             type="button"
             onClick={() => onSelect(session)}
             title={title}
+            aria-current={isActive ? 'page' : undefined}
             data-provider={session.provider}
             className={isActive ? 'av-session-tab av-hover-control av-active' : 'av-session-tab av-hover-control'}
             style={{

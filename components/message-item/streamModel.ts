@@ -1,6 +1,6 @@
 
 
-import type { ToolThread } from '@/lib/threading'
+import type { ThreadedBlock, ToolThread } from '@/lib/threading'
 
 import { canonicalToolName, toolInputRecord, toolStringParam, agentsFileChanges, summarizeAgentsFileChangeKind, agentsDiffStats, agentsEditStats, summarizeAgentsTool, lineCount, normalizeToolThreadForNativeCard } from './toolModel'
 
@@ -10,6 +10,12 @@ export function streamToolStatus(thread: ToolThread): { marker: '•' | '✓' | 
   if (/denied|blocked|warning|approval/.test(status)) return { marker: '▲', color: 'var(--amber)', rank: 2 }
   if (thread.result) return { marker: '✓', color: 'var(--green)', rank: 1 }
   return { marker: '•', color: 'var(--text-3)', rank: 0 }
+}
+
+export function isQuietActivity(block: ThreadedBlock): block is ToolThread {
+  return block.type === 'tool_thread' && !block.toolUse.pluginCard && !isStreamFileUpdateThread(block)
+    && streamToolStatus(block).marker === '✓'
+    && (isStreamActivityThread(block) || canonicalToolName(block.toolUse.name) === 'LS')
 }
 
 export function isStreamActivityThread(thread: ToolThread): boolean {

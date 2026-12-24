@@ -15,6 +15,7 @@ export type UseTimelineRowsGroupContext = {
   transcriptFilters: ActiveTranscriptFilter[]
   bookmarksOnly: boolean
   bookmarkIds: Set<string>
+  groupActivity?: boolean
   viewMode: WebViewMode
   showLiveTimelineOverlay: boolean
   transcriptSearch: string
@@ -55,8 +56,11 @@ export function useTimelineRowsGroup(ctx: UseTimelineRowsGroupContext) {
       const streamRows = decorateStreamTurnLandmarks(transcriptTimelineRows, !showLiveTimelineOverlay)
       return groupAgentsToolRows(streamRows).filter((row) => streamMessageHasContent(row.message))
     }
+    if (ctx.groupActivity && !targetMessageId && !bookmarksOnly && !normalizedTranscriptSearch && !transcriptFilters.length) {
+      return groupAgentsToolRows(transcriptTimelineRows, true)
+    }
     return transcriptTimelineRows
-  }, [showLiveTimelineOverlay, transcriptTimelineRows, viewMode])
+  }, [showLiveTimelineOverlay, transcriptTimelineRows, viewMode, ctx.groupActivity, targetMessageId, bookmarksOnly, normalizedTranscriptSearch, transcriptFilters.length])
   const hasTranscriptFocus = transcriptFilters.length > 0 || transcriptSearch.trim().length > 0 || bookmarksOnly
   const visualizerRows = useMemo<MessageVisualizerRow[]>(
     () => showVisualizer

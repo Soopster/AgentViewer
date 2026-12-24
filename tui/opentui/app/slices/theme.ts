@@ -9,6 +9,7 @@ import { sessionKey } from '../sessionList'
 import { buildComposerSyntaxStyle, densityConfig } from '../transcriptStyle'
 
 export type UseThemeGroupContext = {
+  quiet: boolean
   themeMode: TuiThemeMode
   terminalPaletteEpoch: number
   renderer: CliRenderer
@@ -28,7 +29,11 @@ export function useThemeGroup(ctx: UseThemeGroupContext) {
   } = ctx
 
   // The epoch is what changes the terminal theme's colours.
-  const theme = useMemo(() => getThemePalette(themeMode), [themeMode, terminalPaletteEpoch])
+  const theme = useMemo(() => ctx.quiet ? {
+    ...getThemePalette('dark'), bg: '#000000', surface: '#0e0e0e', surface2: '#202020', surface3: '#292929',
+    border: '#282828', border2: '#444444', text: '#ededed', muted: '#bdbdbd', dim: '#949494',
+    cyan: '#8ab4ff', violet: '#9cbaff',
+  } : getThemePalette(themeMode), [ctx.quiet, themeMode, terminalPaletteEpoch])
   const composerSyntaxStyle = useMemo(() => buildComposerSyntaxStyle(theme, renderer.nativeScene), [theme, renderer])
   const densityState = useMemo(() => densityConfig(density), [density])
   const presentationFocusMode = focusMode || fullscreenMode

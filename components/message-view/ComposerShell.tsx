@@ -5,7 +5,8 @@ import { mergeComposerRewrite } from '../../lib/plugins/composer'
 import type { AgentProvider } from '../../lib/types'
 import { Fragment, useMemo } from 'react'
 import type { QuestionResponseOptions } from '../../lib/claudeQuestionOutcomes'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import type { DragEvent } from 'react'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -20,6 +21,10 @@ import type { KeyboardEvent } from 'react'
 import type { ClipboardEvent } from 'react'
 import type { ChannelBridge } from '../useChannelBridge'
 import type { IdeBridge } from '../useIdeBridge'
+import { useWebViewStyle } from './webViewStyle'
+import { webSchedules } from '../shell/schedulesService'
+import { UsageLimitBanner } from './UsageLimitBanner'
+import type { LiveTurnStatus } from '@/lib/liveTurnStatus'
 import type { ComposerRuntimeState } from '../../lib/composerRuntimeState'
 import { VoiceInput } from '../VoiceInput'
 import ContextComposer, { type ContextComposerHandle } from '../ContextComposer'
@@ -200,6 +205,7 @@ type ComposerShellProps = {
   /** List-price estimate for the transcript; null when its provider reports no usage. */
   sessionCostUsd: number | null
   /** The loaded transcript, read only while the context popover is open. */
+  liveStatus?: LiveTurnStatus
   usageMessages: SessionMessage[]
   stripSessionStats: SessionStripStats | null
   composerRuntime: ComposerRuntimeState
@@ -227,6 +233,9 @@ type ComposerShellProps = {
 
 export function ComposerShell(props: ComposerShellProps) {
   const disabledPlugins = useDisabledPlugins()
+  const style = useWebViewStyle()
+  const compact = style.compactComposer ?? props.viewMode === 'quiet'
+  const showLimits = style.usageBanner ?? props.viewMode === 'quiet'
   const { composerAccessories } = props
   const viewStrip = useComposerStripSpec()
   const {
@@ -290,9 +299,102 @@ export function ComposerShell(props: ComposerShellProps) {
     const next = mergeComposerRewrite(current, original, text)
     setInputText(next); inputTextRef.current = next; textareaRef.current?.focus()
   } } }), [attachments, setInputText, inputTextRef, setAttachments, sendMessage, textareaRef])
+  const providerControls = (<>
+    {activeProvider === 'copilot' && (
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 148px', minWidth: 128 }}>
+        <Label className="av-web-composer-setting-name">Context</Label>
+        <NativeSelect
+          value={selectedCopilotContextTier ?? 'default'}
+          onChange={(event) => setSelectedCopilotContextTier(event.target.value as CopilotContextTier)}
+          className={cn(compactNativeSelectClassName, 'flex-1')}
+          title="GitHub Copilot context tier"
+        >
+          <NativeSelectOption value="default">Default</NativeSelectOption>
+          <NativeSelectOption
+            value="long_context"
+            disabled={!selectedModelInfo?.supportsLongContext}
+          >
+            Long context
+          </NativeSelectOption>
+        </NativeSelect>
+      </label>
+    )}
+    {activeProvider === 'opencode' && composerAgentOptions.length > 0 && (
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 160px', minWidth: 136 }}>
+        <Label className="av-web-composer-setting-name">Agent</Label>
+        <NativeSelect
+          value={selectedAgent}
+          onChange={(event) => setSelectedAgent(event.target.value)}
+          className={cn(compactNativeSelectClassName, 'flex-1')}
+          title="OpenCode primary agent — mirrors the native agent selector"
+        >
+          {composerAgentOptions.map((agent) => (
+            <NativeSelectOption key={agent.value} value={agent.value}>
+              {agent.label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </label>
+    )}
+    {activeProvider === 'copilot' && composerModeOptions.length > 0 && (
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 160px', minWidth: 138 }}>
+        <Label className="av-web-composer-setting-name">Mode</Label>
+        <NativeSelect
+          value={selectedCopilotMode}
+          onChange={(event) => commitCopilotModeSelection(event.target.value)}
+          className={cn(compactNativeSelectClassName, 'flex-1')}
+          title="GitHub Copilot interaction mode"
+          data-risk={selectedCopilotMode.toLowerCase().includes('autopilot') || undefined}
+        >
+          {composerModeOptions.map((mode) => (
+            <NativeSelectOption key={mode.value} value={mode.value}>
+              {mode.label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </label>
+    )}
+    {session?.provider === 'claude' && (
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 160px', minWidth: 140 }}>
+        <Label className="av-web-composer-setting-name">Mode</Label>
+        <NativeSelect
+          value={selectedPermissionMode}
+          onChange={(event) => commitClaudePermissionSelection(event.target.value as typeof selectedPermissionMode)}
+          className={cn(compactNativeSelectClassName, 'flex-1')}
+          title="Claude permission mode — mirrors the CLI's /permissions"
+          data-risk={selectedPermissionMode === 'bypassPermissions' || selectedPermissionMode === 'acceptEdits' || undefined}
+        >
+          <NativeSelectOption value="default">Default</NativeSelectOption>
+          <NativeSelectOption value="acceptEdits">Accept edits</NativeSelectOption>
+          <NativeSelectOption value="auto">Auto</NativeSelectOption>
+          <NativeSelectOption value="plan">Plan</NativeSelectOption>
+          {selectedPermissionMode === 'dontAsk' ? <NativeSelectOption value="dontAsk">Don't ask</NativeSelectOption> : null}
+          <NativeSelectOption value="bypassPermissions">Bypass permissions</NativeSelectOption>
+        </NativeSelect>
+      </label>
+    )}
+    {session?.provider === 'codex' && (
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 180px', minWidth: 150 }}>
+        <Label className="av-web-composer-setting-name">Approvals</Label>
+        <NativeSelect
+          value={selectedCodexApproval}
+          onChange={(event) => setSelectedCodexApproval(event.target.value as typeof selectedCodexApproval)}
+          className={cn(compactNativeSelectClassName, 'flex-1')}
+          title="Codex approval policy — mirrors the CLI's /approvals (AskForApproval)"
+          data-risk={selectedCodexApproval === 'never' || undefined}
+        >
+          <NativeSelectOption value="auto">From config</NativeSelectOption>
+          <NativeSelectOption value="untrusted">Untrusted</NativeSelectOption>
+          <NativeSelectOption value="on-request">On request</NativeSelectOption>
+          <NativeSelectOption value="never">Never</NativeSelectOption>
+        </NativeSelect>
+      </label>
+    )}
+  </>)
   const accessoryTurn = useComposerTurnContext(session, sendState === 'sending', pendingPermissions.length > 0 || Boolean(sendError) || Boolean(sessionActionError) || ['blocked', 'offline', 'error', 'interrupting'].includes(composerRuntime.phase))
   return (
     !isProject && !composerCollapsed && <div
+        data-compact-composer={compact}
         className="av-web-composer-shell"
         onDragEnter={handleComposerDragEnter}
         onDragOver={handleComposerDragOver}
@@ -440,6 +542,11 @@ export function ComposerShell(props: ComposerShellProps) {
           <ComposerRollbackPreview preview={rollbackPreview} applying={applyingRewind} onApply={handleApplyRollback} onCancel={() => setRollbackPreview(null)} />
         )}
         <div ref={setCornerSlot} className="av-corner-slot" />
+        {showLimits && session && !isProject && <UsageLimitBanner
+          key={JSON.stringify([session.provider, session.providerInstanceId, session.sessionId])}
+          session={session} messages={usageMessages} liveStatus={props.liveStatus} busy={sendBusy || reattachedRunning || sendState === 'sending'}
+          error={sendError} schedules={disabledPlugins.has('schedules') ? undefined : pluginServices.schedules ?? webSchedules}
+        />}
         <Card
           className="av-web-composer-card"
           style={{
@@ -970,13 +1077,18 @@ export function ComposerShell(props: ComposerShellProps) {
               />
             </div>
             <div className="av-web-composer-toolbar">
-              <ComposerAddMenu
+              <ComposerAddMenu quiet={compact}
                 attachmentPanelOpen={attachmentPanelOpen}
                 onToggleAttachments={() => setAttachmentPanelOpen((open) => !open)}
                 commands={WEB_COMPOSER_PLUGIN_COMMANDS.filter(command => !disabledPlugins.has(command.pluginId) && (command.requires !== 'session' || Boolean(session && !isProject)) && canOfferWebPluginCommand(command, session, pluginServices))}
                 onAddTeammates={session && teammatesTab && !hasTeam ? () => setComposerDock({ sessionId: session.sessionId, tab: 'teammates' }) : undefined}
               />
             <div className="av-web-composer-controls" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              {compact ? (
+                <QuietModelPicker {...props}>
+                  {providerControls}
+                </QuietModelPicker>
+              ) : <>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 220px', minWidth: 0 }}>
                 <Label className="sr-only">Model</Label>
                 <ProviderIcon provider={activeProvider} size={18} className="av-web-composer-provider-icon" />
@@ -1015,96 +1127,8 @@ export function ComposerShell(props: ComposerShellProps) {
                   </NativeSelect>
                 </label>
               )}
-              {activeProvider === 'copilot' && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 148px', minWidth: 128 }}>
-                  <Label className="av-web-composer-setting-name">Context</Label>
-                  <NativeSelect
-                    value={selectedCopilotContextTier ?? 'default'}
-                    onChange={(event) => setSelectedCopilotContextTier(event.target.value as CopilotContextTier)}
-                    className={cn(compactNativeSelectClassName, 'flex-1')}
-                    title="GitHub Copilot context tier"
-                  >
-                    <NativeSelectOption value="default">Default</NativeSelectOption>
-                    <NativeSelectOption
-                      value="long_context"
-                      disabled={!selectedModelInfo?.supportsLongContext}
-                    >
-                      Long context
-                    </NativeSelectOption>
-                  </NativeSelect>
-                </label>
-              )}
-              {activeProvider === 'opencode' && composerAgentOptions.length > 0 && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 160px', minWidth: 136 }}>
-                  <Label className="av-web-composer-setting-name">Agent</Label>
-                  <NativeSelect
-                    value={selectedAgent}
-                    onChange={(event) => setSelectedAgent(event.target.value)}
-                    className={cn(compactNativeSelectClassName, 'flex-1')}
-                    title="OpenCode primary agent — mirrors the native agent selector"
-                  >
-                    {composerAgentOptions.map((agent) => (
-                      <NativeSelectOption key={agent.value} value={agent.value}>
-                        {agent.label}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </label>
-              )}
-              {activeProvider === 'copilot' && composerModeOptions.length > 0 && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 160px', minWidth: 138 }}>
-                  <Label className="av-web-composer-setting-name">Mode</Label>
-                  <NativeSelect
-                    value={selectedCopilotMode}
-                    onChange={(event) => commitCopilotModeSelection(event.target.value)}
-                    className={cn(compactNativeSelectClassName, 'flex-1')}
-                    title="GitHub Copilot interaction mode"
-                    data-risk={selectedCopilotMode.toLowerCase().includes('autopilot') || undefined}
-                  >
-                    {composerModeOptions.map((mode) => (
-                      <NativeSelectOption key={mode.value} value={mode.value}>
-                        {mode.label}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </label>
-              )}
-              {session?.provider === 'claude' && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 160px', minWidth: 140 }}>
-                  <Label className="av-web-composer-setting-name">Mode</Label>
-                  <NativeSelect
-                    value={selectedPermissionMode}
-                    onChange={(event) => commitClaudePermissionSelection(event.target.value as typeof selectedPermissionMode)}
-                    className={cn(compactNativeSelectClassName, 'flex-1')}
-                    title="Claude permission mode — mirrors the CLI's /permissions"
-                    data-risk={selectedPermissionMode === 'bypassPermissions' || selectedPermissionMode === 'acceptEdits' || undefined}
-                  >
-                    <NativeSelectOption value="default">Default</NativeSelectOption>
-                    <NativeSelectOption value="acceptEdits">Accept edits</NativeSelectOption>
-                    <NativeSelectOption value="auto">Auto</NativeSelectOption>
-                    <NativeSelectOption value="plan">Plan</NativeSelectOption>
-                    {selectedPermissionMode === 'dontAsk' ? <NativeSelectOption value="dontAsk">Don't ask</NativeSelectOption> : null}
-                    <NativeSelectOption value="bypassPermissions">Bypass permissions</NativeSelectOption>
-                  </NativeSelect>
-                </label>
-              )}
-              {session?.provider === 'codex' && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 180px', minWidth: 150 }}>
-                  <Label className="av-web-composer-setting-name">Approvals</Label>
-                  <NativeSelect
-                    value={selectedCodexApproval}
-                    onChange={(event) => setSelectedCodexApproval(event.target.value as typeof selectedCodexApproval)}
-                    className={cn(compactNativeSelectClassName, 'flex-1')}
-                    title="Codex approval policy — mirrors the CLI's /approvals (AskForApproval)"
-                    data-risk={selectedCodexApproval === 'never' || undefined}
-                  >
-                    <NativeSelectOption value="auto">From config</NativeSelectOption>
-                    <NativeSelectOption value="untrusted">Untrusted</NativeSelectOption>
-                    <NativeSelectOption value="on-request">On request</NativeSelectOption>
-                    <NativeSelectOption value="never">Never</NativeSelectOption>
-                  </NativeSelect>
-                </label>
-              )}
+              </>}
+              {!compact && providerControls}
               <ComposerMoreOptions
                 claude={session?.provider === 'claude'}
                 taskBudgetTokens={taskBudgetTokens}
@@ -1340,4 +1364,46 @@ export function ComposerShell(props: ComposerShellProps) {
         </Card>
       </div>
   )
+}
+
+
+function QuietModelPicker({ activeProvider, selectedPermissionMode, selectedCodexApproval, selectedCopilotMode, modelOptions, selectedModelValue, commitClaudeModelSelection,
+  effortOptions, selectedEffort, setSelectedEffort, children }: Pick<ComposerShellProps,
+  'selectedPermissionMode' | 'selectedCodexApproval' | 'selectedCopilotMode' | 'activeProvider' | 'modelOptions' | 'selectedModelValue' | 'commitClaudeModelSelection' |
+  'effortOptions' | 'selectedEffort' | 'setSelectedEffort'> & { children: ReactNode }) {
+  const [query, setQuery] = useState('')
+  const selected = modelOptions.find(model => model.value === selectedModelValue)
+  const risk = activeProvider === 'claude' && selectedPermissionMode === 'bypassPermissions' ? 'Bypass permissions'
+    : activeProvider === 'claude' && selectedPermissionMode === 'acceptEdits' ? 'Accept edits'
+    : activeProvider === 'codex' && selectedCodexApproval === 'never' ? 'No approvals'
+    : activeProvider === 'copilot' && selectedCopilotMode.toLowerCase().includes('autopilot') ? 'Autopilot' : null
+  const matches = modelOptions.filter(model => (model.displayName + ' ' + model.value).toLowerCase().includes(query.trim().toLowerCase()))
+  return <Popover onOpenChange={() => setQuery('')}>
+    <PopoverTrigger asChild>
+      <button type="button" className="av-quiet-model av-hover-control" aria-label="Model and reasoning">
+        <ProviderIcon provider={activeProvider} size={16} />
+        {risk && <small style={{color: 'var(--amber)'}}>{risk}</small>}
+        <span>{selected?.displayName || selectedModelValue || 'Model'}</span>
+        {effortOptions.length > 0 && <small>{selectedEffort === 'auto' ? 'Auto' : effortLabel(selectedEffort)}</small>}
+      </button>
+    </PopoverTrigger>
+    <PopoverContent side="top" align="end" className="av-quiet-model-menu" aria-label="Model and reasoning">
+      <div className="av-quiet-model-list">
+        <input type="search" placeholder="Search models" aria-label="Search models" value={query} onChange={event => setQuery(event.target.value)} />
+        {matches.map(model => <button type="button" key={model.value} aria-pressed={model.value === selectedModelValue}
+          title={model.description} onClick={() => commitClaudeModelSelection(model.value)}>
+          <ProviderIcon provider={activeProvider} size={15} />{model.displayName}
+        </button>)}
+        {!matches.length && <p>{modelOptions.length ? 'No matching models' : 'No models available'}</p>}
+      </div>
+      {effortOptions.length > 0 && <div className="av-quiet-effort">
+        <p>Reasoning</p>
+        {(['auto', ...effortOptions] as const).map(level => <button type="button" key={level}
+          aria-pressed={level === selectedEffort} onClick={() => setSelectedEffort(level)}>
+          {level === 'auto' ? 'Auto' : effortLabel(level)}
+        </button>)}
+      </div>}
+      <div className="av-quiet-model-settings">{children}</div>
+    </PopoverContent>
+  </Popover>
 }

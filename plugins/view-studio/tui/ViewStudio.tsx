@@ -41,7 +41,7 @@ type Props = {
 }
 
 
-const FIELDS_BY_SECTION = new Map(VIEW_SPEC_SECTIONS.map((section) => [section, VIEW_SPEC_FIELDS.filter((field) => field.section === section)]))
+const FIELDS_BY_SECTION = new Map(VIEW_SPEC_SECTIONS.map((section) => [section, VIEW_SPEC_FIELDS.filter((field) => !field.webOnly && field.section === section)]))
 const SPECIMEN_MIN_ROWS = 12
 const SPECIMEN_MAX_ROWS = 26
 const MOST_FIELDS = Math.max(...[...FIELDS_BY_SECTION.values()].map((fields) => fields.length))

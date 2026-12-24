@@ -57,7 +57,7 @@ export function useWindowGeometry({ props, shell, selection, interaction, lifecy
     selectedSessionKey, setComposerPaneTargetKey, windowAttention, setWindowAttention,
   } = props
   const {
-    setWorkspaceLaunched, setWorkspaceHasSession, viewContextSidebar, viewSpec, embeddedComposer, windowPresentation,
+    setWorkspaceLaunched, setWorkspaceHasSession, viewContextSidebar, viewSpec, transcriptWidth, embeddedComposer, windowPresentation,
     fullscreenMode, presentationResolverRef, splitPaneCount, splitPinnedKeys, splitOrientation, splitReaderShare,
     splitArrangement, windowSplitTree, setWindowSplitTree, shelvedWindowKeys, watchedCoordinator, coordinatorBadges,
     windowSurfacePeek, windowObservedFocusRef, windowSurfaces, popoverTabs, shownPopoverTab, engineeringLayout,
@@ -415,6 +415,7 @@ export function useWindowGeometry({ props, shell, selection, interaction, lifecy
   const splitPaneRunningKeysGroup = useSplitPaneRunningKeysGroup({
     runningSessionsCell, windowSessionKeys: [...splitPinnedKeys, selectedSessionKey ?? '', floatingWindow?.key ?? ''], rightPaneWidth, taskPanelVisible, surfacePanelOnRight, showRail, sidebarWidth,
     readerAreaWidth, width, fullscreenMode, height, composerDraft, composerInReaderColumn: viewSpec.composerWidth === 'reader',
+    composerMaxWidth: transcriptWidth !== 'full' && viewSpec.messageLayout === 'quiet' && viewSpec.proseColumns !== 'auto' ? Number(viewSpec.proseColumns) + 4 : undefined,
     composerPromptIcon, embeddedComposer,
   })
   const {

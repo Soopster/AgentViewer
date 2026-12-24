@@ -107,6 +107,7 @@ export default function RightPanel(props: RightPanelProps) {
 
 function TabStrip(props: RightPanelProps) {
   const [addOpen, setAddOpen] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const addRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -119,7 +120,7 @@ function TabStrip(props: RightPanelProps) {
   }, [addOpen])
 
   return (
-    <div
+    <div className="av-panel-strip"
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -135,12 +136,21 @@ function TabStrip(props: RightPanelProps) {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1, minWidth: 0, overflowX: 'auto' }}>
+        {(['diff', 'files', 'pull-request'] as const).map((kind, index) => {
+          if (!props.availability[kind] || props.surfaces.some(surface => surface.kind === kind)) return null
+          const Icon = SURFACE_ICONS[kind]!
+          return <button key={kind} className="av-panel-shortcut" type="button" style={{ order: index }}
+            title={surfaceKindLabel(kind)} onClick={() => props.onOpenSurface(kind)}>
+            <Icon size={12} />{kind === 'pull-request' ? 'PR' : surfaceKindLabel(kind)}
+          </button>
+        })}
         {props.surfaces.map((surface) => {
           const Icon = SURFACE_ICONS[surface.kind] ?? Files
           const selected = surface.id === props.activeId
           return (
             <div
               key={surface.id}
+              data-surface-kind={surface.kind}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -206,10 +216,34 @@ function TabStrip(props: RightPanelProps) {
         })}
       </div>
 
-      <div ref={addRef} style={{ position: 'relative', flexShrink: 0 }}>
+      <div ref={addRef} className="av-panel-add"
+        onBlur={event => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setAddOpen(false)
+        }}
+        onKeyDown={event => {
+          if (!addOpen || event.altKey || event.metaKey || event.ctrlKey) return
+          const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-shortcut]:enabled'))
+            .filter(item => item.getClientRects().length)
+          const index = items.indexOf(event.target as HTMLButtonElement)
+          const key = event.key.toUpperCase()
+          if (key === 'ESCAPE') {
+            setAddOpen(false)
+            event.currentTarget.querySelector('button')?.focus()
+          } else if (key === 'ARROWDOWN' || key === 'ARROWUP') {
+            const next = key === 'ARROWDOWN' ? index + 1 : index <= 0 ? items.length - 1 : index - 1
+            items[next % items.length]?.focus()
+          } else {
+            const match = items.find(item => item.dataset.shortcut === key)
+            if (!match) return
+            match.click()
+          }
+          event.stopPropagation()
+          event.preventDefault()
+        }}
+        style={{ position: 'relative', flexShrink: 0 }}>
         <button
           type="button"
-          onClick={() => setAddOpen((open) => !open)}
+          onClick={() => { setShowAll(false); setAddOpen(open => !open) }}
           title="Open a surface"
           aria-label="Open a surface"
           aria-expanded={addOpen}
@@ -219,7 +253,7 @@ function TabStrip(props: RightPanelProps) {
           <Plus size={13} aria-hidden />
         </button>
         {addOpen ? (
-          <div
+          <div className="av-surface-menu" data-all={showAll}
             style={{
               position: 'absolute',
               top: 26,
@@ -242,6 +276,7 @@ function TabStrip(props: RightPanelProps) {
                 <button
                   key={kind}
                   type="button"
+                  data-shortcut={surfaceKindShortcut(kind)?.toUpperCase() ?? ''}
                   disabled={!available}
                   onClick={() => { props.onOpenSurface(kind); setAddOpen(false) }}
                   className="av-hover-control"
@@ -267,6 +302,10 @@ function TabStrip(props: RightPanelProps) {
                 </button>
               )
             })}
+            {RIGHT_PANEL_SURFACE_KINDS.some(kind => !surfaceKindShortcut(kind)) && (
+              <button className="av-surface-more" data-shortcut="" type="button" aria-expanded={showAll}
+                onClick={() => setShowAll(value => !value)}>{showAll ? 'Show fewer' : 'More tools…'}</button>
+            )}
           </div>
         ) : null}
       </div>

@@ -75,7 +75,7 @@ import { useDisabledPlugins } from '@/lib/plugins/useDisabledPlugins'
 import { codexPromptId, sameUserMessage } from '@/lib/composerTranscript'
 import { createComposerSessions, useComposerSessionSelect, useComposerSessionState } from '@/lib/composerSessions'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
-import { ArrowUp, ChartNetwork, ChevronDown, CircleAlert, CircleCheck, Clock3, FileCode2, Filter, Fullscreen, GitBranch, LoaderCircle, Maximize2, Minimize2, MonitorUp, PanelRight, Paperclip, Plug, Radio, RotateCcw, Search, Square, Terminal, TriangleAlert, X } from 'lucide-react'
+import { ArrowUp, ChartNetwork, ChevronDown, CircleAlert, CircleCheck, Clock3, FileCode2, Filter, Fullscreen, GitBranch, LoaderCircle, Maximize2, Minimize2, MonitorUp, PanelLeft, PanelRight, Paperclip, Plug, Radio, RotateCcw, Search, Square, Terminal, TriangleAlert, X } from 'lucide-react'
 import MessageItem, { MessageDensityProvider, ViewModeProvider, DiffStyleProvider, DiffOptionsProvider, type MessageDensity, type WebViewMode } from './MessageItem'
 import { useChannelBridge } from './useChannelBridge'
 import { useIdeBridge } from './useIdeBridge'
@@ -175,6 +175,7 @@ import { useLazyRef } from './message-view/liveHelpers'
 import { LIVE_STATUS_UUID, liveAssistantBlocks, type LiveRowSource } from './message-view/liveContent'
 
 function MessageViewInner({
+  onQuietModeChange,
   hideCoordinator = false,
   onInspectTeammate,
   messages,
@@ -284,6 +285,9 @@ function MessageViewInner({
     bookmarkIdsRef.current = bookmarkIds
   }, [bookmarkIds])
   const [bookmarksOnly, setBookmarksOnly] = useState(false)
+  const [quietTools, setQuietTools] = useState<HTMLDivElement | null>(null)
+  const [quietSidebar, setQuietSidebar] = useState(false)
+  const viewStyle = useWebViewStyle()
   const [viewMode, setViewMode] = useState<WebViewMode>('conversation')
   useEffect(() => {
     if (!preferencesHydrated) return
@@ -295,7 +299,8 @@ function MessageViewInner({
     setRowMeasurementVersion((version) => version + 1)
     setPersistedMeasurementVersion((version) => version + 1)
   }, [preferencesHydrated, viewMode])
-  const showTools = viewMode === 'conversation' || viewMode === 'full' || viewMode === 'stream' || viewMode === 'agents'
+  useEffect(() => { onQuietModeChange?.(viewMode === 'quiet') }, [viewMode, onQuietModeChange])
+  const showTools = viewMode !== 'continue'
   const [density, setDensity] = useState<MessageDensity>('balanced')
   useEffect(() => {
     if (!preferencesHydrated) return
@@ -1265,6 +1270,7 @@ function MessageViewInner({
     composerStatusColor, composerGitBranch, composerGitTitle, composerGitHasDetails, liveTurnTone,
     liveTurnBadge, liveTurnActivityDetail, showLiveTimelineOverlay, visiblePersistedMessageKeys,
   } = useActiveToolCountGroup({
+    compactComposer: viewStyle.compactComposer ?? viewMode === 'quiet',
     liveToolActivities, modelsLoading, selectedModel, sendState, awaitingPersistedTurn,
     reattachedRunning, session, inputText, attachments, canUseChannelBridge, channelBridge,
     interrupting, liveStatus, hasLiveText, liveThreadedMessages, activeQueuedSends,
@@ -1300,7 +1306,6 @@ function MessageViewInner({
   const cancelSendRef = useRef(cancelSend)
   cancelSendRef.current = cancelSend
   useEffect(() => usageKey ? shellStopStore.register(usageKey, () => cancelSendRef.current()) : undefined, [usageKey])
-  const viewStyle = useWebViewStyle()
   const showLiveReasoning = viewStyle.liveReasoning !== false
   const wantsStripStats = Boolean(viewStyle.stripTokens || viewStyle.stripCache || viewStyle.stripLines || viewStyle.stripDuration)
   const stripSessionStats = useMemo(() => wantsStripStats ? computeSessionStripStats(messages) : null, [messages, wantsStripStats])
@@ -1511,6 +1516,7 @@ function MessageViewInner({
     timelineRows, renderedTimelineRows, hasTranscriptFocus, visualizerRows,
     timelineTargetMessageId, hasLiveTimeline, hasTranscriptTimeline,
   } = useTimelineRowsGroup({
+    groupActivity: viewStyle.groupActivity ?? viewMode === 'quiet',
     persistedTimelineRows, liveTimelineRows, deferredTranscriptSearch, maximized,
     transcriptFilters, bookmarksOnly, bookmarkIds, viewMode, showLiveTimelineOverlay,
     transcriptSearch, showVisualizer, targetMessageId, messages,
@@ -2051,8 +2057,17 @@ function MessageViewInner({
     )
   }
 
+  const quietStart = viewMode === 'quiet' && session && !isProject && !loading && !transcriptError
+    && !hasLiveTimeline && !liveSending && !composerCollapsed && !showReviewMode && !showVisualizer && !filtersOpen
+
   return (
     <div
+      data-reader-mode={viewMode}
+      data-review-tabs={viewStyle.reviewTabs ?? viewMode === 'quiet'}
+      data-session-cards={viewStyle.sessionCards ?? viewMode === 'quiet'}
+      data-system-typography={viewStyle.systemTypography ?? viewMode === 'quiet'}
+      data-timeline-width={timelineWidth}
+      data-quiet-start={quietStart || undefined}
       style={{
         flex: 1,
         display: 'flex',
@@ -2065,6 +2080,7 @@ function MessageViewInner({
     >
       {/* ── Top bar ──────────────────────────────────── */}
       <MessageViewTopBar
+        quietTools={quietTools}
         maximized={maximized}
         setTranscriptFilters={setTranscriptFilters}
         colorTreatment={colorTreatment}
@@ -2126,6 +2142,15 @@ function MessageViewInner({
       {/* ── Tab bar, with the transcript filters' button at its end ── */}
       {!maximized && (
         <div className="av-tab-row">
+          {viewMode === 'quiet' && (
+            <button type="button" className="av-quiet-sidebar" aria-expanded={quietSidebar}
+              aria-label={quietSidebar ? 'Dismiss sessions' : 'Show sessions'}
+              onKeyDown={event => { if (event.key === 'Escape') setQuietSidebar(false) }}
+              onClick={() => setQuietSidebar(open => !open)}>
+              <PanelLeft size={16} />
+            </button>
+          )}
+          {viewMode === 'quiet' && session?.cwd && <span className="av-quiet-project" title={session.cwd}>{dirName}</span>}
           <div className="av-tab-row-tabs">
             {openTabs && openTabs.length > 0 && (
               <TabBar
@@ -2142,6 +2167,7 @@ function MessageViewInner({
             active={transcriptFilters.length > 0 || Boolean(transcriptSearch.trim()) || bookmarksOnly}
             onToggle={() => setFiltersOpen((open) => !open)}
           />
+          {viewMode === 'quiet' && <div className="av-web-header-tools av-quiet-tools" ref={setQuietTools} />}
         </div>
       )}
 
@@ -2231,6 +2257,9 @@ function MessageViewInner({
         composerCollapsed={composerCollapsed}
         setComposerCollapsed={setComposerCollapsed}
       />
+      {quietStart && <h2 className="av-quiet-welcome">
+        What should we build{session.cwd ? <> in <strong>{dirName}</strong></> : null}?
+      </h2>}
       <ComposerShell
         pluginServices={sessionPluginServices}
         composerAccessories={composerAccessories}
@@ -2366,6 +2395,7 @@ function MessageViewInner({
         awaitingPersistedTurn={awaitingPersistedTurn}
         composerStatusColor={composerStatusColor}
         sessionCostUsd={sessionCostUsd}
+        liveStatus={liveStatus}
         usageMessages={messages}
         stripSessionStats={stripSessionStats}
         composerRuntime={composerRuntime}

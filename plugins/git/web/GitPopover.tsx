@@ -787,6 +787,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
   const [data, setData] = useState<GitData | null>(null)
   const [loading, setLoading] = useState(false)
   const [pane, setPane] = useState<PaneId>(2)
+  const [reviewTools, setReviewTools] = useState(false)
   const [focusSide, setFocusSide] = useState<'left' | 'right'>('left')
   const [branchIndex, setBranchIndex] = useState(0)
   const [commitIndex, setCommitIndex] = useState(0)
@@ -1027,6 +1028,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
     // bare-letter bindings only apply while focus is inside the shell.
     const scoped = (event: KeyboardEvent) => {
       if (shouldIgnoreDockedKey(variant, shellRef.current)) return
+      if (event.target instanceof Element && event.target.closest('.av-git-dock-controls')) return
       handleKey(event)
     }
     window.addEventListener('keydown', scoped)
@@ -1585,6 +1587,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
     >
       <div
         ref={shellRef}
+        data-git-dock={docked ? (reviewTools || pane !== 2 ? 'review' : 'diff') : undefined}
         tabIndex={docked ? -1 : undefined}
         onClick={(e) => e.stopPropagation()}
         style={docked
@@ -1610,7 +1613,36 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
               overflow: 'hidden',
             }}
       >
-        <div
+        {docked && (
+          <div className="av-git-dock-controls">
+            <button type="button" className="av-hover-control" aria-expanded={reviewTools || pane !== 2}
+              onClick={() => {
+                if (reviewTools || pane !== 2) {
+                  setPane(2)
+                  setFocusSide('right')
+                  setReviewTools(false)
+                } else {
+                  setReviewTools(true)
+                }
+              }}>
+              {reviewTools || pane !== 2 ? 'Back to diff' : 'Review tools'}
+            </button>
+            {pane === 2 && !reviewTools && (
+              <>
+                <span title={sourceLabel}>{sourceLabel}</span>
+                <select aria-label="Changed file" disabled={!data?.status.length} value={selectedFilePath ?? ''}
+                  onChange={event => { setSelectedFilePath(event.target.value); setFocusSide('right') }}>
+                  {!data?.status.length && <option value="">{loading ? 'Loading changes…' : 'No changes'}</option>}
+                  {data?.status.map(entry => <option key={entry.path} value={entry.path}>{entry.path}</option>)}
+                </select>
+                <button type="button" className="av-hover-control" title="Refresh changes" onClick={() => void reloadGitData()}>
+                  <RefreshCw size={14} />
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        <div className="av-git-review-header"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1740,7 +1772,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
           </button>
         </div>
 
-        <div
+        <div className="av-git-review-nav"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1879,7 +1911,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
 
         <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
           {!leftPaneHidden && (
-            <div
+            <div className="av-git-file-pane"
               style={{
                 width: leftPaneWidth,
                 flexShrink: 0,
@@ -2045,8 +2077,8 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
           )}
 
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            {pane === 2 ? <ReviewBoard review={review} onNavigate={navigateReview} /> : null}
-            <div
+            {pane === 2 ? <div className="av-git-board contents"><ReviewBoard review={review} onNavigate={navigateReview} /></div> : null}
+            <div className="av-git-file-header"
               style={{
                 padding: '12px 16px',
                 borderBottom: '1px solid var(--border)',
@@ -2062,7 +2094,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                   <div style={{ color: 'var(--text)', fontWeight: 700, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {selectedTitle}
                   </div>
-                  <div style={{ marginTop: 2, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>
+                  <div className="av-git-key-hints" style={{ marginTop: 2, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>
                     {focusSide === 'right'
                     ? 'j/k scroll · d/u page · [/] resize files · tab focus list'
                     : 'click rows to inspect · [/] resize files · arrows and j/k also work'}

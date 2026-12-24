@@ -17,7 +17,7 @@ export type ViewAgentCards = 'none' | 'operational' | 'all'
 /** Which cards start open: none of the tools, only diffs, diffs and tool output, or every card. */
 export type ViewFoldDefault = 'default' | 'diffs-open' | 'tools-open' | 'expand-all'
 export type ViewTurnBoundaries = 'rules' | 'summary-only' | 'summary-line' | 'timed-line' | 'gaps' | 'none'
-export type ViewMessageLayout = 'markers' | 'continuous'
+export type ViewMessageLayout = 'markers' | 'continuous' | 'quiet'
 // Window border glyphs (tui/opentui/borderThemes.ts draws them); 'none' hides borders.
 export const VIEW_BORDER_THEMES = ['square', 'rounded', 'heavy', 'double', 'mixed', 'dashed', 'heavy-dashed', 'dotted', 'ascii'] as const
 export type ViewBorderTheme = typeof VIEW_BORDER_THEMES[number]
@@ -133,6 +133,15 @@ export const VIEW_SURFACE_FILLS = [
 export type ViewSurfaceFill = typeof VIEW_SURFACE_FILLS[number]['value']
 
 export type ViewSpec = {
+  iconToolbar: boolean
+  reviewTabs: boolean
+  activitySidebar: boolean
+  sessionCards: boolean
+  groupActivity: boolean
+  compactComposer: boolean
+  systemTypography: boolean
+  usageBanner: boolean
+
   // Layout
   flow: ViewFlow
   cursor: ViewCursor
@@ -369,6 +378,7 @@ export type ViewCardStyle = Pick<ViewSpec, 'iconSet' | 'messageLayout' | 'prompt
 // ── built-in presets ───────────────────────────────────────────────────────
 
 const CARDS: ViewSpec = {
+  iconToolbar: false, reviewTabs: false, activitySidebar: false, sessionCards: false, groupActivity: false, compactComposer: false, systemTypography: false, usageBanner: false,
   flow: 'cards', cursor: 'card', readerHeader: true, composer: 'docked', idleTicker: true, liveReasoning: true,
   completedTurnHint: false, appTabs: false, contextSidebar: false, promptNavigation: false, scrollMarkerJump: false, scrollbar: 'markers',
   scrollbarStyle: 'solid',
@@ -423,6 +433,15 @@ const BUILTIN_VIEWS: readonly { readonly id: TuiTranscriptView; readonly label: 
     spec: { ...CARDS, composer: 'inline', idleTicker: false, toolGrouping: 'agents', agentCards: 'all', dimAutoFolded: true } },
   { id: 'chat', label: 'Chat', description: 'Composer flows inline with the conversation, no dock',
     spec: { ...STREAM, composer: 'inline', readerHeader: true, idleTicker: false, liveReasoning: true, completedTurnHint: false } },
+  { id: 'quiet', label: 'Quiet', description: 'Centered conversation with right-aligned prompts and a compact dock',
+    spec: {
+      ...SCROLLBACK_CLI, iconToolbar: true, reviewTabs: true, activitySidebar: true, sessionCards: true, groupActivity: true, compactComposer: true, systemTypography: true, usageBanner: true,
+      messageLayout: 'quiet', promptBand: 'surface', timeMarkers: false, turnBoundaries: 'none',
+      liveReasoning: true, completedTurnHint: false, proseColumns: '80', cardGap: 'loose',
+      composerWidth: 'reader', stripHints: false, stripBadge: 'off', stripLabels: 'short', stripCost: false,
+      stripGit: 'branch', tabStyle: 'minimal', tabTitle: 'folder-title', tabStripFill: 'bg', transcriptFill: 'bg',
+      borders: false, scrollbar: 'hidden', stickyHeaders: false, toolRows: 'compact-counts',
+    } },
   { id: 'transcript', label: 'Transcript', description: 'One continuous transcript, a rule per message',
     spec: {
     ...STREAM, agentCards: 'none', readerHeader: true, idleTicker: true, liveReasoning: true, completedTurnHint: false,
@@ -483,6 +502,7 @@ export const VIEW_SPEC_SECTIONS: readonly ViewSpecSection[] = ['Layout', 'Conten
 
 export type ViewSpecFieldOption = { value: ViewSpec[ViewSpecKey]; label: string; terminalOnly?: boolean }
 export type ViewSpecField = {
+  webOnly?: boolean
   key: ViewSpecKey
   section: ViewSpecSection
   label: string
@@ -507,6 +527,7 @@ const SEGMENT_TAB_STYLES = [{ value: 'powerline', label: 'Powerline' }, { value:
 const AREA_ICONS = [{ value: null, label: 'inherit view' }, ...BASIC_ICONS] as const
 
 export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
+
   // Layout
   { key: 'flow', section: 'Layout', label: 'Message flow', help: 'Boxed cards, or one borderless chronological stream.',
     options: [{ value: 'cards', label: 'cards' }, { value: 'stream', label: 'stream' }] },
@@ -542,8 +563,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'timeMarkers', section: 'Content', label: 'Dates and gaps', help: 'Day separators and "2h later" rules between messages.', options: ON_OFF },
   { key: 'turnFooter', section: 'Content', label: 'Turn footer', help: 'Who answered and how long it took, under a turn\'s last reply.', options: ON_OFF },
   // Style
-  { key: 'messageLayout', section: 'Messages', label: 'Message layout', help: 'A marker gutter per message, or continuous prose with one rule per prompt.',
-    options: [{ value: 'markers', label: 'markers' }, { value: 'continuous', label: 'continuous' }] },
+  { key: 'messageLayout', section: 'Messages', label: 'Message layout', help: 'Use markers, continuous prose or Quiet with right-aligned prompts.',
+    options: [{ value: 'markers', label: 'markers' }, { value: 'continuous', label: 'continuous' }, { value: 'quiet', label: 'Quiet' }] },
   { key: 'promptMarker', section: 'Messages', label: 'Prompt marker', help: 'The glyph before each of your prompts.',
     options: [{ value: '❯', label: '❯' }, { value: '›', label: '›' }, { value: '>', label: '>' }, { value: '▸', label: '▸' }, { value: '$', label: '$' }] },
   { key: 'replyMarker', section: 'Messages', label: 'Reply marker', help: 'The glyph before a reply: by tone (● result, × error, ▲ system, • text; the cursor card ❯), or one fixed glyph.',
@@ -841,6 +862,15 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [INHERIT, { value: true, label: 'on' }, { value: false, label: 'off' }] },
   { key: 'stickyHeaders', section: 'Pins', label: 'Sticky prompt', help: 'Pin the prompt header that stays under the top edge.',
     options: [INHERIT, { value: true, label: 'on' }, { value: false, label: 'off' }] },
+  { key: 'iconToolbar', section: 'Tabs', label: 'Toolbar icons', webOnly: true, help: 'Use compact icons for review and diff actions.', options: ON_OFF },
+  { key: 'reviewTabs', section: 'Panels', label: 'Review tabs', webOnly: true, help: 'Keep Diff, Files and Pull Request available in the panel strip.', options: ON_OFF },
+  { key: 'activitySidebar', section: 'Rail', label: 'Activity sidebar', webOnly: true, help: 'Keep active sessions above collapsible Recent and Settled lists.', options: ON_OFF },
+  { key: 'sessionCards', section: 'Rail', label: 'Session cards', webOnly: true, help: 'Show project, provider and activity on selected and live sessions.', options: ON_OFF },
+  { key: 'groupActivity', section: 'Tools', label: 'Group successful tools', webOnly: true, help: 'Fold adjacent commands, searches and reads into an expandable summary.', options: ON_OFF },
+  { key: 'compactComposer', section: 'Composer', label: 'Compact composer', webOnly: true, help: 'Use a short input and a combined model and effort picker.', options: ON_OFF },
+  { key: 'systemTypography', section: 'Messages', label: 'System typography', webOnly: true, help: 'Use system fonts for prose and navigation while preserving code fonts.', options: ON_OFF },
+  { key: 'usageBanner', section: 'Composer', label: 'Usage limit banner', webOnly: true, help: 'Show reset times and available actions above the input.', options: ON_OFF },
+
 ]
 
 // The side panel's surfaces come from the plugin catalog, which this module
@@ -1073,11 +1103,12 @@ export const WEB_VIEW_FIELDS: ReadonlySet<ViewSpecKey> = new Set<ViewSpecKey>([
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
   'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',
+  'iconToolbar', 'reviewTabs', 'activitySidebar', 'sessionCards', 'groupActivity', 'compactComposer', 'systemTypography', 'usageBanner',
   'messageLayout', 'promptTimestamps', 'replyTimestamps', 'turnFooter', 'completedTurnHint', 'liveReasoning', 'streamReveal', 'scrollbar',
   'tabIcons', 'borders', 'borderTheme', 'showToolCalls', 'sidebarView', 'sidePanel',
 ])
 
-export type WebViewModeName = 'conversation' | 'full' | 'continue' | 'stream' | 'agents'
+export type WebViewModeName = 'quiet' | 'conversation' | 'full' | 'continue' | 'stream' | 'agents'
 export type WebViewSettings = {
   viewMode: WebViewModeName
   density: TuiDensity | null
@@ -1093,6 +1124,7 @@ export type WebViewSettings = {
 /** What applying `spec` sets on the web: its message mode, then the settings it pins. */
 export function webSettingsFromSpec(spec: ViewSpec, base?: ViewSpec, overrides?: CustomViewOverrides): WebViewSettings {
   const viewMode: WebViewModeName = spec.toolGrouping === 'agents' || spec.agentCards === 'all' ? 'agents'
+    : spec.flow === 'stream' && spec.messageLayout === 'quiet' ? 'quiet'
     : spec.flow === 'stream' ? 'stream'
     : spec.cardFilter === 'prose' ? 'continue'
     : spec.foldDefault === 'expand-all' ? 'full'

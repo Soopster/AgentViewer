@@ -359,7 +359,7 @@ export function TimelineBody(props: TimelineBodyProps) {
 
         {!loading && !hasLiveTimeline && (
           session ? (
-            <div
+            <div className="av-session-welcome"
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -461,7 +461,7 @@ export function TimelineBody(props: TimelineBodyProps) {
         )}
         {!loading && hasTranscriptTimeline && (
           <div style={{ position: 'relative' }}>
-            {viewMode !== 'stream' && viewMode !== 'agents' && (
+            {viewMode !== 'quiet' && viewMode !== 'stream' && viewMode !== 'agents' && (
             <div
               className="timeline-line"
               style={{
@@ -478,6 +478,7 @@ export function TimelineBody(props: TimelineBodyProps) {
             />
             )}
             <div
+              className="av-timeline-content"
               ref={timelineContentRef}
               style={{
                 position: 'relative',
@@ -513,7 +514,7 @@ export function TimelineBody(props: TimelineBodyProps) {
             </div>
           </div>
         )}
-        {!maximized && hasTranscriptTimeline && (!showFlashingMarker || !autoFollow) && (
+        {!maximized && hasTranscriptTimeline && viewMode !== 'quiet' && (!autoFollow || !showFlashingMarker) && (
           <div style={{ position: 'sticky', bottom: 12, display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
             {autoFollow ? (
               <div

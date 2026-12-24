@@ -209,7 +209,7 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
                 <label key={field.key} title={field.help} style={{ display: 'grid', gridTemplateColumns: '1fr 150px', gap: 8, alignItems: 'center', padding: '4px 14px' }}>
                   <span style={{ fontSize: 12, color: here ? 'var(--text-1)' : 'var(--text-2)' }}>
                     {field.label}{changed ? <span style={{ color: 'var(--amber)' }}> •</span> : null}
-                    <span style={{ marginLeft: 6, fontSize: 10, color: here ? 'var(--cyan)' : 'var(--text-3)' }}>{here ? 'web + terminal' : 'terminal'}</span>
+                    <span style={{ marginLeft: 6, fontSize: 10, color: here ? 'var(--cyan)' : 'var(--text-3)' }}>{field.webOnly ? 'web' : here ? 'web + terminal' : 'terminal'}</span>
                     <span style={{ display: 'block', fontSize: 11, color: 'var(--text-3)' }}>{field.help}</span>
                   </span>
                   <select aria-label={field.label} value={JSON.stringify(spec![field.key])}

@@ -10,7 +10,7 @@ import { type ContextUsage, type SessionInfo } from '@/lib/types'
 import { type ThreadedMessage } from '@/lib/threading'
 import { Button } from '@/components/ui/button'
 import { dispatchPluginCommand } from '@/lib/plugins/commandBus'
-import { ChartNetwork, Fullscreen, Maximize2, PanelRight, Terminal } from 'lucide-react'
+import { FileDiff, ClipboardCheck, ChartNetwork, Fullscreen, Maximize2, PanelRight, Terminal } from 'lucide-react'
 import { type MessageDensity, type WebViewMode } from '../MessageItem'
 import { type PierreDiffStyle } from '../PierreDiffView'
 import { type DiffOptions } from '../messageItemShared'
@@ -22,8 +22,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { setHeaderStatusSlot, useHeaderSlot } from '../shell/headerSlot'
 import { useOptionalSidebar } from '@/components/ui/sidebar'
-import { webSettingsFromSpec, type CustomViewOverrides, type ViewSpec } from '@/tui/viewSpec'
-import { WEB_VIEW_PANELS_EVENT, publishWebViewStyle, webViewStyleOf } from './webViewStyle'
+import { BUILTIN_VIEW_SPECS, webSettingsFromSpec, type CustomViewOverrides, type ViewSpec } from '@/tui/viewSpec'
+import { useWebViewStyle, WEB_VIEW_PANELS_EVENT, publishWebViewStyle, webViewStyleOf } from './webViewStyle'
 import { useWebViews } from './useWebViews'
 import dynamic from 'next/dynamic'
 import type { ActiveTranscriptFilter } from './types'
@@ -31,6 +31,7 @@ import type { ActiveTranscriptFilter } from './types'
 const WebViewStudio = dynamic(() => import('./WebViewStudio').then(module => module.WebViewStudio), { ssr: false })
 
 type MessageViewTopBarProps = {
+  quietTools?: HTMLDivElement | null
   maximized: boolean
   colorTreatment: ColorTreatment
   isProject: boolean
@@ -128,7 +129,10 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
     cliPopoverRef, setCliPopoverOpen, cliPopoverOpen, handleExport, exporting, activeProvider, sessionCapabilities, runSessionAction, sessionActionLoading,
     handleDeleteSession, deleting, toggleLiveFollow, autoFollow,
   } = props
-  const headerSlot = useHeaderSlot('tools')
+  const shellSlot = useHeaderSlot('tools')
+  const icons = useWebViewStyle().iconToolbar ?? viewMode === 'quiet'
+  const headerSlot = viewMode === 'quiet' ? props.quietTools ?? shellSlot : shellSlot
+  const [showWidgets, setShowWidgets] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
   const reviewRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -218,14 +222,24 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
         {/* Without a top-bar header this toolbar is the header. */}
         {headerSlot ? null : <div ref={setHeaderStatusSlot} className="av-header-status" />}
         <div className="av-reader-toolbar-group" role="group" aria-label="Tools">
-        <Link href="/terminal" prefetch={false} transitionTypes={['route']} className="av-header-button av-header-link av-hover-control" title="Embedded TUI terminal">
+        {viewMode === 'quiet' && onToggleRightPanel && (
+          <button type="button" className="av-header-button av-hover-control" title={rightPanelOpen ? 'Hide right panel' : 'Show right panel'}
+            aria-expanded={rightPanelOpen} onClick={onToggleRightPanel}><PanelRight size={15} /></button>
+        )}
+        {viewMode === 'quiet' && !rightPanelOpen && session?.cwd && !disabledPlugins.has('git') && (
+          <button type="button" className="av-header-button av-hover-control" title="Open Git diff panel"
+            onClick={() => window.dispatchEvent(new CustomEvent(WEB_VIEW_PANELS_EVENT, { detail: { sidePanel: 'diff' } }))}>
+            {icons ? <FileDiff size={15} /> : 'Diff'}
+          </button>
+        )}
+        <Link href="/terminal"  prefetch={false} transitionTypes={['route']} className="av-header-button av-header-link av-hover-control" title="Embedded TUI terminal">
           <Terminal size={13} aria-hidden="true" />Terminal
         </Link>
         <div ref={reviewRef} style={{ position: 'relative', flexShrink: 0 }}>
           {!isProject && session && (
-            <button type="button" className="av-header-button av-hover-control" aria-expanded={reviewOpen}
+            <button type="button" className="av-header-button av-hover-control" aria-expanded={reviewOpen} title="Review" aria-label="Review"
               onClick={() => { setReviewOpen((open) => !open); setActionsDropdownOpen(false); setViewDropdownOpen(false) }}>
-              Review ▾
+              {icons ? <ClipboardCheck size={15} /> : 'Review ▾'}
             </button>
           )}
           {reviewOpen && (
@@ -269,13 +283,21 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
               {/* View mode */}
               <div style={{ padding: '4px 14px 2px', fontSize: 11, fontWeight: 600, color: 'var(--text-3)' }}>Messages</div>
-              {(['conversation', 'continue', 'stream', 'agents'] as const).map((mode) => (
+              {(['conversation', 'quiet', 'continue', 'stream', 'agents'] as const).map((mode) => (
                 <button key={mode} type="button" className="av-hover-control"
-                  onClick={() => { setViewMode(mode); setViewDropdownOpen(false) }}
+                  onClick={() => {
+                    if (mode === 'quiet' || viewMode === 'quiet') {
+                      const ref = { kind: 'builtin', view: mode } as const
+                      viewLibrary.choose(ref)
+                      publishWebViewStyle(webViewStyleOf(viewLibrary.specFor(ref) ?? BUILTIN_VIEW_SPECS[mode], BUILTIN_VIEW_SPECS[mode]))
+                    }
+                    setViewMode(mode)
+                    setViewDropdownOpen(false)
+                  }}
                   style={{ padding: '6px 14px', background: viewMode === mode || (mode === 'conversation' && viewMode === 'full') ? 'rgba(139,92,246,0.1)' : 'transparent', border: 0, cursor: 'pointer', color: viewMode === mode || (mode === 'conversation' && viewMode === 'full') ? 'var(--violet)' : 'var(--text-2)', fontSize: 12, textAlign: 'left' }}>
-                  {mode === 'conversation' ? 'Full' : mode === 'continue' ? 'Continue' : mode === 'stream' ? 'Stream' : 'Agents'}
+                  {mode === 'quiet' ? 'Quiet' : mode === 'conversation' ? 'Full' : mode === 'continue' ? 'Continue' : mode === 'stream' ? 'Stream' : 'Agents'}
                   <span style={{ color: 'var(--text-3)', marginLeft: 8, fontSize: 10 }}>
-                    {mode === 'conversation' ? 'all cards' : mode === 'continue' ? 'no tools' : mode === 'stream' ? 'plain text' : 'AgentsView cards'}
+                    {mode === 'quiet' ? 'focused chat' : mode === 'conversation' ? 'all cards' : mode === 'continue' ? 'no tools' : mode === 'stream' ? 'plain text' : 'AgentsView cards'}
                   </span>
                 </button>
               ))}
@@ -410,6 +432,11 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
                 display: 'flex', flexDirection: 'column', gap: 0,
               }}>
                 <div className="av-header-menu-list">
+                  {viewMode === 'quiet' && shellSlot && (
+                    <button type="button" className="av-hover-control" onClick={() => { setShowWidgets(value => !value); setActionsDropdownOpen(false) }}>
+                      {showWidgets ? 'Hide workspace bar' : 'Show workspace bar'}
+                    </button>
+                  )}
                   <button type="button" className="av-hover-control" onClick={() => { setActionsDropdownOpen(false); setViewDropdownOpen(true) }}>View settings…</button>
                   <div className="av-header-menu-toggles"><RenderFontToggle /><CodeThemeToggle /></div>
                   {!isProject && onToggleMaximized ? (
@@ -478,11 +505,12 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
         {/* Live follow toggle — the dot is the live indicator, the button is the control */}
         <Button
           onClick={toggleLiveFollow}
+          aria-label={autoFollow ? 'Pause live follow' : 'Resume live follow'}
           title={autoFollow ? 'Following new messages — click to pause' : 'Paused — click to follow new messages'}
           aria-pressed={autoFollow}
           variant="outline"
           size="sm"
-          className="av-hover-control av-ghost"
+          className="av-hover-control av-ghost av-quiet-follow"
           style={{
             flexShrink: 0,
             display: 'inline-flex',
@@ -509,7 +537,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               animation: autoFollow ? 'live-pulse 2.5s ease-in-out infinite' : undefined,
             }}
           />
-          {autoFollow ? 'Live' : 'Paused'}
+          {viewMode === 'quiet' ? (autoFollow ? null : 'Follow live') : (autoFollow ? 'Live' : 'Paused')}
         </Button>
         </div>
         </div>
@@ -517,6 +545,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
   return (
     <>
     {viewStudioOpen ? <WebViewStudio library={viewLibrary} apply={applyView} onClose={() => setViewStudioOpen(false)} /> : null}
+    {viewMode === 'quiet' && shellSlot && !showWidgets && toolbar && createPortal(<span hidden data-hide-workspace-bar />, shellSlot)}
     {headerSlot && toolbar ? createPortal(toolbar, headerSlot) : toolbar}
     </>
   )

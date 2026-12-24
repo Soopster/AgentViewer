@@ -15,6 +15,15 @@ for (const key of WEB_STYLE_FIELDS) {
   assert.ok(WEB_VIEW_FIELDS.has(key), `${key} is drawn on the web but the Studio labels it terminal-only`)
 }
 
+for (const key of ['activitySidebar', 'sessionCards', 'groupActivity', 'compactComposer', 'systemTypography', 'usageBanner', 'iconToolbar', 'reviewTabs'] as const) {
+  assert.ok(fields.get(key)?.webOnly)
+  for (const name of ['quiet', 'full'] as const) {
+    const spec = BUILTIN_VIEW_SPECS[name]
+    assert.equal(spec[key], name === 'quiet')
+    assert.deepEqual(webViewStyleOf({ ...spec, [key]: !spec[key] }, spec), { [key]: !spec[key] })
+  }
+}
+
 const published = new Set<string>(WEB_STYLE_FIELDS)
 const css = readFileSync(new URL('../app/view-style.css', import.meta.url), 'utf8')
 let rules = 0

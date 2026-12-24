@@ -16,7 +16,7 @@ import {
 
 const ACTIVITY_KEY = 'agentViewer:sidebarActivity'
 
-export function useSessionListModel(sessions: Session[], selectedKey?: string | null, keyOf?: (session: Session) => string, openSessions: readonly Session[] = [], { explorer = false, searchEnabled = true, liftActivity = true } = {}) {
+export function useSessionListModel(sessions: Session[], selectedKey?: string | null, keyOf?: (session: Session) => string, openSessions: readonly Session[] = [], { explorer = false, searchEnabled = true, liftActivity = true, includeSettled = false } = {}) {
   const startup = useWebStartup()
   const [searchText, setSearchText] = useState('')
   const [activeTag, setActiveTag] = useState<string | null>(null)
@@ -87,11 +87,11 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
     if (normalizedSearch) return { sessions, hiddenScratch: 0, hiddenSettled: 0 }
     const keep = (session: Session) => (selectedKey != null && keyOf?.(session) === selectedKey) || liveStates.has(liveStateKey(session))
     const scratch = hideScratch && activity !== 'settled' ? hideScratchSessions(sessions, keep) : { sessions, hidden: 0 }
-    const settled = showSettled || activity === 'settled' ? { sessions: scratch.sessions, hidden: 0 } : hideSettledSessions(scratch.sessions, keep)
+    const settled = includeSettled || showSettled || activity === 'settled' ? { sessions: scratch.sessions, hidden: 0 } : hideSettledSessions(scratch.sessions, keep)
     const narrowed = filterSessionsByActivity(settled.sessions, activity, (session) => liveStates.get(liveStateKey(session)), isSessionPinned)
     return { sessions: narrowed, hiddenScratch: scratch.hidden, hiddenSettled: settled.hidden }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activity, hideScratch, keyOf, liveStates, normalizedSearch, openSessions, selectedKey, sessions, showSettled, inboxVersion])
+  }, [includeSettled, activity, hideScratch, keyOf, liveStates, normalizedSearch, openSessions, selectedKey, sessions, showSettled, inboxVersion])
   const indexedSessions = useMemo(() => indexSessions(restingFilter.sessions), [indexSessions, restingFilter.sessions])
   const filteredSessions = useMemo(
     () => !normalizedSearch && !activeTag ? indexedSessions : indexedSessions.filter((session) => matchesIndexedSessionSearch(session, normalizedSearch, activeTag)),

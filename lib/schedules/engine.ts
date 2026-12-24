@@ -99,7 +99,14 @@ async function defaultRunner(schedule: Schedule): Promise<ScheduleFireResult> {
     // The session does not exist until this turn: without these a provider tries to resume it.
     Object.assign(body, { isPendingSession: true, cwd: action.cwd, ...(action.model ? { model: action.model } : {}) })
   }
-  return promptSessionUnattended(provider, sessionId, body)
+  const run = () => promptSessionUnattended(provider, sessionId, body)
+  if (action.kind === 'prompt-session' && action.instance) {
+    const { withProviderInstance } = await import('../providerInstances')
+    const { isAgentProvider } = await import('../provider')
+    if (!isAgentProvider(provider)) throw new Error('Unknown provider for scheduled session')
+    return withProviderInstance(action.instance, provider, run)
+  }
+  return run()
 }
 
 /** Runs a turn on a session with nobody watching it: what a due schedule and a watched pull request both do. */

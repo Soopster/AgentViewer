@@ -773,7 +773,8 @@ export function TranscriptCardInner({
     // The transcript pane spends two columns on its border and two more on
     // the surrounding paddingX={1}; bodyIndent is budgeted separately below.
     const streamAvailableWidth = Math.max(rightPaneWidth - 4, 16)
-    const streamWidthLimit = viewStyle.proseColumns === 'auto' ? Infinity : Number(viewStyle.proseColumns)
+    const streamWidthLimit = viewStyle.proseColumns === 'auto' || (viewStyle.messageLayout === 'quiet' && transcriptWidth === 'full')
+      ? Infinity : Number(viewStyle.proseColumns)
     const streamFullWidth = streamAvailableWidth - densityState.bodyIndent
     const streamProseWidth = Math.min(viewStyle.textWidth === 'full' ? streamFullWidth : transcriptMeasure(streamFullWidth, transcriptWidth), streamWidthLimit)
     const streamWidth = Math.max(
@@ -793,7 +794,9 @@ export function TranscriptCardInner({
     // The provider-styled prompts (codex, claude, copilot) drop the rule and the
     // indent: the band alone marks a prompt.
     const flushLeft = !viewStyle.promptRule
-    const streamMarkerWidth = (continuousMode ? 0 : 2) + streamSubagentArrows.length
+    const quietProse = viewStyle.messageLayout === 'quiet' && card.category === 'conversation'
+    const quietPrompt = quietProse && card.role === 'user'
+    const streamMarkerWidth = (continuousMode || quietProse ? 0 : 2) + streamSubagentArrows.length
     // Every continuous message starts its text in the column a prompt's text
     // does (rule + two), so prompts and replies share one left edge the way
     // opencode's do; only the prompt draws the rule.
@@ -806,10 +809,18 @@ export function TranscriptCardInner({
       ? `${slowMs >= 1000 ? `${formatDurationMs(slowMs)} · ` : ''}${formatCopilotTimestamp(card.timestampMs, viewStyle.timeFormat)}`
       : ''
     const copilotTimeWidth = timeText ? Math.max(8, timeText.length + 1) : 0
-    const streamTextWidth = continuousMode
+    // Fit single-line prompts to their terminal cells. Wrapped prose and
+    // Markdown keep the column measure so continuation lines stay aligned.
+    const promptText = quietPrompt && bodyLines.length === 1 ? bodyLines[0].text : ''
+    const shortPrompt = promptText && !promptText.includes('\n') && promptText.length <= streamWidth
+    const promptWidth = shortPrompt ? (globalThis as unknown as { Bun: { stringWidth(text: string): number } }).Bun.stringWidth(promptText) : streamWidth
+    const bubbleWidth = Math.min(streamLandmarkWidth, Math.max(5, promptWidth + 4 + streamMarkerWidth + copilotTimeWidth))
+    const streamTextWidth = quietPrompt
+      ? Math.max(1, bubbleWidth - 4 - streamMarkerWidth - copilotTimeWidth)
+      : continuousMode
       ? Math.max(streamLandmarkWidth - continuousInset - streamMarkerWidth, 12)
       : Math.max(streamWidth - streamMarkerWidth - copilotTimeWidth, 12)
-    const streamChildTextWidth = continuousMode
+    const streamChildTextWidth = quietProse ? streamTextWidth : continuousMode
       ? Math.max(streamTextWidth - 2, 10)
       : Math.max(streamWidth - 4, 10)
     // Turn separators are the rule the band replaces: a prompt on its own
@@ -828,7 +839,7 @@ export function TranscriptCardInner({
     const reasoningPreview = (compactReasoning || durationReasoning) && card.lines[1]?.text.replace(/\s+/g, ' ').trim()
     // A fixed reply glyph also fixes the prompt's (no cursor ❯); `tone` reads the reply's first line.
     const toneMarkers = viewStyle.replyMarker === 'tone'
-    const streamBaseMarker = continuousMode
+    const streamBaseMarker = continuousMode || quietProse
       ? ''
       : durationReasoning
       ? '○'
@@ -967,14 +978,15 @@ export function TranscriptCardInner({
         {streamHasBody && (
         <box
           flexDirection={markdownRow ? 'row' : 'column'}
-          width={streamLandmarkWidth}
+          width={quietPrompt ? bubbleWidth : streamLandmarkWidth}
+          alignSelf={quietPrompt ? 'flex-end' : undefined}
           // A prompt is a ruled band; everything else is unmarked prose indented
           // to the prompt's text column. The band's vertical padding is what
           // makes it read as a panel rather than a highlighted line.
           border={card.role === 'user' && !flushLeft ? ['left'] : []}
           borderStyle={card.role === 'user' ? viewStyle.promptRuleStyle : undefined}
           borderColor={card.role === 'user' ? theme.cyan : undefined}
-          paddingLeft={flushLeft ? 0 : continuousMode
+          paddingLeft={quietPrompt ? 2 : flushLeft ? 0 : continuousMode
             ? card.role === 'user' ? continuousInset - 1 : continuousInset
             : card.role === 'user'
               ? Math.max(densityState.bodyIndent - 1, 0)
@@ -1068,7 +1080,7 @@ export function TranscriptCardInner({
             ? 0
             : Math.min(line.text.length - line.text.trimStart().length, 16, Math.max(streamChildTextWidth - 12, 0))
           const connector = (okRowHidden || activityToolHeader) && lineIndex === 0 ? tree.last : streamContinuationMarker(line, tree.last)
-          const continuationMarker = `${continuousMode ? '  ' : connector}${' '.repeat(hang)}`
+          const continuationMarker = `${quietProse ? '' : continuousMode ? '  ' : connector}${' '.repeat(hang)}`
           const lineText = hang > 0 ? line.text.slice(hang) : line.text
           const lineWidth = streamChildTextWidth - hang
           const lineColor = thinkingColor(line, viewStyle, theme) ?? transcriptColor(line, theme)

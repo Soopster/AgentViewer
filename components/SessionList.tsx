@@ -13,6 +13,7 @@ import { SessionContextMenu, type SessionMenuState } from './session-list/Sessio
 import { CoordinatorFilters, coordinatorSummary, SidebarCoordinatorRuns } from './session-list/SidebarCoordinatorRuns'
 import { useCoordinatorRail } from './session-list/useCoordinatorRail'
 import { type SessionListProps, type CollapsedPanel } from './session-list/types'
+import { ActivitySidebar } from './session-list/ActivitySidebar'
 import { SessionRow } from './session-list/SessionRow'
 import { SessionRowGroup } from './session-list/SessionRowGroup'
 import { useSidebarSubagents } from './session-list/useSidebarSubagents'
@@ -50,7 +51,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { cn } from '@/lib/utils'
-import { BookOpen, Bot, Command, GitBranch, LayoutDashboard, ListTree, Search, SlidersHorizontal, X } from 'lucide-react'
+import { SquarePen, Settings, BookOpen, Bot, Command, GitBranch, LayoutDashboard, ListTree, Search, SlidersHorizontal, X } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import { useSessionListModel } from './session-list/useSessionListModel'
 
@@ -69,6 +70,7 @@ function SessionListInner({
   providerInstances,
   switchingProvider,
   selectedId,
+  quietMode,
   selectedProject,
   selectedDashboard = null,
   teamAttention,
@@ -95,6 +97,7 @@ function SessionListInner({
   spacesSlot,
 }: SessionListProps) {
   const pluginDashboards = usePluginDashboards()
+  const [showSidebarTools, setShowSidebarTools] = useState(false)
   const { state: sidebarState, width: sidebarWidth, setWidth: setSidebarWidth, applyWidth, setOpen } = useSidebar()
   const collapsed = sidebarState === 'collapsed'
   const colorTreatment = useSyncExternalStore<ColorTreatment>(
@@ -158,13 +161,15 @@ function SessionListInner({
   const [railSection, setRailSection] = useState<Exclude<RailSection, 'coordinator'>>('sessions')
   const section = sidebarTab === 'coordinator' ? 'coordinator'
     : railSection === 'spaces' && !spacesSlot ? 'sessions' : railSection
+  const activitySidebar = (viewStyle.activitySidebar ?? quietMode) && !showSidebarTools && !sectionsEnabled && !explorer && sidebarTab === 'sessions'
+  const sessionCards = viewStyle.sessionCards ?? quietMode
   const searchEnabled = !sectionsEnabled || section === 'search'
   const fixedSection = sectionsEnabled && (section === 'open' || section === 'active' || section === 'spaces')
   const {
     searchText, setSearchText, activeTag, setActiveTag, sortMode, setSortMode, filteredSessions, groups, childrenByParentId,
     showProviderPerRow, timeEntries, popularTags, hideScratch, setHideScratch, showSettled, setShowSettled, activity, setActivity,
     hiddenScratch, hiddenSettled, liftedGroups, liveStates,
-  } = useSessionListModel(sessions, selectedId, sessionTabKey, openSessions, { explorer, searchEnabled, liftActivity: !sectionsEnabled })
+  } = useSessionListModel(sessions, selectedId, sessionTabKey, openSessions, { explorer, searchEnabled, liftActivity: !sectionsEnabled, includeSettled: !!activitySidebar })
   const openRows = useMemo(() => explorer || sectionsEnabled
     ? openTranscriptSessions(openSessions ?? [], sessions, sessionTabKey) : [], [explorer, sectionsEnabled, openSessions, sessions])
   const activeRows = useMemo(() => sectionsEnabled
@@ -226,7 +231,8 @@ function SessionListInner({
   const windowRows = filteredSessions.length > SESSION_WINDOW_THRESHOLD
   const sidebarRows = useMemo(() => ({
     windowRows,
-    compact: compactRows || explorer,
+    sessionCards,
+    compact: compactRows || explorer || !!activitySidebar,
     explorer,
     liveStates,
     subagentSummaries,
@@ -234,7 +240,7 @@ function SessionListInner({
     openMenu: (session: Session, point: { x: number; y: number }) => setSessionMenu({ session, ...point }),
     renameKey,
     clearRename: () => setRenameKey(null),
-  }), [compactRows, explorer, liveStates, openSessions, renameKey, subagentSummaries, windowRows])
+  }), [activitySidebar, sessionCards, compactRows, explorer, liveStates, openSessions, renameKey, subagentSummaries, windowRows])
 
   useEffect(() => {
     if (previousProviderRef.current === provider) return
@@ -960,6 +966,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
     <ShowProviderContext.Provider value={mixedProviders}>
     <div
       ref={rootRef}
+      data-activity-sidebar={activitySidebar || undefined}
       style={{
         width: '100%',
         minWidth: 0,
@@ -986,6 +993,16 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
         }}
       />
       <SidebarHeader>
+        {activitySidebar ? <div className="av-activity-search">
+          <Search size={15} />
+          <input ref={searchInputRef} aria-label="Search sessions" placeholder="Search" value={searchText}
+            onChange={event => setSearchText(event.target.value)} />
+          {(searchText || activeTag) && <button aria-label="Clear search" onClick={() => { setSearchText(''); setActiveTag(null) }}><X size={14} /></button>}
+          <button title="Sidebar tools" aria-label="Sidebar tools" onClick={() => setShowSidebarTools(true)}>
+            <img src="/icon.png" alt="" width={16} height={16} />
+          </button>
+          {onNewSession && <button disabled={creatingSession} title="New session" aria-label="Start a new agent session" onClick={onNewSession}><SquarePen size={16} /></button>}
+        </div> : <>
         <div
           className="grid gap-2 border-b border-[var(--border)] px-3 py-2"
           style={{
@@ -997,6 +1014,8 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
               <img src="/icon.png" alt="" width={16} height={16} className="rounded-sm" />
               <span>Agent Viewer</span>
             </div>
+            <button type="button" className="av-quiet-sidebar-tools" style={viewStyle.activitySidebar ? { display: 'block' } : undefined} aria-label="Sidebar tools"
+              title="Sidebar tools" aria-expanded={showSidebarTools} onClick={() => setShowSidebarTools(open => !open)}>···</button>
             <ThemeToggle />
             <SidebarTrigger
               title="Collapse sidebar"
@@ -1192,11 +1211,15 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
             </Popover>
           </div>
         </div>}
+      </>}
       </SidebarHeader>
       {!collapsed && (
         <SidebarContent className="mr-1.5 scroll-pt-10 overflow-x-hidden">
           <SidebarRowsContext.Provider value={sidebarRows}>
-          {(!sectionsEnabled || section === 'spaces') && spacesSlot}
+          {activitySidebar ? <ActivitySidebar entries={filteredSessions} selectedId={selectedId}
+            revealKey={scrollToSessionRequest?.sessionKey} searching={!!searchText.trim() || !!activeTag}
+            loading={loading} error={error} renderRow={renderSessionRow} /> : <>
+          {(!sectionsEnabled || section === 'spaces') && spacesSlot && <div className="av-sidebar-spaces contents">{spacesSlot}</div>}
           {!sectionsEnabled && <div role="tablist" aria-label="Sidebar" className="sticky top-0 z-10 flex gap-1 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
             {(['sessions', 'coordinator'] as const).map((tab) => (
               <button key={tab} type="button" role="tab" aria-selected={sidebarTab === tab} data-testid={`sidebar-tab-${tab}`} onClick={() => setSidebarTab(tab)}
@@ -1353,6 +1376,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
             </div>
           )}
           </>}
+          </>}
           {sessionMenu ? (
             <SessionContextMenu menu={sessionMenu} onClose={() => setSessionMenu(null)} onOpen={onSelect}
               onRename={(session) => setRenameKey(sessionTabKey(session))} />
@@ -1363,7 +1387,13 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
       {!collapsed && (
         <SidebarFooter>
           {railEdge === 'bottom' && activityBar}
-          {!fixedSection && (
+          {activitySidebar ? <div className="av-activity-footer">
+            <button title="Sidebar settings" aria-label="Sidebar settings" onClick={() => setShowSidebarTools(true)}><Settings size={15} /></button>
+            <button title="Git status" aria-label="Open git status" disabled={!canOpenGit} onClick={onOpenGit}><GitBranch size={15} /></button>
+            <button title="Command palette" aria-label="Open command palette" onClick={onOpenCommandPalette}><Command size={15} /></button>
+            <button title="Coordinator" aria-label="Coordinator" onClick={() => { setShowSidebarTools(true); setSidebarTab('coordinator') }}><ListTree size={15} /></button>
+            <SidebarTrigger title="Collapse sidebar" className="ml-auto" />
+          </div> : !fixedSection && (
           <div
             style={{
               padding: '7px 12px',

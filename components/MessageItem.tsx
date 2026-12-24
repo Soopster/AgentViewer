@@ -14,7 +14,7 @@ import '@/lib/plugins/uiInteractionsWeb'
 import { TOOL_COLORS, toolColor, useColorTreatment, washBg } from './message-item/appearance'
 import { formatStableMessageTime, formatLocalMessageTime, formatClockShort, formatDurationShort, fmtTokens, safeJson } from './message-item/format'
 import { canonicalToolName, parseMcpToolName, isMcpToolName, resultToString, summarizeAgentsTool, streamToolOutputSummary, lineCount, agentsToolMetaBadges, normalizeToolThreadForNativeCard } from './message-item/toolModel'
-import { streamToolStatus, isStreamActivityThread, streamActivitySummary, isStreamFileUpdateThread, streamFileUpdateData, dedupeStreamToolThreads } from './message-item/streamModel'
+import { isQuietActivity, streamToolStatus, isStreamActivityThread, streamActivitySummary, isStreamFileUpdateThread, streamFileUpdateData, dedupeStreamToolThreads } from './message-item/streamModel'
 import { ClaudeSystemCard } from './message-item/ClaudeSystemCard'
 
 import { AsyncQuestionCard } from './AsyncQuestionCard'
@@ -4313,7 +4313,7 @@ function MarkdownBody({ text }: { text: string }) {
   const [project] = useState(createMarkdownProjector)
   const blocks = useMemo(() => project(text), [project, text])
   return (
-    <div style={{ fontSize: 15, wordBreak: 'break-word', lineHeight: 1.75 }}>
+    <div className="av-message-prose" style={{ fontSize: 15, wordBreak: 'break-word', lineHeight: 1.75 }}>
       {blocks.map((block, i) => (
         // Keyed by position: a block's index is stable while it is being
         // written, and its content is the memo's own input. Keying by content
@@ -4359,6 +4359,13 @@ function RenderText({ block }: { block: TextBlock }) {
 function RenderThinking({ block }: { block: ThinkingBlock }) {
   const viewStyle = useWebViewStyle()
   const [open, setOpen] = useState(false)
+  if (use(ViewModeContext) === 'quiet' && !block.reasoning) {
+    if (!block.thinking.trim()) return null
+    return <details className="av-quiet-thought">
+      <summary>Thinking</summary>
+      <MarkdownBody text={block.thinking} />
+    </details>
+  }
   if (viewStyle.thinking === 'duration' && !open) {
     return (
       <div className="av-thinking">
@@ -5430,7 +5437,7 @@ const ROLE_STYLE = {
 } as const
 
 export type MessageDensity = 'comfortable' | 'balanced' | 'dense'
-export type WebViewMode = 'conversation' | 'full' | 'continue' | 'stream' | 'agents'
+export type WebViewMode = 'quiet' | 'conversation' | 'full' | 'continue' | 'stream' | 'agents'
 
 type DensityConfig = { msgGap: number; blockGap: number; labelGap: number; dotGap: number }
 
@@ -5521,12 +5528,42 @@ function useDiffPresentation(): [PierreDiffPresentation, PierreDiffStyle, () => 
   return [presentation, diffStyle, toggleDiffStyleOverride]
 }
 
+function quietBlocks(blocks: ThreadedBlock[], group: boolean) {
+  const nodes: React.ReactNode[] = []
+  for (let i = 0; i < blocks.length;) {
+    const block = blocks[i]
+    if (!isQuietActivity(block)) {
+      nodes.push(renderBlock(block, i++))
+      continue
+    }
+    const threads = [block]
+    i++
+    while (group && i < blocks.length) {
+      const next = blocks[i]
+      if (!isQuietActivity(next)) break
+      threads.push(next)
+      i++
+    }
+    const rows = threads.map(thread => <StreamToolRow key={thread.toolUse.id} thread={thread} />)
+    if (threads.length === 1) nodes.push(rows[0])
+    else {
+      const commands = threads.every(thread => canonicalToolName(thread.toolUse.name) === 'Bash')
+      nodes.push(<details className="av-activity-summary" key={block.toolUse.id}>
+        <summary>{commands ? `Ran ${threads.length} commands` : `Completed ${threads.length} tool calls`}</summary>
+        {rows}
+      </details>)
+    }
+  }
+  return nodes
+}
+
 function MessageItemInner({ message, showSession }: { message: ThreadedMessage; showSession?: boolean }) {
   const hydrated = use(HydrationContext)
   const turnDurations = use(TurnDurationContext)
   const turnDurationMs = turnDurations?.get(message.uuid)
   const dc = use(MessageDensityContext)
   const viewMode = use(ViewModeContext)
+  const groupActivity = useWebViewStyle().groupActivity ?? viewMode === 'quiet'
   const isBridgeMessage = message.origin?.kind === 'bridge'
   const style = ROLE_STYLE[message.role]
   const flatItem = useColorTreatment() === 'flat'
@@ -5592,7 +5629,7 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
       {/* Right column */}
       <div className="msg-body" style={{ flex: 1, minWidth: 0 }}>
         {/* Label row */}
-        <div className="msg-label" style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: dc.labelGap }}>
+        <div className="msg-label" data-essential={message.aborted || message.resumeReason || message.subagentRetry || message.origin?.kind || showSession || message.role === 'system' || undefined} style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: dc.labelGap }}>
           <span
             style={{
               fontSize: 12,
@@ -5786,7 +5823,7 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
 
         {/* Content blocks */}
         <div className="msg-blocks" style={{ display: 'flex', flexDirection: 'column', gap: dc.blockGap }}>
-          {message.blocks.map((block, i) => renderBlock(block, i))}
+          {viewMode === 'quiet' || groupActivity ? quietBlocks(message.blocks, groupActivity) : message.blocks.map(renderBlock)}
         </div>
       </div>
     </div>

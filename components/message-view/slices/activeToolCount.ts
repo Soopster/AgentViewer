@@ -14,6 +14,7 @@ import { type QueuedWebSend, type PendingMessageBaseline, type LiveToolActivity 
 import { liveTurnStatusText, type LiveTurnStatus } from '@/lib/liveTurnStatus'
 
 export type UseActiveToolCountGroupContext = {
+  compactComposer?: boolean
   liveToolActivities: LiveToolActivity[]
   modelsLoading: boolean
   selectedModel: string
@@ -63,7 +64,7 @@ export function useActiveToolCountGroup(ctx: UseActiveToolCountGroupContext) {
     ? composerConfig.placeholderStreaming
     : activeToolCount > 0
     ? `${composerConfig.label} is using ${activeToolCount} tool${activeToolCount === 1 ? '' : 's'}…`
-    : 'Ask for changes, send follow-ups, or attach images'
+    : ctx.compactComposer ? 'Ask anything. @ files, / commands' : 'Ask for changes, send follow-ups, or attach images'
   const composerRuntime = useMemo(() => deriveComposerRuntimeState({
     hasSession: Boolean(session),
     preparing: modelsPending,

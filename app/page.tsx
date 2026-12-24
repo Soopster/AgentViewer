@@ -84,6 +84,7 @@ function Viewer() {
   const {
     creating: creatingNewSession, error: sessionsError, clearError: clearCreationError, create: createSession,
   } = useSessionCreation()
+  const [quietMode, setQuietMode] = useState(false)
   const [sessionScope, setSessionScope] = useState<SessionScopeMode>('all')
   const {
     selectedSession, openTabSessions, selectedTabKey, selectedProject, targetMessage, dashboardTab,
@@ -558,6 +559,7 @@ function Viewer() {
       <div suppressHydrationWarning style={{ display: 'flex', height: '100vh' }}>
         {!isMessageViewMaximized && <Sidebar variant="inset">
           <SessionList
+            quietMode={quietMode}
             openSessions={openTabSessions}
             sessions={sessions}
             loading={loadingSessions}
@@ -609,6 +611,7 @@ function Viewer() {
                   </DashboardViews>
                 ) : (
                   <MessageView
+                    onQuietModeChange={setQuietMode}
                     messages={messages}
                     loading={loadingMessages}
                     transcriptError={selectedProject ? undefined : transcriptError}

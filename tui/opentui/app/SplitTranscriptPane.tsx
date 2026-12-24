@@ -1376,6 +1376,10 @@ export function SplitTranscriptPaneInner({
           <text fg={theme.red} wrapMode="none">{fitText(error ?? 'Failed to load transcript', innerWidth)}</text>
         ) : status === 'loading' && allPaneCards.length === 0 ? (
           <Spinner label={fitText('Loading…', innerWidth)} fg={theme.dim} />
+        ) : allPaneCards.length === 0 && viewSpec.messageLayout === 'quiet' ? (
+          <box width="100%" height={bodyRows} alignItems="center" justifyContent="center">
+            <text fg={theme.text} wrapMode="none">{fitText(`What should we build in ${session.cwd?.split(/[\/]/).filter(Boolean).at(-1) || 'this project'}?`, innerWidth)}</text>
+          </box>
         ) : allPaneCards.length === 0 ? (
           <text fg={theme.dim} wrapMode="none">{fitText('No messages yet', innerWidth)}</text>
         ) : (

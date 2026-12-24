@@ -54,7 +54,7 @@ const DETAIL = {
   info: null,
   rawMessages: [],
   threadedMessages: [],
-  transcriptCards: [CARD, PROSE_CARD],
+  transcriptCards: [{ ...PROSE_CARD, key: 'question', role: 'user' as const, lines: [{ text: 'Hello world', tone: 'default' as const }], expandedLines: [{ text: 'Hello world', tone: 'default' as const }] }, CARD, PROSE_CARD],
   transcriptCardsDensity: 'balanced' as const,
   transcriptCardsShowToolCalls: true,
   contextUsage: null,
@@ -120,7 +120,7 @@ try {
   assertBorderless(CARD.key, 'Initial Chat')
   assertBorderless(PROSE_CARD.key, 'Initial Chat')
 
-  // Chat is the final menu item; Agents is immediately above it. Both reuse
+  // In the view menu, Agents is immediately above it. Both reuse
   // this technical card's key, which exercises the native prop transition.
   act(() => { setup.mockInput.pressKey('v') })
   await settle()
@@ -146,6 +146,37 @@ try {
     throw new Error(`Returned Chat still painted the Agents card border:\n${setup.captureCharFrame()}`)
   }
 
+  act(() => { setup.mockInput.pressKey('v') })
+  await settle()
+  act(() => { setup.mockInput.pressArrow('down') })
+  act(() => { setup.mockInput.pressEnter() })
+  await settle(350)
+  for (const width of [120, 180, 90]) {
+    act(() => { setup.resize(width, 40) })
+    await settle(300)
+    const frame = setup.captureCharFrame()
+    const lines = frame.split('\n')
+    const column = (label: string) => lines.find(line => line.includes(label))?.indexOf(label) ?? -1
+    const dock = setup.renderer.root.findDescendantById('composer-dock')
+    if (!dock || dock.width > 84 || column('Done.') < 0 || column('Hello world') <= column('Done.') || !frame.includes('Ran 1 shell command')) {
+      throw new Error(`Quiet layout at ${width}:\n${frame}`)
+    }
+  }
+  act(() => { setup.resize(180, 40) })
+  await settle()
+  const toggleWidth = async () => {
+    act(() => { setup.mockInput.pressKey('W', { shift: true }) })
+    await settle()
+    const dock = setup.renderer.root.findDescendantById('composer-dock')
+    const prompt = setup.captureCharFrame().split('\n').find(line => line.includes('Hello world'))
+    if (!dock || !prompt) throw new Error(setup.captureCharFrame())
+    return { width: dock.width, prompt: prompt.indexOf('Hello world') }
+  }
+  const centered = await toggleWidth()
+  const full = await toggleWidth()
+  if (centered.width !== 84 || full.width <= centered.width || full.prompt <= centered.prompt) {
+    throw new Error(JSON.stringify({ centered, full }))
+  }
   console.log('OpenTUI chat view border smoke passed')
 } finally {
   act(() => { setup.renderer.destroy() })

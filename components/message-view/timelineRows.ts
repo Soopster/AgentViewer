@@ -1,4 +1,5 @@
 'use client'
+import { isQuietActivity } from '../message-item/streamModel'
 import { messageToCopyText } from '../../lib/threadedMessageText'
 import type { ThreadedMessage } from '../../lib/threading'
 import type { SessionMessage, ContentBlock, ToolResultBlock } from '../../lib/types'
@@ -54,7 +55,7 @@ export function rowContainsMessage(row: TimelineRow, messageId: string | null | 
   if (!messageId) return false
   return row.message.uuid === messageId || row.groupedMessageIds?.includes(messageId) === true
 }
-export function groupAgentsToolRows(rows: TimelineRow[]): TimelineRow[] {
+export function groupAgentsToolRows(rows: TimelineRow[], quiet = false): TimelineRow[] {
   const grouped: TimelineRow[] = []
   let pending: TimelineRow[] = []
 
@@ -69,7 +70,7 @@ export function groupAgentsToolRows(rows: TimelineRow[]): TimelineRow[] {
     const last = pending[pending.length - 1]
     const blocks = pending.flatMap((row) => row.message.blocks)
     grouped.push({
-      key: `agents-tools:${first.key}:${last.key}:${pending.length}`,
+      key: `${quiet ? 'quiet' : 'agents'}-tools:${first.key}:${last.key}:${pending.length}`,
       message: {
         ...first.message,
         uuid: first.message.uuid,
@@ -84,7 +85,20 @@ export function groupAgentsToolRows(rows: TimelineRow[]): TimelineRow[] {
   }
 
   for (const row of rows) {
-    if (isAgentsToolOnlyRow(row)) {
+    if (quiet) {
+      const first = pending[0]?.message
+      const message = row.message
+      if (row.live || row.activityDetail || row.previewBadge || row.showSession || row.dimmed ||
+          message.role !== 'assistant' || message.aborted || message.resumeReason || message.origin ||
+          !message.blocks.length || !message.blocks.every(isQuietActivity)) {
+        flush()
+        grouped.push(row)
+        continue
+      }
+      if (first && (first.sessionId !== message.sessionId || first.provider !== message.provider ||
+          first.providerInstanceId !== message.providerInstanceId || pending.length >= 50)) flush()
+      pending.push(row)
+    } else if (isAgentsToolOnlyRow(row)) {
       pending.push(row)
     } else {
       flush()
