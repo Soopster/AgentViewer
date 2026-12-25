@@ -17,7 +17,7 @@ import {
   streamToolDetailLine, streamToolSummaryName, streamToolSummarySegments, treeActivityPreview,
 } from './transcriptRows'
 import {
-  coordinatorStatusMarker, relabelToolSegments, restyleStatusSegments, styleGlyph,
+  streamToolCardMarker, coordinatorStatusMarker, relabelToolSegments, restyleStatusSegments, styleGlyph,
   terminalSelectionColors, transcriptColor, treeConnectors,
 } from './transcriptStyle'
 import { AnimatedCells, CellHost } from './cellAnimation'
@@ -142,7 +142,7 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
   )
   if (compactSummary) return (
     <text fg={theme.muted} wrapMode="none" selectable {...selectionColors}>
-      {fitText(`  ${compactSummary}`, width)}
+      {fitText(`${viewStyle.mutedTools ? '✓ ' : '  '}${compactSummary}`, width)}
     </text>
   )
   if (runningTool) return (
@@ -181,6 +181,9 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
       {header && !hasSingleStreamActivity ? renderRows('header', undefined, [header], operationRunning) : null}
       {toolCards.map((toolCard, toolIndex) => {
         let segments = relabelToolSegments(restyleStatusSegments(streamToolSummarySegments(toolCard, theme), viewStyle), viewStyle)
+        if (viewStyle.mutedTools && !operationFailed && !operationRunning && streamToolCardMarker(toolCard) === '●') {
+          segments = segments.map((segment, i) => ({ ...segment, text: i ? segment.text : '✓ ', fg: theme.muted, attributes: 0 }))
+        }
         if (activityLog && toolCard.pending) {
           segments.splice(1, 0, { text: 'Running · ', fg: theme.amber })
         }

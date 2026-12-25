@@ -1,10 +1,8 @@
 'use client'
-// What the shown view changes about the web's drawing. Only fields a view
-// changes from its base are published, so the built-in views keep the web's own
-// look. Components read them with `useWebViewStyle`; plain styling is done in
+// Publish differences from the renderer defaults and shared presentation defaults. Components read them with `useWebViewStyle`; plain styling is done in
 // app/view-style.css from the matching `data-view-*` attributes on <html>.
 import { useSyncExternalStore } from 'react'
-import type { ViewSpec, ViewSpecKey } from '@/tui/viewSpec'
+import { BUILTIN_VIEW_SPECS, PRESENTATION_DEFAULTS, PRESENTATION_KEYS, type ViewSpec, type ViewSpecKey } from '@/tui/viewSpec'
 
 export type WebViewStyle = Partial<ViewSpec>
 
@@ -16,7 +14,7 @@ export const WEB_STYLE_FIELDS = [
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
   'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',
-  'iconToolbar', 'reviewTabs', 'activitySidebar', 'sessionCards', 'groupActivity', 'compactComposer', 'systemTypography', 'usageBanner',
+  ...PRESENTATION_KEYS,
   'messageLayout', 'promptTimestamps', 'replyTimestamps', 'turnFooter', 'completedTurnHint', 'liveReasoning', 'streamReveal', 'scrollbar',
   'tabIcons', 'borders', 'borderTheme', 'showToolCalls', 'sidebarView', 'sidePanel',
 ] as const satisfies readonly ViewSpecKey[]
@@ -43,7 +41,13 @@ function writeAttributes(style: WebViewStyle) {
 
 export function webViewStyleOf(spec: ViewSpec, base: ViewSpec): WebViewStyle {
   const style: Record<string, unknown> = {}
-  for (const key of WEB_STYLE_FIELDS) if (spec[key] !== base[key]) style[key] = spec[key]
+  // Bubble layouts use the conversation renderer regardless of their original base.
+  // Compare against its native defaults so identical specs publish identical styles.
+  const defaults = {
+    ...(spec.messageLayout === 'bubbles' || base.messageLayout === 'bubbles' ? BUILTIN_VIEW_SPECS.conversation : base),
+    ...PRESENTATION_DEFAULTS,
+  }
+  for (const key of WEB_STYLE_FIELDS) if (spec[key] !== defaults[key]) style[key] = spec[key]
   return style as WebViewStyle
 }
 

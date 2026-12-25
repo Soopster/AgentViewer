@@ -234,8 +234,8 @@ type ComposerShellProps = {
 export function ComposerShell(props: ComposerShellProps) {
   const disabledPlugins = useDisabledPlugins()
   const style = useWebViewStyle()
-  const compact = style.compactComposer ?? props.viewMode === 'quiet'
-  const showLimits = style.usageBanner ?? props.viewMode === 'quiet'
+  const compact = style.compactComposer ?? false
+  const showLimits = style.usageBanner ?? false
   const { composerAccessories } = props
   const viewStrip = useComposerStripSpec()
   const {
@@ -405,7 +405,7 @@ export function ComposerShell(props: ComposerShellProps) {
           // tracks the width mode: a readable measure when centered, the whole
           // window when full.
           ['--av-composer-measure' as string]: timelineWidth === 'centered'
-            ? (viewMode === 'stream' ? '900px' : '1040px')
+            ? (style.centeredWidth && style.centeredWidth !== 'auto' ? style.centeredWidth + 'px' : viewMode === 'stream' ? '900px' : '1040px')
             : '100%',
           padding: '12px clamp(16px, 4vw, 48px) 14px',
           borderTop: '1px solid color-mix(in srgb, var(--border) 72%, transparent)',
@@ -1077,7 +1077,7 @@ export function ComposerShell(props: ComposerShellProps) {
               />
             </div>
             <div className="av-web-composer-toolbar">
-              <ComposerAddMenu quiet={compact}
+              <ComposerAddMenu compact={compact}
                 attachmentPanelOpen={attachmentPanelOpen}
                 onToggleAttachments={() => setAttachmentPanelOpen((open) => !open)}
                 commands={WEB_COMPOSER_PLUGIN_COMMANDS.filter(command => !disabledPlugins.has(command.pluginId) && (command.requires !== 'session' || Boolean(session && !isProject)) && canOfferWebPluginCommand(command, session, pluginServices))}
@@ -1085,9 +1085,9 @@ export function ComposerShell(props: ComposerShellProps) {
               />
             <div className="av-web-composer-controls" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
               {compact ? (
-                <QuietModelPicker {...props}>
+                <CompactModelPicker {...props}>
                   {providerControls}
-                </QuietModelPicker>
+                </CompactModelPicker>
               ) : <>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 220px', minWidth: 0 }}>
                 <Label className="sr-only">Model</Label>
@@ -1367,7 +1367,7 @@ export function ComposerShell(props: ComposerShellProps) {
 }
 
 
-function QuietModelPicker({ activeProvider, selectedPermissionMode, selectedCodexApproval, selectedCopilotMode, modelOptions, selectedModelValue, commitClaudeModelSelection,
+function CompactModelPicker({ activeProvider, selectedPermissionMode, selectedCodexApproval, selectedCopilotMode, modelOptions, selectedModelValue, commitClaudeModelSelection,
   effortOptions, selectedEffort, setSelectedEffort, children }: Pick<ComposerShellProps,
   'selectedPermissionMode' | 'selectedCodexApproval' | 'selectedCopilotMode' | 'activeProvider' | 'modelOptions' | 'selectedModelValue' | 'commitClaudeModelSelection' |
   'effortOptions' | 'selectedEffort' | 'setSelectedEffort'> & { children: ReactNode }) {
@@ -1380,15 +1380,15 @@ function QuietModelPicker({ activeProvider, selectedPermissionMode, selectedCode
   const matches = modelOptions.filter(model => (model.displayName + ' ' + model.value).toLowerCase().includes(query.trim().toLowerCase()))
   return <Popover onOpenChange={() => setQuery('')}>
     <PopoverTrigger asChild>
-      <button type="button" className="av-quiet-model av-hover-control" aria-label="Model and reasoning">
+      <button type="button" className="av-compact-model av-hover-control" aria-label="Model and reasoning">
         <ProviderIcon provider={activeProvider} size={16} />
         {risk && <small style={{color: 'var(--amber)'}}>{risk}</small>}
         <span>{selected?.displayName || selectedModelValue || 'Model'}</span>
         {effortOptions.length > 0 && <small>{selectedEffort === 'auto' ? 'Auto' : effortLabel(selectedEffort)}</small>}
       </button>
     </PopoverTrigger>
-    <PopoverContent side="top" align="end" className="av-quiet-model-menu" aria-label="Model and reasoning">
-      <div className="av-quiet-model-list">
+    <PopoverContent side="top" align="end" className="av-compact-model-menu" aria-label="Model and reasoning">
+      <div className="av-compact-model-list">
         <input type="search" placeholder="Search models" aria-label="Search models" value={query} onChange={event => setQuery(event.target.value)} />
         {matches.map(model => <button type="button" key={model.value} aria-pressed={model.value === selectedModelValue}
           title={model.description} onClick={() => commitClaudeModelSelection(model.value)}>
@@ -1396,14 +1396,14 @@ function QuietModelPicker({ activeProvider, selectedPermissionMode, selectedCode
         </button>)}
         {!matches.length && <p>{modelOptions.length ? 'No matching models' : 'No models available'}</p>}
       </div>
-      {effortOptions.length > 0 && <div className="av-quiet-effort">
+      {effortOptions.length > 0 && <div className="av-compact-effort">
         <p>Reasoning</p>
         {(['auto', ...effortOptions] as const).map(level => <button type="button" key={level}
           aria-pressed={level === selectedEffort} onClick={() => setSelectedEffort(level)}>
           {level === 'auto' ? 'Auto' : effortLabel(level)}
         </button>)}
       </div>}
-      <div className="av-quiet-model-settings">{children}</div>
+      <div className="av-compact-model-settings">{children}</div>
     </PopoverContent>
   </Popover>
 }

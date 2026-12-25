@@ -50,11 +50,12 @@ const PROSE_CARD: TuiTranscriptCard = {
   searchText: 'Done.',
   searchHaystackLower: 'done.',
 }
+const promptLines = ['[local image] /private/tmp/codex-clipboard-sample.png', 'Hello world'].map(text => ({ text, tone: 'default' as const }))
 const DETAIL = {
   info: null,
   rawMessages: [],
   threadedMessages: [],
-  transcriptCards: [{ ...PROSE_CARD, key: 'question', role: 'user' as const, lines: [{ text: 'Hello world', tone: 'default' as const }], expandedLines: [{ text: 'Hello world', tone: 'default' as const }] }, CARD, PROSE_CARD],
+  transcriptCards: [{ ...PROSE_CARD, key: 'question', role: 'user' as const, lines: promptLines, expandedLines: promptLines }, CARD, PROSE_CARD],
   transcriptCardsDensity: 'balanced' as const,
   transcriptCardsShowToolCalls: true,
   contextUsage: null,
@@ -158,7 +159,7 @@ try {
     const lines = frame.split('\n')
     const column = (label: string) => lines.find(line => line.includes(label))?.indexOf(label) ?? -1
     const dock = setup.renderer.root.findDescendantById('composer-dock')
-    if (!dock || dock.width > 84 || column('Done.') < 0 || column('Hello world') <= column('Done.') || !frame.includes('Ran 1 shell command')) {
+    if (!dock || dock.width > 84 || column('Done.') < 0 || column('Hello world') <= column('Done.') || !frame.includes('✓ Ran 1 shell command') || !frame.includes('[Image attachment]') || frame.includes('codex-clipboard')) {
       throw new Error(`Quiet layout at ${width}:\n${frame}`)
     }
   }

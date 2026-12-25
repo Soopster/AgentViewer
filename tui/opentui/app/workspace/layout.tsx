@@ -382,6 +382,7 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
           onSelect={session => { selectTabSession(session); setFocusedPane('messages') }} onClose={closeSessionTab} />
       }}</Drawn> : null}
           explorer={railExplorer}
+          actions={viewSpec.activitySidebar && !railExplorer && !railSectionsOn ? viewSpec.sidebarFooter : 'hidden'}
           sections={railSectionsOn ? {
           current: railSection, barEdge: viewSpec.railSections === 'top' ? 'top' : 'bottom',
           heading: <RailSectionHeading section={railSection} width={sidebarWidth} theme={railTheme} newIcon={tuiIcon(railIconSet, 'new-session', '+')} onNewSession={openNewSessionModal} />,
@@ -600,6 +601,8 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
         const tuiEffort = tuiEffortCell.get(), composerWaitingStatusSeed = composerWaitingStatusSeedCell.get()
         return <ComposerStatusStack
           presentationHidesComposer={presentationHidesComposer}
+          usageBanner={viewSpec.usageBanner}
+          messages={viewSpec.usageBanner ? sessionDetail?.rawMessages : undefined}
           liveStatus={liveStatus}
           visibleComposerSending={visibleComposerSending}
           theme={theme}
@@ -679,7 +682,7 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
         composerDockBackground={composerDockBackground}
         fullscreenMode={fullscreenMode}
         composerDockRouted={composerDockRouted}
-        hideDockTitle={!viewSpec.composerTitle}
+        hideDockTitle={!viewSpec.composerTitle || viewSpec.compactComposer}
         stripStatRowCell={stripStatRowCell} composerStripCell={composerStripCell}
         dockBorderStyle={viewSpec.composerBorder === 'square' || viewSpec.composerBorder === 'rules' ? 'single' : viewSpec.composerBorder}
         dockBorderRules={viewSpec.composerBorder === 'rules'}
@@ -689,7 +692,8 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
         theme={theme}
         composerTurnStatusInBorder={composerTurnStatusInBorder}
         onComposerTargetClick={openComposerTargetMenu}
-        composerTargetMessage={composerTerminalTargets.length > 0 ? `To: ${composerTerminalTargets.length === 1 ? `terminal ${composerTerminalTargets[0]!.name}` : `${composerTerminalTargets.length} terminals · ${composerTerminalTargets.map(target => target.name).join(', ')}`}` : composerTargetMessage}
+        composerTargetMessage={composerTerminalTargets.length > 0 ? `To: ${composerTerminalTargets.length === 1 ? `terminal ${composerTerminalTargets[0]!.name}` : `${composerTerminalTargets.length} terminals · ${composerTerminalTargets.map(target => target.name).join(', ')}`}` : !viewSpec.currentTarget && !composerDockRouted && composerTargetSession && sessionKey(composerTargetSession) === selectedSessionKey
+          ? null : composerTargetMessage}
         composerDockTitleWidth={composerDockTitleWidth}
         composerDockBorderTitle={composerDockBorderTitle}
         composerDockHeight={composerDockHeight}

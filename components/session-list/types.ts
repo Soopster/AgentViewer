@@ -5,7 +5,6 @@ import type { ProviderInstanceSummary, ProviderSelection, Session } from '@/lib/
 export type SessionTeamAttention = { waiting: number; finished: number }
 
 export type SessionListProps = {
-  quietMode?: boolean
   sessions: Session[]
   loading: boolean
   error: string | null

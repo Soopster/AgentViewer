@@ -147,19 +147,21 @@ export function useSidebarRows({ shell, selection, interaction, lifecycle, atten
   const explorerBadgesCell = useDerivedCell([sidebarFilteredSessionsCell], () => railExplorer && hasMixedProviders([...sidebarFilteredSessionsCell.get(), ...openTabSessions]), [railExplorer, openTabSessions])
   const explorerOpenCollapsedCell = useWorkspaceCell('explorerOpenSessionsCollapsed', false), setExplorerOpenCollapsed = explorerOpenCollapsedCell.set
   const buildSidebarRowCell = useDerivedCell([sidebarEntriesCell, explorerBadgesCell, explorerFoldersCell, collapsedSubagentSetCell, childrenByParentIdCell, firstSidebarEntryKeyCell, renameSessionKeyCell, renameDraftCell, isLiftedFromOtherSpaceCell, sidebarSessionActivityCell, recentlyWrittenKeysCell], () => (entry: SidebarEntry, selected: boolean) => runBuildSidebarRow({
+    neutralSelection: viewSpec.neutralSelection, providerIcons: viewSpec.providerIcons,
+    activitySidebar: viewSpec.activitySidebar && viewSpec.railSections === 'off' && viewSpec.railStyle !== 'explorer', sessionCards: viewSpec.sessionCards, cardMetadata: viewSpec.cardMetadata,
     pinnedSessionKeys: sidebarPinnedKeys, toggleSessionPin: toggleSidebarPin, sessionInsightsOn, toggleDateGroup, coordinatorRunGoals, sidebarEntries: sidebarEntriesCell.get(), sidebarInnerWidth, firstSidebarEntryKey: firstSidebarEntryKeyCell.get(), theme: railTheme, iconSet: railIconSet, railGlyphs, sidebarSessionActivity: sidebarSessionActivityCell.get(),
     explorer: explorerFoldersCell.get(), explorerBadges: explorerBadgesCell.get(), openSessionMarks, showProviderInSessionRows, selectSidebarSession: openRailSession, setSidebarSubagentCursor, isLiftedFromOtherSpace: isLiftedFromOtherSpaceCell.get(),
     setSubagentTranscriptSelection, setPluginOverlay, recentlyWrittenKeys: recentlyWrittenKeysCell.get(), teamAttention, beadMarks, density,
     renameSessionKey: renameSessionKeyCell.get(), childrenByParentId: childrenByParentIdCell.get(), splitPaneActions, sessionDragHandlers, renameDraft: renameDraftCell.get(),
     setRenameDraft, commitRename, toggleSidebarSubagents, collapsedSubagentSet: collapsedSubagentSetCell.get(),
-  }, entry, selected), [openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, toggleSidebarSubagents, railTheme, railIconSet, railGlyphs, density, sidebarInnerWidth, commitRename, openRailSession, showProviderInSessionRows, teamAttention, beadMarks, sessionDragHandlers, splitPaneActions])
+  }, entry, selected), [viewSpec.neutralSelection, viewSpec.providerIcons, viewSpec.activitySidebar, viewSpec.railSections, viewSpec.railStyle, viewSpec.sessionCards, viewSpec.cardMetadata, openSessionMarks, sidebarPinnedKeys, toggleSidebarPin, sessionInsightsOn, coordinatorRunGoals, toggleSidebarSubagents, railTheme, railIconSet, railGlyphs, density, sidebarInnerWidth, commitRename, openRailSession, showProviderInSessionRows, teamAttention, beadMarks, sessionDragHandlers, splitPaneActions])
 
   const revealSidebarRow = useRef<RevealRow | null>(null)
   const sidebarRowElementsCell = useDerivedCell([sidebarEntriesCell, sidebarSubagentCursorCell, highlightedSessionKeyCell, buildSidebarRowCell], () => {
     const sidebarEntries = sidebarEntriesCell.get(), sidebarSubagentCursor = sidebarSubagentCursorCell.get(), buildSidebarRow = buildSidebarRowCell.get()
-    return <VirtualSidebarRows entries={sidebarEntries} selectedKey={sidebarSubagentCursor ?? highlightedSessionKeyCell.get()} build={buildSidebarRow}
+    return <VirtualSidebarRows historyBottom={viewSpec.historyBottom} entries={sidebarEntries} selectedKey={sidebarSubagentCursor ?? highlightedSessionKeyCell.get()} build={buildSidebarRow}
       density={density} explorer={railExplorer} scroll={sidebarScrollRef} reveal={revealSidebarRow} />
-  }, [density, railExplorer, sidebarScrollRef])
+  }, [density, railExplorer, sidebarScrollRef, viewSpec.historyBottom])
 
   // Stable scrollbar config objects so the two long-lived <scrollbox>
   // renderables don't see a fresh prop reference on every render.

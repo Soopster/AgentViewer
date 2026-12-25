@@ -365,7 +365,7 @@ export function runPanelPreferencesEffect(ctx: PanelPreferencesEffectContext) {
   setShowVisualizer(readLocalStorageValue('agentViewer:messageVisualizer') === 'true')
   setShowReviewMode(readLocalStorageValue('agentViewer:diffReviewMode') === 'true')
   if (storedViewMode === 'quiet' || storedViewMode === 'conversation' || storedViewMode === 'full' || storedViewMode === 'continue' || storedViewMode === 'stream' || storedViewMode === 'agents') {
-    setViewMode(storedViewMode)
+    setViewMode(storedViewMode === 'quiet' ? 'conversation' : storedViewMode)
   } else if (readLocalStorageValue('agentViewer:showTools') === 'false') {
     setViewMode('continue')
   }

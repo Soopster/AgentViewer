@@ -5,7 +5,7 @@ import { Gauge } from 'lucide-react'
 import type { Session, SessionMessage } from '@/lib/types'
 import type { PluginSchedulesService } from '@/lib/plugins/schedules'
 import type { LiveTurnStatus } from '@/lib/liveTurnStatus'
-import { usageLimitResetsAt } from '@/lib/liveTurnStatus'
+import { lastUsageLimit } from '@/lib/liveTurnStatus'
 import { usePlanLimits } from './useStripReadings'
 import { sessionSelectionKey } from '../session-catalog/selectionKey'
 import { recordSessionLimit, subscribeSessionLimits, limitVersion } from '../session-list/sessionLimits'
@@ -19,30 +19,9 @@ type Props = {
   schedules?: PluginSchedulesService
 }
 
-// Look only at the last reply. A mention in a prompt or earlier turn is history.
-function lastLimit(messages: SessionMessage[], session: Session, error?: string | null) {
-  const reached = /^(?:you['’]ve hit your (?:[\w-]+ )?limit\b|usage limit reached\b|you have reached your usage limit\b)/i
-  if (error && reached.test(error.trim())) return { id: error }
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const row = messages[i]
-    if (row.session_id !== session.sessionId || (row.provider && row.provider !== session.provider)) continue
-    if (row.type === 'system') {
-      const at = usageLimitResetsAt(row.message as Record<string, unknown>)
-      if (at) return { id: row.uuid, reset: at * 1000 }
-      continue
-    }
-    if (row.type !== 'assistant') break
-    const content = row.message.content
-    const text = typeof content === 'string' ? content : content?.find((block): block is import('@/lib/types').TextBlock => block.type === 'text')?.text
-    if (text && reached.test(text.trim())) return { id: row.uuid }
-    break
-  }
-  return null
-}
-
 export function UsageLimitBanner({ session, messages, liveStatus, busy, error, schedules }: Props) {
   const automatic = liveStatus?.startsWith('usage-limit:') ? Number(liveStatus.split(':')[1]) * 1000 : 0
-  const stopped = !busy && !automatic ? lastLimit(messages, session, error) : null
+  const stopped = !busy && !automatic ? lastUsageLimit(messages, session, error) : null
   const limits = usePlanLimits(session, Boolean(stopped && !stopped.reset))
   const reset = automatic || stopped?.reset || Math.max(0, ...(limits?.windows ?? [])
     .filter(window => window.utilization >= 99).map(window => window.resetsAt ?? 0))

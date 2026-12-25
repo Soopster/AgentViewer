@@ -8,7 +8,6 @@ import type { ThreadedMessage } from '../../lib/threading'
 import type { SessionMessage, Session, ToolUseBlock, SendAttachment } from '../../lib/types'
 
 export type Props = {
-  onQuietModeChange?: (quiet: boolean) => void
   hideCoordinator?: boolean
   onInspectTeammate?: (agent: ProtocolAgent) => void
   messages: SessionMessage[]

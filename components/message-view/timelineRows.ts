@@ -1,5 +1,5 @@
 'use client'
-import { isQuietActivity } from '../message-item/streamModel'
+import { isSuccessfulActivity } from '../message-item/streamModel'
 import { messageToCopyText } from '../../lib/threadedMessageText'
 import type { ThreadedMessage } from '../../lib/threading'
 import type { SessionMessage, ContentBlock, ToolResultBlock } from '../../lib/types'
@@ -55,7 +55,7 @@ export function rowContainsMessage(row: TimelineRow, messageId: string | null | 
   if (!messageId) return false
   return row.message.uuid === messageId || row.groupedMessageIds?.includes(messageId) === true
 }
-export function groupAgentsToolRows(rows: TimelineRow[], quiet = false): TimelineRow[] {
+export function groupAgentsToolRows(rows: TimelineRow[], successfulOnly = false): TimelineRow[] {
   const grouped: TimelineRow[] = []
   let pending: TimelineRow[] = []
 
@@ -70,7 +70,7 @@ export function groupAgentsToolRows(rows: TimelineRow[], quiet = false): Timelin
     const last = pending[pending.length - 1]
     const blocks = pending.flatMap((row) => row.message.blocks)
     grouped.push({
-      key: `${quiet ? 'quiet' : 'agents'}-tools:${first.key}:${last.key}:${pending.length}`,
+      key: `${successfulOnly ? 'successfulOnly' : 'agents'}-tools:${first.key}:${last.key}:${pending.length}`,
       message: {
         ...first.message,
         uuid: first.message.uuid,
@@ -85,12 +85,12 @@ export function groupAgentsToolRows(rows: TimelineRow[], quiet = false): Timelin
   }
 
   for (const row of rows) {
-    if (quiet) {
+    if (successfulOnly) {
       const first = pending[0]?.message
       const message = row.message
       if (row.live || row.activityDetail || row.previewBadge || row.showSession || row.dimmed ||
           message.role !== 'assistant' || message.aborted || message.resumeReason || message.origin ||
-          !message.blocks.length || !message.blocks.every(isQuietActivity)) {
+          !message.blocks.length || !message.blocks.every(isSuccessfulActivity)) {
         flush()
         grouped.push(row)
         continue

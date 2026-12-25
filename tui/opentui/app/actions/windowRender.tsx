@@ -222,6 +222,7 @@ export type RenderSplitPaneContext = {
   imessageStyle: boolean
   transcriptWidth: TuiTranscriptWidth
   transcriptView: TuiTranscriptView
+  showTabs: boolean
   viewSpec: ViewSpec
   splitPaneLiveMessages: Map<string, ThreadedMessage[]>
   liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
@@ -285,6 +286,7 @@ return (
       onFollowChange={sessionKey(splitSession) === selectedSessionKey ? setFollowTail : undefined}
       chromeHost={splitIndex === chromeWindowIndex}
       frameless={fullscreenMode}
+      tabbed={ctx.showTabs}
       searchQueryCell={sessionKey(splitSession) === selectedSessionKey ? normalizedSearchQueryCell : null}
       activeSearchKeyCell={activeSearchKeyCell}
       registerHandle={registerSplitPaneHandle}

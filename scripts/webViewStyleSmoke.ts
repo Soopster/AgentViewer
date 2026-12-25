@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { orderStripGroups, shapeStripSegments, stripContextBar, stripFolderLabel, stripSeparatorText } from '../lib/composerStrip'
 import { WEB_STYLE_FIELDS, webViewStyleOf } from '../components/message-view/webViewStyle'
-import { BUILTIN_VIEW_SPECS, VIEW_SPEC_FIELDS, WEB_VIEW_FIELDS } from '../tui/viewSpec'
+import { customViewSpec, normalizeViewSpecOverrides, PRESENTATION_KEYS, BUILTIN_VIEW_SPECS, VIEW_SPEC_FIELDS, WEB_VIEW_FIELDS } from '../tui/viewSpec'
 
 const fields = new Map(VIEW_SPEC_FIELDS.map((field) => [field.key as string, field]))
 for (const key of WEB_STYLE_FIELDS) {
@@ -15,19 +15,28 @@ for (const key of WEB_STYLE_FIELDS) {
   assert.ok(WEB_VIEW_FIELDS.has(key), `${key} is drawn on the web but the Studio labels it terminal-only`)
 }
 
-for (const key of ['activitySidebar', 'sessionCards', 'groupActivity', 'compactComposer', 'systemTypography', 'usageBanner', 'iconToolbar', 'reviewTabs'] as const) {
-  assert.ok(fields.get(key)?.webOnly)
-  for (const name of ['quiet', 'full'] as const) {
-    const spec = BUILTIN_VIEW_SPECS[name]
-    assert.equal(spec[key], name === 'quiet')
-    assert.deepEqual(webViewStyleOf({ ...spec, [key]: !spec[key] }, spec), { [key]: !spec[key] })
+const { quiet, full } = BUILTIN_VIEW_SPECS
+const copied = customViewSpec({ id: 'copy', name: 'Copy', base: 'full', overrides: normalizeViewSpecOverrides(quiet) })
+assert.deepEqual(copied, quiet)
+assert.deepEqual(webViewStyleOf(copied, full), webViewStyleOf(quiet, quiet))
+assert.deepEqual(normalizeViewSpecOverrides({ messageLayout: 'quiet' }), { messageLayout: 'bubbles' })
+for (const key of PRESENTATION_KEYS) {
+  const field = fields.get(key)!
+  for (const { value } of field.options) {
+    const override = normalizeViewSpecOverrides({ [key]: value })
+    assert.equal(override[key], value)
+    for (const spec of [quiet, full]) {
+      const style = webViewStyleOf({ ...spec, ...override }, spec)
+      assert.equal(style[key] ?? full[key], value, key)
+    }
   }
 }
 
 const published = new Set<string>(WEB_STYLE_FIELDS)
-const css = readFileSync(new URL('../app/view-style.css', import.meta.url), 'utf8')
+const css = ['view-style', 'view-presentation'].map(name =>
+  readFileSync(new URL('../app/' + name + '.css', import.meta.url), 'utf8')).join('\n')
 let rules = 0
-for (const [, name, value] of css.matchAll(/\[data-view-([a-z-]+)(?:='([^']*)')?\]/g)) {
+for (const [, name, value] of css.matchAll(/\[data-view-([a-z-]+)(?:=['"]([^'"]*)['"])?\]/g)) {
   const key = name!.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
   assert.ok(published.has(key), `view-style.css styles data-view-${name}, which is never set`)
   if (value !== undefined) assert.ok(fields.get(key)!.options.some((option) => String(option.value) === value), `${key} has no value '${value}'`)

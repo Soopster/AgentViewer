@@ -11,6 +11,7 @@ import { pluginFooterHints } from '../../../../lib/plugins/footerHints'
 import { parseKeyHints } from '../../mouseKeys'
 
 export type FooterSegmentsContext = {
+  briefHints?: boolean
   composerActive: boolean
   composerKeysTargetTurn: boolean
   effectiveFocus: PaneFocus
@@ -54,6 +55,7 @@ export function runFooterSegments(ctx: FooterSegmentsContext) {
                 [['⇧S', 'sort'], ['⇧Y', 'scratch'], ['a', 'agents']],
                 [['[/]', 'width']],
               ] as Array<Array<[string, string]>>
+          : ctx.briefHints ? []
           : isScrollbackView
             ? [[['j/k', 'scroll'], ['e', scrollbackExpanded ? 'fold all' : 'expand all'], ['c', 'compose'], ['tab', 'focus']]] as Array<Array<[string, string]>>
             : [[['j/k', 'move'], ['e', 'fold'], ['c', 'compose'], ['tab', 'focus']]] as Array<Array<[string, string]>>),

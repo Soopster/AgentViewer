@@ -70,7 +70,6 @@ function SessionListInner({
   providerInstances,
   switchingProvider,
   selectedId,
-  quietMode,
   selectedProject,
   selectedDashboard = null,
   teamAttention,
@@ -161,8 +160,8 @@ function SessionListInner({
   const [railSection, setRailSection] = useState<Exclude<RailSection, 'coordinator'>>('sessions')
   const section = sidebarTab === 'coordinator' ? 'coordinator'
     : railSection === 'spaces' && !spacesSlot ? 'sessions' : railSection
-  const activitySidebar = (viewStyle.activitySidebar ?? quietMode) && !showSidebarTools && !sectionsEnabled && !explorer && sidebarTab === 'sessions'
-  const sessionCards = viewStyle.sessionCards ?? quietMode
+  const activitySidebar = viewStyle.activitySidebar && !showSidebarTools && !sectionsEnabled && !explorer && sidebarTab === 'sessions'
+  const sessionCards = viewStyle.sessionCards
   const searchEnabled = !sectionsEnabled || section === 'search'
   const fixedSection = sectionsEnabled && (section === 'open' || section === 'active' || section === 'spaces')
   const {
@@ -231,7 +230,7 @@ function SessionListInner({
   const windowRows = filteredSessions.length > SESSION_WINDOW_THRESHOLD
   const sidebarRows = useMemo(() => ({
     windowRows,
-    sessionCards,
+    sessionCards, cardMetadata: viewStyle.cardMetadata,
     compact: compactRows || explorer || !!activitySidebar,
     explorer,
     liveStates,
@@ -240,7 +239,7 @@ function SessionListInner({
     openMenu: (session: Session, point: { x: number; y: number }) => setSessionMenu({ session, ...point }),
     renameKey,
     clearRename: () => setRenameKey(null),
-  }), [activitySidebar, sessionCards, compactRows, explorer, liveStates, openSessions, renameKey, subagentSummaries, windowRows])
+  }), [activitySidebar, viewStyle.cardMetadata, sessionCards, compactRows, explorer, liveStates, openSessions, renameKey, subagentSummaries, windowRows])
 
   useEffect(() => {
     if (previousProviderRef.current === provider) return
@@ -1014,7 +1013,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
               <img src="/icon.png" alt="" width={16} height={16} className="rounded-sm" />
               <span>Agent Viewer</span>
             </div>
-            <button type="button" className="av-quiet-sidebar-tools" style={viewStyle.activitySidebar ? { display: 'block' } : undefined} aria-label="Sidebar tools"
+            <button type="button" className="av-compact-sidebar-tools" style={viewStyle.activitySidebar ? { display: 'block' } : undefined} aria-label="Sidebar tools"
               title="Sidebar tools" aria-expanded={showSidebarTools} onClick={() => setShowSidebarTools(open => !open)}>···</button>
             <ThemeToggle />
             <SidebarTrigger
@@ -1216,7 +1215,8 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
       {!collapsed && (
         <SidebarContent className="mr-1.5 scroll-pt-10 overflow-x-hidden">
           <SidebarRowsContext.Provider value={sidebarRows}>
-          {activitySidebar ? <ActivitySidebar entries={filteredSessions} selectedId={selectedId}
+          {activitySidebar ? <ActivitySidebar key={String(viewStyle.recentExpanded) + String(viewStyle.settledExpanded)}
+            recentExpanded={!!viewStyle.recentExpanded} settledExpanded={viewStyle.settledExpanded ?? true} entries={filteredSessions} selectedId={selectedId}
             revealKey={scrollToSessionRequest?.sessionKey} searching={!!searchText.trim() || !!activeTag}
             loading={loading} error={error} renderRow={renderSessionRow} /> : <>
           {(!sectionsEnabled || section === 'spaces') && spacesSlot && <div className="av-sidebar-spaces contents">{spacesSlot}</div>}
@@ -1387,11 +1387,11 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
       {!collapsed && (
         <SidebarFooter>
           {railEdge === 'bottom' && activityBar}
-          {activitySidebar ? <div className="av-activity-footer">
+          {activitySidebar ? viewStyle.sidebarFooter !== 'hidden' && <div className="av-activity-footer">
             <button title="Sidebar settings" aria-label="Sidebar settings" onClick={() => setShowSidebarTools(true)}><Settings size={15} /></button>
-            <button title="Git status" aria-label="Open git status" disabled={!canOpenGit} onClick={onOpenGit}><GitBranch size={15} /></button>
+            {viewStyle.sidebarFooter !== 'essential' && <><button title="Git status" aria-label="Open git status" disabled={!canOpenGit} onClick={onOpenGit}><GitBranch size={15} /></button>
             <button title="Command palette" aria-label="Open command palette" onClick={onOpenCommandPalette}><Command size={15} /></button>
-            <button title="Coordinator" aria-label="Coordinator" onClick={() => { setShowSidebarTools(true); setSidebarTab('coordinator') }}><ListTree size={15} /></button>
+            <button title="Coordinator" aria-label="Coordinator" onClick={() => { setShowSidebarTools(true); setSidebarTab('coordinator') }}><ListTree size={15} /></button></>}
             <SidebarTrigger title="Collapse sidebar" className="ml-auto" />
           </div> : !fixedSection && (
           <div

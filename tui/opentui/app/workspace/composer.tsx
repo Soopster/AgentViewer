@@ -119,7 +119,7 @@ export function useComposerModel({ props, shell, selection, interaction, lifecyc
   const stripExtraRows = viewSpec.stripRows === 'two' ? 1 : 0
   const composerDockChromeHeight = (fullscreenMode ? 1 : COMPOSER_DOCK_CHROME_HEIGHT) + stripExtraRows
   const composerHeightGroup = useComposerHeightGroup({
-    composerHeightPreference: manualComposerHeight, composerSize: viewSpec.composerSize, stripExtraRows,
+    composerHeightPreference: manualComposerHeight, composerSize: viewSpec.compactComposer && viewSpec.composerSize === 'auto' ? 'compact' : viewSpec.composerSize, stripExtraRows,
     embeddedComposer, composerDraftLines, height, reservedHeaderRows: headerRows, fullscreenMode, composerDockChromeHeight,
     windowPresentation, composerTargetSessionIdentity, composerWindowOpen, composerHidden,
     composerTargetSession, sessionDetail, selectedSessionKey, sessionDetailCacheRef,

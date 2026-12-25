@@ -180,7 +180,7 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
     )
   }, [openTabSessions, selectedSessionKey])
   const themeGroup = useThemeGroup({
-    quiet: viewSpec.messageLayout === 'quiet',
+    blackCanvas: viewSpec.blackCanvas,
     themeMode, terminalPaletteEpoch, renderer, density, focusMode, fullscreenMode, railVisible,
     focusedPane, selectedSessionKey, sessions,
   })

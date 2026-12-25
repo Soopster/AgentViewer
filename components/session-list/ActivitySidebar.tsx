@@ -11,7 +11,9 @@ import { sessionTabKey } from './presentation'
 import { currentSessionInbox, isSessionPinned, useSessionInboxVersion } from './useSessionInbox'
 import { sessionLimited, subscribeSessionLimits, limitVersion } from './sessionLimits'
 
-export function ActivitySidebar({ entries, selectedId, revealKey, searching, loading, error, renderRow }: {
+export function ActivitySidebar({ recentExpanded, settledExpanded, entries, selectedId, revealKey, searching, loading, error, renderRow }: {
+  recentExpanded: boolean
+  settledExpanded: boolean
   entries: IndexedSession[]
   selectedId: string | null
   revealKey?: string
@@ -46,7 +48,7 @@ export function ActivitySidebar({ entries, selectedId, revealKey, searching, loa
         const items = groups[label]
         if (!items.length) return null
         const forced = searching || items.some(item => sessionTabKey(item) === renameKey || sessionTabKey(item) === revealKey)
-        const open = forced || (expanded[label] ?? (label === 'Settled' || !groups.active.length))
+        const open = forced || (expanded[label] ?? (label === 'Settled' ? settledExpanded : recentExpanded))
         return <section key={label} aria-label={label}>
           <button type="button" disabled={forced} aria-expanded={open}
             onClick={() => setExpanded(prev => ({ ...prev, [label]: !open }))}>

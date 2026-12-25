@@ -12,6 +12,7 @@ const reset = Date.now() + 600000
 const schedules = []
 let snoozedUntil
 const messages = Array.from({ length: 2 }, (_, i) => ({ type: i % 2 ? 'assistant' : 'user', uuid: `m-${i}`, session_id: 'alpha', parent_tool_use_id: null, provider: 'claude', message: { role: i % 2 ? 'assistant' : 'user', content: [{ type: 'text', text: `message ${i}. ${'Some words to fill the row. '.repeat(i ? 12 : 1)}` }] } }))
+messages[0].message.content[0].text = '[local image] /tmp/codex-clipboard-sample.png\n\n' + messages[0].message.content[0].text
 messages.push(
   {...messages[1], uuid:'thinking', message:{role:'assistant',content:[
     {type:'thinking',thinking:'Inspect the project files.'},
@@ -64,7 +65,7 @@ async function run() {
     }
     const data = url.pathname === '/api/provider' ? { provider: 'claude', providerInstanceId: 'claude', instances: [] }
       : url.pathname === '/api/sessions' ? { sessions: sessions }
-      : url.pathname === '/api/git' ? {data:{branch:'main',upstream:null,ahead:0,behind:0,status:['app/layout.tsx','app/quiet.css'].map(path => ({path,x:' ',y:'M'})),unstaged:'',staged:'',branches:[],commits:[],commitGraph:[]}}
+      : url.pathname === '/api/git' ? {data:{branch:'main',upstream:null,ahead:0,behind:0,status:['app/layout.tsx','app/view-presentation.css'].map(path => ({path,x:' ',y:'M'})),unstaged:'',staged:'',branches:[],commits:[],commitGraph:[]}}
       : url.pathname === '/api/files' ? {kind:'directory', path:cwd, parent:'/', parentEntries:[], entries:[{name:'app',kind:'directory',path:cwd+'/app',size:0,modified:0}], truncated:false}
       : url.pathname === '/api/github/pr' ? {workspace:{repo:'example/agentViewer',branch:'main',pullRequests:[],selected:null}}
       : url.pathname.endsWith('/models') ? { models: ['Sonnet', 'Haiku'].map(value => ({value, displayName: value, supportsEffort: true})) }
@@ -95,14 +96,17 @@ async function run() {
   await choose(/^Quiet/)
   await page.mouse.move(1, 1)
   await shot('rail')
+  const prompt = page.locator('.msg--user .msg-blocks').first()
+  assert.match(await prompt.innerText(), /Image attachment/)
+  assert.equal(await prompt.evaluate(el => getComputedStyle(el).maxWidth.includes('75%')), true)
   await page.getByRole('button', {name:'More actions',exact:true}).first().click()
   await page.getByText('View settings…').click()
   await page.getByTestId('open-view-studio').click()
   await page.getByRole('button',{name:/^Quiet/i}).first().locator('..').getByTitle('Customise this view').click()
   for (const [section, field, selector] of [
-    ['Rail','Session cards','.av-quiet-session-project'],
+    ['Rail','Session cards','.av-compact-session-project'],
     ['Rail','Activity sidebar','.av-activity-search'],
-    ['Composer','Compact composer','.av-quiet-model'],
+    ['Composer','Compact composer','.av-compact-model'],
     ['Messages','System typography','[data-system-typography="true"]'],
     ['Tools','Group successful tools','.av-activity-summary'],
     ['Panels','Review tabs','[data-review-tabs="true"]'],
@@ -115,7 +119,57 @@ async function run() {
     await select.selectOption('true')
     await page.locator(selector).first().waitFor()
   }
+  const change = async (section, label, value) => {
+    await page.locator('nav').getByRole('button', {name:section, exact:true}).click()
+    await page.getByLabel(label, {exact:true}).selectOption(JSON.stringify(value))
+  }
+  const css = (selector, prop) => page.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], prop)
+  await change('Messages','Attachment labels',false)
+  assert.match(await prompt.innerText(), /codex-clipboard-sample/)
+  await change('Messages','Attachment labels',true)
+  const history = page.locator('.av-activity-history')
+  const bottom = await history.boundingBox()
+  await change('Rail','History at bottom',false)
+  assert.ok((await history.boundingBox()).y < bottom.y)
+  await change('Rail','History at bottom',true)
+  await change('Layout','Centered width','840')
+  assert.equal(await css('.av-timeline-content','maxWidth'), '840px')
+  assert.equal(await css('.av-web-composer-card','width'), '840px')
+  await change('Layout','Centered width','736')
+  await change('Rail','Card metadata','project')
+  await page.locator('.av-session-card-footer').first().waitFor({state:'hidden'})
+  await change('Rail','Card metadata','all')
+  await page.locator('.av-activity-footer').waitFor({state:'hidden'})
+  await change('Rail','Sidebar actions','all')
+  await page.locator('.av-activity-footer').waitFor({state:'visible'})
+  await change('Rail','Sidebar actions','hidden')
+  await page.locator('.av-activity-footer').waitFor({state:'hidden'})
+  await change('Rail','Expand Recent',true)
+  assert.equal(await page.getByRole('button',{name:/^Recent/}).getAttribute('aria-expanded'),'true')
+  await change('Rail','Expand Recent',false)
+  await change('Rail','Expand Settled',false)
+  assert.equal(await page.getByRole('button',{name:/^Settled/}).getAttribute('aria-expanded'),'false')
+  await change('Rail','Expand Settled',true)
+  await change('Messages','Prose size','18')
+  await change('Messages','Line spacing','1.5')
+  assert.equal(await css('.av-message-prose','fontSize'),'18px')
+  assert.equal(await css('.av-message-prose','lineHeight'),'27px')
+  await change('Messages','Prompt shape','compact')
+  assert.equal(await css('.msg--user .msg-blocks','borderRadius'),'7px')
+  await change('Composer','Composer corners','6')
+  assert.equal(await css('.av-web-composer-card','borderRadius'),'6px')
+  await change('Composer','Dock height','tall')
+  assert.equal(await css('.av-web-composer-textarea','minHeight'),'150px')
+  await change('Tabs','Selected tab','text')
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.av-session-tab[aria-current]')).boxShadow === 'none')
   const closeStudio = page.getByTestId('web-view-studio').getByLabel('Close',{exact:true})
+  await closeStudio.click()
+  await page.getByRole('button',{name:/^Quiet/i}).first().locator('..').getByTitle('Start a new view from this one').click()
+  await change('Layout','Black canvas',false)
+  assert.equal(await page.locator('html').getAttribute('data-view-black-canvas'), null)
+  await change('Layout','Black canvas',true)
+  assert.equal(await css('.av-timeline-content','maxWidth'), '736px')
+  await page.locator('.av-activity-search').waitFor()
   await closeStudio.click()
   await closeStudio.click()
   await page.getByText('VIEW STUDIO',{exact:true}).waitFor({state:'hidden'})
@@ -153,9 +207,9 @@ async function run() {
   await page.setViewportSize({width: 2048, height:900})
   await page.locator('.av-stream-tool-row').first().click()
   await page.locator('.av-stream-collapse').first().click()
-  await page.locator('.av-quiet-thought summary').click()
+  await page.locator('.av-compact-thought summary').click()
   await page.getByText('Inspect the project files.').waitFor()
-  await page.locator('.av-quiet-thought summary').click()
+  await page.locator('.av-compact-thought summary').click()
   await page.getByRole('button', { name: 'Model and reasoning' }).click()
   const search = page.getByPlaceholder('Search models')
   await search.fill('Son')
@@ -165,13 +219,13 @@ async function run() {
   await page.getByTitle('Open Git diff panel').click()
   await page.locator('[data-right-panel]').waitFor()
   const changed = page.getByLabel('Changed file', {exact:true})
-  await changed.selectOption('app/quiet.css')
+  await changed.selectOption('app/view-presentation.css')
   await page.getByText('new value', {exact:false}).first().waitFor()
   await shot('panel')
   await page.getByRole('button', {name:'Review tools', exact:true}).click()
   await page.getByTitle('Hide file pane').waitFor()
   await page.getByRole('button', {name:'Back to diff'}).click()
-  assert.equal(await changed.inputValue(), 'app/quiet.css')
+  assert.equal(await changed.inputValue(), 'app/view-presentation.css')
   await checkWidth(false)
   await choose(/^Centered/)
   await checkWidth(true)
@@ -202,7 +256,7 @@ async function run() {
   await page.locator('[data-session-key="claude:alpha"]').first().waitFor()
   await page.getByRole('button', {name: 'Dismiss sessions'}).click({position: {x: 415, y: 390}})
   await page.setViewportSize({width: 1440,height:900})
-  messages.push({...messages[1], uuid:'limit', message:{role:'assistant',content:"You've hit your weekly limit · resets Sunday"}})
+  messages.push({...messages[1], uuid:'limit', message:{role:'assistant',content:"Turn failed\n\nYou’ve hit your usage limit. Upgrade to Pro or try again later."}})
   await page.reload()
   await page.locator('.av-activity-search input').fill('Poem')
   await page.locator('[data-session-key="claude:alpha"]').first().click()
@@ -220,7 +274,7 @@ async function run() {
   await page.reload()
   await page.locator('.av-activity-search input').fill('Poem')
   await page.locator('[data-session-key="claude:alpha"]').first().click()
-  await page.locator('.av-quiet-welcome').waitFor()
+  await page.locator('.av-compact-welcome').waitFor()
   await shot('start')
   assert.ok((await card.boundingBox()).y < 550)
   await choose(/^Full\s*all cards/)

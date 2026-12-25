@@ -669,7 +669,7 @@ export function useWindowOverview({ props, shell, selection, interaction, lifecy
           // Each kept key flips its group's default, so folding all keeps a key only where the default is open.
           const next: string[] = []
           for (const entry of headers) {
-            if (foldAll !== (entry.dateGroup ? isDateBucketCollapsedByDefault(entry.projectName) : isCollapsedByDefaultProject(entry.projectName))) next.push(entry.key)
+            if (foldAll !== (entry.defaultCollapsed ?? (entry.dateGroup ? isDateBucketCollapsedByDefault(entry.projectName) : isCollapsedByDefaultProject(entry.projectName)))) next.push(entry.key)
           }
           return next
         })

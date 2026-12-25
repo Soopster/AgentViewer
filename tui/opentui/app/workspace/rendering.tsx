@@ -221,6 +221,7 @@ export function useWindowRendering({ props, shell, selection, interaction, lifec
     return () => { renderer.root.off(LayoutEvents.LAYOUT_CHANGED, measure) }
   }, [renderer, visibleSplitPaneCount])
   const renderSurfaceLayerGroup = useRenderSurfaceLayerGroup({
+    showTabs: reader.showTabs,
     readerAreaWidth, windowAreaHeight, treeGeometry, visibleSplitPaneCount, fittedWindows,
     splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, windowSurfaces,
     liveWindowStacks, floatingKey, windowSurfacePeek, renderSurfaceWindow, floatingWindow,

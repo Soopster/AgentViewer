@@ -74,6 +74,7 @@ export type UseRenderSurfaceLayerGroupContext = {
   imessageStyle: boolean
   transcriptWidth: TuiTranscriptWidth
   transcriptView: TuiTranscriptView
+  showTabs: boolean
   viewSpec: ViewSpec
   splitPaneLiveMessages: Map<string, ThreadedMessage[]>
   liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
@@ -147,6 +148,7 @@ export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContex
 
   // One split pane's frame, at the size its arrangement gives it.
   const renderSplitPane = (splitSession: Session, splitIndex: number, size: { width: number; height: number; boxHeight: number | undefined }, hidden = false) => runRenderSplitPane({
+    showTabs: ctx.showTabs,
     selectedSessionKey, chromeWindowIndex, visibleSplitPaneCount, windowNumberOffset, primaryLeaf,
     floatingKey, effectiveFocus, splitFocusIndex, composerActive, reportSelectedWindowCursor,
     setFollowTail, fullscreenMode, normalizedSearchQueryCell, visibleTranscriptCards,

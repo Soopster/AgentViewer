@@ -2,6 +2,7 @@
 
 import type { SessionMetadataCallbacks } from '@/components/session-catalog/actions'
 
+import { useWebViewStyle } from '../message-view/webViewStyle'
 import { useSessionRowEditing } from './useSessionRowEditing'
 import { SessionAttentionBadge } from './SessionAttentionBadge'
 import { SessionRowMetadata } from './SessionRowMetadata'
@@ -44,6 +45,7 @@ function SessionCardFooter({ session, selected }: { session: Session; selected: 
     return () => { observer.disconnect(); stop?.() }
   }, [cwd, selected])
   const refName = branch || (typeof session.gitBranch === 'string' ? session.gitBranch : '')
+  const { providerIcons } = useWebViewStyle()
   const pr = session.inbox?.linkedPr
   const host = typeof window === 'undefined' ? '' : window.location.hostname
   const machine = typeof session.machineName === 'string' ? session.machineName
@@ -53,7 +55,7 @@ function SessionCardFooter({ session, selected }: { session: Session; selected: 
     {refName && <span className="av-card-branch" title={refName}><GitBranch size={12} /><span>{refName}</span></span>}
     {pr && <span title={pr.repo} className="av-session-card-pr"><GitPullRequest size={12} />#{pr.number}</span>}
     {session.provider && <span className="av-session-card-provider" title={session.providerDisplayName || providerLabel(session.provider)}>
-      <ProviderIcon provider={session.provider} size={14} /><span className="sr-only">{session.providerDisplayName || providerLabel(session.provider)}</span>
+      <ProviderIcon provider={session.provider} size={14} /><span className={providerIcons ? "sr-only" : undefined}>{session.providerDisplayName || providerLabel(session.provider)}</span>
     </span>}
   </div>
 }
@@ -87,7 +89,7 @@ export const SessionRow = memo(function SessionRow({
   // An explorer colours a file's name by its state, as the TUI's does.
   const liveState = rows.liveStates?.get(liveStateKey(session))
   const limited = useSyncExternalStore(subscribeSessionLimits, () => sessionLimited(sessionTabKey(session)), () => false)
-  const card = rows.sessionCards && !rows.explorer && (selected || !!liveState || limited || rows.openKeys.has(sessionTabKey(session)) || session.isPinned || !!session.inbox?.pinnedAt)
+  const card = rows.sessionCards && rows.cardMetadata !== 'title' && !rows.explorer && (selected || !!liveState || limited || rows.openKeys.has(sessionTabKey(session)) || session.isPinned || !!session.inbox?.pinnedAt)
   const age = hydrated ? timeAgo(session.lastModified ?? session.createdAt) : formatStableTimeLabel(session.lastModified ?? session.createdAt)
   const live = liveState && EXPLORER_STATES[liveState]
   const titleColor = !rows.explorer ? undefined : live ? live.title : session.inbox?.settledAt ? 'var(--text-2)' : 'var(--text)'
@@ -133,7 +135,7 @@ export const SessionRow = memo(function SessionRow({
         containIntrinsicSize: rows.compact ? 'auto 26px' : 'auto 58px',
       }}
     >
-      {card && <div className="av-quiet-session-project">
+      {card && <div className="av-compact-session-project">
         <img src="/icon.png" alt="" width={16} height={16} />
         <span title={session.cwd}>{pathBasename(session.cwd?.replace(/[\\/]+$/, '')) || 'Session'}</span>
         {limited ? <small style={{ color: 'var(--amber)' }}><CircleAlert size={13} />Limited</small>
@@ -213,7 +215,7 @@ export const SessionRow = memo(function SessionRow({
           </span>
         )}
       </div>
-      {card && <SessionCardFooter session={session} selected={selected} />}
+      {card && rows.cardMetadata !== 'project' && <SessionCardFooter session={session} selected={selected} />}
       {!rows.compact && session.parentSessionId && (
         <div
           title={`Subagent of ${session.parentSessionId}`}

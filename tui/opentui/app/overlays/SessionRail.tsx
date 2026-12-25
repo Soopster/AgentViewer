@@ -21,7 +21,27 @@ import { SidebarHeading, SidebarNewSession, SidebarSortToggle, sidebarQuietColor
 
 const SIDEBAR_VIEWS = ['sessions', 'coordinator'] as const
 
-export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainContentHeight, sidebarView, effectiveFocus, theme, coordinatorSidebarHeader, sidebarHeaderBaseText, toggleSidebarSort, showToggleOutcome, sidebarSort, sidebarHeaderPrefixWidth, sidebarProviderBadgeText, sidebarProviderAccent, workspacesEnabled, openSpaces, fullScreenPopoverOpen, setAllProjects, allProjects, sidebarInnerWidth, sidebarRowBudget, density, sidebarScrollbarOptions, loadingSessions, sessions, sidebarEntries, sidebarScrollRef, sidebarRowElements, onNewSession, onProviderPress, iconSet, onViewChange, onFocus, controls, openSessions, explorer = false, sections, coordinatorControls, status, previewEnabled = effectiveFocus === 'sessions' }: {
+function RailAction({ id, label, theme, onPress }: {
+  id: string
+  label: string
+  theme: TuiThemePalette
+  onPress: () => void
+}) {
+  const [hover, setHover] = React.useState(false)
+  return <box id={`sidebar-action:${id}`} height={1} paddingX={1} flexShrink={0}
+    backgroundColor={hover ? theme.cyan : theme.surface3}
+    onMouseOver={() => setHover(true)} onMouseOut={() => setHover(false)}
+    onMouseDown={event => {
+      if (event.button !== 0) return
+      event.stopPropagation()
+      onPress()
+    }}>
+    <text fg={hover ? theme.bg : theme.text} wrapMode="none" selectable={false}>{label}</text>
+  </box>
+}
+
+export function SessionRail({ actions = 'hidden', showRail, sidebarWidth, sidebarExtraRows, mainContentHeight, sidebarView, effectiveFocus, theme, coordinatorSidebarHeader, sidebarHeaderBaseText, toggleSidebarSort, showToggleOutcome, sidebarSort, sidebarHeaderPrefixWidth, sidebarProviderBadgeText, sidebarProviderAccent, workspacesEnabled, openSpaces, fullScreenPopoverOpen, setAllProjects, allProjects, sidebarInnerWidth, sidebarRowBudget, density, sidebarScrollbarOptions, loadingSessions, sessions, sidebarEntries, sidebarScrollRef, sidebarRowElements, onNewSession, onProviderPress, iconSet, onViewChange, onFocus, controls, openSessions, explorer = false, sections, coordinatorControls, status, previewEnabled = effectiveFocus === 'sessions' }: {
+  actions?: 'all' | 'essential' | 'hidden'
   onViewChange: (view: 'sessions' | 'coordinator') => void
   onFocus?: () => void
   previewEnabled?: boolean
@@ -140,6 +160,7 @@ export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainCont
                     minHeight={0}
                     backgroundColor={theme.surface}
                     scrollY
+                    contentOptions={{ flexGrow: 1 }}
                     viewportCulling
                     scrollbarOptions={sidebarScrollbarOptions}
                   >
@@ -149,6 +170,14 @@ export function SessionRail({ showRail, sidebarWidth, sidebarExtraRows, mainCont
               )}
             </box>
             {sections?.current === 'spaces' ? <box flexGrow={1} /> : null}
+            {sidebarView === 'sessions' && actions !== 'hidden' && <box height={1} flexShrink={0} flexDirection="row" paddingX={1} gap={1}>
+              <RailAction id="new" theme={theme} label={sidebarWidth < 27 ? '+' : '+ New'} onPress={onNewSession} />
+              <RailAction id="sort" theme={theme} label={sidebarWidth < 34 ? 'Sort' : '↕ Sort'} onPress={() => {
+                toggleSidebarSort()
+                showToggleOutcome('Sidebar sort:', sidebarSort === 'project' ? 'time' : 'project')
+              }} />
+              {actions === 'all' && <RailAction id="coordinator" theme={theme} label={sidebarWidth < 34 ? 'Coord' : 'Coordinator'} onPress={() => onViewChange('coordinator')} />}
+            </box>}
             {sections?.barEdge === 'bottom' ? sections.bar : null}
           </SectionFrame>
         ) : null

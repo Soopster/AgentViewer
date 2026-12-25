@@ -132,14 +132,13 @@ export function ComposerDock(props: ComposerDockProps) {
   }}</Drawn>
   return (
     !composerWindowOpen && !composerHidden && !presentationHidesComposer && !embeddedComposer ? (
-      // Sized to the dock, not the row: stretched to the full width, this box sat over the
-      // bottom rows of a right-hand panel and took every click meant for them.
-      <box flexDirection="column" flexShrink={0} alignSelf="flex-start">
+      // Offset the wrapper itself. A margin on its children leaves a transparent
+      // hit target over the extended sidebar, even when the dock looks aligned.
+      <box flexDirection="column" flexShrink={0} alignSelf="flex-start" marginLeft={composerAreaOffset} width={composerAreaWidth}>
         <SectionFrame
           id="composer-dock"
           theme={theme}
           surface={composerDockBackground}
-          marginLeft={composerAreaOffset}
           width={composerAreaWidth}
           paddingX={1}
           // The textarea paints theme.surface over its own cells; a dock in any
@@ -239,7 +238,6 @@ export function ComposerDock(props: ComposerDockProps) {
         {dockBorderRules ? (
           <box
             id="composer-dock-status"
-            marginLeft={composerAreaOffset}
             width={composerAreaWidth}
             paddingX={1}
             height={1}

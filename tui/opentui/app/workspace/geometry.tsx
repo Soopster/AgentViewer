@@ -415,7 +415,7 @@ export function useWindowGeometry({ props, shell, selection, interaction, lifecy
   const splitPaneRunningKeysGroup = useSplitPaneRunningKeysGroup({
     runningSessionsCell, windowSessionKeys: [...splitPinnedKeys, selectedSessionKey ?? '', floatingWindow?.key ?? ''], rightPaneWidth, taskPanelVisible, surfacePanelOnRight, showRail, sidebarWidth,
     readerAreaWidth, width, fullscreenMode, height, composerDraft, composerInReaderColumn: viewSpec.composerWidth === 'reader',
-    composerMaxWidth: transcriptWidth !== 'full' && viewSpec.messageLayout === 'quiet' && viewSpec.proseColumns !== 'auto' ? Number(viewSpec.proseColumns) + 4 : undefined,
+    composerMaxWidth: transcriptWidth !== 'full' && viewSpec.composerWidth === 'reader' && viewSpec.proseColumns !== 'auto' ? Number(viewSpec.proseColumns) + 4 : undefined,
     composerPromptIcon, embeddedComposer,
   })
   const {

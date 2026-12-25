@@ -41,7 +41,7 @@ type Props = {
 }
 
 
-const FIELDS_BY_SECTION = new Map(VIEW_SPEC_SECTIONS.map((section) => [section, VIEW_SPEC_FIELDS.filter((field) => !field.webOnly && field.section === section)]))
+const FIELDS_BY_SECTION = new Map(VIEW_SPEC_SECTIONS.map((section) => [section, VIEW_SPEC_FIELDS.filter((field) => field.section === section)]))
 const SPECIMEN_MIN_ROWS = 12
 const SPECIMEN_MAX_ROWS = 26
 const MOST_FIELDS = Math.max(...[...FIELDS_BY_SECTION.values()].map((fields) => fields.length))
@@ -238,7 +238,7 @@ export function ViewStudioOverlay(props: Props) {
                 if (event.button === 0 || event.button === 2) cycle(field, event.button === 2 ? -1 : 1)
               }}>
               <text fg={active ? theme.cyan : theme.dim} width={2} wrapMode="none">{active ? '▸' : ' '}</text>
-              <text fg={active ? theme.text : theme.muted} width={labelWidth} wrapMode="none">{field.label}</text>
+              <text fg={active ? theme.text : theme.muted} width={labelWidth} wrapMode="none">{field.webOnly ? `Web · ${field.label}` : field.label}</text>
               <text fg={theme.dim} wrapMode="none">‹ </text>
               <text fg={changed ? theme.cyan : theme.text} wrapMode="none">{viewSpecValueLabel(spec, field.key)}</text>
               <text fg={theme.dim} wrapMode="none"> ›</text>
@@ -249,7 +249,7 @@ export function ViewStudioOverlay(props: Props) {
       </box>
       <Rule theme={theme} width={inner} />
       <box height={2} paddingX={1}>
-        <text fg={theme.muted} wrapMode="word">{focused ? `${focused.help}${spec[focused.key] !== base[focused.key] ? ` Was ${viewSpecValueLabel(base, focused.key)}.` : ''}` : ''}</text>
+        <text fg={theme.muted} wrapMode="word">{focused ? `${focused.webOnly ? "Web only. " : ""}${focused.help}${spec[focused.key] !== base[focused.key] ? ` Was ${viewSpecValueLabel(base, focused.key)}.` : ''}` : ''}</text>
       </box>
       <box id="view-studio-changes" height={2} paddingX={1}>
         <SpanText fg={theme.dim} wrapMode="word">

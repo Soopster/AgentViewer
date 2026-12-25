@@ -16,7 +16,9 @@ export const TranscriptViewportContext = createContext<RefObject<ScrollBoxRender
  * extent, while only visible blocks/rows and overscan own native renderables.
  * Measurement keys include document geometry (e.g. width and diff layout).
  */
-export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geometryKey, renderRow, revealRef, jumpKey, documentKey = '', threshold = 160, overscanRows }: {
+export function VirtualTranscriptRows<Row>({ pushDownAt = -1, rows, rowKey, estimateHeight, geometryKey, renderRow, revealRef, jumpKey, documentKey = '', threshold = 160, overscanRows }: {
+  /** Give spare viewport rows to the gap before this group, outside measured rows. */
+  pushDownAt?: number
   rows: readonly Row[]
   rowKey: (row: Row, index: number) => string
   estimateHeight: (row: Row, index: number) => number
@@ -136,13 +138,14 @@ export function VirtualTranscriptRows<Row>({ rows, rowKey, estimateHeight, geome
   // A new document must not reuse another document's stale range bounds.
   const start = Math.min(range.start, rows.length)
   const end = Math.max(start, Math.min(range.end, rows.length))
-  return <box ref={root} flexDirection="column">
+  return <box ref={root} flexDirection="column" flexGrow={pushDownAt >= 0 ? 1 : 0}>
     {model.index.offset(start) > 0 ? <box height={model.index.offset(start)} flexShrink={0} /> : null}
     {rows.slice(start, end).map((row, relative) => {
       const index = start + relative
-      return <box key={model.keys[index]} id={idForKey(model.keys[index]!)} ref={node => { if (node) nodes.current.set(index, node); else nodes.current.delete(index) }} flexDirection="column" flexShrink={0}>
+      const item = <box key={model.keys[index]} id={idForKey(model.keys[index]!)} ref={node => { if (node) nodes.current.set(index, node); else nodes.current.delete(index) }} flexDirection="column" flexShrink={0}>
         {renderRow(row, index)}
       </box>
+      return index === pushDownAt ? <React.Fragment key={model.keys[index]}><box flexGrow={1} />{item}</React.Fragment> : item
     })}
     {model.index.total - model.index.offset(end) > 0 ? <box height={model.index.total - model.index.offset(end)} flexShrink={0} /> : null}
   </box>

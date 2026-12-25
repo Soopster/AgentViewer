@@ -1,19 +1,28 @@
 # Quiet view
 
-On the web, choose **More actions → View settings → Quiet**. The Width control applies to the transcript and composer together. Centered uses a column up to 736 px. Full width uses the space between the sidebars.
+Quiet is a View Studio preset. Custom views and plugin views can use the same fields. Start from Quiet in **Views → Customise** or enable individual controls on a copy of Full. Turn off **Layout → Black canvas** to use your theme's palette.
 
-Open **Views → Customise** to change individual settings. Quiet starts with all eight enabled. Full starts with all eight disabled. The same keys work in a plugin's `transcriptViews` overrides.
+**Centered** limits the transcript and keeps the reader-width composer aligned with it. Quiet starts at 736 pixels on Web and 80 prose columns on OpenTUI. **Full width** uses the available pane between sidebars.
 
-| Section | Control | Override |
+| Section | Shared options | Web rendering options |
 | --- | --- | --- |
-| Rail | Activity sidebar | `activitySidebar` |
-| Rail | Session cards | `sessionCards` |
-| Tools | Group successful tools | `groupActivity` |
-| Composer | Compact composer | `compactComposer` |
-| Composer | Usage limit banner | `usageBanner` |
-| Messages | System typography | `systemTypography` |
-| Tabs | Toolbar icons | `iconToolbar` |
-| Panels | Review tabs | `reviewTabs` |
+| Layout | Black canvas, centered welcome | Centered width in pixels |
+| Rail | Activity sidebar, session cards, card metadata, neutral selection, provider icons, history at bottom, sidebar actions, expand Recent, expand Settled | |
+| Tabs | Selected tab, title and style | Single row header, toolbar icons |
+| Messages | Message layout, prompt shape, limit bubble width, attachment labels | System typography, prose size, line spacing |
+| Tools | Group successful tools, tight tool spacing, muted successes | Compact tool rows |
+| Composer | Compact composer, usage limit banner, dock height and border | Composer corners |
+| Panels | Side panel | Review tabs |
+
+Quiet limits long prompts to 75% of the reading area where space permits. Attachment labels replace local image paths in displayed prompts and preserve the source message.
+
+OpenTUI also offers **Layout → Single pane title**, **Composer → Current target label** and **Strip → Brief reader hints**. Quiet keeps split titles and alternate destinations visible.
+
+OpenTUI labels browser-specific options **Web**. The terminal controls fonts and line height. Use Prose columns, Card gap, Tool rows and Dock width to adjust terminal layout. Older saved views with `messageLayout: "quiet"` load as `"bubbles"`.
+
+The activity sidebar keeps the selected session and live work at the top. Recent and Settled can open independently. Quiet defaults to **Rail → Sidebar actions → Hidden**. In OpenTUI, **Sidebar actions** offers New and Sort under Essential, adds Coordinator under All, and removes the row under Hidden. Sort alternates between time and project within groups.
+
+Plugins can supply the same options through `transcriptViews`. This example keeps Quiet's layout with the current theme and the essential footer.
 
 ```json
 {
@@ -22,14 +31,12 @@ Open **Views → Customise** to change individual settings. Quiet starts with al
       "id": "focus",
       "name": "Focus",
       "base": "quiet",
-      "overrides": { "activitySidebar": false, "groupActivity": false }
+      "overrides": { "blackCanvas": false, "sidebarFooter": "essential" }
     }
   ]
 }
 ```
 
-Web themes can set `--av-system-font`, `--av-card-radius`, `--av-selected-card` and `--av-send-fill` in their CSS declarations. OpenTUI uses its own Quiet layout and width settings. Its editor omits these eight web controls.
+Web themes can set `--av-system-font`, `--av-card-radius`, `--av-selected-card` and `--av-send-fill` in their CSS declarations.
 
-The activity sidebar keeps the selected session and live work at the top. Recent holds other sessions without a settled timestamp. Search expands the history sections. Sidebar tools restores the grouped list and filters.
-
-The usage banner offers timed actions when a reset time is available. Snooze hides the session until reset. With Schedules enabled, Resume at reset creates a one-time continuation in the same session. The scheduler must be running at reset or within the following 15 minutes. Manage or cancel it in Schedules. If the provider already plans to resume, the banner shows that time and omits the scheduling action.
+Both renderers recognize usage limits during retries and in the last failed reply. On Web, the usage banner offers timed actions when a reset time is available. Snooze hides the session until reset. With Schedules enabled, Resume at reset creates a one-time continuation in the same session. The scheduler must be running at reset or within the following 15 minutes. Manage or cancel it in Schedules. If the provider already plans to resume, the banner shows that time and omits the scheduling action.

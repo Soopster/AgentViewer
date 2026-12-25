@@ -19,7 +19,8 @@ const SidebarRow = React.memo(function SidebarRow({ build, entry, selected }: {
   return build(entry, selected)
 })
 
-export function VirtualSidebarRows({ entries, selectedKey, build, density, explorer, scroll, reveal }: {
+export function VirtualSidebarRows({ historyBottom, entries, selectedKey, build, density, explorer, scroll, reveal }: {
+  historyBottom?: boolean
   entries: SidebarEntry[]
   selectedKey: string | null
   build: Build
@@ -29,7 +30,7 @@ export function VirtualSidebarRows({ entries, selectedKey, build, density, explo
   reveal: React.RefObject<RevealRow | null>
 }) {
   return <TranscriptViewportContext.Provider value={scroll}>
-    <VirtualTranscriptRows rows={entries} threshold={0} overscanRows={SIDEBAR_OVERSCAN_ROWS} documentKey="sidebar" revealRef={reveal}
+    <VirtualTranscriptRows pushDownAt={historyBottom ? entries.findIndex(entry => entry.key.startsWith('history:')) : -1} rows={entries} threshold={0} overscanRows={SIDEBAR_OVERSCAN_ROWS} documentKey="sidebar" revealRef={reveal}
       geometryKey={explorer ? 'explorer' : density} rowKey={entry => entry.key}
       estimateHeight={(entry, index) => {
         if (entry.type === 'subagent') return 2

@@ -132,7 +132,7 @@ export function TimelineBody(props: TimelineBodyProps) {
     timeline.scrollTop = timeline.scrollHeight - fromBottomRef.current
     fromBottomRef.current = null
   }, [earlierHistory, timelineRef, timelineRenderedHeight])
-  const { workingAnimation } = useWebViewStyle()
+  const { workingAnimation, centeredWidth, compactHeader, messageLayout } = useWebViewStyle()
   const showFlashingMarker = workingAnimation === 'flash' && Boolean(runningTurnLabel)
   return (
     (
@@ -461,7 +461,7 @@ export function TimelineBody(props: TimelineBodyProps) {
         )}
         {!loading && hasTranscriptTimeline && (
           <div style={{ position: 'relative' }}>
-            {viewMode !== 'quiet' && viewMode !== 'stream' && viewMode !== 'agents' && (
+            {messageLayout !== 'bubbles' && viewMode !== 'stream' && viewMode !== 'agents' && (
             <div
               className="timeline-line"
               style={{
@@ -488,7 +488,7 @@ export function TimelineBody(props: TimelineBodyProps) {
                 // wide monitors instead of spanning the viewport. Stream is
                 // prose-first and reads best narrower; card views keep more
                 // room for tool cards and diffs.
-                maxWidth: timelineWidth === 'centered' ? (viewMode === 'stream' ? 900 : 1040) : undefined,
+                maxWidth: timelineWidth === 'centered' ? (centeredWidth && centeredWidth !== 'auto' ? Number(centeredWidth) : viewMode === 'stream' ? 900 : 1040) : undefined,
                 marginInline: timelineWidth === 'centered' ? 'auto' : undefined,
               }}
             >
@@ -514,7 +514,7 @@ export function TimelineBody(props: TimelineBodyProps) {
             </div>
           </div>
         )}
-        {!maximized && hasTranscriptTimeline && viewMode !== 'quiet' && (!autoFollow || !showFlashingMarker) && (
+        {!maximized && hasTranscriptTimeline && !compactHeader && (!autoFollow || !showFlashingMarker) && (
           <div style={{ position: 'sticky', bottom: 12, display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
             {autoFollow ? (
               <div

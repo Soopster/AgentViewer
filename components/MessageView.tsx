@@ -175,7 +175,6 @@ import { useLazyRef } from './message-view/liveHelpers'
 import { LIVE_STATUS_UUID, liveAssistantBlocks, type LiveRowSource } from './message-view/liveContent'
 
 function MessageViewInner({
-  onQuietModeChange,
   hideCoordinator = false,
   onInspectTeammate,
   messages,
@@ -285,8 +284,8 @@ function MessageViewInner({
     bookmarkIdsRef.current = bookmarkIds
   }, [bookmarkIds])
   const [bookmarksOnly, setBookmarksOnly] = useState(false)
-  const [quietTools, setQuietTools] = useState<HTMLDivElement | null>(null)
-  const [quietSidebar, setQuietSidebar] = useState(false)
+  const [tabTools, setTabTools] = useState<HTMLDivElement | null>(null)
+  const [mobileSidebar, setMobileSidebar] = useState(false)
   const viewStyle = useWebViewStyle()
   const [viewMode, setViewMode] = useState<WebViewMode>('conversation')
   useEffect(() => {
@@ -299,7 +298,6 @@ function MessageViewInner({
     setRowMeasurementVersion((version) => version + 1)
     setPersistedMeasurementVersion((version) => version + 1)
   }, [preferencesHydrated, viewMode])
-  useEffect(() => { onQuietModeChange?.(viewMode === 'quiet') }, [viewMode, onQuietModeChange])
   const showTools = viewMode !== 'continue'
   const [density, setDensity] = useState<MessageDensity>('balanced')
   useEffect(() => {
@@ -1079,6 +1077,7 @@ function MessageViewInner({
     const receive = (event: Event) => {
       const attachment = (event as CustomEvent<SendAttachment>).detail
       if (!session || projectView || !attachment?.contextKind) return
+      if (event.cancelable) { event.preventDefault(); event.stopImmediatePropagation() }
       insertContextAttachments([attachment])
     }
     window.addEventListener('agent-viewer:insert-context', receive)
@@ -1270,7 +1269,7 @@ function MessageViewInner({
     composerStatusColor, composerGitBranch, composerGitTitle, composerGitHasDetails, liveTurnTone,
     liveTurnBadge, liveTurnActivityDetail, showLiveTimelineOverlay, visiblePersistedMessageKeys,
   } = useActiveToolCountGroup({
-    compactComposer: viewStyle.compactComposer ?? viewMode === 'quiet',
+    compactComposer: viewStyle.compactComposer ?? false,
     liveToolActivities, modelsLoading, selectedModel, sendState, awaitingPersistedTurn,
     reattachedRunning, session, inputText, attachments, canUseChannelBridge, channelBridge,
     interrupting, liveStatus, hasLiveText, liveThreadedMessages, activeQueuedSends,
@@ -1516,7 +1515,7 @@ function MessageViewInner({
     timelineRows, renderedTimelineRows, hasTranscriptFocus, visualizerRows,
     timelineTargetMessageId, hasLiveTimeline, hasTranscriptTimeline,
   } = useTimelineRowsGroup({
-    groupActivity: viewStyle.groupActivity ?? viewMode === 'quiet',
+    groupActivity: viewStyle.groupActivity ?? false,
     persistedTimelineRows, liveTimelineRows, deferredTranscriptSearch, maximized,
     transcriptFilters, bookmarksOnly, bookmarkIds, viewMode, showLiveTimelineOverlay,
     transcriptSearch, showVisualizer, targetMessageId, messages,
@@ -2057,17 +2056,19 @@ function MessageViewInner({
     )
   }
 
-  const quietStart = viewMode === 'quiet' && session && !isProject && !loading && !transcriptError
+  const centeredStart = viewStyle.centerWelcome && session && !isProject && !loading && !transcriptError
     && !hasLiveTimeline && !liveSending && !composerCollapsed && !showReviewMode && !showVisualizer && !filtersOpen
 
   return (
     <div
       data-reader-mode={viewMode}
-      data-review-tabs={viewStyle.reviewTabs ?? viewMode === 'quiet'}
-      data-session-cards={viewStyle.sessionCards ?? viewMode === 'quiet'}
-      data-system-typography={viewStyle.systemTypography ?? viewMode === 'quiet'}
+      data-compact-header={viewStyle.compactHeader}
+      data-bubble-layout={viewStyle.messageLayout === 'bubbles'}
+      data-review-tabs={viewStyle.reviewTabs ?? false}
+      data-session-cards={viewStyle.sessionCards ?? false}
+      data-system-typography={viewStyle.systemTypography ?? false}
       data-timeline-width={timelineWidth}
-      data-quiet-start={quietStart || undefined}
+      data-centered-start={centeredStart || undefined}
       style={{
         flex: 1,
         display: 'flex',
@@ -2080,7 +2081,7 @@ function MessageViewInner({
     >
       {/* ── Top bar ──────────────────────────────────── */}
       <MessageViewTopBar
-        quietTools={quietTools}
+        tabTools={tabTools}
         maximized={maximized}
         setTranscriptFilters={setTranscriptFilters}
         colorTreatment={colorTreatment}
@@ -2142,15 +2143,15 @@ function MessageViewInner({
       {/* ── Tab bar, with the transcript filters' button at its end ── */}
       {!maximized && (
         <div className="av-tab-row">
-          {viewMode === 'quiet' && (
-            <button type="button" className="av-quiet-sidebar" aria-expanded={quietSidebar}
-              aria-label={quietSidebar ? 'Dismiss sessions' : 'Show sessions'}
-              onKeyDown={event => { if (event.key === 'Escape') setQuietSidebar(false) }}
-              onClick={() => setQuietSidebar(open => !open)}>
+          {viewStyle.compactHeader && (
+            <button type="button" className="av-compact-sidebar" aria-expanded={mobileSidebar}
+              aria-label={mobileSidebar ? 'Dismiss sessions' : 'Show sessions'}
+              onKeyDown={event => { if (event.key === 'Escape') setMobileSidebar(false) }}
+              onClick={() => setMobileSidebar(open => !open)}>
               <PanelLeft size={16} />
             </button>
           )}
-          {viewMode === 'quiet' && session?.cwd && <span className="av-quiet-project" title={session.cwd}>{dirName}</span>}
+          {viewStyle.compactHeader && session?.cwd && <span className="av-compact-project" title={session.cwd}>{dirName}</span>}
           <div className="av-tab-row-tabs">
             {openTabs && openTabs.length > 0 && (
               <TabBar
@@ -2167,7 +2168,7 @@ function MessageViewInner({
             active={transcriptFilters.length > 0 || Boolean(transcriptSearch.trim()) || bookmarksOnly}
             onToggle={() => setFiltersOpen((open) => !open)}
           />
-          {viewMode === 'quiet' && <div className="av-web-header-tools av-quiet-tools" ref={setQuietTools} />}
+          {viewStyle.compactHeader && <div className="av-web-header-tools av-compact-tools" ref={setTabTools} />}
         </div>
       )}
 
@@ -2257,7 +2258,7 @@ function MessageViewInner({
         composerCollapsed={composerCollapsed}
         setComposerCollapsed={setComposerCollapsed}
       />
-      {quietStart && <h2 className="av-quiet-welcome">
+      {centeredStart && <h2 className="av-compact-welcome">
         What should we build{session.cwd ? <> in <strong>{dirName}</strong></> : null}?
       </h2>}
       <ComposerShell

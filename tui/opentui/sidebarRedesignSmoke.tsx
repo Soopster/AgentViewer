@@ -8,7 +8,7 @@ import { SessionRail } from './app/overlays/SessionRail'
 import { SidebarStatus } from './app/SidebarChrome'
 import { runBuildSidebarRow, type BuildSidebarRowContext } from './app/actions/sidebarRow'
 import type { SidebarEntry } from './app/types'
-import { sessionKey } from './app/sessionList'
+import { activitySidebarEntries, buildSidebarEntries, sessionKey } from './app/sessionList'
 
 const sessions = Array.from({ length: 25 }, (_, i) => ({
   sessionId: `sidebar-${i}`, provider: 'codex' as const, cwd: '/tmp/sidebar-preview',
@@ -19,6 +19,23 @@ const entries: SidebarEntry[] = [
   { type: 'project', key: 'date:today', projectName: 'Today', count: 25, dateGroup: true },
   ...sessions.map((session, absoluteIndex) => ({ type: 'session' as const, key: sessionKey(session), session, absoluteIndex, indented: true })),
 ]
+const mixed = [sessions[0], { ...sessions[1], cwd: '/tmp/other' }, sessions[2]]
+const sorted = (sort: 'time' | 'project') => activitySidebarEntries(buildSidebarEntries(mixed, sort), new Set(), new Set(), true, true, false)
+  .flatMap(entry => entry.type === 'session' ? [entry.session.sessionId] : [])
+assert.deepEqual(sorted('time'), ['sidebar-0', 'sidebar-1', 'sidebar-2'])
+assert.deepEqual(sorted('project'), ['sidebar-0', 'sidebar-2', 'sidebar-1'])
+
+const history = buildSidebarEntries([sessions[0], sessions[1], { ...sessions[2], inbox: { settledAt: Date.now() } }], 'time')
+const active = new Set([sessionKey(sessions[0])])
+const grouped = (searching: boolean, toggled = new Set<string>()) =>
+  activitySidebarEntries(history, active, toggled, false, true, searching)
+assert.deepEqual(grouped(false).map(row => row.key), [
+  'session:' + sessionKey(sessions[0]), 'history:Recent', 'history:Settled', 'session:' + sessionKey(sessions[2]),
+])
+assert.deepEqual(grouped(false, new Set(['history:Recent', 'history:Settled'])).map(row => row.key), [
+  'session:' + sessionKey(sessions[0]), 'history:Recent', 'session:' + sessionKey(sessions[1]), 'history:Settled',
+])
+assert.equal(grouped(true).filter(row => row.type === 'session').length, 3)
 for (const density of ['comfortable', 'balanced', 'dense'] as const satisfies readonly TuiDensity[])
 for (const width of [28, 44, 64]) for (const theme of [DARK_THEME, LIGHT_THEME]) {
   let created = 0
@@ -39,10 +56,19 @@ for (const width of [28, 44, 64]) for (const theme of [DARK_THEME, LIGHT_THEME])
     sessionDragHandlers: { press: (_session, _pane, _event, onClick) => onClick?.(), move: () => {}, release: () => {} },
     renameDraft: '', setRenameDraft: () => {}, commitRename: async () => {}, toggleSidebarSubagents: () => {}, collapsedSubagentSet: new Set(),
   }
+  if (width === 44 && theme === DARK_THEME) {
+    for (const [cardMetadata, height] of [['all', 3], ['project', 2], ['title', 1]] as const) {
+      const card = await testRender(<box width={width}>{runBuildSidebarRow({ ...context, activitySidebar: true, sessionCards: true, cardMetadata }, entries[2], true)}</box>, { width, height: 6 })
+      try {
+        await act(async () => { await card.flush() })
+        assert.equal(card.renderer.root.findDescendantById('sidebar:' + entries[2].key)?.height, height)
+      } finally { await act(async () => { card.renderer.destroy() }) }
+    }
+  }
   function Fixture() {
     const [view, setView] = useState<'sessions' | 'coordinator'>('sessions')
     return <box width={width} height={24}>
-    <SessionRail onViewChange={setView} showRail sidebarWidth={width} sidebarExtraRows={0} mainContentHeight={22} sidebarView={view}
+    <SessionRail actions="all" onViewChange={setView} showRail sidebarWidth={width} sidebarExtraRows={0} mainContentHeight={22} sidebarView={view}
       effectiveFocus="sessions" theme={theme} coordinatorSidebarHeader="Coordinator" sidebarHeaderBaseText="SESSIONS · CODEX" status={<SidebarStatus theme={theme} count="25 of 26" note="1 hidden" onClearNote={() => {}} />}
       toggleSidebarSort={() => { sortToggled++ }} showToggleOutcome={() => {}} sidebarSort="project" sidebarHeaderPrefixWidth={11}
       sidebarProviderBadgeText="CODEX" sidebarProviderAccent={theme.cyan} workspacesEnabled={false} openSpaces={() => {}}
@@ -102,6 +128,15 @@ for (const width of [28, 44, 64]) for (const theme of [DARK_THEME, LIGHT_THEME])
     assert.equal(setup.renderer.root.findDescendantById('sidebar-new-session')!.y, composeY, 'Compose stays fixed while the list scrolls')
     const offset = scroll.current!.scrollTop
     const frameNode = setup.renderer.root.findDescendantById('session-rail')
+    await click('sidebar-action:new')
+    assert.equal(created, 2)
+    await click('sidebar-action:sort')
+    assert.equal(sortToggled, 2)
+    const lastAction = setup.renderer.root.findDescendantById('sidebar-action:coordinator')!
+    assert.ok(lastAction.x + lastAction.width < width)
+    await click('sidebar-action:coordinator')
+    assert.equal(scroll.current, null)
+    await click('sidebar-tab:sessions')
     await click('sidebar-tab:coordinator')
     assert.equal(scroll.current, null, 'Session content unmounts when Coordinator is selected')
     await click('sidebar-tab:sessions')

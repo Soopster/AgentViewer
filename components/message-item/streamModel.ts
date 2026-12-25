@@ -12,7 +12,7 @@ export function streamToolStatus(thread: ToolThread): { marker: '•' | '✓' | 
   return { marker: '•', color: 'var(--text-3)', rank: 0 }
 }
 
-export function isQuietActivity(block: ThreadedBlock): block is ToolThread {
+export function isSuccessfulActivity(block: ThreadedBlock): block is ToolThread {
   return block.type === 'tool_thread' && !block.toolUse.pluginCard && !isStreamFileUpdateThread(block)
     && streamToolStatus(block).marker === '✓'
     && (isStreamActivityThread(block) || canonicalToolName(block.toolUse.name) === 'LS')

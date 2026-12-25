@@ -13,10 +13,12 @@ import { type TuiLiveToolActivity, type TuiEffort } from '../types'
 import { type InlineTextSegment, renderInlineTextSegments } from '../inlineText'
 import { ComposerWaitingStatus } from '../chrome'
 import { ComposerStatusMessage } from './ComposerStatusMessage'
-import { liveTurnStatusText, type LiveTurnStatus } from '../../../../lib/liveTurnStatus'
+import { lastUsageLimit, liveTurnStatusText, type LiveTurnStatus } from '../../../../lib/liveTurnStatus'
 
 type ComposerStatusStackProps = {
   presentationHidesComposer: boolean
+  usageBanner?: boolean
+  messages?: readonly import('../../../../lib/types').SessionMessage[]
   liveStatus: LiveTurnStatus
   visibleComposerSending: boolean
   theme: TuiThemePalette
@@ -72,14 +74,21 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
     visibleLiveText, visibleComposerError, liveAssistantTextCardVisible,
     composerAccentColor,
   } = props
+  const stopped = props.usageBanner && !visibleComposerSending && composerTargetSession
+    ? lastUsageLimit(props.messages ?? [], composerTargetSession, visibleComposerError) : null
+  const stoppedText = stopped?.reset
+    ? stopped.reset > Date.now() ? `Usage limit reached · Resets ${new Date(stopped.reset).toLocaleString()}` : null
+    : stopped ? 'Usage limit reached' : null
+  const statusText = visibleComposerSending ? liveTurnStatusText(liveStatus) : stoppedText
+  const limitBanner = props.usageBanner && (stoppedText || liveStatus?.startsWith('usage-limit:'))
   return (
     !presentationHidesComposer ? <>
-      {liveTurnStatusText(liveStatus) !== null && visibleComposerSending ? (
-        <box backgroundColor={theme.surface2} paddingX={1} paddingTop={1} flexDirection="row">
+      {statusText ? (
+        <box backgroundColor={limitBanner ? theme.surface3 : theme.surface2} paddingX={1} paddingTop={stoppedText ? 0 : 1} flexDirection="row">
           <text fg={theme.amber} wrapMode="none">{'▌ '}</text>
           <text fg={theme.amber} wrapMode="none">
             {fitText(
-              `● ${liveTurnStatusText(liveStatus)}`,
+              `${limitBanner ? '⚠ ' : '● '}${statusText}`,
               Math.max(width - 6, 16),
             )}
           </text>
@@ -134,7 +143,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
       ) : null}
 
       {composerTargetSession?.provider === 'codex' && externalWriter ? (
-        <box backgroundColor={theme.surface2} paddingX={1} paddingTop={1} flexDirection="row">
+        <box backgroundColor={theme.surface2} paddingX={1} paddingTop={stoppedText ? 0 : 1} flexDirection="row">
           <text fg={theme.amber} wrapMode="none">{'▌ '}</text>
           <text fg={theme.muted} wrapMode="none">
             {fitText('● Open in another Codex client — transcript will lag until that turn finishes', Math.max(width - 6, 16))}
@@ -175,7 +184,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
         </box>
       ) : null}
 
-      <ComposerStatusMessage composerStatusMessage={composerStatusMessage} visibleComposerSending={visibleComposerSending} visibleLiveText={visibleLiveText} visibleComposerError={visibleComposerError} hideLiveText={hideLiveText} liveAssistantTextCardVisible={liveAssistantTextCardVisible} composerProvider={composerProvider} composerAccentColor={composerAccentColor} theme={theme} visibleAwaitingPersistedTurn={visibleAwaitingPersistedTurn} width={width} />
+      <ComposerStatusMessage composerStatusMessage={composerStatusMessage} visibleComposerSending={visibleComposerSending} visibleLiveText={visibleLiveText} visibleComposerError={stoppedText && stopped?.id === visibleComposerError ? null : visibleComposerError} hideLiveText={hideLiveText} liveAssistantTextCardVisible={liveAssistantTextCardVisible} composerProvider={composerProvider} composerAccentColor={composerAccentColor} theme={theme} visibleAwaitingPersistedTurn={visibleAwaitingPersistedTurn} width={width} />
 
       </> : null
   )

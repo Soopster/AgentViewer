@@ -312,6 +312,7 @@ export type SplitTranscriptPaneProps = {
   /** Draws the reader's chrome (header, banners, composer bar): the window showing the selected session, else the focused one. */
   chromeHost: boolean
   /** Full screen: no frame, title or key hints; the transcript takes the edges. */
+  tabbed?: boolean
   frameless?: boolean
   /** The transcript search, highlighted in the window showing the selected session. */
   /** What the selected window's transcript is being searched for. */
@@ -392,6 +393,7 @@ export function SplitTranscriptPaneInner({
   onCursorChange,
   onFollowChange,
   chromeHost,
+  tabbed = false,
   frameless = false,
   searchQueryCell,
   activeSearchKeyCell,
@@ -1330,7 +1332,7 @@ export function SplitTranscriptPaneInner({
         joinMeta([
           attentionBadge,
           coordinatorLabel,
-          paneCount > 1 ? `${paneNumber} · ${formatSessionTitle(session)}` : formatSessionTitle(session),
+          paneCount > 1 ? `${paneNumber} · ${formatSessionTitle(session)}` : viewSpec.singlePaneTitle || !tabbed ? formatSessionTitle(session) : null,
           running ? 'running' : null,
           followTail ? null : 'paused',
         ]),
@@ -1376,7 +1378,7 @@ export function SplitTranscriptPaneInner({
           <text fg={theme.red} wrapMode="none">{fitText(error ?? 'Failed to load transcript', innerWidth)}</text>
         ) : status === 'loading' && allPaneCards.length === 0 ? (
           <Spinner label={fitText('Loading…', innerWidth)} fg={theme.dim} />
-        ) : allPaneCards.length === 0 && viewSpec.messageLayout === 'quiet' ? (
+        ) : allPaneCards.length === 0 && viewSpec.centerWelcome ? (
           <box width="100%" height={bodyRows} alignItems="center" justifyContent="center">
             <text fg={theme.text} wrapMode="none">{fitText(`What should we build in ${session.cwd?.split(/[\/]/).filter(Boolean).at(-1) || 'this project'}?`, innerWidth)}</text>
           </box>

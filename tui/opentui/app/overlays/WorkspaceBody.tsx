@@ -177,10 +177,13 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
     ? bubbleTabCloseHit(tabSelectRef.current, x, bubbleClose !== undefined)
     : tabCloseHit(x)
   // Windows Terminal's active tab is the window's own colour.
-  const windowsTabFill = theme.surface
+  const selectedFill = tabDisplay.selectedTab === 'text' ? stripFill
+    : tabDisplay.selectedTab === 'filled' ? theme.surface3
+    : tabDisplay.selectedTab === 'accent' ? mixHexColor(tabAccent, stripFill, 0.35) ?? theme.surface3 : undefined
+  const windowsTabFill = selectedFill ?? theme.surface
   const alternateTabFill = mixHexColor(theme.surface, stripFill, 0.45) ?? stripFill
   const segmentFill = mixHexColor(tabAccent, stripFill, 0.14) ?? theme.surface2
-  const activePillFill = mixHexColor(tabAccent, stripFill, 0.32) ?? theme.surface3
+  const activePillFill = selectedFill ?? mixHexColor(tabAccent, stripFill, 0.32) ?? theme.surface3
   const hoverBase = segmentedTabs || tabDisplay.tabStyle === 'pills' ? segmentFill : windowsStyle ? alternateTabFill : stripFill
   const hoverFill = (bubblesStyle ? mixHexColor(activePillFill, segmentFill, 0.55) : null) ?? tabHoverColor(theme, hoverBase)
   const tabInitialColors = tabDisplay.tabAccent === 'all' && tabDisplay.tabIcons === 'provider'
@@ -278,7 +281,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
                 focusedTextColor={theme.text}
                 // Chrome and boxed raise the active tab onto the window's surface;
                 // the flat styles leave it on the strip (pills are painted over it).
-                selectedBackgroundColor={activeInPinnedRow ? stripFill : windowsStyle ? windowsTabFill : (tabDisplay.tabStyle !== 'chrome' && tabDisplay.tabStyle !== 'boxed') ? stripFill : theme.surface}
+                selectedBackgroundColor={activeInPinnedRow ? stripFill : selectedFill ?? (windowsStyle ? windowsTabFill : (tabDisplay.tabStyle !== 'chrome' && tabDisplay.tabStyle !== 'boxed') ? stripFill : theme.surface)}
                 selectedTextColor={activeInPinnedRow ? theme.muted : tabAccent}
                 selectedDescriptionColor={theme.dim}
                 showDescription={false}
@@ -419,7 +422,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
           {renderSurfaceLayer()}
           <SessionTabConnection tabs={tabSelectRef} readWindow={() => selectedWindowHandleRef.current?.()?.frame() ?? null}
             ownerKey={selectedSessionKey} enabled={paintTabs}
-            foreground={tabAccent} background={theme.surface}
+            foreground={tabAccent} background={selectedFill ?? theme.surface}
             inactiveForeground={theme.border} inactiveBackground={stripFill}
             hoverForeground={theme.text} hoverBackground={hoverFill}
             alternateHoverBackground={tabHoverColor(theme, alternateTabFill)} bubbleClose={bubbleClose}

@@ -38,8 +38,10 @@ const listed = () => sessions.map(session => {
   return { ...session, inbox: { ...session.inbox, ...(inboxPins.has(key) ? { pinnedAt: 1 } : {}), ...(snoozed.has(key) ? { snoozedUntil: Date.now() + 3600_000 } : {}) } }
 })
 let worktrees: string[] = []
+const savedSorts: string[] = []
 const service = await import('../../lib/tui/service')
 mock.module('../../lib/tui/service', () => ({ ...service,
+  writeTuiSidebarSort: async (sort: string) => { savedSorts.push(sort) },
   readTuiSessions: async () => listed(), readTuiSessionDetail: async () => detail,
   readTuiSessionMetadata: async () => ({ models: [], currentModel: null, contextUsage: null }),
   readTuiRuntimeActivity: async () => ({ running, waiting: [], attention: [{ id: 'attention', sessionId: 'attention', provider: 'claude', title: 'Needs a reply', createdAt: Date.now() }] }),
@@ -90,6 +92,33 @@ try {
   assert.ok(prefs().pinned.includes(sessionKey(sessions[3]!)), 'Existing Engineering pins migrate into shared storage')
   const sharedRail = setup.renderer.root.findDescendantById('session-rail')
   const view = async (name: string) => { await act(async () => { ctl.preferences.set('transcriptView', name) }); await settle(200) }
+  // The extended rail shares its last rows with the composer. Exercise the full
+  // hit grid here because a rail-only fixture can't detect an overlapping dock.
+  await view('quiet')
+  const history = setup.renderer.root.findDescendantById('sidebar:history:Settled')!
+  assert.ok(history && history.y >= sharedRail!.y + sharedRail!.height - 5, setup.captureCharFrame())
+  assert.ok(!setup.renderer.root.findDescendantById('sidebar-action:new'))
+  for (const id of ['sidebar-new-session', 'sidebar-sort-toggle', 'sidebar-tab:coordinator']) {
+    assert.ok(setup.renderer.root.findDescendantById(id), id)
+  }
+  await act(async () => { ctl.preferences.set('builtinViewEdits', { quiet: { sidebarFooter: 'all' } }) })
+  await settle()
+  const action = setup.renderer.root.findDescendantById('sidebar-action:new')!
+  const dock = setup.renderer.root.findDescendantById('composer-dock')!
+  assert.ok(action.y >= dock.y && action.y < dock.y + dock.height)
+  await click('sidebar-action:sort')
+  await click('sidebar-action:sort')
+  assert.deepEqual(savedSorts.toSorted(), ['project', 'time'])
+  await click('sidebar-action:coordinator')
+  assert.ok(!setup.renderer.root.findDescendantById('sidebar-input:search'))
+  await click('sidebar-tab:sessions')
+  await click('sidebar-action:new')
+  assert.match(setup.captureCharFrame(), /New agent session/i)
+  await act(async () => { setup.mockInput.pressEscape() })
+  await settle()
+  assert.doesNotMatch(setup.captureCharFrame(), /New agent session/i)
+  await act(async () => { ctl.preferences.set('builtinViewEdits', {}) })
+  await settle()
   for (const name of ['chat', 'conversation', 'full', 'continue', 'stream', 'agents', 'transcript', 'scrollback', 'codex', 'claude-code', 'copilot', 'opencode', 'engineering']) {
     await view(name)
     assert.equal(setup.renderer.root.findDescendantById('session-rail'), sharedRail, `${name}: same sidebar instance stays mounted`)

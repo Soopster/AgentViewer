@@ -17,7 +17,7 @@ export type ViewAgentCards = 'none' | 'operational' | 'all'
 /** Which cards start open: none of the tools, only diffs, diffs and tool output, or every card. */
 export type ViewFoldDefault = 'default' | 'diffs-open' | 'tools-open' | 'expand-all'
 export type ViewTurnBoundaries = 'rules' | 'summary-only' | 'summary-line' | 'timed-line' | 'gaps' | 'none'
-export type ViewMessageLayout = 'markers' | 'continuous' | 'quiet'
+export type ViewMessageLayout = 'markers' | 'continuous' | 'bubbles'
 // Window border glyphs (tui/opentui/borderThemes.ts draws them); 'none' hides borders.
 export const VIEW_BORDER_THEMES = ['square', 'rounded', 'heavy', 'double', 'mixed', 'dashed', 'heavy-dashed', 'dotted', 'ascii'] as const
 export type ViewBorderTheme = typeof VIEW_BORDER_THEMES[number]
@@ -133,6 +133,30 @@ export const VIEW_SURFACE_FILLS = [
 export type ViewSurfaceFill = typeof VIEW_SURFACE_FILLS[number]['value']
 
 export type ViewSpec = {
+  historyBottom: boolean
+  neutralSelection: boolean
+  providerIcons: boolean
+  limitBubbles: boolean
+  attachmentLabels: boolean
+  tightTools: boolean
+  mutedTools: boolean
+  singlePaneTitle: boolean
+  currentTarget: boolean
+  briefHints: boolean
+  blackCanvas: boolean
+  centerWelcome: boolean
+  compactHeader: boolean
+  centeredWidth: 'auto' | '640' | '736' | '840' | '960' | '1040'
+  selectedTab: 'auto' | 'filled' | 'accent' | 'text'
+  cardMetadata: 'all' | 'project' | 'title'
+  sidebarFooter: 'all' | 'essential' | 'hidden'
+  recentExpanded: boolean
+  settledExpanded: boolean
+  promptShape: 'bubble' | 'compact' | 'band'
+  proseSize: 'auto' | '13' | '14' | '15' | '16' | '18'
+  proseLeading: 'auto' | '1.35' | '1.5' | '1.65' | '1.8'
+  composerRadius: 'auto' | '0' | '6' | '12' | '16' | '24'
+  compactTools: boolean
   iconToolbar: boolean
   reviewTabs: boolean
   activitySidebar: boolean
@@ -368,7 +392,7 @@ export type ViewSpec = {
 export type ViewSpecKey = keyof ViewSpec
 
 /** What a card needs of a view. Identity is stable per spec (see `viewCardStyle`). */
-export type ViewCardStyle = Pick<ViewSpec, 'iconSet' | 'messageLayout' | 'promptMarker' | 'replyMarker' | 'markerColor' | 'promptBand' | 'promptRule'
+export type ViewCardStyle = Pick<ViewSpec, 'limitBubbles' | 'attachmentLabels' | 'tightTools' | 'mutedTools' | 'promptShape' | 'iconSet' | 'messageLayout' | 'promptMarker' | 'replyMarker' | 'markerColor' | 'promptBand' | 'promptRule'
   | 'userBold' | 'thinking' | 'toolRows' | 'activityMarker' | 'turnRuleGlyph' | 'diffMarkers' | 'toolHints' | 'timeFormat' | 'toolColors' | 'toolLabels' | 'cardBorder' | 'promptRuleStyle' | 'taskMarkers' | 'tableBorder' | 'hangIndent' | 'cardGap' | 'markerAccent' | 'proseColumns' | 'toolWidth' | 'cursorMarker' | 'cardCursorMarker' | 'cardSelectedMarker' | 'thinkingFold' | 'truncationMarker' | 'treeConnector' | 'statusOkMarker' | 'statusFailedMarker' | 'statusWarnMarker' | 'agentToolMarker' | 'agentRunningMarker' | 'agentFailedMarker' | 'agentUserMarker' | 'agentReplyMarker' | 'promptTimestamps' | 'replyTimestamps' | 'diffPreview' | 'textWidth'> & {
   /** Turn rules drawn between messages (false drops `turn` landmarks; `break` gaps stay). */
   turnRules: boolean
@@ -377,8 +401,38 @@ export type ViewCardStyle = Pick<ViewSpec, 'iconSet' | 'messageLayout' | 'prompt
 
 // ── built-in presets ───────────────────────────────────────────────────────
 
-const CARDS: ViewSpec = {
+// These presentation options have the same meaning on every base, including plugin views.
+export const PRESENTATION_DEFAULTS = {
+  historyBottom: false,
+  neutralSelection: false,
+  providerIcons: false,
+  limitBubbles: false,
+  attachmentLabels: false,
+  tightTools: false,
+  mutedTools: false,
+  blackCanvas: false,
+  centerWelcome: false,
+  compactHeader: false,
+  centeredWidth: 'auto',
+  selectedTab: 'auto',
+  cardMetadata: 'all',
+  sidebarFooter: 'all',
+  recentExpanded: false,
+  settledExpanded: true,
+  promptShape: 'bubble',
+  proseSize: 'auto',
+  proseLeading: 'auto',
+  composerRadius: 'auto',
+  compactTools: false,
   iconToolbar: false, reviewTabs: false, activitySidebar: false, sessionCards: false, groupActivity: false, compactComposer: false, systemTypography: false, usageBanner: false,
+} as const satisfies Partial<ViewSpec>
+export const PRESENTATION_KEYS = Object.keys(PRESENTATION_DEFAULTS) as (keyof typeof PRESENTATION_DEFAULTS)[]
+
+const CARDS: ViewSpec = {
+  singlePaneTitle: true,
+  currentTarget: true,
+  briefHints: false,
+  ...PRESENTATION_DEFAULTS,
   flow: 'cards', cursor: 'card', readerHeader: true, composer: 'docked', idleTicker: true, liveReasoning: true,
   completedTurnHint: false, appTabs: false, contextSidebar: false, promptNavigation: false, scrollMarkerJump: false, scrollbar: 'markers',
   scrollbarStyle: 'solid',
@@ -435,11 +489,31 @@ const BUILTIN_VIEWS: readonly { readonly id: TuiTranscriptView; readonly label: 
     spec: { ...STREAM, composer: 'inline', readerHeader: true, idleTicker: false, liveReasoning: true, completedTurnHint: false } },
   { id: 'quiet', label: 'Quiet', description: 'Centered conversation with right-aligned prompts and a compact dock',
     spec: {
-      ...SCROLLBACK_CLI, iconToolbar: true, reviewTabs: true, activitySidebar: true, sessionCards: true, groupActivity: true, compactComposer: true, systemTypography: true, usageBanner: true,
-      messageLayout: 'quiet', promptBand: 'surface', timeMarkers: false, turnBoundaries: 'none',
+      ...SCROLLBACK_CLI,
+      iconToolbar: true, reviewTabs: true, activitySidebar: true, sessionCards: true, sidebarFooter: 'hidden',
+      groupActivity: true, compactComposer: true, systemTypography: true, usageBanner: true,
+      historyBottom: true,
+      neutralSelection: true,
+      providerIcons: true,
+      limitBubbles: true,
+      attachmentLabels: true,
+      tightTools: true,
+      mutedTools: true,
+      singlePaneTitle: false,
+      currentTarget: false,
+      briefHints: true,
+      blackCanvas: true,
+      centerWelcome: true,
+      compactHeader: true,
+      centeredWidth: '736',
+      selectedTab: 'filled',
+      proseSize: '15',
+      proseLeading: '1.65',
+      compactTools: true,
+      messageLayout: 'bubbles', promptBand: 'surface', timeMarkers: false, turnBoundaries: 'none',
       liveReasoning: true, completedTurnHint: false, proseColumns: '80', cardGap: 'loose',
       composerWidth: 'reader', stripHints: false, stripBadge: 'off', stripLabels: 'short', stripCost: false,
-      stripGit: 'branch', tabStyle: 'minimal', tabTitle: 'folder-title', tabStripFill: 'bg', transcriptFill: 'bg',
+      stripGit: 'branch', tabStyle: 'minimal', tabTitle: 'title', tabStripFill: 'bg', transcriptFill: 'bg',
       borders: false, scrollbar: 'hidden', stickyHeaders: false, toolRows: 'compact-counts',
     } },
   { id: 'transcript', label: 'Transcript', description: 'One continuous transcript, a rule per message',
@@ -458,7 +532,7 @@ const BUILTIN_VIEWS: readonly { readonly id: TuiTranscriptView; readonly label: 
   { id: 'claude-code', label: 'Claude', description: 'Claude Code-style scrollback with slim prompts and muted tool activity',
     spec: {
       ...SCROLLBACK_CLI, promptMarker: '❯', replyMarker: '•', markerColor: 'plain', promptBand: 'soft',
-      toolRows: 'compact-counts', turnBoundaries: 'summary-line', thinking: 'compact', timeMarkers: false,
+      groupActivity: true, toolRows: 'compact-counts', turnBoundaries: 'summary-line', thinking: 'compact', timeMarkers: false,
       density: 'dense', textWidth: 'full', transcriptWidth: 'full', showToolCalls: true, workingAnimation: 'pulse',
     } },
   { id: 'antigravity', label: 'Antigravity', description: 'Antigravity CLI-style scrollback with Thought duration, tree tool previews and ruled composer',
@@ -563,8 +637,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'timeMarkers', section: 'Content', label: 'Dates and gaps', help: 'Day separators and "2h later" rules between messages.', options: ON_OFF },
   { key: 'turnFooter', section: 'Content', label: 'Turn footer', help: 'Who answered and how long it took, under a turn\'s last reply.', options: ON_OFF },
   // Style
-  { key: 'messageLayout', section: 'Messages', label: 'Message layout', help: 'Use markers, continuous prose or Quiet with right-aligned prompts.',
-    options: [{ value: 'markers', label: 'markers' }, { value: 'continuous', label: 'continuous' }, { value: 'quiet', label: 'Quiet' }] },
+  { key: 'messageLayout', section: 'Messages', label: 'Message layout', help: 'Use markers, continuous prose or right-aligned prompts.',
+    options: [{ value: 'markers', label: 'markers' }, { value: 'continuous', label: 'continuous' }, { value: 'bubbles', label: 'right-aligned prompts' }] },
   { key: 'promptMarker', section: 'Messages', label: 'Prompt marker', help: 'The glyph before each of your prompts.',
     options: [{ value: '❯', label: '❯' }, { value: '›', label: '›' }, { value: '>', label: '>' }, { value: '▸', label: '▸' }, { value: '$', label: '$' }] },
   { key: 'replyMarker', section: 'Messages', label: 'Reply marker', help: 'The glyph before a reply: by tone (● result, × error, ▲ system, • text; the cursor card ❯), or one fixed glyph.',
@@ -862,14 +936,38 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [INHERIT, { value: true, label: 'on' }, { value: false, label: 'off' }] },
   { key: 'stickyHeaders', section: 'Pins', label: 'Sticky prompt', help: 'Pin the prompt header that stays under the top edge.',
     options: [INHERIT, { value: true, label: 'on' }, { value: false, label: 'off' }] },
+  { key: 'historyBottom', section: 'Rail', label: 'History at bottom', help: 'Push Recent and Settled to the bottom when the activity list has spare room.', options: ON_OFF },
+  { key: 'neutralSelection', section: 'Rail', label: 'Neutral selection', help: 'Use a neutral background for the selected session.', options: ON_OFF },
+  { key: 'providerIcons', section: 'Rail', label: 'Provider icons', help: 'Use a compact provider symbol on session cards.', options: ON_OFF },
+  { key: 'limitBubbles', section: 'Messages', label: 'Limit bubble width', help: 'Cap right-aligned prompts at 75% of the reading area.', options: ON_OFF },
+  { key: 'attachmentLabels', section: 'Messages', label: 'Attachment labels', help: 'Shorten local image paths in prompts. The original text stays available.', options: ON_OFF },
+  { key: 'tightTools', section: 'Tools', label: 'Tight tool spacing', help: 'Reduce space between tool rows while keeping message spacing.', options: ON_OFF },
+  { key: 'mutedTools', section: 'Tools', label: 'Muted successes', help: 'Use a muted check and summary for completed tools.', options: ON_OFF },
+  { key: 'singlePaneTitle', section: 'Layout', label: 'Single pane title', help: 'Show the session name on the frame even with one tabbed pane.', options: ON_OFF },
+  { key: 'currentTarget', section: 'Composer', label: 'Current target label', help: 'Show the destination even when sending to the selected session.', options: ON_OFF },
+  { key: 'briefHints', section: 'Strip', label: 'Brief reader hints', help: 'Keep commands and help when the transcript has focus.', options: ON_OFF },
+  { key: 'blackCanvas', section: 'Layout', label: 'Black canvas', help: 'Use a high contrast black palette instead of the current theme.', options: ON_OFF },
+  { key: 'centerWelcome', section: 'Layout', label: 'Centered welcome', help: 'Center a project greeting in empty conversations.', options: ON_OFF },
+  { key: 'compactHeader', section: 'Tabs', label: 'Single row header', webOnly: true, help: 'Move workspace controls into the tab bar.', options: ON_OFF },
+  { key: 'centeredWidth', section: 'Layout', label: 'Centered width', webOnly: true, help: 'Limit the centered transcript and composer in pixels. Full width ignores this setting.', options: [{ value: 'auto', label: 'auto' }, { value: '640', label: '640' }, { value: '736', label: '736' }, { value: '840', label: '840' }, { value: '960', label: '960' }, { value: '1040', label: '1040' }] },
+  { key: 'selectedTab', section: 'Tabs', label: 'Selected tab', help: 'Highlight the current session tab independently of the strip.', options: [{ value: 'auto', label: 'auto' }, { value: 'filled', label: 'filled' }, { value: 'accent', label: 'accent' }, { value: 'text', label: 'text' }] },
+  { key: 'cardMetadata', section: 'Rail', label: 'Card metadata', help: 'Show project and activity above the title and machine and provider below.', options: [{ value: 'all', label: 'all' }, { value: 'project', label: 'project' }, { value: 'title', label: 'title' }] },
+  { key: 'sidebarFooter', section: 'Rail', label: 'Sidebar actions', help: 'Show commands at the foot of the activity sidebar.', options: [{ value: 'all', label: 'all' }, { value: 'essential', label: 'essential' }, { value: 'hidden', label: 'hidden' }] },
+  { key: 'recentExpanded', section: 'Rail', label: 'Expand Recent', help: 'Open Recent by default in the activity sidebar.', options: ON_OFF },
+  { key: 'settledExpanded', section: 'Rail', label: 'Expand Settled', help: 'Open Settled by default in the activity sidebar.', options: ON_OFF },
+  { key: 'promptShape', section: 'Messages', label: 'Prompt shape', help: 'Choose the width and padding of right-aligned prompts.', options: [{ value: 'bubble', label: 'bubble' }, { value: 'compact', label: 'compact' }, { value: 'band', label: 'band' }] },
+  { key: 'proseSize', section: 'Messages', label: 'Prose size', webOnly: true, help: 'Set transcript text size in pixels. Code keeps its own font.', options: [{ value: 'auto', label: 'auto' }, { value: '13', label: '13' }, { value: '14', label: '14' }, { value: '15', label: '15' }, { value: '16', label: '16' }, { value: '18', label: '18' }] },
+  { key: 'proseLeading', section: 'Messages', label: 'Line spacing', webOnly: true, help: 'Line height for transcript prose.', options: [{ value: 'auto', label: 'auto' }, { value: '1.35', label: '1.35' }, { value: '1.5', label: '1.5' }, { value: '1.65', label: '1.65' }, { value: '1.8', label: '1.8' }] },
+  { key: 'composerRadius', section: 'Composer', label: 'Composer corners', webOnly: true, help: 'Override the dock border radius in pixels.', options: [{ value: 'auto', label: 'auto' }, { value: '0', label: '0' }, { value: '6', label: '6' }, { value: '12', label: '12' }, { value: '16', label: '16' }, { value: '24', label: '24' }] },
+  { key: 'compactTools', section: 'Tools', label: 'Compact tool rows', webOnly: true, help: 'Use single-line disclosures for completed tools and reasoning.', options: ON_OFF },
   { key: 'iconToolbar', section: 'Tabs', label: 'Toolbar icons', webOnly: true, help: 'Use compact icons for review and diff actions.', options: ON_OFF },
   { key: 'reviewTabs', section: 'Panels', label: 'Review tabs', webOnly: true, help: 'Keep Diff, Files and Pull Request available in the panel strip.', options: ON_OFF },
-  { key: 'activitySidebar', section: 'Rail', label: 'Activity sidebar', webOnly: true, help: 'Keep active sessions above collapsible Recent and Settled lists.', options: ON_OFF },
-  { key: 'sessionCards', section: 'Rail', label: 'Session cards', webOnly: true, help: 'Show project, provider and activity on selected and live sessions.', options: ON_OFF },
-  { key: 'groupActivity', section: 'Tools', label: 'Group successful tools', webOnly: true, help: 'Fold adjacent commands, searches and reads into an expandable summary.', options: ON_OFF },
-  { key: 'compactComposer', section: 'Composer', label: 'Compact composer', webOnly: true, help: 'Use a short input and a combined model and effort picker.', options: ON_OFF },
+  { key: 'activitySidebar', section: 'Rail', label: 'Activity sidebar', help: 'Keep active sessions above collapsible Recent and Settled lists.', options: ON_OFF },
+  { key: 'sessionCards', section: 'Rail', label: 'Session cards', help: 'Show project, provider and activity on selected and live sessions.', options: ON_OFF },
+  { key: 'groupActivity', section: 'Tools', label: 'Group successful tools', help: 'Fold adjacent commands, searches and reads into an expandable summary.', options: ON_OFF },
+  { key: 'compactComposer', section: 'Composer', label: 'Compact composer', help: 'Keep the dock compact and combine model and effort controls on the web.', options: ON_OFF },
   { key: 'systemTypography', section: 'Messages', label: 'System typography', webOnly: true, help: 'Use system fonts for prose and navigation while preserving code fonts.', options: ON_OFF },
-  { key: 'usageBanner', section: 'Composer', label: 'Usage limit banner', webOnly: true, help: 'Show reset times and available actions above the input.', options: ON_OFF },
+  { key: 'usageBanner', section: 'Composer', label: 'Usage limit banner', help: 'Emphasize reset times above the input. The web also offers scheduling and snooze actions.', options: ON_OFF },
 
 ]
 
@@ -944,6 +1042,7 @@ export function normalizeViewSpecOverrides(raw: unknown): CustomViewOverrides {
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     // Views saved before markers split into a prompt and a reply glyph.
     if (key === 'markers' && typeof value === 'string' && value in LEGACY_MARKERS) { Object.assign(result, LEGACY_MARKERS[value]); continue }
+    if (key === 'messageLayout' && value === 'quiet') { result[key] = 'bubbles'; continue }
     const field = FIELD_BY_KEY.get(key as ViewSpecKey)
     // A side-panel surface may belong to a plugin not loaded in this process; it is checked when applied.
     if (key === 'sidePanel' && typeof value === 'string' && /^[a-z0-9-]{1,40}$/.test(value)) result[key] = value
@@ -1020,7 +1119,8 @@ export function viewCardStyle(spec: ViewSpec): ViewCardStyle {
   let style = cardStyleCache.get(spec)
   if (!style) {
     style = {
-      iconSet: spec.transcriptIconSet ?? spec.iconSet, messageLayout: spec.messageLayout, promptMarker: spec.promptMarker, replyMarker: spec.replyMarker, markerColor: spec.markerColor, promptBand: spec.promptBand,
+      limitBubbles: spec.limitBubbles, attachmentLabels: spec.attachmentLabels, tightTools: spec.tightTools, mutedTools: spec.mutedTools,
+      promptShape: spec.promptShape, iconSet: spec.transcriptIconSet ?? spec.iconSet, messageLayout: spec.messageLayout, promptMarker: spec.promptMarker, replyMarker: spec.replyMarker, markerColor: spec.markerColor, promptBand: spec.promptBand,
       promptRule: spec.promptRule, userBold: spec.userBold, thinking: spec.thinking, toolRows: spec.toolRows,
       activityMarker: spec.activityMarker, turnRuleGlyph: spec.turnRuleGlyph, diffMarkers: spec.diffMarkers, toolHints: spec.toolHints,
       timeFormat: spec.timeFormat, toolColors: spec.toolColors, toolLabels: spec.toolLabels, cardBorder: spec.cardBorder, promptRuleStyle: spec.promptRuleStyle, taskMarkers: spec.taskMarkers, tableBorder: spec.tableBorder, hangIndent: spec.hangIndent, cardGap: spec.cardGap, markerAccent: spec.markerAccent, proseColumns: spec.proseColumns, toolWidth: spec.toolWidth, cursorMarker: spec.cursorMarker, cardCursorMarker: spec.cardCursorMarker, cardSelectedMarker: spec.cardSelectedMarker,
@@ -1070,7 +1170,7 @@ export function nestedViewCardStyle(parent: ViewCardStyle): ViewCardStyle {
 
 // ── tabs ───────────────────────────────────────────────────────────────────
 
-export type TabDisplay = Pick<ViewSpec, 'iconSet' | 'tabStyle' | 'tabWidth' | 'tabClose' | 'tabNumbers' | 'tabIcons' | 'tabSeparators' | 'tabTitle'
+export type TabDisplay = Pick<ViewSpec, 'selectedTab' | 'iconSet' | 'tabStyle' | 'tabWidth' | 'tabClose' | 'tabNumbers' | 'tabIcons' | 'tabSeparators' | 'tabTitle'
   | 'tabStripFill' | 'tabHover' | 'tabAccent' | 'tabActivity' | 'tabOverflow' | 'tabTruncate'>
 const tabDisplayCache = new WeakMap<ViewSpec, TabDisplay>()
 /** The strip's slice of a spec, one object per spec so memos keyed on it hold. */
@@ -1078,7 +1178,7 @@ export function viewTabDisplay(spec: ViewSpec): TabDisplay {
   let display = tabDisplayCache.get(spec)
   if (!display) {
     display = {
-      iconSet: spec.tabIconSet ?? spec.iconSet, tabStyle: spec.tabStyle, tabWidth: spec.tabWidth, tabClose: spec.tabClose, tabNumbers: spec.tabNumbers,
+      selectedTab: spec.selectedTab, iconSet: spec.tabIconSet ?? spec.iconSet, tabStyle: spec.tabStyle, tabWidth: spec.tabWidth, tabClose: spec.tabClose, tabNumbers: spec.tabNumbers,
       tabIcons: spec.tabIcons, tabSeparators: spec.tabSeparators, tabTitle: spec.tabTitle,
       tabStripFill: spec.tabStripFill, tabHover: spec.tabHover, tabAccent: spec.tabAccent,
       tabActivity: spec.tabActivity, tabOverflow: spec.tabOverflow, tabTruncate: spec.tabTruncate,
@@ -1103,12 +1203,12 @@ export const WEB_VIEW_FIELDS: ReadonlySet<ViewSpecKey> = new Set<ViewSpecKey>([
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
   'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',
-  'iconToolbar', 'reviewTabs', 'activitySidebar', 'sessionCards', 'groupActivity', 'compactComposer', 'systemTypography', 'usageBanner',
+  ...PRESENTATION_KEYS,
   'messageLayout', 'promptTimestamps', 'replyTimestamps', 'turnFooter', 'completedTurnHint', 'liveReasoning', 'streamReveal', 'scrollbar',
   'tabIcons', 'borders', 'borderTheme', 'showToolCalls', 'sidebarView', 'sidePanel',
 ])
 
-export type WebViewModeName = 'quiet' | 'conversation' | 'full' | 'continue' | 'stream' | 'agents'
+export type WebViewModeName = 'conversation' | 'full' | 'continue' | 'stream' | 'agents'
 export type WebViewSettings = {
   viewMode: WebViewModeName
   density: TuiDensity | null
@@ -1124,7 +1224,7 @@ export type WebViewSettings = {
 /** What applying `spec` sets on the web: its message mode, then the settings it pins. */
 export function webSettingsFromSpec(spec: ViewSpec, base?: ViewSpec, overrides?: CustomViewOverrides): WebViewSettings {
   const viewMode: WebViewModeName = spec.toolGrouping === 'agents' || spec.agentCards === 'all' ? 'agents'
-    : spec.flow === 'stream' && spec.messageLayout === 'quiet' ? 'quiet'
+    : spec.messageLayout === 'bubbles' ? 'conversation'
     : spec.flow === 'stream' ? 'stream'
     : spec.cardFilter === 'prose' ? 'continue'
     : spec.foldDefault === 'expand-all' ? 'full'

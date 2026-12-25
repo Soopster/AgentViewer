@@ -1,5 +1,6 @@
 'use client'
 
+import { labelPromptImages } from '@/lib/promptAttachments'
 import { useCodeSeen } from '@/lib/comprehension/useCodeSeen'
 import { useWebViewStyle } from './message-view/webViewStyle'
 import { useLiveSubagentText } from './message-view/liveContent'
@@ -14,7 +15,7 @@ import '@/lib/plugins/uiInteractionsWeb'
 import { TOOL_COLORS, toolColor, useColorTreatment, washBg } from './message-item/appearance'
 import { formatStableMessageTime, formatLocalMessageTime, formatClockShort, formatDurationShort, fmtTokens, safeJson } from './message-item/format'
 import { canonicalToolName, parseMcpToolName, isMcpToolName, resultToString, summarizeAgentsTool, streamToolOutputSummary, lineCount, agentsToolMetaBadges, normalizeToolThreadForNativeCard } from './message-item/toolModel'
-import { isQuietActivity, streamToolStatus, isStreamActivityThread, streamActivitySummary, isStreamFileUpdateThread, streamFileUpdateData, dedupeStreamToolThreads } from './message-item/streamModel'
+import { isSuccessfulActivity, streamToolStatus, isStreamActivityThread, streamActivitySummary, isStreamFileUpdateThread, streamFileUpdateData, dedupeStreamToolThreads } from './message-item/streamModel'
 import { ClaudeSystemCard } from './message-item/ClaudeSystemCard'
 
 import { AsyncQuestionCard } from './AsyncQuestionCard'
@@ -4359,9 +4360,9 @@ function RenderText({ block }: { block: TextBlock }) {
 function RenderThinking({ block }: { block: ThinkingBlock }) {
   const viewStyle = useWebViewStyle()
   const [open, setOpen] = useState(false)
-  if (use(ViewModeContext) === 'quiet' && !block.reasoning) {
+  if (viewStyle.compactTools && !block.reasoning) {
     if (!block.thinking.trim()) return null
-    return <details className="av-quiet-thought">
+    return <details className="av-compact-thought">
       <summary>Thinking</summary>
       <MarkdownBody text={block.thinking} />
     </details>
@@ -5099,6 +5100,7 @@ function StreamToolRow({
     <div>
       <button
         type="button"
+        data-status={status.marker}
         className={`av-stream-tool-row av-hover-control${treePosition ? ` av-stream-tool-row--nested av-stream-tool-row--${treePosition}` : ''}`}
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
@@ -5437,7 +5439,7 @@ const ROLE_STYLE = {
 } as const
 
 export type MessageDensity = 'comfortable' | 'balanced' | 'dense'
-export type WebViewMode = 'quiet' | 'conversation' | 'full' | 'continue' | 'stream' | 'agents'
+export type WebViewMode = 'conversation' | 'full' | 'continue' | 'stream' | 'agents'
 
 type DensityConfig = { msgGap: number; blockGap: number; labelGap: number; dotGap: number }
 
@@ -5528,11 +5530,11 @@ function useDiffPresentation(): [PierreDiffPresentation, PierreDiffStyle, () => 
   return [presentation, diffStyle, toggleDiffStyleOverride]
 }
 
-function quietBlocks(blocks: ThreadedBlock[], group: boolean) {
+function activityBlocks(blocks: ThreadedBlock[], group: boolean) {
   const nodes: React.ReactNode[] = []
   for (let i = 0; i < blocks.length;) {
     const block = blocks[i]
-    if (!isQuietActivity(block)) {
+    if (!isSuccessfulActivity(block)) {
       nodes.push(renderBlock(block, i++))
       continue
     }
@@ -5540,7 +5542,7 @@ function quietBlocks(blocks: ThreadedBlock[], group: boolean) {
     i++
     while (group && i < blocks.length) {
       const next = blocks[i]
-      if (!isQuietActivity(next)) break
+      if (!isSuccessfulActivity(next)) break
       threads.push(next)
       i++
     }
@@ -5563,7 +5565,10 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
   const turnDurationMs = turnDurations?.get(message.uuid)
   const dc = use(MessageDensityContext)
   const viewMode = use(ViewModeContext)
-  const groupActivity = useWebViewStyle().groupActivity ?? viewMode === 'quiet'
+  const { groupActivity = false, compactTools, attachmentLabels } = useWebViewStyle()
+  const displayBlocks = attachmentLabels && message.role === 'user'
+    ? message.blocks.map(block => block.type === 'text' ? { ...block, text: labelPromptImages(block.text) } : block)
+    : message.blocks
   const isBridgeMessage = message.origin?.kind === 'bridge'
   const style = ROLE_STYLE[message.role]
   const flatItem = useColorTreatment() === 'flat'
@@ -5823,7 +5828,7 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
 
         {/* Content blocks */}
         <div className="msg-blocks" style={{ display: 'flex', flexDirection: 'column', gap: dc.blockGap }}>
-          {viewMode === 'quiet' || groupActivity ? quietBlocks(message.blocks, groupActivity) : message.blocks.map(renderBlock)}
+          {compactTools || groupActivity ? activityBlocks(displayBlocks, groupActivity) : displayBlocks.map(renderBlock)}
         </div>
       </div>
     </div>

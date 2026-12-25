@@ -435,7 +435,8 @@ function projectTranscriptCards(cards: TuiTranscriptCard[], spec: ViewSpec): Tui
   if (spec.flow === 'stream' && spec.toolRows === 'command-previews') {
     return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => commandExplorations(card).length > 0)
   }
-  if (spec.flow === 'stream' && spec.toolRows === 'compact-counts') {
+  if (spec.groupActivity || (spec.flow === 'stream' && spec.toolRows === 'compact-counts')) {
+    if (!spec.groupActivity) return merged.filter(card => !isStreamGhostCard(card))
     return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => compactActivityKind(card) !== null)
   }
   if (spec.flow === 'stream' && spec.toolRows === 'tree-previews') {

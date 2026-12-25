@@ -226,6 +226,31 @@ export function mergeCoordinatorGroups(entries: SidebarEntry[]): SidebarEntry[] 
   return [...rest, { type: 'project', key: COORDINATOR_RUNS_KEY, projectName: 'COORDINATOR RUNS', count }, ...merged]
 }
 
+/** Move whole session trees together so folding a history section also hides its children. */
+export function activitySidebarEntries(entries: SidebarEntry[], active: ReadonlySet<string>,
+  toggled: ReadonlySet<string>, recentExpanded: boolean, settledExpanded: boolean, searching: boolean) {
+  const visible: SidebarEntry[] = [], recent: SidebarEntry[] = [], settled: SidebarEntry[] = []
+  let target = visible
+  for (const entry of entries) {
+    if (entry.type === 'project') continue
+    if (entry.type === 'session') {
+      target = active.has(sessionKey(entry.session)) ? visible : entry.session.inbox?.settledAt ? settled : recent
+    }
+    target.push(entry)
+  }
+  const append = (projectName: string, items: SidebarEntry[], expanded: boolean) => {
+    if (!items.length) return
+    const key = 'history:' + projectName
+    const collapsed = !searching && expanded === toggled.has(key)
+    visible.push({ type: 'project', key, projectName, count: items.filter(row => row.type === 'session').length,
+      collapsed, collapsible: !searching, defaultCollapsed: !expanded })
+    if (!collapsed) for (const row of items) visible.push(row)
+  }
+  append('Recent', recent, recentExpanded)
+  append('Settled', settled, settledExpanded)
+  return visible
+}
+
 /** Calendar buckets preserve parent/child adjacency and the existing project order. */
 export function groupSidebarDates(entries: SidebarEntry[], collapsed: ReadonlySet<string>, now = new Date(), options: { includeSingleOlder?: boolean } = {}): SidebarEntry[] {
   const result: SidebarEntry[] = []

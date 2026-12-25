@@ -32,7 +32,16 @@ import { tuiIcon } from '../../icons'
 import { ExplorerHeading, explorerBadge, explorerChevron, explorerGuideColor, type ExplorerFolder } from '../ExplorerRail'
 import { PINNED_SESSIONS_KEY, RUNNING_SESSIONS_KEY, NEEDS_YOU_KEY, COORDINATOR_RUNS_KEY } from '../sessionList'
 
+const providerMarks: Readonly<Record<string, string>> = {
+  codex: '◇', claude: '✳', copilot: '◉', opencode: '□', pi: 'π',
+}
+
 export type BuildSidebarRowContext = {
+  neutralSelection?: boolean
+  providerIcons?: boolean
+  activitySidebar?: boolean
+  sessionCards?: boolean
+  cardMetadata?: import('../../../viewSpec').ViewSpec['cardMetadata']
   /** The Session insights plugin is on: PR glyph and the selected row's branch/PR detail. */
   pinnedSessionKeys?: ReadonlySet<string>
   toggleSessionPin?: (session: Session) => void
@@ -188,7 +197,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   // The selected row is tinted with its provider's accent across the full
   // rail width; surface3 alone sits too close to the rail's own surface in
   // most themes to find at a glance.
-  const selectedRowBg = explorer ? theme.surface3 : mixHexColor(sessionAccent, theme.surface, 0.22) ?? theme.surface3
+  const selectedRowBg = explorer || ctx.neutralSelection ? theme.surface3 : mixHexColor(sessionAccent, theme.surface, 0.22) ?? theme.surface3
   const rowBg = selected ? selectedRowBg : theme.surface
 
   const title = formatSessionTitle(entry.session)
@@ -214,9 +223,20 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   const beadText = beadMark ? <text id={`sidebar-beads:${sessionKey(entry.session)}`} fg={theme.cyan} wrapMode="none" selectable={false} content={beadMark} /> : null
   // Comfortable keeps a separate metadata row; balanced and dense align
   // activity and age alongside the title to fit more sessions.
-  const singleRow = (Boolean(explorer) || density !== 'comfortable') && sessionKey(entry.session) !== renameSessionKey
+  const card = ctx.sessionCards && !explorer && ctx.cardMetadata !== 'title' && sessionKey(entry.session) !== renameSessionKey &&
+    (selected || activity || ctx.openSessionMarks.has(sessionKey(entry.session)) || ctx.pinnedSessionKeys?.has(sessionKey(entry.session)))
+  // Keep named instances distinguishable even when their providers match.
+  const namedInstance = entry.session.providerInstanceId && entry.session.providerInstanceId !== entry.session.provider
+  const icon = card && ctx.providerIcons && !namedInstance ? providerMarks[entry.session.provider ?? 'claude'] : null
+  const project = card ? path.basename(entry.session.cwd || '') || 'Session' : ''
+  const metadata = card && ctx.cardMetadata !== 'project' ? joinMeta([
+    icon ? null : sessionProviderLabel(entry.session),
+    typeof entry.session.machineName === 'string' ? entry.session.machineName : null,
+    entry.session.inbox?.linkedPr ? '#' + entry.session.inbox.linkedPr.number : null,
+  ]) : ''
+  const singleRow = (ctx.activitySidebar || card || Boolean(explorer) || density !== 'comfortable') && sessionKey(entry.session) !== renameSessionKey
   const otherSpaceLabel = isLiftedFromOtherSpace(entry.session) ? `↗ ${path.basename(entry.session.cwd ?? '')}` : null
-  const rowMeta = joinMeta([
+  const rowMeta = card ? '' : joinMeta([
     otherSpaceLabel,
     showProviderInSessionRows && !explorer ? sessionProviderLabel(entry.session) : null,
     // In the explorer the ages keep one width, so the marks before them stand in a column.
@@ -252,7 +272,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
       flexDirection="column"
       paddingLeft={entry.indented && !explorer ? 1 : 0}
       backgroundColor={rowBg}
-      marginBottom={density === 'comfortable' && !explorer ? 1 : 0}
+      marginBottom={density === 'comfortable' && !explorer && !ctx.activitySidebar ? 1 : 0}
       flexShrink={0}
       // Its text is not selectable: a press on selectable text starts a text
       // selection, which takes the drag away from the row.
@@ -276,6 +296,8 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
         sessionDragHandlers.release(event)
       }}
     >
+      {card && <text fg={theme.dim} wrapMode="none" selectable={false}
+        content={'  ' + fitText(icon ? `${icon} ${project}` : project, Math.max(1, innerWidth - ago.length - 5)) + ' ' + ago} />}
       {sessionKey(entry.session) === renameSessionKey ? (
         <box paddingX={1} backgroundColor={theme.surface3}>
           <input
@@ -331,7 +353,9 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
         {openMarkText}
       </box>
       )}
-      {ctx.sessionInsightsOn && !explorer && selected && sessionKey(entry.session) !== renameSessionKey
+      {metadata ? <text fg={icon ? theme.muted : sessionAccent} wrapMode="none" selectable={false}
+        content={'  ' + fitText(metadata, innerWidth - 3)} /> : null}
+      {ctx.sessionInsightsOn && !card && !explorer && selected && sessionKey(entry.session) !== renameSessionKey
         ? <SessionRailDetail session={entry.session} theme={theme} width={innerWidth} rowBg={rowBg} accent={sessionAccent} />
         : null}
       {/* Comfortable density retains the session recap below its compact row. */}

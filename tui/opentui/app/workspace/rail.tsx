@@ -4,7 +4,7 @@ import { NO_SESSIONS, workspaceOpenSessions, pendingOverviewOpen } from './share
 import { useStableEvent } from '../../useStableEvent'
 import type { Session } from '../../../../lib/types'
 import { runSelectSidebarSession } from '../actions/interaction'
-import { sessionKey, buildSidebarEntries, liftSidebarGroup, PINNED_SESSIONS_KEY, RUNNING_SESSIONS_KEY, mergeCoordinatorGroups, liftNeedsInput, groupSidebarDates, sidebarEntrySession } from '../sessionList'
+import { sessionKey, activitySidebarEntries, buildSidebarEntries, liftSidebarGroup, PINNED_SESSIONS_KEY, RUNNING_SESSIONS_KEY, mergeCoordinatorGroups, liftNeedsInput, groupSidebarDates, sidebarEntrySession } from '../sessionList'
 import { useCallback, useRef, useEffect, useSyncExternalStore } from 'react'
 import { writeTuiHideScratchSessions, writeTuiShowSettledSessions, readTuiShowSettledSessions } from '../../../../lib/tui/service'
 import { useWorkspaceState, useWorkspaceCell } from '../../workspaceContext'
@@ -134,6 +134,7 @@ export function useRailModel({ props, shell, selection, interaction, lifecycle, 
   // Open and Needs-you are lists of their own: the stored filters and search do not narrow them.
   const railFixed = railSectionsOn && (railSection === 'open' || railSection === 'active')
   const railQueryCell = useDerivedCell([sessionSearchQueryCell], () => railSectionsOn && railSection !== 'search' ? '' : sessionSearchQueryCell.get(), [railSectionsOn, railSection])
+  const activitySidebar = viewSpec.activitySidebar && !railSectionsOn && viewSpec.railStyle !== 'explorer'
   const listActivity = railFixed ? 'open' : sidebarActivity
   const activeRailSessionsCell = useDerivedCell([sidebarSessionActivityCell], () => {
     const sidebarSessionActivity = sidebarSessionActivityCell.get()
@@ -173,7 +174,7 @@ export function useRailModel({ props, shell, selection, interaction, lifecycle, 
     focusedSplitPaneSession, workspaceCwd, sessions, composerSendState, hasLiveText, theme,
     renderer, railQueryCell, allProjects, worktreePathsCell, includeWorktrees, sidebarTag: railFixed ? null : sidebarTag, hideScratch: listActivity === 'settled' || listActivity === 'open' ? false : hideScratch, openOnlySessionsCell, otherSpaceOpenSessions, selectedSessionKey,
     liftAcrossSpaces: liftAcrossSpaces && workspacesEnabled, sidebarPinnedKeys,
-    sidebarSessionActivityCell, recentlyWrittenSessionsCell, teamAttention, showSettled: showSettled || listActivity === 'settled' || listActivity === 'open',
+    sidebarSessionActivityCell, recentlyWrittenSessionsCell, teamAttention, showSettled: activitySidebar || showSettled || listActivity === 'settled' || listActivity === 'open',
   })
   const {
     normalizedSessionQueryCell, scratchFilterCell, settledFilterCell, filteredSessionsForSidebarCell,
@@ -242,10 +243,19 @@ export function useRailModel({ props, shell, selection, interaction, lifecycle, 
     // A tree shows each folder once, so the explorer is always grouped by project (folders ordered by their latest session).
     const builtEntries = buildSidebarEntries(sidebarFilteredSessions, viewSpec.railStyle === 'explorer' ? 'project' : sidebarSort, childrenByParentId, collapsedSubagentSet)
     // Sessions waiting on the user lead the rail; a search shows results in place.
-    const liftsActivity = !railSectionsOn || railSection === 'active'
-    const pinnedEntries = railSectionsOn && railSection === 'active' ? builtEntries : liftSidebarGroup(builtEntries, session => sidebarPinnedKeys.has(sessionKey(session)), PINNED_SESSIONS_KEY, 'PINNED')
+    const liftsActivity = !activitySidebar && (!railSectionsOn || railSection === 'active')
+    const pinnedEntries = activitySidebar || (railSectionsOn && railSection === 'active') ? builtEntries : liftSidebarGroup(builtEntries, session => sidebarPinnedKeys.has(sessionKey(session)), PINNED_SESSIONS_KEY, 'PINNED')
     const runningEntries = !liftsActivity ? pinnedEntries : liftSidebarGroup(pinnedEntries, session => sidebarSessionActivity.get(sessionKey(session)) === 'running', RUNNING_SESSIONS_KEY, 'RUNNING')
-    const rawEntries = normalizedSessionQuery ? builtEntries : mergeCoordinatorGroups(liftsActivity ? liftNeedsInput(runningEntries, session => sidebarSessionActivity.get(sessionKey(session)) === 'needs-input') : runningEntries)
+    const active = new Set<string>()
+    if (activitySidebar) {
+      if (selectedSessionKey) active.add(selectedSessionKey)
+      for (const key of sidebarPinnedKeys) active.add(key)
+      for (const key of sidebarSessionActivity.keys()) active.add(key)
+      for (const tab of openTabSessions) if (!tab.inbox?.settledAt) active.add(sessionKey(tab))
+    }
+    const rawEntries = activitySidebar
+      ? activitySidebarEntries(builtEntries, active, collapsedDateGroups, viewSpec.recentExpanded, viewSpec.settledExpanded, !!normalizedSessionQuery || !!listActivity || !!sidebarTag)
+      : normalizedSessionQuery ? builtEntries : mergeCoordinatorGroups(liftsActivity ? liftNeedsInput(runningEntries, session => sidebarSessionActivity.get(sessionKey(session)) === 'needs-input') : runningEntries)
     // Folding hides a session's row, so remember each session's folder from the unfolded list.
     const folders = new Map<string, string>()
     let folderKey = ''
@@ -254,7 +264,7 @@ export function useRailModel({ props, shell, selection, interaction, lifecycle, 
       else if (entry.type === 'session') folders.set(entry.key, folderKey)
     }
     sidebarFolderBySessionRef.current = folders
-    const entries = normalizedSessionQuery ? rawEntries : groupSidebarDates(rawEntries, collapsedDateGroups)
+    const entries = activitySidebar || normalizedSessionQuery ? rawEntries : groupSidebarDates(rawEntries, collapsedDateGroups)
     if (sidebarFilteredSessions === sessions) return entries
     const originalIndex = new Map<string, number>()
     sessions.forEach((s, i) => { originalIndex.set(sessionKey(s), i) })
@@ -263,7 +273,7 @@ export function useRailModel({ props, shell, selection, interaction, lifecycle, 
       const idx = originalIndex.get(sessionKey(entry.session))
       return idx === undefined ? entry : { ...entry, absoluteIndex: idx }
     })
-  }, [sessions, sidebarSort, sidebarPinnedKeys, viewSpec.railStyle, railSectionsOn, railSection])
+  }, [sessions, sidebarSort, sidebarPinnedKeys, viewSpec.railStyle, railSectionsOn, railSection, activitySidebar, viewSpec.recentExpanded, viewSpec.settledExpanded, selectedSessionKey, openTabSessions, listActivity, sidebarTag])
   // Keep keyboard navigation and neighbour prefetch on the same flattened
   // session order as the rendered sidebar. Rebuilding this array inside every
   // j/k handler was needlessly allocating one wrapper array per keypress.

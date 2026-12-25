@@ -20,6 +20,7 @@ export const TeamAttentionContext = createContext<Record<string, SessionTeamAtte
 export type SidebarRowsValue = {
   windowRows?: boolean
   sessionCards?: boolean
+  cardMetadata?: import('@/tui/viewSpec').ViewSpec['cardMetadata']
   compact: boolean
   explorer: boolean
   /** Each live session's state by `liveStateKey`; the explorer colours names by it. */
