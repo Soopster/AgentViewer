@@ -224,6 +224,8 @@ export type SessionMessage = {
 }
 
 export type Session = {
+  /** Stable across native provider changes, separate from the SDK session id. */
+  conversationId?: string
   sessionId: string
   summary?: string
   customTitle?: string

@@ -257,13 +257,13 @@ export async function readTuiSessionDetailSource(session: Session, mode?: number
   }
   noteTuiSessionInstance(session)
   const [info, window] = await Promise.all([
-    readViewSessionInfo(session.sessionId, session.provider),
+    readViewSessionInfo(session.sessionId, session.provider, session.providerInstanceId),
     listViewSessionMessageWindow(
       session.sessionId,
       // The local adapter already reads all messages. Take one consistent
       // snapshot instead of re-reading the provider for every page.
       { limit: tailLimit ?? Number.MAX_SAFE_INTEGER, offset: 0, tail: !!tailLimit },
-      session.provider,
+      session.provider, session.providerInstanceId,
     ),
   ])
 

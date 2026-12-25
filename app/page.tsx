@@ -314,7 +314,7 @@ function Viewer() {
 
   // The `session-navigation` service: plugins name a session, the page selects it.
   const openSessionFromPlugin = useCallback((ref: PluginSessionRef, messageUuid?: string) => {
-    selectCommandPaletteSession({ sessionId: ref.sessionId, provider: ref.provider, ...(ref.providerInstanceId ? { providerInstanceId: ref.providerInstanceId } : {}) } as Session, messageUuid)
+    selectCommandPaletteSession({ ...ref.createdSession, sessionId: ref.sessionId, provider: ref.provider, ...(ref.providerInstanceId ? { providerInstanceId: ref.providerInstanceId } : {}) } as Session, messageUuid)
   }, [selectCommandPaletteSession])
 
   const closeTab = useCallback((sessionKey: string) => {

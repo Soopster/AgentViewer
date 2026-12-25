@@ -9,6 +9,8 @@ export type PluginBookmarksService = {
 
 /** A session a plugin asks the host to show; the host owns selection and its provider switch. */
 export type PluginSessionRef = {
+  /** When opening a just-created session, retain its workspace and pending status. */
+  readonly createdSession?: import('../types').Session
   readonly provider: AgentProvider
   readonly sessionId: string
   readonly providerInstanceId?: string

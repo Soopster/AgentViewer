@@ -13,6 +13,10 @@ export const manifest = {
   application: { events: ['sessionActivity'], services: ['notifications'] },
   stateVersion: 1,
   surfaces: [{
+    id: 'turn-recovery', title: 'Recover interrupted turns', pin: null, single: true,
+    keys: 'window', placements: ['overlay'], windowLabel: 'Recover interrupted turns', services: ['session-navigation'],
+    optionalServices: ['session-fleet', 'composer'], scrim: true,
+  }, {
     id: 'session-alerts',
     title: '♪ Alerts',
     pin: null,
@@ -24,6 +28,10 @@ export const manifest = {
     optionalServices: ['notices'],
   }],
   commands: [{
+    id: 'turn-recovery', label: 'Recover interrupted turns', category: 'Session',
+    opens: 'turn-recovery', scope: 'application', requires: null, renderers: ['web', 'tui'],
+    keywords: ['crash', 'resume', 'recovery', 'restart', 'retry'],
+  }, {
     id: 'session-alerts',
     label: 'Session alerts (desktop / in-app / off)',
     category: 'Session',

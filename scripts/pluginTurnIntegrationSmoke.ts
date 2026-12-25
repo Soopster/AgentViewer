@@ -9,6 +9,7 @@ import { createContextAttachment, contextReference, readComposerContext } from '
 import { writePluginSettingsFile } from '../lib/plugins/settingsFile'
 
 const temporary = mkdtempSync(path.join(tmpdir(), 'plugin-turn-'))
+process.env.AGENT_VIEWER_RECOVERY_DIR = path.join(temporary, 'turns')
 const previousSettings = process.env.AGENT_VIEWER_PLUGIN_SETTINGS
 process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(temporary, 'plugins.json')
 let submissions = 0
@@ -23,6 +24,7 @@ mock.module('../lib/extensions/providers/registry', () => ({
   getProviderRuntime: async () => ({ streamTurn: async (request: { body: Record<string, unknown> }) => {
     submissions++
     received = request.body
+    if (received.turnRequestId === 'replay') return new Response('event: turn-accepted\ndata: {}\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
     return new Response('submitted')
   } }),
 }))
@@ -63,6 +65,12 @@ try {
   writePluginSettingsFile({ version: 1, disabled: [] })
   assert.equal((await send({ message: text, attachments: [attachment] })).status, 200)
   assert.equal(readComposerContext(String(received.message)).records.length, 1)
+  const request = { message: 'Run once', turnRequestId: 'replay', cwd: temporary }
+  const before = submissions
+  await (await send(request)).text()
+  assert.equal((await send(request)).status, 409)
+  assert.equal(submissions, before + 1)
+  assert.equal(checkpoints, 1)
   console.log('plugin turn integration: PASS (shared send pipeline, expansion, refusal before side effects, cancellation, re-enable)')
 } finally {
   mock.restore()

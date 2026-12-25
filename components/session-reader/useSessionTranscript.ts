@@ -77,7 +77,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
   const load = useCallback(async (target: Session, targetMessageId?: string) => {
     clear()
     const key = sessionIdentityKey(target)
-    if (target.isPending) return
+    if (target.isPending && !target.conversationId) return
     if (!targetMessageId && recentRef.current.has(key)) return showRecent(key)
     ownerRef.current = key
     publish(emptySessionTranscript())
@@ -107,7 +107,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
   }, [clear, publish, showRecent])
 
   const sessionId = session?.sessionId
-  const selectedKey = session && !session.isPending ? sessionIdentityKey(session) : null
+  const selectedKey = session && (!session.isPending || session.conversationId) ? sessionIdentityKey(session) : null
   useEffect(() => {
     // Workspace restore commits a selection without invoking the click handler.
     // An explicit open (including a deep link) already owns its initial read.

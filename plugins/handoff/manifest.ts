@@ -8,9 +8,10 @@ export const manifest = {
   apiVersion: PLUGIN_API_VERSION,
   id: 'handoff',
   title: 'Handoff brief',
-  description: "A copyable brief of a session for whoever picks it up next: its goal, changes, checkout state and bookmarks.",
+  description: "Continue a conversation across providers and accounts, or prepare a copyable handoff brief.",
   renderers: ['web', 'tui'],
   stateVersion: 1,
+  behavior: { hooks: ['beforeTurn'], order: 110 },
   surfaces: [{
     // The id predates the plugin: it is a window id in saved layouts.
     id: 'handoff',
@@ -23,8 +24,21 @@ export const manifest = {
     services: ['session', 'session-transcript', 'handoff'],
     optionalServices: ['clipboard', 'notices'],
     scrim: true,
+  }, {
+    id: 'switch-provider', title: 'Switch provider', pin: 'session', single: true, keys: 'window',
+    placements: ['overlay'], windowLabel: 'Switch provider', scrim: true,
+    services: ['session', 'handoff', 'session-navigation'],
   }],
   commands: [{
+    id: 'switch-provider', label: 'Switch provider in this conversation', category: 'Session',
+    opens: 'switch-provider', sessionMenu: true, requires: 'session', renderers: ['web', 'tui'],
+    keywords: ['continue', 'handoff', 'account', 'conversation', 'switch provider'],
+  }, {
+    id: 'switch-provider-slash', label: 'Choose a provider for this conversation', category: 'Session',
+    handler: 'switch', services: ['commands'], scope: 'session', requires: 'session', renderers: ['web', 'tui'],
+    composerSlash: { name: 'switch-provider', description: 'Continue this conversation with another account or provider' },
+    keywords: ['switch provider'],
+  }, {
     id: 'handoff-brief',
     label: 'Handoff brief',
     category: 'Session',

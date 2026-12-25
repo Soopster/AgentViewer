@@ -228,7 +228,7 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
   // needed — and land on a message once it has loaded. Plugins reach it as
   // the `session-navigation` service.
   const openSessionAtMessage = useStableEvent((ref: PluginSessionRef, uuid?: string) => {
-    const targetSession = { sessionId: ref.sessionId, provider: ref.provider, ...(ref.providerInstanceId ? { providerInstanceId: ref.providerInstanceId } : {}) } as Session
+    const targetSession = { ...ref.createdSession, sessionId: ref.sessionId, provider: ref.provider, ...(ref.providerInstanceId ? { providerInstanceId: ref.providerInstanceId } : {}) } as Session
     const targetKey = sessionKey(targetSession)
     if (targetKey === selectedSessionKeyRef.current) {
       if (uuid) {

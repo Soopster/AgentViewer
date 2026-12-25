@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAgentProvider } from '@/lib/provider'
-import { withProviderRequest } from '@/lib/providerRequest'
+import { providerInstanceIdFromRequest, withProviderRequest } from '@/lib/providerRequest'
 import { deleteViewSession, patchViewSession, readViewSessionInfo } from '@/lib/sessionBackend'
 
 export async function GET(
@@ -11,7 +11,7 @@ export async function GET(
   const providerParam = new URL(request.url).searchParams.get('provider')
   const provider = isAgentProvider(providerParam) ? providerParam : undefined
   try {
-    const info = await withProviderRequest(request, provider, undefined, () => readViewSessionInfo(sessionId, provider))
+    const info = await withProviderRequest(request, provider, undefined, () => readViewSessionInfo(sessionId, provider, providerInstanceIdFromRequest(request)))
     if (!info) return NextResponse.json({ error: 'Session not found' }, { status: 404 })
     return NextResponse.json({ info })
   } catch (err) {

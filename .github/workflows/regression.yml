@@ -1,0 +1,28 @@
+name: Agent Viewer regressions
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run tui:check
+      - run: npm run regression
+      - run: clang -fobjc-arc -fsyntax-only src-tauri/src/capture.m

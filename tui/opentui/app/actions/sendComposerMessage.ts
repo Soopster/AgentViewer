@@ -556,7 +556,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
   // escape hatch (Codex, every time).
   const displayedDetailIsTarget = selectedSessionKeyRef.current === targetKey
     && (!sessionDetail || rawDocument(sessionDetail).belongsTo(targetSession.sessionId))
-  const baselineDetail = targetSession.isPending
+  const baselineDetail = targetSession.isPending && !targetSession.conversationId
     ? null
     : sessionDetailCacheRef.current.get(targetKey) ?? (displayedDetailIsTarget ? sessionDetail : null)
   const baselineSummary = (baselineDetail && rawDocument(baselineDetail).checkpoint?.summary)

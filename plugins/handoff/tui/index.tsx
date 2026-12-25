@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // TUI entry for the Handoff brief plugin: loaded on first open, never at boot.
 import { useEffect, useState } from 'react'
+import { SwitchProvider } from './SwitchProvider'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { TuiPluginView, TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
 import { HandoffBriefPopover } from './HandoffBriefPopover'
@@ -54,5 +55,5 @@ function HandoffSurface({ services, theme, syntaxStyle, width, height, placement
 export const module: PluginViewModule<TuiPluginView> = {
   apiVersion: PLUGIN_API_VERSION,
   pluginId: 'handoff',
-  views: { handoff: HandoffSurface },
+  views: { 'switch-provider': SwitchProvider, handoff: HandoffSurface },
 }

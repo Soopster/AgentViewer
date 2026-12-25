@@ -9,6 +9,35 @@ use tauri::{Manager, WindowEvent};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
+#[cfg(target_os = "macos")]
+fn capture_to_draft(app: &tauri::AppHandle, port: u16) {
+    use std::ffi::{c_char, CStr};
+    extern "C" {
+        fn capture_window() -> *mut c_char;
+        fn free_capture(text: *mut c_char);
+    }
+    let Some(window) = app.get_webview_window("main") else { return };
+    let origin = format!("http://127.0.0.1:{port}");
+    let local = || window.url().is_ok_and(|url| url.origin().ascii_serialization() == origin);
+    if !local() { return; }
+    let _ = window.show();
+    let _ = window.set_focus();
+    // AppKit owns the selection and review dialogs on the main thread. Only
+    // approved JSON crosses this boundary, and only into our own webview.
+    let payload = unsafe {
+        let ptr = capture_window();
+        if ptr.is_null() { return; }
+        let json = CStr::from_ptr(ptr).to_string_lossy().into_owned();
+        free_capture(ptr);
+        json
+    };
+    if local() {
+        let _ = window.eval(format!(
+            "if(location.origin === '{origin}' && window.dispatchEvent(new CustomEvent('agent-viewer:insert-context', {{cancelable:true,detail:{payload}}}))) alert('Open a session before adding a window capture.')"
+        ));
+    }
+}
+
 /// Holds every spawned backend child (the web server, and — in dev mode
 /// only — nothing else directly, since `bin/agent-viewer.mjs` self-manages
 /// its own AHP grandchild there) so they can be torn down from the tray
@@ -507,12 +536,22 @@ pub fn run() {
             // and tears down the backend.
             let show_item = MenuItem::with_id(app, "show", "Show Agent Viewer", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Agent Viewer", true, None::<&str>)?;
+            #[cfg(target_os = "macos")]
+            let capture_item = MenuItem::with_id(app, "capture", "Capture window…", true, None::<&str>)?;
+            #[cfg(target_os = "macos")]
+            let tray_menu = Menu::with_items(app, &[&show_item, &capture_item, &quit_item])?;
+            #[cfg(not(target_os = "macos"))]
             let tray_menu = Menu::with_items(app, &[&show_item, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
                 .show_menu_on_left_click(true)
-                .on_menu_event(|app, event| match event.id.as_ref() {
+                .on_menu_event(move |app, event| match event.id.as_ref() {
+                    #[cfg(target_os = "macos")]
+                    "capture" => {
+                        let handle = app.clone();
+                        let _ = app.run_on_main_thread(move || capture_to_draft(&handle, port));
+                    }
                     "quit" => {
                         kill_backend(app);
                         app.exit(0);

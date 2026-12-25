@@ -20,6 +20,9 @@
 // process materializes only the providers it actually talks to. sessionBackend
 // re-exports everything below, so its own callers are unaffected.
 
+import { type Part, foldedSessionCount, conversationList, conversationSession, latest, partFor, segments } from './conversations/store'
+import { transcriptPrefix, withoutHistory } from './conversations/history'
+
 // Type-only, so it is erased at runtime and does not put a provider SDK back
 // into this module's graph — the whole point of the file.
 import { withoutTrashed } from './panels/trashStore'
@@ -345,8 +348,11 @@ async function listViewSessionsImpl(params: ListParams): Promise<Session[]> {
   // Every listing ends the same way — stamp instance identity, apply inbox
   // ordering, mirror into the search index — so that tail lives here once
   // instead of in each adapter.
-  const finish = async (sessions: Session[]): Promise<Session[]> => {
-    const decorated = await applyRecaps(await applyInboxStates(sessions))
+  const folded = await foldedSessionCount()
+  const finish = async (sessions: Session[], instances?: Set<string>): Promise<Session[]> => {
+    const visible = await conversationList(sessions, { ...params, provider, instances, offset: instances || folded ? params.offset : 0,
+      instance: instances ? undefined : params.providerInstanceId ?? currentProviderInstanceId(provider as AgentProvider) })
+    const decorated = await applyRecaps(await applyInboxStates(visible))
     await syncSessionsBestEffort(decorated)
     return withoutTrashed(decorated)
   }
@@ -358,7 +364,7 @@ async function listViewSessionsImpl(params: ListParams): Promise<Session[]> {
   const everyAcpAgent = provider !== 'all' && (provider === 'acp' || params.everyInstance === true)
     && !params.providerInstanceId && !currentProviderInstance()
   if (provider === 'all' || everyAcpAgent) {
-    const combinedLimit = params.limit + params.offset
+    const combinedLimit = params.limit + params.offset + folded
     // The two built-in ACP transports reach sessions the native Claude and Codex
     // adapters already list, so they would only duplicate them here. A custom
     // ACP agent's sessions exist nowhere else and do contribute.
@@ -389,8 +395,7 @@ async function listViewSessionsImpl(params: ListParams): Promise<Session[]> {
         const bTime = Number(b.lastModified ?? b.createdAt ?? 0)
         return bTime - aTime
       })
-      .slice(params.offset, params.offset + params.limit)
-    return finish(merged)
+    return finish(merged, new Set(instances.map(i => i.id)))
   }
 
   const instance = await resolveProviderInstance(params.providerInstanceId, provider)
@@ -404,7 +409,7 @@ async function listViewSessionsImpl(params: ListParams): Promise<Session[]> {
 
   const adapter = await getSessionAdapter(provider)
   if (!adapter.listSessions) return []
-  const page = await adapter.listSessions(params)
+  const page = await adapter.listSessions(folded && params.offset ? { ...params, limit: params.limit + params.offset, offset: 0 } : params)
   rememberSessionInstances(provider, page.map((session) => session.sessionId), instance.id)
   return finish(page.map((session) => applyProviderInstance(session, instance)))
 }
@@ -422,7 +427,11 @@ export async function readViewSessionInfo(sessionId: string, providerOverride?: 
   const adapter = await getSessionAdapter(provider)
   if (!adapter.readSessionInfo) return null
   const read = async () => {
-    const info = await adapter.readSessionInfo!(sessionId)
+    const part = await partFor({ provider, providerInstanceId: currentProviderInstanceId(provider), sessionId })
+    const linked = part && latest(part) ? conversationSession(part.thread) : null
+    if (linked?.isPending) return linked
+    const native = await adapter.readSessionInfo!(sessionId)
+    const info = linked && native ? { ...native, summary: linked.summary, cwd: linked.cwd } : native ?? linked
     const instance = currentProviderInstance()
     return info && instance?.provider === provider ? applyProviderInstance(info, instance) : info
   }
@@ -482,13 +491,30 @@ async function listViewSessionMessageWindowImpl(sessionId: string, params: Messa
   return providerInstanceId ? withProviderInstance(providerInstanceId, provider, read) : withSessionInstance(provider, sessionId, read)
 }
 
+// Parts are immutable within a catalog revision. Reuse the same rows on idle polls.
+const prefixes = new WeakMap<Part, SessionMessage[]>()
+async function conversationPrefix(part: Part) {
+  const cached = prefixes.get(part)
+  if (cached) return cached
+  const rows = transcriptPrefix(await segments(part), part.thread.parts[part.index].target, part.thread.id)
+  prefixes.set(part, rows)
+  return rows
+}
+
 async function readMessageWindow(provider: AgentProvider, sessionId: string, params: MessageListParams): Promise<SessionMessageWindow> {
   const adapter = await getSessionAdapter(provider)
   if (!adapter.readAllMessages) unsupported(provider, 'readAllMessages')
-  const { messages: raw, externalWriter } = await adapter.readAllMessages(sessionId)
   const instanceId = currentProviderInstanceId(provider)
-  const page = windowForParams(raw, params)
-  const messages = page.messages.map(message => messageForProviderInstance(message, instanceId))
+  const target = { provider, providerInstanceId: instanceId, sessionId }
+  const part = await partFor(target)
+  const pending = part && latest(part) && part.thread.pending
+  const { messages: native, externalWriter } = pending ? { messages: [], externalWriter: false } : await adapter.readAllMessages(sessionId)
+  const raw = part?.index ? withoutHistory(native, part.thread.id) : native
+  // Slice after joining, so offsets and cursor validation cover the whole conversation.
+  // Only the native messages go into this provider's search index.
+  const prefix = part?.index ? await conversationPrefix(part) : []
+  const page = windowForParams(prefix.length ? prefix.concat(raw) : raw, params)
+  const messages = page.messages.map((message, i) => i + page.offset < prefix.length ? message : messageForProviderInstance(message, instanceId))
   await syncMessagesBestEffort(provider, sessionId, raw)
   const window = await withPluginToolCards(provider, instanceId, sessionId, { ...page, messages })
   return externalWriter ? { ...window, externalWriter: true } : window

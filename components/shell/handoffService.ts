@@ -3,6 +3,14 @@ import type { PluginHandoffService } from '../../lib/plugins/handoff'
 
 export function createWebHandoffService(fetcher: typeof fetch = (...args) => fetch(...args)): PluginHandoffService {
   return {
+    async switchProvider(request, signal) {
+      const response = await fetcher('/api/conversations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal,
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Switch failed')
+      return data
+    },
     async readGit(cwd, signal) {
       const response = await fetcher(`/api/git?cwd=${encodeURIComponent(cwd)}&action=data`, { signal })
       const body = await response.json().catch(() => ({}))

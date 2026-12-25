@@ -41,6 +41,12 @@ Choose the startup provider with `AGENT_VIEWER_PROVIDER` (`claude`, `codex`, `op
 - Composable **views**: 13 built-in transcript presets (stream, scrollback, engineering, …) and a View Studio for building your own. Custom views are shared between the web and terminal apps.
 - About 30 themes, shared names between web and terminal; the terminal can follow the terminal emulator's light/dark mode or use its own palette.
 
+### Continuing a conversation across providers
+
+In Web or OpenTUI, enter `/switch-provider` or choose **Switch provider in this conversation** from a session. Choose an enabled account and review the context (press **p** in OpenTUI) before continuing. The new provider opens in the same workspace. Your next message sends the original task and recent conversation text with tool status, with a 32,000-character budget for the records. Review sensitive text before switching accounts. Attachments, raw tool results and private reasoning stay behind.
+
+Each provider keeps its native session. Agent Viewer stores linked text snapshots under `.agent-viewer-data/conversations/` across restarts. Opening the switcher from an earlier session offers to return to the latest one. Use `/handoff` for a copyable brief.
+
 ### Composer
 
 - Send, steer a running turn, queue follow-ups, interrupt, and keep per-session drafts and a durable stash.
@@ -64,6 +70,21 @@ Choose the startup provider with `AGENT_VIEWER_PROVIDER` (`claude`, `codex`, `op
 - **Pull requests and GitHub** through `gh`: PR review, inbox, issues, Actions runs and logs, releases and security alerts, with guarded merge.
 - **Code provenance**: which session and prompt wrote a line.
 - Agent-driven review: agents can read and annotate an open review through MCP (`review_read`, `review_apply`, `review_reload`).
+
+### Interactive browser and window capture
+
+- In the Web or desktop **Browser** panel, open a trusted local dev server and choose **Interactive preview**. This starts a separate 1080 × 720 Chrome tab on the agent host. Install Google Chrome there or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium executable. The regular URL view still works without Chrome.
+- Click and type in **Browse**. **Pick** captures an element's CSS selector and text. **Mark** lets you drag a rectangle. Add a note and choose **Attach screenshot** to put the marked image and context into your draft. **Record** saves up to one minute of the preview to your device, without audio.
+- **Share with agent** inserts instructions for an agent with shell access on that host. Send the draft to grant the agent the ability to inspect, click, navigate, type and take screenshots in the same tab. The instructions include a temporary bearer key. Anyone on the host with that key can use it while shared. **Take control** revokes it. Exit closes the tab. Don't share credentials or sensitive pages.
+- Interactive mode accepts loopback URLs only and restricts network requests to the starting origin. Apps using a separate API origin or external sign-in may need the regular browser. Use a trusted development server, since controls can perform real actions.
+- In OpenTUI's Browser, enter `preview 5173` for a live accessibility tree. Use `click #submit`, `type hello`, `key Enter`, `goto /path`, `pick 120 60`, `note Fix this`, `share`, `take` and `exit`. Plain addresses still launch your usual browser.
+- In the macOS desktop tray, choose **Capture window…** with a session open. Select a visible window and optionally include accessibility text. Review the image and labels before adding them to your draft. Screen Recording permission is required. Accessibility permission is needed for labels. Screenshots can include private information.
+
+### Recovering interrupted turns
+
+Open **Recover interrupted turns** from the command palette in Web or OpenTUI (Session alerts plugin). Use **Open session** to check what the provider already completed. Reopen recovery with that same account and session selected to insert the prompt into your draft. Review it and reattach any files before sending. Dismiss the record once resolved. An interrupted command may already have run.
+
+The shared send path stores a local receipt under `.agent-viewer-data/turns` before dispatch, keyed by provider, instance, original session and request ID. Set `AGENT_VIEWER_RECOVERY_DIR` to use a different private directory. The journal stores up to 32,000 characters of prompt text, which may be sensitive. It does not save attachment bytes or replay tool calls. A normal stream close or dismissal clears the prompt. Daily cleanup on use removes concluded receipts after one day and unresolved records after seven days. Requests with the same identity are blocked while a receipt exists. Separate sends of identical text with fresh IDs remain independent.
 
 ### Multiple agents
 
@@ -359,6 +380,8 @@ POST /api/session-index/rebuild
 ```
 
 ## Development
+
+Run `npm run regression` for synthetic provider event and transcript replay, process-exit recovery, route permissions, plugin boundaries and local Chrome integration tests. The focused commands are `npm run provider:replay`, `npm run recovery:smoke` and `npm run browser:smoke`. The GitHub Actions regression workflow also checks Web and OpenTUI types and macOS capture syntax. Provider fixtures use no live accounts.
 
 ```bash
 npm run dev          # Next.js dev server

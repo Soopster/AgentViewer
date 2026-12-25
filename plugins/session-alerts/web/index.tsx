@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { RecoveryView } from './RecoveryView'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { WebPluginView, WebPluginViewProps } from '../../../components/shell/pluginTypes'
 import { setSessionAlertMode, useSessionAlertMode } from './modeStore'
@@ -30,5 +31,5 @@ function SessionAlertsSurface({ placement, close }: WebPluginViewProps) {
     : content
 }
 export const module: PluginViewModule<WebPluginView> = {
-  apiVersion: PLUGIN_API_VERSION, pluginId: 'session-alerts', views: { 'session-alerts': SessionAlertsSurface },
+  apiVersion: PLUGIN_API_VERSION, pluginId: 'session-alerts', views: { 'turn-recovery': RecoveryView, 'session-alerts': SessionAlertsSurface },
 }

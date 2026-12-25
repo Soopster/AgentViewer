@@ -1,12 +1,10 @@
 import { PLUGIN_API_VERSION, type PluginManifest } from '../../lib/plugins/types'
 
-// Browser: open the page the agent is working on. The Web view frames it; a
-// terminal cannot, so the TUI view hands the URL to a real browser.
 export const manifest = {
   apiVersion: PLUGIN_API_VERSION,
   id: 'browser',
   title: 'Browser',
-  description: 'Open a local dev server or any URL beside the transcript.',
+  description: 'Browse URLs or share an interactive local Chrome tab with an agent.',
   renderers: ['web', 'tui'],
   stateVersion: 1,
   surfaces: [{

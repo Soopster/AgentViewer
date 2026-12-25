@@ -393,7 +393,7 @@ export function runSessionDetailLoadEffect(ctx: SessionDetailLoadEffectContext) 
   if (!bootstrapped) return
   const alreadyOpened = browsedSessionOpenedRef.current
   browsedSessionOpenedRef.current = null
-  if (!selectedSessionTarget || selectedSession?.isPending) {
+  if (!selectedSessionTarget || (selectedSession?.isPending && !selectedSession.conversationId)) {
     setSessionDetail(null)
     setLoadingDetail(false)
     setError((current) => current?.startsWith('Failed to load session detail') ? null : current)

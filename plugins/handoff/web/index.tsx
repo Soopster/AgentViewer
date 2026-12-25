@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { SwitchProvider } from './SwitchProvider'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
 import type { WebPluginView, WebPluginViewProps } from '@/components/shell/pluginTypes'
 import type { GitData } from '@/lib/gitProvider'
@@ -88,5 +89,5 @@ function HandoffView({ services, placement, close }: WebPluginViewProps) {
 export const module: PluginViewModule<WebPluginView> = {
   apiVersion: PLUGIN_API_VERSION,
   pluginId: 'handoff',
-  views: { handoff: HandoffView },
+  views: { 'switch-provider': SwitchProvider, handoff: HandoffView },
 }

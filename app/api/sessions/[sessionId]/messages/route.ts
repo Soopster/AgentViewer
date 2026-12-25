@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { withCooperativeInbox } from '@/lib/agentCoordination'
 import { isAgentProvider } from '@/lib/provider'
-import { withProviderRequest } from '@/lib/providerRequest'
+import { providerInstanceIdFromRequest, withProviderRequest } from '@/lib/providerRequest'
 import { tuiHistoryResponse } from '@/lib/web/tuiHistory'
 import { jsonWithEtag } from '@/lib/web/etagJson'
 import { SESSION_INITIAL_TAIL_LIMIT } from '@/lib/sessionMessageWindow'
@@ -32,14 +32,14 @@ export async function GET(
   try {
     if (searchParams.get('history') === '1' && !tail && !searchParams.has('media')) {
       const source = await withProviderRequest(request, provider, undefined, () =>
-        listViewSessionMessageWindow(sessionId, { limit: Number.MAX_SAFE_INTEGER, offset: 0 }, provider))
+        listViewSessionMessageWindow(sessionId, { limit: Number.MAX_SAFE_INTEGER, offset: 0 }, provider, providerInstanceIdFromRequest(request)))
       return tuiHistoryResponse(request, { ...source, offset }, limit)
     }
     const window = await withProviderRequest(request, provider, undefined, async () => {
-      const page = await listViewSessionMessageWindow(sessionId, { limit, offset, tail, expectUuid }, provider)
+      const page = await listViewSessionMessageWindow(sessionId, { limit, offset, tail, expectUuid }, provider, providerInstanceIdFromRequest(request))
       // The web replaces its whole transcript with this, so a page is not enough.
       if (!page.replace || limit >= SESSION_INITIAL_TAIL_LIMIT || searchParams.get('media') !== 'ref') return page
-      return { ...await listViewSessionMessageWindow(sessionId, { limit: SESSION_INITIAL_TAIL_LIMIT, offset: 0, tail: true }, provider), replace: true }
+      return { ...await listViewSessionMessageWindow(sessionId, { limit: SESSION_INITIAL_TAIL_LIMIT, offset: 0, tail: true }, provider, providerInstanceIdFromRequest(request)), replace: true }
     })
     return jsonWithEtag(request, { sessionId, provider, ...window, messages: window.messages.map(message => slimForWire(message, wireMedia(sessionId, searchParams))) })
   } catch (err) {

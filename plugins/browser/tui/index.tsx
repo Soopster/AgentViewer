@@ -15,6 +15,7 @@ function BrowserSurface({ services, theme, width, height, focused }: TuiPluginVi
       width={width}
       height={height}
       focused={focused}
+      insert={services.composer?.insertPrompt ?? services.composer?.insertText ?? services.composer?.appendDiffNote}
       recent={location?.recent ?? NOTHING_OPENED}
       onOpened={location?.opened ?? forget}
     />

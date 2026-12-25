@@ -5,16 +5,7 @@ import type { SendAttachment } from '@/lib/types'
 import { ArrowLeft, ArrowRight, ExternalLink, Globe2, RotateCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-/**
- * Browser surface for the right panel: an iframe with a URL bar, aimed at the
- * dev server the agent is working on.
- *
- * An iframe is the only thing a web build can host, so history is tracked here
- * rather than read back from the frame — cross-origin frames expose neither
- * their location nor their history length. Sites that send `X-Frame-Options`
- * or a framing CSP render blank; the "open externally" affordance is the escape
- * hatch, and the hint below the bar says so rather than leaving a mystery void.
- */
+import { InteractivePreview } from './InteractivePreview'
 
 const LOCAL_PRESETS = ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:8080']
 
@@ -38,6 +29,7 @@ export default function BrowserSurface({
   url: string | null
   onUrlChange: (url: string) => void
 }) {
+  const [interactive, setInteractive] = useState(false)
   const [contextNote, setContextNote] = useState('')
   const [contextOpen, setContextOpen] = useState(false)
   const [draft, setDraft] = useState(url ?? '')
@@ -83,6 +75,8 @@ export default function BrowserSurface({
     color: 'var(--text-2)',
     cursor: 'pointer',
   }), [])
+
+  if (interactive && current) return <InteractivePreview url={current} exit={() => setInteractive(false)} attach={onAttachContext} />
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1, background: 'var(--bg)' }}>
@@ -143,6 +137,9 @@ export default function BrowserSurface({
         </a>
       </div>
 
+      {current && <div className="av-context-source">
+        <button type="button" onClick={() => setInteractive(true)} title="Use an isolated Chrome tab for a local development server">Interactive preview</button>
+      </div>}
       {onAttachContext && current && <div className="av-context-source">
         <button type="button" onClick={() => setContextOpen(open => !open)}>Attach page context</button>
         {contextOpen && <div>

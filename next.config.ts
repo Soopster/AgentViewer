@@ -52,6 +52,7 @@ const nextConfig: NextConfig = {
   // Keep agent SDKs as server-side externals — they use Node.js APIs and native
   // modules (filesystem, process spawning, Koffi) that Turbopack cannot bundle.
   serverExternalPackages: [
+    'playwright-core',
     '@lydell/node-pty',
     // Loads grammar .wasm files by path at runtime (lib/codeGraph/parse.ts); bundling would not carry them.
     'web-tree-sitter',
