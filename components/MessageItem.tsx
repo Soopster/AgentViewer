@@ -15,11 +15,14 @@ import '@/lib/plugins/uiInteractionsWeb'
 import { TOOL_COLORS, toolColor, useColorTreatment, washBg } from './message-item/appearance'
 import { formatStableMessageTime, formatLocalMessageTime, formatClockShort, formatDurationShort, fmtTokens, safeJson } from './message-item/format'
 import { canonicalToolName, parseMcpToolName, isMcpToolName, resultToString, summarizeAgentsTool, streamToolOutputSummary, lineCount, agentsToolMetaBadges, normalizeToolThreadForNativeCard } from './message-item/toolModel'
-import { isSuccessfulActivity, streamToolStatus, isStreamActivityThread, streamActivitySummary, isStreamFileUpdateThread, streamFileUpdateData, dedupeStreamToolThreads } from './message-item/streamModel'
+import { backgroundNotice } from '@/lib/transcriptVisibility'
+import { highlightCode, type CodeHighlight } from '@/lib/codeHighlight'
+import { foldedCommandSummary } from '@/lib/compactActivity'
+import { activityLogBatches, isSuccessfulActivity, streamToolStatus, isStreamActivityThread, compactStreamSummary, streamActivitySummary, isStreamFileUpdateThread, streamFileUpdateData, dedupeStreamToolThreads } from './message-item/streamModel'
 import { ClaudeSystemCard } from './message-item/ClaudeSystemCard'
 
 import { AsyncQuestionCard } from './AsyncQuestionCard'
-import { ThinkingSummary } from './message-view/ThinkingSummary'
+import { ReasoningStatus, ThinkingSummary } from './message-view/ThinkingSummary'
 import ContextMessage from './ContextMessage'
 import { contextReferences, readComposerContext } from '@/lib/composerContext'
 
@@ -4367,30 +4370,13 @@ function RenderThinking({ block }: { block: ThinkingBlock }) {
       <MarkdownBody text={block.thinking} />
     </details>
   }
-  if (viewStyle.thinking === 'duration' && !open) {
-    return (
-      <div className="av-thinking">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            border: 0,
-            padding: 0,
-            background: 'transparent',
-            color: 'var(--text-3)',
-            fontSize: 12,
-            cursor: 'pointer',
-            fontFamily: "'IBM Plex Mono', monospace",
-          }}
-        >
-          <span>•</span>
-          <span>Thought</span>
-        </button>
-      </div>
-    )
+  if (viewStyle.thinking === 'duration') {
+    return <div className="av-thinking">
+      <button className="av-duration-preview" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+        ○ {block.reasoning ? <ReasoningStatus block={block} /> : 'Thought'}{!open && block.thinking.trim() ? ` (${block.thinking.trim()})` : ''}
+      </button>
+      {open && <MarkdownBody text={[block.thinking, block.reasoningText].filter(Boolean).join('\n\n')} />}
+    </div>
   }
   // A wrapper the shown view can hide or restyle (app/view-style.css).
   return <div className="av-thinking">{block.reasoning ? <ThinkingSummary block={block} /> : <LegacyThinking block={block} />}</div>
@@ -5121,7 +5107,7 @@ function StreamToolRow({
         }}
       >
         <span className="av-stream-tool-connector" style={{ color: treePosition ? 'var(--text-3)' : status.color }}>
-          {treePosition ? '' : status.marker}
+          {treePosition ? '' : viewStyle.toolRows === 'command-previews' && viewStyle.mutedTools && status.rank < 2 ? '▸' : status.marker}
         </span>
         <span className="av-stream-tool-label" style={{ color }}>{label}</span>
         <span className="av-stream-tool-command">
@@ -5159,9 +5145,25 @@ function StreamActivitySummaryRow({ threads }: { threads: ToolThread[] }) {
   )
 }
 
+function usePreviewTokens(path: string, source: string) {
+  const language = detectLanguageFromPath(path)
+  const [tokens, setTokens] = useState<{ language: string; source: string; lines: CodeHighlight['lines'] }>()
+  useEffect(() => {
+    if (!language || !source || source.length > 16000) return
+    let active = true
+    void highlightCode(source, language).then(result => {
+      if (active && result) setTokens({ language, source, lines: result.lines })
+    })
+    return () => { active = false }
+  }, [language, source])
+  return tokens?.language === language && tokens.source === source ? tokens.lines : undefined
+}
+
 function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
   const [open, setOpen] = useState(false)
-  const data = streamFileUpdateData(thread)
+  const { detailedEdits } = useWebViewStyle()
+  const data = streamFileUpdateData(thread, detailedEdits)
+  const tokens = usePreviewTokens(data?.path ?? '', detailedEdits && data && !open ? data.preview.map(line => line.text).join('\n') : '')
   const status = streamToolStatus(thread)
   if (!data) return <StreamToolRow thread={thread} />
   if (open) {
@@ -5179,17 +5181,19 @@ function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
   return (
     <button type="button" className="av-stream-file-update av-hover-control" onClick={() => setOpen(true)} aria-expanded={false}>
       <span className="av-stream-file-heading">
-        <span aria-hidden="true" style={{ color: status.color }}>{status.marker}</span>
-        <strong>{data.operation}({data.path})</strong>
+        <span aria-hidden="true" style={{ color: status.color }}>{detailedEdits ? '●' : status.marker}</span>
+        <strong>{data.operation}{detailedEdits ? <span style={{ fontWeight: 400 }}>({data.path})</span> : `(${data.path})`}</strong>
         <span className="av-stream-details">details</span>
       </span>
       {changes ? <span className="av-stream-change-summary"><span aria-hidden="true">└</span> {changes}</span> : null}
       {data.preview.length > 0 ? (
         <span className="av-stream-diff-preview">
-          {data.preview.map((line) => (
+          {data.preview.map((line, index) => (
             <span key={line.key} className={`av-stream-diff-line av-stream-diff-line--${line.tone}`}>
               <span className="av-stream-diff-gutter">{line.newLine ?? line.oldLine ?? ''} {line.tone === 'addition' ? '+' : line.tone === 'deletion' ? '-' : ' '}</span>
-              <code>{line.text || ' '}</code>
+              <code>{line.text && tokens?.[index]?.length
+                ? tokens[index].map((token, i) => <span key={i} data-token={token.scope?.split('.')[0]}>{token.content}</span>)
+                : line.text || ' '}</code>
             </span>
           ))}
           {data.hiddenLines > 0 ? <span className="av-stream-diff-more">… {data.hiddenLines} more lines</span> : null}
@@ -5208,6 +5212,19 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
     message.blocks.filter((block): block is ToolThread => block.type === 'tool_thread'),
   )
   const activityThreads = toolThreads.filter(isStreamActivityThread)
+  const [showCommands, setShowCommands] = useState(false)
+  const conciseCommands = viewStyle.toolRows === 'command-previews' && viewStyle.mutedTools
+  const counts = viewStyle.toolRows === 'compact-counts'
+  const activityLog = viewStyle.toolRows === 'activity-log'
+  const collapseCommands = (activityLog || counts || viewStyle.commandDigest ? activityThreads.length > 0 : conciseCommands && activityThreads.length > 1)
+    && activityThreads.every(isSuccessfulActivity)
+  const summary = !collapseCommands ? '' : counts ? compactStreamSummary(activityThreads) : streamActivitySummary(activityThreads)
+  const lastActivity = activityThreads.at(-1)
+  const digest = viewStyle.commandDigest && collapseCommands && lastActivity
+    ? canonicalToolName(lastActivity.toolUse.name) === 'Bash'
+      ? foldedCommandSummary(activityThreads.length, summarizeAgentsTool(lastActivity))
+      : compactStreamSummary(activityThreads)
+    : null
   const hasSingleActivity = activityThreads.length === 1
   let lastActivityIndex = -1
   for (let index = 0; index < toolThreads.length; index += 1) {
@@ -5215,13 +5232,19 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
   }
   const turnDurations = use(TurnDurationContext)
   const hydrated = use(HydrationContext)
-  if (textBlocks.length === 0 && toolThreads.length === 0) return null
+  const notice = viewStyle.noticeMarkers ? backgroundNotice(message) : undefined
+  if (notice) return <div className="av-stream-message" style={{ display: 'flex', gap: '1ch' }}>
+    <span aria-hidden="true" style={{ color: notice.tone === 'dim' ? 'var(--text-3)' : `var(--${notice.tone})` }}>●</span>
+    <span>{notice.text}</span>
+  </div>
+  const thoughts = viewStyle.thinking === 'duration' ? message.blocks.filter(block => block.type === 'thinking') : []
+  if (!thoughts.length && textBlocks.length === 0 && toolThreads.length === 0) return null
 
   const showTime = Boolean(isUserMessage ? viewStyle.promptTimestamps : viewStyle.replyTimestamps) && message.role !== 'system'
   const turnMs = viewStyle.turnFooter && !isUserMessage ? turnDurations?.get(message.uuid) : undefined
 
   const marker = message.role === 'user' ? viewStyle.promptMarker ?? '❯' : message.role === 'system' ? '▲'
-    : viewStyle.replyMarker && viewStyle.replyMarker !== 'tone' ? viewStyle.replyMarker : '•'
+    : viewStyle.replyMarker === 'blank' ? '\u00a0' : viewStyle.replyMarker && viewStyle.replyMarker !== 'tone' ? viewStyle.replyMarker : '•'
   const markerColor = message.role === 'user'
     ? viewStyle.markerColor === 'plain' || viewStyle.markerColor === 'cyan' ? 'var(--text)' : 'var(--cyan)'
     : message.role === 'system'
@@ -5235,11 +5258,14 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
   const subagentArrows = spawnPath.length > 0 ? '↪'.repeat(Math.min(spawnPath.length, 3)) : ''
   const body = (
     <>
+        {thoughts.map((block, index) => renderBlock(block, index + textBlocks.length))}
         {textBlocks.length > 0 && (
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 7, minWidth: 0 }}>
             <span aria-hidden="true" className="av-stream-marker" style={{ color: markerColor, flexShrink: 0, fontFamily: "'IBM Plex Mono', monospace" }}>{marker}</span>
             <div style={{ display: 'flex', flex: 1, minWidth: 0, flexDirection: 'column', gap: spacing.blockGap }}>
-              {textBlocks.map((block, index) => renderBlock(block, index))}
+              {textBlocks.map((block, index) => renderBlock(
+                viewStyle.attachmentLabels && isUserMessage && block.type === 'text' ? { ...block, text: labelPromptImages(block.text) } : block, index,
+              ))}
             </div>
             {showTime && message.timestamp ? (
               <span className="av-stream-time">{hydrated ? formatLocalMessageTime(message.timestamp) : formatStableMessageTime(message.timestamp)}</span>
@@ -5253,14 +5279,26 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
             gap: 0,
             marginTop: textBlocks.length > 0 ? spacing.toolListMarginTop : 0,
           }}>
-            {activityThreads.length > 1 ? <StreamActivitySummaryRow threads={activityThreads} /> : null}
-            {toolThreads.map((thread, index) => (
+            {collapseCommands && activityLog ? (
+              <button className="av-activity-log" type="button" aria-expanded={showCommands} onClick={() => setShowCommands(open => !open)}>
+                {activityLogBatches(activityThreads).map(({ verb, label }, i) => (
+                  <span key={i}><span style={{ color: 'var(--green)' }}>● </span><b>{verb}</b>{label}</span>
+                ))}
+              </button>
+            ) : collapseCommands ? (
+              <button className="av-command-summary" type="button" aria-expanded={showCommands} onClick={() => setShowCommands(open => !open)}>
+                {digest ? <>{showCommands ? '▾' : '▸'} {digest}</> : counts
+                  ? <>{summary.split(/(\d+)/).map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}</>
+                  : <>{showCommands ? '▾' : '▸'} {activityThreads.length} tool calls · {summary}</>}
+              </button>
+            ) : activityThreads.length > 1 ? <StreamActivitySummaryRow threads={activityThreads} /> : null}
+            {toolThreads.filter(thread => !collapseCommands || showCommands || !isStreamActivityThread(thread)).map((thread, index) => (
               isStreamFileUpdateThread(thread)
                 ? <StreamFileUpdateRow key={thread.toolUse.id ?? `${thread.toolUse.name}:${index}`} thread={thread} />
                 : <StreamToolRow
                     key={thread.toolUse.id ?? `${thread.toolUse.name}:${index}`}
                     thread={thread}
-                    compactActivity={hasSingleActivity && isStreamActivityThread(thread)}
+                    compactActivity={!conciseCommands && hasSingleActivity && isStreamActivityThread(thread)}
                     treePosition={!hasSingleActivity && isStreamActivityThread(thread) ? index === lastActivityIndex ? 'last' : 'branch' : undefined}
                   />
             ))}

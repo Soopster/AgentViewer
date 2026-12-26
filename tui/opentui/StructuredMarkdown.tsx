@@ -9,7 +9,7 @@ import { prepareMarkdownCode } from './markdownCodeClient'
 import { VirtualTranscriptRows } from './VirtualTranscriptRows'
 import { useWindowSnapshot, useWindowVisible } from './windowActivity'
 import './MarkdownTableSelection'
-import { markdownTableBorder, markdownTableRules } from './markdownGlyphs'
+import { markdownInnerTables, markdownTableBorder, markdownTableRules } from './markdownGlyphs'
 import type { MarkdownTableCell, MarkdownTableSelection } from './MarkdownTableSelection'
 
 function inlineStyle(style: SyntaxStyle, scope: string) {
@@ -78,7 +78,13 @@ export function MarkdownTable({ block, ...props }: SelectableMarkdownProps & { b
   const subscribe = useCallback((listener: () => void) => subscribeCapabilities(renderer, listener), [renderer])
   const snapshot = useCallback(() => renderer.capabilities?.hyperlinks === true, [renderer])
   const links = useWindowSnapshot(subscribe, snapshot)
-  const columns = useMemo(() => markdownTableWidths(links ? block.table.linkedWidths : block.table.widths, props.width), [block.table, links, props.width])
+  const inner = markdownInnerTables()
+  const columns = useMemo(() => {
+    const widths = markdownTableWidths(links ? block.table.linkedWidths : block.table.widths, props.width)
+    if (!inner) return widths
+    const extra = Math.max(0, props.width - widths.length - 1 - widths.reduce((sum, width) => sum + width, 0))
+    return widths.map((width, index) => width + Math.floor(extra / widths.length) + Number(index < extra % widths.length))
+  }, [block.table, links, props.width, inner])
   const width = columns.reduce((sum, value) => sum + value, columns.length + 1)
   const cells = useRef(new Map<string, MarkdownTableCell>())
   const selection = useRef<MarkdownTableSelection | null>(null)
@@ -94,17 +100,18 @@ export function MarkdownTable({ block, ...props }: SelectableMarkdownProps & { b
   const divider = (text: string) => <text content={text} fg={props.borderColor} height={1} wrapMode="none" selectable={false} />
   return <markdownTableSelection ref={selection} cells={cells.current} columns={columns} width={width} flexDirection="column"
     onMouseDown={beginSelection}><VirtualTranscriptRows rows={block.table.rows} threshold={0} rowKey={row => row.key}
-    documentKey={`${props.documentKey}:${block.key}:table`} geometryKey={`table:${props.width}:${links}`}
-    estimateHeight={row => Math.max(1, ...row.cells.map((cell, index) => Math.ceil((links ? cell.linkedWidth : cell.width) / columns[index]!))) + 1 + (row.last ? 1 : 0)}
+    documentKey={`${props.documentKey}:${block.key}:table`} geometryKey={`table:${props.width}:${links}:${inner}`}
+    estimateHeight={row => Math.max(1, ...row.cells.map((cell, index) => Math.ceil((links ? cell.linkedWidth : cell.width) / columns[index]!))) + (inner ? Number(row.header) : 1 + Number(row.last))}
     renderRow={(row, rowIndex) => <box flexDirection="column" width={width}>
-      {divider(row.header ? border(rules.top) : border(rules.mid))}
-      <box flexDirection="row" width={width} border={['left']} borderStyle={markdownTableBorder()} borderColor={props.borderColor}>
-        {row.cells.map((cell, index) => <box key={index} flexDirection="column" width={columns[index]! + 1} border={['right']} borderStyle={markdownTableBorder()} borderColor={props.borderColor}>
+      {!inner && divider(row.header ? border(rules.top) : border(rules.mid))}
+      <box flexDirection="row" width={width} paddingLeft={inner ? 1 : 0} border={inner ? [] : ['left']} borderStyle={markdownTableBorder()} borderColor={props.borderColor}>
+        {row.cells.map((cell, index) => <box key={index} flexDirection="column" width={columns[index]! + 1} border={inner && index === columns.length - 1 ? [] : ['right']} borderStyle={markdownTableBorder()} borderColor={props.borderColor}>
           <text ref={node => { const key = `${row.key}:${index}`; if (node) cells.current.set(key, { row: rowIndex, column: index, node }); else cells.current.delete(key) }}
             content={new StyledText(inlineChunks(cell.spans, props.syntaxStyle, links, row.header))} fg={props.fg}
             width={columns[index]} wrapMode="word" selectable={false} onMouseDown={beginSelection} {...props.selectionColors} />
         </box>)}
       </box>
-      {row.last ? divider(border(rules.bottom)) : null}
+      {inner && row.header ? divider(border(['─', '┼', '─'])) : null}
+      {!inner && row.last ? divider(border(rules.bottom)) : null}
     </box>} /></markdownTableSelection>
 }

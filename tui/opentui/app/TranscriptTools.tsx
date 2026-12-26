@@ -12,7 +12,7 @@ import { highlightToolOutput } from './codeHighlight'
 import { type InlineTextSegment, renderInlineTextSegments, transcriptRowBuffer } from './inlineText'
 import { streamDiffPreviewData, StreamDiffPreview } from './StreamDiffPreview'
 import {
-  activityLogRows, agentsToolSummaryLine, commandActivityPreview, compactActivitySummary,
+  activityLogRows, agentsToolSummaryLine, commandActivityPreview, commandDigestText, compactActivitySummary,
   coordinatorResultSegments, isStreamActivityToolCard, streamActivitySummarySegments,
   streamToolDetailLine, streamToolSummaryName, streamToolSummarySegments, treeActivityPreview,
 } from './transcriptRows'
@@ -91,6 +91,9 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
   operationFailed, operationRunning, pendingToolActive, hasCursor, expanded }: Props) {
   const tree = treeConnectors(viewStyle)
   const selectionColors = terminalSelectionColors(theme)
+  const digest = viewStyle.commandDigest && !operationFailed && !operationRunning && !toolCards.some(tool => expanded.has(tool.key))
+    ? commandDigestText(toolCards) : null
+  if (digest) return <text fg={viewStyle.mutedTools ? theme.dim : theme.text} wrapMode="none" selectable {...selectionColors}>{fitText('    ▸ ' + digest, width)}</text>
   const activityLog = viewStyle.toolRows === 'activity-log'
   const compactCounts = viewStyle.toolRows === 'compact-counts'
   const commandPreviews = viewStyle.toolRows === 'command-previews'
@@ -102,7 +105,7 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
   const runningTool = compactCounts && toolCards.length === 1 && toolCards[0].pending
     ? toolCards[0] : null
   const activityRows = (activityLog || compactCounts && operationFailed)
-    ? activityLogRows(toolCards, theme)
+    ? activityLogRows(toolCards, theme, activityLog && viewStyle.toolHints)
     : null
   if (treePreview) return (
     <text key="tree" fg={theme.text} wrapMode="none" selectable {...selectionColors}
@@ -118,6 +121,11 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
           ...toolHint,
         ])),
       ], width, theme.dim, theme.text)} />
+  )
+  if (commandPreview && viewStyle.mutedTools && !toolCards.some(tool => expanded.has(tool.key)) && !operationFailed) return (
+    <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
+      {fitText('    ▸ ' + commandPreview.heading.map(part => part.text).join('') + (commandPreview.status === 'explored' ? ' ' + commandPreview.output.map(line => line.text).join(', ') : ''), width)}
+    </text>
   )
   if (commandPreview) return (
     <box flexDirection="column">
@@ -141,8 +149,9 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
     </box>
   )
   if (compactSummary) return (
-    <text fg={theme.muted} wrapMode="none" selectable {...selectionColors}>
-      {fitText(`${viewStyle.mutedTools ? '✓ ' : '  '}${compactSummary}`, width)}
+    <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
+      {fitText('  ' + compactSummary, width).split(/(\d+)/).map((part, i) => i % 2
+        ? <span key={i} fg={theme.text} attributes={TextAttributes.BOLD}>{part}</span> : part)}
     </text>
   )
   if (runningTool) return (
@@ -180,9 +189,9 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
     <box flexDirection="column">
       {header && !hasSingleStreamActivity ? renderRows('header', undefined, [header], operationRunning) : null}
       {toolCards.map((toolCard, toolIndex) => {
-        let segments = relabelToolSegments(restyleStatusSegments(streamToolSummarySegments(toolCard, theme), viewStyle), viewStyle)
-        if (viewStyle.mutedTools && !operationFailed && !operationRunning && streamToolCardMarker(toolCard) === '●') {
-          segments = segments.map((segment, i) => ({ ...segment, text: i ? segment.text : '✓ ', fg: theme.muted, attributes: 0 }))
+        let segments = relabelToolSegments(restyleStatusSegments(streamToolSummarySegments(toolCard, theme, viewStyle.detailedEdits), viewStyle), viewStyle)
+        if (viewStyle.mutedTools && !(viewStyle.detailedEdits && toolCard.category === 'diff') && !operationFailed && !operationRunning && streamToolCardMarker(toolCard) === '●') {
+          segments = segments.map((segment, i) => ({ ...segment, text: i ? segment.text : compactCounts ? '  ' : '✓ ', fg: theme.muted, attributes: 0 }))
         }
         if (activityLog && toolCard.pending) {
           segments.splice(1, 0, { text: 'Running · ', fg: theme.amber })
@@ -198,11 +207,11 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
           : index === 1
             ? { ...segment, text: 'Shell', fg: theme.text, attributes: TextAttributes.BOLD }
             : { ...segment, fg: theme.dim })
-        const diffPreview = toolCard.category === 'diff' ? streamDiffPreviewData(toolCard) : null
+        const diffPreview = toolCard.category === 'diff' && viewStyle.diffPreview ? streamDiffPreviewData(toolCard, viewStyle.detailedEdits) : null
         const isActivityTool = Boolean(streamActivitySegments && isStreamActivityToolCard(toolCard))
         const isSingleActivityTool = hasSingleStreamActivity && isActivityTool
         const open = expanded.has(toolCard.key)
-        const detailLine = open || diffPreview ? null : streamToolDetailLine(toolCard)
+        const detailLine = open || diffPreview || (compactCounts && !operationFailed) ? null : streamToolDetailLine(toolCard)
         const isLastActivityTool = isActivityTool && toolIndex === lastStreamActivityIndex
         if (isSingleActivityTool && segments[0]) {
           if (hasCursor && segments[0]) segments[0] = { text: `${styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')} `, fg: theme.text }
@@ -240,7 +249,7 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
           <box key={key} id={id} flexDirection="column">
             {renderRows(key, undefined, rows, toolCard.pending)}
             <StreamDiffPreview card={toolCard} theme={theme} syntaxStyle={syntaxStyle}
-              width={width} selectionColors={selectionColors} diffMarkers={viewStyle.diffMarkers} />
+              width={width} selectionColors={selectionColors} detailed={viewStyle.detailedEdits} diffMarkers={viewStyle.diffMarkers} />
           </box>
         )
       })}

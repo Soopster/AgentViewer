@@ -9,7 +9,9 @@ import { sessionKey } from '../sessionList'
 import { buildComposerSyntaxStyle, densityConfig } from '../transcriptStyle'
 
 export type UseThemeGroupContext = {
-  blackCanvas: boolean
+  terminalText: boolean
+  terminalCode: boolean
+  neutralEmphasis: boolean
   themeMode: TuiThemeMode
   terminalPaletteEpoch: number
   renderer: CliRenderer
@@ -29,11 +31,11 @@ export function useThemeGroup(ctx: UseThemeGroupContext) {
   } = ctx
 
   // The epoch is what changes the terminal theme's colours.
-  const theme = useMemo(() => ctx.blackCanvas ? {
-    ...getThemePalette('dark'), bg: '#000000', surface: '#0e0e0e', surface2: '#202020', surface3: '#292929',
-    border: '#282828', border2: '#444444', text: '#ededed', muted: '#bdbdbd', dim: '#949494',
-    cyan: '#8ab4ff', violet: '#9cbaff',
-  } : getThemePalette(themeMode), [ctx.blackCanvas, themeMode, terminalPaletteEpoch])
+  const palette = useMemo(() => getThemePalette(themeMode), [themeMode, terminalPaletteEpoch])
+  const proseTheme = useMemo(() => ctx.neutralEmphasis
+    ? { ...palette, markdownStrong: palette.text, markdownCode: palette.cyan, markdownHeading: palette.text }
+    : ctx.terminalText ? { ...palette, markdownStrong: palette.amber, markdownCode: palette.violet, markdownHeading: palette.cyan } : palette, [palette, ctx.terminalText, ctx.neutralEmphasis])
+  const theme = useMemo(() => ctx.terminalCode ? { ...proseTheme, codeKeyword: palette.green, codeString: palette.amber, codeNumber: palette.cyan } : proseTheme, [proseTheme, palette, ctx.terminalCode])
   const composerSyntaxStyle = useMemo(() => buildComposerSyntaxStyle(theme, renderer.nativeScene), [theme, renderer])
   const densityState = useMemo(() => densityConfig(density), [density])
   const presentationFocusMode = focusMode || fullscreenMode

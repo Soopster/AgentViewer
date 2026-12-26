@@ -16,7 +16,7 @@ export type ViewToolGrouping = 'none' | 'agents' | 'stream'
 export type ViewAgentCards = 'none' | 'operational' | 'all'
 /** Which cards start open: none of the tools, only diffs, diffs and tool output, or every card. */
 export type ViewFoldDefault = 'default' | 'diffs-open' | 'tools-open' | 'expand-all'
-export type ViewTurnBoundaries = 'rules' | 'summary-only' | 'summary-line' | 'timed-line' | 'gaps' | 'none'
+export type ViewTurnBoundaries = 'rules' | 'summary-only' | 'summary-line' | 'varied-line' | 'timed-line' | 'gaps' | 'none'
 export type ViewMessageLayout = 'markers' | 'continuous' | 'bubbles'
 // Window border glyphs (tui/opentui/borderThemes.ts draws them); 'none' hides borders.
 export const VIEW_BORDER_THEMES = ['square', 'rounded', 'heavy', 'double', 'mixed', 'dashed', 'heavy-dashed', 'dotted', 'ascii'] as const
@@ -25,9 +25,9 @@ export type ViewIconSet = 'standard' | 'nerd-font' | 'powerline' | 'diamond' | '
 export type ViewScrollbarStyle = 'solid' | 'thin' | 'pill' | 'dotted' | 'bar' | 'double' | 'ascii'
 export type ViewPromptMarker = '❯' | '›' | '>' | '▸' | '$'
 /** `tone` picks the glyph from the reply's first line (● result, × error, ▲ system, • text) and lights the cursor card ❯. */
-export type ViewReplyMarker = 'tone' | '•' | '●' | '◦' | '·' | '▹'
+export type ViewReplyMarker = 'blank' | 'tone' | '•' | '●' | '◦' | '·' | '▹'
 export type ViewMarkerColor = 'role' | 'plain' | 'cyan'
-export type ViewPromptBand = 'stream' | 'continuous' | 'surface' | 'soft' | 'faint' | 'plain'
+export type ViewPromptBand = 'ruled' | 'stream' | 'continuous' | 'surface' | 'soft' | 'raised' | 'contrast' | 'faint' | 'plain'
 export type ViewThinking = 'tone' | 'muted-italic' | 'amber-italic' | 'compact' | 'details-only' | 'duration'
 export type ViewToolRows = 'default' | 'dim' | 'shell-bold' | 'dollar-shell' | 'activity-log' | 'compact-counts' | 'command-previews' | 'tree-previews'
 /** How the glyph of a running tool animates: `static` never ticks, so settled cards never re-render. */
@@ -143,7 +143,7 @@ export type ViewSpec = {
   singlePaneTitle: boolean
   currentTarget: boolean
   briefHints: boolean
-  blackCanvas: boolean
+  viewTheme: string | null
   centerWelcome: boolean
   compactHeader: boolean
   centeredWidth: 'auto' | '640' | '736' | '840' | '960' | '1040'
@@ -164,6 +164,26 @@ export type ViewSpec = {
   groupActivity: boolean
   compactComposer: boolean
   systemTypography: boolean
+  groupImportedTools: boolean
+  terminalText: boolean
+  paddedPrompts: boolean
+  terminalCode: boolean
+  innerTables: boolean
+  focusStripe: boolean
+  insetPanels: boolean
+  hideToolbar: boolean
+  terminalComposer: boolean
+  terminalSessionTitle: boolean
+  commandDigest: boolean
+  timingBeforeReply: boolean
+  noticeMarkers: boolean
+  detailedEdits: boolean
+  neutralEmphasis: boolean
+  detailedStrip: boolean
+  stripClock: boolean
+  stripHost: boolean
+  hideIdleStatus: boolean
+  hidePrBanner: boolean
   usageBanner: boolean
 
   // Layout
@@ -392,17 +412,19 @@ export type ViewSpec = {
 export type ViewSpecKey = keyof ViewSpec
 
 /** What a card needs of a view. Identity is stable per spec (see `viewCardStyle`). */
-export type ViewCardStyle = Pick<ViewSpec, 'limitBubbles' | 'attachmentLabels' | 'tightTools' | 'mutedTools' | 'promptShape' | 'iconSet' | 'messageLayout' | 'promptMarker' | 'replyMarker' | 'markerColor' | 'promptBand' | 'promptRule'
+export type ViewCardStyle = Pick<ViewSpec, 'commandDigest' | 'noticeMarkers' | 'detailedEdits' | 'neutralEmphasis' | 'terminalText' | 'paddedPrompts' | 'limitBubbles' | 'attachmentLabels' | 'tightTools' | 'mutedTools' | 'promptShape' | 'iconSet' | 'messageLayout' | 'promptMarker' | 'replyMarker' | 'markerColor' | 'promptBand' | 'promptRule'
   | 'userBold' | 'thinking' | 'toolRows' | 'activityMarker' | 'turnRuleGlyph' | 'diffMarkers' | 'toolHints' | 'timeFormat' | 'toolColors' | 'toolLabels' | 'cardBorder' | 'promptRuleStyle' | 'taskMarkers' | 'tableBorder' | 'hangIndent' | 'cardGap' | 'markerAccent' | 'proseColumns' | 'toolWidth' | 'cursorMarker' | 'cardCursorMarker' | 'cardSelectedMarker' | 'thinkingFold' | 'truncationMarker' | 'treeConnector' | 'statusOkMarker' | 'statusFailedMarker' | 'statusWarnMarker' | 'agentToolMarker' | 'agentRunningMarker' | 'agentFailedMarker' | 'agentUserMarker' | 'agentReplyMarker' | 'promptTimestamps' | 'replyTimestamps' | 'diffPreview' | 'textWidth'> & {
   /** Turn rules drawn between messages (false drops `turn` landmarks; `break` gaps stay). */
   turnRules: boolean
-  plainTurnSummary?: boolean | 'clock'
+  plainTurnSummary?: boolean | 'clock' | 'varied'
 }
 
 // ── built-in presets ───────────────────────────────────────────────────────
 
 // These presentation options have the same meaning on every base, including plugin views.
 export const PRESENTATION_DEFAULTS = {
+  groupImportedTools: false, terminalText: false, paddedPrompts: false, hideToolbar: false, terminalComposer: false, terminalSessionTitle: false, commandDigest: false, timingBeforeReply: false, noticeMarkers: false, detailedEdits: false, neutralEmphasis: false, detailedStrip: false, stripClock: false, stripHost: false, hideIdleStatus: false, hidePrBanner: false,
+  terminalCode: false, innerTables: false, focusStripe: true, insetPanels: false,
   historyBottom: false,
   neutralSelection: false,
   providerIcons: false,
@@ -410,7 +432,7 @@ export const PRESENTATION_DEFAULTS = {
   attachmentLabels: false,
   tightTools: false,
   mutedTools: false,
-  blackCanvas: false,
+  viewTheme: null,
   centerWelcome: false,
   compactHeader: false,
   centeredWidth: 'auto',
@@ -466,6 +488,12 @@ const STREAM: ViewSpec = {
 }
 const SCROLLBACK: ViewSpec = { ...STREAM, cursor: 'none', turnBoundaries: 'summary-only' }
 const SCROLLBACK_CLI: ViewSpec = { ...SCROLLBACK, turnBoundaries: 'gaps', promptRule: false, userBold: false }
+const TERMINAL_READER: ViewSpec = {
+  ...SCROLLBACK_CLI, hideIdleStatus: true, hidePrBanner: true, groupImportedTools: true, viewTheme: 'canvas-slate', terminalText: true, terminalComposer: true,
+  singlePaneTitle: false, borders: false, tabStyle: 'minimal', selectedTab: 'filled', tabStripFill: 'bg', tabSeparators: false,
+  transcriptFill: 'bg', scrollbar: 'hidden', stickyHeaders: false, currentTarget: false, composerWidth: 'reader', briefHints: true,
+  cardGap: 'tight', mutedTools: true, tightTools: true, attachmentLabels: true, replyMarker: '•', markerColor: 'plain',
+}
 
 /**
  * Every built-in view in one table, in menu order: its name, one line for the
@@ -502,7 +530,7 @@ const BUILTIN_VIEWS: readonly { readonly id: TuiTranscriptView; readonly label: 
       singlePaneTitle: false,
       currentTarget: false,
       briefHints: true,
-      blackCanvas: true,
+      viewTheme: 'canvas-black',
       centerWelcome: true,
       compactHeader: true,
       centeredWidth: '736',
@@ -525,20 +553,28 @@ const BUILTIN_VIEWS: readonly { readonly id: TuiTranscriptView; readonly label: 
     spec: SCROLLBACK },
   { id: 'codex', label: 'Codex', description: 'Codex CLI-style scrollback with shaded prompts and compact activity',
     spec: {
-      ...SCROLLBACK_CLI, promptMarker: '›', replyMarker: '•', promptBand: 'surface', markerColor: 'plain',
+      ...TERMINAL_READER, commandDigest: true, timingBeforeReply: true, paddedPrompts: true, terminalSessionTitle: true,
+      stripBadge: 'off', stripLabels: 'none', stripCost: false, stripContext: false, stripGit: 'off',
+      stripLimits: 'off', stripPlugins: false, composerPrompt: '›',
+      promptMarker: '›', promptBand: 'surface',
       toolRows: 'command-previews', turnBoundaries: 'timed-line', thinking: 'details-only', timeMarkers: false,
       density: 'dense', textWidth: 'full', transcriptWidth: 'full', showToolCalls: true, workingAnimation: 'status-text',
     } },
   { id: 'claude-code', label: 'Claude', description: 'Claude Code-style scrollback with slim prompts and muted tool activity',
     spec: {
-      ...SCROLLBACK_CLI, promptMarker: '❯', replyMarker: '•', markerColor: 'plain', promptBand: 'soft',
-      groupActivity: true, toolRows: 'compact-counts', turnBoundaries: 'summary-line', thinking: 'compact', timeMarkers: false,
+      ...TERMINAL_READER, viewTheme: 'canvas-graphite', stripClock: true, stripHost: true, tightTools: false, replyMarker: '●', noticeMarkers: true, detailedEdits: true, neutralEmphasis: true, promptMarker: '❯', promptBand: 'raised',
+      composerPrompt: '❯', composerBorder: 'rules', composerFill: 'bg', detailedStrip: true,
+      stripOrder: 'location', stripSeparator: '/', stripBadge: 'off', stripLabels: 'none',
+      stripDuration: true, stripLines: true, stripGit: 'branch',
+      groupActivity: true, toolRows: 'compact-counts', turnBoundaries: 'varied-line', thinking: 'compact', timeMarkers: false,
       density: 'dense', textWidth: 'full', transcriptWidth: 'full', showToolCalls: true, workingAnimation: 'pulse',
     } },
-  { id: 'antigravity', label: 'Antigravity', description: 'Antigravity CLI-style scrollback with Thought duration, tree tool previews and ruled composer',
+  { id: 'antigravity', label: 'Antigravity', description: 'Antigravity CLI-style scrollback with short prompt rules, compact activity and ruled composer',
     spec: {
-      ...SCROLLBACK_CLI, promptMarker: '>', replyMarker: '•', markerColor: 'cyan', promptBand: 'surface',
-      toolRows: 'tree-previews', turnBoundaries: 'gaps', thinking: 'duration', timeMarkers: false, completedTurnHint: false, stickyHeaders: false,
+      ...TERMINAL_READER, promptMarker: '>', replyMarker: 'blank', markerColor: 'cyan', promptBand: 'ruled',
+      terminalCode: true, innerTables: true, taskMarkers: 'brackets', permissionGlyphs: 'none',
+      userBold: true, neutralEmphasis: true, mutedTools: false, composerPrompt: '>', composerFill: 'bg', stripPlugins: false,
+      toolRows: 'activity-log', turnBoundaries: 'gaps', thinking: 'duration', timeMarkers: false, completedTurnHint: false, stickyHeaders: false,
       density: 'dense', textWidth: 'full', transcriptWidth: 'full', showToolCalls: true, workingAnimation: 'spinner',
       composerBorder: 'rules', composerTitle: false, composerStatus: 'dot',
       stripLayout: 'hints-left', stripBadge: 'off', stripLabels: 'none', stripSeparator: '·',
@@ -629,7 +665,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'default', label: 'tools folded' }, { value: 'diffs-open', label: 'diffs open' }, { value: 'tools-open', label: 'tools open' }, { value: 'expand-all', label: 'expand all' }] },
   { key: 'dimAutoFolded', section: 'Content', label: 'Dim folded tools', help: 'Folded technical cards drawn in the quiet style.', options: ON_OFF },
   { key: 'turnBoundaries', section: 'Content', label: 'Turn boundaries', help: 'What separates one turn from the next.',
-    options: [{ value: 'rules', label: 'rules' }, { value: 'summary-only', label: 'summary rules' }, { value: 'summary-line', label: 'summary line', terminalOnly: true }, { value: 'timed-line', label: 'duration and time', terminalOnly: true }, { value: 'gaps', label: 'blank gaps' }, { value: 'none', label: 'none' }] },
+    options: [{ value: 'rules', label: 'rules' }, { value: 'summary-only', label: 'summary rules' }, { value: 'summary-line', label: 'summary line' }, { value: 'varied-line', label: 'varied verb and weekday' }, { value: 'timed-line', label: 'duration and time' }, { value: 'gaps', label: 'blank gaps' }, { value: 'none', label: 'none' }] },
   { key: 'showClaudeSummaries', section: 'Content', label: 'Claude summaries', help: 'Show standalone Claude thinking text as progress summaries.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
   { key: 'showBackgroundNotifications', section: 'Content', label: 'Background notices', help: 'Show task notifications, including completed and failed background commands.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
   { key: 'showThinking', section: 'Content', label: 'Thinking', help: 'Show or hide the model\'s reasoning blocks.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
@@ -642,17 +678,17 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'promptMarker', section: 'Messages', label: 'Prompt marker', help: 'The glyph before each of your prompts.',
     options: [{ value: '❯', label: '❯' }, { value: '›', label: '›' }, { value: '>', label: '>' }, { value: '▸', label: '▸' }, { value: '$', label: '$' }] },
   { key: 'replyMarker', section: 'Messages', label: 'Reply marker', help: 'The glyph before a reply: by tone (● result, × error, ▲ system, • text; the cursor card ❯), or one fixed glyph.',
-    options: [{ value: 'tone', label: 'by tone' }, { value: '•', label: '•' }, { value: '●', label: '●' }, { value: '◦', label: '◦' }, { value: '·', label: '·' }, { value: '▹', label: '▹' }] },
+    options: [{ value: 'blank', label: 'indent only' }, { value: 'tone', label: 'by tone' }, { value: '•', label: '•' }, { value: '●', label: '●' }, { value: '◦', label: '◦' }, { value: '·', label: '·' }, { value: '▹', label: '▹' }] },
   { key: 'markerColor', section: 'Messages', label: 'Marker colour', help: 'Accent prompts, plain prompts, or cyan replies.',
     options: [{ value: 'role', label: 'accent' }, { value: 'plain', label: 'plain' }, { value: 'cyan', label: 'cyan' }] },
   { key: 'promptBand', section: 'Messages', label: 'Prompt band', help: 'Tint the prompt background or accent its text on the transcript surface.',
-    options: [{ value: 'stream', label: 'tinted' }, { value: 'continuous', label: 'padded panel' }, { value: 'surface', label: 'surface' }, { value: 'soft', label: 'soft' }, { value: 'faint', label: 'faint' }, { value: 'plain', label: 'plain' }] },
+    options: [{ value: 'ruled', label: 'short rule' }, { value: 'stream', label: 'tinted' }, { value: 'continuous', label: 'padded panel' }, { value: 'surface', label: 'surface' }, { value: 'soft', label: 'soft' }, { value: 'raised', label: 'raised surface' }, { value: 'contrast', label: 'high contrast' }, { value: 'faint', label: 'faint' }, { value: 'plain', label: 'plain' }] },
   { key: 'promptRule', section: 'Messages', label: 'Prompt rule', help: 'A heavy rule left of prompts, with replies indented to match.', options: ON_OFF },
   { key: 'userBold', section: 'Messages', label: 'Bold prompts', help: 'Draw your prompts in bold.', options: ON_OFF },
   { key: 'thinking', section: 'Messages', label: 'Thinking', help: 'How reasoning lines are drawn.',
     options: [{ value: 'tone', label: 'tone colour' }, { value: 'muted-italic', label: 'muted italic' }, { value: 'amber-italic', label: 'amber italic' }, { value: 'compact', label: 'one-line preview' }, { value: 'duration', label: 'duration (Thought for Ns)' }, { value: 'details-only', label: 'expanded only', terminalOnly: true }] },
   { key: 'toolRows', section: 'Tools', label: 'Tool rows', help: 'How a folded tool call reads in a stream view.',
-    options: [{ value: 'default', label: 'default' }, { value: 'dim', label: 'muted' }, { value: 'shell-bold', label: 'bold name' }, { value: 'dollar-shell', label: '$ Shell' }, { value: 'activity-log', label: 'activity log' }, { value: 'compact-counts', label: 'compact counts', terminalOnly: true }, { value: 'command-previews', label: 'command previews', terminalOnly: true }, { value: 'tree-previews', label: 'tree previews' }] },
+    options: [{ value: 'default', label: 'default' }, { value: 'dim', label: 'muted' }, { value: 'shell-bold', label: 'bold name' }, { value: 'dollar-shell', label: '$ Shell' }, { value: 'activity-log', label: 'activity log' }, { value: 'compact-counts', label: 'compact counts' }, { value: 'command-previews', label: 'command previews' }, { value: 'tree-previews', label: 'tree previews' }] },
   { key: 'activityMarker', section: 'Tools', label: 'Working marker', help: 'How the glyph of a running tool call animates in a stream view.',
     options: [{ value: 'static', label: 'static' }, { value: 'flash', label: 'flash' }, { value: 'pulse', label: 'pulse' }, { value: 'spinner', label: 'spinner' }, { value: 'fill', label: 'fill' }, { value: 'dots', label: 'dots' }] },
   { key: 'turnRuleGlyph', section: 'Cards', label: 'Turn rule glyph', help: 'The line drawn between turns and around a compaction notice.',
@@ -672,6 +708,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'heavy', label: '┃ heavy' }, { value: 'single', label: '│ single' }, { value: 'double', label: '║ double' }] },
   { key: 'taskMarkers', section: 'Cards', label: 'Task checkboxes', help: 'How a markdown task list draws done and open items.',
     options: [{ value: 'box', label: '☑ ☐' }, { value: 'brackets', label: '[x] [ ]' }, { value: 'circles', label: '● ○' }] },
+  { key: 'terminalCode', section: 'Cards', label: 'Terminal code blocks', help: 'Show unboxed Markdown code without a language bar. Use green keywords and amber strings in the terminal.', options: ON_OFF },
+  { key: 'innerTables', section: 'Cards', label: 'Internal table rules', help: 'Use the available width with column separators and a header rule, leaving the outside open.', options: ON_OFF },
   { key: 'tableBorder', section: 'Cards', label: 'Table border', help: 'The lines drawn around markdown tables.',
     options: [{ value: 'single', label: 'single' }, { value: 'rounded', label: 'rounded' }, { value: 'double', label: 'double' }, { value: 'heavy', label: 'heavy' }] },
   { key: 'hangIndent', section: 'Messages', label: 'Hanging indent', help: 'Wrapped lines keep the indent of their first line.', options: ON_OFF },
@@ -715,6 +753,10 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: '●', label: '●' }, { value: '•', label: '•' }, { value: '◦', label: '◦' }, { value: '·', label: '·' }, { value: '▸', label: '▸' }] },
   { key: 'promptTimestamps', section: 'Messages', label: 'Prompt times', help: 'HH:MM at the end of each prompt.', options: ON_OFF },
   { key: 'replyTimestamps', section: 'Messages', label: 'Reply times', help: 'HH:MM at the end of each reply\'s first line.', options: ON_OFF },
+  { key: 'commandDigest', section: 'Tools', label: 'Last command summary', help: 'Fold successful stream activity into one expandable line showing the last command.', options: ON_OFF },
+  { key: 'timingBeforeReply', section: 'Content', label: 'Timing before reply', help: 'Place the turn summary line above the final answer when available.', options: ON_OFF },
+  { key: 'noticeMarkers', section: 'Messages', label: 'Task status dots', help: 'Show background notices as stream rows with green dots for completed tasks and red dots for failures.', options: ON_OFF },
+  { key: 'detailedEdits', section: 'Tools', label: 'Detailed edit previews', help: 'Show up to 14 syntax-highlighted lines with available line numbers, three lines of leading context and colored change markers in stream diffs.', options: ON_OFF },
   { key: 'diffPreview', section: 'Tools', label: 'Diff previews', help: 'A few changed lines under a folded edit, or its heading alone.', options: ON_OFF },
   { key: 'textWidth', section: 'Layout', label: 'Prose width', help: 'Keep prose to a readable measure, or use the full width.',
     options: [{ value: 'measure', label: 'measure' }, { value: 'full', label: 'full' }] },
@@ -729,9 +771,9 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'workingAnimation', section: 'Composer', label: 'Working animation', help: 'Choose the movement and appearance of the active turn indicator.',
     options: [
       { value: 'spinner', label: 'spinner' },
-      { value: 'pulse', label: 'subtle pulse', terminalOnly: true },
-      { value: 'steady', label: 'steady', terminalOnly: true },
-      { value: 'status-text', label: 'status text', terminalOnly: true },
+      { value: 'pulse', label: 'subtle pulse' },
+      { value: 'steady', label: 'steady' },
+      { value: 'status-text', label: 'status text' },
       { value: 'flash', label: 'flashing marker' },
     ] },
   { key: 'composerBorder', section: 'Composer', label: 'Dock border', help: 'The dock\'s frame.',
@@ -826,6 +868,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [INHERIT, { value: true, label: 'on' }, { value: false, label: 'off' }] },
   { key: 'borders', section: 'Panels', label: 'Borders', help: 'Pin window borders drawn or hidden.',
     options: [INHERIT, { value: true, label: 'drawn' }, { value: false, label: 'hidden' }] },
+  { key: 'focusStripe', section: 'Panels', label: 'Borderless focus stripe', help: 'Mark the panel receiving keyboard input with an accent stripe when borders are hidden.', options: ON_OFF },
+  { key: 'insetPanels', section: 'Panels', label: 'Inset borderless panels', help: 'With borders hidden, leave a narrow gutter around panels. Turn off for uninterrupted panel backgrounds.', options: ON_OFF },
   { key: 'borderTheme', section: 'Panels', label: 'Border theme', help: 'The lines window borders are drawn with; none hides them. Focus and emphasis frames keep their heavy or double lines.',
     options: [{ value: 'none', label: 'none' }, { value: 'square', label: 'square' }, { value: 'rounded', label: 'rounded' }, { value: 'heavy', label: 'heavy' },
       { value: 'double', label: 'double' }, { value: 'mixed', label: 'double rails' }, { value: 'dashed', label: 'dashed' },
@@ -945,8 +989,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'mutedTools', section: 'Tools', label: 'Muted successes', help: 'Use a muted check and summary for completed tools.', options: ON_OFF },
   { key: 'singlePaneTitle', section: 'Layout', label: 'Single pane title', help: 'Show the session name on the frame even with one tabbed pane.', options: ON_OFF },
   { key: 'currentTarget', section: 'Composer', label: 'Current target label', help: 'Show the destination even when sending to the selected session.', options: ON_OFF },
-  { key: 'briefHints', section: 'Strip', label: 'Brief reader hints', help: 'Keep commands and help when the transcript has focus.', options: ON_OFF },
-  { key: 'blackCanvas', section: 'Layout', label: 'Black canvas', help: 'Use a high contrast black palette instead of the current theme.', options: ON_OFF },
+  { key: 'briefHints', section: 'Strip', label: 'Brief reader hints', help: 'Keep commands and help in the reader and shorten idle composer shortcuts.', options: ON_OFF },
+  { key: 'viewTheme', section: 'Layout', label: 'View theme', help: 'Follow the global theme or select a theme just for this view. Unavailable themes fall back to global.', options: [INHERIT] },
   { key: 'centerWelcome', section: 'Layout', label: 'Centered welcome', help: 'Center a project greeting in empty conversations.', options: ON_OFF },
   { key: 'compactHeader', section: 'Tabs', label: 'Single row header', webOnly: true, help: 'Move workspace controls into the tab bar.', options: ON_OFF },
   { key: 'centeredWidth', section: 'Layout', label: 'Centered width', webOnly: true, help: 'Limit the centered transcript and composer in pixels. Full width ignores this setting.', options: [{ value: 'auto', label: 'auto' }, { value: '640', label: '640' }, { value: '736', label: '736' }, { value: '840', label: '840' }, { value: '960', label: '960' }, { value: '1040', label: '1040' }] },
@@ -967,12 +1011,29 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'groupActivity', section: 'Tools', label: 'Group successful tools', help: 'Fold adjacent commands, searches and reads into an expandable summary.', options: ON_OFF },
   { key: 'compactComposer', section: 'Composer', label: 'Compact composer', help: 'Keep the dock compact and combine model and effort controls on the web.', options: ON_OFF },
   { key: 'systemTypography', section: 'Messages', label: 'System typography', webOnly: true, help: 'Use system fonts for prose and navigation while preserving code fonts.', options: ON_OFF },
+  { key: 'groupImportedTools', section: 'Tools', label: 'Group imported tools', help: 'Summarize repeated successful tool notices in transferred history. Failures stay visible.', options: ON_OFF },
+  { key: 'terminalText', section: 'Messages', label: 'Terminal typography', help: 'Use a monospace transcript with highlighted Markdown emphasis and dim markers.', options: ON_OFF },
+  { key: 'paddedPrompts', section: 'Messages', label: 'Pad prompt bands', help: 'Leave a blank line above and below each prompt.', options: ON_OFF },
+  { key: 'hideToolbar', section: 'Tabs', label: 'Hide top toolbar', help: 'Hide top widgets. On Web, hover the top edge or focus the header to reveal controls.', options: ON_OFF },
+  { key: 'terminalComposer', section: 'Composer', label: 'Terminal input', help: 'Use a prompt band (choose rules for horizontal borders) and a two-line footer with the working path.', options: ON_OFF },
+  { key: 'neutralEmphasis', section: 'Messages', label: 'Neutral emphasis', help: 'Keep bold text and bullets bright and use cyan for inline code.', options: ON_OFF },
+  { key: 'stripHost', section: 'Strip', label: 'Local user and host', help: 'Show the local username and computer name on wide terminal footers in OpenTUI.', options: ON_OFF },
+  { key: 'stripClock', section: 'Strip', label: 'Terminal clock', help: 'Show local time with seconds on wide terminal input footers.', options: ON_OFF },
+  { key: 'hideIdleStatus', section: 'Content', label: 'Hide idle indicator', webOnly: true, help: 'Hide the waiting indicator while following the transcript.', options: ON_OFF },
+  { key: 'hidePrBanner', section: 'Composer', label: 'Hide pull request banner', webOnly: true, help: 'Leave pull request controls in the toolbar.', options: ON_OFF },
+  { key: 'detailedStrip', section: 'Strip', label: 'Detailed terminal strip', help: 'Use the project folder, Git and enabled session statistics in the terminal footer.', options: ON_OFF },
+  { key: 'terminalSessionTitle', section: 'Strip', label: 'Terminal session name', help: 'Include the session name in the terminal input footer.', options: ON_OFF },
   { key: 'usageBanner', section: 'Composer', label: 'Usage limit banner', help: 'Emphasize reset times above the input. The web also offers scheduling and snooze actions.', options: ON_OFF },
 
 ]
 
 // The side panel's surfaces come from the plugin catalog, which this module
 // must not import (lib/tuiState.ts reads it); the host registers them.
+export function setViewThemeOptions(ids: readonly string[], label: (id: string) => string) {
+  const field = FIELD_BY_KEY.get('viewTheme')!
+  field.options = [INHERIT, ...ids.map(value => ({ value, label: label(value) }))]
+}
+
 let sidePanelSurfaces: readonly ViewSpecFieldOption[] = []
 /** Called once by the TUI with every side-panel surface it can open (built-ins and plugins). */
 export function registerViewSidePanelSurfaces(surfaces: readonly { kind: string; label: string }[]): void {
@@ -1039,7 +1100,12 @@ const LEGACY_MARKERS: Record<string, Pick<ViewSpec, 'promptMarker' | 'replyMarke
 export function normalizeViewSpecOverrides(raw: unknown): CustomViewOverrides {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const result: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+  const legacy = raw as Record<string, unknown>
+  if (!('viewTheme' in legacy) && (typeof legacy.slateCanvas === 'boolean' || typeof legacy.blackCanvas === 'boolean')) {
+    result.viewTheme = legacy.slateCanvas === true ? 'canvas-slate' : legacy.blackCanvas === true ? 'canvas-black' : null
+  }
+  for (const [key, value] of Object.entries(legacy)) {
+    if (key === 'viewTheme' && typeof value === 'string' && /^[a-z0-9_+-]{1,128}$/.test(value)) { result[key] = value; continue }
     // Views saved before markers split into a prompt and a reply glyph.
     if (key === 'markers' && typeof value === 'string' && value in LEGACY_MARKERS) { Object.assign(result, LEGACY_MARKERS[value]); continue }
     if (key === 'messageLayout' && value === 'quiet') { result[key] = 'bubbles'; continue }
@@ -1119,7 +1185,7 @@ export function viewCardStyle(spec: ViewSpec): ViewCardStyle {
   let style = cardStyleCache.get(spec)
   if (!style) {
     style = {
-      limitBubbles: spec.limitBubbles, attachmentLabels: spec.attachmentLabels, tightTools: spec.tightTools, mutedTools: spec.mutedTools,
+      commandDigest: spec.commandDigest, noticeMarkers: spec.noticeMarkers, detailedEdits: spec.detailedEdits, neutralEmphasis: spec.neutralEmphasis, terminalText: spec.terminalText, paddedPrompts: spec.paddedPrompts, limitBubbles: spec.limitBubbles, attachmentLabels: spec.attachmentLabels, tightTools: spec.tightTools, mutedTools: spec.mutedTools,
       promptShape: spec.promptShape, iconSet: spec.transcriptIconSet ?? spec.iconSet, messageLayout: spec.messageLayout, promptMarker: spec.promptMarker, replyMarker: spec.replyMarker, markerColor: spec.markerColor, promptBand: spec.promptBand,
       promptRule: spec.promptRule, userBold: spec.userBold, thinking: spec.thinking, toolRows: spec.toolRows,
       activityMarker: spec.activityMarker, turnRuleGlyph: spec.turnRuleGlyph, diffMarkers: spec.diffMarkers, toolHints: spec.toolHints,
@@ -1136,8 +1202,14 @@ export function viewCardStyle(spec: ViewSpec): ViewCardStyle {
   return style
 }
 
-export function viewPlainTurnSummary(spec: ViewSpec): boolean | 'clock' {
-  return spec.turnBoundaries === 'timed-line' ? 'clock' : spec.turnBoundaries === 'summary-line'
+// Stable across repaints and identical for both renderers.
+const completionVerbs = ['Brewed', 'Churned', 'Crunched', 'Cooked']
+export function completionVerb(completedAt: number) {
+  return completionVerbs[Math.abs(Math.floor(completedAt / 1000)) % completionVerbs.length]
+}
+
+export function viewPlainTurnSummary(spec: ViewSpec): boolean | 'clock' | 'varied' {
+  return spec.turnBoundaries === 'varied-line' ? 'varied' : spec.turnBoundaries === 'timed-line' ? 'clock' : spec.turnBoundaries === 'summary-line'
 }
 
 /** Turn landmarks: a rule only where it carries a summary, else a blank `break`. */
@@ -1198,12 +1270,12 @@ export const WEB_VIEW_FIELDS: ReadonlySet<ViewSpecKey> = new Set<ViewSpecKey>([
   'flow', 'toolGrouping', 'agentCards', 'foldDefault', 'cardFilter', 'density', 'transcriptWidth', 'textWidth',
   'diffLayout', 'stickyHeaders', 'promptNavigation', 'sessionRail', 'contextSidebar', 'composerWidth',
   'composer', 'composerStatus', 'composerBorder', 'composerSize', 'workingAnimation',
-  'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripPlugins', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
+  'composerPrompt', 'stripModel', 'stripEffort', 'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripPlugins', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
   'showThinking', 'showClaudeSummaries', 'showBackgroundNotifications', 'showSubagents', 'turnBoundaries', 'thinking',
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
   'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',
-  ...PRESENTATION_KEYS,
+  ...PRESENTATION_KEYS.filter(key => key !== 'stripHost'),
   'messageLayout', 'promptTimestamps', 'replyTimestamps', 'turnFooter', 'completedTurnHint', 'liveReasoning', 'streamReveal', 'scrollbar',
   'tabIcons', 'borders', 'borderTheme', 'showToolCalls', 'sidebarView', 'sidePanel',
 ])
@@ -1229,15 +1301,10 @@ export function webSettingsFromSpec(spec: ViewSpec, base?: ViewSpec, overrides?:
     : spec.cardFilter === 'prose' ? 'continue'
     : spec.foldDefault === 'expand-all' ? 'full'
     : 'conversation'
-  // CLI presets pin these defaults in the terminal. Explicit Web overrides
-  // still apply, including values that match the new terminal defaults.
-  const cliBase = base === BUILTIN_VIEW_SPECS['claude-code'] || base === BUILTIN_VIEW_SPECS.codex || base === BUILTIN_VIEW_SPECS.antigravity ? base : null
-  const transcriptWidth = cliBase?.transcriptWidth === spec.transcriptWidth && overrides?.transcriptWidth === undefined ? null : spec.transcriptWidth
-  const textWidth = cliBase?.textWidth === spec.textWidth && overrides?.textWidth === undefined ? 'measure' : spec.textWidth
-  const width = transcriptWidth ?? (textWidth === 'full' ? 'full' : null)
+  const width = spec.transcriptWidth ?? (spec.textWidth === 'full' ? 'full' : null)
   return {
     viewMode,
-    density: cliBase?.density === spec.density && overrides?.density === undefined ? null : spec.density,
+    density: spec.density,
     timelineWidth: width === null ? null : width === 'full' ? 'full' : 'centered',
     stickyHeaders: spec.promptNavigation ? true : spec.stickyHeaders,
     diffStyle: spec.diffLayout === null ? null : spec.diffLayout === 'split' ? 'split' : 'stacked',

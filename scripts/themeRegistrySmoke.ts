@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { THEMES, THEME_GROUPS, THEME_META, isKnownTheme, registerTheme } from '../lib/themes'
 import { THEMES as TUI_THEMES, THEME_GROUPS as TUI_GROUPS, THEME_LABELS, registerTuiPluginTheme, isLightThemeMode } from '../tui/opentui/app/themes'
 import { getThemePalette, setPluginPalette } from '../tui/theme'
-import { getPluginViews, isPluginViewId, normalizePluginViews, setPluginViews, subscribePluginViews } from '../tui/viewSpec'
+import { VIEW_SPEC_FIELDS, normalizeViewSpecOverrides, getPluginViews, isPluginViewId, normalizePluginViews, setPluginViews, subscribePluginViews } from '../tui/viewSpec'
 import { PLUGIN_CATEGORIES, groupPluginEntries, pluginCategory } from '../lib/plugins/managerCategories'
 import { PLUGIN_MANIFESTS } from '../lib/plugins/catalog'
 import { PROVIDER_PLUGINS } from '../lib/plugins/providerPlugins'
@@ -84,7 +84,19 @@ assert.equal(THEMES.filter(id => id !== 'dark' && id !== 'light').length, 0, 'no
 installPluginThemes()
 syncTuiPluginThemes()
 assert.ok(isKnownTheme('nord') && isKnownTheme('metalterm') && isKnownTheme('stripe') && isKnownTheme('imessage'))
-assert.equal(THEMES.length, 116) // 113 moved into packs, VS Code Dark (decf8c2f) and the two high-contrast themes
+assert.equal(THEMES.length, 119)
+for (const id of ['canvas-black', 'canvas-slate', 'canvas-graphite']) assert.ok(isKnownTheme(id) && TUI_THEMES.includes(id))
+const offersGraphite = () => VIEW_SPEC_FIELDS.find(field => field.key === 'viewTheme')!.options.some(option => option.value === 'canvas-graphite')
+assert.ok(offersGraphite())
+assert.equal(normalizeViewSpecOverrides({ slateCanvas: true }).viewTheme, 'canvas-slate')
+assert.equal(normalizeViewSpecOverrides({ blackCanvas: true }).viewTheme, 'canvas-black')
+applyPluginSettings({ version: 1, disabled: ['themes-classic'] })
+syncTuiPluginThemes()
+assert.ok(!offersGraphite())
+assert.equal(normalizeViewSpecOverrides({ viewTheme: 'canvas-graphite' }).viewTheme, 'canvas-graphite')
+applyPluginSettings({ version: 1, disabled: [] })
+syncTuiPluginThemes()
+assert.ok(offersGraphite())
 assert.ok(bundledWebThemes().find(theme => theme.id === 'imessage')?.rules?.includes('.msg'), 'bundled themes keep their extra rules')
 assert.throws(() => registerTheme({ id: 'rules-theme', label: 'x', category: 'dark', icon: '', css: '--a: 1;', rules: 'body { x: y }' }), /only a bundled plugin/)
 assert.equal(getThemePalette('nord').bg, getThemePalette('nord').bg)

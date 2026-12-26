@@ -13,7 +13,8 @@ import type { TuiPierreDiffRow } from '../pierreDiffView'
 import type { SelectionColors } from '../selectionTree'
 import { fitText } from '../textLayout'
 
-const STREAM_DIFF_PREVIEW_MAX_ROWS = 7
+import { streamDiffWindow } from '../../../lib/streamDiffPreview'
+
 type StreamDiffPreviewData = {
   rows: TuiPierreDiffRow[]
   hiddenRows: number
@@ -22,22 +23,24 @@ type StreamDiffPreviewData = {
   additions: number
   deletions: number
 }
-const STREAM_DIFF_PREVIEW_CACHE = new WeakMap<TuiTranscriptCard, StreamDiffPreviewData | null>()
-export function streamDiffPreviewData(card: TuiTranscriptCard): StreamDiffPreviewData | null {
-  if (STREAM_DIFF_PREVIEW_CACHE.has(card)) return STREAM_DIFF_PREVIEW_CACHE.get(card) ?? null
+const shortPreviews = new WeakMap<TuiTranscriptCard, StreamDiffPreviewData | null>()
+const detailedPreviews = new WeakMap<TuiTranscriptCard, StreamDiffPreviewData | null>()
+export function streamDiffPreviewData(card: TuiTranscriptCard, detailed = false): StreamDiffPreviewData | null {
+  const cache = detailed ? detailedPreviews : shortPreviews
+  if (cache.has(card)) return cache.get(card) ?? null
   const diffView = cardDiffView(card, false)
   if (!diffView) {
-    STREAM_DIFF_PREVIEW_CACHE.set(card, null)
+    cache.set(card, null)
     return null
   }
   const contentRows = diffView.rows.filter((row) => row.oldLine != null || row.newLine != null)
   if (contentRows.length === 0) {
-    STREAM_DIFF_PREVIEW_CACHE.set(card, null)
+    cache.set(card, null)
     return null
   }
   const firstChangeIndex = contentRows.findIndex((row) => row.tone === 'addition' || row.tone === 'deletion')
-  const startIndex = Math.max((firstChangeIndex >= 0 ? firstChangeIndex : 0) - 2, 0)
-  const rows = contentRows.slice(startIndex, startIndex + STREAM_DIFF_PREVIEW_MAX_ROWS)
+  const { start, end } = streamDiffWindow(firstChangeIndex, detailed)
+  const rows = contentRows.slice(start, end)
   const largestLineNumber = rows.reduce((largest, row) => Math.max(largest, row.newLine ?? row.oldLine ?? 0), 0)
   const diffText = cardDiffText(card, false)
   const filePath = diffView.files?.[0]?.name || filePathFromDiffText(diffText, diffMetaFilePath(card) ?? card.label)
@@ -49,23 +52,24 @@ export function streamDiffPreviewData(card: TuiTranscriptCard): StreamDiffPrevie
     additions: contentRows.filter((row) => row.tone === 'addition').length,
     deletions: contentRows.filter((row) => row.tone === 'deletion').length,
   }
-  STREAM_DIFF_PREVIEW_CACHE.set(card, value)
+  cache.set(card, value)
   return value
 }
 export function StreamDiffPreview({
-  card, theme, syntaxStyle, width, selectionColors, diffMarkers,
+  card, theme, syntaxStyle, width, selectionColors, diffMarkers, detailed,
 }: {
   card: TuiTranscriptCard
   theme: TuiThemePalette
   syntaxStyle: SyntaxStyle | null
   width: number
   selectionColors: SelectionColors
+  detailed?: boolean
   diffMarkers?: ViewDiffMarkers
 }) {
-  const preview = streamDiffPreviewData(card)
+  const preview = streamDiffPreviewData(card, detailed)
   if (!preview) return null
   const gutterWidth = preview.gutterWidth + 4
-  const codeWidth = Math.max(width - gutterWidth, 8)
+  const codeWidth = Math.max(width - gutterWidth - 2, 1)
   const codeContent = preview.rows.map((row) => row.text).join('\n')
   const changeParts = [
     preview.additions > 0
@@ -114,7 +118,7 @@ export function StreamDiffPreview({
               {preview.rows.map((row, index) => (
                 <React.Fragment key={`${row.key}:plain`}>
                   {index > 0 ? '\n' : null}
-                  <span fg={diffRowColor(row, theme)}>{fitText(row.text, codeWidth)}</span>
+                  <span fg={detailed ? theme.text : diffRowColor(row, theme)}>{fitText(row.text, codeWidth)}</span>
                 </React.Fragment>
               ))}
             </SpanText>

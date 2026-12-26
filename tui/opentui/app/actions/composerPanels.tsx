@@ -232,7 +232,7 @@ export type RenderComposerTextareaContext = {
   composerDockTextareaStyle: { backgroundColor: string; focusedBackgroundColor: string; flexGrow: number; textColor: string; focusedTextColor: string; placeholderColor: string; }
 }
 
-export function runRenderComposerTextarea(ctx: RenderComposerTextareaContext, onSubmit: () => void, options?: { height?: number; width?: number; variant?: 'chat'; background?: string }) {
+export function runRenderComposerTextarea(ctx: RenderComposerTextareaContext, onSubmit: () => void, options?: { height?: number; width?: number; variant?: 'chat'; promptColor?: string; background?: string }) {
   const {
     composerTextareaRef, composerActive, windowControlMode, composerPlaceholder, composerDraft,
     composerSyntaxStyle, composerShellDraft, theme, handleComposerContentChange,
@@ -242,7 +242,7 @@ export function runRenderComposerTextarea(ctx: RenderComposerTextareaContext, on
   const prefix = options?.variant !== 'chat' && width !== undefined && width > 4 ? ctx.composerIcon : undefined
   return (
     <box flexDirection="row" width={width} height={options?.height} backgroundColor={options?.background}>
-      {prefix ? <text id="composer-prompt-icon" width={2} fg={composerActive ? theme.cyan : theme.dim} selectable={false}>{`${prefix} `}</text> : null}
+      {prefix ? <text id="composer-prompt-icon" width={2} fg={options?.promptColor ?? (composerActive ? theme.cyan : theme.dim)} selectable={false}>{`${prefix} `}</text> : null}
       <textarea
         id="composer-textarea"
         ref={composerTextareaRef}

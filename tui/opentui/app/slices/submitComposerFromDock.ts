@@ -165,7 +165,7 @@ export function useSubmitComposerFromDockGroup(ctx: UseSubmitComposerFromDockGro
   }
   // Same test the send path applies (`bangShell`).
   const composerShellDraft = composerDraft.startsWith('!')
-  const renderComposerTextarea = (onSubmit: () => void, options?: { height?: number; width?: number; variant?: 'chat'; background?: string }) => runRenderComposerTextarea({
+  const renderComposerTextarea = (onSubmit: () => void, options?: { height?: number; width?: number; variant?: 'chat'; promptColor?: string; background?: string }) => runRenderComposerTextarea({
     composerTextareaRef, composerActive, windowControlMode, composerPlaceholder, composerDraft,
     composerSyntaxStyle, composerShellDraft, theme, handleComposerContentChange, composerIcon: ctx.composerIcon,
     composerChatTextareaStyle, composerBaseTextareaStyle, composerDockTextareaStyle,

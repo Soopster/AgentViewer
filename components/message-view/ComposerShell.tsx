@@ -1,5 +1,6 @@
 import { useComposerTurnContext } from '../../lib/plugins/useComposerTurnContext'
 import type { SessionStripStats } from '@/lib/sessionStripStats'
+import { stripSeparatorText } from '@/lib/composerStrip'
 import { ComposerStrip, useComposerStripSpec } from './ComposerStrip'
 import { mergeComposerRewrite } from '../../lib/plugins/composer'
 import type { AgentProvider } from '../../lib/types'
@@ -941,6 +942,7 @@ export function ComposerShell(props: ComposerShellProps) {
               </div>
             )}
             <div className="av-web-composer-input-row" style={{ position: 'relative' }}>
+              {style.terminalComposer && <span aria-hidden="true" className="av-terminal-prompt">{style.composerPrompt && style.composerPrompt !== 'auto' ? style.composerPrompt : '›'}</span>}
               {mentionQuery && mentionResults.length > 0 && (
                 <div style={composerPopoverStyle}>
                   <div style={{ ...composerPopoverHintStyle, color: `var(${composerConfig.cssAccentVar})` }}>
@@ -1282,6 +1284,11 @@ export function ComposerShell(props: ComposerShellProps) {
                 flexWrap: 'wrap',
               }}
             >
+              {style.terminalComposer && !style.detailedStrip && <div className="av-terminal-strip" style={{ '--terminal-separator': JSON.stringify(stripSeparatorText(style.stripSeparator ?? '·')) } as React.CSSProperties}>
+                {(style.stripModel !== false || (style.stripEffort !== false && selectedEffort)) && <span>{[style.stripModel !== false && (modelOptions.find(m => m.value === selectedModelValue)?.displayName || selectedModelValue || 'auto'), style.stripEffort !== false && selectedEffort].filter(Boolean).join(style.stripLayout === 'hints-left' ? stripSeparatorText(style.stripSeparator ?? '·') : ' ')}</span>}
+                {style.stripFolder !== false && composerWorkingDirectory && <span className="av-terminal-folder">{composerWorkingDirectory.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~')}</span>}
+                {style.terminalSessionTitle && session && <span className="av-terminal-title">{session.customTitle || session.summary || session.firstPrompt}</span>}
+              </div>}
               <span
                 role="status"
                 data-composer-runtime-phase={composerRuntime.phase}
@@ -1303,7 +1310,10 @@ export function ComposerShell(props: ComposerShellProps) {
                 accent={`var(${composerConfig.cssAccentVar})`}
                 contextUsage={contextUsage}
                 costUsd={sessionCostUsd}
-                cwd={composerWorkingDirectory}
+                cwd={style.terminalComposer && !style.detailedStrip ? null : composerWorkingDirectory}
+                model={style.terminalComposer && style.detailedStrip ? modelOptions.find(m => m.value === selectedModelValue)?.displayName || selectedModelValue || 'auto' : undefined}
+                effort={style.terminalComposer && style.detailedStrip ? selectedEffort : undefined}
+                sessionName={style.terminalComposer && style.detailedStrip && style.terminalSessionTitle ? session?.customTitle || session?.summary || session?.firstPrompt : undefined}
                 session={session}
                 stats={stripSessionStats}
               />

@@ -1,28 +1,24 @@
 /** @jsxImportSource @opentui/react */
 import React, { createContext, useContext } from 'react'
+import { mixHexColor } from './transcriptStyle'
 import type { BoxProps } from '@opentui/react'
 import type { TuiThemePalette } from '../../theme'
 
-/**
- * Whether section frames draw a line border. When this is off the border cells
- * are painted in the theme background instead of a glyph — the sections keep
- * the same footprint and are separated by a black gutter rather than a rule.
- */
-export const BordersContext = createContext(true)
+// Keep the frame footprint for resize handles, titles and footer controls.
+export const FocusStripeContext = createContext(true)
+export const BordersContext = createContext<'drawn' | 'flush' | 'inset'>('drawn')
 
 export function useBordersVisible(): boolean {
-  return useContext(BordersContext)
+  return useContext(BordersContext) === 'drawn'
 }
 
 type SectionFrameProps = BoxProps & {
   theme: TuiThemePalette
   /** The fill behind the section's content. Defaults to `theme.surface`. */
   surface?: string
-  /**
-   * Whether this section holds the keyboard. With borders hidden the border
-   * colour used to say so; a raised gutter carries that instead.
-   */
   focused?: boolean
+  /** Explicit horizontal input rules are independent of pane borders. */
+  keepRules?: boolean
   children?: React.ReactNode
 }
 
@@ -31,23 +27,22 @@ function hasVisibleBorder(border: BoxProps['border']): boolean {
   return Array.isArray(border) && border.length > 0
 }
 
-/**
- * A section box whose border can be swapped for a background-coloured gutter.
- *
- * The border still occupies its rows and columns, so every caller's measured
- * width/height and any content painted into the border row (`top={-1}`) keep
- * working. With borders off the outer box is filled with the theme background
- * and the real content sits in an inset surface box: the one-cell ring around
- * it reads as black spacing, not a line. A focused section lifts that ring one
- * surface shade, the borderless stand-in for the lit border colour.
- */
-export function SectionFrame({ theme, surface, focused, children, ...props }: SectionFrameProps) {
-  const bordersVisible = useBordersVisible()
-  if (bordersVisible || !hasVisibleBorder(props.border)) {
-    return <box {...props}>{children}</box>
+export function SectionFrame({ theme, surface, focused, keepRules, children, ...props }: SectionFrameProps) {
+  const edges = useContext(BordersContext)
+  const stripeEnabled = useContext(FocusStripeContext)
+  if (edges === 'drawn') return <box {...props}>{children}</box>
+  const leftBorder = props.border === true || (Array.isArray(props.border) && props.border.includes('left'))
+  const stripe = focused && stripeEnabled ? (
+    <box position="absolute" left={leftBorder ? -1 : 0} top={0} bottom={0} width={1}
+      border={['left']} borderStyle="single" borderColor={mixHexColor(theme.cyan, theme.surface, 0.52) ?? theme.dim} />
+  ) : null
+  if (keepRules || !hasVisibleBorder(props.border)) {
+    return <box {...props}>{children}{stripe}</box>
   }
   const fill = surface ?? props.backgroundColor ?? theme.surface
-  const ring = focused ? theme.surface2 : theme.bg
+  // Paint the reserved border cells with the panel itself, including the
+  // spaces between controls anchored over the top and bottom edges.
+  const ring = edges === 'flush' ? fill : focused ? theme.surface2 : theme.bg
   return (
     <box {...props} borderColor={ring} backgroundColor={ring}>
       <box
@@ -58,6 +53,7 @@ export function SectionFrame({ theme, surface, focused, children, ...props }: Se
       >
         {children}
       </box>
+      {stripe}
     </box>
   )
 }

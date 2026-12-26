@@ -29,8 +29,22 @@ export function useComposerStripSpec(): ComposerStripSpec & Pick<ViewSpec, 'stri
   return { ...BUILTIN_VIEW_SPECS.conversation, ...useWebViewStyle() }
 }
 
-export function ComposerStrip({ label, accent, contextUsage, costUsd, cwd, session, stats }: {
+function StripClock() {
+  const [time, setTime] = useState('')
+  useEffect(() => {
+    const update = () => setTime(new Date().toTimeString().slice(0, 8))
+    update()
+    const timer = setInterval(update, 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return <time style={{ color: 'var(--amber)', fontWeight: 600 }}>{time}</time>
+}
+
+export function ComposerStrip({ label, model, effort, sessionName, accent, contextUsage, costUsd, cwd, session, stats }: {
   label: string
+  model?: string
+  effort?: string | null
+  sessionName?: string | null
   /** CSS colour of the provider. */
   accent: string
   contextUsage: ContextUsage | null
@@ -47,17 +61,21 @@ export function ComposerStrip({ label, accent, contextUsage, costUsd, cwd, sessi
   // Model and effort are not repeated here: the composer's settings name both.
   const entries: Entry[] = []
   // The provider icon already says whose composer this is; a view may still ask for the chip.
-  const badge = useWebViewStyle().stripBadge ?? 'off'
+  const style = useWebViewStyle()
+  const badge = style.stripBadge ?? 'off'
   if (percentage !== null) entries.push({ text: `ctx:${percentage}%`, fg: percentage >= 80 ? 'var(--red)' : percentage >= 60 ? 'var(--amber)' : 'var(--green)', part: 'context', urgent: percentage >= 60, percent: percentage })
   if (costUsd !== null && costUsd >= 0.005) entries.push({ text: `cost:~${fmtCost(costUsd)}`, fg: 'var(--text-3)', part: 'cost', title: 'Estimate at list price' })
   if (cwd) entries.push({ text: stripFolderLabel(cwd, spec.stripFolderStyle, pathBasename(cwd)), fg: 'var(--text-3)', part: 'folder', title: cwd })
   for (const { tone, ...entry } of [...readings, ...stripStatEntries(stats)]) entries.push({ ...entry, fg: TONES[tone] })
   for (const item of pluginItems) entries.push({ text: item.text, fg: TONES[item.tone], part: item.part, ...(item.group === 'stats' ? { statRow: true } : {}), ...(item.command ? { command: item.command } : {}), ...(item.popover ? { popover: item.popover } : {}) })
+  if (model) entries.push({ text: model, fg: 'var(--cyan)', part: 'model' })
+  if (effort) entries.push({ text: effort, fg: 'var(--amber)', part: 'effort' })
   const shaped = shapeStripSegments(entries, spec, { muted: 'var(--text-3)', accent, bright: 'var(--text)' })
   const [first, location, last] = orderStripGroups(spec.stripOrder, shaped.filter((entry) => entry.part !== 'folder' && !(spec.stripRows === 'two' && isStripStat(entry))), shaped.filter((entry) => entry.part === 'folder'))
   const separator = stripSeparatorText(spec.stripSeparator)
   return (
     <span className="av-web-composer-strip" data-testid="composer-strip">
+      {style.terminalComposer && style.stripClock && <><StripClock />{separator}</>}
       {badge === 'off' ? null : (
         <span className="av-web-composer-badge" style={badge === 'filled' ? { background: accent, color: 'var(--surface)' } : { color: accent }}>
           {badge === 'brackets' ? `[${label.toUpperCase()}]` : badge === 'dot' ? `● ${label.toUpperCase()}` : label.toUpperCase()}
@@ -69,6 +87,7 @@ export function ComposerStrip({ label, accent, contextUsage, costUsd, cwd, sessi
           <StripText entry={entry} />
         </Fragment>
       ))}
+      {sessionName && <span>{separator}{sessionName}</span>}
       {spec.stripRows === 'two' ? (
         <span className="av-web-composer-strip-row" data-testid="composer-strip-stats">
           {shaped.filter(isStripStat).map((entry, index) => (

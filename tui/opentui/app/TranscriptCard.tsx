@@ -832,7 +832,7 @@ export function TranscriptCardInner({
     // Turn separators are the rule the band replaces: a prompt on its own
     // panel already says where a turn starts.
     const streamLandmarks = !viewStyle.turnRules && !viewStyle.plainTurnSummary ? landmarks.filter((landmark) => landmark.kind !== 'turn') : landmarks
-    const plainPrompt = card.role === 'user' && viewStyle.promptBand === 'plain'
+    const plainPrompt = card.role === 'user' && (viewStyle.promptBand === 'plain' || viewStyle.promptBand === 'ruled')
     const reasoningInDetails = viewStyle.thinking === 'details-only' && !isExpanded && !thinkingMode
       && (card.thinkingTranscript || bodyLines.length > 0 && bodyLines.every(line => line.tone === 'thinking'))
     const firstLine = reasoningInDetails ? undefined : bodyLines[0]
@@ -842,17 +842,19 @@ export function TranscriptCardInner({
     const compactReasoning = viewStyle.thinking === 'compact' && card.thinkingTranscript && !isExpanded
     const durationReasoning = viewStyle.thinking === 'duration' && !isExpanded && !thinkingMode
       && (card.thinkingTranscript || (bodyLines.length > 0 && bodyLines.every(line => line.tone === 'thinking')))
-    const reasoningPreview = (compactReasoning || durationReasoning) && card.lines[1]?.text.replace(/\s+/g, ' ').trim()
+    const reasoningPreview = (compactReasoning || durationReasoning) && (card.lines[1] ?? card.expandedLines[1])?.text.replace(/\s+/g, ' ').trim()
     // A fixed reply glyph also fixes the prompt's (no cursor ❯); `tone` reads the reply's first line.
     const toneMarkers = viewStyle.replyMarker === 'tone'
+    const notice = viewStyle.noticeMarkers ? card.notice : undefined
     const streamBaseMarker = continuousMode || bubbleLayout
       ? ''
+      : notice ? '●'
       : durationReasoning
       ? '○'
       : card.role === 'user' && !(toneMarkers && hasCursor)
       ? viewStyle.promptMarker
       : !toneMarkers
-      ? viewStyle.replyMarker
+      ? viewStyle.replyMarker === 'blank' ? ' ' : viewStyle.replyMarker
       : hasCursor
         ? styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')
         : firstLine
@@ -861,12 +863,14 @@ export function TranscriptCardInner({
             : streamLineMarker(firstLine, card.role, viewStyle.iconSet, viewStyle)
           : card.role === 'user' ? styleGlyph(viewStyle, viewStyle.cursorMarker, '❯') : '•'
     const streamMarker = `${streamSubagentArrows}${streamBaseMarker}`
-    const streamMarkerColor = plainPrompt ? theme.cyan : hasCursor
+    const streamMarkerColor = notice ? theme[notice.tone] : plainPrompt ? theme.cyan : hasCursor
       ? theme.text
       : isSearchHit
         ? theme.cyan
         : durationReasoning
           ? theme.dim
+          : viewStyle.neutralEmphasis && viewStyle.markerAccent === 'default' && (card.role === 'user' || card.role === 'assistant') ? theme.text
+          : viewStyle.terminalText && viewStyle.markerAccent === 'default' && (card.role === 'user' || card.role === 'assistant') ? theme.dim
           : viewStyle.markerAccent !== 'default' && !(firstLine && ['result_error', 'system'].includes(firstLine.tone))
           ? theme[viewStyle.markerAccent]
           : viewStyle.markerColor === 'cyan'
@@ -884,14 +888,14 @@ export function TranscriptCardInner({
         ? thinkingColor(firstLine, viewStyle, theme) ?? transcriptColor(firstLine, theme)
         : theme.dim
     const remainingLines = compactReasoning || durationReasoning || reasoningInDetails ? [] : bodyLines.slice(1)
-    const streamDiffPreview = card.category === 'diff' && viewStyle.diffPreview ? streamDiffPreviewData(card) : null
+    const streamDiffPreview = card.category === 'diff' && viewStyle.diffPreview ? streamDiffPreviewData(card, viewStyle.detailedEdits) : null
     const activityDiff = viewStyle.toolRows === 'activity-log' && card.category === 'diff'
     const compaction = viewStyle.toolRows === 'activity-log' && isActivityLogCompaction(card)
     const compactionLabel = ' Conversation compacted '
     const compactionLeft = Math.max(Math.floor((streamLandmarkWidth - compactionLabel.length) / 2), 0)
     const streamDiffHeaderSegments = activityDiff || streamDiffPreview
       ? (() => {
-          const segments = relabelToolSegments(restyleStatusSegments(activityDiff ? activityLogDiffSummary(card, theme) : streamToolSummarySegments(card, theme), viewStyle), viewStyle)
+          const segments = relabelToolSegments(restyleStatusSegments(activityDiff ? activityLogDiffSummary(card, theme) : streamToolSummarySegments(card, theme, viewStyle.detailedEdits), viewStyle), viewStyle)
           if (hasCursor && segments[0]) segments[0] = { text: `${styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')} `, fg: theme.text }
           if (viewStyle.toolHints && hasCursor) segments.push({ text: '  ·  e details', fg: theme.dim })
           return segments
@@ -930,7 +934,7 @@ export function TranscriptCardInner({
     // User prompts get a full-width tinted band plus an accent rail so they
     // remain obvious even in palettes whose base user background is subtle.
     const streamBg = card.role === 'user' && !plainPrompt
-      ? viewStyle.promptBand === 'faint' ? mixHexColor(theme.text, theme.bg, 0.13) ?? theme.surface2 : viewStyle.promptBand === 'soft' ? mixHexColor(theme.text, theme.bg, 0.20) ?? theme.surface2 : viewStyle.promptBand === 'surface' ? theme.surface2 : viewStyle.promptBand === 'continuous' ? continuousUserBackground(theme) : streamUserBackground(theme)
+      ? viewStyle.promptBand === 'raised' ? theme.surface3 : viewStyle.promptBand === 'contrast' ? mixHexColor(theme.text, theme.bg, 0.36) ?? theme.surface3 : viewStyle.promptBand === 'faint' ? mixHexColor(theme.text, theme.bg, 0.13) ?? theme.surface2 : viewStyle.promptBand === 'soft' ? mixHexColor(theme.text, theme.bg, 0.20) ?? theme.surface2 : viewStyle.promptBand === 'surface' ? theme.surface2 : viewStyle.promptBand === 'continuous' ? continuousUserBackground(theme) : streamUserBackground(theme)
       : hasCursor
         ? theme.surface2
         : undefined
@@ -943,7 +947,7 @@ export function TranscriptCardInner({
         // native frame instead of leaving the previous view's border painted.
         border={[]}
         height={streamRendersSomething ? undefined : 0}
-        marginBottom={streamRendersSomething
+        marginBottom={durationReasoning && viewStyle.tightTools ? 0 : streamRendersSomething
           // The continuous view never lets two messages touch: the rule is its
           // only separator, and two abutting rules read as one message with a
           // colour change halfway down. Density can still make it roomier.
@@ -981,6 +985,9 @@ export function TranscriptCardInner({
             </text>
           )
         })}
+        {plainPrompt && viewStyle.promptBand === 'ruled' && (
+          <text fg={theme.border2} wrapMode="none" selectable={false}>{'─'.repeat(Math.min(60, streamLandmarkWidth))}</text>
+        )}
         {streamHasBody && (
         <box
           flexDirection={markdownRow ? 'row' : 'column'}
@@ -997,8 +1004,8 @@ export function TranscriptCardInner({
             : card.role === 'user'
               ? Math.max(densityState.bodyIndent - 1, 0)
               : densityState.bodyIndent}
-          paddingTop={continuousMode && card.role === 'user' ? 1 : 0}
-          paddingBottom={continuousMode && card.role === 'user' ? 1 : 0}
+          paddingTop={(continuousMode || viewStyle.paddedPrompts) && card.role === 'user' ? 1 : 0}
+          paddingBottom={(continuousMode || viewStyle.paddedPrompts) && card.role === 'user' ? 1 : 0}
           backgroundColor={streamBg}
         >
         {compaction ? (
@@ -1020,7 +1027,7 @@ export function TranscriptCardInner({
               syntaxStyle={syntaxStyle}
               width={streamTextWidth}
               selectionColors={selectionColors}
-              diffMarkers={viewStyle.diffMarkers}
+              detailed={viewStyle.detailedEdits} diffMarkers={viewStyle.diffMarkers}
             /> : null}
           </>
         ) : streamMarkdownBody ? (
@@ -1057,8 +1064,8 @@ export function TranscriptCardInner({
               selectable
               {...selectionColors}
             >
-              {durationReasoning
-                ? fitText(`Thought${card.durationLabel ? ` for ${card.durationLabel}` : ''}${reasoningPreview ? ` (${reasoningPreview})` : ''}`, streamTextWidth)
+              {notice ? <span fg={theme.text}>{notice.text}</span> : durationReasoning
+                ? fitText(`${card.durationLabel ? `Thought for ${card.durationLabel}` : /^Thought for /.test(firstLine.text) ? firstLine.text : 'Thought'}${reasoningPreview ? ` (${reasoningPreview})` : ''}`, streamTextWidth)
                 : compactReasoning
                 ? fitText(reasoningPreview ? `${firstLine.text} · ${reasoningPreview}` : firstLine.text, streamTextWidth)
                 : firstLine.tone === 'tool'

@@ -1,3 +1,5 @@
+import { setViewThemeOptions } from '../../tui/viewSpec'
+import { THEMES, THEME_META } from '../themes'
 // Keeps the Web theme registry (lib/themes.ts) in step with the plugins that
 // contribute themes: bundled or local, registered while enabled, removed when
 // the plugin is disabled, unloaded or stops declaring one. The terminal's twin
@@ -36,6 +38,7 @@ export function syncPluginThemes(): void {
       // A refused theme (built-in id, unsafe css) is skipped; the plugin's other contributions still load.
     }
   }
+  setViewThemeOptions(THEMES, id => THEME_META[id].label)
 }
 
 /** Idempotent: call once per renderer at boot. */

@@ -5,12 +5,14 @@ import { useRenderer } from '@opentui/react'
 import { buildSyntaxStyle } from './App'
 import { buildMarkdownBlocks } from './markdownBlocks'
 import { MarkdownBlockBody, NativeSelectableMarkdown } from './SelectableMarkdown'
+import { setMarkdownGlyphs } from './markdownGlyphs'
 import { DARK_THEME } from '../theme'
 import { testRender, act } from './testRender'
 
 const content = '| Col1 | Col2 |\n| --- | --- |\n| first | second |\n| third | fourth |'
 const drags = [[1, 3, 4, 3], [1, 3, 3, 5], [1, 3, 10, 5], [10, 5, 1, 3], [8, 3, 10, 5]] as const
-async function selections(structured: boolean) {
+async function selections(structured: boolean, inner = false) {
+  setMarkdownGlyphs('brackets', 'single', undefined, inner)
   function Body() {
     const renderer = useRenderer()
     const style = useMemo(() => buildSyntaxStyle(DARK_THEME, renderer.nativeScene), [renderer])
@@ -23,6 +25,13 @@ async function selections(structured: boolean) {
   const settle = async () => { await act(async () => { await setup.flush() }) }
   try {
     await settle()
+    if (inner) {
+      const frame = setup.captureCharFrame()
+      assert.match(frame, /Col1.*│.*Col2/)
+      assert.match(frame, /─+┼─+/)
+      assert.doesNotMatch(frame, /[┌┐└┘]/)
+      return selected
+    }
     for (const [x1, y1, x2, y2] of drags) {
       setup.renderer.clearSelection()
       await act(async () => { await setup.mockMouse.drag(x1, y1, x2, y2) }); await settle()
@@ -35,5 +44,7 @@ const native = await selections(false)
 assert.ok(native.every(text => text.length), 'native selection cases actually selected table content')
 assert.ok(native.some(text => text.includes('\t')), 'grid copy includes native tab separators')
 assert.deepEqual(await selections(true), native, 'virtual table cells preserve single-cell, column-lock, grid and reverse selection')
+await selections(false, true)
+await selections(true, true)
 console.log('Markdown table selection passed: native copy parity for cells, columns, grids and reverse drags')
 process.exit(0)

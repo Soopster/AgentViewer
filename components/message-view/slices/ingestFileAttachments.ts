@@ -323,11 +323,11 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
   }, [focusComposer, sessionCapabilities?.resumeAtMessage, inputTextRef, setInputText, setAttachments])
 
   const threadedFull = useThreadedTranscript(messages, prevThreadingRef, threadedCacheRef)
-  const { showThinking, showClaudeSummaries, showBackgroundNotifications } = useWebViewStyle()
+  const { showThinking, showClaudeSummaries, showBackgroundNotifications, groupImportedTools } = useWebViewStyle()
   const threaded = useMemo(
     () => visibleTranscriptMessages(showTools ? threadedFull : stripToolCallBlocks(threadedFull),
-      { showThinking, showClaudeSummaries, showBackgroundNotifications }),
-    [threadedFull, showTools, showThinking, showClaudeSummaries, showBackgroundNotifications],
+      { showThinking, showClaudeSummaries, showBackgroundNotifications, groupImportedTools }),
+    [threadedFull, showTools, showThinking, showClaudeSummaries, showBackgroundNotifications, groupImportedTools],
   )
   const turnDurations = useMemo(() => computeTurnDurationsMs(threadedFull), [threadedFull])
 

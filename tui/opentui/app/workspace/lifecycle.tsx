@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useCellEffect, useDerived } from '../../cell'
 import { runMetricsGaugeEffect } from '../effects/app'
-import { subscribePluginThemes } from '../themes'
+import { THEMES, subscribePluginThemes } from '../themes'
 import { setActiveTheme } from '../../../theme'
 import { sessionKey } from '../sessionList'
 import { pruneSessionCaches } from '../collections'
@@ -112,9 +112,10 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
   useEffect(() => { awaitingPersistedTurnRef.current = awaitingPersistedTurn }, [awaitingPersistedTurn])
   // A plugin turned on or off changes which palettes exist, and a stored theme may be waiting for its plugin.
   useEffect(() => subscribePluginThemes(() => setTerminalPaletteEpoch((epoch) => epoch + 1)), [setTerminalPaletteEpoch])
+  const effectiveTheme = viewSpec.viewTheme && THEMES.includes(viewSpec.viewTheme) ? viewSpec.viewTheme : themeMode
   useEffect(() => {
-    setActiveTheme(themeMode)
-  }, [themeMode, terminalPaletteEpoch])
+    setActiveTheme(effectiveTheme)
+  }, [effectiveTheme, terminalPaletteEpoch])
 
   useCellEffect([loadingDetailCell], () => {
     const loadingDetail = loadingDetailCell.get()
@@ -180,8 +181,8 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
     )
   }, [openTabSessions, selectedSessionKey])
   const themeGroup = useThemeGroup({
-    blackCanvas: viewSpec.blackCanvas,
-    themeMode, terminalPaletteEpoch, renderer, density, focusMode, fullscreenMode, railVisible,
+    terminalText: viewSpec.terminalText, neutralEmphasis: viewSpec.neutralEmphasis, terminalCode: viewSpec.terminalCode,
+    themeMode: effectiveTheme, terminalPaletteEpoch, renderer, density, focusMode, fullscreenMode, railVisible,
     focusedPane, selectedSessionKey, sessions,
   })
   const {
@@ -260,7 +261,7 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
   setWording(viewSpec.wording)
   setPlaceholderMode(viewSpec.composerPlaceholder)
   setChromeRail(railGlyphsOf(viewSpec))
-  setMarkdownGlyphs(viewSpec.taskMarkers, viewSpec.tableBorder, viewSpec.transcriptIconSet ?? viewSpec.iconSet)
+  setMarkdownGlyphs(viewSpec.taskMarkers, viewSpec.tableBorder, viewSpec.transcriptIconSet ?? viewSpec.iconSet, viewSpec.innerTables)
   setChromeText(viewSpec.railTitle, viewSpec.railSortLabels, viewSpec.queueMarker, viewSpec.taskFold, viewSpec.railIconSet ?? viewSpec.iconSet)
 
   return {

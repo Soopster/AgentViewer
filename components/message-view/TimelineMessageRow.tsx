@@ -1,4 +1,6 @@
 import { memo, useState, useCallback, useMemo, useSyncExternalStore } from 'react'
+import { completionVerb } from '@/tui/viewSpec'
+import { useWebViewStyle } from './webViewStyle'
 import { useLiveRow } from './liveContent'
 import { messageToCopyText } from '@/lib/threadedMessageText'
 import MessageItem from '../MessageItem'
@@ -41,6 +43,13 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
   onEditFromMessage: (messageId: string, text: string) => void
 }) {
   const row = useLiveRow(given)
+  const { turnBoundaries } = useWebViewStyle()
+  const turnLabel = (hint: string) => turnBoundaries === 'varied-line' && row.streamCompletedAt != null
+    ? hint.replace(/^Worked/, completionVerb(row.streamCompletedAt)) : hint
+  const completedTime = row.streamCompletedAt == null ? ''
+    : turnBoundaries === 'varied-line' ? ' · done ' + new Date(row.streamCompletedAt).toLocaleDateString(undefined, { weekday: 'long' }) + ' ' + new Date(row.streamCompletedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).toLowerCase()
+    : turnBoundaries === 'summary-line' ? ' · done ' + new Date(row.streamCompletedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    : turnBoundaries === 'timed-line' ? ' • ' + new Date(row.streamCompletedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''
   const [copied, setCopied] = useState(false)
   // 'missing' is an ordinary outcome, not an error: raw frames are retained
   // only for recently mapped sessions (see lib/rawFrames.ts).
@@ -209,7 +218,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
         </div>
       )}
       {streamMode && row.streamTurnHint !== undefined ? (
-        <div className="av-stream-turn-rule">{row.streamTurnHint}</div>
+        <div className="av-stream-turn-rule">{turnLabel(row.streamTurnHint)}{row.streamTurnHint && completedTime}</div>
       ) : null}
       {showActions && (
         <div className="timeline-row-actions">
@@ -319,7 +328,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
       )}
       <MessageItem message={row.message} showSession={row.showSession} />
       {streamMode && row.streamTurnFooterHint ? (
-        <div className="av-stream-turn-footer">{row.streamTurnFooterHint}</div>
+        <div className="av-stream-turn-footer">{turnLabel(row.streamTurnFooterHint)}{completedTime}</div>
       ) : null}
     </div>
   )

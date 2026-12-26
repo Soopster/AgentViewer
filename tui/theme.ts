@@ -10,6 +10,12 @@ export type TuiDensity = 'comfortable' | 'balanced' | 'dense'
 export type TuiTranscriptView = 'quiet' | 'conversation' | 'full' | 'continue' | 'stream' | 'agents' | 'chat' | 'transcript' | 'scrollback' | 'codex' | 'claude-code' | 'antigravity' | 'copilot' | 'opencode' | 'engineering'
 
 export type TuiThemePalette = {
+  codeKeyword?: string
+  codeString?: string
+  codeNumber?: string
+  markdownStrong?: string
+  markdownCode?: string
+  markdownHeading?: string
   bg: string
   surface: string
   surface2: string

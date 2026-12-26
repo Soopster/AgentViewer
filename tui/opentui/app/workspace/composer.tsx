@@ -117,7 +117,7 @@ export function useComposerModel({ props, shell, selection, interaction, lifecyc
   const composerDraftShapeRef = useRef<ComposerDraftShape | null>(null)
   const composerDraftLines = composerDraftLineCount(composerDraft, composerTextareaRef.current?.plainText === composerDraft ? composerTextareaRef.current.editorView.getTotalVirtualLineCount() : null)
   const stripExtraRows = viewSpec.stripRows === 'two' ? 1 : 0
-  const composerDockChromeHeight = (fullscreenMode ? 1 : COMPOSER_DOCK_CHROME_HEIGHT) + stripExtraRows
+  const composerDockChromeHeight = (viewSpec.terminalComposer ? 4 : fullscreenMode ? 1 : COMPOSER_DOCK_CHROME_HEIGHT) + stripExtraRows
   const composerHeightGroup = useComposerHeightGroup({
     composerHeightPreference: manualComposerHeight, composerSize: viewSpec.compactComposer && viewSpec.composerSize === 'auto' ? 'compact' : viewSpec.composerSize, stripExtraRows,
     embeddedComposer, composerDraftLines, height, reservedHeaderRows: headerRows, fullscreenMode, composerDockChromeHeight,
@@ -185,6 +185,9 @@ export function useComposerModel({ props, shell, selection, interaction, lifecyc
   const stripStatRowCell = useDerivedCell([composerKnobSegmentsCell], () => stripExtraRows ? joinStripSegments(composerKnobSegmentsCell.get().filter(isStripStat), viewSpec.stripSeparator, theme.dim) : null,
     [stripExtraRows, theme.dim, viewSpec.stripSeparator])
   const buildComposerStatsSegments = (lineCount: number, draftLength: number) => runBuildComposerStatsSegments({
+    stripLayout: viewSpec.stripLayout, terminalComposer: viewSpec.terminalComposer, detailedStrip: viewSpec.detailedStrip,
+    stripHost: viewSpec.stripHost && later.textareaInnerWidth >= 120, stripColor: viewSpec.stripColor,
+    terminalTitle: viewSpec.terminalSessionTitle ? composerTargetSession?.customTitle || composerTargetSession?.summary || composerTargetSession?.firstPrompt || '' : undefined,
     composerConfig, theme, composerAccentColor, composerProvider, composerAttachmentLabel: later.composerAttachmentLabel,
     composerKnobSegments: stripExtraRows ? composerKnobSegmentsCell.get().filter(segment => !isStripStat(segment)) : composerKnobSegmentsCell.get(),
     composerLocationSegments: composerLocationSegmentsCell.get(), composerWorkingDirectory, composerPathIcon: tuiIcon(composerIconSet, 'folder', ''),
@@ -551,7 +554,7 @@ export function useComposerModel({ props, shell, selection, interaction, lifecyc
     composerHistoryOpenCell, composerStashOpenCell, speakingSubagentIds,
     liveToolActivitiesCell, composerActivitySessionKey, selectedSessionIdentity, composerSendState,
   })
-  const composerTurnStatusInBorder = visibleComposerSending && !embeddedComposer && !fullscreenMode && !composerWindowOpen && !composerHidden && !presentationHidesComposer
+  const composerTurnStatusInBorder = !viewSpec.terminalComposer && visibleComposerSending && !embeddedComposer && !fullscreenMode && !composerWindowOpen && !composerHidden && !presentationHidesComposer
   const visibleAwaitingPersistedTurn = composerActivityVisible && awaitingPersistedTurn
   const visibleLiveText = composerActivityVisible && hasLiveText
   const visibleComposerErrorCell = useDerivedCell([composerErrorCell], () => composerActivityVisible ? composerErrorCell.get() : null, [composerActivityVisible])

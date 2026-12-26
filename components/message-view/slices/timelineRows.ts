@@ -1,4 +1,6 @@
 import type { SessionMessage } from '../../../lib/types'
+import { useWebViewStyle } from '../webViewStyle'
+import { transcriptContentKind } from '../../../lib/transcriptVisibility'
 import { useMemo } from 'react'
 import { createLiveTimelineMerge } from '../liveTimeline'
 import { type WebViewMode } from '../../MessageItem'
@@ -46,6 +48,7 @@ export function useTimelineRowsGroup(ctx: UseTimelineRowsGroupContext) {
       return timelineRowSearchText(row).includes(normalizedTranscriptSearch)
     })
   }, [normalizedTranscriptSearch, timelineRows, transcriptFilters, bookmarksOnly, bookmarkIds, maximized])
+  const { thinking, toolRows, noticeMarkers, commandDigest, timingBeforeReply } = useWebViewStyle()
   const renderedTimelineRows = useMemo<TimelineRow[]>(() => {
     if (viewMode === 'agents') return groupAgentsToolRows(transcriptTimelineRows)
     if (viewMode === 'stream') {
@@ -53,14 +56,19 @@ export function useTimelineRowsGroup(ctx: UseTimelineRowsGroupContext) {
       // calls) must be dropped, not just render null: the row wrapper's stream
       // padding and the virtual row's minimum height would otherwise paint
       // empty selectable ghost rows.
-      const streamRows = decorateStreamTurnLandmarks(transcriptTimelineRows, !showLiveTimelineOverlay)
-      return groupAgentsToolRows(streamRows).filter((row) => streamMessageHasContent(row.message))
+      // An injected task result is not a user turn, even when delivered in a user envelope.
+      const rows = noticeMarkers ? transcriptTimelineRows.map(row => transcriptContentKind(row.message) === 'notification'
+        ? { ...row, message: { ...row.message, role: 'assistant' as const } } : row) : transcriptTimelineRows
+      const streamRows = timingBeforeReply ? rows : decorateStreamTurnLandmarks(rows, !showLiveTimelineOverlay)
+      const visible = groupAgentsToolRows(streamRows, commandDigest || toolRows === 'activity-log').filter(row =>
+        streamMessageHasContent(row.message) || (thinking === 'duration' && row.message.blocks.some(block => block.type === 'thinking')) || (noticeMarkers && transcriptContentKind(row.message) === 'notification'))
+      return timingBeforeReply ? decorateStreamTurnLandmarks(visible, !showLiveTimelineOverlay, true) : visible
     }
     if (ctx.groupActivity && !targetMessageId && !bookmarksOnly && !normalizedTranscriptSearch && !transcriptFilters.length) {
       return groupAgentsToolRows(transcriptTimelineRows, true)
     }
     return transcriptTimelineRows
-  }, [showLiveTimelineOverlay, transcriptTimelineRows, viewMode, ctx.groupActivity, targetMessageId, bookmarksOnly, normalizedTranscriptSearch, transcriptFilters.length])
+  }, [thinking, toolRows, noticeMarkers, commandDigest, timingBeforeReply, showLiveTimelineOverlay, transcriptTimelineRows, viewMode, ctx.groupActivity, targetMessageId, bookmarksOnly, normalizedTranscriptSearch, transcriptFilters.length])
   const hasTranscriptFocus = transcriptFilters.length > 0 || transcriptSearch.trim().length > 0 || bookmarksOnly
   const visualizerRows = useMemo<MessageVisualizerRow[]>(
     () => showVisualizer

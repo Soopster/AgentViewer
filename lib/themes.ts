@@ -82,6 +82,7 @@ export function registerTheme(theme: ThemeRegistration): () => void {
     style.textContent = themeStyleText(theme.id, theme.css, theme.rules, theme.category)
     if (!style.isConnected) document.head.appendChild(style)
   }
+  if (theme.id === viewOverride || theme.id === globalTheme()) renderTheme()
   notifyThemeListeners()
   return () => unregisterTheme(theme.id)
 }
@@ -93,7 +94,7 @@ export function unregisterTheme(id: string) {
   rebuildThemeGroups()
   if (typeof document !== 'undefined') {
     document.getElementById(STYLE_ELEMENT_PREFIX + id)?.remove()
-    if (document.documentElement.dataset.theme === id) applyTheme('dark')
+    if (document.documentElement.dataset.theme === id) renderTheme()
   }
   notifyThemeListeners()
 }
@@ -116,12 +117,32 @@ export function subscribeTheme(listener: ThemeListener): () => void {
   return () => themeListeners.delete(listener)
 }
 
-export function applyTheme(theme: Theme) {
+let viewOverride: Theme | null = null
+
+function globalTheme(): Theme {
+  try { return localStorage.getItem('theme') || 'dark' } catch { return 'dark' }
+}
+
+function renderTheme() {
   if (typeof document === 'undefined') return
+  const preferred = viewOverride && isKnownTheme(viewOverride) ? viewOverride : globalTheme()
+  const theme = isKnownTheme(preferred) ? preferred : 'dark'
   document.documentElement.dataset.theme = theme
   // Shared rules (colour-scheme, native widgets) key on the category, not on a list of theme names.
   document.documentElement.dataset.themeCategory = THEME_META[theme]?.category ?? 'dark'
+}
+
+export function applyViewTheme(id: Theme | null) {
+  if (typeof document === 'undefined' || id === viewOverride) return
+  viewOverride = id
+  renderTheme()
+  notifyThemeListeners()
+}
+
+export function applyTheme(theme: Theme) {
+  if (typeof document === 'undefined') return
   localStorage.setItem('theme', theme)
+  renderTheme()
   notifyThemeListeners()
 }
 

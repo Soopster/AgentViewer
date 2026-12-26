@@ -1,3 +1,5 @@
+import { setViewThemeOptions } from '../../viewSpec'
+import { THEMES, THEME_LABELS } from '../app/themes'
 // Keeps the terminal theme registry in step with the plugins that contribute
 // a `tui` theme: registered while the plugin is enabled, removed when it is
 // disabled, unloaded or stops declaring one. The Web's twin is
@@ -26,6 +28,7 @@ export function syncTuiPluginThemes(): void {
     try { registered.set(id, registerTuiPluginTheme({ id, label: theme.label, category: theme.category, ...theme.tui, ...(theme.tui.label ? { menuLabel: theme.tui.label } : {}) })); registeredSpecs.set(id, theme) }
     catch { registered.delete(id); registeredSpecs.delete(id) }
   }
+  setViewThemeOptions(THEMES, id => THEME_LABELS[id] ?? id)
 }
 
 /** Idempotent: call once at TUI boot. */

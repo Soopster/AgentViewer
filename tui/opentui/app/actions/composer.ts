@@ -17,6 +17,7 @@ import { interruptTuiSessionTurn } from '../../../../lib/tui/service'
 import { type ProviderSelection, type RunningSessionRef, type SendAttachment, type SendState, type Session } from '../../../../lib/types'
 import { type PendingPermission } from '../../../../lib/permissions'
 import { join } from 'node:path'
+import { hostname, homedir } from 'node:os'
 import { type LiveTurnBaseline, type ComposerPromptPart, type QueuedComposerSend, type TuiLiveToolActivity, type SteeredComposerSend } from '../types'
 import { sessionKey } from '../sessionList'
 import { keepEmpty, keepFiltered } from '../collections'
@@ -581,8 +582,18 @@ export type BuildComposerStatsSegmentsContext = {
   stripBadge: ViewSpec['stripBadge']
   stripSeparator: ViewSpec['stripSeparator']
   stripOrder: ViewSpec['stripOrder']
+  stripLayout?: ViewSpec['stripLayout']
+  terminalComposer?: boolean
+  detailedStrip?: boolean
+  stripHost?: boolean
+  stripColor?: ViewSpec['stripColor']
+  terminalTitle?: string
   stripFolderStyle: ViewSpec['stripFolderStyle']
 }
+
+const machine = hostname().replace(/\.local$/, '')
+const localUser = process.env.USER || process.env.USERNAME
+const home = homedir()
 
 export function runBuildComposerStatsSegments(ctx: BuildComposerStatsSegmentsContext, lineCount: number, draftLength: number) {
   const {
@@ -592,7 +603,8 @@ export function runBuildComposerStatsSegments(ctx: BuildComposerStatsSegmentsCon
   const segments: InlineTextSegment[] = []
   // A hidden badge leaves nothing before the first entry, so no separator leads.
   const divide = () => { if (segments.length > 0) segments.push({ text: stripSeparatorText(stripSeparator), fg: theme.dim }) }
-  if (draftLength === 0) {
+  const terminal = ctx.terminalComposer
+  if (terminal || draftLength === 0) {
     const badge = stripBadgeSegment(stripBadge, composerConfig.label, getProviderAccent(composerProvider ?? 'claude'), theme.bg)
     if (badge) segments.push(badge)
   } else {
@@ -603,16 +615,38 @@ export function runBuildComposerStatsSegments(ctx: BuildComposerStatsSegmentsCon
     divide()
     segments.push({ text: composerAttachmentLabel, fg: theme.cyan })
   }
+  if (terminal && ctx.stripHost) {
+    divide()
+    if (localUser) segments.push({ text: localUser, fg: theme.green, attributes: TextAttributes.BOLD }, { text: '@', fg: theme.dim })
+    segments.push({ text: machine, fg: theme.cyan, attributes: TextAttributes.BOLD })
+  }
+  const detailed = terminal && ctx.detailedStrip && ctx.stripColor === 'default'
   const location = composerLocationSegments.map((segment) =>
-    composerWorkingDirectory && segment.text === `${composerWorkingDirectory}  `
-      ? { ...segment, text: `${composerPathIcon ? `${composerPathIcon} ` : ''}${stripFolderLabel(composerWorkingDirectory, stripFolderStyle, composerProjectLabel(composerWorkingDirectory))}  ` }
+    terminal && !ctx.detailedStrip && segment.part === 'folder'
+      ? { ...segment, text: segment.text.startsWith(home + '/') || segment.text.trimEnd() === home ? '~' + segment.text.trimEnd().slice(home.length) : segment.text.trimEnd(), fg: theme.green }
+      : detailed && segment.part === 'branch' ? { ...segment, text: `(${segment.text})`, fg: theme.violet, attributes: TextAttributes.BOLD }
+      : composerWorkingDirectory && segment.text === `${composerWorkingDirectory}  `
+      ? { ...segment, ...(detailed ? { fg: theme.cyan, attributes: TextAttributes.BOLD } : {}), text: `${composerPathIcon ? `${composerPathIcon} ` : ''}${stripFolderLabel(composerWorkingDirectory, stripFolderStyle, composerProjectLabel(composerWorkingDirectory))}  ` }
       : segment)
   const [first, middle, last] = orderStripGroups(stripOrder, composerKnobSegments, location)
-  const addEach = (entries: InlineTextSegment[]) => entries.forEach((segment) => { divide(); segments.push(segment) })
+  const addEach = (entries: InlineTextSegment[]) => entries.forEach((segment) => {
+    if (terminal && ctx.stripLayout !== 'hints-left' && segment.part === 'effort' && segments.at(-1)?.part === 'model') segments.push({ text: ' ', fg: theme.dim })
+    else divide()
+    if (detailed && !segment.urgent && segment.part && ['model', 'effort', 'cost', 'lines', 'duration'].includes(segment.part)) {
+      const fg = segment.part === 'model' ? theme.text : segment.part === 'effort' ? theme.red : theme.amber
+      segments.push({ ...segment, fg, attributes: TextAttributes.BOLD })
+      return
+    }
+    segments.push(terminal && !ctx.detailedStrip && (segment.part === 'model' || segment.part === 'effort') ? { ...segment, fg: ctx.stripLayout === 'hints-left' ? theme.dim : theme.cyan } : segment)
+  })
   // The folder and branch are one group: they carry their own spacing.
   const addLocation = (entries: InlineTextSegment[]) => { if (entries.length > 0) { divide(); segments.push(...entries) } }
   if (stripOrder === 'settings') { addEach(first); addLocation(middle) }
   else { addEach(first); addLocation(middle); addEach(last) }
+  if (terminal && ctx.terminalTitle) {
+    divide()
+    segments.push({ text: ctx.terminalTitle.split('\n')[0], fg: theme.text })
+  }
   return segments
 }
 

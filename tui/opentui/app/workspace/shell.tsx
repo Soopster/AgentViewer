@@ -63,7 +63,7 @@ export function useWorkspaceShell({ later }: {
   // Measured sizes are kept by the workspace, so a switch back lays out once at the size it had.
   const [topBarHeight, setTopBarHeight] = useWorkspaceState('topBarHeight', 1, false)
   const topBarLimit = Math.max(1, terminalHeight - 9)
-  const topBarRows = !fullscreenMode && topBarWidgets.length > 0 && terminalHeight > 1 ? Math.min(topBarHeight, topBarLimit) : 0
+  const topBarRows = !viewSpec.hideToolbar && !fullscreenMode && topBarWidgets.length > 0 && terminalHeight > 1 ? Math.min(topBarHeight, topBarLimit) : 0
   const workspaceSwitcherVisible = workspacesEnabled && viewSpec.workspaceSwitcher && !fullscreenMode
   const [topCenterRows, setTopCenterRows] = useWorkspaceState('topCenterRows', 0, false)
   // Local widget cards can reserve rows. The compact top-center widgets float above them.

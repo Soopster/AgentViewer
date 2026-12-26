@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { orderStripGroups, shapeStripSegments, stripContextBar, stripFolderLabel, stripSeparatorText } from '../lib/composerStrip'
 import { WEB_STYLE_FIELDS, webViewStyleOf } from '../components/message-view/webViewStyle'
-import { customViewSpec, normalizeViewSpecOverrides, PRESENTATION_KEYS, BUILTIN_VIEW_SPECS, VIEW_SPEC_FIELDS, WEB_VIEW_FIELDS } from '../tui/viewSpec'
+import { viewSpecDiff, webSettingsFromSpec, customViewSpec, normalizeViewSpecOverrides, PRESENTATION_KEYS, BUILTIN_VIEW_SPECS, VIEW_SPEC_FIELDS, WEB_VIEW_FIELDS } from '../tui/viewSpec'
 
 const fields = new Map(VIEW_SPEC_FIELDS.map((field) => [field.key as string, field]))
 for (const key of WEB_STYLE_FIELDS) {
@@ -15,17 +15,29 @@ for (const key of WEB_STYLE_FIELDS) {
   assert.ok(WEB_VIEW_FIELDS.has(key), `${key} is drawn on the web but the Studio labels it terminal-only`)
 }
 
-const { quiet, full } = BUILTIN_VIEW_SPECS
+const { quiet, full, codex } = BUILTIN_VIEW_SPECS
+for (const preset of [codex, BUILTIN_VIEW_SPECS['claude-code'], BUILTIN_VIEW_SPECS.antigravity]) {
+  const overrides = normalizeViewSpecOverrides(viewSpecDiff('full', preset))
+  const rebuilt = customViewSpec({ id: 'rebuilt', name: 'Rebuilt', base: 'full', overrides })
+  assert.deepEqual(rebuilt, preset)
+  assert.equal(rebuilt.hideToolbar, false)
+  assert.deepEqual(webViewStyleOf(rebuilt, full), webViewStyleOf(preset, preset))
+  assert.deepEqual(webSettingsFromSpec(rebuilt, full, overrides), webSettingsFromSpec(preset, preset))
+}
+assert.equal(codex.tabs, null)
+assert.equal(codex.sessionRail, null)
+assert.deepEqual(webViewStyleOf(codex, codex), webViewStyleOf(codex, BUILTIN_VIEW_SPECS.stream))
 const copied = customViewSpec({ id: 'copy', name: 'Copy', base: 'full', overrides: normalizeViewSpecOverrides(quiet) })
 assert.deepEqual(copied, quiet)
 assert.deepEqual(webViewStyleOf(copied, full), webViewStyleOf(quiet, quiet))
 assert.deepEqual(normalizeViewSpecOverrides({ messageLayout: 'quiet' }), { messageLayout: 'bubbles' })
 for (const key of PRESENTATION_KEYS) {
   const field = fields.get(key)!
+  if (!WEB_VIEW_FIELDS.has(key)) continue
   for (const { value } of field.options) {
     const override = normalizeViewSpecOverrides({ [key]: value })
     assert.equal(override[key], value)
-    for (const spec of [quiet, full]) {
+    for (const spec of [quiet, full, codex, BUILTIN_VIEW_SPECS['claude-code']]) {
       const style = webViewStyleOf({ ...spec, ...override }, spec)
       assert.equal(style[key] ?? full[key], value, key)
     }

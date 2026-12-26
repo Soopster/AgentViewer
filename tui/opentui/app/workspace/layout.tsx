@@ -7,7 +7,7 @@ import { tuiSchedules } from '../../shell/schedulesService'
 import { tuiBeads } from '../../shell/beadsService'
 import { tuiProjects } from '../../shell/projectsService'
 import { TuiPopupIconSetContext, TuiIconSetContext } from '../../iconContext'
-import { BordersContext } from '../borders'
+import { BordersContext, FocusStripeContext } from '../borders'
 import { PaneResizeProvider } from '../../paneResize'
 import { LiveTurnProvider } from '../../liveTurn'
 import { PluginWidgetHost, TopBarWidgetHost } from '../../shell/PluginWidgetHost'
@@ -303,7 +303,8 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
   const workspace = (
     <TuiPopupIconSetContext.Provider value={popupIconSet}>
     <TuiIconSetContext.Provider value={viewSpec.windowIconSet ?? viewSpec.iconSet}>
-    <BordersContext.Provider value={showBorders}>
+    <FocusStripeContext.Provider value={viewSpec.focusStripe}>
+    <BordersContext.Provider value={showBorders ? 'drawn' : viewSpec.insetPanels ? 'inset' : 'flush'}>
     <PaneResizeProvider value={paneResize.context}>
     <LiveTurnProvider transcript={liveTranscriptStore} sessions={composerSessions} ownerKey={composerOwnerKey}>
     <box width={terminalWidth} height={terminalHeight} flexDirection="column" backgroundColor={theme.bg}>
@@ -672,6 +673,10 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
         return <Drawn from={[composerTerminalTargetsCell, composerWaitingStatusSeedCell]}>{() => {
         const composerTerminalTargets = composerTerminalTargetsCell.get(), composerWaitingStatusSeed = composerWaitingStatusSeedCell.get()
         return <ComposerDock
+        cyanPrompt={viewSpec.markerColor === 'cyan'}
+        terminalComposer={viewSpec.terminalComposer}
+        stripClock={viewSpec.stripClock}
+        stripSeparator={viewSpec.stripSeparator}
         runWidgetCommand={runPluginCommandId}
         composerWindowOpen={composerWindowOpen}
         composerHidden={composerHidden}
@@ -1372,6 +1377,7 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
     </LiveTurnProvider>
     </PaneResizeProvider>
     </BordersContext.Provider>
+    </FocusStripeContext.Provider>
     </TuiIconSetContext.Provider>
     </TuiPopupIconSetContext.Provider>
   )

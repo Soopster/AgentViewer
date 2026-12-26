@@ -63,7 +63,7 @@ import { createLiveCardFormatter, mergeLiveCards } from './liveCards'
 import { sessionKey } from './sessionList'
 import { transcriptAccent, mixHexColor, diffHoverBackground, turnSummaryMouseProps, streamLandmarkText, streamCompletedTurnHint } from './transcriptStyle'
 import { readerRowCard, findReaderCard, findToolRow, paintReaderHover } from './readerRows'
-import { groupStreamToolCards, agentToolCardsFor, stickyPromptText, lightweightTranscriptRows, visibleCardsForTranscriptView, resolveExpandedCardKeys, cardFoldsByDefault, scrollbackParkedCursorKey } from './transcriptRows'
+import { isFinalReply, groupStreamToolCards, agentToolCardsFor, stickyPromptText, lightweightTranscriptRows, visibleCardsForTranscriptView, resolveExpandedCardKeys, cardFoldsByDefault, scrollbackParkedCursorKey } from './transcriptRows'
 import { type ReaderScrollFixup, type ReaderWindowGauge, type ReaderWindowOutput, type TranscriptWindowInputs, useReaderWindowSliding, TranscriptWindowBody } from './TranscriptWindowBody'
 import { SectionFrame } from './borders'
 import { EarlierHistoryStrip } from './EarlierHistoryStrip'
@@ -247,7 +247,7 @@ export function StreamTurnFooter({ landmark, theme, densityState, transcriptWidt
   densityState: DensityState
   transcriptWidth: TuiTranscriptWidth
   width: number
-  plainTurnSummary?: boolean | 'clock'
+  plainTurnSummary?: boolean | 'clock' | 'varied'
   ruleGlyph?: string
 }) {
   // The same box a stream card draws its own turn rule in, so the closing rule
@@ -438,7 +438,7 @@ export function SplitTranscriptPaneInner({
   const closeThisPane = useCallback(() => onClosePane(paneIndex), [onClosePane, paneIndex])
   const [followTail, setFollowTail] = useState(initialPosition?.state.followTail ?? (legacy?.get(`pane:${key}:followTail`) as boolean | undefined) ?? true)
   const [loadedCount, setLoadedCount] = useState(initialPosition?.loadedCount ?? SPLIT_PANE_CARD_WINDOW)
-  const streamGrouping = lightweight && !['compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows)
+  const streamGrouping = lightweight && !['activity-log', 'compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows)
   // The mounted card window slides like the reader's, from this window's own
   // store, starting where the transcript was last read.
   const [windowStore] = useState(() => {
@@ -1119,8 +1119,8 @@ export function SplitTranscriptPaneInner({
   }
   const stickyKey = useStickyPromptKey(scrollRef, allPaneCards, visible && (stickyHeaders || viewSpec.promptNavigation) && !lightView, viewSpec.promptNavigation)
   const turnFooter = useMemo(
-    () => (!running && viewSpec.completedTurnHint ? streamCompletedTurnHint(allPaneCards, viewPlainTurnSummary(viewSpec), viewSpec.timeFormat) : null),
-    [running, viewSpec.completedTurnHint, viewSpec.turnBoundaries, viewSpec.timeFormat, viewSpec.wording, allPaneCards],
+    () => (!running && viewSpec.completedTurnHint && !(viewSpec.timingBeforeReply && viewPlainTurnSummary(viewSpec) && isFinalReply(allPaneCards.at(-1))) ? streamCompletedTurnHint(allPaneCards, viewPlainTurnSummary(viewSpec), viewSpec.timeFormat) : null),
+    [running, viewSpec.timingBeforeReply, viewSpec.completedTurnHint, viewSpec.turnBoundaries, viewSpec.timeFormat, viewSpec.wording, allPaneCards],
   )
   const stickyCard = stickyKey ? allPaneCards[firstCardIndex(allPaneCards, stickyKey)] ?? null : null
 

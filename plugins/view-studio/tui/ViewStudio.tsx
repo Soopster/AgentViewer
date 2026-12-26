@@ -144,7 +144,7 @@ export function ViewStudioOverlay(props: Props) {
   const chromeRows = 2 + 2 + 1 + 2 + 1 + 2 + 2 + 1 + 1 + 1 + 1
   // As tall as its content (the longest section, so tabs do not resize it), never taller than given.
   const panelHeight = Math.min(height, chromeRows + MOST_FIELDS + SPECIMEN_MAX_ROWS)
-  const listRows = Math.max(Math.min(MOST_FIELDS, panelHeight - chromeRows - SPECIMEN_MIN_ROWS), Math.min(3, fields.length))
+  const listRows = Math.max(Math.min(MOST_FIELDS, panelHeight - chromeRows - (spec.paddedPrompts ? 19 : spec.terminalComposer ? 17 : SPECIMEN_MIN_ROWS)), Math.min(3, fields.length))
   const specimenRows = Math.max(panelHeight - chromeRows - listRows, 0)
   const changes = VIEW_SPEC_FIELDS.filter((field) => spec[field.key] !== base[field.key])
   const listStart = Math.min(Math.max(row - listRows + 1, 0), Math.max(fields.length - listRows, 0))
@@ -329,7 +329,7 @@ function ViewSpecimen({ spec, theme, width, density, cursor, visibility }: { vis
   const cards = useMemo(() => visibleCardsForTranscriptView(visibility ? visibilitySample : specimenSource(), spec), [spec, visibility])
   const landmarks = useMemo(() => computeAllLandmarks(
     cards, -1, -1, 0, null, spec.flow === 'stream', viewQuietTurns(spec), spec.timeMarkers, undefined,
-    viewPlainTurnSummary(spec) ? historicalTurnSummaries(cards, spec.turnBoundaries === 'timed-line', spec.timeFormat) : undefined,
+    viewPlainTurnSummary(spec) ? historicalTurnSummaries(cards, spec.turnBoundaries === 'varied-line' ? 'varied' : spec.turnBoundaries === 'timed-line', spec.timeFormat) : undefined,
   ), [cards, spec])
   const densityState = densityConfig(density)
   const stream = spec.flow === 'stream'
@@ -385,7 +385,7 @@ const FIELD_REGION: Partial<Record<ViewSpecKey, MockRegion>> = {
   sessionRail: 'rail', sidebarView: 'rail', railStyle: 'rail', railSections: 'rail', railFill: 'rail', transcriptFill: 'cards', tabs: 'tabstrip', tabOrientation: 'tabstrip',
   tabStyle: 'tabstrip', tabWidth: 'tabstrip', tabClose: 'tabstrip', tabNumbers: 'tabstrip', tabIcons: 'tabstrip', tabSeparators: 'tabstrip', tabTitle: 'tabstrip',
   tabStripFill: 'tabstrip', tabHover: 'tabstrip', tabAccent: 'tabstrip', tabActivity: 'tabstrip', tabOverflow: 'tabstrip', tabTruncate: 'tabstrip', focusMode: 'header',
-  borders: 'frame', fleetStrip: 'fleet', taskPanel: 'taskpanel', sidePanel: 'sidepanel', sidePanelPlacement: 'sidepanel',
+  borders: 'frame', focusStripe: 'frame', insetPanels: 'frame', fleetStrip: 'fleet', taskPanel: 'taskpanel', sidePanel: 'sidepanel', sidePanelPlacement: 'sidepanel',
 }
 function regionOf(key: ViewSpecKey | null): MockRegion | null {
   if (!key) return null
@@ -413,6 +413,9 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
   const region = regionOf(focus)
   const marked = (r: MockRegion) => region === r
   // A pin left at "global" is drawn the way the app starts; focus mode hides the rail and header.
+  const borders = spec.borders !== false && spec.borderTheme !== 'none'
+  const railFill = railFillColor(theme, spec.railFill)
+  const transcriptFill = railFillColor(theme, spec.transcriptFill)
   const focusMode = spec.focusMode === true
   const showRail = spec.sessionRail !== false && !focusMode
   const tabsOn = spec.tabs !== false
@@ -470,7 +473,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
         : marked('tabstrip') && !sideTabs ? <Placeholder theme={theme} text="session tabs off" /> : null}
       <box flexDirection="row">
         {showRail
-          ? <box flexDirection="column" width={railWidth} border borderStyle="rounded" borderColor={marked('rail') ? theme.amber : theme.border2} backgroundColor={railFillColor(theme, spec.railFill)}>
+          ? <box flexDirection="column" width={railWidth} border borderStyle="rounded" borderColor={borders ? (marked('rail') ? theme.amber : theme.border2) : spec.insetPanels ? theme.bg : railFill} backgroundColor={railFill}>
               <text fg={theme.cyan} wrapMode="none">{spec.sidebarView === 'coordinator' ? 'TEAM' : 'SESSIONS'}</text>
               {spec.railSections === 'top' ? <text fg={theme.muted} wrapMode="none">▤ ⌕ ▣ ●</text> : null}
               {focus === 'railIconSet' ? <text fg={theme.muted} wrapMode="none">{`${tuiIcon(railIcons, 'index-search', '⌕')}  ${tuiIcon(railIcons, 'new-session', '+')} New`}</text> : null}
@@ -493,9 +496,10 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
             </box>
           : null}
         <box flexDirection="column" flexGrow={1}>
-          <box border={spec.borders !== false} borderStyle="rounded" borderColor={region === 'cards' || marked('frame') ? theme.amber : theme.border2}
-            title={spec.borders !== false && !focusMode ? ` ${name} ` : undefined} titleColor={theme.cyan} flexDirection="row">
-            <box flexDirection="column" width={columnWidth + 1} backgroundColor={railFillColor(theme, spec.transcriptFill)}>
+          <box border borderStyle="rounded" backgroundColor={transcriptFill} borderColor={borders ? (region === 'cards' || marked('frame') ? theme.amber : theme.border2) : spec.insetPanels ? theme.bg : transcriptFill}
+            title={borders && !focusMode ? ` ${name} ` : undefined} titleColor={theme.cyan} flexDirection="row">
+            {!borders && spec.focusStripe && <box position="absolute" left={-1} top={0} bottom={0} width={1} border={['left']} borderColor={theme.dim} />}
+            <box flexDirection="column" width={columnWidth + 1} backgroundColor={transcriptFill}>
               {spec.appTabs
                 ? <MockRow theme={theme} marked={marked('tabs')}><SpanText fg={theme.muted} wrapMode="none"><span fg={theme.text} bg={theme.surface3}> Current </span>  Sessions  Agents</SpanText></MockRow>
                 : marked('tabs') ? <Placeholder theme={theme} text="app tabs off" /> : null}
@@ -568,7 +572,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
         </box>
       </MockRow>
       {spec.composer === 'docked'
-        ? <box backgroundColor={railFillColor(theme, spec.composerFill)} border={spec.composerBorder === 'rules' ? ['top', 'bottom'] : true} borderStyle={spec.composerBorder === 'square' || spec.composerBorder === 'rules' ? 'single' : spec.composerBorder} borderColor={marked('composer') ? theme.amber : theme.border2}
+        ? <box backgroundColor={railFillColor(theme, spec.composerFill)} paddingY={spec.terminalComposer && spec.composerBorder !== 'rules' ? 1 : 0} border={spec.terminalComposer && spec.composerBorder !== 'rules' ? [] : spec.composerBorder === 'rules' ? ['top', 'bottom'] : true} borderStyle={spec.composerBorder === 'square' || spec.composerBorder === 'rules' ? 'single' : spec.composerBorder} borderColor={marked('composer') ? theme.amber : theme.border2}
             title={spec.composerTitle ? ' To: build · CLAUDE ' : undefined} titleColor={theme.dim}
             height={spec.composerSize === 'tall' ? 5 : 3} marginLeft={spec.composerWidth === 'reader' ? railWidth : 0} paddingX={1}>{composerRow}</box>
         : null}
@@ -614,6 +618,10 @@ function MockStrip({ spec, theme, width }: { spec: ViewSpec; theme: TuiThemePale
   const [first, middle, last] = orderStripGroups<MockSegment>(spec.stripOrder, statRow.length ? entries.filter(entry => !isStripStat(entry)) : entries, location)
   const groups = [...(badge ? [[badge]] : []), ...first.map(entry => [entry]), ...(middle.length ? [middle] : []), ...last.map(entry => [entry])]
   const segments: MockSegment[] = groups.flatMap((group, index) => index ? [{ text: separator, fg: theme.dim }, ...group] : group)
+  if (spec.terminalComposer && spec.terminalSessionTitle) {
+    if (segments.length) segments.push({ text: separator, fg: theme.dim })
+    segments.push({ text: 'build', fg: theme.cyan })
+  }
   // Two rows: the preview is narrower than a dock.
   return (
     <box flexDirection="column">

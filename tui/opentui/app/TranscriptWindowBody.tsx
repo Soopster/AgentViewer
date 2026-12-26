@@ -666,8 +666,8 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // re-render — on a commit that had only moved the window.
   const landmarksByCardRef = useRef(new WeakMap<TuiTranscriptCard, CardLandmark[]>())
   const turnSummaries = useMemo(
-    () => viewPlainTurnSummary(viewSpec) ? historicalTurnSummaries(visibleTranscriptCards, viewSpec.turnBoundaries === 'timed-line', viewSpec.timeFormat, transcriptRenderStart, transcriptRenderEnd) : undefined,
-    [viewSpec, visibleTranscriptCards, transcriptRenderStart, transcriptRenderEnd],
+    () => viewPlainTurnSummary(viewSpec) ? historicalTurnSummaries(visibleTranscriptCards, viewSpec.turnBoundaries === 'varied-line' ? 'varied' : viewSpec.turnBoundaries === 'timed-line', viewSpec.timeFormat, transcriptRenderStart, transcriptRenderEnd, viewSpec.timingBeforeReply, !turnRunning && viewSpec.completedTurnHint) : undefined,
+    [viewSpec, turnRunning, visibleTranscriptCards, transcriptRenderStart, transcriptRenderEnd],
   )
   const allLandmarks = useMemo(() => {
     const byCard = landmarksByCardRef.current

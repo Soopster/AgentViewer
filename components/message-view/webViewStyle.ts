@@ -1,20 +1,21 @@
 'use client'
 // Publish differences from the renderer defaults and shared presentation defaults. Components read them with `useWebViewStyle`; plain styling is done in
 // app/view-style.css from the matching `data-view-*` attributes on <html>.
+import { applyViewTheme } from '@/lib/themes'
 import { useSyncExternalStore } from 'react'
-import { BUILTIN_VIEW_SPECS, PRESENTATION_DEFAULTS, PRESENTATION_KEYS, type ViewSpec, type ViewSpecKey } from '@/tui/viewSpec'
+import { webSettingsFromSpec, BUILTIN_VIEW_SPECS, PRESENTATION_DEFAULTS, PRESENTATION_KEYS, type ViewSpec, type ViewSpecKey } from '@/tui/viewSpec'
 
 export type WebViewStyle = Partial<ViewSpec>
 
 /** Fields drawn through this store (the rest of the web's fields set its display settings). */
 export const WEB_STYLE_FIELDS = [
   'composer', 'composerStatus', 'composerBorder', 'composerSize', 'workingAnimation',
-  'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripPlugins', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
+  'composerPrompt', 'stripModel', 'stripEffort', 'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripPlugins', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
   'showThinking', 'showClaudeSummaries', 'showBackgroundNotifications', 'showSubagents', 'turnBoundaries', 'thinking',
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
   'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',
-  ...PRESENTATION_KEYS,
+  ...PRESENTATION_KEYS.filter(key => key !== 'stripHost'),
   'messageLayout', 'promptTimestamps', 'replyTimestamps', 'turnFooter', 'completedTurnHint', 'liveReasoning', 'streamReveal', 'scrollbar',
   'tabIcons', 'borders', 'borderTheme', 'showToolCalls', 'sidebarView', 'sidePanel',
 ] as const satisfies readonly ViewSpecKey[]
@@ -29,9 +30,10 @@ let current: WebViewStyle = NONE
 let loaded = false
 const listeners = new Set<() => void>()
 
-const attributeName = (key: string) => `data-view-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
+const attributeName = (key: string) => key === 'viewTheme' ? 'data-view-theme' : `data-view-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
 
 function writeAttributes(style: WebViewStyle) {
+  applyViewTheme(style.viewTheme ?? null)
   for (const key of WEB_STYLE_FIELDS) {
     const value = style[key]
     if (value === undefined || value === null) document.documentElement.removeAttribute(attributeName(key))
@@ -39,12 +41,13 @@ function writeAttributes(style: WebViewStyle) {
   }
 }
 
-export function webViewStyleOf(spec: ViewSpec, base: ViewSpec): WebViewStyle {
+export function webViewStyleOf(spec: ViewSpec, _base?: ViewSpec): WebViewStyle {
   const style: Record<string, unknown> = {}
-  // Bubble layouts use the conversation renderer regardless of their original base.
-  // Compare against its native defaults so identical specs publish identical styles.
+  // A saved view can change renderers. Compare with the active renderer's
+  // native defaults so the same options work on every base.
+  const renderer = BUILTIN_VIEW_SPECS[webSettingsFromSpec(spec).viewMode]
   const defaults = {
-    ...(spec.messageLayout === 'bubbles' || base.messageLayout === 'bubbles' ? BUILTIN_VIEW_SPECS.conversation : base),
+    ...renderer,
     ...PRESENTATION_DEFAULTS,
   }
   for (const key of WEB_STYLE_FIELDS) if (spec[key] !== defaults[key]) style[key] = spec[key]
@@ -67,6 +70,7 @@ function restore() {
   try {
     const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, unknown>
     current = Object.fromEntries(WEB_STYLE_FIELDS.filter((key) => key in stored).map((key) => [key, stored[key]])) as WebViewStyle
+    if (!current.viewTheme && (stored.slateCanvas || stored.blackCanvas)) current.viewTheme = stored.slateCanvas ? 'canvas-slate' : 'canvas-black'
     writeAttributes(current)
   } catch { /* unreadable storage keeps the native look */ }
 }

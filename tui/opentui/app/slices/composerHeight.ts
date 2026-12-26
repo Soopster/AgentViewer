@@ -50,7 +50,9 @@ export function useComposerHeightGroup(ctx: UseComposerHeightGroupContext) {
   const extra = ctx.stripExtraRows ?? 0
   const chatMin = CHAT_COMPOSER_MIN_HEIGHT + extra
   const chatChrome = CHAT_COMPOSER_CHROME_HEIGHT + extra
-  const minHeight = embeddedComposer ? chatMin : (fullscreenMode ? COMPOSER_MIN_HEIGHT - 1 : COMPOSER_MIN_HEIGHT) + extra
+  // Keep one editable row between the rules even with a compact or saved dock height.
+  const dockFloor = composerDockChromeHeight + 1
+  const minHeight = embeddedComposer ? chatMin : Math.max(dockFloor, COMPOSER_MIN_HEIGHT + extra - (fullscreenMode ? 1 : 0))
   // A tall dock keeps room for a paragraph before it starts to grow; never more than 40% of the screen.
   const tallFloor = Math.min(embeddedComposer ? 8 : 10, growthLimit(0.4))
   const grown = embeddedComposer
@@ -69,7 +71,7 @@ export function useComposerHeightGroup(ctx: UseComposerHeightGroupContext) {
   // Compact holds the smallest dock and scrolls the draft inside it.
   const naturalComposerHeight = size === 'compact' ? minHeight : size === 'tall' ? Math.max(grown, tallFloor) : grown
   const composerHeight = ctx.composerHeightPreference === undefined ? naturalComposerHeight
-    : Math.max(embeddedComposer ? chatMin : COMPOSER_MIN_HEIGHT + extra, Math.min(ctx.composerHeightPreference, growthLimit(.4)))
+    : Math.max(embeddedComposer ? chatMin : Math.max(dockFloor, COMPOSER_MIN_HEIGHT + extra), Math.min(ctx.composerHeightPreference, growthLimit(.4)))
   const presentationHidesComposer = fullscreenMode && windowPresentation?.target !== composerTargetSessionIdentity
   const composerDockHeight = composerWindowOpen || composerHidden || presentationHidesComposer ? 0 : composerHeight
   const composerDockTextareaHeight = embeddedComposer

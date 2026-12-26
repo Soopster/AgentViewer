@@ -730,7 +730,7 @@ export function useWindowOverview({ props, shell, selection, interaction, lifecy
   const composerDockStatsForGroup = useComposerDockStatsForGroup({
     embeddedComposer,
     composerFill: viewSpec.composerFill,
-    stripSeparator: viewSpec.stripSeparator, stripOrder: viewSpec.stripOrder, stripHints: viewSpec.stripHints,
+    stripSeparator: viewSpec.stripSeparator, stripOrder: viewSpec.stripOrder, stripHints: viewSpec.stripHints, briefHints: viewSpec.briefHints,
     buildComposerStatsSegments, composerVisualLineCount, composerDraft, composerKnobSegmentsCell,
     theme, composerLocationSegmentsCell, composerWindowVisualLineCount, composerAttachmentLabel,
     composerActive, composerFocusBlocked, fullscreenMode, composerAccentColor,

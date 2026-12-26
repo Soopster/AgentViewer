@@ -132,8 +132,8 @@ export function TimelineBody(props: TimelineBodyProps) {
     timeline.scrollTop = timeline.scrollHeight - fromBottomRef.current
     fromBottomRef.current = null
   }, [earlierHistory, timelineRef, timelineRenderedHeight])
-  const { workingAnimation, centeredWidth, compactHeader, messageLayout } = useWebViewStyle()
-  const showFlashingMarker = workingAnimation === 'flash' && Boolean(runningTurnLabel)
+  const { workingAnimation, centeredWidth, compactHeader, messageLayout, scrollbar, hideIdleStatus } = useWebViewStyle()
+  const showRunningStatus = workingAnimation && ['flash', 'pulse', 'steady', 'status-text'].includes(workingAnimation) && Boolean(runningTurnLabel)
   return (
     (
 <div
@@ -330,7 +330,7 @@ export function TimelineBody(props: TimelineBodyProps) {
               </div>
             )}
             <div style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-              {!maximized && viewMode === 'stream' && renderedTimelineRows.length > 1 ? (
+              {!maximized && scrollbar !== 'hidden' && viewMode === 'stream' && renderedTimelineRows.length > 1 ? (
                 <StreamHistoryRail
                   rows={renderedTimelineRows}
                   layout={rowLayout}
@@ -346,6 +346,7 @@ export function TimelineBody(props: TimelineBodyProps) {
               )}
               <div
                 ref={attachTimeline}
+                tabIndex={0}
                 onScroll={handleTimelineScroll}
                 className={cn('av-timeline-scroll', viewMode === 'stream' && 'av-stream-timeline-scroll')}
                 style={{
@@ -514,7 +515,7 @@ export function TimelineBody(props: TimelineBodyProps) {
             </div>
           </div>
         )}
-        {!maximized && hasTranscriptTimeline && !compactHeader && (!autoFollow || !showFlashingMarker) && (
+        {!maximized && hasTranscriptTimeline && !compactHeader && !(hideIdleStatus && autoFollow) && (!autoFollow || !showRunningStatus) && (
           <div style={{ position: 'sticky', bottom: 12, display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
             {autoFollow ? (
               <div
@@ -560,9 +561,9 @@ export function TimelineBody(props: TimelineBodyProps) {
             </div>
           </>
         )}
-        {showFlashingMarker ? (
+        {showRunningStatus ? (
           <div className="av-running-turn" role="status">
-            <span className="av-running-turn-marker" aria-hidden="true">✦</span>
+            {workingAnimation !== 'status-text' && <span className="av-running-turn-marker" aria-hidden="true">✦</span>}
             {runningTurnLabel}
           </div>
         ) : null}

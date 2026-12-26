@@ -285,7 +285,7 @@ return (
       onCursorChange={sessionKey(splitSession) === selectedSessionKey ? reportSelectedWindowCursor : undefined}
       onFollowChange={sessionKey(splitSession) === selectedSessionKey ? setFollowTail : undefined}
       chromeHost={splitIndex === chromeWindowIndex}
-      frameless={fullscreenMode}
+      frameless={fullscreenMode || (viewSpec.borders === false && !viewSpec.singlePaneTitle && visibleSplitPaneCount === 1 && !primaryLeaf && !floatingKey)}
       tabbed={ctx.showTabs}
       searchQueryCell={sessionKey(splitSession) === selectedSessionKey ? normalizedSearchQueryCell : null}
       activeSearchKeyCell={activeSearchKeyCell}

@@ -111,6 +111,7 @@ export type TimelineRow = {
   allowFork?: boolean
   allowResume?: boolean
   allowEdit?: boolean
+  streamCompletedAt?: number
   streamTurnHint?: string
   streamTurnFooterHint?: string
 }

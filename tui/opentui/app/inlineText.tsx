@@ -267,7 +267,8 @@ function inlineMarkdownTokenFg(token: InlineMarkdownToken, theme: TuiThemePalett
   // A link keeps whatever color its markdown token had — recoloring it would
   // fight the role colors the transcript uses to say who is speaking. The
   // underline below is what marks it as clickable.
-  return token.kind === 'code' ? theme.cyan : baseFg
+  if (token.kind === 'bold') return theme.markdownStrong ?? baseFg
+  return token.kind === 'code' ? (theme.markdownCode ?? theme.cyan) : baseFg
 }
 function inlineMarkdownTokenAttrs(token: InlineMarkdownToken): number | undefined {
   const bold = token.kind === 'bold' ? TextAttributes.BOLD : 0

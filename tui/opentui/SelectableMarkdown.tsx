@@ -8,7 +8,7 @@ import { parseMarkdownBlocksAsync } from './markdownBlocksWorkerClient'
 import type { MarkdownBlock } from './markdownBlocks'
 import { applySelectionColorsToTree, type SelectionColors } from './selectionTree'
 import { MarkdownCode, MarkdownList, MarkdownTable } from './StructuredMarkdown'
-import { markdownTableBorder, markdownTaskMarkers } from './markdownGlyphs'
+import { markdownInnerTables, markdownTableBorder, markdownTaskMarkers } from './markdownGlyphs'
 
 export type SelectableMarkdownProps = {
   content: string
@@ -41,7 +41,8 @@ export function NativeSelectableMarkdown({
   const { unchecked, checked } = markdownTaskMarkers()
   const taskMarkers = useMemo(() => ({ unchecked, checked }), [unchecked, checked])
   const borderStyle = markdownTableBorder()
-  const tableOptions = useMemo(() => ({ widthMode: 'content', borders: true, borderStyle, borderColor, selectable: true }) as const, [borderStyle, borderColor])
+  const inner = markdownInnerTables()
+  const tableOptions = useMemo(() => ({ widthMode: inner ? 'full' : 'content', outerBorder: !inner, borders: true, borderStyle, borderColor, selectable: true }) as const, [inner, borderStyle, borderColor])
 
   return (
     <markdown

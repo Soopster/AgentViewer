@@ -22,11 +22,19 @@ messages.push(
     {type:'tool_result',tool_use_id:'tool1',content:'layout.tsx'},
   ]}},
   ...[2,3,4].flatMap(i => [
-    {...messages[1], uuid:'cmd'+i, message:{role:'assistant',content:[{type:'tool_use',id:'tool'+i,name:'Bash',input:{command:'ls app/'+i}}]}},
+    {...messages[1], uuid:'cmd'+i, message:{role:'assistant',content:[{type:'tool_use',id:'tool'+i,name:'Bash',input:{command:i === 2 ? 'ls app' : 'npm test '+i}}]}},
     {...messages[0], uuid:'result'+i, message:{role:'user',content:[{type:'tool_result',tool_use_id:'tool'+i,content:'success'}]}},
   ]),
+  {...messages[1], uuid:'edit', message:{role:'assistant',content:[{type:'tool_use',id:'file-edit',name:'Edit',input:{file_path:'example.ts',old_string:'old',new_string:Array.from({length:10},(_,i)=>'const line'+i+' = test('+i+')').join('\n')}}]}},
+  {...messages[0], uuid:'edit-result', message:{role:'user',content:[{type:'tool_result',tool_use_id:'file-edit',content:'success'}]}},
+  {...messages[0], uuid:'task', message:{role:'user',content:'<task-notification><task-id>check</task-id><status>failed</status><summary>Background command failed</summary></task-notification>'}},
   {...messages[1], uuid:'answer', message:{role:'assistant',content:[{type:'text',text:'The layout is in **app/layout.tsx**.'}]}},
 )
+if (process.env.WEB_CODEX_SMOKE) {
+  const start = Date.now() - 18000
+  messages[0].timestamp = new Date(start).toISOString()
+  messages.at(-1).timestamp = new Date(start + 18000).toISOString()
+}
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
 async function run() {
@@ -93,6 +101,93 @@ async function run() {
     if (process.env.QUIET_SHOTS) await page.screenshot({path:process.env.QUIET_SHOTS+'/'+name+'.png'})
   }
   await page.getByText('message 1.').first().waitFor()
+  if (process.env.WEB_CODEX_SMOKE) {
+    const globalTheme = await page.evaluate(() => localStorage.getItem('theme'))
+    await choose(/^Codex/)
+    await page.mouse.move(700, 650)
+    await shot('codex')
+    const timing = page.locator('.av-stream-turn-rule').filter({hasText:'Worked for 18s'})
+    await timing.waitFor({timeout: 5000})
+    const reply = page.getByText('The layout is in', { exact: false }).last()
+    assert.ok((await timing.boundingBox()).y < (await reply.boundingBox()).y)
+    assert.equal(await page.locator('.av-stream-turn-footer').count(), 0)
+    await page.locator('[data-slot="sidebar"][data-state="expanded"]').waitFor()
+    await page.locator('.av-session-tab[aria-current]').waitFor()
+    assert.equal(await page.locator('.av-stream-message--user .av-stream-marker').first().innerText(), '›')
+    assert.match(await page.locator('.av-terminal-strip').innerText(), /Poem collaboration/)
+    const summary = page.locator('.av-command-summary')
+    await summary.filter({hasText:'3 tool calls · Ran npm test 4'}).click()
+    await page.getByText('npm test 3', {exact:true}).first().waitFor()
+    await summary.filter({hasText:'3 tool calls · Ran npm test 4'}).click()
+    await page.getByRole('button', {name:'More actions',exact:true}).first().click()
+    await page.getByText('View settings…').click()
+    await page.getByTestId('open-view-studio').click()
+    await page.getByRole('button',{name:/^Codex/i}).first().locator('..').getByTitle('Customise this view').click()
+    await page.locator('nav').getByRole('button', {name:'Layout',exact:true}).click()
+    const theme = page.getByLabel('View theme', {exact:true})
+    assert.equal(await theme.inputValue(), JSON.stringify('canvas-slate'))
+    await theme.selectOption(JSON.stringify('light'))
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light')
+    await theme.selectOption('null')
+    assert.equal(await page.locator('html').getAttribute('data-theme'), globalTheme || 'dark')
+    await theme.selectOption(JSON.stringify('canvas-slate'))
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'canvas-slate')
+    assert.equal(await page.evaluate(() => localStorage.getItem('theme')), globalTheme)
+    await page.locator('nav').getByRole('button', {name:'Panels',exact:true}).click()
+    const inset = page.getByLabel('Inset borderless panels', {exact:true})
+    const railStyle = () => page.locator('[data-slot="sidebar"]').first().evaluate(el => {
+      const style = getComputedStyle(el)
+      return [style.borderRightColor, style.boxShadow, el.clientWidth]
+    })
+    const flush = await railStyle()
+    assert.deepEqual(flush.slice(0, 2), ['rgba(0, 0, 0, 0)', 'none'])
+    await inset.selectOption('true')
+    assert.match((await railStyle())[1], /inset/)
+    await inset.selectOption('false')
+    assert.deepEqual(await railStyle(), flush)
+    await page.locator('nav').getByRole('button', {name:'Strip',exact:true}).click()
+    const title = page.getByLabel('Terminal session name', {exact:true})
+    await title.selectOption('false')
+    assert.doesNotMatch(await page.locator('.av-terminal-strip').innerText(), /Poem collaboration/)
+    await title.selectOption('true')
+    assert.match(await page.locator('.av-terminal-strip').innerText(), /Poem collaboration/)
+    const close = page.getByTestId('web-view-studio').getByLabel('Close',{exact:true})
+    await close.click()
+    await close.click()
+    await choose(/^Claude\s*CLI/)
+    await shot('claude')
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'canvas-graphite')
+    await page.locator('.av-session-tab[aria-current]').waitFor()
+    await page.locator('[data-slot="sidebar"][data-state="expanded"]').waitFor()
+    assert.equal(await page.locator('.av-terminal-prompt').innerText(), '❯')
+    assert.equal(await page.locator('html').getAttribute('data-view-composer-border'), 'rules')
+    await page.getByText('Background command failed', {exact:true}).waitFor()
+    assert.equal(await page.locator('.av-stream-diff-line').count(), 11)
+    await page.locator('.av-stream-diff-line [data-token="keyword"]').first().waitFor()
+    assert.equal(await page.locator('.av-stream-message--user').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(104, 104, 104)')
+    await summary.filter({hasText:'Listed 1 directory, ran 2 shell commands'}).click()
+    await page.getByText('npm test 3', {exact:true}).first().waitFor()
+    await choose(/^Antigravity/)
+    await page.locator('.av-activity-log').first().waitFor()
+    assert.equal(await page.locator('.av-terminal-prompt').innerText(), '>')
+    const reader = page.locator('.av-timeline-scroll').first()
+    await reader.focus()
+    assert.match(await reader.evaluate(el => getComputedStyle(el).boxShadow), /2px 0px/)
+    assert.equal(await page.locator('html').getAttribute('data-view-terminal-code'), 'true')
+    await shot('antigravity')
+    await page.locator('.av-web-composer-textarea').first().focus()
+    await page.waitForFunction(() => /2px 0px/.test(getComputedStyle(document.querySelector('.av-web-composer-card:focus-within') ?? document.body).boxShadow))
+    assert.doesNotMatch(await reader.evaluate(el => getComputedStyle(el).boxShadow), /2px 0px/)
+    await page.locator('.av-activity-log').filter({hasText:'npm test 3'}).click()
+    await page.getByText('npm test 3', {exact:true}).first().waitFor()
+    await choose(/^Full\s*all cards/)
+    await page.locator('.av-terminal-strip').waitFor({state:'detached'})
+    assert.equal(await page.locator('html').getAttribute('data-theme'), globalTheme || 'dark')
+    assert.equal(await page.evaluate(() => localStorage.getItem('theme')), globalTheme)
+    assert.deepEqual(errors, [])
+    console.log('Codex, Claude and Antigravity web navigation, prompt, composer and expandable commands passed')
+    return
+  }
   await choose(/^Quiet/)
   await page.mouse.move(1, 1)
   await shot('rail')
@@ -165,9 +260,9 @@ async function run() {
   const closeStudio = page.getByTestId('web-view-studio').getByLabel('Close',{exact:true})
   await closeStudio.click()
   await page.getByRole('button',{name:/^Quiet/i}).first().locator('..').getByTitle('Start a new view from this one').click()
-  await change('Layout','Black canvas',false)
-  assert.equal(await page.locator('html').getAttribute('data-view-black-canvas'), null)
-  await change('Layout','Black canvas',true)
+  await change('Layout','View theme',null)
+  assert.equal(await page.locator('html').getAttribute('data-view-theme'), null)
+  await change('Layout','View theme','canvas-black')
   assert.equal(await css('.av-timeline-content','maxWidth'), '736px')
   await page.locator('.av-activity-search').waitFor()
   await closeStudio.click()
@@ -178,7 +273,7 @@ async function run() {
   await page.locator('.av-session-card-footer').getByText('main').first().waitFor()
   const activity = page.locator('.av-activity-summary summary').first()
   await activity.click()
-  await page.getByText('ls app/3', {exact:false}).first().waitFor()
+  await page.getByText('npm test 3', {exact:false}).first().waitFor()
   await activity.click()
   const activeTab = page.locator('.av-session-tab[aria-current="page"]')
   for (const item of [sessions[1], sessions[2], session]) {

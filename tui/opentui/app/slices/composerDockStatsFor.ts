@@ -26,6 +26,7 @@ export type UseComposerDockStatsForGroupContext = {
   composerKnobSegmentsCell: ReadableCell<InlineTextSegment[]>
   stripSeparator: ViewSpec['stripSeparator']
   stripHints: boolean
+  briefHints: boolean
   composerFill: ViewSpec['composerFill']
   stripOrder: ViewSpec['stripOrder']
   theme: TuiThemePalette
@@ -194,6 +195,7 @@ export function useComposerDockStatsForGroup(ctx: UseComposerDockStatsForGroupCo
     ? '● → IDE @mentions · ⇧I panel'
     : composerKeysTargetTurn
     ? sendingHintBase
+    : ctx.briefHints ? '⏎ send · ⇧⏎ newline · / commands'
     : `${composerIdleFooterHint}${composerWorkflowFooterHint} · ⌃R search · ⌃G editor · ⌃O expand`
   const composerDockSendingHintSegments = composerKeysTargetTurn
     ? composerSendingHintSegments(composerDockFooterHint, theme)

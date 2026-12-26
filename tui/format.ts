@@ -27,7 +27,7 @@ import {
 } from './format/tasks'
 
 import { inlineImageBlock } from '../lib/imageContent'
-import { summaryForDisplay, transcriptContentKind } from '../lib/transcriptVisibility'
+import { backgroundNotice, summaryForDisplay, transcriptContentKind } from '../lib/transcriptVisibility'
 import { reasoningLabel, latestReasoningSummary, hasReasoningContent, thinkingTranscriptText } from '../lib/reasoningDisplay'
 import type { PluginToolCard, ToolResultBlock } from '../lib/types'
 import { readAsyncQuestions } from '../lib/asyncQuestions'
@@ -1204,6 +1204,7 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
     category,
     autoFold,
     contentKind,
+    notice: contentKind === 'notification' ? backgroundNotice(message) : undefined,
     thinkingTranscript: reasoningOnly || undefined,
     compactSummary,
     usageSummary: formatUsageSummary(message),

@@ -15,6 +15,7 @@ import type { TuiPierreDiffRow, TuiSplitRowSide } from '../pierreDiffView'
 import type { SelectionColors } from '../selectionTree'
 import { fitText } from '../textLayout'
 import { tuiGlyph, tuiIcon } from '../icons'
+import { completionVerb } from '../../viewSpec'
 import type { ViewCardStyle, ViewDiffMarkers, ViewIconSet, ViewTimeFormat, ViewToolColors, ViewTreeConnector } from '../../viewSpec'
 
 function findCardIndex(cards: TuiTranscriptCard[], key: string | null): number {
@@ -110,24 +111,24 @@ export function streamUserBackground(theme: TuiThemePalette): string {
 }
 
 export function buildSyntaxStyle(theme: TuiThemePalette, owner: NativeResourceOwner): SyntaxStyle {
-  const keywordColor = chooseSyntaxColor(theme, theme.violet, [theme.amber, theme.pink, theme.cyan])
+  const keywordColor = theme.codeKeyword ?? chooseSyntaxColor(theme, theme.violet, [theme.amber, theme.pink, theme.cyan])
   const functionColor = chooseSyntaxColor(theme, theme.cyan, [theme.green, theme.amber, theme.violet])
   const memberColor = chooseSyntaxColor(theme, theme.cyan, [theme.green, theme.amber, theme.violet])
-  const typeColor = chooseSyntaxColor(theme, theme.pink, [theme.violet, theme.amber, theme.cyan])
+  const typeColor = theme.codeKeyword ?? chooseSyntaxColor(theme, theme.pink, [theme.violet, theme.amber, theme.cyan])
   const builtinColor = chooseSyntaxColor(theme, theme.amber, [theme.pink, theme.violet, theme.green])
 
   return SyntaxStyle.fromStyles({
     keyword: { fg: RGBA.fromHex(keywordColor), bold: true },
-    string: { fg: RGBA.fromHex(theme.green) },
+    string: { fg: RGBA.fromHex(theme.codeString ?? theme.green) },
     comment: { fg: RGBA.fromHex(theme.dim), italic: true, dim: true },
-    number: { fg: RGBA.fromHex(builtinColor) },
+    number: { fg: RGBA.fromHex(theme.codeNumber ?? builtinColor) },
     function: { fg: RGBA.fromHex(functionColor) },
     'function.call': { fg: RGBA.fromHex(functionColor) },
     'function.method': { fg: RGBA.fromHex(functionColor) },
     'function.method.call': { fg: RGBA.fromHex(functionColor) },
     'function.builtin': { fg: RGBA.fromHex(functionColor), bold: true },
     type: { fg: RGBA.fromHex(typeColor), bold: true },
-    'type.builtin': { fg: RGBA.fromHex(builtinColor), bold: true },
+    'type.builtin': { fg: RGBA.fromHex(theme.codeKeyword ?? builtinColor), bold: true },
     'type.definition': { fg: RGBA.fromHex(typeColor), bold: true },
     variable: { fg: RGBA.fromHex(theme.text) },
     'variable.builtin': { fg: RGBA.fromHex(builtinColor) },
@@ -167,12 +168,12 @@ export function buildSyntaxStyle(theme: TuiThemePalette, owner: NativeResourceOw
     // elements via these `markup.*` keys. Without them, inline code, bold, and
     // headings fall back to the flat default fg (the SelectableMarkdown "plain"
     // look). Match the per-line inline renderer: code → cyan, strong → bold.
-    'markup.raw': { fg: RGBA.fromHex(theme.cyan) },
+    'markup.raw': { fg: RGBA.fromHex(theme.markdownCode ?? theme.cyan) },
     'markup.raw.block': { fg: RGBA.fromHex(theme.cyan) },
-    'markup.strong': { fg: RGBA.fromHex(theme.text), bold: true },
+    'markup.strong': { fg: RGBA.fromHex(theme.markdownStrong ?? theme.text), bold: true },
     'markup.italic': { fg: RGBA.fromHex(theme.text), italic: true },
     'markup.strikethrough': { fg: RGBA.fromHex(theme.muted) },
-    'markup.heading': { fg: RGBA.fromHex(keywordColor), bold: true },
+    'markup.heading': { fg: RGBA.fromHex(theme.markdownHeading ?? keywordColor), bold: true },
     'markup.link': { fg: RGBA.fromHex(theme.cyan) },
     'markup.link.label': { fg: RGBA.fromHex(theme.cyan) },
     'markup.link.url': { fg: RGBA.fromHex(theme.dim) },
@@ -419,6 +420,7 @@ export function turnSummaryMouseProps(landmark: CardLandmark) {
     },
   }
 }
+const completedWeekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' })
 const completedTimeFormats = {
   auto: new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }),
   '24h': new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }),
@@ -435,10 +437,10 @@ export function streamCardGap(style: Pick<ViewCardStyle, 'cardGap'>, densityGap:
   }
 }
 
-export function streamLandmarkText(landmark: CardLandmark, width: number, plainTurnSummary: boolean | 'clock' = false, rule = '─'): string {
+export function streamLandmarkText(landmark: CardLandmark, width: number, plainTurnSummary: boolean | 'clock' | 'varied' = false, rule = '─'): string {
   if (landmark.kind === 'break') return ' '
   if (landmark.kind === 'turn') {
-    if (plainTurnSummary) return fitText(plainTurnSummary === 'clock' ? landmark.text : `· ${landmark.text}`, width)
+    if (plainTurnSummary) return fitText(plainTurnSummary === 'clock' ? `▸ ${landmark.text}` : plainTurnSummary === 'varied' ? `✻ ${landmark.text}` : `· ${landmark.text}`, width)
     return landmark.text
       ? fitText(`${rule} ${landmark.text} `, width).padEnd(width, rule)
       : rule.repeat(Math.max(width, 1))
@@ -470,7 +472,7 @@ export function transcriptTurnLandmark(
   cards: readonly TuiTranscriptCard[],
   promptIndex: number,
   endIndex: number,
-  completionStyle: boolean | 'clock' = false,
+  completionStyle: boolean | 'clock' | 'varied' = false,
   timeFormat: ViewTimeFormat = 'auto',
 ): CardLandmark | null {
   if (endIndex <= promptIndex + 1) return null
@@ -484,17 +486,19 @@ export function transcriptTurnLandmark(
     ? completedAtMs - startedAt : null
   const digest = turnDigest(cards, promptIndex, endIndex, elapsedMs)
   const time = completionStyle && completedAtMs != null ? completedTimeFormats[timeFormat].format(completedAtMs) : null
+  const varied = completionStyle === 'varied' && completedAtMs != null
+  const verb = varied && completedAtMs != null ? completionVerb(completedAtMs) : 'Worked'
   const text = completionStyle
     ? [
-        elapsedMs != null && elapsedMs >= 1000 ? `${isBriefWording() ? '' : 'Worked for '}${formatElapsedClock(elapsedMs)}` : null,
-        time && (completionStyle === 'clock' || isBriefWording() ? time : `done ${time}`),
-        completionStyle === 'clock' ? null : turnDigestText({ ...digest, elapsedMs: null }),
-      ].filter(Boolean).join(' · ')
+        elapsedMs != null && elapsedMs >= 1000 ? `${isBriefWording() ? '' : verb + ' for '}${formatElapsedClock(elapsedMs)}` : null,
+        time && (completionStyle === 'clock' || isBriefWording() ? time : varied ? `done ${completedWeekday.format(completedAtMs)} ${time.toLowerCase()}` : `done ${time}`),
+        completionStyle === 'clock' || varied ? null : turnDigestText({ ...digest, elapsedMs: null }),
+      ].filter(Boolean).join(completionStyle === 'clock' ? ' • ' : ' · ')
     : turnDigestText(digest)
   return text ? { kind: 'turn', text, promptKey: cards[promptIndex].key, failureKey: digest.firstFailureKey ?? undefined } : null
 }
 
-export function streamCompletedTurnHint(cards: TuiTranscriptCard[], completionStyle: boolean | 'clock' = false, timeFormat: ViewTimeFormat = 'auto'): CardLandmark | null {
+export function streamCompletedTurnHint(cards: TuiTranscriptCard[], completionStyle: boolean | 'clock' | 'varied' = false, timeFormat: ViewTimeFormat = 'auto'): CardLandmark | null {
   const promptIndex = cards.findLastIndex(card => card.role === 'user')
   return promptIndex < 0 ? null : transcriptTurnLandmark(cards, promptIndex, cards.length, completionStyle, timeFormat)
 }

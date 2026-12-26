@@ -23,7 +23,7 @@ const { mock } = await import(bunTestSpecifier) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
-const view = process.env.SCROLLBACK_VIEW === 'claude-code' ? 'claude-code'
+const view = process.env.SCROLLBACK_VIEW === 'antigravity' ? 'antigravity' : process.env.SCROLLBACK_VIEW === 'claude-code' ? 'claude-code'
   : process.env.SCROLLBACK_VIEW === 'codex' ? 'codex' : 'scrollback'
 const viewLabel = view === 'claude-code' ? 'CLAUDE' : view.toUpperCase()
 
@@ -89,11 +89,19 @@ const REASONING: TuiTranscriptCard = {
   expandedLines: [{ text: 'Thought for 2s', tone: 'thinking' }, { text: 'Reasoning fixture', tone: 'thinking' }],
 }
 
+const EDIT: TuiTranscriptCard = {
+  ...card('scrollback-edit', 'assistant', ['tool Edit: pool.ts']),
+  category: 'diff',
+  autoFold: true,
+  editDiff: ['diff --git a/pool.ts b/pool.ts', '--- a/pool.ts', '+++ b/pool.ts', '@@ -62,6 +62,10 @@', ' before1', ' before2', ' before3',
+    '-old', '+one', '+two', '+three', '+four', '+five', ' after1', ' after2', ''].join('\n'),
+}
+
 const DETAIL = {
   info: null,
   rawMessages: [],
   threadedMessages: [],
-  transcriptCards: [USER, ...REPLIES, ...(view === 'codex' ? [REASONING] : []), TOOL, LAST],
+  transcriptCards: [USER, ...(view === 'claude-code' ? [EDIT] : []), ...REPLIES, ...(view === 'codex' || view === 'antigravity' ? [REASONING] : []), TOOL, LAST],
   transcriptCardsDensity: view !== 'scrollback' ? 'dense' as const : 'balanced' as const,
   transcriptCardsShowToolCalls: true,
   contextUsage: null,
@@ -126,6 +134,16 @@ mock.module('../../lib/tui/service', () => ({
   prewarmTuiSession: async () => {},
 }))
 
+// A four-row dock saved in another view must still leave room for the prompt.
+if (view === 'claude-code') {
+  const workspace = await import('./workspaceContext')
+  const useState = workspace.useWorkspaceState
+  mock.module('./workspaceContext', () => ({
+    ...workspace,
+    useWorkspaceState: (key: string, initial: unknown, persist?: boolean) =>
+      useState(key, key === 'composerHeightPreference' ? 4 : initial, persist),
+  }))
+}
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 120, height: 40, kittyKeyboard: true })
 const settle = async (ms = 200) => {
@@ -170,7 +188,13 @@ try {
   if (!rowWith('That is the whole pool.')) fail('SCROLLBACK did not open on the tail of the transcript')
   if (limit() < 60) fail('The fixture no longer overflows the viewport; scrolling would prove nothing')
   if (scroll().scrollTop !== limit()) fail('SCROLLBACK did not start at the bottom')
-  {
+  if (view !== 'scrollback') {
+    const root = setup.renderer.root
+    if (!rowWith('SESSIONS') || !root.findDescendantById('session-tab-strip')) fail(`${viewLabel} lost navigation`)
+    if (!root.findDescendantById('omni-bar') || rowWith('▌ PROMPT')) fail(`${viewLabel} must retain the Omni Bar without a sticky prompt`)
+    const dock = root.findDescendantById('composer-dock')
+    if (!dock || dock.x < 1 || !rowWith(view === 'antigravity' ? 'auto · auto ·' : '▶▶ auto')) fail(`${viewLabel} must keep the prompt and permission status beside the rail`)
+  } else {
     const rows = setup.captureCharFrame().split('\n')
     // The window's top border is its title row.
     const titleRow = (setup.renderer.root.findDescendantById('transcript-reader') as unknown as { y: number }).y
@@ -261,7 +285,7 @@ try {
   // No padding around the panes and no gutter between them: the sidebar's
   // frame starts in the top-left cell, the reader's left border sits right
   // against the sidebar's right border, and the reader ends on the last column.
-  {
+  if (view === 'scrollback') {
     // Below the spaces bar, which spans the top row.
     const rows = setup.captureCharFrame().split('\n')
     const top = rows.findIndex((row) => row.includes('SESSIONS'))
@@ -273,7 +297,7 @@ try {
   }
   // The permission mode is a setting in the dock's border, not a row of its
   // own between the transcript and the dock (a Claude session starts in auto).
-  {
+  if (view === 'scrollback') {
     const rows = setup.captureCharFrame().split('\n')
     if (rows.some((row) => row.includes('shift+tab to cycle'))) fail('The permission mode took a row of its own')
     if (!rows.some((row) => (row.trimStart().startsWith('└') || row.trimStart().startsWith('╰')) && row.includes('▶▶ auto'))) fail('The dock border does not show the permission mode')
@@ -374,10 +398,14 @@ try {
   await press('G')
   await settle(400)
   if (rowWith('second-output-row')) fail('SCROLLBACK showed full tool output before anything was expanded')
+  if (view === 'antigravity') {
+    if (!rowWith('● Ran (pwd)') || !rowWith('○ Thought')) fail('Expected compact command and reasoning')
+  }
   if (view === 'codex') {
     if (rowWith('Thought for 2s')) fail('Codex showed collapsed reasoning')
-    if (!rowWith('Ran pwd') || !rowWith('preview row three') || !rowWith('+ 1 line (click to expand)')) fail('Codex did not render the bounded command preview')
-    const completion = rowWith('Worked for 18s ·')
+    if (!rowWith('▸ Ran pwd') || rowWith('preview row three')) fail('Codex did not collapse the command to a single line')
+    const completion = rowWith('Worked for 18s •')
+    if (setup.captureCharFrame().indexOf('Worked for 18s •') > setup.captureCharFrame().indexOf('That is the whole pool.')) fail('Timing should precede the final reply')
     if (!completion || completion.includes('done') || completion.includes('tool calls')) fail('Codex did not render the duration and clock line')
     act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
     await settle(600)
@@ -387,8 +415,28 @@ try {
     if (rowWith('second-output-row') || rowWith('Reasoning fixture')) fail('Ctrl+O did not restore the Codex command preview')
   }
   if (view === 'claude-code') {
-    if (!rowWith('Ran 1 shell command')) fail('Claude did not summarize a folded shell call')
-    if (!rowWith('Worked for 18s · done')) fail('Claude did not show the settled turn summary')
+    if (!rowWith('Ran 1 shell command') || rowWith('✓ Ran 1 shell command')) fail('Claude did not summarize a folded shell call')
+    const checkRuledInput = () => {
+      const dock = setup.renderer.root.findDescendantById('composer-dock')!
+      const rows = setup.captureCharFrame().split('\n')
+      for (const y of [dock.y, dock.y + dock.height - 1]) {
+        if (rows[y]?.slice(dock.x, dock.x + dock.width) !== '─'.repeat(dock.width)) fail('Incomplete composer rule')
+      }
+      if (dock.height < 3 || !rows[dock.y + 1]?.slice(dock.x).trimStart().startsWith('❯')) fail('Prompt must sit between the rules')
+      if (!/\d\d:\d\d:\d\d/.test(rows[dock.y + dock.height] ?? '')) fail('Missing terminal clock')
+    }
+    checkRuledInput()
+    await press('c')
+    await settle(400)
+    const input = setup.renderer.root.findDescendantById('composer-textarea') as unknown as { focused: boolean }
+    if (!input?.focused) fail('Composer did not take focus')
+    await press('x')
+    checkRuledInput()
+    act(() => { setup.mockInput.pressBackspace() })
+    await settle()
+    act(() => { setup.mockInput.pressEscape() })
+    await settle()
+    if (!rowWith('for 18s · done')?.includes('✻')) fail('Claude did not show the settled turn summary')
     act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
     await settle(600)
     if (!rowWith('second-output-row')) fail('Ctrl+O did not expand the Claude transcript')
@@ -408,7 +456,7 @@ try {
   const rowIndex = (needle: string) => setup.captureCharFrame().split('\n').findIndex((row) => row.includes(needle))
   const column = (needle: string) => setup.captureCharFrame().split('\n')[rowIndex(needle)]!.indexOf(needle)
   {
-    const foldedToolLabel = view === 'claude-code' ? 'Ran 1 shell command' : 'Ran pwd'
+    const foldedToolLabel = view === 'antigravity' ? 'Ran (pwd)' : view === 'claude-code' ? 'Ran 1 shell command' : 'Ran pwd'
     // A drag that starts on the row is a text selection.
     const dragRow = rowIndex(foldedToolLabel)
     if (dragRow < 0) fail('No folded tool row on screen to click')
@@ -424,7 +472,8 @@ try {
     await settle(600)
     if (!rowWith('second-output-row')) fail('A click on a folded tool row did not expand it')
     // Sticking to the bottom would push the clicked item up by what it grew.
-    if (rowIndex('1 tool call') !== y) fail('The clicked item moved when it expanded')
+    const expandedLabel = view === 'antigravity' ? '● Bash' : '1 tool call'
+    if (rowIndex(expandedLabel) !== y) fail('The clicked item moved when it expanded')
     if (!rowWith('reply 19 row 6')) fail('Expanding one item disturbed its neighbours')
 
     // Its output is selectable text, not a fold button.
@@ -432,7 +481,7 @@ try {
     await settle(400)
     if (!rowWith('second-output-row')) fail('A click inside an expanded item folded it')
 
-    await act(async () => { await setup.mockMouse.click(column('1 tool call'), rowIndex('1 tool call')) })
+    await act(async () => { await setup.mockMouse.click(column(expandedLabel), rowIndex(expandedLabel)) })
     await settle(600)
     if (rowWith('second-output-row')) fail('A click on an expanded item\'s first row did not fold it')
 
@@ -452,14 +501,18 @@ try {
     if (rowWith('second-output-row')) fail('Fold-all left an item a click had opened')
   }
 
-  if (view === 'claude-code' || view === 'codex') {
+  if (view !== 'scrollback') {
     act(() => { scroll().scrollTop = 0 })
     await settle(400)
-    const expectedMarker = view === 'claude-code' ? '❯' : '›'
+    if (view === 'claude-code' && (!rowWith('Update(pool.ts)') || !rowWith('Added 5 lines, removed 1 line')
+      || !rowWith('before1')?.includes('62') || !rowWith('after2')?.includes('71'))) fail('Incomplete detailed edit preview')
+    const expectedMarker = view === 'antigravity' ? '>' : view === 'claude-code' ? '❯' : '›'
     const prompt = rowWith(`${expectedMarker} Explain the pool.`)
     if (!prompt?.includes(`${expectedMarker} Explain the pool.`)) fail(`${viewLabel} lost its CLI prompt marker`)
     if (prompt?.includes('┃') || prompt?.includes('▌')) fail(`${viewLabel} painted an accent rail on the prompt`)
-    if (!rowWith('reply 00 row 0')?.includes('•')) fail(`${viewLabel} lost its assistant bullet`)
+    if (view === 'antigravity') {
+      if (!rowWith('─'.repeat(60)) || rowWith('reply 00 row 0')?.includes('blank')) fail('Missing short rule or unexpected reply marker')
+    } else if (!rowWith('reply 00 row 0')?.includes(view === 'claude-code' ? '●' : '•')) fail(`${viewLabel} lost its assistant bullet`)
   }
 
   if (view === 'scrollback') {
@@ -477,12 +530,20 @@ try {
     if (rowWith('second-output-row')) fail('Rendering Markdown expanded the tool output')
   }
 
+  if (view !== 'scrollback') {
+    const root = setup.renderer.root
+    await press('h')
+    if (rowWith('SESSIONS') || !root.findDescendantById('session-tab-strip')) fail('h did not hide just the session rail')
+    await press('h')
+    if (!rowWith('SESSIONS')) fail('h did not restore the session rail')
+  }
+
   // ── the neighbouring STREAM view still has its cursor ────────────────────
   // SCROLLBACK shares STREAM's render path and its chrome flag; STREAM sits
-  // four rows above it in the view menu.
+  // five rows above it in the view menu.
   act(() => { setup.mockInput.pressKey('v') })
   await settle()
-  for (let i = 0; i < (view === 'claude-code' ? 6 : view === 'codex' ? 5 : 4); i += 1) act(() => { setup.mockInput.pressArrow('up') })
+  for (let i = 0; i < (view === 'antigravity' ? 8 : view === 'claude-code' ? 7 : view === 'codex' ? 6 : 5); i += 1) act(() => { setup.mockInput.pressArrow('up') })
   act(() => { setup.mockInput.pressEnter() })
   await settle(400)
   await press('G')

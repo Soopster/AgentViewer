@@ -22,11 +22,22 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { setHeaderStatusSlot, useHeaderSlot } from '../shell/headerSlot'
 import { useOptionalSidebar } from '@/components/ui/sidebar'
-import { BUILTIN_VIEW_SPECS, webSettingsFromSpec, type CustomViewOverrides, type ViewSpec } from '@/tui/viewSpec'
+import { BUILTIN_VIEW_SPECS, TRANSCRIPT_VIEW_DISPLAY_NAMES, webSettingsFromSpec, type CustomViewOverrides, type ViewSpec } from '@/tui/viewSpec'
 import { useWebViewStyle, WEB_VIEW_PANELS_EVENT, publishWebViewStyle, webViewStyleOf } from './webViewStyle'
 import { useWebViews } from './useWebViews'
 import dynamic from 'next/dynamic'
 import type { ActiveTranscriptFilter } from './types'
+
+const quickViews = [
+  { mode: 'conversation', label: 'Full', hint: 'all cards' },
+  { mode: 'quiet', hint: 'focused chat' },
+  { mode: 'codex', hint: 'CLI' },
+  { mode: 'claude-code', hint: 'CLI' },
+  { mode: 'antigravity', hint: 'CLI' },
+  { mode: 'continue', hint: 'no tools' },
+  { mode: 'stream', hint: 'plain text' },
+  { mode: 'agents', hint: 'AgentsView cards' },
+] as const
 
 const WebViewStudio = dynamic(() => import('./WebViewStudio').then(module => module.WebViewStudio), { ssr: false })
 
@@ -116,13 +127,13 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
     const active = viewLibrary.active
     if (!active) return null
     if (active.kind === 'custom') return viewLibrary.views.find((view) => view.id === active.id)?.name ?? null
-    return active.view.charAt(0).toUpperCase() + active.view.slice(1)
+    return TRANSCRIPT_VIEW_DISPLAY_NAMES[active.view]
   })()
   const {
     maximized, colorTreatment, isProject, dirName, projectView, session, sessionInfo, contextUsage,
     disabledPlugins, loading, threaded, messages, viewDropdownRef, setViewDropdownOpen,
     setActionsDropdownOpen, viewDropdownOpen, setShowVisualizer, setShowReviewMode, showVisualizer,
-    showReviewMode, readerMenu, setViewMode, viewMode, setDensity,
+    showReviewMode, readerMenu, viewMode, setDensity,
     density, setTimelineWidth, timelineWidth, setStickyHeaders, stickyHeaders, setDiffStyle,
     diffStyle, setDiffOptions, diffOptions, onToggleMaximized, onToggleRightPanel, rightPanelOpen,
     onEnterFullscreen, actionsDropdownRef, actionsDropdownOpen, handleFork, forking, cliCommand,
@@ -284,24 +295,24 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
               {/* View mode */}
               <div style={{ padding: '4px 14px 2px', fontSize: 11, fontWeight: 600, color: 'var(--text-3)' }}>Messages</div>
-              {(['conversation', 'quiet', 'continue', 'stream', 'agents'] as const).map((mode) => (
+              {quickViews.map((item) => {
+                const { mode, hint } = item
+                return (
                 <button key={mode} type="button" className="av-hover-control"
                   onClick={() => {
                     const ref = { kind: 'builtin', view: mode } as const
                     const base = BUILTIN_VIEW_SPECS[mode]
                     const spec = viewLibrary.specFor(ref) ?? base
                     viewLibrary.choose(ref)
-                    publishWebViewStyle(webViewStyleOf(spec, base))
-                    setViewMode(webSettingsFromSpec(spec, base).viewMode)
+                    applyView(spec, base, viewLibrary.builtins[mode])
                     setViewDropdownOpen(false)
                   }}
                   style={{ padding: '6px 14px', background: selectedPreset === mode || (mode === 'conversation' && selectedPreset === 'full') ? 'rgba(139,92,246,0.1)' : 'transparent', border: 0, cursor: 'pointer', color: selectedPreset === mode || (mode === 'conversation' && selectedPreset === 'full') ? 'var(--violet)' : 'var(--text-2)', fontSize: 12, textAlign: 'left' }}>
-                  {mode === 'quiet' ? 'Quiet' : mode === 'conversation' ? 'Full' : mode === 'continue' ? 'Continue' : mode === 'stream' ? 'Stream' : 'Agents'}
-                  <span style={{ color: 'var(--text-3)', marginLeft: 8, fontSize: 10 }}>
-                    {mode === 'quiet' ? 'focused chat' : mode === 'conversation' ? 'all cards' : mode === 'continue' ? 'no tools' : mode === 'stream' ? 'plain text' : 'AgentsView cards'}
-                  </span>
+                  {'label' in item ? item.label : TRANSCRIPT_VIEW_DISPLAY_NAMES[mode]}
+                  <span style={{ color: 'var(--text-3)', marginLeft: 8, fontSize: 10 }}>{hint}</span>
                 </button>
-              ))}
+                )
+              })}
               <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
               {/* Density */}
               <div style={{ padding: '4px 14px 2px', fontSize: 11, fontWeight: 600, color: 'var(--text-3)' }}>Density</div>

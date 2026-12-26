@@ -1,5 +1,7 @@
 
 
+import { formatActivityCounts, shellActivityKind, type CompactActivityKind } from '@/lib/compactActivity'
+import { streamDiffWindow } from '@/lib/streamDiffPreview'
 import type { ThreadedBlock, ToolThread } from '@/lib/threading'
 
 import { canonicalToolName, toolInputRecord, toolStringParam, agentsFileChanges, summarizeAgentsFileChangeKind, agentsDiffStats, agentsEditStats, summarizeAgentsTool, lineCount, normalizeToolThreadForNativeCard } from './toolModel'
@@ -20,6 +22,38 @@ export function isSuccessfulActivity(block: ThreadedBlock): block is ToolThread 
 
 export function isStreamActivityThread(thread: ToolThread): boolean {
   return ['Bash', 'Read', 'Grep', 'Glob'].includes(canonicalToolName(thread.toolUse.name))
+}
+
+export function activityLogBatches(threads: ToolThread[]) {
+  const batches: { verb: string; details: string[] }[] = []
+  for (const thread of threads) {
+    const name = canonicalToolName(thread.toolUse.name)
+    const verb = name === 'Bash' ? 'Ran' : name === 'Read' ? 'Explored' : 'Searched'
+    const last = batches.at(-1)
+    const batch = last?.verb === verb ? last : { verb, details: [] as string[] }
+    if (batch !== last) batches.push(batch)
+    const text = summarizeAgentsTool(thread).replace(/^\$\s+/, '')
+    batch.details.push(name === 'Read' ? text.split(/[\\/]/).at(-1)! : text)
+  }
+  return batches.map(({ verb, details }) => {
+    const count = details.length
+    const noun = verb === 'Ran' ? 'command' : verb === 'Explored' ? 'file' : 'pattern'
+    const quantity = verb === 'Ran' && count === 1 ? '' : ` ${count} ${noun}${count === 1 ? '' : 's'}`
+    const preview = details.slice(0, 3)
+    if (count > 3) preview.push('+' + (count - 3))
+    return { verb, label: `${quantity} (${preview.join(', ')})` }
+  })
+}
+
+export function compactStreamSummary(threads: ToolThread[]): string {
+  const counts = new Map<CompactActivityKind, number>()
+  for (const thread of threads) {
+    const name = canonicalToolName(thread.toolUse.name)
+    const kind = name === 'Bash' ? shellActivityKind(toolStringParam(toolInputRecord(thread), ['command', 'cmd']) ?? '')
+      : name === 'Read' ? 'read' : name === 'LS' ? 'directory' : 'search'
+    counts.set(kind, (counts.get(kind) ?? 0) + 1)
+  }
+  return formatActivityCounts(counts)
 }
 
 export function streamActivitySummary(threads: ToolThread[]): string {
@@ -60,9 +94,7 @@ export type StreamFileUpdateData = {
   hiddenLines: number
 }
 
-const STREAM_WEB_DIFF_PREVIEW_LINES = 7
-
-function streamPatchPreview(patch: string): { lines: StreamDiffPreviewLine[]; hiddenLines: number } {
+function streamPatchPreview(patch: string, detailed: boolean): { lines: StreamDiffPreviewLine[]; hiddenLines: number } {
   const parsed: StreamDiffPreviewLine[] = []
   let oldLine = 0
   let newLine = 0
@@ -91,12 +123,12 @@ function streamPatchPreview(patch: string): { lines: StreamDiffPreviewLine[]; hi
     }
   }
   const firstChange = parsed.findIndex((line) => line.tone !== 'context')
-  const start = Math.max(firstChange - 2, 0)
-  const lines = parsed.slice(start, start + STREAM_WEB_DIFF_PREVIEW_LINES)
+  const { start, end } = streamDiffWindow(firstChange, detailed)
+  const lines = parsed.slice(start, end)
   return { lines, hiddenLines: Math.max(parsed.length - lines.length, 0) }
 }
 
-function streamInlineEditPreview(input: Record<string, unknown>): StreamDiffPreviewLine[] {
+function streamInlineEditPreview(input: Record<string, unknown>, limit: number): StreamDiffPreviewLine[] {
   const edits = Array.isArray(input.edits) ? input.edits : [input]
   const lines: StreamDiffPreviewLine[] = []
   for (const edit of edits) {
@@ -111,10 +143,11 @@ function streamInlineEditPreview(input: Record<string, unknown>): StreamDiffPrev
       lines.push({ key: `a:${lines.length}`, tone: 'addition', text })
     }
   }
-  return lines.slice(0, STREAM_WEB_DIFF_PREVIEW_LINES)
+  return lines.slice(0, limit)
 }
 
-export function streamFileUpdateData(thread: ToolThread): StreamFileUpdateData | null {
+export function streamFileUpdateData(thread: ToolThread, detailed = false): StreamFileUpdateData | null {
+  const limit = streamDiffWindow(0, detailed).end
   const normalized = normalizeToolThreadForNativeCard(thread)
   const name = canonicalToolName(normalized.toolUse.name)
   const shellChanges = thread.result?.fileChanges?.files
@@ -136,7 +169,7 @@ export function streamFileUpdateData(thread: ToolThread): StreamFileUpdateData |
       : patch.includes('+++ /dev/null') || /delete|remove/.test(kind)
         ? 'Delete'
         : 'Update'
-    const preview = streamPatchPreview(patch)
+    const preview = streamPatchPreview(patch, detailed)
     const firstPath = first.path ?? 'file'
     return {
       operation,
@@ -157,18 +190,18 @@ export function streamFileUpdateData(thread: ToolThread): StreamFileUpdateData |
       path,
       additions: content ? lineCount(content) : 0,
       deletions: 0,
-      preview: contentLines.slice(0, STREAM_WEB_DIFF_PREVIEW_LINES).map((text, index) => ({
+      preview: contentLines.slice(0, limit).map((text, index) => ({
         key: `a:${index}`,
         tone: 'addition',
         newLine: index + 1,
         text,
       })),
-      hiddenLines: Math.max(contentLines.length - STREAM_WEB_DIFF_PREVIEW_LINES, 0),
+      hiddenLines: Math.max(contentLines.length - limit, 0),
     }
   }
 
   const stats = agentsEditStats(input) ?? { additions: 0, deletions: 0 }
-  const preview = streamInlineEditPreview(input)
+  const preview = streamInlineEditPreview(input, limit)
   return {
     operation: 'Update',
     path,

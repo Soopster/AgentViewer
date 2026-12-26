@@ -41,6 +41,7 @@ export type TuiTranscriptCodeBlock = {
 }
 
 export type TuiTranscriptCard = {
+  notice?: ReturnType<typeof import('../../lib/transcriptVisibility').backgroundNotice>
   contentKind?: ReturnType<typeof import('../../lib/transcriptVisibility').transcriptContentKind>
   thinkingTranscript?: boolean
   images?: string[]

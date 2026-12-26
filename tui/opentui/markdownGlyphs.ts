@@ -18,8 +18,11 @@ const TABLE_RULES: Record<ViewCardBorder, { h: string; top: [string, string, str
 // is written during the root's render and read by each markdown block as it draws.
 let taskMarkers: ViewTaskMarkers = 'box'
 let tableBorder: ViewCardBorder = 'single'
+let innerTables = false
+export const markdownInnerTables = () => innerTables
 let taskIconSet: ViewIconSet | undefined
-export function setMarkdownGlyphs(markers: ViewTaskMarkers, border: ViewCardBorder, iconSet?: ViewIconSet): void {
+export function setMarkdownGlyphs(markers: ViewTaskMarkers, border: ViewCardBorder, iconSet?: ViewIconSet, inner = false): void {
+  innerTables = inner
   taskIconSet = iconSet
   taskMarkers = markers
   tableBorder = border

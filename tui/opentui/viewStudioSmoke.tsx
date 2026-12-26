@@ -118,6 +118,12 @@ assert.equal(customViewSpec(sharedDefault).iconSet, 'slant')
 const { visibleCardsForTranscriptView, lightweightTranscriptRows } = await import('./app/transcriptRows')
 const { scrollbackGroups } = await import('./scrollbackDocument')
 const { visibleTranscriptMessages } = await import('../../lib/transcriptVisibility')
+const imported = buildThreadedMessages(['[Bash completed]', '[Bash completed]', '[Bash failed]', '[Bash completed]'].map((text, i) =>
+  ({ ...message('assistant', text), uuid: i < 3 ? 'history:fixture:0:' + i : 'native' })))
+const expectedHistory = ['Ran 2 shell commands', '[Bash failed]', '[Bash completed]']
+assert.deepEqual(visibleTranscriptMessages(imported, BUILTIN_VIEW_SPECS.codex).map(row => row.blocks[0]?.type === 'text' && row.blocks[0].text), expectedHistory)
+assert.deepEqual(visibleCardsForTranscriptView(formatTranscriptCards(imported), BUILTIN_VIEW_SPECS.codex).map(card => card.lines[0]?.text), expectedHistory)
+assert.equal(visibleTranscriptMessages(imported, BUILTIN_VIEW_SPECS.full).length, 4)
 const visibilityMessages = buildThreadedMessages([
   { ...message('assistant', [{ type: 'thinking', thinking: 'Tracing the leak.' }]), provider: 'claude' },
   message('user', '<task-notification><task-id>check</task-id><summary>Check completed</summary></task-notification>'),
@@ -125,6 +131,7 @@ const visibilityMessages = buildThreadedMessages([
   message('assistant', 'Ordinary answer'),
 ])
 const visibilityCards = formatTranscriptCards(visibilityMessages)
+assert.deepEqual(visibilityCards[1]?.notice, { tone: 'green', text: 'Check completed' })
 assert.deepEqual(visibilityCards.map(card => card.contentKind), ['summary', 'notification', 'thinking', undefined])
 assert.match(visibilityCards[0]!.lines[0]!.text, /Tracing the leak.*summary/)
 assert.equal(visibilityCards[1]!.role, 'assistant')
@@ -147,10 +154,10 @@ for (const iconSet of ['nerd-font', 'powerline'] as const) {
 }
 const claudePreset = BUILTIN_VIEW_SPECS['claude-code']
 assert.equal(claudePreset.toolRows, 'compact-counts')
-assert.equal(claudePreset.turnBoundaries, 'summary-line')
+assert.equal(claudePreset.turnBoundaries, 'varied-line')
 assert.equal(claudePreset.workingAnimation, 'pulse')
-assert.equal(webSettingsFromSpec(claudePreset, claudePreset).density, null)
-assert.equal(webSettingsFromSpec(claudePreset, claudePreset).timelineWidth, null)
+assert.equal(webSettingsFromSpec(claudePreset, claudePreset).density, 'dense')
+assert.equal(webSettingsFromSpec(claudePreset, claudePreset).timelineWidth, 'full')
 assert.equal(webSettingsFromSpec(claudePreset, claudePreset, { density: 'dense' }).density, 'dense')
 assert.equal(webSettingsFromSpec(claudePreset, claudePreset, { textWidth: 'full' }).timelineWidth, 'full')
 assert.equal(webSettingsFromSpec({ ...claudePreset, density: 'comfortable', transcriptWidth: 'centered' }, claudePreset).timelineWidth, 'centered')
@@ -174,7 +181,7 @@ assert.equal(toolCallWidth(toolCard, '120', 200, 104), 120)
 assert.equal(toolCallWidth(toolCard, '120', 90, 80), 90)
 assert.equal(toolCallWidth({ category: 'diff' } as TuiTranscriptCard, '80', 200, 104), 80)
 assert.equal(toolCallWidth(proseCard, '80', 200, 104), null)
-assert.equal(customViewSpec(savedClaude!).turnBoundaries, 'summary-line')
+assert.equal(customViewSpec(savedClaude!).turnBoundaries, 'varied-line')
 
 const setup = await testRender(<App />, { width: 150, height: 44, kittyKeyboard: true })
 const settle = async (ms = 250) => {

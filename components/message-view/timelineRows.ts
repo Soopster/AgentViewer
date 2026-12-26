@@ -79,6 +79,7 @@ export function groupAgentsToolRows(rows: TimelineRow[], successfulOnly = false)
       groupedMessageIds: pending.map((row) => row.message.uuid),
       showSession: pending.some((row) => row.showSession),
       dimmed: pending.every((row) => row.dimmed),
+      streamCompletedAt: last.streamCompletedAt,
       streamTurnFooterHint: last.streamTurnFooterHint,
     })
     pending = []
@@ -122,7 +123,21 @@ function formatStreamElapsed(elapsedMs: number): string {
   if (minutes > 0) return `${minutes}m ${seconds}s`
   return `${seconds}s`
 }
-export function decorateStreamTurnLandmarks(rows: TimelineRow[], showLatestFooter: boolean): TimelineRow[] {
+export function decorateStreamTurnLandmarks(rows: TimelineRow[], showLatestFooter: boolean, beforeReply = false): TimelineRow[] {
+  const result = buildStreamTurnLandmarks(rows, showLatestFooter)
+  if (beforeReply) result.forEach((row, index) => {
+    const hint = row.streamTurnFooterHint || row.streamTurnHint
+    if (!hint) return
+    const target = row.streamTurnFooterHint ? index : index - 1
+    const reply = result[target]
+    if (reply?.message.role !== 'assistant' || !reply.message.blocks.some(block => block.type === 'text')
+      || reply.message.blocks.some(block => block.type === 'tool_thread')) return
+    if (target !== index) result[index] = { ...row, streamTurnHint: undefined, streamCompletedAt: undefined }
+    result[target] = { ...reply, streamTurnHint: hint, streamCompletedAt: row.streamCompletedAt, streamTurnFooterHint: undefined }
+  })
+  return result
+}
+function buildStreamTurnLandmarks(rows: TimelineRow[], showLatestFooter: boolean): TimelineRow[] {
   let turnStartedAt: number | null = null
   let turnLatestAt: number | null = null
   let hasPriorTurn = false
@@ -131,7 +146,7 @@ export function decorateStreamTurnLandmarks(rows: TimelineRow[], showLatestFoote
     if (row.message.role === 'user') {
       const elapsed = turnStartedAt != null && turnLatestAt != null ? turnLatestAt - turnStartedAt : 0
       const next = hasPriorTurn
-        ? { ...row, streamTurnHint: elapsed >= 1000 ? `Worked for ${formatStreamElapsed(elapsed)}` : '' }
+        ? { ...row, streamCompletedAt: turnLatestAt ?? undefined, streamTurnHint: elapsed >= 1000 ? `Worked for ${formatStreamElapsed(elapsed)}` : '' }
         : row
       hasPriorTurn = true
       turnStartedAt = timestamp
@@ -148,7 +163,7 @@ export function decorateStreamTurnLandmarks(rows: TimelineRow[], showLatestFoote
   const last = decorated[lastIndex]
   if (!last || last.message.role === 'user' || elapsed < 1000) return decorated
   const next = decorated.slice()
-  next[lastIndex] = { ...last, streamTurnFooterHint: `Worked for ${formatStreamElapsed(elapsed)}` }
+  next[lastIndex] = { ...last, streamCompletedAt: turnLatestAt, streamTurnFooterHint: `Worked for ${formatStreamElapsed(elapsed)}` }
   return next
 }
 function timelineRowMatchesTranscriptFilter(row: TimelineRow, filter: ActiveTranscriptFilter): boolean {

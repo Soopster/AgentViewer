@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import { DARK_THEME, LIGHT_THEME, type TuiDensity } from '../theme'
 import { act, testRender } from './testRender'
+import { BordersContext } from './app/borders'
 import { SessionRail } from './app/overlays/SessionRail'
 import { SidebarStatus } from './app/SidebarChrome'
 import { runBuildSidebarRow, type BuildSidebarRowContext } from './app/actions/sidebarRow'
@@ -37,7 +38,8 @@ assert.deepEqual(grouped(false, new Set(['history:Recent', 'history:Settled'])).
 ])
 assert.equal(grouped(true).filter(row => row.type === 'session').length, 3)
 for (const density of ['comfortable', 'balanced', 'dense'] as const satisfies readonly TuiDensity[])
-for (const width of [28, 44, 64]) for (const theme of [DARK_THEME, LIGHT_THEME]) {
+for (const [width, edges] of [[28, 'drawn'], [44, 'drawn'], [64, 'drawn'], [44, 'flush'], [28, 'inset']] as const)
+for (const theme of [DARK_THEME, LIGHT_THEME]) {
   let created = 0
   let scopeChanged = 0
   let collapsed = ''
@@ -78,10 +80,21 @@ for (const width of [28, 44, 64]) for (const theme of [DARK_THEME, LIGHT_THEME])
       sidebarRowElements={entries.map((entry, i) => runBuildSidebarRow(context, entry, i === 2))} onNewSession={() => { created++ }} onProviderPress={() => { providerPicked++ }} />
   </box>
   }
-  const setup = await testRender(<Fixture />, { width, height: 24 })
+  const setup = await testRender(<BordersContext.Provider value={edges}><Fixture /></BordersContext.Provider>, { width, height: 24 })
   try {
     await act(async () => { await setup.flush() })
     const frame = setup.captureCharFrame()
+    if (edges !== 'drawn') {
+      assert.equal(frame.split('\n')[10][0], '│', 'focused edge uses a thin line')
+      const lines = setup.captureSpans().lines
+      for (const y of [0, 10, 23]) {
+        const expected: string = edges === 'flush' ? theme.surface : theme.surface2
+        for (const span of [lines[y].spans[0], lines[y].spans.at(-1)!]) {
+          const rgb = span.bg.toInts().slice(0, 3)
+          assert.equal('#' + rgb.map(n => n.toString(16).padStart(2, '0')).join(''), expected.toLowerCase(), edges + ' rail edge at row ' + y)
+        }
+      }
+    }
     assert.match(frame, width < 34 ? /Sessions\s+Coordinator\s+\+ / : /Sessions\s+Coordinator\s+\+ New/, 'New sits at the end of the tabs row')
     assert.match(frame, /This project/)
     assert.match(frame, /Today\s+25/)
