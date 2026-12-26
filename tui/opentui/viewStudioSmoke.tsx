@@ -196,10 +196,18 @@ const press = async (key: string) => {
   act(() => { setup.mockInput.pressKey(key) }); await settle(180)
   if (process.env.STUDIO_DEBUG && studioOpen()) console.log(`after ${key}:\n` + frame().split('\n').filter((row) => row.includes('▸') || row.includes('Why does')).join('\n'))
 }
-// Sections past the ninth have no digit key, so go to the first and step with Tab.
+// Sections past the ninth have no digit key, so go to the ninth and step with Tab.
 const section = async (name: string) => {
-  await press('1')
-  for (let i = 0; i < [...VIEW_SPEC_SECTIONS, 'Plugins'].indexOf(name); i += 1) await press('\t')
+  const index = [...VIEW_SPEC_SECTIONS, 'Plugins'].indexOf(name)
+  assert.ok(index >= 0, name)
+  await press(String(Math.min(index + 1, 9)))
+  for (let i = 9; i <= index; i++) await press('\t')
+}
+const selectField = async (key: ViewSpecKey) => {
+  const field = VIEW_SPEC_FIELDS.find(candidate => candidate.key === key)!
+  await section(field.section)
+  const index = VIEW_SPEC_FIELDS.filter(candidate => candidate.section === field.section).indexOf(field)
+  for (let i = 0; i < index; i += 1) { act(() => { setup.mockInput.pressKey('j') }); await settle(30) }
 }
 const pressEnter = async () => { act(() => { setup.mockInput.pressEnter() }); await settle(250) }
 const pressEscape = async () => { act(() => { setup.mockInput.pressEscape() }); await settle(250) }
@@ -245,9 +253,7 @@ try {
     if (!studioOpen() || !frame().includes(`${label} copy`)) fail(`View Studio did not open the ${label} draft`)
     if (!frame().includes(isCodex ? 'Ran npm run build' : 'Ran 1 shell command')) fail('the specimen did not preview the tool row style')
     if (!frame().includes(isCodex ? 'Worked for 2m' : ' · done ')) fail('the specimen did not preview the new turn summary')
-    await section('Composer')
-    const animation = VIEW_SPEC_FIELDS.filter(field => field.section === 'Composer').findIndex(field => field.key === 'workingAnimation')
-    for (let i = 0; i < animation; i += 1) await press('j')
+    await selectField('workingAnimation')
     if (!frame().includes('preview · working animation') || !frame().includes(isCodex ? 'status text' : 'subtle pulse')) fail('Studio did not preview the working animation setting')
     await press(isCodex ? 'h' : 'l')
     if (!frame().includes('steady')) fail('Studio did not offer the steady indicator')
@@ -276,6 +282,13 @@ try {
   if (!studioOpen()) fail('n in the v menu did not open the View Studio')
   if (!frame().includes('Base  ‹')) fail('the studio shows no base')
   if (!frame().includes('STREAM copy')) fail('a view cloned from STREAM is not named after it')
+
+  const tabs = setup.renderer.root.findDescendantById('view-studio-tabs')!
+  for (const name of VIEW_SPEC_SECTIONS) {
+    const tab = setup.renderer.root.findDescendantById('view-studio-tab:' + name)!
+    assert.ok(tab.y >= tabs.y && tab.y < tabs.y + tabs.height, name + ' fits the tab area')
+    assert.equal(frame().split('\n')[tab.y]?.slice(tab.x, tab.x + name.length), name)
+  }
 
   // Plugin settings get the keys while open and preserve the transcript draft.
   await section('Plugins')
@@ -363,13 +376,8 @@ try {
   await act(async () => { draftInput.setText('') })
   // ── the bottom strip reaches the live dock ──
   {
-    await section('Strip')
-    const composerFields = VIEW_SPEC_FIELDS.filter(field => field.section === 'Strip')
-    let row = 0
     const change = async (key: ViewSpecKey) => {
-      const target = composerFields.findIndex(field => field.key === key)
-      for (; row < target; row += 1) { act(() => { setup.mockInput.pressKey('j') }); await settle(30) }
-      for (; row > target; row -= 1) { act(() => { setup.mockInput.pressKey('k') }); await settle(30) }
+      await selectField(key)
       await press('l')
     }
     await change('stripBadge')
@@ -391,7 +399,7 @@ try {
     // Back to as shipped, so the saved view and later checks are unaffected.
     for (const key of ['stripEffort', 'stripLabels', 'stripBadge'] as const) {
       await change(key)
-      const field = composerFields.find(candidate => candidate.key === key)!
+      const field = VIEW_SPEC_FIELDS.find(candidate => candidate.key === key)!
       for (let i = 2; i < field.options.length; i += 1) await press('l')
     }
   }
@@ -401,16 +409,10 @@ try {
   await focusIconField('scrollbarIconSet')
   await press('l')
   if (!/Scrollbar icons\s+‹ Nerd Font ›/.test(frame())) fail('Scrollbar icons did not cycle to Nerd Font')
-  // Layout → Cursor: none (stored below; the built-in parity smoke covers how it draws).
-  await section('Layout')
-  await press('j')
+  await selectField('cursor')
   await press('l')
   if (!frame().includes('none (scroll)')) fail('Cursor did not cycle to none')
-  const layout = VIEW_SPEC_FIELDS.filter(field => field.section === 'Layout')
-  for (let i = 1; i < layout.findIndex(field => field.key === 'scrollbarStyle'); i += 1) {
-    act(() => { setup.mockInput.pressKey('j') })
-    await settle(30)
-  }
+  await selectField('scrollbarStyle')
   await press('l')
   await press('l')
   if (!/Scrollbar style\s+‹ Pill ›/.test(frame())) fail('Scrollbar style did not cycle to Pill')
@@ -504,15 +506,9 @@ try {
   // ── a Panels pin: this view hides the session rail ──
   await press('v')
   await press('c')
-  // Composer: a square dock border; Layout: no scrollbar.
+  // Composer: a square dock border; Scroll: no scrollbar.
   const dockRow = () => frame().split('\n').find((row) => row.includes('To:')) ?? ''
   if (!dockRow().trimStart().startsWith('╭')) fail('the dock does not start rounded')
-  const selectField = async (key: ViewSpecKey) => {
-    const field = VIEW_SPEC_FIELDS.find(candidate => candidate.key === key)!
-    await section(field.section)
-    const index = VIEW_SPEC_FIELDS.filter(candidate => candidate.section === field.section).indexOf(field)
-    for (let i = 0; i < index; i += 1) await press('j')
-  }
   await selectField('composerBorder')
   await press('l')
   if (!/Dock border\s+‹ square ›/.test(frame())) fail('Dock border did not cycle to square')
@@ -567,7 +563,9 @@ try {
     await act(async () => { await setup.mockMouse.click(x, y, button as never) })
     await settle(200)
   }
-  await click('Pins')
+  await click('Panels')
+  if (!frame().includes('Borderless focus')) fail('Panels did not show focus controls')
+  await click('Layout')
   if (!frame().includes('Density')) fail('clicking a section tab did not switch to it')
   await click('Density')
   if (!/Density\s+‹ comfortable ›/.test(frame())) fail('clicking a field did not cycle its value')

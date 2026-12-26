@@ -1882,8 +1882,8 @@ presentation, and that difference is preserved as `agentCards: 'none'`).
   fill/fit/compact/wide, close buttons, numbers, icons, separators, title source). Labels are built in
   `runTabOptions`. The styles are drawn by `SessionTabConnection`'s post-process pass, and `tabStripSmoke`
   pins each one. Tabs stay uniform width (tab-select requires it), so "fit" means the width of the longest
-  title, not a width per tab. The studio's sixth section is **Pins** (it was Overrides): global settings a
-  view holds while it is shown.
+  title, not a width per tab. View Studio groups per-view overrides with the settings they affect,
+  including density in Layout, sticky prompts in Scroll and diff layout in Diffs.
 - **No built-in behaviour is keyed on a view id any more, except ENGINEERING's workspace frame and state
   scope.** ENGINEERING's prompt navigation bar (`promptNavigation`, which replaces the floating sticky
   prompt) and its clickable scroll markers (`scrollMarkerJump`) are fields. AGENTS' rail `e` follows

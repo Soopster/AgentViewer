@@ -24,7 +24,8 @@ type Props = {
   onClose: () => void
 }
 
-const sectionFields = (section: ViewSpecSection) => VIEW_SPEC_FIELDS.filter((field) => field.section === section)
+const webSections = VIEW_SPEC_SECTIONS.filter(name =>
+  VIEW_SPEC_FIELDS.some(field => field.section === name && WEB_VIEW_FIELDS.has(field.key)))
 
 function setField(draft: CustomView, field: ViewSpecField, value: ViewSpec[keyof ViewSpec]): CustomView {
   const overrides: Record<string, unknown> = { ...draft.overrides }
@@ -125,7 +126,9 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
 
   const spec = draft ? customViewSpec(draft) : null
   const base = draft ? BUILTIN_VIEW_SPECS[draft.base] : null
-  const fields = sectionFields(section).filter((field) => !webOnly || WEB_VIEW_FIELDS.has(field.key))
+  const sections = webOnly ? webSections : VIEW_SPEC_SECTIONS
+  const activeSection = sections.includes(section) ? section : 'Layout'
+  const fields = VIEW_SPEC_FIELDS.filter(field => field.section === activeSection && (!webOnly || WEB_VIEW_FIELDS.has(field.key)))
   const changes = spec && base ? VIEW_SPEC_FIELDS.filter((field) => spec[field.key] !== base[field.key]) : []
   // A built-in can be reset only once it has edits; a custom view can be deleted once saved.
   const existing = draft && (draft.builtin ? Boolean(library.builtins[draft.base]) : library.views.some((view) => view.id === draft.id))
@@ -191,15 +194,15 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
             )}
           </div>
           <nav style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: '8px 14px', borderBottom: '1px solid var(--border)' }}>
-            {VIEW_SPEC_SECTIONS.map((name) => (
-              <button key={name} type="button" onClick={() => setSection(name)}
-                style={{ ...button(name === section ? 'primary' : 'plain'), padding: '3px 8px' }}>{name}</button>
+            {sections.map((name) => (
+              <button key={name} type="button" aria-pressed={name === activeSection} onClick={() => setSection(name)}
+                style={{ ...button(name === activeSection ? 'primary' : 'plain'), padding: '3px 8px' }}>{name}</button>
             ))}
             <label style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--text-3)' }}>
               <input type="checkbox" checked={webOnly} onChange={(event) => setWebOnly(event.target.checked)} /> web only
             </label>
           </nav>
-          <div style={{ overflowY: 'auto', flex: 1, padding: '6px 0' }}>
+          <div key={activeSection} style={{ overflowY: 'auto', flex: 1, padding: '6px 0' }}>
             {fields.map((field) => {
               const changed = spec![field.key] !== base![field.key]
               const here = WEB_VIEW_FIELDS.has(field.key)

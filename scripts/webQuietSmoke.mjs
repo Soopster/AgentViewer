@@ -123,7 +123,19 @@ async function run() {
     await page.getByText('View settings…').click()
     await page.getByTestId('open-view-studio').click()
     await page.getByRole('button',{name:/^Codex/i}).first().locator('..').getByTitle('Customise this view').click()
-    await page.locator('nav').getByRole('button', {name:'Layout',exact:true}).click()
+    const studio = page.getByTestId('web-view-studio')
+    const tab = name => studio.locator('nav').getByRole('button', {name, exact:true})
+    for (const [name, label] of [['Scroll','Scrollbar'], ['Text','Terminal code blocks'], ['Diffs','Diff layout'], ['Activity','Working animation'], ['Stats','Strip cost']]) {
+      await tab(name).click()
+      await studio.getByLabel(label, {exact:true}).waitFor()
+    }
+    await tab('Behaviour').click()
+    const webOnly = studio.getByLabel('web only')
+    await webOnly.check()
+    assert.equal(await tab('Behaviour').count(), 0)
+    assert.equal(await tab('Layout').getAttribute('aria-pressed'), 'true')
+    await webOnly.uncheck()
+    await tab('Layout').click()
     const theme = page.getByLabel('View theme', {exact:true})
     assert.equal(await theme.inputValue(), JSON.stringify('canvas-slate'))
     await theme.selectOption(JSON.stringify('light'))
@@ -202,7 +214,7 @@ async function run() {
     ['Rail','Session cards','.av-compact-session-project'],
     ['Rail','Activity sidebar','.av-activity-search'],
     ['Composer','Compact composer','.av-compact-model'],
-    ['Messages','System typography','[data-system-typography="true"]'],
+    ['Text','System typography','[data-system-typography="true"]'],
     ['Tools','Group successful tools','.av-activity-summary'],
     ['Panels','Review tabs','[data-review-tabs="true"]'],
   ]) {
@@ -245,8 +257,8 @@ async function run() {
   await change('Rail','Expand Settled',false)
   assert.equal(await page.getByRole('button',{name:/^Settled/}).getAttribute('aria-expanded'),'false')
   await change('Rail','Expand Settled',true)
-  await change('Messages','Prose size','18')
-  await change('Messages','Line spacing','1.5')
+  await change('Text','Prose size','18')
+  await change('Text','Line spacing','1.5')
   assert.equal(await css('.av-message-prose','fontSize'),'18px')
   assert.equal(await css('.av-message-prose','lineHeight'),'27px')
   await change('Messages','Prompt shape','compact')

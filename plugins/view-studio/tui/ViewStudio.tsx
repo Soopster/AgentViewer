@@ -140,8 +140,18 @@ export function ViewStudioOverlay(props: Props) {
 
   const inner = width - 2
   const labelWidth = 22
-  // Rows: border 2, name, base, rule, tabs (two, they wrap), rule, help 2, changes 2, rule, specimen label, specimen, rule, footer.
-  const chromeRows = 2 + 2 + 1 + 2 + 1 + 2 + 2 + 1 + 1 + 1 + 1
+  // Budget the same padding and inter-tab margins as the wrapping tab bar.
+  let tabRows = 1
+  let used = 0
+  for (const [index, name] of VIEW_SPEC_SECTIONS.entries()) {
+    const cells = name.length + Number(index < VIEW_SPEC_SECTIONS.length - 1)
+    if (used && used + cells > inner - 2) {
+      tabRows++
+      used = 0
+    }
+    used += cells
+  }
+  const chromeRows = 14 + tabRows
   // As tall as its content (the longest section, so tabs do not resize it), never taller than given.
   const panelHeight = Math.min(height, chromeRows + MOST_FIELDS + SPECIMEN_MAX_ROWS)
   const listRows = Math.max(Math.min(MOST_FIELDS, panelHeight - chromeRows - (spec.paddedPrompts ? 19 : spec.terminalComposer ? 17 : SPECIMEN_MIN_ROWS)), Math.min(3, fields.length))
@@ -155,7 +165,7 @@ export function ViewStudioOverlay(props: Props) {
 
   const pluginRow = Math.min(rowIndex, plugins.length - 1)
   // The plugin list shares the name, base and tabs, and has its own help and footer.
-  const pluginRows = Math.max(1, panelHeight - 12)
+  const pluginRows = Math.max(1, panelHeight - 10 - tabRows)
   const pluginStart = Math.max(0, pluginRow - pluginRows + 1)
   return (
     <box ref={boxRef} id="view-studio" position="absolute" top={top} right={1} width={width} height={panelHeight}
@@ -176,7 +186,7 @@ export function ViewStudioOverlay(props: Props) {
           </text>
           <text fg={theme.dim} wrapMode="none">{draft.builtin ? '  built-in view' : renaming ? '  ⏎ done' : '  r rename'}</text>
         </box>
-        {plugins.length ? <WindowButton id="view-studio-tab:Plugins" label="9 Plugins" theme={theme}
+        {plugins.length ? <WindowButton id="view-studio-tab:Plugins" label="Plugins" theme={theme}
           background={showingPlugins ? theme.surface3 : theme.surface} foreground={showingPlugins ? theme.cyan : theme.muted}
           onPress={() => { setRenaming(false); switchSection(PLUGINS_SECTION) }} /> : null}
       </box>
@@ -194,11 +204,11 @@ export function ViewStudioOverlay(props: Props) {
         )}
       </box>
       <Rule theme={theme} width={inner} />
-      <box id="view-studio-tabs" height={2} paddingX={1} flexDirection="row" flexWrap="wrap">
+      <box id="view-studio-tabs" height={tabRows} flexShrink={0} paddingX={1} flexDirection="row" flexWrap="wrap">
         {VIEW_SPEC_SECTIONS.map((name, index) => (
           <box key={name} id={`view-studio-tab:${name}`} marginRight={index === VIEW_SPEC_SECTIONS.length - 1 ? 0 : 1} onMouseDown={() => switchSection(index)}>
             <text fg={index === activeSection ? theme.cyan : theme.muted} bg={index === activeSection ? theme.surface3 : undefined} wrapMode="none">
-              {inner < 54 && name === 'Composer' ? 'Compose' : name}
+              {name}
             </text>
           </box>
         ))}

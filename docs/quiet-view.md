@@ -1,15 +1,16 @@
 # Quiet view
 
-Quiet is a View Studio preset. Custom views and plugin views can use the same fields. Start from Quiet in **Views → Customise** or enable individual controls on a copy of Full. Turn off **Layout → Black canvas** to use your theme's palette.
+Quiet is a View Studio preset. Custom views and plugin views can use the same fields. Start from Quiet in **Views → Customise** or enable individual controls on a copy of Full. Set **Layout → View theme** to **global** to use your theme's palette.
 
 **Centered** limits the transcript and keeps the reader-width composer aligned with it. Quiet starts at 736 pixels on Web and 80 prose columns on OpenTUI. **Full width** uses the available pane between sidebars.
 
 | Section | Shared options | Web rendering options |
 | --- | --- | --- |
-| Layout | Black canvas, centered welcome | Centered width in pixels |
+| Layout | View theme, centered welcome | Centered width in pixels, single row header, toolbar icons |
 | Rail | Activity sidebar, session cards, card metadata, neutral selection, provider icons, history at bottom, sidebar actions, expand Recent, expand Settled | |
-| Tabs | Selected tab, title and style | Single row header, toolbar icons |
-| Messages | Message layout, prompt shape, limit bubble width, attachment labels | System typography, prose size, line spacing |
+| Tabs | Selected tab, title and style | |
+| Messages | Message layout, prompt shape, limit bubble width, attachment labels | |
+| Text | Terminal code blocks, internal table rules | System typography, prose size, line spacing |
 | Tools | Group successful tools, tight tool spacing, muted successes | Compact tool rows |
 | Composer | Compact composer, usage limit banner, dock height and border | Composer corners |
 | Panels | Side panel | Review tabs |
