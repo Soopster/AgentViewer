@@ -1,0 +1,52 @@
+{
+  "name": "pack-review-council",
+  "description": "Read-only specialist reviews and a consolidated findings report.",
+  "argsHint": "Describe the task, relevant repository paths, and acceptance criteria.",
+  "maxAgents": 4,
+  "requireReview": true,
+  "phases": [
+    {
+      "title": "Independent reviews",
+      "tasks": [
+        {
+          "key": "correctness",
+          "title": "Review correctness and regressions",
+          "detail": "Read-only review of {{args}}: inspect behavior, edge cases, and regression risks. Support findings with code references and concrete triggers. Do not edit files or publish comments.",
+          "role": "teammate",
+          "verifyCommands": []
+        },
+        {
+          "key": "security",
+          "title": "Review trust boundaries",
+          "detail": "Read-only review of {{args}}: inspect relevant input validation, permissions, secret handling, and external interfaces. Report concrete risks with evidence. Do not edit files or publish comments.",
+          "role": "teammate",
+          "verifyCommands": []
+        },
+        {
+          "key": "performance",
+          "title": "Review performance and maintainability",
+          "detail": "Read-only review of {{args}}: inspect actual performance risks, resource lifetimes, concurrency, and maintainability. Separate measured evidence from hypotheses. Do not edit files or publish comments.",
+          "role": "teammate",
+          "verifyCommands": []
+        }
+      ]
+    },
+    {
+      "title": "Synthesize",
+      "tasks": [
+        {
+          "key": "synthesis",
+          "title": "Consolidate and prioritize findings",
+          "detail": "Consolidate the independent reviews of {{args}}. Deduplicate findings, validate their evidence, rank by impact, and distinguish confirmed defects from questions. Return one report; do not modify code or publish comments.",
+          "role": "lead",
+          "dependsOn": [
+            "correctness",
+            "security",
+            "performance"
+          ],
+          "verifyCommands": []
+        }
+      ]
+    }
+  ]
+}

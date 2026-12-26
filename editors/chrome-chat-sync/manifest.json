@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Agent Viewer chat sync",
+  "version": "0.1.0",
+  "minimum_chrome_version": "105",
+  "description": "Copies your Claude.ai and ChatGPT conversations into Agent Viewer on this computer.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1506uoZIiSaKxio0ude6U9RSF9gXj0BSLo/ZY+7nSrbuvGIyttfYGTD6L2mbNXyBgKECQl41pFttv19QSLNh3IR8mEn1xLHhW9dqHUO66nioAlKCQVdfaxifk3770fzBJzPkBSz+M1TTAfXIiJ1Pqs//3PpFosoUKN1SIAso5XFuoBysJOuM4edMUXL/H0IwiZBMJIrDaG560nBYIpsBOj42xeFPLsOl6wRe7Dd//b48OmkOMh3sXL+YUXs9zrJOlwxggPiL6f+IrLq2mQaHbW/LxaLdraLLuIil0mT/1kR9jd+FHx7P98/9HN7SingZDleYC3VWGdjxejeghUVXGQIDAQAB",
+  "host_permissions": [
+    "https://claude.ai/*",
+    "https://chatgpt.com/*"
+  ],
+  "permissions": [
+    "scripting",
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Sync chats to Agent Viewer"
+  }
+}

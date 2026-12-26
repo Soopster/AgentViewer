@@ -1,0 +1,29 @@
+id = "agent-viewer.herdr"
+name = "Agent Viewer"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Open structured conversations, worktree review, and Agent Viewer teams from Herdr."
+platforms = ["linux", "macos"]
+
+[[actions]]
+id = "overview"
+title = "Agent Viewer"
+command = ["node", "launcher.mjs", "open", "overview"]
+
+[[actions]]
+id = "conversation"
+title = "Inspect conversation in Agent Viewer"
+contexts = ["pane"]
+command = ["node", "launcher.mjs", "open", "conversation"]
+
+[[actions]]
+id = "team"
+title = "Open team in Agent Viewer"
+contexts = ["pane"]
+command = ["node", "launcher.mjs", "open", "team"]
+
+[[panes]]
+id = "viewer"
+title = "Agent Viewer"
+placement = "overlay"
+command = ["node", "launcher.mjs", "view"]

@@ -1,9 +1,67 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  // Keep the Agent SDK as a server-side external — it uses Node.js APIs
-  // (filesystem, process spawning) that can't be bundled for the browser
-  serverExternalPackages: ['@anthropic-ai/claude-agent-sdk'],
+  // Traces a pruned production node_modules for packaging (e.g. the Tauri
+  // desktop sidecar); keep serverExternalPackages/node:sqlite indirection
+  // working under standalone tracing — see CLAUDE.md's node:sqlite note.
+  output: 'standalone',
+  outputFileTracingIncludes: {
+    '/api/proof': ['./lib/proof/*.mjs'],
+    // Code Graph loads its grammar wasm by path at run time.
+    '/api/code-graph': ['./tui/tree-sitter-assets/{typescript,typescriptreact,javascript,csharp,python,go,rust}/*.wasm'],
+    // The SDK resolves its optional platform package at runtime.
+    '/api/sessions': [`./node_modules/@microsoft/copilot-sdk-${process.platform}*-${process.arch}/**/*`, './tui/tree-sitter-assets/{typescript,typescriptreact,javascript,csharp,python,go,rust}/*.wasm'],
+    // The editor resolves this native server at runtime; static tracing cannot
+    // infer the platform-specific package name from the native resolver.
+    '/api/editor/lsp': [`./node_modules/@typescript/typescript-${process.platform}-${process.arch}/**/*`],
+  },
+  // Non-packaging directories the tracer otherwise sweeps into the
+  // standalone output: .agent-viewer-data is gitignored runtime state
+  // (search index, coord worktrees, tags) whose nested worktree symlinks
+  // fail to copy; .git and src-tauri/** are source-control/build-tool
+  // metadata, and src-tauri/resources + src-tauri/target/release are this
+  // same standalone output from a *previous* build, so leaving them
+  // unexcluded lets each rebuild sweep up the last one's artifacts —
+  // confirmed by finding a stray .git/info/exclude nested three levels
+  // deep inside a rebuilt src-tauri/resources/next-standalone/.
+  // Matched against every route and the instrumentation hook, so `**` rather
+  // than `*`. Agent checkouts under .claude hold thousands of files, and
+  // .agent-viewer-data holds the remote-access credential: neither may be
+  // traced into the packaged output.
+  outputFileTracingExcludes: {
+    '**': ['.agent-viewer-data/**', '.agent-viewer-worktrees/**', '.claude/**', '.opencode/**', '.git/**', '.remember/**', 'src-tauri/**', 'design/**'],
+  },
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'recharts'],
+    // Persisting the dev graph costs about 900 MiB of settled RSS on a warmed
+    // route workload. Recompile after dev restarts and keep the build cache.
+    turbopackFileSystemCacheForDev: false,
+    // Server source maps cost about 270 MiB of dev server memory. Set the
+    // variable to debug a server stack trace against its source.
+    serverSourceMaps: process.env.AGENT_VIEWER_SERVER_SOURCE_MAPS === '1',
+  },
+  logging: {
+    browserToTerminal: 'warn',
+  },
+  devIndicators: false,
+  turbopack: {
+    rules: {
+      '**/plugins/themes-*/manifest.ts': { condition: 'browser', loaders: ['./lib/build/strip-theme-payload-loader.cjs'], as: '*.ts' },
+    },
+  },
+  // Keep agent SDKs as server-side externals — they use Node.js APIs and native
+  // modules (filesystem, process spawning, Koffi) that Turbopack cannot bundle.
+  serverExternalPackages: [
+    'playwright-core',
+    '@lydell/node-pty',
+    // Loads grammar .wasm files by path at runtime (lib/codeGraph/parse.ts); bundling would not carry them.
+    'web-tree-sitter',
+    '@anthropic-ai/claude-agent-sdk',
+    '@earendil-works/pi-coding-agent',
+    '@earendil-works/pi-agent-core',
+    '@earendil-works/pi-ai',
+    '@microsoft/copilot-sdk',
+  ],
 }
 
 export default nextConfig

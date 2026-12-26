@@ -1,0 +1,12 @@
+.preview { display:flex; flex:1; flex-direction:column; min-width:0; min-height:0; background:var(--bg); color:var(--text); font-size:12px; overflow:auto }
+.row { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:6px 8px; background:var(--surface); border-bottom:1px solid var(--border) }
+.row button, .row input { display:flex; align-items:center; padding:0 8px; height:28px; background:var(--surface-2); border:1px solid var(--border); border-radius:6px; color:var(--text) }
+.row button { cursor:pointer }
+.row button:disabled { opacity:.45; cursor:default }
+.row button:enabled:hover, .row button[aria-pressed=true] { border-color:var(--cyan); color:var(--cyan) }
+.row form, .row input { flex:1; min-width:80px; width:100% }
+.hint { color:var(--text-2); padding:7px 10px; overflow-wrap:anywhere; max-height:96px; overflow:auto; flex-shrink:0 }
+.stage { overflow:auto; flex:1; min-height:130px; padding:4px }
+.stage canvas { width:100%; display:block; touch-action:none; outline-offset:2px }
+.stage canvas:focus { outline:1px solid var(--cyan) }
+.region { position:absolute; pointer-events:none; border:2px solid #ff4161; background:#ff416118 }

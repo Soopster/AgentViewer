@@ -1,0 +1,223 @@
+import { extractStreamingAssistantText as extractSharedAssistantText, shouldReplaceLiveAssistantText as shouldReplaceSharedAssistantText } from '../../../lib/composerStream'
+export { createSseFrameReader, extractSseFrames, extractStreamingReasoningText } from '../../../lib/composerStream'
+import type { PendingPermission, PendingQuestionAnswers } from '../../../lib/permissions'
+import type { ThreadedMessage } from '../../../lib/threading'
+import type { ContentBlock, ToolResultBlock, ToolUseBlock, Session } from '../../../lib/types'
+import type { TuiLiveToolActivity } from './types'
+import { liveMessageSessionKey } from '../liveTranscriptState'
+import { persistedTurnProgress } from '../messageFingerprint'
+import { extractCodexTurnPlanText, holdsTool } from '../../../lib/liveStreamRows'
+export { appendCodexLiveToolOutput, bindClaudeLiveRows, codexLiveTextUuid, extractCodexVisibleAssistantText, makeLiveAssistantTextMessage, shouldReplaceCodexVisibleAssistantText, streamEventIndex, updateLiveToolThreadInput } from '../../../lib/liveStreamRows'
+
+// Append-only reasoning/thinking deltas, kept separate from the answer so the
+// composer can stream them as a distinct dim channel (matching the native CLIs).
+
+export function extractStreamingAssistantText(payload: unknown): string | null {
+  if (!payload || typeof payload !== 'object') return null
+  const record = payload as Record<string, unknown>
+
+  if (record.type === 'codex_turn_plan_updated') {
+    return extractCodexTurnPlanText(record)
+  }
+
+  if (record.type === 'codex_error') {
+    const error = record.error
+    if (!error || typeof error !== 'object') return null
+    const errorRecord = error as Record<string, unknown>
+    const message = typeof errorRecord.message === 'string' ? errorRecord.message : ''
+    const details = typeof errorRecord.additionalDetails === 'string' ? errorRecord.additionalDetails : ''
+    return [message, details].filter(Boolean).join('\n\n') || null
+  }
+
+  if (record.type === 'codex_realtime_transcript_delta') {
+    return record.role === 'assistant' && typeof record.delta === 'string'
+      ? record.delta
+      : null
+  }
+
+  if (record.type === 'codex_realtime_transcript_done') {
+    return record.role === 'assistant' && typeof record.text === 'string'
+      ? record.text
+      : null
+  }
+
+  return extractSharedAssistantText(payload)
+}
+export function shouldReplaceLiveAssistantText(payload: unknown): boolean {
+  if (!payload || typeof payload !== 'object') return false
+  const { type } = payload as Record<string, unknown>
+  return type === 'codex_error' || type === 'codex_turn_plan_updated'
+    || type === 'codex_realtime_transcript_done' || shouldReplaceSharedAssistantText(payload)
+}
+// Attach a tool's real result to its live card. Until this lands the card
+// keeps `result: null`, which the formatters render as a compact running
+// state — a streaming tool is genuinely still running once its input has
+// finished streaming, so it must not be dressed up as complete.
+export function applyLiveToolResult(messages: ThreadedMessage[], result: ToolResultBlock): ThreadedMessage[] {
+  return messages.map((message) => {
+    if (!holdsTool(message, result.tool_use_id)) return message
+    return {
+      ...message,
+      blocks: message.blocks.map((block) => block.type === 'tool_thread' && !block.result
+        ? { ...block, result }
+        : block),
+    }
+  })
+}
+function codexLiveToolLabel(item: Record<string, unknown>): string | null {
+  switch (item.type) {
+    case 'commandExecution':
+      return 'Bash'
+    case 'fileChange':
+      return 'FileChange'
+    case 'mcpToolCall':
+      return typeof item.tool === 'string' && item.tool.trim()
+        ? item.tool
+        : 'MCP'
+    case 'dynamicToolCall':
+      return typeof item.tool === 'string' && item.tool.trim()
+        ? item.tool
+        : 'DynamicTool'
+    case 'collabAgentToolCall':
+      return 'Agent'
+    case 'webSearch':
+      return 'WebSearch'
+    case 'imageView':
+      return 'ImageView'
+    case 'imageGeneration':
+      return 'ImageGeneration'
+    case 'contextCompaction':
+      return 'ContextCompaction'
+    case 'hookPrompt':
+      return 'Hook'
+    default:
+      return null
+  }
+}
+export function extractCodexLiveToolActivity(payload: Record<string, unknown>): TuiLiveToolActivity | null {
+  if (payload.type !== 'codex_item_started' && payload.type !== 'codex_item_completed') return null
+  const item = payload.item
+  if (!item || typeof item !== 'object') return null
+  const itemRecord = item as Record<string, unknown>
+  const label = codexLiveToolLabel(itemRecord)
+  if (!label) return null
+  const itemId = typeof itemRecord.id === 'string' && itemRecord.id
+    ? itemRecord.id
+    : typeof payload.itemId === 'string' && payload.itemId
+      ? payload.itemId
+      : label
+  return {
+    key: itemId,
+    label,
+    status: payload.type === 'codex_item_completed' ? 'done' : 'running',
+  }
+}
+export function applyLiveToolActivity(prev: TuiLiveToolActivity[], activity: TuiLiveToolActivity): TuiLiveToolActivity[] {
+  const existingIndex = prev.findIndex((entry) => entry.key === activity.key)
+  if (existingIndex === -1) return [...prev, activity]
+  return prev.map((entry, index) => index === existingIndex ? activity : entry)
+}
+function codexQuestionMessageUuid(permissionId: string): string {
+  return `live-tool:codex-question:${permissionId}`
+}
+export function codexQuestionLiveMessage(
+  permission: PendingPermission,
+  targetSession: Session): ThreadedMessage | null {
+  const questions = permission.questions ?? []
+  if (permission.provider !== 'codex'
+    || permission.toolName !== 'item/tool/requestUserInput'
+    || questions.length === 0) return null
+
+  const toolUseId = `${codexQuestionMessageUuid(permission.id)}:tool`
+  return {
+    role: 'assistant',
+    uuid: codexQuestionMessageUuid(permission.id),
+    sessionId: permission.sessionId ?? targetSession.sessionId,
+    provider: 'codex',
+    blocks: [{
+      type: 'tool_thread',
+      toolUse: {
+        type: 'tool_use',
+        id: toolUseId,
+        name: 'AskUserQuestion',
+        input: {
+          questions: questions.map((question) => ({
+            id: question.id,
+            header: question.header,
+            question: question.question,
+            multiSelect: question.multiSelect,
+            options: question.options,
+          })),
+        },
+      },
+      result: null,
+    }],
+  }
+}
+export function completeCodexQuestionLiveMessage(
+  messages: ThreadedMessage[],
+  permission: PendingPermission,
+  answers: PendingQuestionAnswers | null): ThreadedMessage[] {
+  if (permission.provider !== 'codex' || permission.toolName !== 'item/tool/requestUserInput') return messages
+  const messageUuid = codexQuestionMessageUuid(permission.id)
+  const toolUseId = `${messageUuid}:tool`
+  const displayAnswers = Object.fromEntries((permission.questions ?? []).flatMap((question) => {
+    const values = answers?.[question.id ?? question.question]
+    return values && values.length > 0 ? [[question.question, values.join(', ')]] : []
+  }))
+  return messages.map((message) => message.uuid !== messageUuid ? message : {
+    ...message,
+    blocks: message.blocks.map((block) => block.type !== 'tool_thread' || block.toolUse.id !== toolUseId ? block : {
+      ...block,
+      result: {
+        type: 'tool_result',
+        tool_use_id: toolUseId,
+        content: answers ? JSON.stringify({ answers: displayAnswers }) : 'Question skipped by user.',
+        is_error: answers ? undefined : true,
+      },
+    }),
+  })
+}
+export function hasLiveAssistantMessage(messages: ThreadedMessage[], key: string): boolean {
+  return messages.some((message) => liveMessageSessionKey(message) === key && message.role === 'assistant')
+}
+export function isLiveAssistantTextMessage(message: ThreadedMessage): boolean {
+  return message.role === 'assistant'
+    && message.blocks.some((block) => block.type === 'text' && block.text.length > 0)
+}
+export function hasPersistedAssistantAfterBaseline(rawMessages: import('../../../lib/types').SessionMessage[], baselineCount: number): boolean {
+  return persistedTurnProgress(rawMessages, baselineCount).assistant
+}
+/**
+ * Whether the persisted rows hold the whole of a turn whose stream has ended.
+ * A reply is the usual sign; a user `!command` (Codex, OpenCode) has none —
+ * its input and output rows are both user rows — so two or more new rows count
+ * too. A lone new row is still only the prompt, and waits for its reply.
+ */
+export function persistedTurnSettled(rawMessages: import('../../../lib/types').SessionMessage[], baselineCount: number): boolean {
+  return persistedTurnProgress(rawMessages, baselineCount).settled
+}
+export function hasPersistedUserAfterBaseline(rawMessages: import('../../../lib/types').SessionMessage[], baselineCount: number): boolean {
+  return persistedTurnProgress(rawMessages, baselineCount).user
+}
+export function makeLiveUserMessage(session: Session, text: string, uuid = 'live-user'): ThreadedMessage {
+  return {
+    role: 'user',
+    uuid,
+    sessionId: session.sessionId,
+    providerInstanceId: session.providerInstanceId,
+    provider: session.provider ?? 'claude',
+    blocks: [{ type: 'text', text }],
+  }
+}
+export function formatTimeGap(deltaMs: number): string | null {
+  if (!Number.isFinite(deltaMs) || deltaMs < 30 * 60 * 1000) return null
+  const minutes = Math.round(deltaMs / 60000)
+  if (minutes < 90) return `${minutes}m later`
+  const hours = Math.round(minutes / 60)
+  if (hours < 36) return `${hours}h later`
+  return `${Math.round(hours / 24)}d later`
+}
+export function isDurableSessionMessage(message: import('../../../lib/types').SessionMessage): boolean {
+  return message.ephemeral !== true
+}

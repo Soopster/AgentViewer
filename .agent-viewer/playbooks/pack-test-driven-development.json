@@ -1,0 +1,67 @@
+{
+  "name": "pack-test-driven-development",
+  "description": "Behavior-first red/green/refactor workflow.",
+  "argsHint": "Describe the task, relevant repository paths, and acceptance criteria.",
+  "maxAgents": 4,
+  "requirePlanApproval": true,
+  "requireReview": true,
+  "phases": [
+    {
+      "title": "Red",
+      "tasks": [
+        {
+          "key": "red",
+          "title": "Write a meaningful failing test",
+          "detail": "Define the requested observable behavior for {{args}} using the repository’s existing test conventions. Add a focused test and demonstrate that it fails for the intended reason before changing production behavior. If the task is unsuitable for automated testing, explain the limitation instead of inventing a shallow test.",
+          "role": "teammate",
+          "verifyCommands": []
+        }
+      ]
+    },
+    {
+      "title": "Green",
+      "tasks": [
+        {
+          "key": "green",
+          "title": "Implement enough to pass",
+          "detail": "Implement the requested behavior for {{args}} with the smallest coherent production change. Run the focused test and report its result.",
+          "role": "teammate",
+          "dependsOn": [
+            "red"
+          ],
+          "verifyCommands": []
+        }
+      ]
+    },
+    {
+      "title": "Refactor",
+      "tasks": [
+        {
+          "key": "refactor",
+          "title": "Improve clarity while preserving behavior",
+          "detail": "Review the change for {{args}} for duplication and unnecessary complexity. Refactor only where it improves the implemented scope and keep focused tests passing.",
+          "role": "teammate",
+          "dependsOn": [
+            "green"
+          ],
+          "verifyCommands": []
+        }
+      ]
+    },
+    {
+      "title": "Verify",
+      "tasks": [
+        {
+          "key": "verify",
+          "title": "Independently verify behavior and evidence",
+          "detail": "Inspect the tests and implementation for {{args}}. Confirm the tests exercise the requested behavior, run relevant checks, and report any remaining gaps.",
+          "role": "teammate",
+          "dependsOn": [
+            "refactor"
+          ],
+          "verifyCommands": []
+        }
+      ]
+    }
+  ]
+}

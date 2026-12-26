@@ -1,0 +1,67 @@
+{
+  "name": "pack-deliberate-development",
+  "description": "Plan-first implementation with independent verification.",
+  "argsHint": "Describe the task, relevant repository paths, and acceptance criteria.",
+  "maxAgents": 4,
+  "requirePlanApproval": true,
+  "requireReview": true,
+  "phases": [
+    {
+      "title": "Research and plan",
+      "tasks": [
+        {
+          "key": "plan",
+          "title": "Agree on a concrete plan",
+          "detail": "Research {{args}} in the repository. Identify affected files, constraints, acceptance checks, and ownership. Ask only for missing product decisions. Produce a concrete plan before implementation.",
+          "role": "lead",
+          "verifyCommands": []
+        }
+      ]
+    },
+    {
+      "title": "Implement",
+      "tasks": [
+        {
+          "key": "implement",
+          "title": "Implement the approved scope",
+          "detail": "Implement {{args}} according to the agreed plan. Preserve unrelated work. Keep changes narrowly scoped; record changed files and focused verification.",
+          "role": "teammate",
+          "dependsOn": [
+            "plan"
+          ],
+          "verifyCommands": []
+        }
+      ]
+    },
+    {
+      "title": "Verify",
+      "tasks": [
+        {
+          "key": "review",
+          "title": "Independently inspect the result",
+          "detail": "Review the implementation of {{args}} for correctness, regression risk, acceptance criteria, and test evidence. Distinguish checks actually run from assumptions. Report actionable findings; do not silently expand scope.",
+          "role": "teammate",
+          "dependsOn": [
+            "implement"
+          ],
+          "verifyCommands": []
+        }
+      ]
+    },
+    {
+      "title": "Deliver",
+      "tasks": [
+        {
+          "key": "deliver",
+          "title": "Resolve findings and report evidence",
+          "detail": "Resolve material review findings for {{args}}, rerun affected checks, and report changed behavior and remaining limits. Propose reusable project lessons as drafts for human review.",
+          "role": "lead",
+          "dependsOn": [
+            "review"
+          ],
+          "verifyCommands": []
+        }
+      ]
+    }
+  ]
+}
