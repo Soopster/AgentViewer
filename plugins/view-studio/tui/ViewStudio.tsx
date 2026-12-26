@@ -15,6 +15,8 @@ import {
   BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, EMPTY_EXPANDED_KEYS, IDLE_TICKER_PHRASES, ScrollbarThumb, TRANSCRIPT_VIEW_LABELS, TranscriptCard, VIEW_SPEC_BASES,
   ComposerWaitingStatus, historicalTurnSummaries, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, WEB_VIEW_FIELDS, WindowButton, buildThreadedMessages, computeAllLandmarks, customViewSpec, cycleViewSpecValue, densityConfig,
   formatTranscriptCards, railFillColor, registerTabPaintOccluder, renderedBodyLines, streamCompletedTurnHint, streamLandmarkText, transcriptAccent,
+  composerPlaceholderText, railTitleText, tuiGlyph, transcriptThemeFor, viewTabDisplay, tabSlotWidth, tabStripPalette, tabClosable,
+  tabStripName, tabPaintWidth, TAB_STRIP_BUTTON_WIDTH, horizontalTabBarHeight, getProviderAccent,
   mixHexColor, scrollMarkerGlyph, tabSegmentCaps, tuiIcon, iconSetSegmentCaps, usesAgentCardPresentation, viewCardStyle, viewPlainTurnSummary, viewQuietTurns, viewSpecField, viewSpecValueLabel, visibleCardsForTranscriptView,
   type CustomView, type ScrollMarkerKind, type SessionMessage, type TabPaintOccluder, type TranscriptCardProps, type TuiDensity, type TuiThemePalette,
   type ViewSpec, type ViewSpecField, type ViewSpecKey,
@@ -236,9 +238,14 @@ export function ViewStudioOverlay(props: Props) {
   const changeRows = beside && specimenRows >= SPECIMEN_MAX_ROWS + 2 ? Math.min(6, specimenRows - SPECIMEN_MAX_ROWS) : 0
   const preview = specimenRows > 0 ? (
     <box width={previewWidth} flexDirection="column" overflow="hidden">
-      <Rule theme={theme} width={previewWidth} label={focused ? `preview · ${focused.label.toLowerCase()} marked ▎` : 'preview'} />
+      <SpanText fg={theme.muted} wrapMode="none" height={1}>
+        {focused ? ` preview · ${focused.label.toLowerCase()}  ` : ' preview'}
+        {focused && spec[focused.key] !== base[focused.key] && <span fg={theme.muted}>{viewSpecValueLabel(base, focused.key)} → </span>}
+        {focused && <span fg={theme.cyan}>{viewSpecValueLabel(spec, focused.key)}</span>}
+        {focused?.webOnly && ' · Web only'}
+      </SpanText>
       <box id="view-studio-specimen" height={specimenRows - changeRows} overflow="hidden" flexDirection="column" paddingX={1}>
-        <ViewMockup spec={spec} theme={theme} width={previewWidth - 2} name={draft.name} focus={focused?.key ?? null} density={spec.density ?? props.globalDensity} />
+        <ViewMockup base={base} height={specimenRows - changeRows} spec={spec} theme={theme} width={previewWidth - 2} name={draft.name} focus={focused?.key ?? null} density={spec.density ?? props.globalDensity} />
       </box>
       {changeRows > 0 && <box id="view-studio-changes" height={changeRows} overflow="hidden">
         <Rule theme={theme} width={previewWidth} label={draft.builtin ? 'changes from defaults' : `changes from ${TRANSCRIPT_VIEW_LABELS[draft.base]}`} />
@@ -537,7 +544,7 @@ const FIELD_REGION: Partial<Record<ViewSpecKey, MockRegion>> = {
   appTabs: 'tabs', readerHeader: 'header', completedTurnHint: 'hint', liveReasoning: 'reasoning', idleTicker: 'ticker',
   composer: 'composer', contextSidebar: 'sidebar', scrollbar: 'scrollbar', scrollMarkerJump: 'scrollbar',
   scrollbarStyle: 'scrollbar', scrollbarIconSet: 'scrollbar',
-  liveText: 'livetext', composerStatus: 'status', workingAnimation: 'status',
+  liveText: 'livetext', composerStatusMarker: 'status', composerStatus: 'status', railTitle: 'rail', composerPlaceholder: 'composer', terminalSessionTitle: 'strip', workingAnimation: 'status',
   stripBadge: 'strip', stripSeparator: 'strip', stripColor: 'strip', stripLabels: 'strip', stripContextStyle: 'strip', stripOrder: 'strip', stripFolderStyle: 'strip', stripLimits: 'strip', stripPr: 'strip', stripTokens: 'strip', stripCache: 'strip', stripLines: 'strip', stripDuration: 'strip', stripPlugins: 'strip', stripRows: 'strip', stripModel: 'strip', stripEffort: 'strip', stripContext: 'strip',
   stripCost: 'strip', stripFolder: 'strip', stripGit: 'strip', stripHints: 'strip', stripLayout: 'strip', composerTitle: 'composer', composerBorder: 'composer', composerSize: 'composer', composerWidth: 'composer', composerFill: 'composer', cursor: 'keys', stickyHeaders: 'header',
   sessionRail: 'rail', sidebarView: 'rail', railStyle: 'rail', railSections: 'rail', railFill: 'rail', transcriptFill: 'cards', tabs: 'tabstrip', tabOrientation: 'tabstrip',
@@ -547,7 +554,17 @@ const FIELD_REGION: Partial<Record<ViewSpecKey, MockRegion>> = {
 }
 function regionOf(key: ViewSpecKey | null): MockRegion | null {
   if (!key) return null
-  return FIELD_REGION[key] ?? 'cards'
+  const field = viewSpecField(key)
+  if (field?.webOnly || field?.section === 'Behaviour') return null
+  if (FIELD_REGION[key]) return FIELD_REGION[key]
+  switch (field?.section) {
+    case 'Tabs': return 'tabstrip'
+    case 'Rail': return 'rail'
+    case 'Composer': return 'composer'
+    case 'Strip': case 'Stats': return 'strip'
+    case 'Panels': return 'frame'
+    default: return 'cards'
+  }
 }
 
 /** A row of the mock, marked with an amber rule when the focused field changes it. */
@@ -565,7 +582,8 @@ function Placeholder({ theme, text }: { theme: TuiThemePalette; text: string }) 
 
 const SCROLLBAR_SAMPLE_MARKERS = { 0: 'prompt', 1: 'edit', 3: 'error', 5: 'prompt' } as const satisfies Record<number, ScrollMarkerKind>
 
-function ViewMockup({ spec, theme, width, name, focus, density }: {
+function ViewMockup({ base, height, spec, theme, width, name, focus, density }: {
+  base: ViewSpec; height: number
   spec: ViewSpec; theme: TuiThemePalette; width: number; name: string; focus: ViewSpecKey | null; density: TuiDensity
 }) {
   const region = regionOf(focus)
@@ -573,7 +591,8 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
   // A pin left at "global" is drawn the way the app starts; focus mode hides the rail and header.
   const borders = spec.borders !== false && spec.borderTheme !== 'none'
   const railFill = railFillColor(theme, spec.railFill)
-  const transcriptFill = railFillColor(theme, spec.transcriptFill)
+  const readerTheme = useMemo(() => transcriptThemeFor(theme, spec.transcriptFill), [theme, spec.transcriptFill])
+  const transcriptFill = readerTheme.surface
   const focusMode = spec.focusMode === true
   const showRail = spec.sessionRail !== false && !focusMode
   const tabsOn = spec.tabs !== false
@@ -597,7 +616,14 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
   const toolbarCaps = iconSetSegmentCaps(toolbarIcons)
   const railIcons = spec.railIconSet ?? spec.iconSet
   const composerIcons = spec.composerIconSet ?? spec.iconSet
-  const composerRow = <SpanText fg={theme.muted} wrapMode="none">{`${tuiIcon(composerIcons, 'prompt', '›')} `}<span fg={theme.dim}>Ask about this session…</span></SpanText>
+  const prompt = spec.composerPrompt === 'auto' ? tuiIcon(composerIcons, 'prompt', '') : tuiGlyph(composerIcons, spec.composerPrompt)
+  const placeholder = composerPlaceholderText(focus === 'composerPlaceholder' ? 'Ask about this session…' : 'Follow-up…', spec.composerPlaceholder)
+  const composerRow = <SpanText id="view-studio-prompt" fg={theme.cyan} wrapMode="none">{prompt && prompt + ' '}<span fg={theme.muted}>{placeholder}</span></SpanText>
+  const tabWidth = width - railWidth
+  const compareTabs = focus && marked('tabstrip') && spec[focus] !== base[focus] && height >= 17 && tabsOn && !sideTabs
+    && focus !== 'tabs' && focus !== 'tabOrientation'
+  const dockFocus = marked('composer') || marked('status') || marked('keys')
+  const readerLimit = dockFocus && spec.composer === 'docked' ? Math.max(3, height - (spec.composerSize === 'tall' ? 11 : 9)) : undefined
   const column = (title: string, lines: string[], r: MockRegion, w: number) => (
     <box flexDirection="column" width={w} border={['left']} borderColor={marked(r) ? theme.amber : theme.border2} paddingLeft={1}>
       <text fg={theme.cyan} wrapMode="none">{title}</text>
@@ -627,12 +653,19 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
         ? <MockRow theme={theme} marked={marked('fleet')}><SpanText fg={theme.green} wrapMode="none">● 2 running <span fg={theme.dim}>· build · docs</span></SpanText></MockRow>
         : marked('fleet') ? <Placeholder theme={theme} text={spec.fleetStrip === false ? 'fleet strip hidden' : 'fleet strip: global'} /> : null}
       {tabsOn && !sideTabs
-        ? <MockRow theme={theme} marked={marked('tabstrip')}><MockTabStrip spec={spec} theme={theme} indent={railWidth} /></MockRow>
+        ? <box marginLeft={railWidth} width={tabWidth} flexShrink={0}>
+            {compareTabs && <>
+              <text fg={theme.muted} wrapMode="none">{`Default · ${viewSpecValueLabel(base, focus)}`}</text>
+              <MockTabStrip spec={{ ...spec, [focus]: base[focus] }} theme={theme} width={tabWidth} focus={focus} />
+              <text fg={theme.cyan} wrapMode="none">{`Draft · ${viewSpecValueLabel(spec, focus)}`}</text>
+            </>}
+            <MockTabStrip spec={spec} theme={theme} width={tabWidth} focus={focus} />
+          </box>
         : marked('tabstrip') && !sideTabs ? <Placeholder theme={theme} text="session tabs off" /> : null}
-      <box flexDirection="row">
+      <box flexDirection="row" maxHeight={readerLimit} overflow="hidden">
         {showRail
-          ? <box flexDirection="column" width={railWidth} border borderStyle="rounded" borderColor={borders ? (marked('rail') ? theme.amber : theme.border2) : spec.insetPanels ? theme.bg : railFill} backgroundColor={railFill}>
-              <text fg={theme.cyan} wrapMode="none">{spec.sidebarView === 'coordinator' ? 'TEAM' : 'SESSIONS'}</text>
+          ? <box flexDirection="column" width={railWidth} border borderStyle="single" borderColor={borders ? (marked('rail') ? theme.amber : theme.border2) : spec.insetPanels ? theme.bg : railFill} backgroundColor={railFill}>
+              <text fg={theme.cyan} wrapMode="none">{spec.sidebarView === 'coordinator' ? 'TEAM' : railTitleText(spec.railTitle)}</text>
               {spec.railSections === 'top' ? <text fg={theme.muted} wrapMode="none">▤ ⌕ ▣ ●</text> : null}
               {focus === 'railIconSet' ? <text fg={theme.muted} wrapMode="none">{`${tuiIcon(railIcons, 'index-search', '⌕')}  ${tuiIcon(railIcons, 'new-session', '+')} New`}</text> : null}
               {spec.railStyle === 'explorer' ? <>
@@ -640,7 +673,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
                 <SpanText fg={theme.text} wrapMode="none">│ <span fg={theme.amber}>CC </span>build</SpanText>
                 <SpanText fg={theme.muted} wrapMode="none">│ <span fg={theme.cyan}>CX </span>docs</SpanText>
               </> : <>
-                <text fg={theme.text} wrapMode="none">▸ build</text>
+                <SpanText fg={theme.text} wrapMode="none"><span fg={theme.cyan}>{spec.railSelectedMarker}</span> build</SpanText>
                 <text fg={theme.muted} wrapMode="none">  docs</text>
               </>}
               {spec.railSections === 'bottom' ? <text fg={theme.muted} wrapMode="none">▤ ⌕ ▣ ●</text> : null}
@@ -654,9 +687,9 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
             </box>
           : null}
         <box flexDirection="column" flexGrow={1}>
-          <box border borderStyle="rounded" backgroundColor={transcriptFill} borderColor={borders ? (region === 'cards' || marked('frame') ? theme.amber : theme.border2) : spec.insetPanels ? theme.bg : transcriptFill}
+          <box border borderStyle="single" backgroundColor={transcriptFill} borderColor={borders ? (region === 'cards' || marked('frame') ? theme.amber : theme.border2) : spec.insetPanels ? theme.bg : transcriptFill}
             title={borders && !focusMode ? ` ${name} ` : undefined} titleColor={theme.cyan} flexDirection="row">
-            {!borders && spec.focusStripe && <box position="absolute" left={-1} top={0} bottom={0} width={1} border={['left']} borderColor={theme.dim} />}
+            {!borders && spec.focusStripe && <box position="absolute" left={-1} top={0} bottom={0} width={1} border={['left']} borderColor={mixHexColor(theme.cyan, theme.surface, 0.52) ?? theme.dim} />}
             <box flexDirection="column" width={columnWidth + 1} backgroundColor={transcriptFill}>
               {spec.appTabs
                 ? <MockRow theme={theme} marked={marked('tabs')}><SpanText fg={theme.muted} wrapMode="none"><span fg={theme.text} bg={theme.surface3}> Current </span>  Sessions  Agents</SpanText></MockRow>
@@ -669,7 +702,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
                 : marked('header') ? <Placeholder theme={theme} text={focusMode ? 'focus mode hides the header' : 'reader header off'} /> : null}
               <MockRow theme={theme} marked={marked('cards')}>
                 {focus === 'transcriptIconSet' ? <text fg={theme.muted} wrapMode="none">{`${tuiIcon(spec.transcriptIconSet ?? spec.iconSet, 'success', '●')} Result  ${tuiIcon(spec.transcriptIconSet ?? spec.iconSet, 'error', '×')} Error`}</text> : null}
-                <ViewSpecimen visibility={focus === 'showClaudeSummaries' || focus === 'showBackgroundNotifications' || focus === 'showThinking'} spec={spec} theme={theme} width={columnWidth} density={density} cursor={spec.cursor === 'card'} />
+                <ViewSpecimen visibility={focus === 'showClaudeSummaries' || focus === 'showBackgroundNotifications' || focus === 'showThinking'} spec={spec} theme={readerTheme} width={columnWidth} density={density} cursor={spec.cursor === 'card'} />
               </MockRow>
               {hint
                 ? <MockRow theme={theme} marked={marked('hint')}><text fg={theme.dim} wrapMode="none">{streamLandmarkText(hint, columnWidth, viewPlainTurnSummary(spec))}</text></MockRow>
@@ -725,7 +758,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
         <box backgroundColor={spec.composerStatus === 'rail' ? theme.surface2 : undefined}>
           <ComposerWaitingStatus
             startedAt={null} seed="view-studio" suffix={null} theme={theme} width={Math.max(1, width - 3)}
-            animation={spec.workingAnimation} marker={spec.composerStatus === 'dot' ? '●' : '▌'} preview
+            animation={spec.workingAnimation} marker={spec.composerStatusMarker !== 'auto' ? tuiGlyph(composerIcons, spec.composerStatusMarker) : spec.composerStatus === 'dot' ? '●' : '▌'} preview
           />
         </box>
       </MockRow>
@@ -737,11 +770,14 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
       {focus === 'composerIconSet' ? <text fg={theme.dim} wrapMode="none">
         {`${tuiIcon(composerIcons, 'model', '')} model:auto  ${tuiIcon(composerIcons, 'effort', '')} effort:auto  ${tuiIcon(composerIcons, 'repository', '')} main`}
       </text> : null}
-      <MockRow theme={theme} marked={marked('keys')}>
+      {height >= 20 && !marked('strip') && !marked('keys') && <MockRow theme={theme} marked={false}>
+        <MockStrip spec={spec} theme={theme} width={width - 1} compact />
+      </MockRow>}
+      {marked('keys') && <MockRow theme={theme} marked>
         <text fg={theme.dim} wrapMode="none">
           {spec.cursor === 'card' ? 'j/k move · e fold · cursor card lit' : 'j/k scroll · e expand all · no cursor'}
         </text>
-      </MockRow>
+      </MockRow>}
     </box>
   )
 }
@@ -749,7 +785,7 @@ function ViewMockup({ spec, theme, width, name, focus, density }: {
 type MockSegment = { text: string; fg: string; bg?: string; attributes?: number; part?: ComposerStripPart; percent?: number; tightest?: boolean }
 
 /** The composer's bottom strip on sample values, shaped as the dock shapes it. Drawn first so it is never clipped. */
-function MockStrip({ spec, theme, width }: { spec: ViewSpec; theme: TuiThemePalette; width: number }) {
+function MockStrip({ spec, theme, width, compact = false }: { spec: ViewSpec; theme: TuiThemePalette; width: number; compact?: boolean }) {
   const entries = shapeStripSegments<MockSegment>([
     { text: '▶▶ auto', fg: theme.amber },
     { text: 'model:auto', fg: theme.cyan, part: 'model' },
@@ -766,7 +802,9 @@ function MockStrip({ spec, theme, width }: { spec: ViewSpec; theme: TuiThemePale
   ], spec, { muted: theme.dim, accent: theme.cyan, bright: theme.text })
   const location = shapeStripSegments<MockSegment>([
     { text: `${stripFolderLabel('/code/app/web', spec.stripFolderStyle, 'web')}  `, fg: theme.dim, part: 'folder' },
-    { text: 'main', fg: theme.green, part: 'branch' },
+    spec.terminalComposer && spec.detailedStrip && spec.stripColor === 'default'
+      ? { text: '(main)', fg: theme.violet, part: 'branch', attributes: TextAttributes.BOLD }
+      : { text: 'main', fg: theme.green, part: 'branch' },
     { text: '  ~3', fg: theme.amber, part: 'git-count' },
     { text: '  ?1', fg: theme.dim, part: 'git-count' },
   ], spec, { muted: theme.dim, accent: theme.cyan, bright: theme.text })
@@ -780,18 +818,27 @@ function MockStrip({ spec, theme, width }: { spec: ViewSpec; theme: TuiThemePale
     if (segments.length) segments.push({ text: separator, fg: theme.dim })
     segments.push({ text: 'build', fg: theme.cyan })
   }
-  // Two rows: the preview is narrower than a dock.
+  if (spec.terminalComposer && spec.stripHost) segments.unshift({ text: 'dev@host' + separator, fg: theme.cyan })
+  if (spec.terminalComposer && spec.stripClock && (!compact || width >= 64)) segments.unshift({ text: '20:02:00' + separator, fg: theme.amber })
+  const hints = spec.stripHints ? '⏎ send · ⌃R search' : ''
+  const hintsLeft = spec.stripLayout === 'hints-left'
+  const statWidth = Math.max(1, width - (hintsLeft && hints ? hints.length + 1 : 0))
+  const pad = hintsLeft ? Math.max(0, statWidth - segments.reduce((sum, segment) => sum + segment.text.length, 0)) : 0
   return (
     <box flexDirection="column">
-      <SpanText id="view-studio-strip-sample" wrapMode="char" width={width} height={4}>
-        {segments.map((segment, index) => <span key={index} fg={segment.fg} bg={segment.bg} attributes={segment.attributes}>{segment.text}</span>)}
-      </SpanText>
+      <box flexDirection="row">
+        {hintsLeft && hints && <text fg={theme.muted}>{hints + ' '}</text>}
+        <SpanText id="view-studio-strip-sample" wrapMode="char" width={statWidth} maxHeight={compact ? 2 : 4}>
+          {' '.repeat(pad)}
+          {segments.map((segment, index) => <span key={index} fg={segment.fg} bg={segment.bg} attributes={segment.attributes}>{segment.text}</span>)}
+        </SpanText>
+      </box>
       {spec.stripRows === 'two' ? (
         <SpanText wrapMode="char" width={width} height={2}>
           {statRow.map((segment, index) => <span key={index} fg={segment.fg}>{`${index ? separator : ''}${segment.text}`}</span>)}
         </SpanText>
       ) : null}
-      <text fg={theme.dim} wrapMode="none">{spec.stripHints ? '⏎ send · ⌃R search · ⌃O expand' : '┄ idle key hints hidden'}</text>
+      {!hintsLeft && (hints || !compact) && <text fg={theme.muted} wrapMode="none">{hints || '┄ idle key hints hidden'}</text>}
     </box>
   )
 }
@@ -820,48 +867,67 @@ function WorkspaceSwitcherSample({ spec, theme }: { spec: ViewSpec; theme: TuiTh
 }
 
 /** The tab strip as the view's Tabs fields draw it, on three sample sessions. */
-function MockTabStrip({ spec, theme, indent }: { spec: ViewSpec; theme: TuiThemePalette; indent: number }) {
-  const width = spec.tabWidth === 'compact' ? 10 : spec.tabWidth === 'wide' ? 16 : spec.tabWidth === 'fit' ? 0 : 12
-  const label = (tab: typeof MOCK_TABS[number], index: number, active: boolean) => {
-    const title = spec.tabTitle === 'folder' ? tab.folder : spec.tabTitle === 'folder-title' ? `${tab.folder} · ${tab.title}` : tab.title
-    const glyph = tab.icon ? tuiIcon(spec.tabIconSet ?? spec.iconSet, tab.icon, tab.glyph) : tab.glyph
-    const icons = spec.tabIcons === 'none' ? '' : `${spec.tabIcons === 'provider' ? `${tab.provider} ` : ''}${glyph ? `${glyph} ` : ''}`
-    const close = spec.tabClose === 'all' || (spec.tabClose === 'active' && active) ? ` ${tuiIcon(spec.tabIconSet ?? spec.iconSet, 'error', '×')}` : ''
-    const text = `${spec.tabNumbers ? `${index + 1} ` : ''}${icons}${title}`
-    const budget = width ? Math.max(width - close.length, 3) : text.length
-    return (text.length > budget ? `${text.slice(0, budget - 1)}…` : text.padEnd(budget)) + close
-  }
-  const parts = MOCK_TABS.map((tab, index) => ({ text: label(tab, index, index === 0), active: index === 0 }))
-  const caps = tabSegmentCaps(spec.tabStyle)
-  const colors = parts.map((part, index) => part.active ? mixHexColor(theme.cyan, theme.surface, 0.32) ?? theme.surface3
-    : caps?.joined && index % 2 !== 0 ? theme.surface2 : mixHexColor(theme.cyan, theme.surface, 0.14) ?? theme.surface2)
-  const sep = spec.tabSeparators && spec.tabStyle !== 'boxed' && spec.tabStyle !== 'windows' ? '│' : ' '
-  const underline = spec.tabStyle === 'underline' ? `${' '.repeat(indent + 1)}${'━'.repeat(parts[0]!.text.length + 2)}` : null
+function MockTabStrip({ spec, theme, width, focus }: { spec: ViewSpec; theme: TuiThemePalette; width: number; focus: ViewSpecKey | null }) {
+  const display = viewTabDisplay(spec)
+  const { tabStyle: style, iconSet } = display
+  const fill = railFillColor(theme, display.tabStripFill)
+  const accent = display.tabAccent === 'off' ? theme.cyan : getProviderAccent('claude')
+  const palette = tabStripPalette(theme, display, accent, fill)
+  const caps = tabSegmentCaps(style)
+  const hover = focus === 'tabHover' ? display.tabHover : 'none'
+  const titles = MOCK_TABS.map(tab => display.tabTitle === 'folder' ? tab.folder
+    : display.tabTitle === 'folder-title' ? `${tab.folder} · ${tab.title}` : tab.title)
+  // The miniature has just the list and new-tab buttons, without the window controls.
+  const available = width - 2 * TAB_STRIP_BUTTON_WIDTH
+  // Use fewer sessions to expose width caps, and enough sessions to overflow when requested.
+  const count = focus === 'tabOverflow' ? Math.max(6, Math.ceil(width / 10)) : focus === 'tabWidth' ? 1 : titles.length
+  const slot = tabSlotWidth(display, available, count, () => Math.max(...titles.map(title => title.length)))
+  const visible = Math.min(count, Math.floor(available / slot))
+  const paint = tabPaintWidth(style, slot)
+  const parts = Array.from({ length: visible }, (_, i) => {
+    const index = i % MOCK_TABS.length
+    const tab = MOCK_TABS[index]!
+    const active = i === 0
+    const over = i === 1
+    const glyph = index === 2 ? display.tabActivity === 'off' ? '' : display.tabActivity === 'dot' ? '●' : '⠹'
+      : tab.icon ? tuiIcon(iconSet, tab.icon, tab.glyph) : tab.glyph
+    const label = (display.tabNumbers ? `${i + 1} ` : '') + (display.tabIcons === 'provider' ? `${tab.provider} ` : '')
+      + (display.tabIcons !== 'none' && glyph ? glyph + ' ' : '') + titles[index]
+    const text = tabStripName(label, paint, '', tabClosable(display, active), display.tabTruncate, tuiIcon(iconSet, 'error', '×'))
+    const bg = active ? caps || style === 'pills' ? palette.activePillFill
+      : palette.selectedFill ?? (style === 'chrome' || style === 'boxed' || style === 'windows' ? theme.surface : fill)
+      : over && (hover === 'tint' || hover === 'pill') ? palette.hoverFill
+      : style === 'windows' || (caps?.joined && i % 2) ? palette.alternateTabFill : caps ? palette.segmentFill : fill
+    return { text, bg, active, over }
+  })
+  const more = display.tabOverflow === 'more' && count > visible
   return (
-    <>
-      <SpanText fg={theme.muted} wrapMode="none">
-        {' '.repeat(indent)}
-        {parts.map((part, index) => {
-          if (caps) {
-            const bg = colors[index]!
-            return <span key={index}>
-              {caps.joined && index > 0 ? <span bg={bg}>{' '}</span> : <span fg={bg}>{caps.left}</span>}
-              <span fg={theme.text} bg={bg}>{part.text}</span>
-              <span fg={bg} bg={caps.joined ? colors[index + 1] : undefined}>{caps.right}</span>
-            </span>
-          }
-          const active = part.active
-          const fg = active ? theme.cyan : theme.muted
-          const body = spec.tabStyle === 'windows' && active ? <span fg={theme.cyan} bg={theme.surface}>{` ${part.text} `}</span>
-            : spec.tabStyle === 'pills' && active ? <span fg={theme.text} bg={theme.surface3}>{` ${part.text} `}</span>
-            : spec.tabStyle === 'chrome' && active ? <span fg={fg}>{`╭${part.text}╮`}</span>
-            : spec.tabStyle === 'boxed' ? <span fg={active ? theme.cyan : theme.border2}>{'│'}<span fg={fg}>{part.text}</span>{'│'}</span>
-            : <span fg={fg} attributes={active && spec.tabStyle === 'minimal' ? TextAttributes.BOLD : undefined}>{` ${part.text} `}</span>
-          return <span key={index}>{body}{index < parts.length - 1 && !(active || parts[index + 1]!.active) ? <span fg={theme.border2}>{sep}</span> : ' '}</span>
+    <box backgroundColor={fill} width={width} flexShrink={0}>
+      {horizontalTabBarHeight(style, hover) === 2 && <SpanText wrapMode="none" fg={theme.border2}>
+        {parts.map(({ active, over }, i) => {
+          const raised = (active && (style === 'chrome' || style === 'windows')) || style === 'boxed' || (over && hover === 'raise')
+          return <span key={i} fg={active ? accent : theme.border2}>{raised ? (style === 'boxed' ? '┌' : '╭') + '─'.repeat(slot - 2) + (style === 'boxed' ? '┐' : '╮') : ' '.repeat(slot)}</span>
         })}
-        {spec.tabStyle === 'windows' ? <span fg={theme.dim}>{' +  ▾'}</span> : <span fg={theme.dim}> +</span>}
+      </SpanText>}
+      <SpanText fg={theme.muted} wrapMode="none">
+        {parts.map(({ text, active, over, bg }, i) => {
+          const fg = active ? caps || style === 'pills' ? theme.text : accent : over && hover === 'accent' ? accent : theme.muted
+          const edge = style === 'boxed' || (active && style === 'chrome') || (over && hover === 'raise')
+          const separator = display.tabSeparators && i > 0 && style !== 'windows' && !(i === 1 && style === 'chrome')
+          return <span key={i}>
+            {caps ? <span fg={bg} bg={fill}>{caps.joined && i ? ' ' : caps.left}</span>
+              : <span fg={active ? accent : theme.border2} bg={bg}>{edge || separator ? '│' : ' '}</span>}
+            <span fg={fg} bg={bg} attributes={(active && style === 'minimal') || (over && hover === 'text') ? TextAttributes.BOLD : undefined}>{text}</span>
+            {caps ? <span fg={bg} bg={caps.joined ? parts[i + 1]?.bg : fill}>{caps.right}</span>
+              : <span fg={active ? accent : theme.border2} bg={bg}>{edge ? '│' : ' '}</span>}
+            {' '.repeat(slot - paint)}
+          </span>
+        })}
+        <span fg={theme.muted}>{more ? ` +${count - visible} ▾` : ' +  ▾ '}</span>
       </SpanText>
-      {underline ? <text fg={theme.cyan} wrapMode="none">{underline}</text> : null}
-    </>
+      {(style === 'underline' || hover === 'underline') && <SpanText fg={accent} wrapMode="none">
+        {parts.map(({ active, over }, i) => <span key={i} fg={active ? accent : theme.muted}>{((active && style === 'underline') || (over && hover === 'underline') ? '━' : ' ').repeat(slot)}</span>)}
+      </SpanText>}
+    </box>
   )
 }

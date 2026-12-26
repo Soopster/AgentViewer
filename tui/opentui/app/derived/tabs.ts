@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import type { TeamAttention } from '../../teamAttentionStore'
-import { tabPaintWidth, tabStripName } from '../../tabStrip'
+import { tabSegmentCaps, tabPaintWidth, tabStripName } from '../../tabStrip'
 import { tuiIcon } from '../../icons'
 import { surfaceTitle } from '../../windowSurfaceNames'
 import { type SurfaceMeta } from '../../popoverWindows'
@@ -52,6 +52,33 @@ export function tabHoverColor(theme: TuiThemePalette, fill: string): string {
   return mixHexColor(theme.text, fill, 0.13) ?? theme.surface2
 }
 
+export function tabStripPalette(theme: TuiThemePalette, tabDisplay: TabDisplay, tabAccent: string, stripFill: string) {
+  const windowsStyle = tabDisplay.tabStyle === 'windows'
+  const bubblesStyle = tabDisplay.tabStyle === 'bubbles'
+  const segmentedTabs = tabSegmentCaps(tabDisplay.tabStyle) !== null
+  // Windows Terminal's active tab is the window's own colour.
+  const selectedFill = tabDisplay.selectedTab === 'text' ? stripFill
+    : tabDisplay.selectedTab === 'filled' ? theme.surface3
+    : tabDisplay.selectedTab === 'accent' ? mixHexColor(tabAccent, stripFill, 0.35) ?? theme.surface3 : undefined
+  const windowsTabFill = selectedFill ?? theme.surface
+  const alternateTabFill = mixHexColor(theme.surface, stripFill, 0.45) ?? stripFill
+  const segmentFill = mixHexColor(tabAccent, stripFill, 0.14) ?? theme.surface2
+  const activePillFill = selectedFill ?? mixHexColor(tabAccent, stripFill, 0.32) ?? theme.surface3
+  const hoverBase = segmentedTabs || tabDisplay.tabStyle === 'pills' ? segmentFill : windowsStyle ? alternateTabFill : stripFill
+  const hoverFill = (bubblesStyle ? mixHexColor(activePillFill, segmentFill, 0.55) : null) ?? tabHoverColor(theme, hoverBase)
+  return { selectedFill, windowsTabFill, alternateTabFill, segmentFill, activePillFill, hoverFill }
+}
+
+export function tabSlotWidth(display: TabDisplay, available: number, count: number, longestTitle: () => number): number {
+  const fill = Math.floor(available / Math.max(1, count))
+  let cap = display.tabWidth === 'compact' ? 18 : display.tabWidth === 'wide' ? 56 : 40
+  if (display.tabWidth === 'fit') {
+    const extras = (display.tabNumbers ? 3 : 0) + (display.tabIcons === 'none' ? 0 : display.tabIcons === 'provider' ? 4 : 2) + (display.tabClose === 'never' ? 0 : 2)
+    cap = Math.min(longestTitle() + extras + 3, 56)
+  }
+  return Math.max(10, Math.min(fill, cap))
+}
+
 function isLightThemeColor(hex: string): boolean {
   const value = Number.parseInt(hex.replace('#', '').slice(0, 6), 16)
   if (!Number.isFinite(value)) return false
@@ -72,7 +99,7 @@ export function tabTitleText(session: Session, display: TabDisplay): string {
   return title
 }
 
-function tabClosable(display: TabDisplay, selected: boolean): boolean {
+export function tabClosable(display: TabDisplay, selected: boolean): boolean {
   return display.tabClose === 'all' || (display.tabClose === 'active' && selected)
 }
 

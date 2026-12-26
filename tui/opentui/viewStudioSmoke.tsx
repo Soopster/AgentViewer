@@ -296,6 +296,20 @@ try {
     assert.ok(frame().includes('/ Search'))
     assert.ok(frame().includes(' s save '))
     if (width === 210) {
+      const specimen = () => {
+        const box = setup.renderer.root.findDescendantById('view-studio-specimen')!
+        return frame().split('\n').slice(box.y, box.y + box.height).map(line => line.slice(box.x, box.x + box.width)).join('\n')
+      }
+      await selectField('tabStyle')
+      await press('l')
+      assert.match(specimen(), /Default · chrome[\s\S]*╭─+[\s\S]*Draft · underline[\s\S]*━━━/)
+      await press('u')
+      assert.ok(!specimen().includes('Draft ·'))
+      await selectField('composerPrompt')
+      await press('l')
+      await press('l')
+      assert.ok(specimen().includes('> Follow-up…'))
+      await press('u')
       await selectField('density')
       const choice = setup.renderer.root.findDescendantById('view-studio-choice:density:comfortable')!
       await act(async () => { await setup.mockMouse.click(choice.x + 2, choice.y) })

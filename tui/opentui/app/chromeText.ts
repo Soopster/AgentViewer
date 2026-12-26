@@ -28,7 +28,7 @@ export const railBadgeArrow = () => railFoldGlyph(false, chromeIconSet, railGlyp
 let placeholderMode: 'default' | 'minimal' | 'none' = 'default'
 export const setPlaceholderMode = (next: 'default' | 'minimal' | 'none') => { placeholderMode = next }
 /** The composer's hint, as the view has it: the provider's suggestion, a bare prompt, or nothing. */
-export const composerPlaceholderText = (suggested: string): string => placeholderMode === 'none' ? '' : placeholderMode === 'minimal' && suggested ? 'Message…' : suggested
+export const composerPlaceholderText = (suggested: string, mode = placeholderMode): string => mode === 'none' ? '' : mode === 'minimal' && suggested ? 'Message…' : suggested
 let chromeIconSet: ViewIconSet | undefined
 export function setChromeText(title: ViewRailTitle, sort: ViewRailSortLabels, queue: ViewQueueMarker, fold: ViewTaskFold, iconSet?: ViewIconSet): void {
   chromeIconSet = iconSet
@@ -39,5 +39,5 @@ export function setChromeText(title: ViewRailTitle, sort: ViewRailSortLabels, qu
 }
 export const queueEntryMarker = (index: number) => queueMarker === 'numbers' ? `${index + 1}.` : queueMarker === 'bullets' ? '•' : tuiGlyph(chromeIconSet, '›')
 export const taskFoldMarker = (open: boolean) => taskFold === 'chevrons' ? (open ? tuiIcon(chromeIconSet, 'chevron-down', 'v') : tuiIcon(chromeIconSet, 'tree-closed', '›')) : taskFold === 'signs' ? (open ? '-' : '+') : tuiGlyph(chromeIconSet, open ? '▾' : '▸')
-export const railTitleText = () => RAIL_TITLES[railTitle]
+export const railTitleText = (title = railTitle) => RAIL_TITLES[title]
 export const railSortText = (sort: 'project' | 'time') => SORT_WORDS[railSortLabels][sort]

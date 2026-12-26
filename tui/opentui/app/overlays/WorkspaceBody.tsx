@@ -19,9 +19,8 @@ import { WindowButton } from '../../WindowButton'
 import { TAB_STRIP_BUTTON_WIDTH, tabSegmentCaps, tabStripTabsWidth, tabStripWidth } from '../../tabStrip'
 import { SessionTabConnection, bubbleTabCloseHit, noteTabStripHover } from '../../SessionTabConnection'
 import { tuiIcon } from '../../icons'
-import { tabAccentColor, tabHoverColor, tabStripColor } from '../derived/tabs'
+import { tabAccentColor, tabHoverColor, tabStripColor, tabStripPalette } from '../derived/tabs'
 import { getProviderAccent } from '../../../theme'
-import { mixHexColor } from '../transcriptStyle'
 import React from 'react'
 import { surfaceTitle, type WindowSurfaceKind } from '../../windowSurfaceNames'
 import { WorkspaceLauncher } from '../../SpacesNavigation'
@@ -176,16 +175,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
   const closeHit = (x: number) => bubblesStyle && paintTabs
     ? bubbleTabCloseHit(tabSelectRef.current, x, bubbleClose !== undefined)
     : tabCloseHit(x)
-  // Windows Terminal's active tab is the window's own colour.
-  const selectedFill = tabDisplay.selectedTab === 'text' ? stripFill
-    : tabDisplay.selectedTab === 'filled' ? theme.surface3
-    : tabDisplay.selectedTab === 'accent' ? mixHexColor(tabAccent, stripFill, 0.35) ?? theme.surface3 : undefined
-  const windowsTabFill = selectedFill ?? theme.surface
-  const alternateTabFill = mixHexColor(theme.surface, stripFill, 0.45) ?? stripFill
-  const segmentFill = mixHexColor(tabAccent, stripFill, 0.14) ?? theme.surface2
-  const activePillFill = selectedFill ?? mixHexColor(tabAccent, stripFill, 0.32) ?? theme.surface3
-  const hoverBase = segmentedTabs || tabDisplay.tabStyle === 'pills' ? segmentFill : windowsStyle ? alternateTabFill : stripFill
-  const hoverFill = (bubblesStyle ? mixHexColor(activePillFill, segmentFill, 0.55) : null) ?? tabHoverColor(theme, hoverBase)
+  const { selectedFill, windowsTabFill, alternateTabFill, segmentFill, activePillFill, hoverFill } = tabStripPalette(theme, tabDisplay, tabAccent, stripFill)
   const tabInitialColors = tabDisplay.tabAccent === 'all' && tabDisplay.tabIcons === 'provider'
     ? new Map(visibleTabSessions.flatMap((session) => session.provider ? [[sessionKey(session), getProviderAccent(session.provider)] as const] : []))
     : null

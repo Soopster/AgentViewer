@@ -8,7 +8,7 @@ import { useMemo } from 'react'
 import { type SurfaceMeta } from '../../popoverWindows'
 import { type AgentProvider, type Session } from '../../../../lib/types'
 import { sessionKey } from '../sessionList'
-import { runTabOptions, tabTitleText } from '../derived/tabs'
+import { runTabOptions, tabSlotWidth, tabTitleText } from '../derived/tabs'
 import type { TabDisplay } from '../../../viewSpec'
 import { tuiIcon } from '../../icons'
 
@@ -94,17 +94,8 @@ export function useTranscriptViewportRowsGroup(ctx: UseTranscriptViewportRowsGro
     // The strip spans the reader area (reader box plus any split panes), so
     // tabs get the full width instead of being squeezed into the reader column.
     const available = tabStripTabsWidth(readerAreaWidth)
-    const fill = Math.floor(available / Math.max(1, visibleTabSessions.length - pinnedRowCount + popoverTabs.length))
-    // The view's tab width: share the strip (capped), fit the longest title,
-    // or a narrow or wide cap. Tabs stay uniform, which the strip relies on.
-    if (tabDisplay.tabWidth === 'compact') return Math.max(10, Math.min(fill, 18))
-    if (tabDisplay.tabWidth === 'wide') return Math.max(10, Math.min(fill, 56))
-    if (tabDisplay.tabWidth === 'fit') {
-      const extras = (tabDisplay.tabNumbers ? 3 : 0) + (tabDisplay.tabIcons === 'none' ? 0 : tabDisplay.tabIcons === 'provider' ? 4 : 2) + (tabDisplay.tabClose === 'never' ? 0 : 2)
-      const longest = Math.max(0, ...visibleTabSessions.slice(pinnedRowCount).map((s) => tabTitleText(s, tabDisplay).length))
-      return Math.max(10, Math.min(fill, longest + extras + 3, 56))
-    }
-    return Math.max(10, Math.min(fill, 40))
+    return tabSlotWidth(tabDisplay, available, visibleTabSessions.length - pinnedRowCount + popoverTabs.length,
+      () => Math.max(0, ...visibleTabSessions.slice(pinnedRowCount).map((s) => tabTitleText(s, tabDisplay).length)))
   }, [readerAreaWidth, visibleTabSessions, pinnedRowCount, popoverTabs.length, verticalTabsWidth, tabDisplay])
   const pinnedTabs = usePinnedTabs()
   const tabManagerOn = !useDisabledPlugins().has('tab-manager')
