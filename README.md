@@ -41,6 +41,14 @@ Choose the startup provider with `AGENT_VIEWER_PROVIDER` (`claude`, `codex`, `op
 - Composable **views**: 13 built-in transcript presets (stream, scrollback, engineering, …) and a View Studio for building your own. Custom views are shared between the web and terminal apps.
 - About 30 themes, shared names between web and terminal; the terminal can follow the terminal emulator's light/dark mode or use its own palette.
 
+### Multi-model runs
+
+Open **Multi-model runs — compare models** from the command palette in the main Git checkout. Give two to four distinct account/model pairs the same prompt. Leave a model blank to use its account default. Each turn consumes provider quota and starts on its own branch at the same committed HEAD. Local edits and ignored files are excluded. Worktrees separate Git changes but share the machine and repository. Use trusted providers.
+
+Review the answers, elapsed times, estimated costs when available, changed-file counts and diffs. Open a session for tool output or approvals. After all turns settle, review the winning diff and confirm **Stage this result**. The original checkout must be clean and still on the starting branch and commit. Large or binary patches require manual Git review. Staging leaves the final commit to you and retains every worktree. No automatic test runner or model judge picks a winner.
+
+In OpenTUI, press **p** for the prompt, **Esc** to finish editing, ↑/↓ to select a row, ←/→ to change account, **l** to load then cycle models, **m** for a model ID and **r** to run. Use **[** and **]** for history, ←/→ to compare, **o** to open, **d** to review and **s** twice to stage. Closing the view leaves turns running in the host. Run records including prompts and answer excerpts persist in `.agent-viewer-data/model-runs/`. The picker shows the latest 20 comparisons for the checkout. Restarting the host does not replay prompts.
+
 ### Continuing a conversation across providers
 
 In Web or OpenTUI, enter `/switch-provider` or choose **Switch provider in this conversation** from a session. Choose an enabled account and review the context (press **p** in OpenTUI) before continuing. The new provider opens in the same workspace. Your next message sends the original task and recent conversation text with tool status, with a 32,000-character budget for the records. Review sensitive text before switching accounts. Attachments, raw tool results and private reasoning stay behind.

@@ -149,10 +149,10 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
     </box>
   )
   if (compactSummary) return (
-    <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
+    <SpanText fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
       {fitText('  ' + compactSummary, width).split(/(\d+)/).map((part, i) => i % 2
         ? <span key={i} fg={theme.text} attributes={TextAttributes.BOLD}>{part}</span> : part)}
-    </text>
+    </SpanText>
   )
   if (runningTool) return (
     <RunningToolRow card={runningTool} theme={theme} width={width} active={pendingToolActive} marker={viewStyle.activityMarker} />

@@ -377,6 +377,7 @@ export type PluginServiceId =
   | 'plan-review'
   | 'proof'
   /** Another model's review of an agent turn's diff. */
+  | 'model-runs'
   | 'second-opinion'
   /** The Advisor's settings, history and a manual consultation. */
   | 'advisor'

@@ -82,6 +82,7 @@ export type TuiPluginServices = {
   'adaptive-ui'?: import('../../../lib/plugins/adaptiveUi').AdaptiveUiService
   'plan-review'?: import('../../../lib/plugins/planReview').PlanReviewService
   proof?: import('../../../lib/plugins/proof').ProofService
+  'model-runs'?: import('../../../lib/plugins/modelRuns').ModelRunsService
   'second-opinion'?: import('../../../lib/plugins/secondOpinion').SecondOpinionService
   advisor?: import('../../../lib/plugins/advisor').AdvisorService
   'focus-mode'?: import('../../../lib/plugins/focusMode').FocusService

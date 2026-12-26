@@ -4,6 +4,7 @@ import { indexComposerMessages, visibleComposerMessages, upsertComposerMessage }
 import { appendCodexLiveToolOutput } from '../tui/opentui/app/liveStream'
 import { runTranscriptCards } from '../tui/opentui/app/derived/transcriptCards'
 import { commandActivityPreview, visibleCardsForTranscriptView } from '../tui/opentui/app/transcriptRows'
+import { BUILTIN_VIEW_SPECS } from '../tui/viewSpec'
 import { DARK_THEME } from '../tui/theme'
 import { formatTranscriptCard } from '../tui/format'
 import { buildTaskRegistry } from '../lib/taskRegistry'
@@ -46,7 +47,9 @@ const explored = nativeExplorations.map((action, index) => formatTranscriptCard(
   type: 'codex_item_completed', threadId: 'thread', turnId: 'turn',
   item: { ...item, id: `explore-${index}`, command: action.command, commandActions: [action], status: 'completed', exitCode: 0 },
 })!))
-const grouped = visibleCardsForTranscriptView([...explored, formatTranscriptCard(done)], 'codex')
+const sequence = [...explored, formatTranscriptCard(done)]
+assert.equal(visibleCardsForTranscriptView(sequence, 'codex').length, 1, 'the Codex digest groups all command activity')
+const grouped = visibleCardsForTranscriptView(sequence, { ...BUILTIN_VIEW_SPECS.codex, commandDigest: false })
 assert.equal(grouped.length, 2, 'exploration groups stop before a regular command')
 const exploration = commandActivityPreview(explored, DARK_THEME)!
 assert.equal(exploration.status, 'explored')

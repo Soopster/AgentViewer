@@ -151,6 +151,7 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/conversations': { POST: 'write' },
   '/api/browser': { POST: 'write' },
   '/api/proof': { GET: 'read', POST: 'write' },
+  '/api/model-runs': { POST: 'write' },
   '/api/second-opinion': { GET: 'read', POST: 'write' },
   '/api/advisor': { GET: 'read', POST: 'write' },
   '/api/focus': { GET: 'read', POST: 'write' },

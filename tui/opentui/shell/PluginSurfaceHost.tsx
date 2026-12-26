@@ -16,6 +16,7 @@ import { tuiAdaptiveUi } from './adaptiveUiService'
 import { tuiPlanReview } from './planReviewService'
 import { tuiTimeMachine } from './timeMachineService'
 import { tuiProof } from './proofService'
+import { tuiModelRuns } from './modelRunsService'
 import { tuiSecondOpinion } from './secondOpinionService'
 import { tuiAdvisor } from './advisorService'
 import { tuiFocus } from './focusService'
@@ -189,7 +190,7 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
     return resolvePluginServices<TuiPluginServices>(surface, {
       notifications,
       'time-machine': tuiTimeMachine,
-      'instructions-manager': tuiInstructionsManager, 'project-memory': tuiProjectMemory, 'code-graph': tuiCodeGraph, corrections: tuiCorrections, 'skills-manager': tuiSkillsManager, 'adaptive-ui': tuiAdaptiveUi, 'plan-review': tuiPlanReview, proof: tuiProof, 'second-opinion': tuiSecondOpinion, advisor: tuiAdvisor, 'focus-mode': tuiFocus, 'open-in-ide': tuiIde,
+      'instructions-manager': tuiInstructionsManager, 'project-memory': tuiProjectMemory, 'code-graph': tuiCodeGraph, corrections: tuiCorrections, 'skills-manager': tuiSkillsManager, 'adaptive-ui': tuiAdaptiveUi, 'plan-review': tuiPlanReview, proof: tuiProof, 'model-runs': tuiModelRuns, 'second-opinion': tuiSecondOpinion, advisor: tuiAdvisor, 'focus-mode': tuiFocus, 'open-in-ide': tuiIde,
       ...offered,
       ...(wantsTranscript ? { 'session-transcript': { detail: transcript, status: transcriptStatus } } : {}),
       ...(wants('repository') ? { repository: { cwd: repositoryCwd, sessionId: repositorySessionId, ...(repositoryLabel ? { label: repositoryLabel } : {}) } } : {}),

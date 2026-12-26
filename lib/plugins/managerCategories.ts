@@ -15,7 +15,7 @@ const BY_ID: Readonly<Record<string, PluginCategory>> = {
   'did-you-know': 'Interface', tamagotchi: 'Interface',
   coordination: 'Agents & coordination', handoff: 'Agents & coordination', messaging: 'Agents & coordination', bridges: 'Agents & coordination',
   pstack: 'Agents & coordination', 'matt-skills': 'Agents & coordination', 'spec-kit': 'Agents & coordination', 'compound-engineering': 'Agents & coordination', schedules: 'Agents & coordination', 'chief-of-staff': 'Agents & coordination', beads: 'Agents & coordination', 'chestertons-fence': 'Agents & coordination', subagents: 'Agents & coordination', 'run-dashboard': 'Agents & coordination',
-  'second-opinion': 'Agents & coordination', advisor: 'Agents & coordination', 'pi-interview': 'Agents & coordination', 'web-results': 'Sessions & history',
+  'model-runs': 'Agents & coordination', 'second-opinion': 'Agents & coordination', advisor: 'Agents & coordination', 'pi-interview': 'Agents & coordination', 'web-results': 'Sessions & history',
   'workflow-packs': 'Agents & coordination', 'session-alerts': 'Agents & coordination', tasks: 'Agents & coordination', 'plan-review': 'Agents & coordination', proof: 'Agents & coordination',
   git: 'Code & repository', 'code-graph': 'Code & repository', files: 'Code & repository', editor: 'Code & repository', 'pull-requests': 'Code & repository', github: 'Code & repository',
   'time-machine': 'Code & repository', checkpoints: 'Code & repository', 'file-history': 'Code & repository', provenance: 'Code & repository', terminal: 'Code & repository', browser: 'Code & repository', diagnostics: 'Code & repository',
