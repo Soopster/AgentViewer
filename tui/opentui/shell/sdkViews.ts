@@ -1,7 +1,7 @@
 // What the View Studio needs from the host: the view-spec registry, the transcript
 // card pipeline it previews on, and the tab strip's paint hook.
 export {
-  BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, TRANSCRIPT_VIEW_LABELS, VIEW_SPEC_BASES, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS,
+  BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, TRANSCRIPT_VIEW_LABELS, VIEW_SPEC_BASES, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, WEB_VIEW_FIELDS,
   customViewSpec, cycleViewSpecValue, viewCardStyle, viewPlainTurnSummary, viewQuietTurns, viewSpecField, viewSpecValueLabel,
   type CustomView, type ViewSpec, type ViewSpecField, type ViewSpecKey,
 } from '../../viewSpec'

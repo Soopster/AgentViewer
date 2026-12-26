@@ -182,6 +182,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'Around sixty new settings let a view change how a transcript, the session rail and the composer look and behave: marker and status glyphs, card and table borders, tool names and colours, time format, rail marks and names, queue markers, wheel scrolling, whether new output is followed, and which cards start open. A glyph you pick follows the icon set, so ✔ becomes the Nerd Font check mark in a Nerd Font set.',
     tui: [
       'Press v then e to edit the current view, or v then n to make a copy. Click a tab or use Tab and Shift-Tab to move between categories. Keys 1 to 9 jump to the first nine.',
+      'Press / to search all settings by name, category or help text. Press Enter to browse matches and Esc to clear. Press c to review changed settings and u to reset the selected setting.',
       'Use Layout for the theme, density and transcript width. Panels controls borders, focus and side panels. Scroll controls the cursor, wheel speed, new output and sticky prompts.',
       'Content controls visibility, thinking and timestamps. Messages styles prompts and replies. Text covers typography, code and tables. Cards controls spacing, borders and folding.',
       'Tools controls grouping and labels. Diffs controls previews and layout. Agents sets subagent visibility and markers.',

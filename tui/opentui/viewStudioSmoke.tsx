@@ -283,12 +283,47 @@ try {
   if (!frame().includes('Base  ‹')) fail('the studio shows no base')
   if (!frame().includes('STREAM copy')) fail('a view cloned from STREAM is not named after it')
 
-  const tabs = setup.renderer.root.findDescendantById('view-studio-tabs')!
-  for (const name of VIEW_SPEC_SECTIONS) {
-    const tab = setup.renderer.root.findDescendantById('view-studio-tab:' + name)!
-    assert.ok(tab.y >= tabs.y && tab.y < tabs.y + tabs.height, name + ' fits the tab area')
-    assert.equal(frame().split('\n')[tab.y]?.slice(tab.x, tab.x + name.length), name)
+  for (const [width, height] of [[210, 46], [64, 33], [150, 44]] as const) {
+    await act(async () => { setup.resize(width, height) })
+    await settle()
+    const tabs = setup.renderer.root.findDescendantById('view-studio-tabs')!
+    if (process.env.STUDIO_DEBUG) console.log('Studio width', width, '\n' + frame().split('\n').map(line => line.slice(setup.renderer.root.findDescendantById('view-studio')!.x)).join('\n'))
+    for (const name of VIEW_SPEC_SECTIONS) {
+      const tab = setup.renderer.root.findDescendantById('view-studio-tab:' + name)!
+      assert.ok(tab.y >= tabs.y && tab.y < tabs.y + tabs.height, name + ' fits the tab area')
+      assert.ok(frame().split('\n')[tab.y]?.slice(tab.x, tab.x + tab.width).includes(name), name)
+    }
+    assert.ok(frame().includes('/ Search'))
+    assert.ok(frame().includes(' s save '))
+    if (width === 210) {
+      await selectField('density')
+      const choice = setup.renderer.root.findDescendantById('view-studio-choice:density:comfortable')!
+      await act(async () => { await setup.mockMouse.click(choice.x + 2, choice.y) })
+      await settle()
+      assert.ok(frame().includes('✓ comfortable') && frame().includes('Changed 1'))
+      await press('u')
+      await section('Layout')
+      const panel = setup.renderer.root.findDescendantById('view-studio')!
+      const before = [panel.width, panel.height, tabs.x, tabs.y]
+      const plugins = setup.renderer.root.findDescendantById('view-studio-tab:Plugins')!
+      await act(async () => { await setup.mockMouse.click(plugins.x + 1, plugins.y) })
+      await settle()
+      const after = setup.renderer.root.findDescendantById('view-studio-tabs')!
+      assert.deepEqual([panel.width, panel.height, after.x, after.y], before)
+      assert.ok(frame().includes('Plugin settings') && frame().includes('Open ›') && frame().includes('Why is the build slow?'))
+      await pressEscape()
+    }
   }
+  await press('/')
+  for (const key of 'focus stripe') await press(key)
+  if (!frame().includes('Borderless focus stripe') || !frame().includes('1 / 1')) fail('search did not find focus across categories')
+  await pressEnter()
+  await press('l')
+  await press('c')
+  if (!frame().includes('Changed 1') || !frame().includes('Borderless focus stripe')) fail('changed settings did not show the edit')
+  await press('u')
+  if (!frame().includes('No changes')) fail('reset left a stale changed field')
+  await pressEscape()
 
   // Plugin settings get the keys while open and preserve the transcript draft.
   await section('Plugins')

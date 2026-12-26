@@ -4,7 +4,7 @@
 // is drawn with the draft, so every change is seen on the real conversation,
 // and the specimen at the bottom shows the style fields on a fixed sample even
 // when the open session has no prompt, thinking or tool call to show them on.
-import { SpanText } from '../../../tui/opentui/shell/sdk'
+import { fitText, SpanText } from '../../../tui/opentui/shell/sdk'
 import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import { isStripStat, orderStripGroups, shapeStripSegments, stripBadgeSegment, stripFolderLabel, stripSeparatorText, type ComposerStripPart } from '../../../tui/opentui/shell/sdkViews'
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -13,7 +13,7 @@ import { TextAttributes } from '@opentui/core'
 import { useViewStudioPlugins } from '../../../lib/plugins/useViewStudioPlugins'
 import {
   BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, EMPTY_EXPANDED_KEYS, IDLE_TICKER_PHRASES, ScrollbarThumb, TRANSCRIPT_VIEW_LABELS, TranscriptCard, VIEW_SPEC_BASES,
-  ComposerWaitingStatus, historicalTurnSummaries, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, WindowButton, buildThreadedMessages, computeAllLandmarks, customViewSpec, cycleViewSpecValue, densityConfig,
+  ComposerWaitingStatus, historicalTurnSummaries, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, WEB_VIEW_FIELDS, WindowButton, buildThreadedMessages, computeAllLandmarks, customViewSpec, cycleViewSpecValue, densityConfig,
   formatTranscriptCards, railFillColor, registerTabPaintOccluder, renderedBodyLines, streamCompletedTurnHint, streamLandmarkText, transcriptAccent,
   mixHexColor, scrollMarkerGlyph, tabSegmentCaps, tuiIcon, iconSetSegmentCaps, usesAgentCardPresentation, viewCardStyle, viewPlainTurnSummary, viewQuietTurns, viewSpecField, viewSpecValueLabel, visibleCardsForTranscriptView,
   type CustomView, type ScrollMarkerKind, type SessionMessage, type TabPaintOccluder, type TranscriptCardProps, type TuiDensity, type TuiThemePalette,
@@ -63,6 +63,9 @@ export function ViewStudioOverlay(props: Props) {
   const { theme, top, width, height, draft, saved, keyHandlerRef } = props
   const [sectionIndex, setSectionIndex] = useState(0)
   const [rowIndex, setRowIndex] = useState(0)
+  const [query, setQuery] = useState('')
+  const [searching, setSearching] = useState(false)
+  const [changedOnly, setChangedOnly] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [confirm, setConfirm] = useState<'discard' | 'delete' | null>(null)
   const plugins = useViewStudioPlugins('tui')
@@ -77,12 +80,34 @@ export function ViewStudioOverlay(props: Props) {
   const base = BUILTIN_VIEW_SPECS[draft.base]
   const activeSection = sectionIndex < sectionCount ? sectionIndex : 0
   const showingPlugins = activeSection === PLUGINS_SECTION
-  const fields = showingPlugins ? [] : FIELDS_BY_SECTION.get(VIEW_SPEC_SECTIONS[activeSection]!) ?? []
-  const row = Math.min(rowIndex, fields.length - 1)
+  const changes = VIEW_SPEC_FIELDS.filter(field => spec[field.key] !== base[field.key])
+  const filtering = searching || Boolean(query) || changedOnly
+  const terms = query.trim().toLowerCase().split(/\s+/)
+  const fields = showingPlugins ? [] : filtering
+    ? (changedOnly ? changes : VIEW_SPEC_FIELDS).filter(field => {
+        const text = [field.section, field.label, field.key, field.help].join(' ').toLowerCase()
+        return terms.every(term => text.includes(term))
+      })
+    : FIELDS_BY_SECTION.get(VIEW_SPEC_SECTIONS[activeSection]!) ?? []
+  const row = Math.max(0, Math.min(rowIndex, fields.length - 1))
   const focused = fields[row]
   // A new view with nothing changed has nothing to lose.
   const dirty = saved ? !sameView(saved, draft) : Object.keys(draft.overrides).length > 0
-  const changedCount = Object.keys(draft.overrides).length
+  const changedCount = changes.length
+  const startSearch = () => {
+    setSearching(true)
+    setRenaming(false)
+    setRowIndex(0)
+    setConfirm(null)
+  }
+  const toggleChanges = () => {
+    setSearching(false)
+    setRenaming(false)
+    setQuery('')
+    setChangedOnly(!changedOnly)
+    setRowIndex(0)
+    setConfirm(null)
+  }
 
   const cycle = (field: ViewSpecField, step: 1 | -1) => props.onChange(setField(draft, field.key, cycleViewSpecValue(spec, field.key, step)))
   const cycleBase = (step: 1 | -1) => {
@@ -90,6 +115,10 @@ export function ViewStudioOverlay(props: Props) {
     props.onChange({ ...draft, base: VIEW_SPEC_BASES[(index + step + VIEW_SPEC_BASES.length) % VIEW_SPEC_BASES.length]! })
   }
   const switchSection = (index: number) => {
+    setSearching(false)
+    setRenaming(false)
+    setChangedOnly(false)
+    setQuery('')
     setSectionIndex((index + sectionCount) % sectionCount)
     setRowIndex(0)
     setConfirm(null)
@@ -100,6 +129,18 @@ export function ViewStudioOverlay(props: Props) {
   const requestDelete = () => { if (!saved) return; if (confirm === 'delete') props.onDelete(); else setConfirm('delete') }
 
   keyHandlerRef.current = (key) => {
+    if (searching) {
+      if (key.name === 'escape') { switchSection(activeSection); return true }
+      if (key.name === 'return') { setSearching(false); return true }
+      if (key.name === 'backspace') { setQuery(query.slice(0, -1)); setRowIndex(0); return true }
+      if (key.sequence?.length === 1 && key.sequence >= ' ' && !key.ctrl && !key.meta) {
+        setQuery((query + key.sequence).slice(0, 64))
+        setRowIndex(0)
+        return true
+      }
+      if (key.name !== 'up' && key.name !== 'down' && key.name !== 'tab') return true
+      setSearching(false)
+    }
     if (renaming) {
       if (key.name === 'return' || key.name === 'escape') { setRenaming(false); return true }
       if (key.name === 'backspace') { props.onChange({ ...draft, name: draft.name.slice(0, -1) }); return true }
@@ -121,6 +162,14 @@ export function ViewStudioOverlay(props: Props) {
       if (key.name === 'return' || key.name === 'space') props.runCommand(plugins[selected]!.id)
       return true
     }
+    if (key.sequence === '/') { startSearch(); return true }
+    if (key.sequence === 'c') { toggleChanges(); return true }
+    if (key.name === 'pageup' || key.name === 'pagedown') {
+      const next = row + (key.name === 'pageup' ? -listRows : listRows)
+      setRowIndex(Math.max(0, Math.min(fields.length - 1, next)))
+      return true
+    }
+    if (key.name === 'escape' && filtering && !wasConfirm) { switchSection(activeSection); return true }
     if (key.name === 'escape') { if (wasConfirm === 'discard') props.onDiscard(); else requestDiscard(); return true }
     if (key.name === 's' && !key.ctrl) { props.onSave(key.shift || key.sequence === 'S'); return true }
     if (key.sequence === 'x') { if (wasConfirm === 'delete') props.onDelete(); else requestDelete(); return true }
@@ -139,7 +188,8 @@ export function ViewStudioOverlay(props: Props) {
   }
 
   const inner = width - 2
-  const labelWidth = 22
+  const sidebar = width >= 74 && height >= 30
+  const beside = sidebar && width >= 126
   // Budget the same padding and inter-tab margins as the wrapping tab bar.
   let tabRows = 1
   let used = 0
@@ -151,12 +201,28 @@ export function ViewStudioOverlay(props: Props) {
     }
     used += cells
   }
-  const chromeRows = 14 + tabRows
-  // As tall as its content (the longest section, so tabs do not resize it), never taller than given.
-  const panelHeight = Math.min(height, chromeRows + MOST_FIELDS + SPECIMEN_MAX_ROWS)
-  const listRows = Math.max(Math.min(MOST_FIELDS, panelHeight - chromeRows - (spec.paddedPrompts ? 19 : spec.terminalComposer ? 17 : SPECIMEN_MIN_ROWS)), Math.min(3, fields.length))
-  const specimenRows = Math.max(panelHeight - chromeRows - listRows, 0)
-  const changes = VIEW_SPEC_FIELDS.filter((field) => spec[field.key] !== base[field.key])
+  const panelHeight = Math.min(height, beside ? MOST_FIELDS + 14 : MOST_FIELDS + SPECIMEN_MAX_ROWS + 14)
+  const footerRows = width < (saved ? 54 : 36) ? 2 : 1
+  const navRows = sidebar ? 0 : tabRows + 1
+  // The navigation rail spans the list and the preview in stacked layouts.
+  const bodyRows = panelHeight - 2 - 4 - navRows - 1 - footerRows
+  const bodyWidth = inner - (sidebar ? 18 : 0)
+  const editorWidth = beside ? 54 : bodyWidth
+  const previewWidth = beside ? bodyWidth - editorWidth - 1 : bodyWidth
+  // Use spare list space for nearby choices without displacing any settings.
+  const options = focused?.options ?? []
+  const choiceRows = beside ? Math.max(1, Math.min(6, Math.ceil(options.length / 2), bodyRows - fields.length - 6)) : 0
+  const helpRows = beside ? 4 + choiceRows : bodyRows >= 15 ? 3 : 1
+  const available = bodyRows - helpRows - 2
+  const previewTarget = spec.paddedPrompts ? 19 : spec.terminalComposer ? 17 : SPECIMEN_MIN_ROWS
+  const listRows = Math.max(1, beside || available < 12 ? available
+    : Math.min(Math.max(6, available - previewTarget - 1), Math.max(6, fields.length, available - SPECIMEN_MAX_ROWS - 1)))
+  const specimenRows = beside ? bodyRows - 1 : Math.max(0, available - listRows - 1)
+  const labelWidth = Math.min(26, Math.max(10, Math.floor((editorWidth - 8) * 0.57)))
+  const valueWidth = Math.max(3, editorWidth - labelWidth - 10)
+  const scope = focused?.webOnly ? 'Web only' : focused && WEB_VIEW_FIELDS.has(focused.key) ? 'TUI + Web' : 'TUI only'
+  const optionIndex = focused?.options.findIndex(option => option.value === spec[focused.key]) ?? -1
+  const choiceStart = Math.max(0, Math.min(optionIndex - choiceRows, options.length - 2 * choiceRows))
   const listStart = Math.min(Math.max(row - listRows + 1, 0), Math.max(fields.length - listRows, 0))
   const visibleFields = fields.slice(listStart, listStart + listRows)
   const footerHint = confirm === 'discard' ? 'Discard changes? esc again · s save'
@@ -164,9 +230,51 @@ export function ViewStudioOverlay(props: Props) {
     : null
 
   const pluginRow = Math.min(rowIndex, plugins.length - 1)
-  // The plugin list shares the name, base and tabs, and has its own help and footer.
-  const pluginRows = Math.max(1, panelHeight - 10 - tabRows)
+  const pluginHeight = beside ? 4 : bodyRows >= 19 ? 3 : 1
+  const pluginRows = Math.max(1, Math.floor((bodyRows - 1 - (pluginHeight === 1 ? 2 : 0)) / pluginHeight))
   const pluginStart = Math.max(0, pluginRow - pluginRows + 1)
+  const changeRows = beside && specimenRows >= SPECIMEN_MAX_ROWS + 2 ? Math.min(6, specimenRows - SPECIMEN_MAX_ROWS) : 0
+  const preview = specimenRows > 0 ? (
+    <box width={previewWidth} flexDirection="column" overflow="hidden">
+      <Rule theme={theme} width={previewWidth} label={focused ? `preview · ${focused.label.toLowerCase()} marked ▎` : 'preview'} />
+      <box id="view-studio-specimen" height={specimenRows - changeRows} overflow="hidden" flexDirection="column" paddingX={1}>
+        <ViewMockup spec={spec} theme={theme} width={previewWidth - 2} name={draft.name} focus={focused?.key ?? null} density={spec.density ?? props.globalDensity} />
+      </box>
+      {changeRows > 0 && <box id="view-studio-changes" height={changeRows} overflow="hidden">
+        <Rule theme={theme} width={previewWidth} label={draft.builtin ? 'changes from defaults' : `changes from ${TRANSCRIPT_VIEW_LABELS[draft.base]}`} />
+        {!changes.length && <text fg={theme.muted}> No changes yet</text>}
+        {changes.slice(0, changeRows - 1).map(field => (
+          <box key={field.key} height={1} paddingX={1} onMouseDown={() => {
+            switchSection(VIEW_SPEC_SECTIONS.indexOf(field.section))
+            setRowIndex(FIELDS_BY_SECTION.get(field.section)!.indexOf(field))
+          }}>
+            <SpanText fg={theme.text} wrapMode="none">{field.label}  <span fg={theme.muted}>{viewSpecValueLabel(base, field.key)}</span> → <span fg={theme.cyan}>{viewSpecValueLabel(spec, field.key)}</span></SpanText>
+          </box>
+        ))}
+      </box>}
+    </box>
+  ) : null
+  const sections = (
+    <box id="view-studio-tabs" width={sidebar ? 18 : inner} height={sidebar ? bodyRows : tabRows}
+      {...(sidebar ? { border: ['right'] as ['right'], borderColor: theme.border2 } : {})}
+      paddingX={sidebar ? 0 : 1} flexDirection={sidebar ? 'column' : 'row'} flexWrap={sidebar ? 'no-wrap' : 'wrap'}>
+      {sidebar && <text fg={theme.dim} height={1}> CATEGORY      #</text>}
+      {VIEW_SPEC_SECTIONS.map((name, index) => {
+        const active = !filtering && index === activeSection
+        const group = FIELDS_BY_SECTION.get(name)!
+        const changed = group.some(field => spec[field.key] !== base[field.key])
+        return (
+          <box key={name} id={`view-studio-tab:${name}`} height={1} flexDirection="row"
+            backgroundColor={active ? theme.surface3 : undefined}
+            marginRight={sidebar || index === VIEW_SPEC_SECTIONS.length - 1 ? 0 : 1} onMouseDown={() => switchSection(index)}>
+            {sidebar && <text fg={active ? theme.cyan : theme.dim}>{active ? '▸ ' : index < 9 ? `${index + 1} ` : '  '}</text>}
+            <text fg={active ? theme.cyan : theme.muted} width={sidebar ? 11 : undefined} wrapMode="none">{name}</text>
+            {sidebar && <text fg={changed ? theme.amber : theme.dim}>{String(group.length).padStart(2)}{changed ? '•' : ' '}</text>}
+          </box>
+        )
+      })}
+    </box>
+  )
   return (
     <box ref={boxRef} id="view-studio" position="absolute" top={top} right={1} width={width} height={panelHeight}
       border borderStyle="rounded" borderColor={theme.cyan} backgroundColor={theme.surface}
@@ -175,6 +283,7 @@ export function ViewStudioOverlay(props: Props) {
         const direction = event.scroll?.direction
         const selected = showingPlugins ? pluginRow : row
         const count = showingPlugins ? plugins.length : fields.length
+        if (!count) return
         if (direction === 'up') setRowIndex(Math.max(selected - 1, 0))
         else if (direction === 'down') setRowIndex(Math.min(selected + 1, count - 1))
       }}>
@@ -204,84 +313,124 @@ export function ViewStudioOverlay(props: Props) {
         )}
       </box>
       <Rule theme={theme} width={inner} />
-      <box id="view-studio-tabs" height={tabRows} flexShrink={0} paddingX={1} flexDirection="row" flexWrap="wrap">
-        {VIEW_SPEC_SECTIONS.map((name, index) => (
-          <box key={name} id={`view-studio-tab:${name}`} marginRight={index === VIEW_SPEC_SECTIONS.length - 1 ? 0 : 1} onMouseDown={() => switchSection(index)}>
-            <text fg={index === activeSection ? theme.cyan : theme.muted} bg={index === activeSection ? theme.surface3 : undefined} wrapMode="none">
-              {name}
+      {!sidebar && <>{sections}<Rule theme={theme} width={inner} /></>}
+      {showingPlugins ? (
+        <box height={1} paddingX={1} flexDirection="row">
+          <WindowButton id="view-studio-back" label="‹ Settings" theme={theme} background={theme.surface} foreground={theme.cyan} onPress={() => switchSection(0)} />
+          <text fg={theme.muted} wrapMode="none">   ↑↓ select · Enter open · Esc back</text>
+        </box>
+      ) : (
+        <box height={1} paddingX={1} flexDirection="row">
+          <box id="view-studio-search" flexGrow={1} minWidth={0} overflow="hidden" onMouseDown={startSearch}>
+            <text fg={searching || query ? theme.cyan : theme.muted} wrapMode="none">
+              {searching || query ? `/ ${query.slice(-Math.max(4, inner - 25))}${searching ? '▏' : ''}` : inner >= 48 ? `/ Search ${VIEW_SPEC_FIELDS.length} settings` : '/ Search'}
             </text>
           </box>
-        ))}
-      </box>
-      <Rule theme={theme} width={inner} />
-      {showingPlugins ? <>
-        <box id="view-studio-plugins" flexGrow={1} minHeight={0} overflow="hidden" flexDirection="column">
-          {plugins.slice(pluginStart, pluginStart + pluginRows).map((plugin, offset) => {
-            const selected = pluginRow === pluginStart + offset
-            return <box key={plugin.id} id={`view-studio-plugin:${plugin.id}`} height={1} flexShrink={0} paddingX={1}
-              backgroundColor={selected ? theme.surface3 : undefined}
-              onMouseDown={(event: MouseEvent) => {
-                if (event.button !== 0) return
-                setRowIndex(pluginStart + offset)
-                props.runCommand(plugin.id)
-              }}>
-              <text fg={selected ? theme.cyan : theme.text} wrapMode="none">{`${selected ? '▸' : ' '} ${plugin.label}`}</text>
-            </box>
-          })}
+          {inner >= 66 && <text fg={theme.dim}>{searching ? 'Enter results · Esc clear   ' : 'Tab category · ↑↓ move · ←→ edit   '}</text>}
+          <WindowButton id="view-studio-changed" label={` c Changed ${changedCount} `} theme={theme}
+            foreground={changedOnly ? theme.cyan : theme.muted} background={changedOnly ? theme.surface3 : theme.surface} onPress={toggleChanges} />
         </box>
-        <Rule theme={theme} width={inner} />
-        <box height={2} paddingX={1}>
-          <text fg={theme.muted} wrapMode="word">{plugins[pluginRow]?.description}</text>
-        </box>
-        <KeyHints hint=" ↑↓ select · Enter open · Esc back" theme={theme} fg={theme.muted} width={inner} />
-      </> : <>
-      <box id="view-studio-fields" height={listRows} flexDirection="column">
-        {visibleFields.map((field, offset) => {
-          const index = listStart + offset
-          const active = index === row
-          const changed = spec[field.key] !== base[field.key]
-          return (
-            <box key={field.key} id={`view-studio-field:${field.key}`} height={1} paddingX={1} flexDirection="row"
-              backgroundColor={active ? theme.surface3 : undefined}
-              onMouseDown={(event: MouseEvent) => {
-                setRowIndex(index)
-                if (event.button === 0 || event.button === 2) cycle(field, event.button === 2 ? -1 : 1)
-              }}>
-              <text fg={active ? theme.cyan : theme.dim} width={2} wrapMode="none">{active ? '▸' : ' '}</text>
-              <text fg={active ? theme.text : theme.muted} width={labelWidth} wrapMode="none">{field.webOnly ? `Web · ${field.label}` : field.label}</text>
-              <text fg={theme.dim} wrapMode="none">‹ </text>
-              <text fg={changed ? theme.cyan : theme.text} wrapMode="none">{viewSpecValueLabel(spec, field.key)}</text>
-              <text fg={theme.dim} wrapMode="none"> ›</text>
-              <text fg={theme.amber} wrapMode="none">{changed ? '  •' : ''}</text>
+      )}
+      <box height={bodyRows} flexDirection="row" overflow="hidden">
+        {sidebar && sections}
+        <box width={editorWidth} flexDirection="column" overflow="hidden">
+          {showingPlugins ? (
+            <box id="view-studio-plugins" height={bodyRows} overflow="hidden" flexDirection="column">
+              <box height={1} paddingX={1} flexDirection="row" backgroundColor={theme.bg}>
+                <text fg={theme.cyan} flexGrow={1}>Plugin settings</text>
+                <text fg={theme.muted}>{`${pluginRow + 1} / ${plugins.length}`}</text>
+              </box>
+              {plugins.slice(pluginStart, pluginStart + pluginRows).map((plugin, offset) => {
+                const selected = pluginRow === pluginStart + offset
+                return <box key={plugin.id} id={`view-studio-plugin:${plugin.id}`} height={pluginHeight} flexShrink={0} paddingX={1}
+                  backgroundColor={selected ? theme.surface3 : undefined}
+                  onMouseDown={(event: MouseEvent) => {
+                    if (event.button !== 0) return
+                    setRowIndex(pluginStart + offset)
+                    props.runCommand(plugin.id)
+                  }}>
+                  <box height={1} flexDirection="row">
+                    <text fg={selected ? theme.cyan : theme.text} flexGrow={1} wrapMode="none">{`${selected ? '▸' : ' '} ${plugin.label}`}</text>
+                    <text fg={selected ? theme.cyan : theme.dim}>Open ›</text>
+                  </box>
+                  {pluginHeight > 1 && <box paddingLeft={2} height={pluginHeight - 1} overflow="hidden">
+                    <text fg={theme.muted} wrapMode="word">{plugin.description}</text>
+                  </box>}
+                </box>
+              })}
+              {pluginHeight === 1 && <text fg={theme.muted} height={2} wrapMode="word">{plugins[pluginRow]?.description}</text>}
             </box>
-          )
-        })}
+          ) : <>
+            <box height={1} paddingX={1} flexDirection="row" backgroundColor={theme.bg}>
+              <text fg={theme.cyan} wrapMode="none" flexGrow={1}>{filtering ? focused?.section ?? 'Results' : VIEW_SPEC_SECTIONS[activeSection]}</text>
+              <text fg={theme.muted}>{fields.length ? `${row + 1} / ${fields.length}` : '0 matches'}</text>
+            </box>
+            <box id="view-studio-fields" height={listRows} flexDirection="column" overflow="hidden">
+              {!fields.length && <text fg={theme.muted}>{query ? ' No matches · Esc clears search' : ' No changes · c shows all'}</text>}
+              {visibleFields.map((field, offset) => {
+                const index = listStart + offset
+                const active = index === row
+                const changed = spec[field.key] !== base[field.key]
+                const value = viewSpecValueLabel(spec, field.key)
+                return (
+                  <box key={field.key} id={`view-studio-field:${field.key}`} height={1} paddingX={1} flexDirection="row"
+                    backgroundColor={active ? theme.surface3 : undefined}
+                    onMouseDown={(event: MouseEvent) => {
+                      setSearching(false)
+                      setConfirm(null)
+                      setRowIndex(index)
+                      if (event.button === 0 || event.button === 2) cycle(field, event.button === 2 ? -1 : 1)
+                    }}>
+                    <text fg={active ? theme.cyan : theme.dim} width={2}>{active ? '▸' : ' '}</text>
+                    <text fg={active ? theme.text : theme.muted} width={labelWidth} wrapMode="none">{fitText(field.label, labelWidth - 1)}</text>
+                    <text fg={active ? theme.cyan : theme.dim}>‹ </text>
+                    <text fg={changed ? theme.cyan : theme.text} wrapMode="none">{fitText(value, valueWidth).trimEnd()}</text>
+                    <text fg={active ? theme.cyan : theme.dim}> ›</text>
+                    <text fg={theme.amber}>{changed ? ' •' : ''}</text>
+                    {editorWidth >= 48 && value.length + 4 <= valueWidth && (field.webOnly || !WEB_VIEW_FIELDS.has(field.key)) && <>
+                      <box flexGrow={1} />
+                      <text fg={theme.dim} wrapMode="none">{field.webOnly ? 'Web' : 'TUI'}</text>
+                    </>}
+                  </box>
+                )
+              })}
+            </box>
+            <Rule theme={theme} width={editorWidth} />
+            <box height={helpRows} paddingX={1} overflow="hidden">
+              {focused && beside && <text fg={theme.text} wrapMode="none" height={1}>{fitText(focused.label + ' · ' + viewSpecValueLabel(spec, focused.key), editorWidth - 2)}</text>}
+              {focused && <SpanText fg={theme.muted} wrapMode="none">
+                <span fg={theme.cyan}>{scope}</span>{` · ${draft.builtin ? 'Default' : 'Base'} ${viewSpecValueLabel(base, focused.key)} · ${focused.options.length} ${focused.options.length === 1 ? 'choice' : 'choices'}`}
+              </SpanText>}
+              {focused && helpRows > 1 && <text fg={theme.text} height={2} wrapMode="word">{focused.help}</text>}
+              {focused && beside && options.length > 1 && (
+                <box height={choiceRows} flexDirection="row" flexWrap="wrap" overflow="hidden">
+                  {options.slice(choiceStart, choiceStart + 2 * choiceRows).map(option => {
+                    const selected = spec[focused.key] === option.value
+                    const cells = Math.floor((editorWidth - 2) / 2)
+                    return <box key={String(option.value)} id={`view-studio-choice:${focused.key}:${String(option.value)}`} height={1} width={cells}
+                      backgroundColor={selected ? theme.surface3 : theme.surface}
+                      onMouseDown={() => {
+                        setSearching(false)
+                        setConfirm(null)
+                        props.onChange(setField(draft, focused.key, option.value))
+                      }}>
+                      <text fg={selected ? theme.cyan : theme.muted} wrapMode="none">
+                        {fitText((selected ? '✓ ' : '  ') + option.label, cells)}
+                      </text>
+                    </box>
+                  })}
+                </box>
+              )}
+            </box>
+            {!beside && preview}
+          </>}
+        </box>
+        {beside && <box width={1} border={['left']} borderColor={theme.border2} />}
+        {beside && preview}
       </box>
       <Rule theme={theme} width={inner} />
-      <box height={2} paddingX={1}>
-        <text fg={theme.muted} wrapMode="word">{focused ? `${focused.webOnly ? "Web only. " : ""}${focused.help}${spec[focused.key] !== base[focused.key] ? ` Was ${viewSpecValueLabel(base, focused.key)}.` : ''}` : ''}</text>
-      </box>
-      <box id="view-studio-changes" height={2} paddingX={1}>
-        <SpanText fg={theme.dim} wrapMode="word">
-          {changes.length === 0
-            ? <span fg={theme.dim}>{draft.builtin ? `${draft.name} as it ships. Changed fields are listed here.` : `Same as ${TRANSCRIPT_VIEW_LABELS[draft.base]}. Changed fields are listed here.`}</span>
-            : <>
-                <span fg={theme.dim}>{draft.builtin ? 'vs defaults: ' : `vs ${TRANSCRIPT_VIEW_LABELS[draft.base]}: `}</span>
-                {changes.map((field, index) => (
-                  <span key={field.key} fg={field.key === focused?.key ? theme.amber : theme.cyan}>
-                    {`${index ? ' · ' : ''}${field.label} ${viewSpecValueLabel(spec, field.key)}`}
-                  </span>
-                ))}
-              </>}
-        </SpanText>
-      </box>
-      <Rule theme={theme} width={inner} label={focused ? `preview · ${focused.label.toLowerCase()} marked ▎` : 'preview'} />
-      <box id="view-studio-specimen" height={specimenRows} overflow="hidden" flexDirection="column" paddingX={1}>
-        {specimenRows > 0 ? <ViewMockup spec={spec} theme={theme} width={inner - 2} name={draft.name} focus={focused?.key ?? null} density={spec.density ?? props.globalDensity} /> : null}
-      </box>
-      <Rule theme={theme} width={inner} />
-      <box height={1} paddingX={1} flexDirection="row">
-        {footerHint ? <KeyHints hint={footerHint} theme={theme} fg={theme.amber} width={inner - 2} /> : (
+      <box height={footerRows} paddingX={1} flexDirection="row" flexWrap="wrap">
+        {showingPlugins ? <KeyHints hint="Open a plugin editor · Esc returns to this draft" theme={theme} fg={theme.muted} width={inner - 2} /> : footerHint ? <KeyHints hint={footerHint} theme={theme} fg={theme.amber} width={inner - 2} /> : (
           <>
             <WindowButton id="view-studio-save" label={dirty || !saved ? ' s save ' : ' s saved '} theme={theme} background={theme.surface} foreground={dirty || !saved ? theme.cyan : theme.muted} onPress={() => props.onSave(false)} />
             {saved ? <WindowButton id="view-studio-save-as" label=" S copy " theme={theme} background={theme.surface} foreground={theme.muted} onPress={() => props.onSave(true)} /> : null}
@@ -292,7 +441,6 @@ export function ViewStudioOverlay(props: Props) {
           </>
         )}
       </box>
-      </>}
     </box>
   )
 }

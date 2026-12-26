@@ -7,7 +7,7 @@ import type { TuiPluginServices, TuiProvidedPluginServices } from '../../shell/p
 import { readTuiSubagentTranscriptAsync } from '../../sessionDetailWorkerClient'
 import type { SelectionAskInput } from '../../../../lib/selectionAsk'
 import { writeClipboard, readClipboardText } from '../clipboard'
-import { VIEW_STUDIO_WIDTH } from '../viewStudioLayout'
+import { viewStudioWidth } from '../viewStudioLayout'
 import { isLightThemeMode } from '../themes'
 import { tuiPlaybooks } from '../../shell/playbooksService'
 import { tuiBookmarks } from '../../shell/bookmarksService'
@@ -231,7 +231,7 @@ export function usePluginServices({ props, shell, selection, interaction, lifecy
     ...(viewDraft ? { 'view-studio': {
       draft: viewDraft,
       saved: viewDraft.builtin ? { ...viewDraft, overrides: builtinViewEdits[viewDraft.base] ?? {} } : allCustomViews.find((view) => view.id === viewDraft.id) ?? null,
-      layout: { top: focusMode ? 1 : 4, width: Math.min(VIEW_STUDIO_WIDTH, Math.max(width - 4, 30)), height: Math.max(height - (focusMode ? 1 : 4) - 1, 16) },
+      layout: { top: focusMode ? 1 : 4, width: viewStudioWidth(width), height: Math.max(height - (focusMode ? 1 : 4) - 1, 16) },
       density: globalDensity,
       change: changeViewDraft, save: saveViewDraft, discard: discardViewDraft, remove: deleteViewDraft,
     } } : {}),
