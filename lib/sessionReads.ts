@@ -63,7 +63,9 @@ import {
 } from './sessionPersistence'
 import { timeAsync } from './perfLog'
 import { createTrailingPace } from './trailingPace'
-import { pluginsMayPresentToolCards } from './plugins/toolCardsGate'
+import { forgetPreparedTranscripts } from './preparedTranscripts'
+import { forgetKeptTail, keepTail, preparedWindowsEnabled, readKeptTail, type KeptTail } from './preparedWindows'
+import { pluginsMayPresentToolCards, toolCardsRevision } from './plugins/toolCardsGate'
 import { withTimeout } from './withTimeout'
 import { PROVIDER_MODEL_DISCOVERY_TIMEOUT_MS } from './providerWarmup'
 import { messagesUsageTally } from './session-index/messages'
@@ -224,6 +226,8 @@ async function syncMessagesBestEffort(
 }
 
 export async function removePersistedSessionBestEffort(provider: AgentProvider, sessionId: string, providerInstanceId?: string): Promise<void> {
+  forgetKeptTail(sessionId)
+  void forgetPreparedTranscripts(sessionId).catch(() => {})
   // A run still waiting would put the deleted session back.
   messageIndexPace.cancel(key => key.endsWith(`:${provider}:${sessionId}`))
   try {
@@ -491,6 +495,24 @@ async function listViewSessionMessageWindowImpl(sessionId: string, params: Messa
   return providerInstanceId ? withProviderInstance(providerInstanceId, provider, read) : withSessionInstance(provider, sessionId, read)
 }
 
+/**
+ * Identifies what a whole-transcript read would return now, without making one. Null when nothing
+ * can say: the provider has no revision, or the answer is assembled from more than its transcript.
+ */
+export async function readViewTranscriptRevision(sessionId: string, provider: AgentProvider, providerInstanceId?: string): Promise<string | null> {
+  const cards = await toolCardsRevision()
+  if (cards === null) return null
+  const read = async () => {
+    const adapter = await getSessionAdapter(provider)
+    if (!adapter.readTranscriptRevision) return null
+    const instance = currentProviderInstanceId(provider)
+    if (await partFor({ provider, providerInstanceId: instance, sessionId })) return null
+    const revision = await adapter.readTranscriptRevision(sessionId)
+    return revision && JSON.stringify([instance, revision, cards])
+  }
+  return providerInstanceId ? withProviderInstance(providerInstanceId, provider, read) : withSessionInstance(provider, sessionId, read)
+}
+
 // Parts are immutable within a catalog revision. Reuse the same rows on idle polls.
 const prefixes = new WeakMap<Part, SessionMessage[]>()
 async function conversationPrefix(part: Part) {
@@ -501,12 +523,32 @@ async function conversationPrefix(part: Part) {
   return rows
 }
 
+/** `windowForParams` over a transcript of which only the end is held; null when the window starts before it. */
+export function windowFromTail({ total, messages }: Pick<KeptTail, 'total' | 'messages'>, params: MessageListParams): SessionMessageWindow | null {
+  const start = total - messages.length
+  const last = (replace: boolean): SessionMessageWindow | null => {
+    const offset = Math.max(total - params.limit, 0)
+    return offset < start ? null : { offset, total, messages: messages.slice(offset - start), ...(replace ? { replace: true } : {}) }
+  }
+  if (params.tail) return last(false)
+  const offset = Math.max(params.offset, 0)
+  if (offset < start) return null
+  if (params.expectUuid && offset < total && messages[offset - start]?.uuid !== params.expectUuid) return last(true)
+  return { offset, total, messages: messages.slice(offset - start, offset - start + params.limit) }
+}
+
 async function readMessageWindow(provider: AgentProvider, sessionId: string, params: MessageListParams): Promise<SessionMessageWindow> {
   const adapter = await getSessionAdapter(provider)
   if (!adapter.readAllMessages) unsupported(provider, 'readAllMessages')
   const instanceId = currentProviderInstanceId(provider)
   const target = { provider, providerInstanceId: instanceId, sessionId }
   const part = await partFor(target)
+  // Asked before the read: a change during it leaves the kept end under a revision that never returns.
+  const revision = !part && preparedWindowsEnabled() ? await adapter.readTranscriptRevision?.(sessionId) ?? null : null
+  const key = revision && JSON.stringify([provider, instanceId, revision])
+  const kept = key ? await readKeptTail(sessionId, key) : null
+  const keptPage = kept && windowFromTail(kept, params)
+  if (keptPage) return withPluginToolCards(provider, instanceId, sessionId, keptPage)
   const pending = part && latest(part) && part.thread.pending
   const { messages: native, externalWriter } = pending ? { messages: [], externalWriter: false } : await adapter.readAllMessages(sessionId)
   const raw = part?.index ? withoutHistory(native, part.thread.id) : native
@@ -516,6 +558,7 @@ async function readMessageWindow(provider: AgentProvider, sessionId: string, par
   const page = windowForParams(prefix.length ? prefix.concat(raw) : raw, params)
   const messages = page.messages.map((message, i) => i + page.offset < prefix.length ? message : messageForProviderInstance(message, instanceId))
   await syncMessagesBestEffort(provider, sessionId, raw)
+  if (key && !kept && !externalWriter) keepTail(sessionId, key, raw.map(message => messageForProviderInstance(message, instanceId)))
   const window = await withPluginToolCards(provider, instanceId, sessionId, { ...page, messages })
   return externalWriter ? { ...window, externalWriter: true } : window
 }

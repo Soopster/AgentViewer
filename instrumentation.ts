@@ -7,6 +7,8 @@ export async function register() {
   // bin/agent-viewer.mjs, so the server scrubs its own inherited identity.
   const { scrubInheritedAgentIdentity } = await import('./lib/inheritedIdentityEnv.mjs')
   scrubInheritedAgentIdentity()
+  const { dropTuiAllocatorEnv } = await import('./lib/tuiAllocatorEnv.mjs')
+  dropTuiAllocatorEnv()
   try {
     const { startParentWatchdog } = await import('./lib/parentWatchdog')
     startParentWatchdog('web')
@@ -32,14 +34,16 @@ export async function register() {
     console.warn('[instrumentation] telemetry failed to start:', err)
   }
   try {
-    // Prime the WarmQuery slot used by readClaudeSupportedModels. This
-    // captures the pre-spawned subprocess returned by startup() so the
-    // first model-list read skips the spawn cost (~1–3s). It also covers
-    // the module-load / preload work the previous bare `await startup()`
-    // call did, so we're not losing anything by switching.
-    const { primeReadModelsWarmQuery } = await import('./lib/sdkControlQuery')
-    primeReadModelsWarmQuery()
+    const { startPreparedWindows } = await import('./lib/preparedWindows')
+    await startPreparedWindows()
   } catch (err) {
-    console.warn('[instrumentation] Claude SDK startup() failed:', err)
+    console.warn('[instrumentation] kept transcripts are off:', err)
+  }
+  try {
+    // Nothing of it runs until a client connects.
+    const { startAhpSidecarOnDemand } = await import('./lib/ahpSidecar')
+    startAhpSidecarOnDemand()
+  } catch (err) {
+    console.warn('[instrumentation] AHP sidecar port failed to open:', err)
   }
 }

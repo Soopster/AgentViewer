@@ -1,3 +1,4 @@
+import { PREPARED_TRANSCRIPTS } from './buildId'
 /** Coordinates eviction of every representation of a session in one process.
  * Stores accounting only. Visible leases pin source baselines; warm sessions
  * compete for a byte budget rather than each cache independently retaining N.
@@ -75,6 +76,9 @@ export class DiscardedTranscripts {
   }
 }
 
-/** Shared by the main-thread delivery layer, workspace loaders and view caches. */
-export const TRANSCRIPT_CACHE_BYTES = 32 * 1024 * 1024
+/**
+ * Shared by the main-thread delivery layer, workspace loaders and view caches. Small where a
+ * session left behind reopens from disk without being parsed again.
+ */
+export const TRANSCRIPT_CACHE_BYTES = (PREPARED_TRANSCRIPTS ? 4 : 32) * 1024 * 1024
 export const mainTranscriptBudget = new SessionCacheBudget(TRANSCRIPT_CACHE_BYTES)

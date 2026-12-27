@@ -3,6 +3,7 @@
 // root module, so the host can change its internals without breaking them.
 export { PopoverDetachButton, popoverFrameCells, popoverRootProps } from '../dockedPopover'
 export { tuiWorkerUrl } from '../workerUrl'
+export { createIdleStop } from '../idleWorker'
 export type { TuiThemePalette } from '../../theme'
 export type { TuiPluginView, TuiPluginViewProps, TuiPluginServices, TuiPluginKeyEvent, TuiPluginCapture, TuiPluginWidget, TuiPluginWidgetProps } from './pluginTypes'
 export { useWorkspaceContext, useWorkspaceState } from '../workspaceContext'

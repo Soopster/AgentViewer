@@ -427,7 +427,8 @@ export function runSessionDetailLoadEffect(ctx: SessionDetailLoadEffectContext) 
   }
   // Join the selection effect's state updates on a cache hit. Even a
   // zero-delay timer can push the new transcript into a later frame.
-  const delay = opensFromCache ? DETAIL_OPEN_CACHED_DELAY_MS : openDelayMs()
+  // The first session of a launch is not being scrubbed past either.
+  const delay = opensFromCache || sessionDetailMtimeRef.current.size === 0 ? DETAIL_OPEN_CACHED_DELAY_MS : openDelayMs()
   if (delay === 0 && opensFromCache) return open()
   const timer = setTimeout(open, delay)
   return () => clearTimeout(timer)

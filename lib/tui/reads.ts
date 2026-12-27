@@ -26,6 +26,7 @@ import {
   listViewSessions,
   readViewSessionComposerOptions,
   readViewSessionInfo,
+  readViewTranscriptRevision,
   readViewSessionModels,
   readViewSessionSlashCommands,
 } from '../sessionReads'
@@ -232,6 +233,19 @@ export function withTranscriptModel(info: SessionInfo | null, messages: readonly
     && !!(message.message as { model?: string } | undefined)?.model)
   const model = (reply?.message as { model?: string } | undefined)?.model
   return model ? { ...info, currentModel: model } : info
+}
+
+/** What a read of this session's transcript would be of, or null when only reading it can tell. */
+export async function readTuiTranscriptRevision(session: Session): Promise<string | null> {
+  if (isRemoteAttached() || earlierHistoryWanted.has(earlierKey(session))) return null
+  noteTuiSessionInstance(session)
+  return readViewTranscriptRevision(session.sessionId, session.provider ?? 'claude', session.providerInstanceId).catch(() => null)
+}
+
+/** The session's own record, for a transcript that did not have to be read. */
+export async function readTuiSessionInfo(session: Session, currentModel: string | null | undefined): Promise<SessionInfo | null> {
+  const info = await readViewSessionInfo(session.sessionId, session.provider, session.providerInstanceId)
+  return info && currentModel && !info.currentModel ? { ...info, currentModel } : info
 }
 
 type UnchangedSource = { rawMessages: null; info: SessionInfo | null; externalWriter?: boolean }

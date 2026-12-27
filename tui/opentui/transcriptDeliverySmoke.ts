@@ -17,6 +17,8 @@ const makeMessage = (i: number): SessionMessage => ({
 let raw = Array.from({ length: 10000 }, (_, i) => makeMessage(i))
 const instanceSources = new Map<string, SessionMessage[]>()
 let holdNextSource = false
+/** The worker asks for a transcript's revision before it reads one. */
+const sourceHeld = async () => { for (let i = 0; i < 50 && !sourceGate.release; i++) await new Promise(resolve => setTimeout(resolve, 0)) }
 const sourceGate: { release?: () => void } = {}
 mock.module('../../lib/tui/reads', () => ({
   readTuiSessionDetailSource: async (target: { providerInstanceId?: string }) => {
@@ -25,6 +27,8 @@ mock.module('../../lib/tui/reads', () => ({
     holdNextSource = false
     return new Promise<typeof result>((resolve) => { sourceGate.release = () => resolve(result) })
   },
+  readTuiTranscriptRevision: async () => null,
+  readTuiSessionInfo: async () => null,
   readTuiSessionMetadata: async () => ({}),
   readTuiSessions: async () => [],
   readTuiSlashCommands: async () => [],
@@ -302,6 +306,7 @@ raw = [makeMessage(50000)]
 const sourceB = [...raw]
 holdNextSource = true
 const olderB = readAndBuildTranscriptAsync(raceSession, 'dense', true)
+await sourceHeld()
 assert.ok(sourceGate.release)
 raw = sourceA
 const newestA = await readAndBuildTranscriptAsync(raceSession, 'balanced', true)

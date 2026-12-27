@@ -14,7 +14,7 @@ import type { AgentProvider, ContextUsage, Session, SessionInfo, SessionMessage,
 import { readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory } from '../../lib/tui/reads'
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
 import { sameThreadedMessage } from './messageFingerprint'
-import { tuiWorkerUrl } from './workerUrl'
+import { takeTranscriptWorker } from './transcriptWorkerProcess'
 import { readPluginSettings, subscribePluginEnablement } from '../../lib/plugins/enablement'
 import { restoreDeliveredPrefix } from './transcriptDelivery'
 
@@ -410,12 +410,12 @@ export function retainTranscriptSession(session: Session): () => void {
   }
 }
 
+/** For a TUI nobody is using: see releaseCompiledCode. */
+export function releaseTranscriptWorkerCode(): void { worker?.postMessage({ kind: 'release-code' }) }
+
 function ensureWorker(): Worker {
   if (worker) return worker
-  const w = new Worker(tuiWorkerUrl('tui/opentui/threadingWorker'), { type: 'module' })
-  // The renderer keeps the TUI alive; the worker on its own must not, or a
-  // process that is done (a smoke, a harness) waits on it forever.
-  ;(w as unknown as { unref(): void }).unref()
+  const w = takeTranscriptWorker()
   w.onmessage = (event: MessageEvent<WorkerResponse>) => {
     const data = event.data
     const entry = pending.get(data.id)

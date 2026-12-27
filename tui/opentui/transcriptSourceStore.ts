@@ -25,13 +25,14 @@ export class SourcePagePool {
     } catch { this.disabled = true }
   })
 
-  constructor(private memoryLimit = 2 * 1024 ** 2, private diskLimit = 128 * 1024 ** 2) {}
+  constructor(private memoryLimit = 512 * 1024, private diskLimit = 128 * 1024 ** 2) {}
 
   usage() { return { resident: this.resident, spilled: this.spilled } }
 
-  install<T extends string>(field: T, bytes: Uint8Array) {
+  /** `inMemory` false files the bytes at once, whatever room is left. */
+  install<T extends string>(field: T, bytes: Uint8Array, inMemory = true) {
     const size = bytes.byteLength
-    if (!this.disabled && this.resident + size > this.memoryLimit && this.spilled + size <= this.diskLimit) {
+    if (!this.disabled && (!inMemory || this.resident + size > this.memoryLimit) && this.spilled + size <= this.diskLimit) {
       const id = ++this.serial
       try {
         this.store ??= TranscriptPageStore.open()

@@ -14,7 +14,7 @@ const loaders: Readonly<Record<string, () => Promise<StartupScreen>>> = {
 
 /** Only a guard against a workspace that never reports ready; Esc skips sooner. */
 const STUCK_AFTER_MS = 60_000
-/** Long enough for the first frame to reach the terminal before the app's modules block the thread. */
+/** At most this long for the first frame to reach the terminal before the app's modules block the thread. */
 const FIRST_FRAME_MS = 50
 
 export async function openTuiStartupScreen(renderer: CliRenderer) {
@@ -48,7 +48,10 @@ export async function openTuiStartupScreen(renderer: CliRenderer) {
 
     renderer.keyInput.on('keypress', onKey)
     renderer.once('destroy', close)
-    await new Promise((resolve) => setTimeout(resolve, FIRST_FRAME_MS))
+    await new Promise<void>((resolve) => {
+      renderer.once('frame', resolve)
+      setTimeout(resolve, FIRST_FRAME_MS)
+    })
 
     return {
       close,

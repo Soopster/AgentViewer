@@ -1,3 +1,4 @@
+import { createIdleStop } from './idleWorker'
 import { tuiWorkerUrl } from './workerUrl'
 import type { PackReply, PackRequest, Readers } from './skillPackWorker'
 
@@ -8,19 +9,19 @@ type Job = {
 }
 let worker: Worker | undefined
 let active: Job | undefined
-let idle: ReturnType<typeof setTimeout> | undefined
 const queue: Job[] = []
 
 function stop() {
   worker?.terminate()
   worker = undefined
 }
+const idleStop = createIdleStop(stop)
 
 // Only one scan crosses into the worker at a time. Sessions scrolled past
 // while it was busy lose their queued reads before touching the filesystem.
 function dispatch() {
   if (active) return
-  clearTimeout(idle)
+  idleStop.busy()
   while (queue.length) {
     const job = queue.shift()!
     if (job.cancelled) continue
@@ -54,8 +55,7 @@ function dispatch() {
     }
   }
   if (worker) {
-    idle = setTimeout(stop, 30_000)
-    idle.unref?.()
+    idleStop.idle()
     ;(worker as unknown as { unref(): void }).unref()
   }
 }

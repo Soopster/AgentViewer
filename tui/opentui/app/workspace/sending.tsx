@@ -315,7 +315,7 @@ export function useComposerSending({ props, shell, selection, interaction, lifec
     || Boolean(sessionDetail?.info && sessionKey(sessionDetail.info) === sessionKey(selectedSessionTarget)))
   useEffect(() => {
     if (!startupSettled) return
-    const timer = setTimeout(markStartupReady, 80)
+    const timer = setTimeout(markStartupReady, 16)
     return () => clearTimeout(timer)
   }, [startupSettled])
 

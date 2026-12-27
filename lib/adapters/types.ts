@@ -141,6 +141,10 @@ export interface SessionAdapter {
    *  alike. */
   readAllMessages?(sessionId: string): Promise<{ messages: SessionMessage[]; externalWriter?: boolean }>
 
+  /** Changes whenever readAllMessages would answer differently, and costs far less to
+   *  ask. Omitted, or `null` → the provider cannot tell, so the transcript is read. */
+  readTranscriptRevision?(sessionId: string): Promise<string | null>
+
   /** The conversation including what compaction replaced. Omitted → empty
    *  list: for the other providers readAllMessages is already all of it. */
   readEarlierMessages?(sessionId: string): Promise<SessionMessage[]>

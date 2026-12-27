@@ -37,6 +37,8 @@ function transcript(sessionId: string): SessionMessage[] {
 
 const sources = new Map<string, SessionMessage[]>()
 mock.module('../../lib/tui/reads', () => ({
+  readTuiTranscriptRevision: async () => null,
+  readTuiSessionInfo: async () => null,
   readTuiSessionDetailSource: async (session: { sessionId: string }) => ({
     info: null,
     rawMessages: structuredClone(sources.get(session.sessionId) ?? []),

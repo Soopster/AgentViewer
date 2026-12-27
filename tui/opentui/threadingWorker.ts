@@ -41,6 +41,8 @@ import {
   type HistoryValidation,
   readTuiComposerOptions,
   readTuiSessionDetailSource,
+  readTuiSessionInfo,
+  readTuiTranscriptRevision,
   wantTuiEarlierHistory,
   readTuiSessionMetadata,
   readTuiSessions,
@@ -51,6 +53,11 @@ import {
 import { sameFingerprintedValue, sameSessionMessageContent, seedAppendedMessages, threadedMessageFingerprint } from './messageFingerprint'
 import { startRawHeapSampler, reportWorkerHeap } from './workerHeapProbe'
 import { disallowCodexModelResume } from '../../lib/codexThreads'
+import { getSessionAdapter } from '../../lib/adapters/registry'
+import { getConfiguredProvider } from '../../lib/providerState'
+import { isRemoteAttached } from '../../lib/tui/remote'
+import { encodePrepared, loadPrepared, preparedDeliveries, preparedTail, storePrepared } from './preparedDelivery'
+import { createIdleCollector, releaseCompiledCode } from './isolateMemory'
 
 // Reads the session from disk/SDK *inside the worker*, then threads + formats.
 // Keeping the read here means the full transcript (and the read/normalize/sort
@@ -132,7 +139,7 @@ type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; sess
 type EarlierRequest = { kind: 'earlier'; id: number; session: Session }
 type SessionWindowRequest = { kind: 'session-window'; id: number; sessionId: string; params: MessageListParams; provider: AgentProvider; providerInstanceId?: string }
 type SessionInfoRequest = { kind: 'session-info'; id: number; sessionId: string; provider: AgentProvider; providerInstanceId?: string }
-type WorkerRequest = { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
+type WorkerRequest = { kind: 'release-code' } | { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
 
 type WorkerResponse = (
   | { id: number; ok: true; page: PageRange }
@@ -200,8 +207,8 @@ declare const self: {
 
 // Only the freshly compressed buffers belong exclusively to the delivery.
 // Provider payloads and baseline arrays remain usable by incremental reads.
-function sendSource(message: WorkerResponse & SourceDelivery) {
-  const transfer = message.sourcePages?.map(page => page.bytes.buffer as ArrayBuffer)
+function sendSource(message: WorkerResponse & SourceDelivery, keep = false) {
+  const transfer = keep ? undefined : [...message.sourcePages?.map(page => page.bytes) ?? [], ...message.images?.data ?? []].map(bytes => bytes.buffer as ArrayBuffer)
   self.postMessage(message, transfer)
 }
 
@@ -227,6 +234,10 @@ const leases = new TranscriptWorkerLeases(sessionBudget, trimSessionBudget)
 // counts in WorkerResponse. These hold references into threadingCacheByKey /
 // cardCacheByKey content, so the marginal memory is three array spines.
 type LastSentDetail = {
+  /** What the provider called the transcript this was made from, and what it said of the model. */
+  revision?: string | null
+  currentModel?: string | null
+  parserVersion: number
   validation?: HistoryValidation & { parserVersion: number }
   requestId: number
   raw: SessionMessage[]
@@ -354,18 +365,40 @@ function cacheKey(session: Session): string {
 // An open pane still owns the delivered arrays after a worker eviction.
 // Keep just enough to validate that delivery on a subsequent idle poll.
 // Never keep raw messages, cards or per-message fingerprints here.
-type ColdDelivery = Pick<LastSentDetail, 'validation' | 'deliveryToken' | 'requestId' | 'cardsVariant' | 'estimatedRetainedBytes'> & {
-  parserVersion: number
+type ColdDelivery = Pick<LastSentDetail, 'revision' | 'currentModel' | 'parserVersion' | 'validation' | 'deliveryToken' | 'requestId' | 'cardsVariant' | 'estimatedRetainedBytes'> & {
   count: number
   fingerprint: string
 }
 const coldDeliveries = new Map<string, ColdDelivery>()
+const UNREAD_COLD_DELIVERIES = 16
+function rememberColdDelivery(key: string, delivery: ColdDelivery) {
+  coldDeliveries.delete(key)
+  coldDeliveries.set(key, delivery)
+  // Answered before its pane retained it, or its pane never did.
+  for (const other of coldDeliveries.keys()) {
+    if (coldDeliveries.size <= UNREAD_COLD_DELIVERIES) break
+    if (other !== key && !leases.hasReader(other)) coldDeliveries.delete(other)
+  }
+}
+
+/** The sessions last opened from disk, for code that then asks for the end of the transcript. */
+const openedPrepared = new Map<string, { session: Session; cardsVariant: string }>()
+const preparedWindowKey = (sessionId: string, provider: string | undefined) => `${provider ?? 'claude'}:${sessionId}`
+async function readPreparedWindow({ sessionId, params, provider, providerInstanceId }: SessionWindowRequest): Promise<SessionMessageWindow | null> {
+  const opened = params.tail && openedPrepared.get(preparedWindowKey(sessionId, provider))
+  if (!opened || (providerInstanceId && opened.session.providerInstanceId && opened.session.providerInstanceId !== providerInstanceId)) return null
+  const revision = await readTuiTranscriptRevision(opened.session)
+  const prepared = revision && await loadPrepared(opened.session, opened.cardsVariant, revision)
+  return prepared ? preparedTail(prepared, params.limit) : null
+}
 
 function evictWorkerSession(key: string) {
   const delivery = lastSentByKey.get(key)
   const cached = threadingCacheByKey.get(key)
   if (delivery && cached && cached.threaded === delivery.threaded && leases.hasReader(key)) {
-    coldDeliveries.set(key, {
+    rememberColdDelivery(key, {
+      revision: delivery.revision,
+      currentModel: delivery.currentModel,
       validation: delivery.validation,
       deliveryToken: delivery.deliveryToken,
       requestId: delivery.requestId,
@@ -610,11 +643,17 @@ function settlePageBuilds() {
 }
 
 const pages = new TranscriptPages()
+// Soon after the last answer: a read leaves the parsed transcript behind, which is most of this heap.
+const collector = createIdleCollector(400)
 const earlierRequested = new Set<string>()
 const pageJobs = new Map<number, AbortController>()
 
 self.onmessage = async (event) => {
   const data = event.data
+  if (data.kind === 'release-code') {
+    releaseCompiledCode()
+    return
+  }
   if (data.kind === 'cache-headroom') {
     cacheHeadroom = data.bytes
     trimSessionBudget()
@@ -681,7 +720,7 @@ self.onmessage = async (event) => {
       return
     }
     if (data.kind === 'session-window') {
-      const sessionWindow = await listViewSessionMessageWindow(data.sessionId, data.params, data.provider, data.providerInstanceId)
+      const sessionWindow = await readPreparedWindow(data) ?? await listViewSessionMessageWindow(data.sessionId, data.params, data.provider, data.providerInstanceId)
       self.postMessage({ id: data.id, ok: true, sessionWindow })
       return
     }
@@ -872,6 +911,32 @@ self.onmessage = async (event) => {
     const separateTurnDurations = data.separateTurnDurations === true
     const cardsVariant = cardsVariantKey(data.density, data.showToolCalls, separateTurnDurations)
     const baseline = lastSentByKey.get(sessionCacheKey) ?? coldDeliveries.get(sessionCacheKey)
+    // Asked before the read, so a write landing in between makes the next poll read again.
+    const revision = await readTuiTranscriptRevision(data.session)
+    if (revision && baseline?.revision === revision && baseline.deliveryToken === data.previousDeliveryToken
+      && baseline.cardsVariant === cardsVariant && baseline.parserVersion === blockParsersVersion()) {
+      baseline.requestId = Math.max(baseline.requestId, data.id)
+      self.postMessage({ id: data.id, ok: true, info: await readTuiSessionInfo(data.session, baseline.currentModel), unchanged: true,
+        deliveryToken: baseline.deliveryToken, estimatedRetainedBytes: baseline.estimatedRetainedBytes })
+      return
+    }
+    if (preparedDeliveries && revision && !lastSentByKey.has(sessionCacheKey) && !threadingCacheByKey.has(sessionCacheKey)) {
+      const prepared = await loadPrepared(data.session, cardsVariant, revision)
+      if (prepared) {
+        const { source, turnDurationLabels, estimatedRetainedBytes, currentModel } = prepared
+        const info = await readTuiSessionInfo(data.session, currentModel)
+        openedPrepared.delete(preparedWindowKey(data.session.sessionId, data.session.provider))
+        openedPrepared.set(preparedWindowKey(data.session.sessionId, data.session.provider), { session: data.session, cardsVariant })
+        if (openedPrepared.size > THREADING_CACHE_LIMIT) openedPrepared.delete(openedPrepared.keys().next().value!)
+        rememberColdDelivery(sessionCacheKey, {
+          revision, currentModel, requestId: data.id, deliveryToken: data.id, cardsVariant, estimatedRetainedBytes,
+          parserVersion: blockParsersVersion(), count: source.rawMessages.length, fingerprint: prepared.fingerprint,
+        })
+        self.postMessage({ id: data.id, ok: true, info, ...source, deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0,
+          turnDurationLabels, estimatedRetainedBytes })
+        return
+      }
+    }
     const validator = baseline && baseline.deliveryToken === data.previousDeliveryToken
       && baseline.cardsVariant === cardsVariant && baseline.validation?.parserVersion === blockParsersVersion()
       ? baseline.validation : undefined
@@ -893,6 +958,7 @@ self.onmessage = async (event) => {
       source = await readTuiSessionDetailSource(data.session)
     }
     const { info, rawMessages, externalWriter } = source
+    const parserVersion = blockParsersVersion()
     const validation = source.validation && { ...source.validation, parserVersion: blockParsersVersion() }
     const cold = coldDeliveries.get(sessionCacheKey)
     if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? cold?.requestId ?? -1) > data.id) {
@@ -989,6 +1055,9 @@ self.onmessage = async (event) => {
     if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? cold?.requestId ?? -1) <= data.id) {
       coldDeliveries.delete(sessionCacheKey)
       lastSentByKey.set(sessionCacheKey, {
+        revision,
+        currentModel: info?.currentModel,
+        parserVersion,
         validation,
         requestId: data.id,
         raw: alignedMessages,
@@ -1015,18 +1084,21 @@ self.onmessage = async (event) => {
     const rawPrefix = suffixOnly && prev ? sourceDeliveryPrefix(sharedRaw, prev.raw.length, alignedMessages.length) : sharedRaw
     const threadedPrefix = suffixOnly && prev ? sourceDeliveryPrefix(sharedThread, prev.threaded.length, threadedMessages.length) : sharedThread
     const cardsPrefix = suffixOnly && prev ? sourceDeliveryPrefix(sharedCards, prev.cards.length, transcriptCards.length) : sharedCards
+    const packed = packTranscriptSource(
+      suffixOnly ? alignedMessages.slice(rawPrefix) : alignedMessages,
+      suffixOnly ? threadedMessages.slice(threadedPrefix) : threadedMessages,
+      suffixOnly ? transcriptCards.slice(cardsPrefix) : transcriptCards,
+      threadedMessages, alignedMessages,
+    )
+    // The first read of a session nobody has read since it last changed: keep it for the next.
+    const prepare = preparedDeliveries && revision && !prev && !externalWriter
     sendSource({
       id: data.id,
       ok: true,
       info,
       suffixOnly,
       sharedRaw,
-      ...packTranscriptSource(
-        suffixOnly ? alignedMessages.slice(rawPrefix) : alignedMessages,
-        suffixOnly ? threadedMessages.slice(threadedPrefix) : threadedMessages,
-        suffixOnly ? transcriptCards.slice(cardsPrefix) : transcriptCards,
-        threadedMessages, alignedMessages,
-      ),
+      ...packed,
       deliveryToken,
       estimatedRetainedBytes,
       baseDeliveryToken: prev?.deliveryToken,
@@ -1038,7 +1110,12 @@ self.onmessage = async (event) => {
       // labels can be a patch against prev's; anything else carries them whole.
       turnDurationLabels: suffixOnly ? undefined : turnDurationLabels,
       turnDurationPatch: suffixOnly && turnDurationLabels ? turnDurationPatch(turnDurationLabels, prev?.turnDurationLabels) : undefined,
-    })
+    }, Boolean(prepare))
+    if (prepare) {
+      const bytes = encodePrepared({ revision, currentModel: info?.currentModel ?? null, fingerprint: coldTranscriptFingerprint(alignedMessages),
+        turnDurationLabels, estimatedRetainedBytes, source: packed })
+      if (bytes) void storePrepared(data.session, cardsVariant, bytes)
+    }
   } catch (err) {
     self.postMessage({
       id: data.id,
@@ -1047,6 +1124,7 @@ self.onmessage = async (event) => {
     })
   } finally {
     finish?.(changed)
+    collector.worked()
   }
 }
 
@@ -1055,3 +1133,9 @@ self.onmessage = async (event) => {
 // Codex models from what is learned and leaves unknown ones to the main isolate.
 disallowCodexModelResume()
 startRawHeapSampler('threading')
+
+// The first request is the session list, and most of what it takes is loading the provider's
+// package. This worker starts before the app has loaded, so do that part meanwhile.
+if (!isRemoteAttached()) {
+  void getConfiguredProvider().then(provider => { if (provider !== 'all') return getSessionAdapter(provider) }).catch(() => {})
+}

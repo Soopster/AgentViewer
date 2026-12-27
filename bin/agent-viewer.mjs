@@ -6,7 +6,8 @@ import { accessSync, constants as fsConstants, existsSync, readFileSync, statSyn
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CALLER_PROVIDER_ENV, callerAgentProvider, scrubInheritedAgentIdentity } from '../lib/inheritedIdentityEnv.mjs'
-import { withTuiAllocatorEnv } from '../lib/tuiAllocatorEnv.mjs'
+import { WEB_NODE_ARGS, withTuiAllocatorEnv, withWebAllocatorEnv } from '../lib/tuiAllocatorEnv.mjs'
+import { noteBundleUse, tuiCommand, tuiEngineEnv, tuiEntrypoint } from './tui-bundle.mjs'
 
 // Mirrors COORD_CLI_VERBS in agent-viewer-coord-cli.mjs (coordCliSmoke pins it):
 // importing that module here would load the tool contract on every launch.
@@ -315,26 +316,6 @@ function trackExit(child) {
   })
 }
 
-function superviseChildren(children) {
-  let stopping = false
-  const stop = (signal = 'SIGTERM') => {
-    if (stopping) return
-    stopping = true
-    for (const child of children) {
-      if (child.exitCode === null && child.signalCode === null) killProcessTree(child, signal)
-    }
-  }
-  for (const signal of ['SIGINT', 'SIGTERM']) {
-    process.on(signal, () => stop(signal))
-  }
-  for (const child of children) {
-    child.on('exit', (code, signal) => {
-      process.exitCode ??= code ?? (signal ? 1 : 0)
-      stop()
-    })
-  }
-}
-
 function getCaseInsensitiveEnvValue(name) {
   const target = name.toLowerCase()
   for (const key of Object.keys(process.env)) {
@@ -438,6 +419,17 @@ function resolveBunLauncher() {
   }
 
   return { command: undefined, args: [] }
+}
+
+/**
+ * Turns this process into another program. Waiting on it as a child kept a second runtime in memory
+ * for as long as it ran. Returns where that is not possible, and the caller spawns instead.
+ */
+function become(command, commandArgs, env) {
+  if (process.platform === 'win32' || typeof process.execve !== 'function' || !path.isAbsolute(command)) return
+  // Node says execve is experimental, on the terminal the TUI is about to draw on.
+  process.removeAllListeners('warning')
+  try { process.execve(command, [command, ...commandArgs], Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined))) } catch { /* Spawned instead. */ }
 }
 
 function failMissingBun() {
@@ -856,57 +848,41 @@ Run \`agent-viewer coord <subcommand> --help\` for subcommand-specific options.`
     const standaloneServer = fileURLToPath(new URL('../.next/standalone/server.js', import.meta.url))
     const webPort = String(port || process.env.PORT || 3000)
     const hostname = resolveWebHostname(host)
-    let child
+    const env = withWebAllocatorEnv(process.env)
+    let nodeArgs
 
     if (production && existsSync(standaloneServer)) {
-      child = spawn(process.execPath, [standaloneServer, ...forwarded], {
-        stdio: 'inherit',
-        env: { ...process.env, PORT: webPort, HOSTNAME: hostname },
-      })
+      nodeArgs = [...WEB_NODE_ARGS, standaloneServer, ...forwarded]
+      Object.assign(env, { PORT: webPort, HOSTNAME: hostname })
     } else {
       const nextBin = fileURLToPath(new URL('../node_modules/next/dist/bin/next', import.meta.url))
-      const nextArgs = [production ? 'start' : 'dev', '--hostname', hostname, '--port', webPort, ...forwarded]
-      child = spawn(process.execPath, [nextBin, ...nextArgs], {
-        stdio: 'inherit',
+      nodeArgs = [...(production ? WEB_NODE_ARGS : []), nextBin, production ? 'start' : 'dev', '--hostname', hostname, '--port', webPort, ...forwarded]
+    }
+
+    if (!noAhp && process.env.AGENT_VIEWER_COORD_TRANSPORT?.trim().toLowerCase() !== 'http') {
+      const bunLauncher = resolveBunLauncher()
+      if (!bunLauncher.command) {
+        failMissingBun()
+        process.exit(1)
+      }
+      const resolvedAhpPort = Number(ahpPort || process.env.AGENT_VIEWER_AHP_PORT || Number(webPort) + 1)
+      if (!Number.isSafeInteger(resolvedAhpPort) || resolvedAhpPort < 1 || resolvedAhpPort > 65535) {
+        throw new Error(`Invalid AHP port: ${ahpPort || process.env.AGENT_VIEWER_AHP_PORT}`)
+      }
+      // The server opens this port and starts the sidecar for its first client (lib/ahpSidecar.ts).
+      env.AGENT_VIEWER_AHP_ON_DEMAND = JSON.stringify({
+        command: bunLauncher.command,
+        args: [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-ahp.ts', import.meta.url))],
+        cwd: process.cwd(),
+        port: resolvedAhpPort,
       })
     }
 
-    child.on('error', (error) => {
-      throw error
-    })
-
-    if (noAhp || process.env.AGENT_VIEWER_COORD_TRANSPORT?.trim().toLowerCase() === 'http') {
-      forwardSignals(child)
-      trackExit(child)
-    } else {
-      const bunLauncher = resolveBunLauncher()
-      if (!bunLauncher.command) {
-        killProcessTree(child, 'SIGTERM')
-        failMissingBun()
-      } else {
-        const resolvedAhpPort = Number(ahpPort || process.env.AGENT_VIEWER_AHP_PORT || Number(webPort) + 1)
-        if (!Number.isSafeInteger(resolvedAhpPort) || resolvedAhpPort < 1 || resolvedAhpPort > 65535) {
-          killProcessTree(child, 'SIGTERM')
-          throw new Error(`Invalid AHP port: ${ahpPort || process.env.AGENT_VIEWER_AHP_PORT}`)
-        }
-        const ahpEntrypoint = fileURLToPath(new URL('./agent-viewer-ahp.ts', import.meta.url))
-        const ahp = spawn(
-          bunLauncher.command,
-          [...bunLauncher.args, 'run', ahpEntrypoint, '--ws', `127.0.0.1:${resolvedAhpPort}`],
-          // The sidecar never fires schedules: the web server it runs beside does.
-          { stdio: 'inherit', env: { ...process.env, AGENT_VIEWER_SCHEDULES: '0' } },
-        )
-        ahp.on('error', (error) => {
-          killProcessTree(child, 'SIGTERM')
-          if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
-            failMissingBun()
-            return
-          }
-          throw error
-        })
-        superviseChildren([child, ahp])
-      }
-    }
+    become(process.execPath, nodeArgs, env)
+    const child = spawn(process.execPath, nodeArgs, { stdio: 'inherit', env })
+    child.on('error', (error) => { throw error })
+    forwardSignals(child)
+    trackExit(child)
   }
 } else if (args.includes('--legacy') || args.includes('-l')) {
   const { forwarded } = parseArgs(args)
@@ -937,7 +913,6 @@ Run \`agent-viewer coord <subcommand> --help\` for subcommand-specific options.`
       process.exit(1)
     }
   }
-  const entrypoint = fileURLToPath(new URL('../tui/opentui/main.tsx', import.meta.url))
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) {
     failMissingBun()
@@ -948,14 +923,19 @@ Run \`agent-viewer coord <subcommand> --help\` for subcommand-specific options.`
     // allocates an Error per JSX element for owner stacks — ~6,000 per session
     // opened) but broke running the TUI, because NODE_ENV reaches far more than
     // React: everything else the app and its dependencies load reads it too.
-    const tuiEnv = withTuiAllocatorEnv(process.env)
+    const entrypoint = tuiEntrypoint(bunLauncher)
+    const tuiEnv = withTuiAllocatorEnv(process.env, tuiEngineEnv(entrypoint, bunLauncher))
     if (attachUrl) tuiEnv.AGENT_VIEWER_ATTACH = attachUrl
     if (args.includes('--no-mouse')) tuiEnv.AGENT_VIEWER_DISABLE_MOUSE = '1'
     if (args.includes('--full-repaint')) tuiEnv.AGENT_VIEWER_FULL_REPAINT = '1'
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', entrypoint, ...forwarded], {
+    const tui = tuiCommand(entrypoint, bunLauncher, forwarded)
+    noteBundleUse(entrypoint, process.pid)
+    become(tui.command, tui.args, tuiEnv)
+    const child = spawn(tui.command, tui.args, {
       stdio: 'inherit',
       env: tuiEnv,
     })
+    noteBundleUse(entrypoint, child.pid)
 
     child.on('error', (error) => {
       if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {

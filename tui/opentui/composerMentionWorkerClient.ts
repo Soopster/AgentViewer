@@ -1,4 +1,5 @@
 import type { ComposerMentionFileEntry } from './composerMentionRanking'
+import { createIdleStop } from './idleWorker'
 import { createLatestWorkerQueue } from './latestWorkerQueue'
 import { tuiWorkerUrl } from './workerUrl'
 
@@ -24,6 +25,7 @@ type MentionRequest = {
 let worker: Worker | null = null
 let requestCounter = 0
 const pending = new Map<number, Pending>()
+const idleStop = createIdleStop(() => { worker?.terminate(); worker = null })
 
 function ensureWorker(): Worker {
   if (worker) return worker
@@ -33,6 +35,7 @@ function ensureWorker(): Worker {
     const entry = pending.get(data.id)
     if (!entry) return
     pending.delete(data.id)
+    if (!pending.size) idleStop.idle()
     if (data.ok) entry.resolve(data.matches)
     else entry.reject(new Error(data.error))
   }
@@ -53,6 +56,7 @@ function ensureWorker(): Worker {
 function dispatch(request: MentionRequest): Promise<void> {
   const id = ++requestCounter
   const w = ensureWorker()
+  idleStop.busy()
   return new Promise<void>((settle) => {
     pending.set(id, {
       resolve: (matches) => {

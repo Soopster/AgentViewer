@@ -83,19 +83,28 @@ press('j'); await settle(900)
 const start = selected()
 if (!(start >= 0) || highlighted() !== start) fail(`the rail did not start on its selection: ${highlighted()} for ${start}\n${setup.captureCharFrame()}`)
 
-// Passing sessions renders the rail and never the root; resting opens the last one, and nothing in between.
-let before = readRootRenderCount()
+// A step on its own opens at once. The steps right behind it are passing by: they render the rail and never the root,
+// and resting opens the last one, and nothing in between.
+press('j')
+await settle(60)
+if (selected() !== start + 1) fail(`a step on its own waited: ${selected()} is selected`)
+let before: number
 const seen = new Set<number>()
-for (let step = 1; step <= 3; step += 1) {
+await settle(900)
+press('k'); await settle(900); press('j')
+before = readRootRenderCount()
+for (let step = 2; step <= 4; step += 1) {
   press('j')
-  await act(async () => { await setup.flush() })
-  if (highlighted() !== start + step) fail(`the highlight is on ${highlighted()} after ${step} steps from ${start}`)
+  if (highlighted() < 0) fail('the highlight is gone')
   if (selected() !== start) fail('a step selected the session it was passing')
 }
+await act(async () => { await setup.flush() })
+if (highlighted() !== start + 4) fail(`the highlight is on ${highlighted()} after four steps from ${start}`)
 if (readRootRenderCount() !== before) fail(`passing three sessions rendered the root ${readRootRenderCount() - before} times`)
 await settle(900, () => { seen.add(highlighted()) })
-if (selected() !== start + 3 || transcript() !== String(start + 3)) fail(`resting on ${start + 3} selected ${selected()} and shows ${transcript()}`)
+if (selected() !== start + 4 || transcript() !== String(start + 4)) fail(`resting on ${start + 4} selected ${selected()} and shows ${transcript()}`)
 if (seen.size !== 1) fail(`the highlight jumped while the session opened: ${[...seen].join()}`)
+press('k'); await settle(900)
 
 // A session already read is selected, placed and drawn in one render.
 press('k'); await settle(900); press('j'); await settle(900)

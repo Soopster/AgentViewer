@@ -376,11 +376,10 @@ such as the MCP servers of a Claude CLI that closed by itself. Only a Windows Jo
 - **Read-only queries declare `permissionPrompts: 'none'`** (`lib/sdkControlQuery.ts`, `lib/claudeModels.ts`). They run no tools and install no `canUseTool`, so a prompt there could only park the control queue on a question with no surface to answer it; rules, hooks and the permission mode still decide, and anything that would prompt is denied with a message saying why.
 - **The model list is cached, and listing starts no MCP servers** (`lib/claudeModels.ts`). It belongs
   to the install, yet it was read on every session opened; each read spawned a Claude CLI that booted
-  every configured MCP server, and the warm slot re-spawned one after every use — so an idle CLI tree
-  (~1.6GB here) was always alive and browsing Claude sessions spawned another per selection. The list
-  is now cached per instance (`CLAUDE_MODELS_CACHE_TTL_MS`, served stale while refreshing, empty
-  answers never cached), the listing CLI runs with `strictMcpConfig` and no servers (the list is
-  identical), and the warm slot is consumed once, never refilled. Plugin hooks still run on that
+  every configured MCP server. The list is now cached per instance (`CLAUDE_MODELS_CACHE_TTL_MS`, served
+  stale while refreshing, empty answers never cached), in memory and in `.agent-viewer-data/claude-models.json`,
+  and the listing CLI runs with `strictMcpConfig` and no servers (the list is identical). The file replaced a
+  warm CLI the web server held from boot (~45MB) so its first reader need not wait. Plugin hooks still run on that
   start — skipping them would mean skipping settings, which can change the list.
   `npm run claude:models:live` counts processes; three mutations were verified to fail it.
 - **Spawning resumes, and resuming rewrites the transcript** — identical bytes, new mtime, which is what `listSessions` reports as `lastModified`. Since the pool is prewarmed when a session is *selected*, merely navigating to one would jump it to the top of every list ordered by last activity. Read-only control queries dodge this with `persistSession: false` (`lib/sdkControlQuery.ts`); a pool entry cannot, because the turn it is warmed for must persist. `lib/claudeResumeTouch.ts` instead records the touch during prewarm and subtracts it in the Claude adapter's `listSessions`/`readSessionInfo`. The override is pinned to the exact post-resume mtime *and* file size, so any real write drops it on the next read — it can only hide a timestamp we caused. Codex's `thread/resume` was once checked to leave `updatedAt` alone; on codex-cli 0.157 it bumps it (see *Codex reads must not hold threads loaded*).
@@ -769,7 +768,8 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
     visited whenever the root does render. `rootStateSmoke.tsx`.
 - **A step along the rail moves a highlight, not the selection** (`app/railBrowse.ts`). The selection is the root's, so a step used to render
   the whole app to move one row's colour, and again when the session opened. The highlight is a cell; the session it rests on is
-  selected, placed in its window and drawn in one render, once its transcript is read (or 150ms later). **Any key but a rail step selects the
+  selected, placed in its window and drawn in one render, once its transcript is read (or 150ms later). A step on its own opens at once; steps closer than 200ms
+  are one movement, and only its end opens. **Any key but a rail step selects the
   highlighted session first** (`flushSync` at the top of the root's key handler), and `setSelectedSessionKey` ends the browsing, so
   new code never sees a highlight ahead of the selection. Render per step with `j` held 6.4 → 1.9ms, per session opened ~22 → ~16ms; what
   is left of that is mostly the new transcript's cards. `railBrowseSmoke.tsx`.
@@ -2575,6 +2575,10 @@ costs below, and each now has a smoke (`coordEventCostSmoke.ts`, `inboxBoundSmok
 - **The AHP sidecar's timer reads runs only for a connected client, after a ledger write** (`CoordinatorAhpHost.poll`,
   `protocolLedgerVersion`), and at least every 5s then. It read up to 100 whole snapshots twice a second with nobody connected:
   0.75 → 0.04s of CPU per 15s on 41 empty runs. `ahpPollSmoke.ts`.
+- **The AHP sidecar is started by its first connection** (`lib/ahpSidecar.ts`). The web server holds the port and pipes to a sidecar
+  on a free one; most servers never have a client, and an idle sidecar was 23MB. It watches the server (`AGENT_VIEWER_PARENT_PID`).
+  The launcher then has nothing to supervise, so for `web` and the TUI it *becomes* the program (`become`, `process.execve`; a
+  supervised child where that is missing) rather than sitting beside it (15MB). `ahpSidecarSmoke.ts`.
 - **The open-task cap** (`AGENT_VIEWER_COORD_MAX_OPEN_TASKS`, default 120) stops a runaway lead flooding
   the board; finished work is not counted. Known gap: a server-managed (non-chat) run whose process
   restarts is not re-driven — it reads as running with nothing moving. It is not fixed, but it is no longer
@@ -3101,7 +3105,33 @@ output, and allocator arenas.
   (`vmmap -summary`, "Malloc Large (empty)"). Footprint after visiting eight workspaces of four tabs, four pairs: 196-217 → 157-170MB; eight
   tabs in one: 199 → 139MB, peak 244 → 184MB; CPU unchanged. Collecting, `malloc_zone_pressure_relief` and mimalloc's other options free none of it.
   The variable is undocumented; a macOS that drops it just ignores it. `npm run tui:dev` runs without either. `inheritedIdentitySmoke.ts`.
-  A bundled+minified build (`bun build --production`) was also tried and measured no better than source.
+- **The TUI runs a bundle built from this checkout** (`scripts/buildTuiBundle.ts`, chosen by `tuiEntrypoint` in `bin/tui-bundle.mjs`),
+  only while every input file is unchanged; otherwise it runs the source. The bundle is what makes a revision of the
+  code nameable, which the kept transcripts below need. It is one program with bytecode in it, so a launch parses nothing: first
+  screen ~1.0 → 0.4s, launch CPU 1.45 → 0.6s. **In a compiled program `process.execPath` is that program**, and code here starts Bun scripts through it,
+  which relaunched the app without end: the build writes the real Bun's path in its place. Packages left out are given by absolute path. The
+  build runs the program once (`selfTest.ts`: the renderer and every worker load) and falls back to a script bundle if that fails.
+- **JSC settings go with the bundle, never on their own** (`TUI_ENGINE_ENV`). **Bun refuses to start on a `BUN_JSC_*` name it does not
+  know**, so the build tries each on that Bun and records the ones it accepts (`engine.json`); another Bun gets none.
+- **A worker asked something now and then is stopped 3s after its last answer** (`createIdleStop`, `tui/opentui/idleWorker.ts`). Each is a JavaScript
+  engine with its own heap; three sat idle beside the transcript worker. Starting one again is ~10ms on its own thread, and 40 restarts retained nothing.
+  What a worker remembers goes with it, so its client must know (`workerHas` in the island widget). Settled footprint 88 → 81MB.
+- **Image bytes stay out of the renderer's heap** (`sourceImages.ts`): a delivery carries each once, `installImages` files it in the page store and
+  puts a getter where the base64 text was, in the message, the threaded message and the card. A new place that keeps image text must go through it, or
+  every screenshot is in memory three times. The page store is an unlinked temporary file (`transcriptPageStore.ts`); the SQLite database it replaced cost 4MB.
+- **What a session showed is kept on disk and shown again while the provider reports the same revision**
+  (`lib/preparedTranscripts.ts`, `.agent-viewer-data/prepared-transcripts`, 0600, 192MB in all). The revision is the SDK's own size and
+  mtime plus sub-agents and artifacts (`readTranscriptRevision`; Claude only so far), the provider instance, the tool-card rules
+  (`toolCardsRevision`, null when a mod draws cards) and the build. The TUI keeps the worker's whole delivery
+  (`preparedDelivery.ts`), so its memory budget is 4MB rather than 32MB; the production web server keeps the last 2,000 messages
+  (`lib/preparedWindows.ts`) and answers windows from them (`windowFromTail` must equal `windowForParams`). An unknown revision is always a
+  full read. **Written only after the search index has the transcript**, since a kept one skips the sync. Off in dev and from source, and with
+  `AGENT_VIEWER_PREPARED_TRANSCRIPTS=0`. `preparedTranscriptSmoke.ts`, `preparedWindowsSmoke.ts`, `tuiBundleSmoke.ts`.
+- **Whole-app measurements for the above** (120 real sessions, frozen store): TUI settled 167-170 → 92-99MB, launch 139-144 → 89-91MB, peak
+  212 → 137MB, CPU to reopen 20 sessions 3.2 → 1.9s, first visits level. Production web, whole process tree after opening 15 sessions:
+  382-392 → 157-167MB on a first run and 110-114MB on later ones; server CPU 4.0 → 4.6s and 3.9 → 2.6s. An empty OpenTUI app is 30MB.
+  With the program, idle workers stopped, images set aside and names shortened, on a newer set of sessions: settled 153 → ~80MB, launch CPU 2.1 → 0.6s,
+  first screen 1.2 → 0.4s, key to session 150 → ~75ms. **The engine keeps every identifier as a string, in each worker again**, so the build shortens names; traces go through its source map.
 - **An open workspace or tab costs its transcript, and transcripts share one budget** (`mainTranscriptBudget`). A workspace's own state is
   ~0.1MB, session list included; footprint levels off after the first few visited. Heaps are ~35-60MB main and ~30MB worker by then, so
   compare `heapStats` with the footprint before looking for something retained.

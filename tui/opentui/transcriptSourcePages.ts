@@ -1,5 +1,6 @@
 import { type RawPart, rawHeaders, type RawHeaders } from './rawTranscript'
 import { durableCheckpoint } from './messageFingerprint'
+import { installImages, setImagesAside, type SourceImages } from './sourceImages'
 import { sourcePagePool } from './transcriptSourceStore'
 import { summarizeDeferredToolSource, type TuiTranscriptCard } from '../format'
 import { findSessionPullRequest, type SessionPullRequest } from '../../lib/github/sessionPr'
@@ -65,6 +66,7 @@ export type SourceDelivery = {
   threadedMessages: ThreadedMessage[]
   transcriptCards: TuiTranscriptCard[]
   sourcePages?: Page[]
+  images?: SourceImages
   checkpoint?: ReturnType<typeof durableCheckpoint>
   pullRequest?: SessionPullRequest | null
   toolSummaries?: Map<number, ReturnType<typeof summarizeDeferredToolSource>>
@@ -88,7 +90,11 @@ export function sourceDeliveryPrefix(shared: number, previous: number, next: num
 
 // These are new wire envelopes. Never change the worker's identity baseline.
 // Raw and threaded arrays have independent offsets (e.g. a late tool result).
-export function packTranscriptSource(
+export function packTranscriptSource(...source: Parameters<typeof packPages>): SourceDelivery {
+  return setImagesAside(packPages(...source))
+}
+
+function packPages(
   rawMessages: SessionMessage[], threadedMessages: ThreadedMessage[], transcriptCards: TuiTranscriptCard[],
   fullThread = threadedMessages, fullRaw = rawMessages,
 ): SourceDelivery {
@@ -178,6 +184,11 @@ export function packTranscriptSource(
   }
 }
 
+/** A page's rows, straight from the wire. */
+export function readDeliveryPage<T>(page: { bytes: Uint8Array }): T[] {
+  return jsc!.deserialize(bun!.zstdDecompressSync(page.bytes)) as T[]
+}
+
 type ResidentPage = { field: Field; data: number | Uint8Array; pool: typeof sourcePagePool }
 const decoded = new WeakMap<ResidentPage, WeakRef<unknown[]>>()
 export const sourcePageMetrics = {
@@ -203,7 +214,9 @@ function cardBody(page: ResidentPage, offset: number) {
   return () => readPage(page)[offset] as PageBodyData
 }
 
-export function installTranscriptSource({ transcriptCards, sourcePages }: SourceDelivery, pool = sourcePagePool) {
+export function installTranscriptSource(delivery: SourceDelivery, pool = sourcePagePool) {
+  const { transcriptCards, sourcePages } = delivery
+  installImages(delivery, pool)
   const raw: RawPart[] = []
   const thread: ThreadPart[] = []
   for (const wire of sourcePages ?? []) {

@@ -1,6 +1,7 @@
 import type { MarkdownBlock } from './markdownBlocks'
 import type { MarkdownCodeChunk } from './markdownStructure'
 import type { SimpleHighlight } from '@opentui/core'
+import { createIdleStop } from './idleWorker'
 import { tuiWorkerUrl } from './workerUrl'
 type PackedCaptures = { offsets: Uint32Array; scopes: string[] }
 type Result = { blocks?: MarkdownBlock[]; chunks?: MarkdownCodeChunk[]; captures?: PackedCaptures | null }
@@ -13,6 +14,7 @@ let worker: Worker | undefined
 let counter = 0
 let active: Job | undefined
 const queue: Job[] = []
+const idleStop = createIdleStop(() => { worker?.terminate(); worker = undefined })
 const flights = new Map<string, Job>()
 function finish(job: Job, result?: Result, error?: Error) {
   if (flights.get(job.key) === job) flights.delete(job.key)
@@ -25,6 +27,7 @@ function finish(job: Job, result?: Result, error?: Error) {
 }
 function dispatch() {
   if (active) return
+  idleStop.busy()
   while (queue.length && !active) {
     const job = queue.shift()!
     if (!job.consumers.size) continue
@@ -55,6 +58,7 @@ function dispatch() {
       finish(job, undefined, error instanceof Error ? error : new Error(String(error)))
     }
   }
+  if (!active && worker) idleStop.idle()
 }
 /** One worker job at a time. Concurrent views share a parse, and the last
  * consumer's abort removes queued work instead of parsing discarded versions.

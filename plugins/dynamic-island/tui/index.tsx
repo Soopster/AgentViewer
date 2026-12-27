@@ -8,7 +8,7 @@ import type { ActivityInput, ActivityStatus } from '../../../lib/plugins/activit
 import { retainTaskActivities, subscribeActiveSessions } from '../retained'
 import { useActivityActions } from '../useActivityActions'
 import { shortenScratchPaths, summarizeActivities } from '../summary'
-import { tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
+import { createIdleStop, tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
 import { getLoadingProviders, getServerLoadingProviders, providerLoadingLabel, subscribeLoadingProviders } from '../../../lib/providerLoading'
 import { sendTaskSnapshot } from './taskTransfer'
 import { tuiNotifications } from '../../../lib/plugins/notifications'
@@ -61,10 +61,20 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
     let busy = false
     let stopped = false
     let sent: readonly ObservedTranscript[] = []
+    let workerHas = sent
     let pending = sent
     let answered: readonly ActivityInput[] = []
     let dirty = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    // Its copy of the transcripts goes with it: the next summary sends them again.
+    const idleStop = createIdleStop(() => {
+      if (busy || !worker) return
+      worker.onmessage = null
+      worker.onerror = null
+      worker.terminate()
+      worker = undefined
+      workerHas = []
+    })
     const send = () => {
       if (busy) { dirty = true; return }
       pending = transcripts.read()
@@ -82,8 +92,9 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
       }
       const activeWorker = worker
       busy = true
+      idleStop.busy()
       dirty = false
-      void sendTaskSnapshot(pending, sent, message => activeWorker.postMessage(message), () => stopped).catch(error => {
+      void sendTaskSnapshot(pending, workerHas, message => activeWorker.postMessage(message), () => stopped).catch(error => {
         busy = false
         console.error('Activity task transfer failed:', error)
         if (dirty && !stopped) request()
@@ -93,12 +104,13 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
     const receive = (event: MessageEvent<{ items?: ActivityInput[]; error?: string }>) => {
       busy = false
       if (event.data.items) {
-        sent = pending
+        sent = workerHas = pending
         answered = event.data.items
         feed.replaceSource('background-tasks', retainTaskActivities(sent, answered))
       }
       if (event.data.error) console.error('Activity task summary failed:', event.data.error)
       if (dirty && !stopped) request()
+      idleStop.idle()
     }
     const transcripts = observeTranscripts('tui', request)
     timer = setTimeout(() => { timer = undefined; send() }, 200)
@@ -108,8 +120,9 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
       stopped = true
       unsubscribe()
       transcripts.unsubscribe()
-      pending = sent = []
+      pending = sent = workerHas = []
       clearTimeout(timer)
+      idleStop.busy()
       if (worker) { worker.onmessage = null; worker.onerror = null; worker.terminate() }
     }
   }, [])

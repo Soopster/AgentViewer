@@ -8,6 +8,8 @@ import { DETAIL_OPEN_DELAY_MS } from './timing'
 
 /** How long the highlight may run ahead of the rest of the app for a transcript still being read. */
 const READ_WAIT_MS = 150
+/** Steps closer together than this are one movement, and only where it ends is opened. */
+const SAME_MOVEMENT_MS = 200
 
 export type RailBrowse = {
   /** The row the rail highlights while it is ahead of the selection; null when they agree. */
@@ -37,6 +39,7 @@ export function useRailBrowse({ selectedKey, select, open, read }: {
   const browsedKeyCell = useCell<string | null>(null)
   const pending = useRef<{ session: Session; timer: ReturnType<typeof setTimeout> } | null>(null)
   const settled = useRef<string | null>(null)
+  const steppedAt = useRef(-Infinity)
   const take = () => {
     const current = pending.current
     pending.current = null
@@ -66,7 +69,10 @@ export function useRailBrowse({ selectedKey, select, open, read }: {
     take()
     browsedKeyCell.set(sessionKey(session))
     const since = performance.now()
-    pending.current = { session, timer: setTimeout(() => rest(session, since), Math.max(DETAIL_OPEN_DELAY_MS, openDelayMs())) }
+    // A step on its own is not passing by anything: the wait is for a held key, whose later steps still have it.
+    const alone = since - steppedAt.current > SAME_MOVEMENT_MS && openDelayMs() <= DETAIL_OPEN_DELAY_MS
+    steppedAt.current = since
+    pending.current = { session, timer: setTimeout(() => rest(session, since), alone ? 0 : Math.max(DETAIL_OPEN_DELAY_MS, openDelayMs())) }
   })
   useLayoutEffect(() => {
     // The next step can come before this render does; it is not for the selection it catches up with to end it.

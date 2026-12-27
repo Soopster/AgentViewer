@@ -18,6 +18,8 @@ mock.module('../../lib/tui/reads', () => ({
       : null,
     rawMessages: buildInputPerfMessages('realistic', Number(process.env.TUI_MEMORY_MESSAGES ?? 6000), sessionId, editLines),
   }),
+  readTuiTranscriptRevision: async () => null,
+  readTuiSessionInfo: async () => null,
   readTuiSessionMetadata: async () => ({}),
   readTuiSessions: async () => [],
   readTuiSlashCommands: async () => [],

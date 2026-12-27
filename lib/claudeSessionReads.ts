@@ -141,6 +141,13 @@ async function readClaudeTranscriptToken(
   return `${fileSize}:${lastModified}:${subagentIds.length}:${subagentIds.at(-1) ?? ''}`
 }
 
+/** The revision readClaudeSessionMessages itself trusts to skip a parse. */
+export async function readClaudeTranscriptRevision(sessionId: string): Promise<string | null> {
+  const subagentIds = await listSubagents(sessionId, claudeSessionStoreOptions()).catch(() => null)
+  const token = subagentIds && await readClaudeTranscriptToken(sessionId, subagentIds)
+  return token ? `${token}:artifacts:${await claudeArtifactStore.token(sessionId)}` : null
+}
+
 const transcriptReads = new Map<string, Promise<SessionMessage[]>>()
 
 export async function readClaudeSessionMessages(sessionId: string): Promise<SessionMessage[]> {

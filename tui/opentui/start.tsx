@@ -16,6 +16,7 @@ import { COMMANDS } from './app/commands'
 import { installTuiUiInteractionSink } from './uiInteractionSink'
 import { isRemoteAttached } from '../../lib/tui/remote'
 import { bootSchedules } from '../../lib/schedules/boot'
+import { installIdleMemory } from './idleMemory'
 
 // A runtime warning prints straight onto the alternate screen; send it to
 // OpenTUI's captured console instead.
@@ -49,6 +50,8 @@ const renderer = await createCliRenderer({
     allKeysAsEscapes: true,
   },
 })
+
+installIdleMemory(renderer)
 
 const exitAfterClose = () => {
   // The destroy event fires before native terminal teardown has finished.
