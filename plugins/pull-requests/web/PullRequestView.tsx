@@ -3,8 +3,8 @@
 import { useDomDiffSeen } from '@/lib/comprehension/domSeen'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { DIFF_HIGHLIGHTER_OPTIONS } from '@/components/shell/sdkDiff'
-import { CodeView, type CodeViewAnnotationArgs, type CodeViewHandle, WorkerPoolContextProvider } from '@pierre/diffs/react'
+import { DiffWorkerPool } from '@/components/shell/sdkDiff'
+import { CodeView, type CodeViewAnnotationArgs, type CodeViewHandle } from '@pierre/diffs/react'
 import {
   parsePatchFiles,
   type CodeViewDiffItem,
@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { isDocked, shouldIgnoreDockedKey, type SurfaceVariant } from '@/components/shell/sdk'
-import { DIFF_WORKER_POOL_OPTIONS, PierreBuiltInIconSprite, PierreFileTypeIcon } from '@/components/shell/sdkDiff'
+import { PierreBuiltInIconSprite, PierreFileTypeIcon } from '@/components/shell/sdkDiff'
 import type {
   PullRequestComment, PullRequestDetail, PullRequestFile, PullRequestMutation,
   PullRequestReviewComment, PullRequestWorkspace,
@@ -1266,7 +1266,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
               )}
               <main ref={diffMainRef} style={{ display: 'flex', minWidth: 0, minHeight: 0, flex: 1, flexDirection: 'column', background: 'var(--surface)' }}>
                 {pr && items.length > 0 ? (
-                  <WorkerPoolContextProvider poolOptions={DIFF_WORKER_POOL_OPTIONS} highlighterOptions={DIFF_HIGHLIGHTER_OPTIONS}>
+                  <DiffWorkerPool>
                     <CodeView<ReviewMeta>
                       key={mountKey}
                       ref={viewerRef}
@@ -1280,7 +1280,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
                       renderHeaderMetadata={renderHeaderMetadata}
                       style={{ position: 'relative', height: '100%', minHeight: 0, flex: 1, overflowY: 'auto', overflowX: 'clip', overscrollBehavior: 'contain' }}
                     />
-                  </WorkerPoolContextProvider>
+                  </DiffWorkerPool>
                 ) : (
                   <div style={{ margin: 'auto', color: 'var(--text-3)' }}>{loading ? 'Loading pull requests…' : pr ? 'No textual diff available.' : 'Select an open pull request.'}</div>
                 )}

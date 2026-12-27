@@ -114,7 +114,10 @@ export function TimelineBody(props: TimelineBodyProps) {
   const { startIndex, endIndex, totalHeight } = getVirtualTimelineWindow({
     layout: rowLayout,
     rowCount: renderedTimelineRows.length,
-    scrollTop,
+    // While following, the rows at the end of this layout, whatever position was committed last. One card that settles
+    // can move the estimate of every unmeasured row by more than the overscan; the rows on screen then fell outside
+    // the window, were built again, settled again, and so on for as long as the session was open.
+    scrollTop: autoFollow ? Infinity : scrollTop,
     viewportHeight: timelineViewportHeight || 800,
     overscanPx: TIMELINE_OVERSCAN_PX,
   })

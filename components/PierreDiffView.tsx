@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { EditProvider, FileDiff, MultiFileDiff, WorkerPoolContextProvider } from '@pierre/diffs/react'
+import { EditProvider, FileDiff, MultiFileDiff } from '@pierre/diffs/react'
 import { Editor, type EditorFactory } from '@pierre/diffs/edit'
 import { UnresolvedFile as UnresolvedFileClass, parsePatchFiles, type DiffLineAnnotation, type FileDiffContentsLoader, type FileDiffMetadata, type FileDiffOptions, type SelectedLineRange } from '@pierre/diffs'
 import { createFileTreeIconResolver, getBuiltInSpriteSheet, prepareFileTreeInput } from '@pierre/trees'
-import { DIFF_WORKER_POOL_OPTIONS, DIFF_HIGHLIGHTER_OPTIONS, EDITABLE_DIFF_HIGHLIGHTER_OPTIONS } from '@/components/pierreDiffWorker'
+import { DiffWorkerPool } from '@/components/DiffWorkerPool'
+import { EDITABLE_DIFF_HIGHLIGHTER_OPTIONS } from '@/components/pierreDiffWorker'
 
 // Editable surfaces need token-level (not line-level) highlight patching so the
 // worker can re-highlight around the cursor without discarding editor state.
@@ -113,10 +114,7 @@ type PierreDiffFrameProps = {
 
 function PierreDiffFrame({ children, maxHeight, editable }: PierreDiffFrameProps) {
   return (
-    <WorkerPoolContextProvider
-      poolOptions={DIFF_WORKER_POOL_OPTIONS}
-      highlighterOptions={editable ? DIFF_WORKER_HIGHLIGHTER_OPTIONS : DIFF_HIGHLIGHTER_OPTIONS}
-    >
+    <DiffWorkerPool highlighterOptions={editable ? DIFF_WORKER_HIGHLIGHTER_OPTIONS : undefined}>
       <div
         style={{
           maxHeight: maxHeight ?? undefined,
@@ -128,7 +126,7 @@ function PierreDiffFrame({ children, maxHeight, editable }: PierreDiffFrameProps
         <PierreBuiltInIconSprite />
         {children}
       </div>
-    </WorkerPoolContextProvider>
+    </DiffWorkerPool>
   )
 }
 

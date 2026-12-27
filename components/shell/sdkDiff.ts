@@ -3,5 +3,5 @@
 // never pulls the Pierre renderers into its chunk.
 export * from '../PierreDiffView'
 export { ReviewBoard } from '../review/ReviewBoard'
-export { DIFF_WORKER_POOL_OPTIONS, DIFF_HIGHLIGHTER_OPTIONS } from '../pierreDiffWorker'
+export { DiffWorkerPool } from '../DiffWorkerPool'
 export { useDiffComments } from '../diffComments'

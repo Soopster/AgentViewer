@@ -214,8 +214,10 @@ export function getVirtualTimelineWindow({
   viewportHeight: number
   overscanPx: number
 }): VirtualTimelineWindow {
-  const rangeStart = Math.max(0, scrollTop - overscanPx)
-  const rangeEnd = scrollTop + viewportHeight + overscanPx
+  // Past the end is the end: a view that follows it asks for Infinity.
+  const top = Math.min(scrollTop, Math.max(0, layout.totalHeight - viewportHeight))
+  const rangeStart = Math.max(0, top - overscanPx)
+  const rangeEnd = top + viewportHeight + overscanPx
 
   let startIndex = Math.max(0, upperBound(layout.tops, rowCount, rangeStart) - 1)
   while (startIndex > 0 && layout.tops[startIndex - 1] + layout.heights[startIndex - 1] >= rangeStart) {

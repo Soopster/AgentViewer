@@ -37,7 +37,7 @@ export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext)
   // Only the timeline subscribes. Keep scroll commits out of MessageView
   // so moving the window doesn't also reconcile the composer and toolbars.
   const [scrollPosition] = useState(() => {
-    let top = 0
+    let top = Infinity
     const listeners = new Set<() => void>()
     const commit = (value: number) => {
       if (top === value) return
@@ -52,7 +52,7 @@ export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext)
       },
       commit,
       commitIfDrifted(value: number) {
-        if (Math.abs(value - top) >= TIMELINE_SCROLL_COMMIT_PX) commit(value)
+        if (!Number.isFinite(top) || Math.abs(value - top) >= TIMELINE_SCROLL_COMMIT_PX) commit(value)
       },
     }
   })

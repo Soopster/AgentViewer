@@ -295,7 +295,8 @@ export function runSessionResetEffect(ctx: SessionResetEffectContext) {
     setFailedSend(null)
   }
   setAutoFollow(false)
-  commitTimelineScrollTop(0)
+  // A session opens at its end; the first screen of it is never on the way there.
+  commitTimelineScrollTop(Infinity)
   setTimelineViewportHeight(0)
   rowHeightsRef.current.clear()
   timelineEstimateCalibrationRef.current.clear()
