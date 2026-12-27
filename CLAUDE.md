@@ -486,6 +486,18 @@ served that way. `useSessionTranscript` keeps the last few transcripts left behi
 one at once on return while the stream fetches a fresh tail. A tail only arrives on a new connection,
 so showing a kept one bumps `tailRequest`.
 
+**Opening a session reads its transcript only through the event stream**, once. A Claude transcript of 16MB or more is sent without its shell
+diffs, which follow on the same stream (`diffsMayFollow`); a caller that does not ask again must not pass it. A transcript that changes above
+the reader keeps the row being read in place (`heldTimelineScrollAnchor` and `scrollTopBeforeClamp` in `lib/timelineVirtualizer.ts`).
+`diffsFollowSmoke.ts`, `webLateDiffsSmoke.mjs`. Every window on a session polls at the same moments (`sharedPollDelay`), so they share one read.
+
+**Looking at a session must not start a provider CLI.** `readKnownSlashCommands` answers from what is known, and the whole list is read when the
+composer is used (`useLiveSlashCommands.ts`).
+
+**Never write a `:has()` rule on `:root`, `html` or `body`**: any element added anywhere then restyles the whole page. Use `<PageMark>` or an
+attribute. The composer does not rewrite a draft the DOM already shows, and rows start no transitions while the timeline scrolls
+(`data-scrolling`). `webTypingCostSmoke.mjs`. In a browser leak test use Playwright locators: a `waitForSelector` handle keeps a closed panel alive.
+
 **A transcript read indexes at once the first time, then at most every 5s per session**
 (`lib/trailingPace.ts` in `lib/sessionReads.ts`): a running turn changes the transcript on every poll.
 Removing a session cancels its waiting run, or it would be indexed again after deletion.
@@ -551,6 +563,9 @@ a Bash call that has it is a diff card in both UIs, and its line counts are exac
 - **That pass reads the transcript from its start, so while a turn runs passes are spaced by what the last one cost** (one per finished
   command was 23% of a core on a 121MB session). A turn's end, or 8 waiting calls, is looked up at once, and a read still owed diffs is
   `provisional`: it is never kept on disk.
+- **A turn run here reports its own Bash diffs** from its stream (`lib/claudeShellEditNotes.ts`), so its end needs no pass. A read that leaves diffs for
+  later says `provisional`, and the TUI asks again until it does not. The TUI's first look at a session of 16MB or more, and each prefetch, pass
+  `diffsMayFollow`.
 - **The report is what changed in the checkout while the command ran**, not proof the command did it: another
   agent's edits in the same checkout land in it. Do not feed it to provenance as authorship.
 - Claude Code keeps at most five files' diffs per call; the rest are counted (`more`) and said so.
@@ -873,6 +888,11 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   builds it again. Hidden, effects are off, so **an effect's cleanup must be undone by running the effect again**, and `findDescendantById` skips it.
   Plugin views still mount afresh (`WorkspaceVisitContext`). State from the spaces goes through `useSpacesState`, which holds still for a workspace that is not
   on screen. Between two workspaces of 120 sessions: render per switch 26-29 → 8.2-8.5ms, for ~2MB of heap. `keptWorkspacesSmoke.tsx`.
+- **The last tabs stay mounted, hidden** (`KeptWindows.tsx`): six at most, two minutes, 8MB of transcript together, never a running session or one only
+  browsed past. `scope` is all that a hidden transcript would not be told of; add to it whatever else changes how one is laid out. A tab switch costs
+  ~40% less CPU for ~6MB. `keptWindowsSmoke.tsx`.
+- **`layout-changed` fires before `node.height` is current**: read `getLayout()` there, or measure on the next `frame`. A row window that measured late
+  mounted and dropped the same rows for ever, a whole core for as long as a 40KB list reply was on screen. `longListReplySmoke.tsx`.
 - **A first visit remounts the whole root, so a remount must not re-learn what the workspace
   already knew.** State a mount re-derives (measured sizes, `bootstrapped`, the restored reader
   state, the live-turn registry's last answer, reported models, provider instances) is
