@@ -1,6 +1,7 @@
 name: Agent Viewer regressions
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -10,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   regression:
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -24,5 +25,14 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run tui:check
-      - run: npm run regression
+      - name: Run regressions with the runner's Chrome
+        run: |
+          chrome="$(command -v google-chrome)"
+          PLAYWRIGHT_CHROMIUM_EXECUTABLE="$chrome" npm run regression
+
+  macos-capture:
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
       - run: clang -fobjc-arc -fsyntax-only src-tauri/src/capture.m
