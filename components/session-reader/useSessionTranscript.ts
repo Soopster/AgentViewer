@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import type { Session, SessionMessage } from '@/lib/types'
-import { MESSAGE_POLL_BACKFILL, type MessageStreamPayload } from './messageStream'
+import { MESSAGE_POLL_BACKFILL, openMessageStreamEarly, type MessageStreamPayload } from './messageStream'
 import { fetchEarlierTranscript, fetchSessionTranscript, pollSessionTranscript } from './transcriptApi'
 import { compactionSummary, withEarlierHistory } from '@/lib/earlierHistory'
 import { applySessionTranscriptWindow, emptySessionTranscript, type SessionTranscriptWindow } from './sessionTranscriptWindow'
@@ -83,6 +83,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     if (target.isPending && !target.conversationId) return
     // The stream begins with the tail, so asking for it here as well would read and send it twice.
     if (!targetMessageId && !target.isPending) {
+      openMessageStreamEarly(target)
       showRecent(key)
       openedRef.current = true
       return

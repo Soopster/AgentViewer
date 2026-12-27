@@ -42,6 +42,48 @@ function messageEventsPath(session: Session, offset: number | null): string {
   return `/api/sessions/${encodeURIComponent(session.sessionId)}/messages/events?${params.toString()}`
 }
 
+const EARLY_STREAM_MS = 2000
+const STREAM_EVENTS = ['messages', 'todos', 'plan'] as const
+type EarlyStream = { path: string; source: EventSource; events: MessageEvent<string>[]; release: () => void }
+let early: EarlyStream | null = null
+
+function dropEarlyStream() {
+  early?.release()
+  early?.source.close()
+  early = null
+}
+
+/**
+ * Asks for a session's transcript as its row is pressed. The connection is made by an effect, which
+ * runs only once the page has been drawn for the new selection: the server can be reading meanwhile.
+ * `openSessionMessageStream` takes it over; one nobody takes is closed.
+ */
+export function openMessageStreamEarly(session: Session): void {
+  if (typeof EventSource === 'undefined' || document.hidden || session.isPending) return
+  const path = messageEventsPath(session, null)
+  if (early?.path === path) return
+  dropEarlyStream()
+  const source = new EventSource(path)
+  const events: MessageEvent<string>[] = []
+  const keep = (event: Event) => { events.push(event as MessageEvent<string>) }
+  for (const type of STREAM_EVENTS) source.addEventListener(type, keep)
+  source.onerror = () => { if (early?.source === source) dropEarlyStream() }
+  const timer = window.setTimeout(() => { if (early?.source === source) dropEarlyStream() }, EARLY_STREAM_MS)
+  early = { path, source, events, release: () => {
+    window.clearTimeout(timer)
+    source.onerror = null
+    for (const type of STREAM_EVENTS) source.removeEventListener(type, keep)
+  } }
+}
+
+function takeEarlyStream(path: string): EarlyStream | null {
+  const taken = early?.path === path ? early : null
+  if (!taken) dropEarlyStream()
+  taken?.release()
+  early = null
+  return taken
+}
+
 type MessageStreamOptions = {
   session: Session
   getOffset: () => number | null
@@ -103,7 +145,9 @@ function openSessionMessageStream({
       return
     }
     const offset = getOffset()
-    const current = new EventSource(messageEventsPath(session, offset))
+    const path = messageEventsPath(session, offset)
+    const taken = takeEarlyStream(path)
+    const current = taken?.source ?? new EventSource(path)
     source = current
     const active = () => !disposed && source === current
     if (offset === null) initialTailTimer = window.setTimeout(startFallback, INITIAL_TAIL_FALLBACK_MS)
@@ -165,6 +209,8 @@ function openSessionMessageStream({
         })
       } catch { /* ignore malformed stream payloads */ }
     })
+    // What arrived before anyone was listening, in the order it came.
+    for (const event of taken?.events ?? []) current.dispatchEvent(new MessageEvent(event.type, { data: event.data }))
   }
   connect()
   return () => {

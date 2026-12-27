@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { connectSessionMessageStream } from '../components/session-reader/messageStream'
+import { connectSessionMessageStream, openMessageStreamEarly } from '../components/session-reader/messageStream'
 import type { Session } from '../lib/types'
 
 // Deterministic transport checks: no real provider, network, or wall-clock waits.
@@ -13,8 +13,10 @@ class FakeSource {
   closed = false
   constructor(readonly url: string) { FakeSource.instances.push(this) }
   addEventListener(type: string, listener: (event: { data: string }) => void) { this.handlers.set(type, listener) }
+  removeEventListener(type: string) { this.handlers.delete(type) }
+  dispatchEvent(event: { type: string; data: string }) { this.handlers.get(event.type)?.(event) }
   close() { this.closed = true }
-  emit(type: string, payload: unknown) { this.handlers.get(type)?.({ data: JSON.stringify(payload) }) }
+  emit(type: string, payload: unknown) { this.handlers.get(type)?.({ type, data: JSON.stringify(payload) } as never) }
 }
 const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
 const previousSource = Object.getOwnPropertyDescriptor(globalThis, 'EventSource')
@@ -93,6 +95,52 @@ try {
   assert.equal(timeouts.size, 0)
   pendingPoll?.()
   await Promise.resolve()
+
+  // A row's press asks early; the reader takes that connection over with what it already said.
+  const press = (target: Session) => {
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { hidden: false } })
+    try { openMessageStreamEarly(target) } finally { Reflect.deleteProperty(globalThis, 'document') }
+  }
+  const read = (target: Session, got: unknown[]) => connectSessionMessageStream({
+    session: target, getOffset: () => null, onMessages: payload => { got.push(payload) }, onTodos: () => {}, onPlan: () => {}, poll: async () => {},
+  })
+  const sources = () => FakeSource.instances.length
+  let made = sources()
+  press(session)
+  press(session)
+  assert.equal(sources(), made + 1, 'a click after its own press asked twice')
+  const pressed = latest()
+  pressed.emit('messages', { sessionId: session.sessionId, total: 1 })
+  const taken: unknown[] = []
+  const stopTaken = read(session, taken)
+  assert.equal(sources(), made + 1, 'the reader asked again')
+  assert.deepEqual(taken, [{ sessionId: session.sessionId, total: 1 }], 'what arrived before the reader was lost')
+  pressed.emit('messages', { sessionId: session.sessionId, total: 2 })
+  assert.equal(taken.length, 2, 'the reader stopped hearing the connection it took')
+  assert.equal(pressed.closed, false)
+  stopTaken()
+  assert.equal(pressed.closed, true, 'a connection taken over was not closed with its reader')
+
+  made = sources()
+  press(session)
+  const passed = latest(), other: unknown[] = []
+  const stopOther = read({ ...session, providerInstanceId: 'home' }, other)
+  assert.equal(passed.closed, true, 'a press nobody followed kept its connection')
+  assert.equal(sources(), made + 2)
+  stopOther()
+
+  press(session)
+  const failed = latest()
+  failed.onerror?.()
+  const stopFresh = read(session, [])
+  assert.notEqual(latest(), failed, 'the reader took a connection that had failed')
+  stopFresh()
+
+  const before = new Set(timeouts.keys())
+  press(session)
+  const left = latest()
+  for (const [id, timer] of [...timeouts]) if (!before.has(id)) { timeouts.delete(id); timer.run() }
+  assert.equal(left.closed, true, 'a press that never became a click was left open')
 
   // Browsers without SSE still poll, and stopping them releases the timer.
   Object.defineProperty(globalThis, 'EventSource', { value: undefined })

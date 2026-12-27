@@ -1,5 +1,6 @@
 'use client'
 
+import { openMessageStreamEarly } from '@/components/session-reader/messageStream'
 import type { SessionMetadataCallbacks } from '@/components/session-catalog/actions'
 
 import { useWebViewStyle } from '../message-view/webViewStyle'
@@ -113,6 +114,10 @@ export const SessionRow = memo(function SessionRow({
     <div
       onClick={() => !editing && onSelect(session)}
       onContextMenu={(event) => { event.preventDefault(); rows.openMenu(session, { x: event.clientX, y: event.clientY }) }}
+      // Reading starts with the press; the row opens on release.
+      onPointerDown={event => {
+        if (event.button === 0 && !editing && !selected && !(event.target as Element).closest('button, input, a')) openMessageStreamEarly(session)
+      }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className={`av-session-row ${rows.explorer ? 'av-explorer-row ' : ''}${selected ? 'av-selected' : ''}`}

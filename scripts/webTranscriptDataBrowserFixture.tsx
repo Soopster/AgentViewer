@@ -21,6 +21,8 @@ class FixtureSource {
   handlers = new Map<string, (event: { data: string }) => void>()
   constructor(readonly url: string) { FixtureSource.instances.push(this) }
   addEventListener(type: string, handler: (event: { data: string }) => void) { this.handlers.set(type, handler) }
+  removeEventListener(type: string) { this.handlers.delete(type) }
+  dispatchEvent(event: MessageEvent<string>) { this.handlers.get(event.type)?.(event); return true }
   close() { this.closed = true }
   emit(type: string, data: unknown) { this.handlers.get(type)?.({ data: JSON.stringify(data) }) }
 }
