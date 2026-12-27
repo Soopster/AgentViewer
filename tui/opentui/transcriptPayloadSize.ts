@@ -56,7 +56,7 @@ function graphBytes(root: object): number {
 // for each row independently so replacing one does not walk the entire graph.
 // Objects shared across rows are conservatively charged to both.
 const rowSizes = new WeakMap<object, number>()
-function transcriptRowBytes(rows: readonly object[]): number {
+export function transcriptRowBytes(rows: readonly object[]): number {
   let bytes = 32 + rows.length * 8
   for (const row of rows) {
     let size = rowSizes.get(row)

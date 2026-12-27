@@ -21,6 +21,7 @@ import { takeTranscriptWorker } from './transcriptWorkerProcess'
 import { onShellEditNote } from '../../lib/claudeShellEditNotes'
 import { readPluginSettings, subscribePluginEnablement } from '../../lib/plugins/enablement'
 import { restoreDeliveredPrefix } from './transcriptDelivery'
+import { transcriptRowBytes } from './transcriptPayloadSize'
 
 export type SessionDetailPayload = {
   info: SessionInfo | null
@@ -430,7 +431,7 @@ function ensureWorker(): Worker {
     const data = event.data
     const entry = pending.get(data.id)
     if (!entry) return
-    if ((entry.kind === 'detail' || entry.kind === 'format') && data.estimatedRetainedBytes !== undefined) {
+    if (entry.kind === 'format' && data.estimatedRetainedBytes !== undefined) {
       estimatesBySession.set(entry.sessionKey, Math.max(estimatesBySession.get(entry.sessionKey) ?? 0, data.estimatedRetainedBytes))
     }
     pending.delete(data.id)
@@ -465,7 +466,7 @@ function ensureWorker(): Worker {
         turnDurationLabels: turnDurationLabelsByCards.get(prev.cards),
         externalWriter: data.externalWriter,
         provisional: data.provisional,
-        estimatedRetainedBytes: data.estimatedRetainedBytes,
+        estimatedRetainedBytes: prev.estimatedRetainedBytes,
       }, prev.raw), prev.threaded))
     } else if (entry.kind === 'detail' && 'rawMessages' in data) {
       const prev = entry.previousDelivery?.deliveryToken === data.baseDeliveryToken
@@ -495,6 +496,10 @@ function ensureWorker(): Worker {
         data.turnDurationPatch,
         data.suffixOnly ? prev?.cards : undefined,
       )
+      // Counted here. The worker's own copy is whole, up to twenty times the size of this one, whose older
+      // pages and images are set aside; its size, taken for ours, left no room to keep the last session.
+      const estimatedRetainedBytes = raw.heldBytes + threadedMessages.heldBytes + transcriptRowBytes(transcriptCards)
+      estimatesBySession.set(entry.sessionKey, estimatedRetainedBytes)
       touchLastDelivered(entry.sessionKey, {
         requestId: data.id,
         raw,
@@ -502,7 +507,7 @@ function ensureWorker(): Worker {
         cards: transcriptCards,
         cardsVariant: entry.cardsVariant,
         deliveryToken: data.deliveryToken,
-        estimatedRetainedBytes: data.estimatedRetainedBytes,
+        estimatedRetainedBytes,
       })
       entry.resolve(withThreadDocument(withRawDocument({
         info: data.info,
@@ -510,7 +515,7 @@ function ensureWorker(): Worker {
         turnDurationLabels,
         externalWriter: data.externalWriter,
         provisional: data.provisional,
-        estimatedRetainedBytes: data.estimatedRetainedBytes,
+        estimatedRetainedBytes,
       }, raw), threadedMessages))
     } else if (entry.kind === 'format' && 'transcriptCards' in data && 'formatToken' in data) {
       deferSearchText(data.transcriptCards, entry.threaded)

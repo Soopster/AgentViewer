@@ -1,4 +1,4 @@
-import { documentArray, getRow, joinPieces, type Piece, type PagePart } from './documentPieces'
+import { documentArray, getRow, heldPieceBytes, joinPieces, type Piece, type PagePart } from './documentPieces'
 import type { SessionMessage } from '../../lib/types'
 import { isCompactionSummary } from '../../lib/earlierHistory'
 import { sessionMessageFingerprint, checkpointRange, durableCheckpoint, persistedTurnProgress, installDurableCheckpoint, seedAppendedMessages, advanceDurableCheckpoint } from './messageFingerprint'
@@ -46,6 +46,7 @@ export class RawDocument {
   private view?: WeakRef<SessionMessage[]>
   private constructor(readonly length: number, private pieces: Piece<SessionMessage, RawHeaders>[], private durable?: Checkpoint) {}
   get checkpoint() { return this.durable }
+  get heldBytes() { return heldPieceBytes(this.pieces) }
 
   static build(fresh: SessionMessage[], parts: RawPart[], previous?: RawDocument, prefix = 0,
     suffixOnly = false, checkpoint?: Checkpoint) {

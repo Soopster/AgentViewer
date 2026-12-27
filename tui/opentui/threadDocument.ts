@@ -3,7 +3,7 @@ import { canonicalToolName } from '../format/tools'
 import { codexPromptId } from '../../lib/composerTranscript'
 import { projectTaskMessage } from '../../lib/taskRegistry'
 import { findSessionPullRequest, type SessionPullRequest } from '../../lib/github/sessionPr'
-import { documentArray, getRow, joinPieces, type PagePart, type Piece } from './documentPieces'
+import { documentArray, getRow, heldPieceBytes, joinPieces, type PagePart, type Piece } from './documentPieces'
 
 type TaskRows = [number, ThreadedMessage][]
 // Hashes only rule out pages. Always check the original ID and owner on a hit.
@@ -82,6 +82,8 @@ export class ThreadDocument {
     }
     return this.tasks = rows
   }
+
+  get heldBytes() { return heldPieceBytes(this.pieces) }
 
   get paged() { return this.pieces.some(piece => 'page' in piece) }
 

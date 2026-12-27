@@ -83,6 +83,10 @@ const read = (density: 'balanced' | 'dense' = 'balanced', showToolCalls = true) 
 const releaseReader = retainTranscriptSession(session)
 const initial = await read()
 assert.equal(latestWire.suffixOnly, false)
+// The worker's copy is whole; this one has its older pages packed away, and is counted as what it is.
+const workerBytes = (latestWire as { estimatedRetainedBytes?: number }).estimatedRetainedBytes!
+assert.ok(initial.estimatedRetainedBytes! > 0 && initial.estimatedRetainedBytes! < workerBytes * 0.75,
+  `the renderer counted ${initial.estimatedRetainedBytes} bytes for a paged transcript, the worker's own ${workerBytes}`)
 assert.deepEqual(initial.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 const idle = await read()
 assert.equal(idle.rawMessages, initial.rawMessages)

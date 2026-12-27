@@ -1,3 +1,5 @@
+import { transcriptRowBytes } from './transcriptPayloadSize'
+
 export type PagePart<T, H> = {
   start: number
   count: number
@@ -5,6 +7,14 @@ export type PagePart<T, H> = {
   page: { headers: H; read: () => T[]; held?: WeakRef<T & object>[] }
 }
 export type Piece<T, H> = PagePart<T, H> | { start: number; count: number; rows: T[] }
+
+/** What a paged row leaves here: its headers and locator. The page itself is in the pool, which has its own limit. */
+const PAGED_ROW_BYTES = 128
+export function heldPieceBytes<T extends object, H>(pieces: Piece<T, H>[]) {
+  let bytes = 0
+  for (const piece of pieces) bytes += 'rows' in piece ? transcriptRowBytes(piece.rows) : piece.count * PAGED_ROW_BYTES
+  return bytes
+}
 
 // Prefix and suffix may both end in the middle of a page. Keep the
 // surviving spans, never the parent document or the sparse wire array.
