@@ -17,6 +17,8 @@
 // the canonical persisted window itself, so subscribers only need a "something
 // changed, refetch now" nudge plus turn-start/turn-end for live status.
 
+import { createHarnessSubscription } from './harnessSubscription'
+
 export type ClaudeHarnessEvent =
   | { type: 'connected' }
   // A message flowed through the session's live Query. `messageType` is the
@@ -41,20 +43,8 @@ class ClaudeHarness {
     events: AsyncGenerator<ClaudeHarnessEvent>
     close: () => void
   } {
-    const queue: ClaudeHarnessEvent[] = []
-    const waiters: Array<(value: IteratorResult<ClaudeHarnessEvent>) => void> = []
-    let closed = false
-
-    const subscriber: Subscriber = {
-      sessionId: options.sessionId,
-      push: (event) => {
-        if (closed) return
-        const waiter = waiters.shift()
-        if (waiter) waiter({ value: event, done: false })
-        else queue.push(event)
-      },
-    }
-
+    const { push, events, close } = createHarnessSubscription<ClaudeHarnessEvent>(() => this.subscribers.delete(subscriber))
+    const subscriber: Subscriber = { sessionId: options.sessionId, push }
     this.subscribers.add(subscriber)
 
     // The pool's Query is a local subprocess that's effectively always
@@ -62,37 +52,7 @@ class ClaudeHarness {
     // prime its window the same way it does for codex/opencode.
     subscriber.push({ type: 'connected' })
 
-    const generator = (async function* (): AsyncGenerator<ClaudeHarnessEvent> {
-      try {
-        while (true) {
-          if (closed && queue.length === 0) return
-          const next = queue.shift()
-          if (next) {
-            yield next
-            continue
-          }
-          const result = await new Promise<IteratorResult<ClaudeHarnessEvent>>((resolve) => {
-            waiters.push(resolve)
-          })
-          if (result.done) return
-          yield result.value
-        }
-      } finally {
-        closed = true
-      }
-    })()
-
-    return {
-      events: generator,
-      close: () => {
-        if (closed) return
-        closed = true
-        this.subscribers.delete(subscriber)
-        for (const waiter of waiters.splice(0)) {
-          waiter({ value: undefined as unknown as ClaudeHarnessEvent, done: true })
-        }
-      },
-    }
+    return { events, close }
   }
 
   broadcast(event: ClaudeHarnessEvent): void {

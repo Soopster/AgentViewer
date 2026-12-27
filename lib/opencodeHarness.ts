@@ -1,3 +1,4 @@
+import { createHarnessSubscription } from './harnessSubscription'
 import { getOpenCodeClient, getOpenCodeV2Client } from './opencodeClient'
 import type {
   Agent as OpenCodeAgent,
@@ -81,7 +82,6 @@ type Subscriber = {
   sessionId?: string
   directoryKey: string
   push(event: HarnessEvent): void
-  done(): void
 }
 
 export type OpenCodeHarnessQueuedEvent = { event: OpenCodeEvent; directoryKey: string; key?: string }
@@ -311,28 +311,8 @@ class OpenCodeHarness {
     const connection = this.start(options.directory)
     const directoryKey = options.directory ?? ''
 
-    const queue: HarnessEvent[] = []
-    const waiters: Array<(value: IteratorResult<HarnessEvent>) => void> = []
-    let closed = false
-
-    const subscriber: Subscriber = {
-      sessionId: options.sessionId,
-      directoryKey,
-      push: (event) => {
-        if (closed) return
-        const waiter = waiters.shift()
-        if (waiter) waiter({ value: event, done: false })
-        else queue.push(event)
-      },
-      done: () => {
-        if (closed) return
-        closed = true
-        for (const waiter of waiters.splice(0)) {
-          waiter({ value: undefined as unknown as HarnessEvent, done: true })
-        }
-      },
-    }
-
+    const { push, events, close } = createHarnessSubscription<HarnessEvent>(() => this.subscribers.delete(subscriber))
+    const subscriber: Subscriber = { sessionId: options.sessionId, directoryKey, push }
     this.subscribers.add(subscriber)
     if (options.sessionId) {
       if (options.directory) this.sessionDirectories.set(options.sessionId, options.directory)
@@ -352,40 +332,7 @@ class OpenCodeHarness {
 
     const snapshot = options.sessionId ? this.snapshots.get(options.sessionId) : undefined
 
-    const subscribers = this.subscribers
-    const generator = (async function* (): AsyncGenerator<HarnessEvent> {
-      try {
-        while (true) {
-          if (closed && queue.length === 0) return
-          const next = queue.shift()
-          if (next) {
-            yield next
-            continue
-          }
-          const result = await new Promise<IteratorResult<HarnessEvent>>((resolve) => {
-            waiters.push(resolve)
-          })
-          if (result.done) return
-          yield result.value
-        }
-      } finally {
-        closed = true
-        subscribers.delete(subscriber)
-      }
-    })()
-
-    return {
-      snapshot,
-      events: generator,
-      close: () => {
-        if (closed) return
-        closed = true
-        this.subscribers.delete(subscriber)
-        for (const waiter of waiters.splice(0)) {
-          waiter({ value: undefined as unknown as HarnessEvent, done: true })
-        }
-      },
-    }
+    return { snapshot, events, close }
   }
 
   /**

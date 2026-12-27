@@ -113,6 +113,8 @@ const transcript = (chat: ImportedChat) => chat.messages.map((message) => `## ${
 /** Imported conversations as report records, so Analytics counts them. */
 export async function importedRecords(): Promise<ArchiveRecord[]> {
   const chats = await localImports()
+  const present = new Set(chats.map((chat) => chat.id))
+  for (const id of cache.keys()) if (!present.has(id)) cache.delete(id)
   return chats.map((chat) => {
     const known = cache.get(chat.id)
     if (known && known.modified === chat.updatedAt) return known

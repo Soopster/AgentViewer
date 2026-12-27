@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server'
+import { byteBacklog, readerStalled } from '@/lib/streamBacklog'
 import {
   openTerminalSession,
   subscribeTerminal,
@@ -46,6 +47,8 @@ export async function GET(request: NextRequest) {
     start(controller) {
       const sub: Subscriber = {
         push: (chunk) => {
+          // The browser reconnects by itself and is sent the replay again.
+          if (readerStalled(controller)) { unsubscribeTerminal(id, sub); controller.error(new Error('The reader stopped reading')); return }
           const b64 = Buffer.from(chunk).toString('base64')
           controller.enqueue(encoder.encode(`event: out\ndata: ${b64}\n\n`))
         },
@@ -67,7 +70,7 @@ export async function GET(request: NextRequest) {
     cancel() {
       // abort handler does the cleanup
     },
-  })
+  }, byteBacklog())
 
   return new Response(stream, {
     headers: {

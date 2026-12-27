@@ -1,3 +1,4 @@
+import { createHarnessSubscription } from './harnessSubscription'
 import { getCodexClient } from './codexClient'
 import { currentProviderInstanceId } from './providerInstances'
 import type {
@@ -117,6 +118,7 @@ type DiagnosticsCacheEntry = {
 // Diagnostics rarely change but we still want a backstop so a missed
 // invalidation event doesn't strand the cache forever.
 const DIAGNOSTICS_TTL_MS = 30_000
+const MAX_THREAD_SNAPSHOTS = 200
 
 function notificationThreadId(notification: CodexNotification): string | undefined {
   const params = notification.params as { threadId?: unknown }
@@ -137,20 +139,8 @@ class CodexHarness {
   } {
     this.ensureSubscribed()
 
-    const queue: CodexHarnessEvent[] = []
-    const waiters: Array<(value: IteratorResult<CodexHarnessEvent>) => void> = []
-    let closed = false
-
-    const subscriber: Subscriber = {
-      threadId: options.threadId,
-      push: (event) => {
-        if (closed) return
-        const waiter = waiters.shift()
-        if (waiter) waiter({ value: event, done: false })
-        else queue.push(event)
-      },
-    }
-
+    const { push, events, close } = createHarnessSubscription<CodexHarnessEvent>(() => this.subscribers.delete(subscriber))
+    const subscriber: Subscriber = { threadId: options.threadId, push }
     this.subscribers.add(subscriber)
 
     // Codex's child process is local and effectively always connected once
@@ -160,38 +150,7 @@ class CodexHarness {
 
     const snapshot = options.threadId ? this.snapshots.get(options.threadId) : undefined
 
-    const generator = (async function* (): AsyncGenerator<CodexHarnessEvent> {
-      try {
-        while (true) {
-          if (closed && queue.length === 0) return
-          const next = queue.shift()
-          if (next) {
-            yield next
-            continue
-          }
-          const result = await new Promise<IteratorResult<CodexHarnessEvent>>((resolve) => {
-            waiters.push(resolve)
-          })
-          if (result.done) return
-          yield result.value
-        }
-      } finally {
-        closed = true
-      }
-    })()
-
-    return {
-      snapshot,
-      events: generator,
-      close: () => {
-        if (closed) return
-        closed = true
-        this.subscribers.delete(subscriber)
-        for (const waiter of waiters.splice(0)) {
-          waiter({ value: undefined as unknown as CodexHarnessEvent, done: true })
-        }
-      },
-    }
+    return { snapshot, events, close }
   }
 
   getSnapshot(threadId: string): CodexThreadSnapshot | undefined {
@@ -354,7 +313,10 @@ class CodexHarness {
         break
     }
 
+    // Newest last, so a long-running process keeps the threads it last heard from.
+    this.snapshots.delete(threadId)
     this.snapshots.set(threadId, existing)
+    if (this.snapshots.size > MAX_THREAD_SNAPSHOTS) this.snapshots.delete(this.snapshots.keys().next().value!)
   }
 
   private invalidateDiagnostics(notification: CodexNotification): void {

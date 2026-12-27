@@ -1,3 +1,4 @@
+import { createHarnessSubscription } from './harnessSubscription'
 import type { AgentProvider } from './types'
 
 export type LiveSessionHarnessEvent =
@@ -20,55 +21,12 @@ class LiveSessionHarness {
     events: AsyncGenerator<LiveSessionHarnessEvent>
     close: () => void
   } {
-    const queue: LiveSessionHarnessEvent[] = []
-    const waiters: Array<(value: IteratorResult<LiveSessionHarnessEvent>) => void> = []
-    let closed = false
-
-    const subscriber: Subscriber = {
-      provider: options.provider,
-      sessionId: options.sessionId,
-      push: (event) => {
-        if (closed) return
-        const waiter = waiters.shift()
-        if (waiter) waiter({ value: event, done: false })
-        else queue.push(event)
-      },
-    }
-
+    const { push, events, close } = createHarnessSubscription<LiveSessionHarnessEvent>(() => this.subscribers.delete(subscriber))
+    const subscriber: Subscriber = { provider: options.provider, sessionId: options.sessionId, push }
     this.subscribers.add(subscriber)
     subscriber.push({ type: 'connected' })
 
-    const generator = (async function* (): AsyncGenerator<LiveSessionHarnessEvent> {
-      try {
-        while (true) {
-          if (closed && queue.length === 0) return
-          const next = queue.shift()
-          if (next) {
-            yield next
-            continue
-          }
-          const result = await new Promise<IteratorResult<LiveSessionHarnessEvent>>((resolve) => {
-            waiters.push(resolve)
-          })
-          if (result.done) return
-          yield result.value
-        }
-      } finally {
-        closed = true
-      }
-    })()
-
-    return {
-      events: generator,
-      close: () => {
-        if (closed) return
-        closed = true
-        this.subscribers.delete(subscriber)
-        for (const waiter of waiters.splice(0)) {
-          waiter({ value: undefined as unknown as LiveSessionHarnessEvent, done: true })
-        }
-      },
-    }
+    return { events, close }
   }
 
   broadcast(event: LiveSessionHarnessEvent): void {

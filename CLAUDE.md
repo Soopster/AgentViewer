@@ -485,6 +485,16 @@ so showing a kept one bumps `tailRequest`.
 (`lib/trailingPace.ts` in `lib/sessionReads.ts`): a running turn changes the transcript on every poll.
 Removing a session cancels its waiting run, or it would be indexed again after deletion.
 
+**A reader of live events is forgotten however it finishes.** Every harness subscribes through `createHarnessSubscription`
+(`lib/harnessSubscription.ts`): a reader that broke out of its loop ended the generator without `close`, and three of the four harnesses
+kept it for good, one per Codex turn. A stream that pushes takes `byteBacklog()` and asks `readerStalled` before each frame
+(`lib/streamBacklog.ts`), or a sleeping phone has a whole turn queued for it here. `harnessSubscriptionSmoke.ts` (in `routes:smoke`).
+
+**The dev server's memory is Turbopack's compile graph, not the app** (~2GB against ~180MB of JS heap; `vmmap` files it under
+"IOAccelerator"). `next.config.ts` keeps the disk cache on with `turbopackMemoryEviction: 'full'`, since eviction needs that cache:
+2.0-2.2GB → 0.8-1.0GB settled, and a restart opens the page in ~3s instead of ~26s. `'auto'` was seen to stay at 1.6GB. Read
+it after ~30s of idling; it still peaks near 1.9GB while a page compiles.
+
 **Small reads asked for at the same moment travel as one request** (`lib/web/batch.ts`, `/api/web/batch`). Chrome opens six
 connections to a host and two are event streams, so opening a session's ~11 reads queued behind each other. Read with
 `fetchJson`, `readJson` or `sharedJson`, never a bare `fetch`, and a GET listed in `lib/web/batchRoutes.ts` joins in; answers stream back

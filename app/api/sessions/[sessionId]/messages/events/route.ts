@@ -12,6 +12,7 @@ import { subscribeToOpenCodeEvents } from '@/lib/opencodeHarness'
 import { subscribeToCodexEvents } from '@/lib/codexHarness'
 import { subscribeToClaudeEvents } from '@/lib/claudeHarness'
 import { subscribeToLiveSessionEvents } from '@/lib/liveSessionHarness'
+import { byteBacklog, readerStalled } from '@/lib/streamBacklog'
 import type { AgentProvider, SessionMessage } from '@/lib/types'
 import type { ErrorNotification, TurnPlanUpdatedNotification } from '@/lib/codex-schema/v2'
 
@@ -305,15 +306,21 @@ async function getEventsResponse(
 
   const encoder = new TextEncoder()
   let closed = false
+  // The pumps stop on the disconnect, and also when this side gives the reader up.
+  const gone = new AbortController()
+  const signal = AbortSignal.any([request.signal, gone.signal])
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const enqueue = (event: string, data: unknown) => {
         if (closed) return
         try {
+          if (readerStalled(controller)) throw new Error('The reader stopped reading')
           controller.enqueue(encoder.encode(sseFrame(event, data)))
-        } catch {
+        } catch (error) {
           closed = true
+          gone.abort()
+          try { controller.error(error) } catch { /* already closed */ }
         }
       }
 
@@ -337,7 +344,7 @@ async function getEventsResponse(
           media,
           enqueue,
           close,
-          signal: request.signal,
+          signal,
         })
         return
       }
@@ -352,7 +359,7 @@ async function getEventsResponse(
           media,
           enqueue,
           close,
-          signal: request.signal,
+          signal,
         })
         return
       }
@@ -367,7 +374,7 @@ async function getEventsResponse(
           media,
           enqueue,
           close,
-          signal: request.signal,
+          signal,
         })
         return
       }
@@ -381,13 +388,14 @@ async function getEventsResponse(
         media,
         enqueue,
         close,
-        signal: request.signal,
+        signal,
       })
     },
     cancel() {
       closed = true
+      gone.abort()
     },
-  })
+  }, byteBacklog())
 
   // EventSource needs plain UTF-8 frames. Next can strip a route's
   // Content-Encoding header while forwarding the compressed bytes, leaving

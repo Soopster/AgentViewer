@@ -33,9 +33,13 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     optimizePackageImports: ['lucide-react', 'recharts'],
-    // Persisting the dev graph costs about 900 MiB of settled RSS on a warmed
-    // route workload. Recompile after dev restarts and keep the build cache.
-    turbopackFileSystemCacheForDev: false,
+    // Turbopack holds the dev compile graph in memory (~2GB here) unless it can
+    // evict it to its disk cache. 'full' evicts after every write to disk;
+    // 'auto' was seen to stay at 1.6GB.
+    turbopackFileSystemCacheForDev: true,
+    turbopackMemoryEviction: 'full',
+    // Source maps that packages ship with their own files.
+    turbopackInputSourceMaps: false,
     // Server source maps cost about 270 MiB of dev server memory. Set the
     // variable to debug a server stack trace against its source.
     serverSourceMaps: process.env.AGENT_VIEWER_SERVER_SOURCE_MAPS === '1',

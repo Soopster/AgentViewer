@@ -1,4 +1,5 @@
 import type { AgentProvider } from './types'
+import { byteBacklog, readerStalled } from './streamBacklog'
 
 /**
  * Lets anyone watch a running turn as closely as the window that started it.
@@ -86,13 +87,16 @@ function readerStream(relay: Relay, first: Uint8Array[]): ReadableStream<Uint8Ar
     start(controller) {
       for (const chunk of first) controller.enqueue(chunk)
       reader = {
-        push: chunk => controller.enqueue(chunk),
+        push: chunk => {
+          if (readerStalled(controller)) reader.end(new Error('The reader stopped reading'))
+          else controller.enqueue(chunk)
+        },
         end: error => { relay.readers.delete(reader); if (error) controller.error(error); else controller.close() },
       }
       relay.readers.add(reader)
     },
     cancel() { relay.readers.delete(reader) },
-  })
+  }, byteBacklog())
 }
 
 /** The running turn from its start: `turn-joined`, every frame so far, `turn-live`, then the rest as it comes. */
