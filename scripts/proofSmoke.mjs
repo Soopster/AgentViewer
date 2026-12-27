@@ -25,6 +25,7 @@ try {
   await writeFile(path.join(root, 'source.txt'), 'initial'); await git('add', '.'); await git('commit', '-qm', 'initial')
   await writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: 'echo test', build: 'echo build' } }))
   let snap = await engine.read(root); assert.equal(snap.config.version, '0'); assert.equal(snap.fingerprint, null); assert.equal(snap.suggestions.length, 2)
+  assert.deepEqual(await engine.readUnused(root), snap)
   const initial = await engine.fingerprint(root)
   await writeFile(path.join(root, 'source.txt'), 'edited'); assert.notEqual(await engine.fingerprint(root), initial)
   await git('add', 'source.txt'); const staged = await engine.fingerprint(root)
@@ -40,6 +41,7 @@ try {
   await assert.rejects(engine.configure(root, [{ ...check('x', ''), cwd: 'escape' }], '0'), /outside/); await rm(path.join(root, 'escape'))
   const checks = [check('success', 'console.log("passed")'), check('failure', 'console.error("failed");process.exit(2)'), { ...check('missing', ''), executable: 'proof-missing-executable-123' }, check('timeout', 'setInterval(()=>{},1000)', 150), check('bounded', 'process.stdout.write("x".repeat(1200000))'), check('unstable', 'require("node:fs").writeFileSync("source.txt","changed in check")')]
   let cfg = await engine.configure(root, checks, '0')
+  assert.equal(await engine.readUnused(root), null, 'a repository with checks was answered without its freshness')
   await assert.rejects(engine.configure(root, checks, '0'), /changed/)
   await assert.rejects(engine.start(root, ['unknown'], cfg.version, null, worker), /Unknown/)
   await assert.rejects(engine.start(root, ['success'], 'old', null, worker), /changed/)

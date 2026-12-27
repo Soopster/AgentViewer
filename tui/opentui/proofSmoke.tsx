@@ -16,6 +16,10 @@ const exec = promisify(execFile), temp = await realpath(await mkdtemp(path.join(
 process.env.AGENT_VIEWER_PROOF_DIR = path.join(temp, 'data')
 await mkdir(cwd); await exec('git', ['init', '-q', cwd]); await writeFile(path.join(cwd, 'source.txt'), 'initial'); await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ scripts: { extra: 'echo extra' } }))
 const check = { id: 'failure', label: 'Focused failure', executable: process.execPath, args: ['-e', 'for(let i=0;i<20;i++)console.log("line-"+i);process.exit(2)'], cwd: '.', timeoutMs: 5000 }
+const runtime = process.execPath
+process.execPath = path.join(temp, 'no-worker')
+assert.equal((await nativeProof.read(cwd)).config.version, '0', 'reading a repository without checks started a process')
+process.execPath = runtime
 const config = await nativeProof.configure(cwd, [check], '0')
 let handler: TuiPluginKeyHandler | null = null, focused = true, draft = 'existing draft'
 const identity = { provider: 'codex' as const, providerInstanceId: 'personal', sessionId: 'proof-session' }

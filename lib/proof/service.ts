@@ -18,7 +18,12 @@ function invoke<T>(action: string, payload: object, signal?: AbortSignal): Promi
   })
 }
 export const nativeProof: ProofService = {
-  read: (cwd, signal) => invoke('read', { cwd }, signal),
+  async read(cwd, signal) {
+    // Read for every session opened, and most repositories have no checks: that needs no process.
+    const unused = await (await import('./engine.mjs')).readUnused(cwd)
+    signal?.throwIfAborted()
+    return unused ?? invoke('read', { cwd }, signal)
+  },
   configure: (cwd, checks, version) => invoke('configure', { cwd, checks, version }),
   start: (cwd, ids, version, origin) => invoke('start', { cwd, ids, version, origin }),
   cancel: (cwd, id) => invoke('cancel', { cwd, id }),
