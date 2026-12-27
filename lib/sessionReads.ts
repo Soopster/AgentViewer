@@ -551,7 +551,7 @@ async function readMessageWindow(provider: AgentProvider, sessionId: string, par
   const keptPage = kept && windowFromTail(kept, params)
   if (keptPage) return withPluginToolCards(provider, instanceId, sessionId, keptPage)
   const pending = part && latest(part) && part.thread.pending
-  const { messages: native, externalWriter, provisional } = pending ? { messages: [], externalWriter: false, provisional: false } : await adapter.readAllMessages(sessionId)
+  const { messages: native, externalWriter, provisional, diffsFollow } = pending ? { messages: [], externalWriter: false, provisional: false, diffsFollow: false } : await adapter.readAllMessages(sessionId, params)
   const raw = part?.index ? withoutHistory(native, part.thread.id) : native
   // Slice after joining, so offsets and cursor validation cover the whole conversation.
   // Only the native messages go into this provider's search index.
@@ -560,7 +560,7 @@ async function readMessageWindow(provider: AgentProvider, sessionId: string, par
   const messages = page.messages.map((message, i) => i + page.offset < prefix.length ? message : messageForProviderInstance(message, instanceId))
   await syncMessagesBestEffort(provider, sessionId, raw)
   if (key && !kept && !externalWriter && !provisional) keepTail(sessionId, key, raw.map(message => messageForProviderInstance(message, instanceId)))
-  const window = await withPluginToolCards(provider, instanceId, sessionId, { ...page, messages })
+  const window = await withPluginToolCards(provider, instanceId, sessionId, { ...page, messages, ...(diffsFollow ? { diffsFollow } : {}) })
   return externalWriter || provisional ? { ...window, ...externalWriter && { externalWriter }, ...provisional && { provisional } } : window
 }
 

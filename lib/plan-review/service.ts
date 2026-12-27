@@ -166,7 +166,7 @@ export const nativePlanReview: PlanReviewService = {
       else if (!getRunningSession(target.sessionId, target)) {
         const key = JSON.stringify([cwd, target.provider, target.providerInstanceId, target.sessionId])
         if (!info.lastModified || scanned.get(key) !== info.lastModified) {
-          const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 200 }, target.provider))
+          const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 200, diffsMayFollow: true }, target.provider))
           await discoverPlans(cwd, target, messages, signal)
           if (scanned.size >= SCANNED_LIMIT) scanned.clear()
           if (info.lastModified) scanned.set(key, info.lastModified)
@@ -178,7 +178,7 @@ export const nativePlanReview: PlanReviewService = {
   },
   async messages(rawTarget, signal) {
     const target = planTarget(rawTarget)
-    const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 200 }, target.provider))
+    const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 200, diffsMayFollow: true }, target.provider))
     signal?.throwIfAborted()
     return messages.filter(item => item.type === 'assistant' && messageText(item).trim()).map(item => ({ id: item.uuid, text: messageText(item) }))
   },

@@ -63,6 +63,9 @@ export type MessageListParams = {
    *  mismatch the window comes back as a `replace` tail instead of a window
    *  the caller would merge incorrectly. */
   expectUuid?: string
+  /** The caller asks again, or has no use for the diffs, so a long transcript may come
+   *  without those that take a second pass over it. The window then has `diffsFollow`. */
+  diffsMayFollow?: boolean
 }
 
 export type SessionMessageWindow = {
@@ -74,6 +77,8 @@ export type SessionMessageWindow = {
    *  found to be stale (see `expectUuid`) or too far behind to catch up on
    *  incrementally. */
   replace?: boolean
+  /** Diffs are missing from rows anywhere in the transcript; see `diffsMayFollow`. */
+  diffsFollow?: boolean
   // Codex only: another Codex client currently holds the rollout writer lock,
   // so `messages` is a stale cached snapshot rather than a fresh read — the
   // UI should tell the user this transcript may lag until that client's turn
@@ -142,7 +147,7 @@ export interface SessionAdapter {
    *  everything, not a page. `externalWriter` is Codex's stale-snapshot flag.
    *  Omitted → raises: an empty transcript and an unreadable one must not look
    *  alike. `provisional`: something is still to be filled in, so the answer must not be kept. */
-  readAllMessages?(sessionId: string): Promise<{ messages: SessionMessage[]; externalWriter?: boolean; provisional?: boolean }>
+  readAllMessages?(sessionId: string, options?: Pick<MessageListParams, 'diffsMayFollow'>): Promise<{ messages: SessionMessage[]; externalWriter?: boolean; provisional?: boolean; diffsFollow?: boolean }>
 
   /** Changes whenever readAllMessages would answer differently, and costs far less to
    *  ask. Omitted, or `null` → the provider cannot tell, so the transcript is read. */

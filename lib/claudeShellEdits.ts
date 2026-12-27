@@ -24,6 +24,12 @@ const MAX_OWED = 8
 type Pace = { notBefore: number; owed: boolean }
 const paces = new Map<string, Pace>()
 
+// Transcripts returned before their first pass, to a reader that will ask again.
+const postponed = new WeakSet<SessionMessage[]>()
+export const claudeShellEditsPostponed = (messages: SessionMessage[]) => postponed.has(messages)
+/** Below this a pass takes a few tens of milliseconds and belongs to the read. */
+export const LONG_TRANSCRIPT_BYTES = 16_000_000
+
 /** The last read left out diffs, so it must not be kept as the finished transcript. */
 export const claudeShellEditsOwed = (sessionId: string) => paces.get(sessionKey(sessionId))?.owed === true
 /** ...and they may be looked up now, though the transcript has not changed. */
@@ -72,8 +78,11 @@ function onlyReads(command: unknown): boolean {
   return summary !== null && summary.verb !== 'Edited'
 }
 
-/** `live`: the messages are the session's current end, read again whenever it grows. */
-export async function hydrateClaudeShellEdits(sessionId: string, messages: SessionMessage[], read: ReadEntries = readEntries, live = false): Promise<SessionMessage[]> {
+/**
+ * `live`: the messages are the session's current end, read again whenever it grows.
+ * `postpone`: leave out what has not been looked up yet, because the caller asks again without it.
+ */
+export async function hydrateClaudeShellEdits(sessionId: string, messages: SessionMessage[], read: ReadEntries = readEntries, live = false, postpone = false): Promise<SessionMessage[]> {
   const key = sessionKey(sessionId)
   const found = knownShellEdits(key) ?? new Map<string, ShellFileChanges | null>()
   const candidates = new Set<string>()
@@ -101,9 +110,10 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
   }
   const pace = live ? paces.get(key) : undefined
   const started = performance.now()
+  const leave = postpone && wanted.size > 0
   const wait = pace !== undefined && started < pace.notBefore && wanted.size < MAX_OWED && betweenTools(messages)
   if (pace) pace.owed = wait && wanted.size > 0
-  if (wanted.size && !wait) {
+  if (wanted.size && !wait && !leave) {
     const changes = new Map<string, ShellFileChanges>()
     try {
       await read(sessionId, inSubagent, entry => {
@@ -123,7 +133,7 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
   keepShellEdits(key, found)
   for (const old of paces.keys()) if (!knownShellEdits(old)) paces.delete(old)
 
-  return messages.map(message => {
+  const rows = messages.map(message => {
     let changed = false
     const content = blocksOf(message).map(block => {
       const fileChanges = block.type === 'tool_result' ? found.get((block as ToolResultBlock).tool_use_id) : undefined
@@ -133,6 +143,8 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
     })
     return changed ? { ...message, message: { ...message.message as ApiMessage, content } } : message
   })
+  if (leave) postponed.add(rows)
+  return rows
 }
 
 registerProviderDiagnostics('claude:shellEdits', () => ({ sessions: shellEditSessions() }))

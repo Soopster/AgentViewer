@@ -73,10 +73,14 @@ function messageWindowPayload(
   }
 }
 
-async function readReplacementWindow(sessionId: string, provider: AgentProvider | undefined, limit: number, media: ReturnType<typeof wireMedia>) {
-  const window = await listViewSessionMessageWindow(sessionId, { offset: 0, limit, tail: true }, provider)
-  return messageWindowPayload(sessionId, provider, window, media, true)
+async function readReplacementWindow(sessionId: string, provider: AgentProvider | undefined, limit: number, media: ReturnType<typeof wireMedia>, diffsMayFollow = false) {
+  const { diffsFollow = false, ...window } = await listViewSessionMessageWindow(sessionId, { offset: 0, limit, tail: true, diffsMayFollow }, provider)
+  return { payload: messageWindowPayload(sessionId, provider, window, media, true), diffsFollow }
 }
+
+// The text of a long session is shown at once and its diffs a moment later, so one that is only
+// passed on the way to another costs no second pass over its transcript.
+const DIFFS_FOLLOW_MS = 1000
 
 // How far behind a cursor may fall before we stop walking it forward.
 //
@@ -140,6 +144,8 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
   // signature check alone would silently drop the flag flip and the client's
   // sync banner would never appear or clear.
   let lastExternalWriter = false
+  // The rows sent without their diffs, until those have been read.
+  let withoutDiffs: { offset: number; messages: SessionMessage[] } | null = null
   let cursorOffset = offset
   // The uuid we expect to find at `cursorOffset` on the next read. Offsets are
   // positional indexes into a transcript re-derived from the provider each
@@ -163,7 +169,9 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
   }
 
   const emitReplacement = async (replacementLimit: number, initialTail = false) => {
-    const replacement = await readReplacementWindow(sessionId, provider, replacementLimit, media)
+    const { payload: replacement, diffsFollow } = await readReplacementWindow(sessionId, provider, replacementLimit, media, initialTail)
+    withoutDiffs = diffsFollow ? replacement : null
+    if (diffsFollow) scheduleRefetch(DIFFS_FOLLOW_MS)
     enqueue('messages', initialTail ? { ...replacement, initialTail: true } : replacement)
     // The next read starts at the retained overlap, so an unchanged tail
     // should neither hash the full history nor send it back a second time.
@@ -173,9 +181,30 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     adoptCursor(replacement.offset, replacement.messages)
   }
 
+  // An ordinary read covers only the last rows, and these may be any of them.
+  const emitDiffs = async (shown: NonNullable<typeof withoutDiffs>) => {
+    const { payload } = await readReplacementWindow(sessionId, provider, SESSION_INITIAL_TAIL_LIMIT, media)
+    withoutDiffs = null
+    if (payload.offset !== shown.offset || payload.messages.length < shown.messages.length) {
+      await emitReplacement(SESSION_INITIAL_TAIL_LIMIT)
+      return
+    }
+    // Rows that did not change are the same objects.
+    const first = payload.messages.findIndex((message, index) => message !== shown.messages[index])
+    if (first < 0) return
+    enqueue('messages', { ...payload, replace: undefined, offset: payload.offset + first, messages: payload.messages.slice(first) })
+    delta(payload.offset, payload.messages, true)
+    deliveredEnd = payload.offset + payload.messages.length
+    adoptCursor(payload.offset, payload.messages)
+  }
+
   const readWindow = async () => {
     if (cursorOffset === null) {
       await emitReplacement(SESSION_INITIAL_TAIL_LIMIT, true)
+      return
+    }
+    if (withoutDiffs) {
+      await emitDiffs(withoutDiffs)
       return
     }
     const window = await listViewSessionMessageWindow(

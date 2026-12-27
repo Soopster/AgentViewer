@@ -50,7 +50,7 @@ import {
   readClaudeSessionMessages,
   readClaudeTranscriptRevision,
 } from '../claudeSessionReads'
-import { claudeShellEditsOwed } from '../claudeShellEdits'
+import { claudeShellEditsOwed, claudeShellEditsPostponed } from '../claudeShellEdits'
 import { createSessionControlQuery } from '../sdkControlQuery'
 import { clearWaitingSession } from '../sessionRuntime'
 import { getProviderCapabilities } from '../provider'
@@ -315,8 +315,9 @@ export const claudeAdapter: SessionAdapter = {
     clearWaitingSession(sessionId)
   },
 
-  async readAllMessages(sessionId) {
-    const messages = await withProviderProcessEnvironment(() => readClaudeSessionMessages(sessionId))
+  async readAllMessages(sessionId, { diffsMayFollow } = {}) {
+    const messages = await withProviderProcessEnvironment(() => readClaudeSessionMessages(sessionId, diffsMayFollow))
+    if (claudeShellEditsPostponed(messages)) return { messages, provisional: true, diffsFollow: true }
     return claudeShellEditsOwed(sessionId) ? { messages, provisional: true } : { messages }
   },
 
