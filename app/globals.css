@@ -6918,9 +6918,9 @@ button.av-session-viz-graph-node:disabled {
 .av-coord-teammate-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 4px; }
 @container (max-width: 560px) { .av-coord-roster-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1000px) {
-  .av-coord-reader-layout:has(.av-coord-teammate-reader) { flex-direction: column; overflow-y: auto; }
-  .av-coord-reader-layout:has(.av-coord-teammate-reader) .av-coord-lead-reader { flex: 1 0 55vh; overflow: hidden; }
-  .av-coord-reader-layout:has(.av-coord-teammate-reader) .av-coord-lead-reader > div { height: 55vh !important; }
+  .av-coord-reader-layout[data-teammate] { flex-direction: column; overflow-y: auto; }
+  .av-coord-reader-layout[data-teammate] .av-coord-lead-reader { flex: 1 0 55vh; overflow: hidden; }
+  .av-coord-reader-layout[data-teammate] .av-coord-lead-reader > div { height: 55vh !important; }
   .av-coord-teammate-reader { flex: 1 0 65vh; width: 100%; max-width: none; min-width: 0; border-left: 0; border-top: 1px solid var(--border); }
 }
 

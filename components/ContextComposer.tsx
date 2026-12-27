@@ -53,6 +53,10 @@ function pointAt(root: Node, offset: number): [Node, number] {
   return [root, root.childNodes.length]
 }
 
+function sameNodes(a: NodeListOf<ChildNode>, b: NodeListOf<ChildNode>) {
+  return a.length === b.length && Array.from(a).every((node, i) => node.isEqualNode(b[i]))
+}
+
 type Props = {
   ref?: Ref<ContextComposerHandle>
   value: string
@@ -139,6 +143,8 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
       end.setAttribute('data-caret-end', '')
       fragment.append(end)
     }
+    // Typing has already changed the DOM. Writing the same draft back costs a selection move and a style pass per key.
+    if (sameNodes(element.childNodes, fragment.childNodes)) return
     element.replaceChildren(fragment)
     if (active) select(Math.min(saved.start, text.length), Math.min(saved.end, text.length))
   }

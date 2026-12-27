@@ -1272,6 +1272,7 @@ export function ComposerShell(props: ComposerShellProps) {
             </div>
             <div
               className="av-web-composer-status"
+              data-phase={composerRuntime.phase}
               aria-live="polite"
               style={{
                 marginTop: 6,

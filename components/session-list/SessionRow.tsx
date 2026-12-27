@@ -117,6 +117,7 @@ export const SessionRow = memo(function SessionRow({
       onMouseLeave={() => setHovered(false)}
       className={`av-session-row ${rows.explorer ? 'av-explorer-row ' : ''}${selected ? 'av-selected' : ''}`}
       data-session-key={sessionTabKey(session)}
+      data-row-kind={card ? 'card' : rows.sessionCards ? 'history' : undefined}
       tabIndex={rows.sessionCards && !editing ? 0 : undefined}
       onKeyDown={event => {
         if (event.target !== event.currentTarget || !rows.sessionCards || editing) return

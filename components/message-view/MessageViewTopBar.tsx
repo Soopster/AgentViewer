@@ -25,6 +25,7 @@ import { useOptionalSidebar } from '@/components/ui/sidebar'
 import { BUILTIN_VIEW_SPECS, TRANSCRIPT_VIEW_DISPLAY_NAMES, webSettingsFromSpec, type CustomViewOverrides, type ViewSpec } from '@/tui/viewSpec'
 import { useWebViewStyle, WEB_VIEW_PANELS_EVENT, publishWebViewStyle, webViewStyleOf } from './webViewStyle'
 import { useWebViews } from './useWebViews'
+import { PageMark } from './PageMark'
 import dynamic from 'next/dynamic'
 import type { ActiveTranscriptFilter } from './types'
 
@@ -557,7 +558,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
   return (
     <>
     {viewStudioOpen ? <WebViewStudio library={viewLibrary} apply={applyView} onClose={() => setViewStudioOpen(false)} /> : null}
-    {compactHeader && shellSlot && !showWidgets && toolbar && createPortal(<span hidden data-hide-workspace-bar />, shellSlot)}
+    {compactHeader && shellSlot && !showWidgets && toolbar ? <PageMark name="hide-workspace-bar" /> : null}
     {headerSlot && toolbar ? createPortal(toolbar, headerSlot) : toolbar}
     </>
   )

@@ -2,6 +2,7 @@
 
 import { computeSessionStripStats } from '@/lib/sessionStripStats'
 import { useWebViewStyle } from './message-view/webViewStyle'
+import { PageMark } from './message-view/PageMark'
 import { estimateSessionCostUsd } from '@/lib/analytics'
 import { shellUsageStore, shellStopStore } from '@/lib/plugins/shellUsage'
 import { runHandleDeleteSession } from './message-view/actions/deleteSession'
@@ -2080,6 +2081,10 @@ function MessageViewInner({
         overflow: 'hidden',
       }}
     >
+      {viewStyle.compactHeader && <PageMark name="compact-header" />}
+      {viewStyle.reviewTabs && <PageMark name="review-tabs" />}
+      {viewStyle.sessionCards && <PageMark name="session-cards" />}
+      {viewStyle.systemTypography && <PageMark name="system-typography" />}
       {/* ── Top bar ──────────────────────────────────── */}
       <MessageViewTopBar
         tabTools={tabTools}
@@ -2150,6 +2155,7 @@ function MessageViewInner({
               onKeyDown={event => { if (event.key === 'Escape') setMobileSidebar(false) }}
               onClick={() => setMobileSidebar(open => !open)}>
               <PanelLeft size={16} />
+              {mobileSidebar && <PageMark name="compact-sidebar-open" />}
             </button>
           )}
           {viewStyle.compactHeader && session?.cwd && <span className="av-compact-project" title={session.cwd}>{dirName}</span>}
@@ -2453,7 +2459,7 @@ function MessageViewShell(props: Props) {
   const close = useCallback(() => setInspection(null), [])
   const agent = inspection?.owner === owner ? inspection.agent : null
   if (props.hideCoordinator) return <MemoMessageViewInner {...props} />
-  return <div className="av-coord-reader-layout">
+  return <div className="av-coord-reader-layout" data-teammate={agent ? true : undefined}>
     <div className="av-coord-lead-reader"><MemoMessageViewInner {...props} onInspectTeammate={inspect} /></div>
     {agent ? <div className="av-coord-teammate-reader"><CoordinatorInspector key={agent.sessionId} agent={agent} onClose={close} /></div> : null}
   </div>

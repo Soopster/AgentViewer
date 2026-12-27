@@ -113,6 +113,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
 
   return (
     <div
+      data-stream-row={streamMode || undefined}
       style={{
         position: 'relative',
         opacity: row.dimmed ? 0.92 : 1,
