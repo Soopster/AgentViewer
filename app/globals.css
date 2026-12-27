@@ -340,6 +340,10 @@ body {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-2) 58%, transparent);
 }
 
+/* Rows passing under a still pointer would each fade in and out, and every fade is a new
+   compositor layer: that was half the cost of scrolling. They change at once instead. */
+.av-timeline-scroll[data-scrolling] :is(.timeline-row, .timeline-row-actions, .av-hover-control) { transition: none; }
+
 /* The hover toolbar sits on the row's top edge, half above it, so it never covers the
    first line of the message. It is opaque: text showing through it read as struck out. */
 .timeline-row-actions {

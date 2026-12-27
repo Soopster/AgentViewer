@@ -49,6 +49,17 @@ try {
   const wheel = async delta => { await page.mouse.move(850, 450); await page.mouse.wheel(0, delta); await page.waitForTimeout(350) }
 
   await open('beta'); await open('alpha')
+
+  // Rows passing under a still pointer must not each start a fade; hovering at rest still does.
+  await page.evaluate(() => { window.__fades = 0; document.addEventListener('transitionrun', event => { if (event.target.closest('.timeline-row')) window.__fades++ }, true) })
+  await page.mouse.move(850, 450); await page.waitForTimeout(300)
+  await page.evaluate(() => { window.__fades = 0 })
+  for (let i = 0; i < 30; i++) { await page.mouse.wheel(0, i < 15 ? -120 : 120); await page.waitForTimeout(20) }
+  await page.waitForTimeout(500)
+  const scrollFades = await page.evaluate(() => window.__fades)
+  assert.ok(scrollFades <= 4, `rows do not fade while the timeline scrolls (${scrollFades} fades)`)
+  await page.mouse.move(850, 250); await page.waitForTimeout(300)
+  assert.ok(await page.evaluate(() => window.__fades) > scrollFades, 'the row under a moving pointer fades in')
   const input = page.getByRole('textbox', { name: 'Message', exact: true })
   await input.fill('go'); await input.press('Enter')
   await page.waitForFunction(() => window.__event)

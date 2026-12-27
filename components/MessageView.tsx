@@ -834,6 +834,7 @@ function MessageViewInner({
     }
 
     userScrollingRef.current = true
+    timelineRef.current?.setAttribute('data-scrolling', '')
     if (userScrollingTimerRef.current != null) {
       window.clearTimeout(userScrollingTimerRef.current)
     }
@@ -847,6 +848,7 @@ function MessageViewInner({
       setTimelineHeightOverride(null)
       const node = timelineRef.current
       if (node) commitTimelineScrollTop(node.scrollTop)
+      node?.removeAttribute('data-scrolling')
       scheduleTimelineMeasurementFlushRef.current()
     }, SCROLL_IDLE_MS)
   }, [captureTimelineScrollAnchor, commitTimelineScrollTop])
