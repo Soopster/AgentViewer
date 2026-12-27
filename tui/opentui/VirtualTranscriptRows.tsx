@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { subscribeTranscriptEvent } from './transcriptEvents'
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { LayoutEvents, type BoxRenderable, type ScrollBoxRenderable } from '@opentui/core'
+import { CliRenderEvents, LayoutEvents, type BoxRenderable, type ScrollBoxRenderable } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
 import { RowHeightIndex } from './rowHeightIndex'
 import { useWindowVisible } from './windowActivity'
@@ -107,13 +107,23 @@ export function VirtualTranscriptRows<Row>({ pushDownAt = -1, rows, rowKey, esti
         measurements.current.heights.set(model.keys[index]!, node.height)
         if (index < anchor) correction += delta
       }
-      if (correction && relativeTop > 0) sb.scrollTo(sb.scrollTop + correction)
+      // At the end the scrollbox has followed the change already.
+      const atEnd = sb.scrollTop + sb.viewport.height >= sb.scrollHeight
+      if (correction && relativeTop > 0 && !atEnd) sb.scrollTo(sb.scrollTop + correction)
       sync()
     }
     bar?.on('change', sync)
-    const unsubscribe = subscribeTranscriptEvent(renderer.root, LayoutEvents.LAYOUT_CHANGED, measure)
+    // The layout event comes before the new sizes can be read: measured there, every height is the one of the
+    // layout before, and the last layout is never measured at all.
+    let changed = false
+    const unsubscribeLayout = subscribeTranscriptEvent(renderer.root, LayoutEvents.LAYOUT_CHANGED, () => { changed = true })
+    const unsubscribeFrame = subscribeTranscriptEvent(renderer, CliRenderEvents.FRAME, () => {
+      if (!changed) return
+      changed = false
+      measure()
+    })
     sync()
-    return () => { bar?.off('change', sync); unsubscribe() }
+    return () => { bar?.off('change', sync); unsubscribeLayout(); unsubscribeFrame() }
   }, [viewport, renderer, virtual, visible, model, sync])
   // A keyboard jump can target a row that has no native child yet.
   React.useImperativeHandle(revealRef, () => (position, includePrevious, align) => {
