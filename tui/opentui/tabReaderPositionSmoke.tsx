@@ -51,7 +51,7 @@ mock.module('../../lib/tui/service', () => ({ ...service,
   // on its debounced write finishing, or replace its snapshot with stale disk.
   readTuiSessionReaderState: async () => null, writeTuiSessionReaderState: async () => {},
 }))
-const { default: App } = await import('./App')
+const { default: App, readRootRenderCount } = await import('./App')
 const setup = await testRender(<App />, { width: 140, height: 44, kittyKeyboard: true })
 const settle = async (ms = 160) => {
   const until = performance.now() + ms
@@ -120,6 +120,20 @@ try {
   await key('ARROW_RIGHT', 500)
   await key('ARROW_LEFT', 500)
   assert.deepEqual(location(0), tail, 'Tail-following tabs also restore at the tail')
+  // Going back shows the window that was left, and one render does the whole switch: the selection,
+  // its window and its transcript.
+  await key('ARROW_RIGHT', 500)
+  await key('G', 250) // the root draws whether the window follows, so both do
+  await key('ARROW_LEFT', 500)
+  const shownAgain = scroll()
+  const renders: number[] = []
+  for (const name of ['ARROW_RIGHT', 'ARROW_LEFT', 'ARROW_RIGHT', 'ARROW_LEFT']) {
+    const before = readRootRenderCount()
+    await key(name, 500)
+    renders.push(readRootRenderCount() - before)
+  }
+  assert.equal(scroll(), shownAgain, 'A tab returned to was built again')
+  assert.equal(Math.min(...renders), 1, `Tab switches rendered the root ${renders} times`)
   console.log(`Tab transcript position passed (${count} messages): per-tab anchors, row offsets, rapid switches, and tail follow`)
 } finally {
   act(() => setup.renderer.destroy())

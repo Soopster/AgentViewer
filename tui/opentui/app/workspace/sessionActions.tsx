@@ -97,7 +97,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     restoreComposerPromptPartExtmarks, orderedWindowKeys,
   } = composer
   const {
-    openTabByKey, windowItems, laidOutWindowKeys, floatingKey, windowStackFor, windowItemKey, placeSessionInWindow,
+    openTabByKey, windowItems, laidOutWindowKeys, floatingKey, windowStackFor, windowItemKey, openTabInWindow,
   } = geometry
   const {
     refreshSessions, clearSessionRunning, closeProviderMenu,
@@ -158,7 +158,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
   // render. Callers of selectTabSession that also change the layout leave it to the effect:
   // placing here works from the layout as it was before their change.
   const switchToTab = useStableEvent((session: Session) => {
-    if (selectTabSession(session) && openTabByKey.has(sessionKey(session))) placeSessionInWindow(sessionKey(session))
+    if (selectTabSession(session) && openTabByKey.has(sessionKey(session))) openTabInWindow(session)
   })
 
   // Diagnostics is the diagnostics plugin's; every opener names the session to read.

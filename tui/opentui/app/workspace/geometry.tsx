@@ -222,18 +222,28 @@ export function useWindowGeometry({ props, shell, selection, interaction, lifecy
     void later.refreshSelectedSessionDetail(session, true)
   })
   later.openBrowsedSession = openBrowsedSession
+  /** Whether opening it would only show what is in memory. */
+  const sessionAtHand = (session: Session): boolean => {
+    const revision = sessionTranscriptUpdatedAt(session, sessionsByKeyRef.current.get(sessionKey(session)))
+    const held = loader.peek(session, densityRef.current, showToolCallsRef.current)
+    return revision !== undefined && held?.revision !== undefined && held.revision >= revision
+  }
   const readBrowsedSession = useStableEvent((session: Session, since: number) => {
     const key = sessionKey(session)
     navSelectStartRef.current = { key, at: since }
     const revision = sessionTranscriptUpdatedAt(session, sessionsByKeyRef.current.get(key))
     // A running session is read again whatever is at hand, and a read under way takes the next one when it ends.
     if (session.isPending || revision === undefined || foregroundLoadInFlightRef.current || liveTranscriptBaselineRef.current.has(key)
-      || runningSessionsRef.current.some(running => sessionKey(running) === key)) return null
-    const held = loader.peek(session, densityRef.current, showToolCallsRef.current)
-    if (held?.revision !== undefined && held.revision >= revision) return null
+      || runningSessionsRef.current.some(running => sessionKey(running) === key) || sessionAtHand(session)) return null
     return loader.read(session, densityRef.current, showToolCallsRef.current, revision)
   })
   later.readBrowsedSession = readBrowsedSession
+  // Its transcript comes in the same render too when it is in memory; one to be read waits for the tabs to stop moving.
+  const openTabInWindow = useStableEvent((session: Session) => {
+    if (!sessionAtHand(session)) { placeSessionInWindow(sessionKey(session)); return }
+    navSelectStartRef.current = { key: sessionKey(session), at: performance.now() }
+    openBrowsedSession(session)
+  })
   // Called with the selection itself where the target is known (a tab), so the root renders once
   // for both; the effect above then finds the session already laid out.
   const placeSessionInWindow = useStableEvent((key: string) => {
@@ -431,7 +441,7 @@ export function useWindowGeometry({ props, shell, selection, interaction, lifecy
     primaryLeaf, reconciledSplitTree, splitTreeLimits, popoverHostSlot, windowNumberOffset, treeGeometry,
     windowOverflowRows, windowAreaHeight, fittedWindows, arrangedLayout, arrangedVisible, stackedSplit,
     visibleSplitPaneCount, focusedWindowItem, closeWindowSessionTab, openBrowsedSession, readBrowsedSession,
-    placeSessionInWindow, popoverTabFocused, focusedWindowSurface, focusedWindowSurfaceKind, windowTargets,
+    openTabInWindow, popoverTabFocused, focusedWindowSurface, focusedWindowSurfaceKind, windowTargets,
     overflowWindowItems, focusedWindowKey, reportWindowActivity, windowNeedsInputKeys, badgeForWindow,
     chromeWindowIndex, rightPaneWidth, readerRowBudget, splitPaneLiveMessages,
   } as const
