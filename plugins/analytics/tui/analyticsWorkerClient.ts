@@ -1,5 +1,5 @@
 import type { Analytics, AnalyticsInput } from '../../../lib/analytics'
-import { createPluginResourceScope, tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
+import { createIdleStop, createPluginResourceScope, tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
 
 type Pending = {
   resolve: (analytics: Analytics) => void
@@ -14,6 +14,7 @@ let worker: Worker | null = null
 let resources: ReturnType<typeof createPluginResourceScope> | null = null
 let requestCounter = 0
 const pending = new Map<number, Pending>()
+const idleStop = createIdleStop(() => { if (!pending.size) disposeAnalyticsWorker() })
 
 function ensureWorker(): Worker {
   if (worker) return worker
@@ -28,6 +29,7 @@ function ensureWorker(): Worker {
     const entry = pending.get(data.id)
     if (!entry) return
     pending.delete(data.id)
+    if (!pending.size) idleStop.idle()
     if (data.ok) entry.resolve(data.analytics)
     else entry.reject(new Error(data.error))
   }
@@ -46,6 +48,7 @@ export async function computeAnalyticsAsync(detail: AnalyticsInput | null): Prom
   const id = ++requestCounter
   const w = ensureWorker()
   return new Promise((resolve, reject) => {
+    idleStop.busy()
     pending.set(id, { resolve, reject })
     try { w.postMessage({ id, detail }) }
     catch (error) { pending.delete(id); reject(error) }

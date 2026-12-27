@@ -2,7 +2,7 @@
 // one tokenizer per buffer id inside it. Responses are routed by buffer id;
 // the facade (editorSyntaxBuffer.ts) decides whether a response is still
 // current.
-import { tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
+import { createIdleStop, tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
 import type { EditorHighlightRequest, EditorHighlightResponse } from './editorHighlightProtocol'
 
 type Listener = (response: EditorHighlightResponse) => void
@@ -11,6 +11,8 @@ type Failure = (message: string) => void
 let worker: Worker | undefined
 let broken = false
 const listeners = new Map<number, { onResponse: Listener; onFailure: Failure }>()
+// With no buffer open there is nothing in it but the grammars it loaded.
+const idleStop = createIdleStop(() => { if (!listeners.size) { worker?.terminate(); worker = undefined } })
 
 function fail(message: string) {
   broken = true
@@ -39,6 +41,7 @@ function ensureWorker(): Worker | undefined {
 /** Attach a buffer. Returns null when no worker can run (the caller falls back). */
 export function attachEditorHighlightBuffer(id: number, onResponse: Listener, onFailure: Failure) {
   if (!ensureWorker()) return null
+  idleStop.busy()
   listeners.set(id, { onResponse, onFailure })
   return {
     send(request: EditorHighlightRequest) {
@@ -47,6 +50,7 @@ export function attachEditorHighlightBuffer(id: number, onResponse: Listener, on
     detach() {
       if (!listeners.delete(id)) return
       try { worker?.postMessage({ type: 'dispose', id } satisfies EditorHighlightRequest) } catch { /* worker already gone */ }
+      if (!listeners.size) idleStop.idle()
     },
   }
 }
