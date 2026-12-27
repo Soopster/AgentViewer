@@ -34,6 +34,14 @@ export async function register() {
     console.warn('[instrumentation] telemetry failed to start:', err)
   }
   try {
+    if (process.env.NODE_ENV === 'production') {
+      const { startIdleCollect } = await import('./lib/web/idleCollect')
+      startIdleCollect()
+    }
+  } catch (err) {
+    console.warn('[instrumentation] idle collection is off:', err)
+  }
+  try {
     const { startPreparedWindows } = await import('./lib/preparedWindows')
     await startPreparedWindows()
   } catch (err) {

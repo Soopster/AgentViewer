@@ -519,6 +519,10 @@ Both now run as `agent-viewer report scan|index` and end with what they started;
 Where the process cannot run, the server does the work itself. The server clears the index, never the child: clearing deletes the file, and the
 other process would go on writing to the deleted one. `archiveSmoke.ts`.
 
+**CPU above elapsed time in a read is V8 collecting, not the SDK reading.** Half of a first visit's CPU was whole-heap collections on helper
+threads. The production server starts with a 128MB old generation (`WEB_NODE_ARGS`) and collects once when it goes quiet
+(`lib/web/idleCollect.ts`), so the room is not kept. Change neither alone. `idleCollectSmoke.ts`.
+
 **A browser on this machine is sent uncompressed responses** (`lib/peerGuard.ts` drops its `Accept-Encoding`): gzip there costs CPU and saves nothing.
 Remote and forwarded callers still get it; a plain SSH port forward looks local, so use `ssh -C`.
 
@@ -569,6 +573,10 @@ a Bash call that has it is a diff card in both UIs, and its line counts are exac
 - **That pass reads the transcript from its start, so while a turn runs passes are spaced by what the last one cost** (one per finished
   command was 23% of a core on a 121MB session). A turn's end, or 8 waiting calls, is looked up at once, and a read still owed diffs is
   `provisional`: it is never kept on disk.
+- **In a transcript that takes 100ms to pass over, that is one pass a minute while tools run** (`LONG_PASS_MS`): at one every five seconds
+  the passes were most of what following an agent cost, not the read itself. The web stream remembers the first row it sent without
+  its diff (`owedFrom` in the events route) and sends from there once they are known. Following an agent in a 121MB session for
+  21s: 1.84s of CPU originally, 0.73 now. `diffsFollowSmoke.ts`.
 - **A turn run here reports its own Bash diffs** from its stream (`lib/claudeShellEditNotes.ts`), so its end needs no pass. A read that leaves diffs for
   later says `provisional`, and the TUI asks again until it does not. The TUI's first look at a session of 16MB or more, and each prefetch, pass
   `diffsMayFollow`.
