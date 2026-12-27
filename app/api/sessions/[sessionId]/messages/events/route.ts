@@ -3,7 +3,7 @@ import { readCodexThread } from '@/lib/codexThreads'
 import { createTranscriptDelta } from '@/lib/web/transcriptDelta'
 import { SESSION_INITIAL_TAIL_LIMIT } from '@/lib/sessionMessageWindow'
 import { NextRequest } from 'next/server'
-import { refetchDelay } from '@/lib/web/refetchDelay'
+import { refetchDelay, sharedPollDelay } from '@/lib/web/refetchDelay'
 import { slimForWire, wireMedia } from '@/lib/web/wireMessages'
 import { isAgentProvider } from '@/lib/provider'
 import { withProviderRequest } from '@/lib/providerRequest'
@@ -294,7 +294,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
       if (signal.aborted) return
       if (refresh) void refetch()
       scheduleFallback()
-    }, fallbackPollMs)
+    }, sharedPollDelay(fallbackPollMs))
   }
 
   const scheduleHeartbeat = () => {
