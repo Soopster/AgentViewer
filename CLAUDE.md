@@ -531,7 +531,7 @@ Where the process cannot run, the server does the work itself. The server clears
 other process would go on writing to the deleted one. `archiveSmoke.ts`.
 
 **CPU above elapsed time in a read is V8 collecting, not the SDK reading.** Half of a first visit's CPU was whole-heap collections on helper
-threads. The production server starts with a 128MB old generation (`WEB_NODE_ARGS`) and collects once when it goes quiet
+threads. The production server collects on one thread (`--single-threaded-gc`), starts with a 128MB old generation (`WEB_NODE_ARGS`) and collects once when it goes quiet
 (`lib/web/idleCollect.ts`), so the room is not kept. Change neither alone. `idleCollectSmoke.ts`.
 
 **A browser on this machine is sent uncompressed responses** (`lib/peerGuard.ts` drops its `Accept-Encoding`): gzip there costs CPU and saves nothing.
