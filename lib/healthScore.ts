@@ -665,9 +665,7 @@ function toolSignature(c: ToolCallRow): string {
 
 function commandClass(c: ToolCallRow): string {
   if (c.category !== 'Bash') return `${c.category}:${c.toolName}`
-  const fields = commandText(c.inputJSON).trim().split(/\s+/)
-  if (fields.length === 0 || !fields[0]) return `${c.category}:${c.toolName}`
-  return `${c.category}:${fields[0]}`
+  return `${c.category}:${/\S+/.exec(commandText(c.inputJSON))?.[0] ?? c.toolName}`
 }
 
 function hasRepeatedFailingExactToolRun(calls: ToolCallRow[], threshold: number, failureThreshold: number): boolean {
@@ -686,31 +684,25 @@ function hasRepeatedFailingExactToolRun(calls: ToolCallRow[], threshold: number,
   return false
 }
 
-function countWindowFailures(calls: ToolCallRow[]): number {
-  let failures = 0
-  for (const c of calls) if (isFailure(c)) failures += 1
-  return failures
-}
-
-function dominantToolSignatureCount(calls: ToolCallRow[]): number {
-  const counts = new Map<string, number>()
-  let max = 0
-  for (const c of calls) {
-    const sig = commandClass(c)
-    const next = (counts.get(sig) ?? 0) + 1
-    counts.set(sig, next)
-    if (next > max) max = next
-  }
-  return max
-}
-
+/** Any 12 calls in a row where half failed, or where 10 were the same kind of call and 3 failed. */
 function hasRunawayToolLoop(calls: ToolCallRow[]): boolean {
   if (calls.length < 12) return false
   if (hasRepeatedFailingExactToolRun(calls, 5, 3)) return true
-  for (let start = 0; start + 12 <= calls.length; start += 1) {
-    const window = calls.slice(start, start + 12)
-    if (countWindowFailures(window) >= 6) return true
-    if (dominantToolSignatureCount(window) >= 10 && countWindowFailures(window) >= 3) return true
+  const failed = calls.map((call) => (isFailure(call) ? 1 : 0))
+  // Read out of a command's JSON, so only for the calls of a window that failed enough to matter.
+  const classes: string[] = []
+  let failures = 0
+  for (let end = 0; end < calls.length; end += 1) {
+    failures += failed[end]! - (failed[end - 12] ?? 0)
+    if (end < 11 || failures < 3) continue
+    if (failures >= 6) return true
+    const counts = new Map<string, number>()
+    for (let i = end - 11; i <= end; i += 1) {
+      const kind = classes[i] ??= commandClass(calls[i]!)
+      const count = (counts.get(kind) ?? 0) + 1
+      if (count >= 10) return true
+      counts.set(kind, count)
+    }
   }
   return false
 }

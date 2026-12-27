@@ -1,8 +1,6 @@
 import { compactStableFingerprint } from '@/lib/compactFingerprint'
+import { PROJECT_FEED_MESSAGES, PROJECT_FEED_PER_SESSION } from '@/lib/projectFeedLimits'
 import type { SessionMessage } from '@/lib/types'
-
-const PROJECT_MESSAGE_TOTAL_MEMORY_LIMIT = 2500
-const PROJECT_MESSAGE_PER_SESSION_MEMORY_LIMIT = 200
 
 export function messageTimestampMs(message: SessionMessage): number {
   if (message.timestamp) {
@@ -104,13 +102,13 @@ export function mergeMessages(existing: SessionMessage[], incoming: SessionMessa
 }
 
 export function trimProjectMessagesForMemory(messages: SessionMessage[]): SessionMessage[] {
-  if (messages.length <= PROJECT_MESSAGE_TOTAL_MEMORY_LIMIT) {
+  if (messages.length <= PROJECT_FEED_MESSAGES) {
     const counts = new Map<string, number>()
     let exceedsPerSessionLimit = false
     for (const message of messages) {
       const key = projectMessageSessionKey(message)
       const next = (counts.get(key) ?? 0) + 1
-      if (next > PROJECT_MESSAGE_PER_SESSION_MEMORY_LIMIT) {
+      if (next > PROJECT_FEED_PER_SESSION) {
         exceedsPerSessionLimit = true
         break
       }
@@ -121,11 +119,11 @@ export function trimProjectMessagesForMemory(messages: SessionMessage[]): Sessio
 
   const kept: SessionMessage[] = []
   const counts = new Map<string, number>()
-  for (let i = messages.length - 1; i >= 0 && kept.length < PROJECT_MESSAGE_TOTAL_MEMORY_LIMIT; i -= 1) {
+  for (let i = messages.length - 1; i >= 0 && kept.length < PROJECT_FEED_MESSAGES; i -= 1) {
     const message = messages[i]
     const key = projectMessageSessionKey(message)
     const count = counts.get(key) ?? 0
-    if (count >= PROJECT_MESSAGE_PER_SESSION_MEMORY_LIMIT) continue
+    if (count >= PROJECT_FEED_PER_SESSION) continue
     counts.set(key, count + 1)
     kept.push(message)
   }

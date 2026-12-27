@@ -2,8 +2,8 @@
 import { INDEXABLE_PROVIDER_IDS } from "./extensions/providers/catalog";
 import { isProviderDisabled } from "./providerInstances";
 import { mapConcurrent } from "./adapters/shared";
-import { withProviderInstance } from "./providerInstances";
-import type { AgentProvider, Session, SessionMessage } from "./types";
+import { runReportProcess, worksInOwnProcess } from "./ownProcess";
+import type { AgentProvider, Session } from "./types";
 import { clearPersistedSessionIndex, readPersistedIndexStats, type PersistedIndexStats } from "./sessionPersistence";
 // The read half of this router lives in lib/sessionReads.ts, which deliberately
 // imports no provider client, SDK, or send-path module: reading a session used
@@ -11,19 +11,12 @@ import { clearPersistedSessionIndex, readPersistedIndexStats, type PersistedInde
 // and the TUI's transcript Worker is a separate JS VM that only ever reads.
 // Re-exported here so every existing caller of sessionBackend is unaffected.
 import { clearPersistedSessionListSignatures, listViewSessionMessages, listViewSessions } from "./sessionReads";
-export type ProjectMessageBatchParams = {
-    dir: string;
-    includeWorktrees: boolean;
-    provider?: AgentProvider | 'all';
-    providerInstanceId?: string;
-    offsets: Record<string, number>;
-    initialLimit: number;
-    incrementalLimit: number;
-};
 export type RebuildSessionIndexParams = {
     provider?: AgentProvider | 'all';
     dir?: string;
     includeWorktrees?: boolean;
+    /** The index was already emptied by the process asking for this. */
+    cleared?: boolean;
 };
 export type SessionIndexRebuildError = {
     provider: AgentProvider;
@@ -79,8 +72,17 @@ export async function rebuildViewSessionIndex(params: RebuildSessionIndexParams 
     const errors: SessionIndexRebuildError[] = [];
     let sessionCount = 0;
     let messageCount = 0;
-    await clearPersistedSessionIndex();
-    clearPersistedSessionListSignatures();
+    // Clearing deletes the database, so only the process that asked does it: another's would be left
+    // open on the deleted one, and write there.
+    if (!params.cleared) {
+        await clearPersistedSessionIndex();
+        clearPersistedSessionListSignatures();
+    }
+    if (worksInOwnProcess()) {
+        let result: SessionIndexRebuildResult | null = null;
+        const ran = await runReportProcess(['index', JSON.stringify({ ...params, cleared: true })], (value) => { if (value.finishedAt) result = value as SessionIndexRebuildResult; });
+        if (ran && result) return result;
+    }
     for (const currentProvider of scannedProviders) {
         let sessions: Session[];
         try {
@@ -137,69 +139,3 @@ export async function rebuildViewSessionIndex(params: RebuildSessionIndexParams 
         stats,
     };
 }
-// Project-view sessions list rarely changes between 2 s polls. Cache the
-// list scan briefly so the per-poll fan-out into per-session message reads
-// doesn't also re-list every provider every tick.
-export const PROJECT_SESSIONS_TTL = 5000;
-export type ProjectSessionsCacheEntry = {
-    sessions: Session[];
-    ts: number;
-};
-export const projectSessionsCache = new Map<string, ProjectSessionsCacheEntry>();
-export function pruneProjectSessionsCache() {
-    const deadline = Date.now() - PROJECT_SESSIONS_TTL * 3;
-    for (const [key, entry] of projectSessionsCache) {
-        if (entry.ts < deadline)
-            projectSessionsCache.delete(key);
-    }
-}
-export async function listProjectSessionMessageBatches(params: ProjectMessageBatchParams): Promise<{
-    sessions: Session[];
-    batches: Array<{
-        key: string;
-        sessionId: string;
-        provider?: AgentProvider;
-        offset: number;
-        messages: SessionMessage[];
-    }>;
-}> {
-    const cacheKey = `${params.provider ?? ''}:${params.providerInstanceId ?? ''}:${params.includeWorktrees ? '1' : '0'}:${params.dir}`;
-    const cached = projectSessionsCache.get(cacheKey);
-    let sessions: Session[];
-    if (cached && Date.now() - cached.ts < PROJECT_SESSIONS_TTL) {
-        sessions = cached.sessions;
-    }
-    else {
-        sessions = await listViewSessions({
-            limit: 500,
-            offset: 0,
-            dir: params.dir,
-            includeWorktrees: params.includeWorktrees,
-            provider: params.provider,
-            providerInstanceId: params.providerInstanceId,
-        });
-        pruneProjectSessionsCache();
-        projectSessionsCache.set(cacheKey, { sessions, ts: Date.now() });
-    }
-    const batches = await mapConcurrent(sessions, 10, async (session) => {
-        const key = `${session.providerInstanceId ?? session.provider ?? 'claude'}:${session.sessionId}`;
-        const hasKnownOffset = Object.prototype.hasOwnProperty.call(params.offsets, key);
-        const offset = Math.max(0, params.offsets[key] ?? 0);
-        const limit = offset === 0 && !hasKnownOffset ? params.initialLimit : params.incrementalLimit;
-        const messages = limit > 0
-            ? await withProviderInstance(session.providerInstanceId, session.provider ?? 'claude', () => listViewSessionMessages(session.sessionId, { offset, limit }, session.provider))
-            : [];
-        return {
-            key,
-            sessionId: session.sessionId,
-            provider: session.provider,
-            offset,
-            messages,
-        };
-    });
-    return {
-        sessions,
-        batches: batches.filter((batch) => batch.messages.length > 0 || !Object.prototype.hasOwnProperty.call(params.offsets, batch.key)),
-    };
-}
-

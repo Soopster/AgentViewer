@@ -719,7 +719,9 @@ if (command === '-h' || command === '--help' || command === 'help') {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-report.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
+    const reportArgs = [...bunLauncher.args, 'run', fileURLToPath(new URL('./agent-viewer-report.ts', import.meta.url)), ...args.slice(1)]
+    become(bunLauncher.command, reportArgs, process.env)
+    const child = spawn(bunLauncher.command, reportArgs, { stdio: 'inherit' })
     child.on('error', error => { throw error })
     forwardSignals(child)
     trackExit(child)

@@ -86,6 +86,7 @@ export default function CommandPalette({
   const itemRefs = useRef<Map<string, HTMLButtonElement> | null>(null)
   if (itemRefs.current === null) itemRefs.current = new Map<string, HTMLButtonElement>()
   const activeIdRef = useRef<string | null>(null)
+  const activeQueryRef = useRef('')
   const lastKeyboardMoveAtRef = useRef(0)
   const theme = useSyncExternalStore(subscribeTheme, getCurrentTheme, () => 'dark')
   const deferredQuery = useDeferredValue(query)
@@ -204,7 +205,12 @@ export default function CommandPalette({
   }).filter((group) => group.items.length > 0), [normalizedQuery, theme])
 
   const filteredActions = useMemo(
-    () => actions.filter((item) => (normalizedQuery ? item.keywords.join(' ').toLowerCase().includes(normalizedQuery) || item.label.toLowerCase().includes(normalizedQuery) : true)),
+    // What is named as asked comes before what only lists the word: Enter runs the first one.
+    () => normalizedQuery
+      ? actions.filter((item) => item.keywords.join(' ').toLowerCase().includes(normalizedQuery) || item.label.toLowerCase().includes(normalizedQuery))
+        .map((item) => ({ item, named: bestScore([item.label], normalizedQuery) }))
+        .sort((a, b) => b.named - a.named).map(({ item }) => item)
+      : actions,
     [actions, normalizedQuery],
   )
 
@@ -221,11 +227,14 @@ export default function CommandPalette({
       setActiveId(null)
       return
     }
-    if (activeId && visibleItems.some((item) => item.id === activeId)) return
+    // A new query starts at its best answer; results that arrive later leave the choice alone.
+    const asked = activeQueryRef.current === normalizedQuery
+    activeQueryRef.current = normalizedQuery
+    if (asked && activeId && visibleItems.some((item) => item.id === activeId)) return
     const nextId = visibleItems[0]?.id ?? null
     activeIdRef.current = nextId
     setActiveId(nextId)
-  }, [activeId, open, visibleItems])
+  }, [activeId, normalizedQuery, open, visibleItems])
 
   const activeIndex = visibleItems.findIndex((item) => item.id === activeId)
   const activeItem = activeIndex >= 0 ? visibleItems[activeIndex] : null

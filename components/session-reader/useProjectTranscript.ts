@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ProjectFeed, ProjectFeedCursor } from '@/lib/projectFeedLimits'
 import type { ProviderSelection, Session, SessionMessage } from '@/lib/types'
-import { MESSAGE_POLL_BACKFILL } from './messageStream'
 import { mergeMessages, messageTimestampMs, trimProjectMessagesForMemory } from './messageMerge'
-import { fetchProjectTranscript, type ProjectMessageBatch, type ProjectTranscriptQuery } from './transcriptApi'
+import { fetchProjectFeed, type ProjectTranscriptQuery } from './transcriptApi'
 
 type ProjectTranscriptOptions = {
   dir: string | null
@@ -13,18 +13,15 @@ type ProjectTranscriptOptions = {
   onSessions: (dir: string, sessions: Session[]) => void
 }
 
-function updateCounts(counts: Map<string, number>, batches: ProjectMessageBatch[]) {
-  for (const batch of batches) {
-    counts.set(batch.key, Math.max(counts.get(batch.key) ?? 0, batch.offset + batch.messages.length))
-  }
-}
+type Known = { cursors: Record<string, ProjectFeedCursor>; sessionsKey?: string }
+const afterFeed = (known: Known, feed: ProjectFeed): Known => ({ cursors: { ...known.cursors, ...feed.cursors }, sessionsKey: feed.sessionsKey })
 
 export function useProjectTranscript({
   dir, provider, providerInstanceId, includeWorktrees, visible, onSessions,
 }: ProjectTranscriptOptions) {
   const [messages, setMessages] = useState<SessionMessage[]>([])
   const [loading, setLoading] = useState(false)
-  const countsRef = useRef(new Map<string, number>())
+  const knownRef = useRef<Known>({ cursors: {} })
   const generationRef = useRef(0)
   const loadAbortRef = useRef<AbortController | null>(null)
   const pollAbortRef = useRef<AbortController | null>(null)
@@ -35,7 +32,7 @@ export function useProjectTranscript({
     loadAbortRef.current = null
     pollAbortRef.current?.abort()
     pollAbortRef.current = null
-    countsRef.current = new Map()
+    knownRef.current = { cursors: {} }
     setMessages([])
     setLoading(false)
   }, [])
@@ -54,13 +51,13 @@ export function useProjectTranscript({
     loadAbortRef.current = abort
     setLoading(true)
     try {
-      const result = await fetchProjectTranscript({ dir: projectDir, provider, providerInstanceId, includeWorktrees }, {}, abort.signal)
+      const result = await fetchProjectFeed({ dir: projectDir, provider, providerInstanceId, includeWorktrees }, { cursors: {} }, abort.signal)
       if (abort.signal.aborted || generation !== generationRef.current) return null
-      updateCounts(countsRef.current, result.batches)
-      const all = result.batches.flatMap(batch => batch.messages)
+      knownRef.current = afterFeed(knownRef.current, result)
+      const all = result.messages
       all.sort((a, b) => messageTimestampMs(a) - messageTimestampMs(b))
       setMessages(trimProjectMessagesForMemory(all))
-      return result.sessions
+      return result.sessions ?? []
     } catch (error) {
       if (!abort.signal.aborted) console.error('Failed to load project messages:', error)
       return null
@@ -84,13 +81,12 @@ export function useProjectTranscript({
       if (inFlight || abort.signal.aborted || generation !== generationRef.current) return
       inFlight = true
       try {
-        const offsets = Object.fromEntries(Array.from(countsRef.current, ([key, count]) => [key, Math.max(0, count - MESSAGE_POLL_BACKFILL)]))
-        const result = await fetchProjectTranscript(query, offsets, abort.signal)
+        const result = await fetchProjectFeed(query, knownRef.current, abort.signal)
         if (abort.signal.aborted || generation !== generationRef.current) return
-        updateCounts(countsRef.current, result.batches)
-        const incoming = result.batches.flatMap(batch => batch.messages)
+        knownRef.current = afterFeed(knownRef.current, result)
+        const incoming = result.messages
         if (incoming.length) setMessages(previous => trimProjectMessagesForMemory(mergeMessages(previous, incoming)))
-        onSessions(dir, result.sessions)
+        if (result.sessions) onSessions(dir, result.sessions)
       } catch { /* ignore transient polling errors */ }
       finally { inFlight = false }
     }, 2000)

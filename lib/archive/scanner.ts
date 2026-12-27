@@ -5,6 +5,7 @@ import { listProviderSessionsForIndex, INDEX_REBUILD_PROVIDERS, INDEX_REBUILD_ME
 import { listViewSessionMessages } from '../sessionReads'
 import { isProviderDisabled, withProviderInstance, withProviderProcessEnvironment } from '../providerInstances'
 import { readClaudeHistory } from './claudeHistory'
+import { runReportProcess, worksInOwnProcess } from '../ownProcess'
 import { persistedSessionKey } from '../session-index/identity'
 import type { AgentProvider, Session, SessionMessage } from '../types'
 import { deriveRecord } from './derive'
@@ -113,7 +114,13 @@ async function runScan(source: ArchiveSource, full: boolean): Promise<void> {
 export function scanArchive(options: { full?: boolean; source?: ArchiveSource } = {}): Promise<void> {
   if (running) return running
   status = { ...status, running: true, done: 0, total: 0, errors: 0 }
-  running = runScan(options.source ?? providerSource, options.full === true).finally(() => {
+  const full = options.full === true
+  const own = !options.source && worksInOwnProcess()
+    ? runReportProcess(['scan', '--progress', ...(full ? ['--full'] : [])], ({ done, total, errors }) => {
+        if (typeof done === 'number' && typeof total === 'number') status = { ...status, done, total, errors: Number(errors) || 0 }
+      })
+    : Promise.resolve(false)
+  running = own.then((ran) => ran ? undefined : runScan(options.source ?? providerSource, full)).finally(() => {
     status = { ...status, running: false, finishedAt: Date.now() }
     running = null
   })

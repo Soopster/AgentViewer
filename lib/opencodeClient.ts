@@ -1,6 +1,6 @@
 import { killProcessTree } from './processTree.mjs'
 import net from 'node:net'
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { execFileSync, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
   createOpencodeClient,
@@ -12,6 +12,7 @@ import {
   type OpencodeClient as OpencodeV2Client,
 } from '@opencode-ai/sdk/v2'
 import { createOpenCode2Clients } from './opencode2Client'
+import { createServerIdle, spawnOwnedServer, watchedFetch } from './providerServer'
 import { getCoordinatorBridgeUrl, getCoordinatorBridgeSecret } from './coordinatorBridgeServer'
 
 type OpenCodeRuntime = {
@@ -48,13 +49,13 @@ function openCodeAuthHeaders(password?: string): Record<string, string> | undefi
   return { Authorization: `Basic ${Buffer.from(`${username}:${value}`).toString('base64')}` }
 }
 
-function openCodeClientFor(baseUrl: string, password?: string): OpencodeClient {
-  const config: OpencodeClientConfig = { baseUrl, headers: openCodeAuthHeaders(password) }
+function openCodeClientFor(baseUrl: string, password?: string, request?: typeof fetch): OpencodeClient {
+  const config: OpencodeClientConfig = { baseUrl, headers: openCodeAuthHeaders(password), ...(request ? { fetch: request } : {}) }
   return createOpencodeClient(config)
 }
 
-function openCodeV2ClientFor(baseUrl: string, password?: string): OpencodeV2Client {
-  return createOpencodeV2Client({ baseUrl, headers: openCodeAuthHeaders(password) })
+function openCodeV2ClientFor(baseUrl: string, password?: string, request?: typeof fetch): OpencodeV2Client {
+  return createOpencodeV2Client({ baseUrl, headers: openCodeAuthHeaders(password), ...(request ? { fetch: request } : {}) })
 }
 
 /**
@@ -91,15 +92,15 @@ async function openCodeApiGeneration(baseUrl: string, password?: string): Promis
   }
 }
 
-function runtimeFor(baseUrl: string, generation: 1 | 2, password?: string): Omit<OpenCodeRuntime, 'server'> {
+function runtimeFor(baseUrl: string, generation: 1 | 2, password?: string, request?: typeof fetch): Omit<OpenCodeRuntime, 'server'> {
   if (generation === 2) {
     const headers = openCodeAuthHeaders(password)
-    const clients = createOpenCode2Clients({ baseUrl, ...(headers ? { headers } : {}) })
+    const clients = createOpenCode2Clients({ baseUrl, ...(headers ? { headers } : {}), ...(request ? { fetch: request } : {}) })
     return { ...clients, generation }
   }
   return {
-    client: openCodeClientFor(baseUrl, password),
-    clientV2: openCodeV2ClientFor(baseUrl, password),
+    client: openCodeClientFor(baseUrl, password, request),
+    clientV2: openCodeV2ClientFor(baseUrl, password, request),
     generation,
   }
 }
@@ -199,9 +200,8 @@ async function startManagedServer(): Promise<OpenCodeRuntime> {
   // the bridge URL back out on the other side.
   process.env.AGENT_VIEWER_COORD_BRIDGE_URL = await getCoordinatorBridgeUrl()
   process.env.AGENT_VIEWER_COORD_BRIDGE_SECRET = await getCoordinatorBridgeSecret()
-  const child = spawn('opencode', ['serve', '--hostname=127.0.0.1', `--port=${port}`], {
-    env: { ...process.env, OPENCODE_CONFIG_CONTENT: JSON.stringify({ plugin: [coordinatorPluginPath(openCodeCliMajor())] }) },
-    stdio: ['ignore', 'pipe', 'pipe'],
+  const child = spawnOwnedServer('opencode', ['serve', '--hostname=127.0.0.1', `--port=${port}`], {
+    ...process.env, OPENCODE_CONFIG_CONTENT: JSON.stringify({ plugin: [coordinatorPluginPath(openCodeCliMajor())] }),
   })
   const started = await waitForOpenCodeServer(child, timeout)
   const close = () => { killProcessTree(child, 'SIGTERM') }
@@ -219,11 +219,19 @@ async function startManagedServer(): Promise<OpenCodeRuntime> {
     throw new Error(`OpenCode started at ${started.url} but did not answer as an OpenCode server.`)
   }
 
+  // Asked for again, it is started again.
+  const idle = createServerIdle(() => {
+    globalThis.__agentViewerOpenCodeRuntimePromise = undefined
+    process.removeListener('exit', onExit)
+    close()
+  })
+  idle.begin(false)()
+
   return {
-    ...runtimeFor(started.url, generation, started.password),
+    ...runtimeFor(started.url, generation, started.password, watchedFetch(idle)),
     server: {
       url: started.url,
-      close: () => { process.removeListener('exit', onExit); close() },
+      close: () => { idle.cancel(); process.removeListener('exit', onExit); close() },
     },
   }
 }

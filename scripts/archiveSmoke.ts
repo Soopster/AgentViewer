@@ -11,7 +11,7 @@ process.env.AGENT_VIEWER_ARCHIVE_DIR = directory
 process.chdir(directory)
 
 const { deriveRecord } = await import('../lib/archive/derive')
-const { scanArchive } = await import('../lib/archive/scanner')
+const { scanArchive, scanStatus } = await import('../lib/archive/scanner')
 const { readArchive } = await import('../lib/archive/store')
 const { buildReport, concurrency, REPORT_VIEWS } = await import('../lib/archive/reports')
 const { encodeFrame, handleSyncMessage, serveSync } = await import('../lib/chatSync/host')
@@ -184,6 +184,26 @@ assert.equal(JSON.parse(run('usage', '--no-scan', '--json').stdout).report, 'usa
 assert.match(run('statusline', '--range', '7d').stdout, /^\$\d.* sessions\n$/)
 assert.equal(run('usage', '--view', 'nope').status, 2)
 assert.equal(run('nope').status, 2)
+
+// The web server scans in a process of its own, shows its progress, and scans here when it cannot.
+const { writeFileSync } = await import('node:fs')
+const { runReportProcess } = await import('../lib/ownProcess')
+const entry = path.join(directory, 'entry.mjs')
+const progress: unknown[] = []
+writeFileSync(entry, `console.log('noise'); console.log(JSON.stringify({ running: true, done: 1, total: 2, errors: 0 })); console.log(JSON.stringify({ args: process.argv.slice(2), next: process.env.NEXT_RUNTIME ?? null, done: 2, total: 2, errors: 1 }))`)
+const environment = { bin: process.env.AGENT_VIEWER_BIN, next: process.env.NEXT_RUNTIME }
+Object.assign(process.env, { AGENT_VIEWER_BIN: entry, NEXT_RUNTIME: 'nodejs' })
+assert.equal(await runReportProcess(['scan'], (value) => progress.push(value)), true)
+assert.deepEqual(progress, [{ running: true, done: 1, total: 2, errors: 0 }, { args: ['report', 'scan'], next: null, done: 2, total: 2, errors: 1 }])
+await scanArchive()
+assert.equal(scanStatus().done, 2, 'the web server scanned its own way')
+writeFileSync(entry, 'process.exit(3)')
+assert.equal(await runReportProcess([], () => {}), false, 'a scan that failed was taken for one that ran')
+delete process.env.AGENT_VIEWER_BIN
+assert.equal(await runReportProcess([], () => {}), false)
+for (const [name, value] of [['AGENT_VIEWER_BIN', environment.bin], ['NEXT_RUNTIME', environment.next]] as const) {
+  if (value === undefined) delete process.env[name]; else process.env[name] = value
+}
 
 rmSync(directory, { recursive: true, force: true })
 console.log('Archive smoke: PASS')

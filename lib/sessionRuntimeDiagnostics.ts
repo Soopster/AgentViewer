@@ -1,6 +1,6 @@
 import { mappedMessagesCacheDiagnostics } from './mappedMessagesCache'
 import { persistSignatureCacheDiagnostics } from './sessionReads'
-import { projectSessionsCache } from './sessionIndexOperations'
+import { projectListsHeld } from './projectFeed'
 import { copilotLiveTranscripts, piLiveTranscripts } from './liveTranscripts'
 import { pendingPiUiRequestCount } from './piExtensionUi'
 import { getSessionRuntimeDiagnostics } from './sessionRuntime'
@@ -14,7 +14,7 @@ export function getServerMemoryDiagnostics(): Record<string, number> {
     sessionInfoCache: 0,
     mappedMessageCache: mapped.entries, mappedMessageCacheMessages: mapped.messages,
     persistedMessagesSignature: persisted.messages, persistedSessionListSignatures: persisted.sessionLists,
-    projectSessionsCache: projectSessionsCache.size,
+    projectSessionsCache: projectListsHeld(),
     copilotLiveTranscripts: copilotLiveTranscripts.size, piLiveTranscripts: piLiveTranscripts.size,
     pendingClaudePermissions: 0, pendingClaudeElicitations: 0, pendingClaudeDialogs: 0,
     pendingCopilotPermissions: 0, pendingCopilotElicitations: 0, pendingCodexApprovals: 0,

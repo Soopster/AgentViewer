@@ -1,3 +1,4 @@
+import type { ProjectFeed, ProjectFeedCursor } from '@/lib/projectFeedLimits'
 import { SESSION_INITIAL_TAIL_LIMIT } from '@/lib/sessionMessageWindow'
 import { readJsonResponse } from '@/lib/httpResponse'
 import type { ProviderSelection, Session, SessionMessage } from '@/lib/types'
@@ -54,23 +55,15 @@ export type ProjectTranscriptQuery = {
   providerInstanceId: string
   includeWorktrees: boolean
 }
-export type ProjectMessageBatch = {
-  key: string
-  offset: number
-  messages: SessionMessage[]
-}
 
-export async function fetchProjectTranscript(query: ProjectTranscriptQuery, offsets: Record<string, number>, signal: AbortSignal) {
+export async function fetchProjectFeed(query: ProjectTranscriptQuery, known: { cursors: Record<string, ProjectFeedCursor>; sessionsKey?: string }, signal: AbortSignal) {
   const { providerInstanceId, ...fields } = query
   const response = await fetch('/api/sessions/project/messages', {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...fields,
-      ...(query.provider !== 'all' ? { providerInstanceId } : {}),
-      offsets, initialLimit: 300, incrementalLimit: 200,
-    }),
+    body: JSON.stringify({ ...fields, ...(query.provider !== 'all' ? { providerInstanceId } : {}), ...known }),
   })
   const data = await readJsonResponse(response)
   if (data.error) throw new Error(data.error)
-  return { sessions: (data.sessions ?? []) as Session[], batches: (data.batches ?? []) as ProjectMessageBatch[] }
+  return data as ProjectFeed
 }

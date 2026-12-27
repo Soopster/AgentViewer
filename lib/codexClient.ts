@@ -1,3 +1,5 @@
+import { killProcessTree } from './processTree.mjs'
+import { createServerIdle } from './providerServer'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import {
   CodexJsonRpcResponse,
@@ -34,6 +36,10 @@ type NotificationListener = (notification: CodexNotification) => void
 type ServerRequestListener = (request: CodexServerRequest) => boolean
 type DisconnectListener = () => void
 
+/** Requests that leave nothing running or loaded in the app-server. */
+const READS = new Set(['initialize', 'thread/list', 'thread/read', 'thread/turns/list', 'thread/search/stream', 'thread/search/stream/cancel',
+  'model/list', 'skills/list', 'hooks/list', 'app/list', 'plugin/list', 'experimentalFeature/list', 'mcpServerStatus/list'])
+
 class CodexAppServerClient {
   constructor(
     private readonly executable: string,
@@ -43,6 +49,7 @@ class CodexAppServerClient {
   private child: ChildProcessWithoutNullStreams | null = null
   private nextId = 1
   private pending = new Map<string, PendingRequest>()
+  private idle = this.watchIdle()
   private listeners = new Set<NotificationListener>()
   private requestListeners = new Set<ServerRequestListener>()
   private disconnectListeners = new Set<DisconnectListener>()
@@ -58,6 +65,11 @@ class CodexAppServerClient {
   private stdoutBuffer = ''
   private initializePromise: Promise<void> | null = null
 
+  /** An app-server that was only read from is stopped once nobody asks; the next request starts another. */
+  private watchIdle() {
+    return createServerIdle(() => { if (this.child) killProcessTree(this.child, 'SIGTERM') })
+  }
+
   private handleDisconnect(child: ChildProcessWithoutNullStreams, error: Error): void {
     if (this.child !== child) return
     for (const [id, pending] of this.pending) {
@@ -65,6 +77,8 @@ class CodexAppServerClient {
       pending.reject(error)
     }
     this.child = null
+    this.idle.cancel()
+    this.idle = this.watchIdle()
     this.initializePromise = null
     // Discard any partial line buffered from the dead process so it cannot
     // corrupt the first frame parsed from the next respawned app-server.
@@ -218,6 +232,7 @@ class CodexAppServerClient {
       params,
     }
 
+    const answered = this.idle.begin(!READS.has(method))
     return new Promise<unknown>((resolve, reject) => {
       this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject })
       child.stdin.write(`${JSON.stringify(payload)}\n`, 'utf8', (error) => {
@@ -230,7 +245,7 @@ class CodexAppServerClient {
         }
         reject(error)
       })
-    })
+    }).finally(answered)
   }
 
   async searchThreads(

@@ -326,6 +326,12 @@ program refuses, which had left dev servers running after the TUI exited. POSIX 
 (four mutations verified). Not verified on a real Windows machine. Not covered: children whose parent has already exited or crashed,
 such as the MCP servers of a Claude CLI that closed by itself. Only a Windows Job Object could end those.
 
+**A provider's own server ends with the process that started it, and when only read from it stops after 3 idle minutes**
+(`lib/providerServer.ts`). An `exit` handler does not run for a terminated worker or a SIGKILL, which left OpenCode servers behind for days
+(~100MB each). `spawnOwnedServer` keeps the server on a pipe held by its owner (POSIX only; Windows is a plain spawn). `createServerIdle` counts
+requests: one that is not a read (a turn, a resume, an open event stream) keeps the server. A new app-server read method goes in `READS`
+(`lib/codexClient.ts`), or that server is never stopped. `providerServerSmoke.ts`.
+
 #### Claude warm-pool reuse rules (load-bearing)
 
 `lib/claudePool.ts` keeps one warm `query()` subprocess per session. What forces a respawn is deliberate:
@@ -488,6 +494,16 @@ Removing a session cancels its waiting run, or it would be indexed again after d
 (`lib/harnessSubscription.ts`): a reader that broke out of its loop ended the generator without `close`, and three of the four harnesses
 kept it for good, one per Codex turn. A stream that pushes takes `byteBacklog()` and asks `readerStalled` before each frame
 (`lib/streamBacklog.ts`), or a sleeping phone has a whole turn queued for it here. `harnessSubscriptionSmoke.ts` (in `routes:smoke`).
+
+**Work over every session is not done in the web server** (`lib/ownProcess.ts`). Opening Analytics (the archive scan) and rebuilding the search index read
+every transcript of every provider: ~14s of CPU on the thread that answers every request, up to 1.5GB, and four provider processes left behind.
+Both now run as `agent-viewer report scan|index` and end with what they started; sessions open in 120-260ms meanwhile and the server stays at 115-160MB.
+Where the process cannot run, the server does the work itself. The server clears the index, never the child: clearing deletes the file, and the
+other process would go on writing to the deleted one. `archiveSmoke.ts`.
+
+**The project view reads the newest messages, not every session from its start** (`lib/projectFeed.ts`). It keeps 2,500 messages, 200 per session, so sessions are
+read newest first until older ones could add nothing, and a poll reads only sessions that moved or are running. 83 sessions: 45MB → 1.6MB
+in the first 20s, server CPU 19 → 4.5s, and an idle poll reads no transcript. `projectFeedSmoke.ts`, `webTranscriptDataBrowserSmoke.mjs` (in `routes:smoke`).
 
 **The dev server's memory is Turbopack's compile graph, not the app** (~2GB against ~180MB of JS heap; `vmmap` files it under
 "IOAccelerator"). `next.config.ts` keeps the disk cache on with `turbopackMemoryEviction: 'full'`, since eviction needs that cache:
@@ -3966,7 +3982,8 @@ AgentsView's cross-session reports, built here over providers' SDK reads. `scann
   saved insights (`insights.ts`, a model call made only on request, two presses).
 - Per-session facts (tool empty/repeat/recovery rates, error sequences, timing) come from `toolStats.ts` at derive time.
 - A session's tool-effectiveness review (`insights.ts`, `reviewRows`) keeps only conclusions that cite a call it was shown.
-- **Secrets are never stored** (`secrets.ts`: redacted preview and hash). `/api/archive` is POST only, so write scope.
+- **Secrets are never stored** (`secrets.ts`: redacted preview and hash). A rule lists the literals its match must hold (`holds`), so most text
+  skips most patterns; a new rule needs a literal that is always there, or none. `/api/archive` is POST only, so write scope.
 - The TUI scans in a worker (`scanWorker.ts`, also listed in `scripts/prepareDesktopResources.mjs`).
 - `agent-viewer report <usage|dashboard|activity|quality|edits|secrets|session|insight|scan|statusline|export>` needs no daemon.
 - Not taken from AgentsView: PG/ClickHouse sync and its transcript-file parsers (providers are read only through SDKs).

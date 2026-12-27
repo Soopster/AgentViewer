@@ -18,6 +18,7 @@ import { importedUsageRecords } from '../lib/panels/usageImport'
 import { readAnnotations } from '../lib/sessionAnnotations.mjs'
 import { applyProjectRules, mappedFolder, readProjectRules } from '../lib/panels/projectMap'
 import { ARCHIVE_RANGES, type ArchiveRange, type ArchiveReportId, type ArchiveRequest } from '../lib/archive/types'
+import { rebuildViewSessionIndex } from '../lib/sessionIndexOperations'
 import { INDEXABLE_PROVIDER_IDS } from '../lib/extensions/providers/catalog'
 
 const STALE_MS = 2 * 60_000
@@ -98,6 +99,8 @@ async function refresh(force: boolean, quiet: boolean) {
   const { finishedAt } = await readArchive()
   if (args.includes('--no-scan') || (!force && finishedAt && Date.now() - finishedAt < STALE_MS)) return
   const show = !quiet && process.stderr.isTTY
+  // For the web server, which shows it on the page.
+  const progress = args.includes('--progress') ? setInterval(() => console.log(JSON.stringify(scanStatus())), 500) : undefined
   const timer = show ? setInterval(() => {
     const { done, total } = scanStatus()
     if (total) process.stderr.write(`\rReading sessions ${done}/${total}…`)
@@ -105,6 +108,7 @@ async function refresh(force: boolean, quiet: boolean) {
   try {
     await scanArchive({ full: args.includes('--full') })
   } finally {
+    clearInterval(progress)
     if (timer) { clearInterval(timer); process.stderr.write('\r\x1b[K') }
   }
 }
@@ -133,9 +137,16 @@ async function main() {
     return
   }
 
+  // The web server's rebuild of the search index: what to rebuild as JSON in, the result as JSON out.
+  if (command === 'index') {
+    console.log(JSON.stringify(await rebuildViewSessionIndex(JSON.parse(args[1] ?? '{}'))))
+    return
+  }
+
   if (command === 'scan' || command === 'refresh') {
     await refresh(true, args.includes('--json'))
     const status = scanStatus()
+    if (args.includes('--progress')) { console.log(JSON.stringify(status)); return }
     const records = Object.keys((await readArchive()).records).length
     console.log(args.includes('--json') ? JSON.stringify({ read: status.done, onRecord: records, errors: status.errors })
       : `Read ${status.done} changed sessions; ${records} on record${status.errors ? `; ${status.errors} unreadable` : ''}.`)
