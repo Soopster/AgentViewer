@@ -2556,6 +2556,15 @@ costs below, and each now has a smoke (`coordEventCostSmoke.ts`, `inboxBoundSmok
   undelivered messages, nearly all to external participants) each 5s sweep stalled the UI ~100ms.
   A run this process does not host now skips external recipients' mail in SQL (nothing could
   steer or wake them), and `deliverMessagesLive` yields every `DELIVERY_YIELD_EVERY` messages.
+- **A serial write queue is `createSerialQueue` (`lib/serialQueue.ts`), never a `tail = tail.then(job)` that something runs on
+  a timer.** React's development build records each promise with the one it waited for, so such a tail kept every sweep since
+  start: a day-old dev server held 12GB of heap. The queue drops its tail when it is empty. The hook is installed by the first page
+  render, so reproduce with one (`GET /`), not with API calls alone. `serialQueueSmoke.ts` (under `tsx`; Bun has no `async_hooks` hooks).
+- **An unread reminder is not sent again in a run this process does not host** (`leadAlreadyPinged`). One run abandoned mid-task was
+  sent a supervision checkpoint every 90s for months: 19,884 unread messages. `coordAbandonedRunSmoke.ts`.
+- **The AHP sidecar's timer reads runs only for a connected client, after a ledger write** (`CoordinatorAhpHost.poll`,
+  `protocolLedgerVersion`), and at least every 5s then. It read up to 100 whole snapshots twice a second with nobody connected:
+  0.75 → 0.04s of CPU per 15s on 41 empty runs. `ahpPollSmoke.ts`.
 - **The open-task cap** (`AGENT_VIEWER_COORD_MAX_OPEN_TASKS`, default 120) stops a runaway lead flooding
   the board; finished work is not counted. Known gap: a server-managed (non-chat) run whose process
   restarts is not re-driven — it reads as running with nothing moving. It is not fixed, but it is no longer

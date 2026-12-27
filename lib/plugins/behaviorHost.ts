@@ -74,7 +74,7 @@ export function createPluginBehaviorHost(
         const signal = AbortSignal.any([lifetime, AbortSignal.timeout(1000)])
         try { await abortable(signal, async () => (await registry.get(manifest.id)).runtimeEvent!({ event, signal })) }
         catch (error) { recordModDiagnostic(manifest.id, 'runtimeEvent', error) }
-      }).finally(() => { queue!.pending-- })
+      }).finally(() => { if (--queue!.pending === 0) queue!.tail = Promise.resolve() }) // an idle tail would keep every past event (lib/serialQueue.ts)
     }
   }) : () => {}
   return {

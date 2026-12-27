@@ -25,6 +25,7 @@ import {
   deleteProtocolRun,
   joinExternalProtocolRun,
   listProtocolRuns,
+  protocolLedgerVersion,
   readProtocolRun,
   resumeExternalProtocolParticipant,
 } from './agentCoordination'
@@ -181,6 +182,8 @@ function mapsEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+const QUIET_REFRESH_MS = 5_000
+
 async function loadHostState(): Promise<HostState> {
   const runs = await listProtocolRuns(100)
   const entries = await Promise.all(runs.map(async (run) => [run.id, await readProtocolRun(run.id)] as const))
@@ -195,6 +198,7 @@ export class CoordinatorAhpHost {
   private state: HostState = { runs: [], snapshots: new Map() }
   private initialized = false
   private refreshing: Promise<void> | null = null
+  private polled = { ledger: '', at: 0 }
   private readonly replay: ActionEnvelope[] = []
   private readonly connections = new Set<CoordinatorAhpConnection>()
   private readonly connectionRecords = new Map<string, ConnectionRecord>()
@@ -333,6 +337,19 @@ export class CoordinatorAhpHost {
     await this.loadConnectionRecords()
     this.state = await loadHostState()
     this.initialized = true
+  }
+
+  /**
+   * The timer's refresh. Reading every run costs ~30ms on a long-lived ledger, so it is done only while a client is
+   * connected and the ledger has changed, or every few seconds for what time alone changes.
+   * A client that connects refreshes for itself.
+   */
+  async poll(): Promise<void> {
+    if (this.connections.size === 0) return
+    const ledger = await protocolLedgerVersion()
+    if (ledger === this.polled.ledger && Date.now() - this.polled.at < QUIET_REFRESH_MS) return
+    this.polled = { ledger, at: Date.now() }
+    await this.refresh()
   }
 
   async refresh(): Promise<void> {
@@ -838,7 +855,7 @@ export class CoordinatorAhpConnection {
     if (!Number.isSafeInteger(lastSeenServerSeq) || lastSeenServerSeq < 0) {
       throw new AhpRpcError(JsonRpcErrorCodes.InvalidParams, 'lastSeenServerSeq must be a non-negative integer')
     }
-    await this.host.ensureLoaded()
+    await this.host.refresh()
     this.host.cancelDisconnect(clientId)
     const previous = this.host.previousConnection(clientId)
     if (!previous) {

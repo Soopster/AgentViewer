@@ -144,7 +144,7 @@ if (listenArg && websocketArg) {
 }
 
 const refreshTimer = setInterval(() => {
-  void host.refresh().catch((error) => {
+  void host.poll().catch((error) => {
     console.error(`AHP refresh failed: ${error instanceof Error ? error.message : String(error)}`)
   })
 }, 500)

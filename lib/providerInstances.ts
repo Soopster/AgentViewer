@@ -8,6 +8,7 @@ import { isAgentProvider } from './provider'
 import type { AgentProvider, ProviderInstanceSummary } from './types'
 import { providerPluginId } from './plugins/providerPlugins'
 import { pluginSettingsPath, readPluginSettingsFile } from './plugins/settingsFile'
+import { createSerialQueue } from './serialQueue'
 
 const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 const INSTANCE_FILE = path.join(DATA_DIR, 'provider-instances.json')
@@ -56,7 +57,7 @@ declare global {
 const instanceStorage = globalThis.__agentViewerProviderInstanceStorage
   ?? (globalThis.__agentViewerProviderInstanceStorage = new AsyncLocalStorage<ProviderInstanceContext>())
 
-let processEnvironmentQueue: Promise<void> = Promise.resolve()
+const queueProcessEnvironment = createSerialQueue()
 // Swapping process.env is process-wide, so a read for the default instance
 // that overlapped one would look in the other account's store and find
 // nothing. Unswapped reads run freely among themselves and only queue while a
@@ -74,9 +75,7 @@ export function withProviderProcessEnvironment<T>(run: () => T | Promise<T>): Pr
   const active = currentProviderInstance()
   if (!active || Object.keys(active.environment).length === 0) {
     if (environmentSwapsPending > 0) {
-      const queued = processEnvironmentQueue.then(run)
-      processEnvironmentQueue = queued.then(() => undefined, () => undefined)
-      return queued
+      return queueProcessEnvironment(run)
     }
     unswappedReads += 1
     return (async () => run())().finally(() => {
@@ -85,7 +84,7 @@ export function withProviderProcessEnvironment<T>(run: () => T | Promise<T>): Pr
     })
   }
   environmentSwapsPending += 1
-  const task = processEnvironmentQueue.then(async () => {
+  return queueProcessEnvironment(async () => {
     if (unswappedReads > 0) await new Promise<void>((resolve) => { unswappedDrained = resolve })
     unswappedDrained = null
     const previous = new Map<string, string | undefined>()
@@ -103,8 +102,6 @@ export function withProviderProcessEnvironment<T>(run: () => T | Promise<T>): Pr
       environmentSwapsPending -= 1
     }
   })
-  processEnvironmentQueue = task.then(() => undefined, () => undefined)
-  return task
 }
 
 function defaultInstance(provider: AgentProvider): ProviderInstance {

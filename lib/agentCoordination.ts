@@ -188,6 +188,7 @@ import { COORDINATOR_START_STALL_MS } from './coordinatorInteractiveState'
 import { isAgentProvider } from './provider'
 import { createWorktreeTask, findRepoRoot, findWorktreeTaskForCwd, removeWorktreeTask, type WorktreeTask } from './worktreeTasks'
 import type { AgentProvider } from './types'
+import { createSerialQueue } from './serialQueue'
 
 type SqliteDatabase = any
 type Row = Record<string, unknown>
@@ -343,7 +344,7 @@ function normalizeTeammateName(value: string): string {
 
 let database: SqliteDatabase | null = null
 let databaseOpenPromise: Promise<SqliteDatabase> | null = null
-let writeQueue: Promise<unknown> = Promise.resolve()
+const queueWrite = createSerialQueue()
 
 // Per-run work-loop state. Only exists in the process that started the run.
 type RunController = {
@@ -1088,14 +1089,11 @@ export function noteKeyedSideEffect(): void {
 async function enqueueWrite<T>(fn: (db: SqliteDatabase) => T | Promise<T>): Promise<T> {
   // Marked at call time: a queued write runs later, outside the operation's context.
   noteKeyedSideEffect()
-  const run = async () => {
+  return queueWrite(async () => {
     const db = await getDatabase()
     maybePruneExpiredRunsSync(db)
     return fn(db)
-  }
-  const next = writeQueue.then(run, run)
-  writeQueue = next.catch(() => undefined)
-  return next
+  })
 }
 
 class CoordinatorInstanceCollision extends Error {}
@@ -1345,6 +1343,14 @@ export async function listProtocolTasksForFacade(params: {
     `SELECT * FROM protocol_tasks${predicate} ORDER BY updated_at DESC, run_id DESC, id DESC LIMIT ? OFFSET ?`,
   ).all(...values, limit, offset) as Row[]
   return { tasks: rows.map(rowToTask), total: Number(totalRow?.count) || 0 }
+}
+
+/** Changes whenever anything is written to the ledger, by this process or another. */
+export async function protocolLedgerVersion(): Promise<string> {
+  const db = await getDatabase()
+  const others = db.prepare('PRAGMA data_version').get() as Row
+  const own = db.prepare('SELECT total_changes() AS changes').get() as Row
+  return `${others.data_version}:${own.changes}`
 }
 
 export async function listProtocolRuns(limit = 20): Promise<ProtocolRun[]> {
@@ -7286,12 +7292,15 @@ async function deliverQueuedMessagesForAgent(runId: string, agentId: string): Pr
 async function escalateStaleReplyRequiredMessages(runId: string): Promise<string[]> {
   const cutoff = new Date(Date.now() - REPLY_ESCALATION_MS).toISOString()
   const newMessageIds: string[] = []
-  await enqueueWrite((db) => {
-    const stale = db.prepare(`
+  const staleRows = (db: SqliteDatabase) => db.prepare(`
       SELECT * FROM protocol_messages
       WHERE run_id = ? AND reply_required = 1 AND resolved_at IS NULL
         AND escalated_at IS NULL AND delivered_at IS NOT NULL AND created_at < ?
     `).all(runId, cutoff) as Row[]
+  // Asked first without a write: this runs for every active run on every sweep.
+  if (staleRows(await getDatabase()).length === 0) return newMessageIds
+  await enqueueWrite((db) => {
+    const stale = staleRows(db)
     if (stale.length === 0) return
     const agents = listAgentsSync(db, runId)
     const agentsById = new Map(agents.map((agent) => [agent.id, agent]))
@@ -7514,6 +7523,20 @@ const TEAM_IDLE_GRACE_MS = Math.max(0, Number(process.env.AGENT_VIEWER_COORD_TEA
 const SUPERVISION_PING_PREFIX = 'Supervision checkpoint:'
 
 /**
+ * Whether a reminder of this kind was sent since `cutoff`, or is still waiting to be read. The
+ * second half is for a run this process does not host: nothing here can wake its lead, and a run
+ * abandoned mid-task was sent one every 90 seconds for months (19,884 unread in one ledger).
+ */
+function leadAlreadyPinged(db: SqliteDatabase, runId: string, leadId: string, prefix: string, cutoff: string): boolean {
+  return Boolean(db.prepare(`
+    SELECT 1 FROM protocol_messages
+    WHERE run_id = ? AND to_agent_id = ? AND from_agent_id = 'coordinator' AND body LIKE ?
+      AND (created_at > ? OR (? AND delivered_at IS NULL))
+    LIMIT 1
+  `).get(runId, leadId, `${prefix}%`, cutoff, controllers.has(runId) ? 0 : 1))
+}
+
+/**
  * sweepIdleTeammates only reaches internal (in-process) teammates — it needs
  * a live RunController to dispatch a turn. External CLI participants are
  * pull-based: their worker loop only wakes for a new provider tick when
@@ -7545,12 +7568,7 @@ async function pingLeadIfTeamIdle(runId: string): Promise<void> {
   const unfinished = tasks.filter((task) => !['completed', 'failed', 'cancelled'].includes(task.status))
   if (unfinished.length === 0) return
   const cutoff = new Date(Date.now() - TEAM_IDLE_PING_COOLDOWN_MS).toISOString()
-  const recentPing = db.prepare(`
-    SELECT 1 FROM protocol_messages
-    WHERE run_id = ? AND to_agent_id = ? AND from_agent_id = 'coordinator' AND body LIKE ? AND created_at > ?
-    LIMIT 1
-  `).get(runId, lead.id, `${TEAM_IDLE_PING_PREFIX}%`, cutoff) as Row | undefined
-  if (recentPing) return
+  if (leadAlreadyPinged(db, runId, lead.id, TEAM_IDLE_PING_PREFIX, cutoff)) return
   const previewLimit = 8
   const summary = unfinished.slice(0, previewLimit).map(task => `${task.id} "${task.title.slice(0, 80)}" (${task.status})`).join(', ')
   const more = unfinished.length > previewLimit ? ` and ${unfinished.length - previewLimit} more` : ''
@@ -7598,13 +7616,7 @@ async function checkpointLeadSupervision(runId: string): Promise<void> {
   // leads already receive blockers and handoffs independently of checkpoints.
   if (controllers.has(runId) && !tasks.some(task =>
     task.updatedAt <= cutoff && active.some(agent => agent.taskId === task.id))) return
-  const recent = db.prepare(`
-    SELECT 1 FROM protocol_messages
-    WHERE run_id = ? AND to_agent_id = ? AND from_agent_id = 'coordinator'
-      AND body LIKE ? AND created_at > ?
-    LIMIT 1
-  `).get(runId, lead.id, `${SUPERVISION_PING_PREFIX}%`, cutoff) as Row | undefined
-  if (recent) return
+  if (leadAlreadyPinged(db, runId, lead.id, SUPERVISION_PING_PREFIX, cutoff)) return
   const summary = active.map((agent) => {
     const task = agent.taskId ? ` on ${agent.taskId}` : ''
     const turn = controllers.get(runId)?.turnInFlight.has(agent.id) ? ', turn active' : ''

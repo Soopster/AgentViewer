@@ -33,6 +33,7 @@ import { runReadRows } from './sqliteWorkerClient'
 import { isAgentProvider } from './provider'
 import { normalizeProjectPath } from './projectPaths'
 import type { AgentProvider, Session, SessionMessage } from './types'
+import { createSerialQueue } from './serialQueue'
 
 const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
 const INDEX_DIR = path.join(DATA_DIR, 'session-index')
@@ -61,7 +62,7 @@ type MessageStore = {
 
 let database: SqliteDatabase | null = null
 let databaseOpenPromise: Promise<SqliteDatabase> | null = null
-let persistenceWriteQueue: Promise<void> = Promise.resolve()
+const queuePersistenceWrite = createSerialQueue()
 let migrationsApplied = false
 // LRU-capped: the signature is just a short hash but the map otherwise grows
 // once per distinct session ever indexed, which on a long-running server can
@@ -150,12 +151,10 @@ async function closeDatabase(): Promise<void> {
 }
 
 async function runPersistenceWrite(fn: (db: SqliteDatabase) => void): Promise<void> {
-  const run = persistenceWriteQueue.then(async () => {
+  await queuePersistenceWrite(async () => {
     const db = await getDatabase()
     fn(db)
   })
-  persistenceWriteQueue = run.catch(() => {})
-  await run
 }
 
 function encodeJsonField(value: unknown): string | null {
@@ -492,13 +491,11 @@ export async function syncPersistedSessions(sessions: Session[]): Promise<void> 
 
 export async function clearPersistedSessionIndex(): Promise<void> {
   if (persistenceDisabled()) return
-  const run = persistenceWriteQueue.then(async () => {
+  await queuePersistenceWrite(async () => {
     messageSignatureCache.clear()
     await closeDatabase()
     await rm(INDEX_DIR, { recursive: true, force: true })
   })
-  persistenceWriteQueue = run.catch(() => {})
-  await run
 }
 
 export async function removePersistedSession(provider: AgentProvider, sessionId: string, providerInstanceId?: string): Promise<void> {
