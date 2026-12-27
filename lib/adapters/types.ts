@@ -78,6 +78,8 @@ export type SessionMessageWindow = {
   // UI should tell the user this transcript may lag until that client's turn
   // finishes (see readCodexMessagesAll).
   externalWriter?: boolean
+  /** Something is still to be filled in though the transcript has not changed: ask again, keep nothing. */
+  provisional?: boolean
 }
 
 export type SessionModels = {

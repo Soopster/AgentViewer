@@ -161,6 +161,7 @@ type WorkerResponse = (
       cardsPrefix: number
       estimatedRetainedBytes?: number
       externalWriter?: boolean
+      provisional?: boolean
       turnDurationLabels?: TurnDurationLabels
       turnDurationPatch?: TurnDurationPatch
     }
@@ -172,6 +173,7 @@ type WorkerResponse = (
       deliveryToken: number
       estimatedRetainedBytes?: number
       externalWriter?: boolean
+      provisional?: boolean
     }
   | { id: number; ok: true; transcriptCards: TuiTranscriptCard[]; formatToken: number; turnDurationLabels?: TurnDurationLabels }
   | { id: number; ok: true; densityCards: (TuiTranscriptCard | { sharedCardIndex: number; lines: TuiTranscriptCard['lines']; compactSummary: string })[]; formatToken: number; baseFormatToken: number; turnDurationLabels?: TurnDurationLabels }
@@ -957,7 +959,7 @@ self.onmessage = async (event) => {
       }
       source = await readTuiSessionDetailSource(data.session)
     }
-    const { info, rawMessages, externalWriter } = source
+    const { info, rawMessages, externalWriter, provisional } = source
     const parserVersion = blockParsersVersion()
     const validation = source.validation && { ...source.validation, parserVersion: blockParsersVersion() }
     const cold = coldDeliveries.get(sessionCacheKey)
@@ -972,7 +974,7 @@ self.onmessage = async (event) => {
       const durations = separateTurnDurations ? null : computeTurnDurationsMs(visible)
       const transcriptCards = visible.map((message) => formatTranscriptCard(message, data.density, activeForms, taskRegistry, durations?.get(message.uuid), true))
       sendSource({
-        id: data.id, ok: true, info, ...packTranscriptSource(rawMessages, threadedMessages, transcriptCards), deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0, externalWriter,
+        id: data.id, ok: true, info, ...packTranscriptSource(rawMessages, threadedMessages, transcriptCards), deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0, externalWriter, provisional,
         turnDurationLabels: separateTurnDurations ? turnDurationLabelsFor(threadedMessages, data.showToolCalls) : undefined,
         estimatedRetainedBytes: workerTranscriptBytes(info, rawMessages, threadedMessages, transcriptCards),
       })
@@ -983,6 +985,7 @@ self.onmessage = async (event) => {
       && matchesColdTranscript(rawMessages, cold.fingerprint)) {
       cold.validation = validation
       cold.requestId = data.id
+      cold.revision = provisional ? null : revision
       // Only the freshly read source is temporary. Ask Bun to collect it
       // asynchronously in this worker before more large polls pile up.
       if ((cold.estimatedRetainedBytes ?? 0) >= TRANSCRIPT_CACHE_BYTES) {
@@ -991,7 +994,7 @@ self.onmessage = async (event) => {
       }
       self.postMessage({
         id: data.id, ok: true, info, unchanged: true, deliveryToken: cold.deliveryToken,
-        estimatedRetainedBytes: cold.estimatedRetainedBytes, externalWriter,
+        estimatedRetainedBytes: cold.estimatedRetainedBytes, externalWriter, provisional,
       })
       return
     }
@@ -1011,7 +1014,7 @@ self.onmessage = async (event) => {
       && alignedMessages === prev.raw
       && threadedMessages === prev.threaded
     ) {
-      if (prev.requestId <= data.id) lastSentByKey.set(sessionCacheKey, { ...prev, requestId: data.id, validation })
+      if (prev.requestId <= data.id) lastSentByKey.set(sessionCacheKey, { ...prev, requestId: data.id, validation, revision: provisional ? null : revision })
       self.postMessage({
         id: data.id,
         ok: true,
@@ -1020,6 +1023,7 @@ self.onmessage = async (event) => {
         deliveryToken: prev.deliveryToken,
         estimatedRetainedBytes: prev.estimatedRetainedBytes,
         externalWriter,
+        provisional,
       })
       return
     }
@@ -1055,7 +1059,7 @@ self.onmessage = async (event) => {
     if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? cold?.requestId ?? -1) <= data.id) {
       coldDeliveries.delete(sessionCacheKey)
       lastSentByKey.set(sessionCacheKey, {
-        revision,
+        revision: provisional ? null : revision,
         currentModel: info?.currentModel,
         parserVersion,
         validation,
@@ -1072,7 +1076,7 @@ self.onmessage = async (event) => {
     sessionBudget.touch(sessionCacheKey, estimatedRetainedBytes)
     trimSessionBudget()
     if (canReusePreviousDelivery) {
-      self.postMessage({ id: data.id, ok: true, info, unchanged: true, deliveryToken, externalWriter, estimatedRetainedBytes })
+      self.postMessage({ id: data.id, ok: true, info, unchanged: true, deliveryToken, externalWriter, provisional, estimatedRetainedBytes })
       return
     }
     // Only omit a prefix when this request captured the matching delivery.
@@ -1091,7 +1095,7 @@ self.onmessage = async (event) => {
       threadedMessages, alignedMessages,
     )
     // The first read of a session nobody has read since it last changed: keep it for the next.
-    const prepare = preparedDeliveries && revision && !prev && !externalWriter
+    const prepare = preparedDeliveries && revision && !prev && !externalWriter && !provisional
     sendSource({
       id: data.id,
       ok: true,
@@ -1106,6 +1110,7 @@ self.onmessage = async (event) => {
       threadedPrefix,
       cardsPrefix,
       externalWriter,
+      provisional,
       // A suffix delivery is applied to the client's copy of `prev`, so its
       // labels can be a patch against prev's; anything else carries them whole.
       turnDurationLabels: suffixOnly ? undefined : turnDurationLabels,

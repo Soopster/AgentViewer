@@ -228,6 +228,8 @@ export type TuiSessionDetail = {
   // Codex only: another Codex client holds the rollout writer lock, so
   // rawMessages is a stale cached snapshot until that client's turn ends.
   externalWriter?: boolean
+  /** To be read again although the session has not changed (see SessionMessageWindow). */
+  provisional?: boolean
 }
 
 

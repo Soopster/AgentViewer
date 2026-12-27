@@ -75,7 +75,7 @@ export class TranscriptSessionLoader {
       this.detailParserVersions.set(detail, parserVersion)
       if (this.flights.get(key)?.token === token) {
         this.drop(key)
-        const entry = { owner, detail, revision, parserVersion, bytes: detail.estimatedRetainedBytes ?? transcriptPayloadBytes(detail), readAt: Date.now() }
+        const entry = { owner, detail, revision: detail.provisional ? undefined : revision, parserVersion, bytes: detail.estimatedRetainedBytes ?? transcriptPayloadBytes(detail), readAt: Date.now() }
         this.install(key, entry)
         for (const observer of this.watches.get(key)?.observers ?? []) observer.onDetail(detail)
       }

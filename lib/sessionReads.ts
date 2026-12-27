@@ -560,7 +560,7 @@ async function readMessageWindow(provider: AgentProvider, sessionId: string, par
   await syncMessagesBestEffort(provider, sessionId, raw)
   if (key && !kept && !externalWriter && !provisional) keepTail(sessionId, key, raw.map(message => messageForProviderInstance(message, instanceId)))
   const window = await withPluginToolCards(provider, instanceId, sessionId, { ...page, messages })
-  return externalWriter ? { ...window, externalWriter: true } : window
+  return externalWriter || provisional ? { ...window, ...externalWriter && { externalWriter }, ...provisional && { provisional } } : window
 }
 
 /** Plugin presentations of tool calls, when any enabled plugin offers them (lib/plugins/toolCards.ts). */

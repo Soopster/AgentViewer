@@ -20,7 +20,7 @@ export async function readTuiSessionDetailAsync(
     showToolCalls,
     options,
   )
-  const { info, transcriptCards, externalWriter, estimatedRetainedBytes } = payload
+  const { info, transcriptCards, externalWriter, provisional, estimatedRetainedBytes } = payload
   return withThreadDocument(withRawDocument({
     info,
     transcriptCards,
@@ -28,6 +28,7 @@ export async function readTuiSessionDetailAsync(
     transcriptCardsShowToolCalls: showToolCalls,
     contextUsage: null,
     externalWriter,
+    provisional,
     estimatedRetainedBytes,
   }, rawDocument(payload)), threadDocument(payload))
 }

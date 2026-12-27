@@ -27,6 +27,7 @@ export type SessionDetailPayload = {
   turnDurationLabels?: TurnDurationLabels
   estimatedRetainedBytes?: number
   externalWriter?: boolean
+  provisional?: boolean
 }
 
 /** A turn's elapsed time by card key — see TranscriptCardOptions. */
@@ -121,6 +122,7 @@ type WorkerResponse = (
       cardsPrefix: number
       estimatedRetainedBytes?: number
   externalWriter?: boolean
+  provisional?: boolean
       turnDurationLabels?: TurnDurationLabels
       turnDurationPatch?: TurnDurationPatch
     }
@@ -132,6 +134,7 @@ type WorkerResponse = (
       deliveryToken: number
       estimatedRetainedBytes?: number
   externalWriter?: boolean
+  provisional?: boolean
     }
   | { id: number; ok: true; transcriptCards: TuiTranscriptCard[]; formatToken: number; turnDurationLabels?: TurnDurationLabels }
   | { id: number; ok: true; densityCards: (TuiTranscriptCard | { sharedCardIndex: number; lines: TuiTranscriptCard['lines']; compactSummary: string })[]; formatToken: number; baseFormatToken: number; turnDurationLabels?: TurnDurationLabels }
@@ -454,6 +457,7 @@ function ensureWorker(): Worker {
         transcriptCards: prev.cards,
         turnDurationLabels: turnDurationLabelsByCards.get(prev.cards),
         externalWriter: data.externalWriter,
+        provisional: data.provisional,
         estimatedRetainedBytes: data.estimatedRetainedBytes,
       }, prev.raw), prev.threaded))
     } else if (entry.kind === 'detail' && 'rawMessages' in data) {
@@ -498,6 +502,7 @@ function ensureWorker(): Worker {
         transcriptCards,
         turnDurationLabels,
         externalWriter: data.externalWriter,
+        provisional: data.provisional,
         estimatedRetainedBytes: data.estimatedRetainedBytes,
       }, raw), threadedMessages))
     } else if (entry.kind === 'format' && 'transcriptCards' in data && 'formatToken' in data) {

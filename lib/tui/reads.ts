@@ -221,6 +221,7 @@ type DetailSource = {
   info: SessionInfo | null
   rawMessages: SessionMessage[]
   externalWriter?: boolean
+  provisional?: boolean
   earlierCount?: number
 }
 /**
@@ -286,6 +287,7 @@ export async function readTuiSessionDetailSource(session: Session, mode?: number
     info: withTranscriptModel(info, messages),
     rawMessages: messages,
     externalWriter: window.externalWriter,
+    provisional: window.provisional,
     earlierCount,
   }
 }

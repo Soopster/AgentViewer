@@ -206,7 +206,8 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
     // superseding this one only makes the result too old to display — the
     // read itself is still the freshest snapshot of this session, and
     // discarding it forced the next visit to pay the full read again.
-    if (typeof sessionLastModified === 'number') {
+    if (detail.provisional) sessionDetailMtimeRef.current.delete(cacheKeyForGuards)
+    else if (typeof sessionLastModified === 'number') {
       sessionDetailMtimeRef.current.set(cacheKeyForGuards, sessionLastModified)
     }
     const cacheKey = sessionKey(session)
