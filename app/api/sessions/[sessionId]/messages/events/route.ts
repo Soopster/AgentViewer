@@ -189,8 +189,11 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
       await emitReplacement(SESSION_INITIAL_TAIL_LIMIT)
       return
     }
-    // Rows that did not change are the same objects.
-    const first = payload.messages.findIndex((message, index) => message !== shown.messages[index])
+    // Rows that did not change are the same objects, unless those shown were kept from an earlier visit.
+    const first = payload.messages.findIndex((message, index) => {
+      const before = shown.messages[index]
+      return message !== before && JSON.stringify(message) !== JSON.stringify(before)
+    })
     if (first < 0) return
     enqueue('messages', { ...payload, replace: undefined, offset: payload.offset + first, messages: payload.messages.slice(first) })
     delta(payload.offset, payload.messages, true)

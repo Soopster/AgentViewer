@@ -48,7 +48,7 @@ if (process.argv[2] !== 'child') {
   const directory = mkdtempSync(path.join(tmpdir(), 'diffs-follow-'))
   try {
     const config = path.join(directory, 'claude')
-    const ids = [writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 0)]
+    const ids = [writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 0)]
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'child', directory, ...ids], {
       stdio: 'inherit', env: { ...process.env, CLAUDE_CONFIG_DIR: config }, timeout: 60_000,
     })
@@ -58,10 +58,12 @@ if (process.argv[2] !== 'child') {
     rmSync(directory, { recursive: true, force: true })
   }
 } else {
-  const [directory, long, read, short] = process.argv.slice(3) as [string, string, string, string]
+  const [directory, long, passed, read, short] = process.argv.slice(3) as [string, string, string, string, string]
   process.chdir(directory)
   const { GET } = await import('../app/api/sessions/[sessionId]/messages/events/route')
-  const { listViewSessionMessages } = await import('../lib/sessionReads')
+  const { listViewSessionMessages, listViewSessionMessageWindow } = await import('../lib/sessionReads')
+  const { enablePreparedWindows } = await import('../lib/preparedWindows')
+  const { MAPPED_MESSAGE_CACHE_MAX, writeMappedMessagesCache } = await import('../lib/mappedMessagesCache')
 
   async function frames(sessionId: string, count: number) {
     const abort = new AbortController()
@@ -99,6 +101,24 @@ if (process.argv[2] !== 'child') {
   const tail = { offset: 0, limit: 100, tail: true }
   assert.deepEqual(withDiff(await listViewSessionMessages(read, { ...tail, diffsMayFollow: true }, 'claude')), [])
   assert.deepEqual(withDiff(await listViewSessionMessages(read, tail, 'claude')), [EDIT_AT], 'a reader that does not ask again went without the diff')
+
+  // One that was only passed is shown from what was kept of it, and still gets its diffs.
+  enablePreparedWindows('smoke')
+  const evict = () => { for (let i = 0; i < MAPPED_MESSAGE_CACHE_MAX; i++) writeMappedMessagesCache(`other-${i}`, '1', []) }
+  const passing = async () => (await listViewSessionMessageWindow(passed, { ...tail, diffsMayFollow: true }, 'claude'))
+  assert.deepEqual(withDiff((await frames(passed, 1))[0]!.messages), [])
+  const before = await passing()
+  evict()
+  const back = await passing()
+  assert.ok(back.diffsFollow && back.messages[0] === before.messages[0], 'a long session was read again to show it again')
+  const [shown, followed] = await frames(passed, 2)
+  assert.deepEqual(withDiff(shown!.messages), [])
+  assert.equal(followed!.offset, EDIT_AT, 'rows that had not changed were sent again')
+  assert.deepEqual(withDiff(followed!.messages), [0])
+  evict()
+  const whole = await passing()
+  assert.ok(!whole.diffsFollow, 'the diffs were read and not kept')
+  assert.deepEqual(withDiff(whole.messages), [EDIT_AT])
 
   assert.deepEqual(withDiff((await frames(short, 1))[0]!.messages), [EDIT_AT], 'a short session is read whole')
   process.exit(0)

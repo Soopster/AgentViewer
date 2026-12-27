@@ -14,7 +14,8 @@ const IN_MEMORY = 4
 /** Longer than the search index waits (lib/sessionReads.ts), so what is on disk here has been indexed. */
 const WRITE_AFTER_MS = 6000
 
-export type KeptTail = { revision: string; total: number; messages: SessionMessage[] }
+/** `diffsFollow`: kept without the diffs that take a second pass, for a caller that asks again. */
+export type KeptTail = { revision: string; total: number; messages: SessionMessage[]; diffsFollow?: boolean }
 
 type State = { build: string | null; tails: Map<string, KeptTail>; writes: Map<string, { timer: ReturnType<typeof setTimeout>; tail: KeptTail }> }
 // Next gives the startup hook and each route their own copy of this module.
@@ -66,19 +67,19 @@ export async function readKeptTail(sessionId: string, revision: string): Promise
 }
 
 /** `all` is what a whole read returned under `revision`. */
-export function keepTail(sessionId: string, revision: string, all: SessionMessage[]): void {
-  const tail = { revision, total: all.length, messages: all.slice(-KEPT_TAIL_MESSAGES) }
+export function keepTail(sessionId: string, revision: string, all: SessionMessage[], diffsFollow = false): void {
+  const tail: KeptTail = { revision, total: all.length, messages: all.slice(-KEPT_TAIL_MESSAGES), ...(diffsFollow ? { diffsFollow } : {}) }
   remember(sessionId, tail)
   const waiting = state.writes.get(sessionId)
   // Reads of an unchanged transcript must not put its write off.
-  if (waiting?.tail.revision === revision) return
+  if (waiting?.tail.revision === revision && !waiting.tail.diffsFollow === !diffsFollow) return
   clearTimeout(waiting?.timer)
   // A running turn changes its transcript on every read: only where it comes to rest is written.
   const timer = setTimeout(() => {
     state.writes.delete(sessionId)
-    const { total, messages } = tail
+    const { revision: _, ...kept } = tail
     void writePreparedTranscript({ sessionId, variant: variant() },
-      Buffer.from(`${JSON.stringify(revision)}\n${JSON.stringify({ total, messages })}`))
+      Buffer.from(`${JSON.stringify(revision)}\n${JSON.stringify(kept)}`))
   }, WRITE_AFTER_MS)
   timer.unref?.()
   state.writes.set(sessionId, { timer, tail })

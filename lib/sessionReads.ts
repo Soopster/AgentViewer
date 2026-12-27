@@ -547,9 +547,10 @@ async function readMessageWindow(provider: AgentProvider, sessionId: string, par
   // Asked before the read: a change during it leaves the kept end under a revision that never returns.
   const revision = !part && preparedWindowsEnabled() ? await adapter.readTranscriptRevision?.(sessionId) ?? null : null
   const key = revision && JSON.stringify([provider, instanceId, revision])
-  const kept = key ? await readKeptTail(sessionId, key) : null
+  const held = key ? await readKeptTail(sessionId, key) : null
+  const kept = held?.diffsFollow && !params.diffsMayFollow ? null : held
   const keptPage = kept && windowFromTail(kept, params)
-  if (keptPage) return withPluginToolCards(provider, instanceId, sessionId, keptPage)
+  if (keptPage) return withPluginToolCards(provider, instanceId, sessionId, kept.diffsFollow ? { ...keptPage, diffsFollow: true } : keptPage)
   const pending = part && latest(part) && part.thread.pending
   const { messages: native, externalWriter, provisional, diffsFollow } = pending ? { messages: [], externalWriter: false, provisional: false, diffsFollow: false } : await adapter.readAllMessages(sessionId, params)
   const raw = part?.index ? withoutHistory(native, part.thread.id) : native
@@ -559,7 +560,7 @@ async function readMessageWindow(provider: AgentProvider, sessionId: string, par
   const page = windowForParams(prefix.length ? prefix.concat(raw) : raw, params)
   const messages = page.messages.map((message, i) => i + page.offset < prefix.length ? message : messageForProviderInstance(message, instanceId))
   await syncMessagesBestEffort(provider, sessionId, raw)
-  if (key && !kept && !externalWriter && !provisional) keepTail(sessionId, key, raw.map(message => messageForProviderInstance(message, instanceId)))
+  if (key && !kept && !externalWriter && (!provisional || diffsFollow)) keepTail(sessionId, key, raw.map(message => messageForProviderInstance(message, instanceId)), diffsFollow)
   const window = await withPluginToolCards(provider, instanceId, sessionId, { ...page, messages, ...(diffsFollow ? { diffsFollow } : {}) })
   return externalWriter || provisional ? { ...window, ...externalWriter && { externalWriter }, ...provisional && { provisional } } : window
 }
