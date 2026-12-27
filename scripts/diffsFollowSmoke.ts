@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,6 +14,7 @@ import type { ApiMessage, SessionMessage, ToolResultBlock } from '../lib/types'
 
 const EDIT_AT = 3
 const ROWS = 60
+const CALLS = 21
 
 function writeSession(configDir: string, cwd: string, padding: number): string {
   const sessionId = randomUUID()
@@ -39,6 +40,12 @@ function writeSession(configDir: string, cwd: string, padding: number): string {
   return sessionId
 }
 
+/** So many entries that passing over them is what a long session costs. */
+function makeLong(configDir: string, cwd: string, sessionId: string) {
+  const entry = `${JSON.stringify({ type: 'file-history-snapshot', messageId: 'x', snapshot: { files: { a: [1, 2, 3], b: 'x'.repeat(60) } } })}\n`
+  for (let i = 0; i < 40; i++) appendFileSync(path.join(configDir, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`), entry.repeat(10_000))
+}
+
 const withDiff = (messages: SessionMessage[]) => messages.flatMap((message, index) => {
   const content = (message.message as ApiMessage).content
   return Array.isArray(content) && content.some(block => (block as ToolResultBlock).fileChanges) ? [index] : []
@@ -48,7 +55,8 @@ if (process.argv[2] !== 'child') {
   const directory = mkdtempSync(path.join(tmpdir(), 'diffs-follow-'))
   try {
     const config = path.join(directory, 'claude')
-    const ids = [writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 0)]
+    const ids = [writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 0), writeSession(config, '/tmp/diffs-follow', 0)]
+    makeLong(config, '/tmp/diffs-follow', ids[4]!)
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'child', directory, ...ids], {
       stdio: 'inherit', env: { ...process.env, CLAUDE_CONFIG_DIR: config }, timeout: 60_000,
     })
@@ -58,28 +66,33 @@ if (process.argv[2] !== 'child') {
     rmSync(directory, { recursive: true, force: true })
   }
 } else {
-  const [directory, long, passed, read, short] = process.argv.slice(3) as [string, string, string, string, string]
+  const [directory, long, passed, read, short, growing] = process.argv.slice(3) as [string, string, string, string, string, string]
   process.chdir(directory)
   const { GET } = await import('../app/api/sessions/[sessionId]/messages/events/route')
   const { listViewSessionMessages, listViewSessionMessageWindow } = await import('../lib/sessionReads')
   const { enablePreparedWindows } = await import('../lib/preparedWindows')
   const { MAPPED_MESSAGE_CACHE_MAX, writeMappedMessagesCache } = await import('../lib/mappedMessagesCache')
 
-  async function frames(sessionId: string, count: number) {
+  type Frame = { offset: number; messages: SessionMessage[]; replace?: boolean; diffsFollow?: boolean }
+  async function frames(sessionId: string, count: number | ((frame: Frame) => boolean)) {
     const abort = new AbortController()
     const response = await GET(new Request('http://localhost/messages/events?provider=claude&tail=1', { signal: abort.signal }) as NextRequest,
       { params: Promise.resolve({ sessionId }) })
     const reader = response.body!.getReader()
     const decoder = new TextDecoder()
-    const found: Array<{ offset: number; messages: SessionMessage[]; replace?: boolean; diffsFollow?: boolean }> = []
-    let text = ''
-    while (found.length < count) {
+    const found: Frame[] = []
+    let text = '', finished = false
+    while (!finished) {
       const { value, done } = await reader.read()
       assert.ok(!done, 'the stream ended early')
       text += decoder.decode(value, { stream: true })
       const parts = text.split('\n\n')
       text = parts.pop()!
-      for (const part of parts) if (part.startsWith('event: messages')) found.push(JSON.parse(part.split('data: ')[1]!))
+      for (const part of parts) if (part.startsWith('event: messages')) {
+        const frame = JSON.parse(part.split('data: ')[1]!) as Frame
+        found.push(frame)
+        finished ||= typeof count === 'number' ? found.length >= count : count(frame)
+      }
     }
     abort.abort()
     await reader.cancel().catch(() => {})
@@ -121,5 +134,34 @@ if (process.argv[2] !== 'child') {
   assert.deepEqual(withDiff(whole.messages), [EDIT_AT])
 
   assert.deepEqual(withDiff((await frames(short, 1))[0]!.messages), [EDIT_AT], 'a short session is read whole')
+
+  // An agent at work in a long session: its diffs wait for the end of the turn, by when more rows
+  // have followed than an ordinary read sends again. The reader still gets every one.
+  const file = path.join(process.env.CLAUDE_CONFIG_DIR!, 'projects', '-tmp-diffs-follow', `${growing}.jsonl`)
+  let parentUuid = readFileSync(file, 'utf8').split('\n').slice(0, ROWS).map(line => JSON.parse(line).uuid).at(-1)
+  const append = (type: string, message: unknown, extra = {}) => {
+    const uuid = randomUUID()
+    appendFileSync(file, `${JSON.stringify({ isSidechain: false, sessionId: growing, cwd: '/tmp/diffs-follow', userType: 'external', version: '2.1.0', parentUuid, type, uuid, timestamp: new Date().toISOString(), message, ...extra })}\n`)
+    parentUuid = uuid
+  }
+  const call = (id: string) => {
+    append('assistant', { id: `m-${id}`, type: 'message', role: 'assistant', model: 'smoke', content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'python3 fix.py' } }] })
+    append('user', { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'done' }] }, {
+      toolUseResult: { stdout: 'done', stderr: '', bashEditDiff: { files: [{ filePath: '/tmp/a.ts', hunks: [{ oldStart: 1, newStart: 1, lines: ['-old', '+new'] }] }] } } })
+  }
+  let rows: SessionMessage[] = [], step = 0, mostWaiting = 0, ended = 0
+  await frames(growing, frame => {
+    rows = [...rows.slice(0, frame.offset), ...frame.messages]
+    mostWaiting = Math.max(mostWaiting, (rows.length - ROWS) / 2 + 1 - withDiff(rows).length)
+    // Only once its own diffs are there: from then on a lookup has to wait.
+    if (step < CALLS && withDiff(rows).length) {
+      for (let i = 0; i < 7; i++) call(`later-${step++}`)
+      if (step === CALLS) append('assistant', { id: 'end', type: 'message', role: 'assistant', model: 'smoke', content: [{ type: 'text', text: 'Done' }] })
+    }
+    return withDiff(rows).length === CALLS + 1 || rows.length > ROWS + CALLS * 2 && ++ended > 1
+  })
+  assert.equal(rows.length, ROWS + CALLS * 2 + 1)
+  assert.ok(mostWaiting * 2 > 20, 'the lookups did not wait, so this shows nothing')
+  assert.equal(withDiff(rows).length, CALLS + 1, 'a diff that waited never reached the reader')
   process.exit(0)
 }

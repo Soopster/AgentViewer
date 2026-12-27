@@ -86,7 +86,19 @@ assert.equal(passes, 2, 'a read that is not repeated never waits')
 assert.equal(await shown(4), 3)
 assert.equal(await shown(4, true), 4, 'the end of the turn is looked up at once')
 assert.equal(claudeShellEditsOwed('live'), false)
-assert.equal(await shown(12), 12, 'calls are never owed past what the web sends again')
+assert.equal(await shown(12), 4, 'many waiting calls do not cut the wait short')
+assert.equal(await shown(12, true), 12)
+
+// In a transcript that takes long to pass over, one line of text is not taken for the end at once.
+passes = 0
+const slowest: ReadEntries = async (...args) => { await new Promise(resolve => setTimeout(resolve, 60)); await slow(...args) }
+const long = (calls: number, done = false) => hydrateClaudeShellEdits('long', turn(calls, done), slowest, true)
+await long(1)
+await long(2)
+assert.ok(!claudeShellEditsDue('long', performance.now() + 30_000) && claudeShellEditsDue('long', performance.now() + 61_000), 'a long session is passed over about once a minute')
+await long(2, true)
+assert.equal(passes, 1, 'a pause between two commands was looked up at once')
+assert.ok(claudeShellEditsOwed('long') && claudeShellEditsDue('long', performance.now() + 16_000), 'the end of a long turn waits a minute')
 
 // A turn that runs here says what its commands did, so its transcript is not read again for them.
 const heard: string[] = []

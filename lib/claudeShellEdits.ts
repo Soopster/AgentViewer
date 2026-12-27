@@ -19,9 +19,13 @@ export type ReadEntries = (sessionId: string, includeSubagents: boolean, visit: 
 // Another read always follows then; the end of the turn is looked up at once.
 const IDLE_PER_PASS = 20
 const MAX_WAIT_MS = 15_000
-/** The web resends only the last 20 messages, and a call is two of them. */
-const MAX_OWED = 8
-type Pace = { notBefore: number; owed: boolean }
+// In a transcript this slow to pass over, those passes cost more than everything else put together.
+// It gets one a minute, and the end of the turn, which a line of text between two commands
+// looks just like, waits as commands do elsewhere.
+const LONG_PASS_MS = 100
+const LONG_WAIT_MS = 60_000
+/** `notBefore`: while tools run; `endNotBefore`: once they seem to be done. */
+type Pace = { notBefore: number; endNotBefore: number; due: number; owed: boolean }
 const paces = new Map<string, Pace>()
 
 // Transcripts returned before their first pass, to a reader that will ask again.
@@ -35,7 +39,7 @@ export const claudeShellEditsOwed = (sessionId: string) => paces.get(sessionKey(
 /** ...and they may be looked up now, though the transcript has not changed. */
 export function claudeShellEditsDue(sessionId: string, now = performance.now()): boolean {
   const pace = paces.get(sessionKey(sessionId))
-  return pace?.owed === true && now >= pace.notBefore
+  return pace?.owed === true && now >= pace.due
 }
 
 const readEntries: ReadEntries = async (sessionId, includeSubagents, visit) => {
@@ -111,8 +115,9 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
   const pace = live ? paces.get(key) : undefined
   const started = performance.now()
   const leave = postpone && wanted.size > 0
-  const wait = pace !== undefined && started < pace.notBefore && wanted.size < MAX_OWED && betweenTools(messages)
-  if (pace) pace.owed = wait && wanted.size > 0
+  const due = pace ? betweenTools(messages) ? pace.notBefore : pace.endNotBefore : 0
+  const wait = started < due
+  if (pace) Object.assign(pace, { due, owed: wait && wanted.size > 0 })
   if (wanted.size && !wait && !leave) {
     const changes = new Map<string, ShellFileChanges>()
     try {
@@ -127,7 +132,10 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
         if (value) changes.set(id, value)
       })
       for (const id of wanted) found.set(id, changes.get(id) ?? null)
-      if (live) paces.set(key, { notBefore: performance.now() + Math.min(MAX_WAIT_MS, (performance.now() - started) * IDLE_PER_PASS), owed: false })
+      if (live) {
+        const now = performance.now(), took = now - started, paced = now + Math.min(MAX_WAIT_MS, took * IDLE_PER_PASS), long = took >= LONG_PASS_MS
+        paces.set(key, { notBefore: long ? now + LONG_WAIT_MS : paced, endNotBefore: long ? paced : 0, due: 0, owed: false })
+      }
     } catch { /* The transcript still reads without its diffs; the next read asks again. */ }
   }
   keepShellEdits(key, found)

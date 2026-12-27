@@ -146,6 +146,9 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
   let lastExternalWriter = false
   // The rows sent without their diffs, until those have been read.
   let withoutDiffs: { offset: number; messages: SessionMessage[] } | null = null
+  // Where rows were first sent whose diffs are looked up later (lib/claudeShellEdits.ts). By then
+  // more may have followed than an ordinary read sends again.
+  let owedFrom: number | null = null
   let cursorOffset = offset
   // The uuid we expect to find at `cursorOffset` on the next read. Offsets are
   // positional indexes into a transcript re-derived from the provider each
@@ -178,6 +181,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     delta(replacement.offset, replacement.messages, true)
     deliveredEnd = replacement.offset + replacement.messages.length
     lastExternalWriter = replacement.externalWriter === true
+    owedFrom = replacement.provisional && !diffsFollow ? replacement.offset : null
     adoptCursor(replacement.offset, replacement.messages)
   }
 
@@ -185,6 +189,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
   const emitDiffs = async (shown: NonNullable<typeof withoutDiffs>) => {
     const { payload } = await readReplacementWindow(sessionId, provider, SESSION_INITIAL_TAIL_LIMIT, media)
     withoutDiffs = null
+    if (payload.provisional) owedFrom ??= payload.offset
     if (payload.offset !== shown.offset || payload.messages.length < shown.messages.length) {
       await emitReplacement(SESSION_INITIAL_TAIL_LIMIT)
       return
@@ -210,11 +215,20 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
       await emitDiffs(withoutDiffs)
       return
     }
-    const window = await listViewSessionMessageWindow(
+    let window = await listViewSessionMessageWindow(
       sessionId,
       { offset: cursorOffset, limit, tail: false },
       provider,
     )
+    if (window.provisional) owedFrom ??= window.offset
+    else if (owedFrom !== null) {
+      const from = owedFrom
+      owedFrom = null
+      if (from < window.offset && cursorUuid && window.messages[0]?.uuid === cursorUuid) {
+        window = await listViewSessionMessageWindow(sessionId, { offset: from, limit: window.total - from, tail: false }, provider)
+        cursorUuid = undefined
+      }
+    }
 
     // The transcript shrank past where we were reading.
     if (window.total < Math.max(cursorOffset, deliveredEnd)) {
