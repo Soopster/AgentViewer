@@ -501,6 +501,14 @@ Both now run as `agent-viewer report scan|index` and end with what they started;
 Where the process cannot run, the server does the work itself. The server clears the index, never the child: clearing deletes the file, and the
 other process would go on writing to the deleted one. `archiveSmoke.ts`.
 
+**A browser on this machine is sent uncompressed responses** (`lib/peerGuard.ts` drops its `Accept-Encoding`): gzip there costs CPU and saves nothing.
+Remote and forwarded callers still get it; a plain SSH port forward looks local, so use `ssh -C`.
+
+**The Web's minifier inlines hooks and helpers into the component that calls them, so a closure ladder can exist only in the built app**
+(see *OpenTUI memory patterns*). The top bar's items held the render that made them, and with it the items before: ~20KB per session passed,
+never freed. `BarItemHost` (`lib/plugins/useBarItems.ts`) is a class because a method is not inlined. Look for these with heap snapshots of a
+production build after 40 and 180 switches, never in the source or `next dev`.
+
 **The project view reads the newest messages, not every session from its start** (`lib/projectFeed.ts`). It keeps 2,500 messages, 200 per session, so sessions are
 read newest first until older ones could add nothing, and a poll reads only sessions that moved or are running. 83 sessions: 45MB → 1.6MB
 in the first 20s, server CPU 19 → 4.5s, and an idle poll reads no transcript. `projectFeedSmoke.ts`, `webTranscriptDataBrowserSmoke.mjs` (in `routes:smoke`).

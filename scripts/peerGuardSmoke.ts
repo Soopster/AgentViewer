@@ -38,10 +38,13 @@ const server = createServer(async (request, response) => {
   const headers = new Headers()
   for (const [name, value] of Object.entries(request.headers)) headers.set(name, String(value))
   const verdict = await proxy(new NextRequest(`http://localhost${request.url}`, { method: request.method, headers }))
-  response.writeHead(verdict.status).end()
+  response.writeHead(verdict.status, { 'x-accepts': String(request.headers['accept-encoding']) }).end()
 })
 await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
 const { port } = server.address() as { port: number }
+const accepts = (headers: Record<string, string>) => new Promise<unknown>((resolve, reject) => {
+  http.request({ port, path: '/', headers: { 'accept-encoding': 'gzip', ...headers } }, (response) => { response.resume(); resolve(response.headers['x-accepts']) }).on('error', reject).end()
+})
 const status = (method: string, headers: Record<string, string> = {}) => new Promise<number>((resolve, reject) => {
   http.request({ port, method, path: '/api/remote-access', headers }, (response) => {
     response.resume()
@@ -60,6 +63,8 @@ try {
   assert.equal(await status('GET', { ...away, ...localPeerHeaders() }), 403, 'forged peer header')
   assert.equal(await status('GET', { host: 'evil.example' }), 403, 'rebound name')
   assert.equal(await status('GET', { origin: 'http://evil.example' }), 403, 'a foreign page on this machine')
+  assert.equal(await accepts({}), 'undefined', 'a browser on this machine is sent plain bytes')
+  assert.equal(await accepts(away), 'gzip', 'a caller elsewhere still gets compression')
   console.log('peer guard smoke: ok')
 } finally {
   server.close()

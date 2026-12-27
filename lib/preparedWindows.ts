@@ -16,7 +16,7 @@ const WRITE_AFTER_MS = 6000
 
 export type KeptTail = { revision: string; total: number; messages: SessionMessage[] }
 
-type State = { build: string | null; tails: Map<string, KeptTail>; writes: Map<string, ReturnType<typeof setTimeout>> }
+type State = { build: string | null; tails: Map<string, KeptTail>; writes: Map<string, { timer: ReturnType<typeof setTimeout>; tail: KeptTail }> }
 // Next gives the startup hook and each route their own copy of this module.
 const state = ((globalThis as { __agentViewerPreparedWindows?: State }).__agentViewerPreparedWindows ??= {
   build: null, tails: new Map(), writes: new Map(),
@@ -44,7 +44,8 @@ function remember(sessionId: string, tail: KeptTail) {
 }
 
 export async function readKeptTail(sessionId: string, revision: string): Promise<KeptTail | null> {
-  const held = state.tails.get(sessionId)
+  // One waiting to be written is not on disk yet, and going round a few sessions pushes it out of `tails`.
+  const held = state.tails.get(sessionId) ?? state.writes.get(sessionId)?.tail
   if (held) {
     if (held.revision !== revision) return null
     remember(sessionId, held)
@@ -68,7 +69,10 @@ export async function readKeptTail(sessionId: string, revision: string): Promise
 export function keepTail(sessionId: string, revision: string, all: SessionMessage[]): void {
   const tail = { revision, total: all.length, messages: all.slice(-KEPT_TAIL_MESSAGES) }
   remember(sessionId, tail)
-  clearTimeout(state.writes.get(sessionId))
+  const waiting = state.writes.get(sessionId)
+  // Reads of an unchanged transcript must not put its write off.
+  if (waiting?.tail.revision === revision) return
+  clearTimeout(waiting?.timer)
   // A running turn changes its transcript on every read: only where it comes to rest is written.
   const timer = setTimeout(() => {
     state.writes.delete(sessionId)
@@ -77,11 +81,11 @@ export function keepTail(sessionId: string, revision: string, all: SessionMessag
       Buffer.from(`${JSON.stringify(revision)}\n${JSON.stringify({ total, messages })}`))
   }, WRITE_AFTER_MS)
   timer.unref?.()
-  state.writes.set(sessionId, timer)
+  state.writes.set(sessionId, { timer, tail })
 }
 
 export function forgetKeptTail(sessionId: string): void {
-  clearTimeout(state.writes.get(sessionId))
+  clearTimeout(state.writes.get(sessionId)?.timer)
   state.writes.delete(sessionId)
   state.tails.delete(sessionId)
 }

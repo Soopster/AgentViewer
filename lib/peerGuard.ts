@@ -44,12 +44,21 @@ export function isSameMachinePeer(request: http.IncomingMessage): boolean {
     .map(address).every((hop) => !hop || isLoopback(hop))
 }
 
-function stamp(request: http.IncomingMessage, token: string): void {
-  const value = `${token} ${isSameMachinePeer(request) ? 'local' : 'remote'}`
-  // Whatever the client sent under this name is replaced.
+function dropHeader(request: http.IncomingMessage, name: string): void {
   for (let index = request.rawHeaders.length - 2; index >= 0; index -= 2) {
-    if (request.rawHeaders[index]!.toLowerCase() === PEER_HEADER) request.rawHeaders.splice(index, 2)
+    if (request.rawHeaders[index]!.toLowerCase() === name) request.rawHeaders.splice(index, 2)
   }
+  delete request.headers[name]
+}
+
+function stamp(request: http.IncomingMessage, token: string): void {
+  const local = isSameMachinePeer(request)
+  const value = `${token} ${local ? 'local' : 'remote'}`
+  // Whatever the client sent under this name is replaced.
+  dropHeader(request, PEER_HEADER)
+  // Compressing for a browser on this machine saves nothing and costs CPU on every response.
+  // A phone, or anything behind a forwarder, still gets it.
+  if (local) dropHeader(request, 'accept-encoding')
   request.rawHeaders.push(PEER_HEADER, value)
   request.headers[PEER_HEADER] = value
 }

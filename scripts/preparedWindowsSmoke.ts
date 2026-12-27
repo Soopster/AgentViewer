@@ -45,7 +45,13 @@ try {
   assert.equal(held?.messages.length, KEPT_TAIL_MESSAGES)
   assert.equal(await readKeptTail('one', 'r2'), null, 'a changed transcript was answered from the old one')
 
-  await until(() => files().length === 1)
+  // Going round more sessions than memory holds, each opened again before its write was due.
+  for (let i = 0; i < 6; i++) keepTail(`other-${i}`, 'r1', all.slice(0, 3))
+  assert.equal((await readKeptTail('one', 'r1'))?.total, all.length, 'one waiting to be written was read again')
+  const again = setInterval(() => keepTail('one', 'r1', all), 500)
+  await until(() => files().length === 7)
+  clearInterval(again)
+  for (let i = 0; i < 6; i++) await forgetPreparedTranscripts(`other-${i}`)
   assert.equal(statSync('.agent-viewer-data/prepared-transcripts').mode & 0o777, 0o700)
   assert.equal(statSync(`.agent-viewer-data/prepared-transcripts/${files()[0]}`).mode & 0o777, 0o600)
   forgetKeptTail('one')

@@ -23,7 +23,7 @@ async function readers() {
   const { resident, spilled } = pool.usage()
   console.log(JSON.stringify({ resident, spilled, rss: process.memoryUsage.rss() }))
   assert.equal(resident + spilled, 60 * 1024 ** 2)
-  if (process.env.TUI_SOURCE_STORE_MEMORY_ONLY !== '1') assert.equal(resident, 2 * 1024 ** 2)
+  if (process.env.TUI_SOURCE_STORE_MEMORY_ONLY !== '1') assert.equal(resident, 512 * 1024)
   for (let i = 0; i < pages.length; i += 37) {
     assert.equal(pool.read(pages[i]!.data)[65535], Math.floor(i / 96) + i % 96)
   }
