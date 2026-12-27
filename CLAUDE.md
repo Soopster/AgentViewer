@@ -491,6 +491,12 @@ diffs, which follow on the same stream (`diffsMayFollow`); a caller that does no
 the reader keeps the row being read in place (`heldTimelineScrollAnchor` and `scrollTopBeforeClamp` in `lib/timelineVirtualizer.ts`).
 `diffsFollowSmoke.ts`, `webLateDiffsSmoke.mjs`. Every window on a session polls at the same moments (`sharedPollDelay`), so they share one read.
 
+**That stream is opened by the press, not by the effect that reads it** (`openMessageStreamEarly` in `messageStream.ts`). An effect runs only after
+the page has been drawn for the new selection, which put 21-48ms before the request on every open. The reader takes the connection over
+with what it already said; one nobody takes is closed. Click to content on a first visit: 85ms originally, 72 without this, 43 with it.
+`webSessionMessageStreamSmoke.ts`. `npm run build` copies `static` and `public` beside the standalone server (`scripts/finishStandaloneBuild.mjs`);
+without them `--production` and the daemon serve a page with no scripts.
+
 **Looking at a session must not start a provider CLI.** `readKnownSlashCommands` answers from what is known, and the whole list is read when the
 composer is used (`useLiveSlashCommands.ts`).
 
@@ -725,6 +731,11 @@ a node rather than hiding it — hide with `false`. Nothing here sets `visible`.
   the queue against the open the user is actually waiting on. The worker's `THREADING_CACHE_LIMIT`
   must stay ≥ reader + panes + `NEIGHBOR_PREFETCH_RADIUS × 2`, or a prefetch round evicts the session
   being read and the cache thrashes itself.
+- **Read-ahead makes a kept copy, not a warm cache** (`prepareAhead` in `threadingWorker.ts`). As shipped (`prefetch: 'next'`) the one
+  session being walked towards is read once this one is drawn, and its delivery is stored where a reopened session's is
+  (`lib/preparedTranscripts.ts`), so opening it is a file read and nothing more is held in memory. Key to finished screen on a first
+  visit: 94 → 46ms, CPU level. The older settings (one or two each side) also fill the worker's caches; that is why read-ahead was
+  once off altogether, which nothing said and no test noticed. `readAheadSmoke.ts`, `preparedTranscriptSmoke.ts`.
 - **The open debounce is adaptive, and that is the point.** `DETAIL_OPEN_DELAY_MS` protects against
   loading a transcript for every session scrubbed past; a session whose detail is already cached and
   mtime-fresh does no read and no reformat, so it opens on the next tick

@@ -20,7 +20,7 @@ import { readTuiSessionReaderState } from '../../../../lib/tui/service'
 import { sameKeys } from '../collections'
 import { type Session } from '../../../../lib/types'
 import { DETAIL_REFRESH_MS } from '../timing'
-import { NEIGHBOR_PREFETCH_DELAY_MS } from '../timing'
+import { NEIGHBOR_PREFETCH_DELAY_MS, NEXT_PREFETCH_DELAY_MS } from '../timing'
 import { type TranscriptSessionLoader } from '../../transcriptSessionLoader'
 import { noteTuiNavLatency } from '../../metricsLogger'
 import { TranscriptDetailCache } from '../../transcriptDetailCache'
@@ -35,7 +35,7 @@ import { type AgentProvider, type RunningSessionRef } from '../../../../lib/type
 import { extractPendingPermissions, type PendingPermission } from '../../../../lib/permissions'
 import { join } from 'node:path'
 import { type LiveTurnBaseline, type RunningRegistryEntry } from '../types'
-import { livePollMs, openDelayMs, prefetchRadius } from '../behavior'
+import { livePollMs, openDelayMs, prefetchRadius, prefetchesNextOnly } from '../behavior'
 import { sameJson } from '../perf'
 import { readTuiSubagentSummaries } from '../../../../lib/tui/reads'
 import { readTuiSubagentSummariesAsync } from '../../sessionDetailWorkerClient'
@@ -329,6 +329,9 @@ export type OverlaySettleEffectContext = {
   prefetchSessionDetail: (session: Session) => Promise<void>
 }
 
+/** The session settled on before this one, which says which way the list is being walked. */
+let settledBefore: string | null = null
+
 export function runOverlaySettleEffect(ctx: OverlaySettleEffectContext) {
   const {
     bootstrapped, committedSessionKey, sidebarSessionEntriesRef, foregroundLoadInFlightRef,
@@ -336,10 +339,18 @@ export function runOverlaySettleEffect(ctx: OverlaySettleEffectContext) {
   } = ctx
   if (!bootstrapped || !committedSessionKey || !prefetchRadius()) return undefined
   let cancelled = false
+  const cameFrom = settledBefore
+  settledBefore = committedSessionKey
   const run = async () => {
     const sessionEntries = sidebarSessionEntriesRef.current
     const idx = sessionEntries.findIndex((session) => sessionKey(session) === committedSessionKey)
     if (idx < 0) return
+    if (prefetchesNextOnly()) {
+      const next = sessionEntries[sessionEntries.findIndex(session => sessionKey(session) === cameFrom) > idx ? idx - 1 : idx + 1]
+      if (cancelled || !next || next.isPending || foregroundLoadInFlightRef.current || pendingForegroundLoadRef.current) return
+      if (selectedSessionKeyRef.current === committedSessionKey) await prefetchSessionDetail(next)
+      return
+    }
     const neighbors: Session[] = []
     for (let distance = 1; distance <= prefetchRadius(); distance++) {
       const below = sessionEntries[idx + distance]
@@ -356,7 +367,7 @@ export function runOverlaySettleEffect(ctx: OverlaySettleEffectContext) {
       await prefetchSessionDetail(neighbor)
     }
   }
-  const timer = setTimeout(() => { void run() }, NEIGHBOR_PREFETCH_DELAY_MS)
+  const timer = setTimeout(() => { void run() }, prefetchesNextOnly() ? NEXT_PREFETCH_DELAY_MS : NEIGHBOR_PREFETCH_DELAY_MS)
   return () => {
     cancelled = true
     clearTimeout(timer)

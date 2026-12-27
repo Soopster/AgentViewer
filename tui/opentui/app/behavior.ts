@@ -7,7 +7,7 @@ import { DOUBLE_CLICK_MS } from './layoutConstants'
 // root, which read the value when they start (or at each tick) rather than re-rendering for it.
 type Behavior = Pick<ViewSpec, 'prefetch' | 'openDelay' | 'idleTickerSpeed' | 'workingSpeed' | 'doubleClick' | 'notifyAfter' | 'gitPoll' | 'livePoll'>
 let current: Behavior = {
-  prefetch: 'off', openDelay: 'default', idleTickerSpeed: 'default', workingSpeed: 'default', doubleClick: 'default',
+  prefetch: 'next', openDelay: 'default', idleTickerSpeed: 'default', workingSpeed: 'default', doubleClick: 'default',
   notifyAfter: 'default', gitPoll: 'default', livePoll: 'default',
 }
 const listeners = new Set<() => void>()
@@ -22,7 +22,7 @@ export function onBehaviorChange(listener: () => void): () => void {
   return () => { listeners.delete(listener) }
 }
 
-const PREFETCH: Record<ViewPrefetch, number> = { off: 0, near: 1, default: NEIGHBOR_PREFETCH_RADIUS }
+const PREFETCH: Record<ViewPrefetch, number> = { off: 0, next: 1, near: 1, default: NEIGHBOR_PREFETCH_RADIUS }
 const OPEN_DELAY: Record<ViewOpenDelay, number> = { instant: 0, default: DETAIL_OPEN_DELAY_MS, patient: 200 }
 const SPEED_FACTOR: Record<ViewAnimationSpeed, number> = { slow: 2, default: 1, fast: 0.5 }
 const DOUBLE_CLICK: Record<ViewDoubleClick, number> = { quick: 250, default: DOUBLE_CLICK_MS, relaxed: 600 }
@@ -31,6 +31,8 @@ const LIVE_POLL: Record<ViewPollRate, number> = { fast: 700, default: REATTACH_P
 const GIT_POLL: Record<ViewPollRate, number> = { fast: 2500, default: COMPOSER_GIT_SUMMARY_POLL_MS, slow: 15_000 }
 
 export const prefetchRadius = (): number => PREFETCH[current.prefetch]
+/** Only the session being moved towards, kept on disk rather than in memory. */
+export const prefetchesNextOnly = (): boolean => current.prefetch === 'next'
 export const openDelayMs = (): number => OPEN_DELAY[current.openDelay]
 /** Scales an animation period: `slow` doubles it, `fast` halves it. */
 export const idleTickerPeriod = (ms: number): number => Math.round(ms * SPEED_FACTOR[current.idleTickerSpeed])

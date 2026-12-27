@@ -69,6 +69,8 @@ export const AWAITING_PERSISTED_TURN_TIMEOUT_MS = 12000
 // means raising the worker's THREADING_CACHE_LIMIT with it — see
 // threadingWorker.ts.
 export const NEIGHBOR_PREFETCH_DELAY_MS = 450
+// Preparing only the next session is one short read, so it can start as soon as this one is drawn.
+export const NEXT_PREFETCH_DELAY_MS = 200
 export const NEIGHBOR_PREFETCH_RADIUS = 2
 export const EXIT_CLEANUP_TIMEOUT_MS = 1500
 // Metadata refresh is intentionally slow because Claude control queries are

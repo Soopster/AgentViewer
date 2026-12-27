@@ -767,6 +767,8 @@ type WarmRequest = {
   density: TuiDensity
   showToolCalls: boolean
   options?: TranscriptCardOptions
+  /** Only make a kept copy; hold nothing in memory when there cannot be one. */
+  diskOnly?: boolean
   resolve: () => void
   reject: (error: Error) => void
 }
@@ -865,6 +867,7 @@ function dispatchWarm(request: WarmRequest): Promise<void> {
     w.postMessage({
       kind: 'warm',
       id,
+      diskOnly: request.diskOnly,
       session: request.session,
       density: request.density,
       showToolCalls: request.showToolCalls,
@@ -1015,11 +1018,12 @@ export function warmTranscriptAsync(
   density: TuiDensity,
   showToolCalls: boolean,
   options?: TranscriptCardOptions,
+  diskOnly = false,
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     warmQueue.push({
       key: JSON.stringify(['warm', cacheKey(session), variantKey(density, showToolCalls, options)]),
-      request: { session, density, showToolCalls, options, resolve, reject },
+      request: { session, density, showToolCalls, options, diskOnly, resolve, reject },
     })
   })
 }

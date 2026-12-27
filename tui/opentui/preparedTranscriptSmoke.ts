@@ -12,6 +12,11 @@ const [step] = process.argv.slice(2)
 if (step) {
   const { readAndBuildTranscriptAsync, retainTranscriptSession } = await import('./threadingWorkerClient')
   const session = { provider: 'claude' as const, sessionId, cwd: process.cwd() }
+  if (step === 'ahead') {
+    const { warmTranscriptAsync } = await import('./threadingWorkerClient')
+    await warmTranscriptAsync(session as never, 'balanced', true, undefined, true)
+    process.exit(0)
+  }
   if (step === 'delete') {
     const { deleteViewSession } = await import('../../lib/sessionReads')
     await deleteViewSession(sessionId, 'claude')
@@ -72,6 +77,15 @@ try {
   const uncached = open('read', { AGENT_VIEWER_PREPARED_TRANSCRIPTS: '0' })
   assert.deepEqual(stored(), [], 'turned off, it still stored a transcript')
   assert.equal(uncached.raw.length, 60)
+  // Made ready before it is opened (the session list's read-ahead): opening it writes nothing.
+  open('ahead')
+  const ahead = stored()
+  assert.equal(ahead.length, 1, 'read-ahead kept nothing')
+  open('ahead')
+  assert.deepEqual(stored(), ahead, 'read-ahead made a copy it already had')
+  assert.deepEqual(open('read'), uncached, 'a session made ready differs from the one read')
+  assert.deepEqual(stored(), ahead, 'a session made ready was read again when it was opened')
+  rmSync(cache, { recursive: true })
   assert.deepEqual(open('read'), uncached)
   const first = stored()
   assert.equal(first.length, 1, 'the first open stored nothing')

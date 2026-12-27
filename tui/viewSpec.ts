@@ -95,7 +95,7 @@ export type ViewStickyPromptLabel = 'prompt' | 'bar' | 'none'
 /** How often streamed text is drawn in the terminal. Auto follows the terminal (about every 16ms, slower on Windows Terminal). */
 export type ViewStreamRefresh = 'auto' | 'fast' | 'smooth' | 'relaxed' | 'slow'
 /** Behaviour: how much the app reads ahead, how often it polls and how fast it animates. Each default is what shipped. */
-export type ViewPrefetch = 'off' | 'near' | 'default'
+export type ViewPrefetch = 'off' | 'next' | 'near' | 'default'
 export type ViewOpenDelay = 'instant' | 'default' | 'patient'
 export type ViewAnimationSpeed = 'slow' | 'default' | 'fast'
 export type ViewDoubleClick = 'quick' | 'default' | 'relaxed'
@@ -484,7 +484,7 @@ const CARDS: ViewSpec = {
   density: null, transcriptWidth: null, showToolCalls: null, diffLayout: null, lightweight: null, stickyHeaders: null,
   toolbarIconSet: null, transcriptIconSet: null, scrollbarIconSet: 'standard', windowIconSet: null, popupIconSet: null, workspaceIconSet: null,
   composerIconSet: null, tabIconSet: null, railIconSet: null,
-  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', agentList: 'strip', agentWaiting: false, stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow', toolsRow: 'all', toolsLatest: 'all', toolsLabel: 'default', toolsMarks: 'default', toolsSeparator: 'spaces', fleetLabel: 'fleet', composerPlaceholder: 'default', wording: 'default', prefetch: 'off', openDelay: 'default', idleTickerSpeed: 'default', workingSpeed: 'default', doubleClick: 'default', notifyAfter: 'default', gitPoll: 'default', livePoll: 'default', streamRefresh: 'auto', streamReveal: 'live',
+  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', agentList: 'strip', agentWaiting: false, stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow', toolsRow: 'all', toolsLatest: 'all', toolsLabel: 'default', toolsMarks: 'default', toolsSeparator: 'spaces', fleetLabel: 'fleet', composerPlaceholder: 'default', wording: 'default', prefetch: 'next', openDelay: 'default', idleTickerSpeed: 'default', workingSpeed: 'default', doubleClick: 'default', notifyAfter: 'default', gitPoll: 'default', livePoll: 'default', streamRefresh: 'auto', streamReveal: 'live',
   composerPrompt: 'auto', permissionGlyphs: 'default', railSelectedMarker: '▎', railActivityGlyphs: 'default', railPinGlyphs: 'stars', railSettledMarker: '✓', railFoldMarkers: 'triangles',
 }
 const STREAM: ViewSpec = {
@@ -1038,8 +1038,8 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   // Behaviour
   { key: 'lightweight', section: 'Behaviour', label: 'Lightweight', help: 'Pin lightweight windows: folded cards, last page mounted.',
     options: [INHERIT, { value: true, label: 'on' }, { value: false, label: 'off' }] },
-  { key: 'prefetch', section: 'Behaviour', label: 'Read-ahead', help: 'How many neighbouring sessions are warmed so they open at once. Off saves memory and CPU.',
-    options: [{ value: 'off', label: 'off' }, { value: 'near', label: 'one each side' }, { value: 'default', label: 'two each side' }] },
+  { key: 'prefetch', section: 'Behaviour', label: 'Read-ahead', help: 'Which neighbouring sessions are made ready so they open at once. The next one is kept on disk; one or two each side are also held in memory.',
+    options: [{ value: 'off', label: 'off' }, { value: 'next', label: 'the next one' }, { value: 'near', label: 'one each side' }, { value: 'default', label: 'two each side' }] },
   { key: 'openDelay', section: 'Behaviour', label: 'Open delay', help: 'How long a session waits before it loads while you move through the list.',
     options: [{ value: 'instant', label: 'instant' }, { value: 'default', label: '70ms' }, { value: 'patient', label: '200ms' }] },
   { key: 'livePoll', section: 'Behaviour', label: 'Live-turn check', help: 'How often the app looks for turns running elsewhere. Slower is cheaper.',

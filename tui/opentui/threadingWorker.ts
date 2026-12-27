@@ -104,6 +104,7 @@ type SessionsRequest = {
 type WarmRequest = {
   kind: 'warm'
   id: number
+  diskOnly?: boolean
   session: Session
   density: TuiDensity
   showToolCalls: boolean
@@ -396,6 +397,48 @@ async function readPreparedWindow({ sessionId, params, provider, providerInstanc
   const revision = await readTuiTranscriptRevision(opened.session)
   const prepared = revision && await loadPrepared(opened.session, opened.cardsVariant, revision)
   return prepared ? preparedTail(prepared, params.limit) : null
+}
+
+/** The revision each kept copy was last seen at, so passing a session again does not open its file. */
+const knownPrepared = new Map<string, string>()
+function notePrepared(key: string, cardsVariant: string, revision: string) {
+  const known = `${key}|${cardsVariant}|${blockParsersVersion()}`
+  knownPrepared.delete(known)
+  knownPrepared.set(known, revision)
+  if (knownPrepared.size > 200) knownPrepared.delete(knownPrepared.keys().next().value!)
+}
+
+/**
+ * Makes the kept copy of a session that may be opened next, so opening it is a file read. False when
+ * none can be kept (a provider without revisions, a transcript still being written, or one this
+ * worker already holds); the caller then warms the ordinary caches.
+ */
+async function prepareAhead({ session, density, showToolCalls, separateTurnDurations = false }: WarmRequest): Promise<boolean> {
+  const key = cacheKey(session)
+  if (!preparedDeliveries || lastSentByKey.has(key) || threadingCacheByKey.has(key)) return false
+  const cardsVariant = cardsVariantKey(density, showToolCalls, separateTurnDurations)
+  const revision = await readTuiTranscriptRevision(session)
+  if (!revision) return false
+  if (knownPrepared.get(`${key}|${cardsVariant}|${blockParsersVersion()}`) === revision) return true
+  if (await loadPrepared(session, cardsVariant, revision)) {
+    notePrepared(key, cardsVariant, revision)
+    return true
+  }
+  const { info, rawMessages, externalWriter, provisional } = await readTuiSessionDetailSource(session, { diffsMayFollow: true })
+  if (externalWriter || provisional) return false
+  localPluginDiscovery()
+  const threaded = buildThreadedMessages(rawMessages)
+  const cards = await formatCards(key, threaded, density, showToolCalls, true, separateTurnDurations)
+  const bytes = encodePrepared({
+    revision, currentModel: info?.currentModel ?? null, fingerprint: coldTranscriptFingerprint(rawMessages),
+    turnDurationLabels: separateTurnDurations ? turnDurationLabelsFor(threaded, showToolCalls) : undefined,
+    estimatedRetainedBytes: workerTranscriptBytes(info, rawMessages, threaded, cards),
+    source: packTranscriptSource(rawMessages, threaded, cards, threaded, rawMessages),
+  })
+  if (!bytes) return false
+  await storePrepared(session, cardsVariant, bytes)
+  notePrepared(key, cardsVariant, revision)
+  return true
 }
 
 function evictWorkerSession(key: string) {
@@ -797,6 +840,10 @@ self.onmessage = async (event) => {
       return
     }
     if (data.kind === 'warm') {
+      if (await prepareAhead(data) || data.diskOnly) {
+        self.postMessage({ id: data.id, ok: true, warmed: true })
+        return
+      }
       const { info: _info, rawMessages } = await readTuiSessionDetailSource(data.session, { diffsMayFollow: true })
       const { threaded, messages: aligned } = threadMessages(data.session, rawMessages)
       // Populates this worker's per-message card cache for the variant the

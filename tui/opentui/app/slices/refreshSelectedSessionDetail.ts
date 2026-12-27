@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { prefetchesNextOnly } from '../behavior'
 import { type Cell, type ReadableCell } from '../../cell'
 import type { LiveTranscriptStore } from '../../liveTurn'
 import type { RefObject } from 'react'
@@ -171,7 +172,7 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     }
     backgroundRefreshInFlightRef.current.add(key)
     try {
-      await warmTranscriptAsync(session, densityRef.current, showToolCallsRef.current)
+      await warmTranscriptAsync(session, densityRef.current, showToolCallsRef.current, undefined, prefetchesNextOnly())
     } catch {
       // Best-effort: a failed warm just means the eventual open pays the
       // normal read (which surfaces its own error if it also fails).
