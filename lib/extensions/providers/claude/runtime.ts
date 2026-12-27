@@ -6,6 +6,7 @@ import { parseQuestionAnswers, parseAttachments, parseEffort, parseTurnRequestId
 import { steerViewSession } from '../../../sessionSteering'
 import { listPendingProviderPermissionPayloads } from '../../../sessionControlPlane'
 import { claudeArtifactStore } from "../../../claudeArtifactStore";
+import { noteShellEdit } from "../../../claudeShellEditNotes";
 import { readClaudeMcpApp } from "../../../claudeMcpApps";
 import { askPluginsAboutPermission } from "../../../plugins/permissionBridge";
 import { coordinatorPermissionToken } from "../../../coordinatorNativePermission";
@@ -1530,8 +1531,10 @@ export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promis
                         }
                         catch { /* observer-only signal */ }
                     }
-                    if (msg.type === 'user')
+                    if (msg.type === 'user') {
+                        noteShellEdit(messageSessionId ?? sessionId, msg);
                         await claudeArtifactStore.capture(messageSessionId ?? sessionId, msg).catch(() => { });
+                    }
                     noteClaudeSubagentMessage(messageSessionId ?? sessionId, currentProviderInstanceId('claude'), msg);
                     noteClaudeCommandsChanged(messageSessionId ?? sessionId, msg);
                     const resultError = msg.type === 'result'

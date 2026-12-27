@@ -18,6 +18,7 @@ import { readRemoteWorkingSubagents, readTuiComposerOptions, readTuiSessionMetad
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
 import { sameThreadedMessage } from './messageFingerprint'
 import { takeTranscriptWorker } from './transcriptWorkerProcess'
+import { onShellEditNote } from '../../lib/claudeShellEditNotes'
 import { readPluginSettings, subscribePluginEnablement } from '../../lib/plugins/enablement'
 import { restoreDeliveredPrefix } from './transcriptDelivery'
 
@@ -167,6 +168,7 @@ subscribePluginEnablement(() => {
   pageFlights.clear()
   worker?.postMessage({ kind: 'plugin-settings', settings: readPluginSettings() })
 })
+onShellEditNote(note => worker?.postMessage({ kind: 'shell-edit', note }))
 let requestCounter = 0
 const sessionBudget = mainTranscriptBudget
 let lastHeadroom = TRANSCRIPT_CACHE_BYTES

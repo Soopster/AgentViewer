@@ -55,6 +55,7 @@ import { sameFingerprintedValue, sameSessionMessageContent, seedAppendedMessages
 import { startRawHeapSampler, reportWorkerHeap } from './workerHeapProbe'
 import { disallowCodexModelResume } from '../../lib/codexThreads'
 import { getSessionAdapter } from '../../lib/adapters/registry'
+import { applyShellEditNote, type ShellEditNote } from '../../lib/claudeShellEditNotes'
 import { getConfiguredProvider } from '../../lib/providerState'
 import { isRemoteAttached } from '../../lib/tui/remote'
 import { encodePrepared, loadPrepared, preparedDeliveries, preparedTail, storePrepared } from './preparedDelivery'
@@ -141,7 +142,7 @@ type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; sess
 type EarlierRequest = { kind: 'earlier'; id: number; session: Session }
 type SessionWindowRequest = { kind: 'session-window'; id: number; sessionId: string; params: MessageListParams; provider: AgentProvider; providerInstanceId?: string }
 type SessionInfoRequest = { kind: 'session-info'; id: number; sessionId: string; provider: AgentProvider; providerInstanceId?: string }
-type WorkerRequest = { kind: 'release-code' } | { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | WorkingSubagentsRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
+type WorkerRequest = { kind: 'release-code' } | { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | { kind: 'shell-edit'; note: ShellEditNote } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | WorkingSubagentsRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
 
 type WorkerResponse = (
   | { id: number; ok: true; page: PageRange }
@@ -667,6 +668,10 @@ self.onmessage = async (event) => {
   if (data.kind === 'plugin-settings') {
     pages.clear()
     applyPluginSettings(data.settings)
+    return
+  }
+  if (data.kind === 'shell-edit') {
+    applyShellEditNote(data.note)
     return
   }
   reportWorkerHeap('threading')

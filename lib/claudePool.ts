@@ -125,6 +125,7 @@ import {
 } from './claudeHarness'
 import { claudeArtifactStore } from './claudeArtifactStore'
 import { clearClaudeSubagents, noteClaudeSubagentMessage } from './liveSubagents'
+import { noteShellEdit } from './claudeShellEditNotes'
 import { noteClaudeCommandsChanged } from './claudeCommandsStore'
 import { createClaudeViewerQueryExtensions, reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeViewerIntegration'
 import {
@@ -922,7 +923,10 @@ class ClaudePool {
         // ordering honest even when no run() subscriber is attached (e.g. a
         // steered follow-up turn the CLI started after the stream detached).
         entry.lastActivityAt = Date.now()
-        if (message.type === 'user') await claudeArtifactStore.capture(entry.sessionId, message).catch(() => {})
+        if (message.type === 'user') {
+          noteShellEdit(entry.sessionId, message)
+          await claudeArtifactStore.capture(entry.sessionId, message).catch(() => {})
+        }
         // An init frame can repeat on every turn. Surface each distinct load
         // failure once for this process, including an init received before a
         // run() subscriber attaches. Keep the original frame in the stream.

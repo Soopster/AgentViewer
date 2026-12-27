@@ -3,6 +3,7 @@
 import { DARK_THEME } from '../tui/theme'
 import assert from 'node:assert/strict'
 import { applyClaudeLiveToolResults, extractClaudeStreamToolResults, normalizeClaudeHistoryMessages } from '../lib/claudeMapper'
+import { noteShellEdit, onShellEditNote } from '../lib/claudeShellEditNotes'
 import { claudeShellEditsDue, claudeShellEditsOwed, hydrateClaudeShellEdits, type ReadEntries } from '../lib/claudeShellEdits'
 import { attachShellFileChanges, readShellFileChanges } from '../lib/shellFileChanges'
 import { buildThreadedMessages } from '../lib/threading'
@@ -86,6 +87,22 @@ assert.equal(await shown(4), 3)
 assert.equal(await shown(4, true), 4, 'the end of the turn is looked up at once')
 assert.equal(claudeShellEditsOwed('live'), false)
 assert.equal(await shown(12), 12, 'calls are never owed past what the web sends again')
+
+// A turn that runs here says what its commands did, so its transcript is not read again for them.
+const heard: string[] = []
+const stopListening = onShellEditNote(note => { heard.push(note.callId) })
+const frame = (id: string, extra: object) => ({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] }, tool_use_result: { stdout: 'ok', stderr: '', ...extra } })
+passes = 0
+noteShellEdit('own', frame('c0', {}))
+assert.deepEqual(heard, [], 'a stream that has shown no diff yet proves nothing')
+noteShellEdit('own', frame('c0', report))
+noteShellEdit('own', frame('c1', {}))
+assert.deepEqual(heard, ['c0', 'c1'])
+assert.equal(await shown(2, true, 'own'), 1)
+assert.equal(passes, 0, 'both calls are known')
+assert.equal(await shown(3, true, 'own'), 2)
+assert.equal(passes, 1, 'a call nobody heard of is still looked up')
+stopListening()
 
 const threaded = buildThreadedMessages(history)
 const card = formatTranscriptCards(threaded).find(entry => entry.category === 'diff')!

@@ -1,21 +1,18 @@
 // The diffs of files a Claude session changed from the shell. getSessionMessages()
 // drops the sidecar that carries them, so they are read from the entries the SDK
 // hands to a session store. That is a second pass over the transcript, so each
-// Bash call is looked up once, and only when it could have written something.
+// Bash call is looked up once, and only when it could have written something and
+// no turn running here has said what it did.
 import { getSessionMessages, importSessionToStore } from '@anthropic-ai/claude-agent-sdk'
 import { claudeSessionStoreOptions } from './claudeSessionStore'
+import { keepShellEdits, knownShellEdits, shellEditKey as sessionKey, shellEditSessions } from './claudeShellEditNotes'
 import { registerProviderDiagnostics } from './providerDiagnostics'
-import { currentProviderInstanceId } from './providerInstances'
 import { readShellFileChanges, type ShellFileChanges } from './shellFileChanges'
 import { summarizeShellCommand } from './shellSummary'
 import type { ApiMessage, ContentBlock, SessionMessage, ToolResultBlock } from './types'
 
 type Entry = Record<string, unknown>
 export type ReadEntries = (sessionId: string, includeSubagents: boolean, visit: (entry: Entry) => void) => Promise<void>
-
-const MAX_SESSIONS = 8
-// null: looked up, and nothing was recorded for the call.
-const known = new Map<string, Map<string, ShellFileChanges | null>>()
 
 // A pass reads the transcript from its start, so in a long session one per finished command is most of
 // what following a running turn costs. While the turn runs, passes wait in proportion to the last one.
@@ -26,8 +23,6 @@ const MAX_WAIT_MS = 15_000
 const MAX_OWED = 8
 type Pace = { notBefore: number; owed: boolean }
 const paces = new Map<string, Pace>()
-
-const sessionKey = (sessionId: string) => `${currentProviderInstanceId('claude')}:${sessionId}`
 
 /** The last read left out diffs, so it must not be kept as the finished transcript. */
 export const claudeShellEditsOwed = (sessionId: string) => paces.get(sessionKey(sessionId))?.owed === true
@@ -79,25 +74,27 @@ function onlyReads(command: unknown): boolean {
 
 /** `live`: the messages are the session's current end, read again whenever it grows. */
 export async function hydrateClaudeShellEdits(sessionId: string, messages: SessionMessage[], read: ReadEntries = readEntries, live = false): Promise<SessionMessage[]> {
+  const key = sessionKey(sessionId)
+  const found = knownShellEdits(key) ?? new Map<string, ShellFileChanges | null>()
   const candidates = new Set<string>()
   for (const message of messages) {
     for (const block of blocksOf(message)) {
       if (block.type !== 'tool_use') continue
       const call = block as { id?: unknown; name?: unknown; input?: { command?: unknown } }
-      if (call.name === 'Bash' && typeof call.id === 'string' && !onlyReads(call.input?.command)) candidates.add(call.id)
+      if (call.name !== 'Bash' || typeof call.id !== 'string' || found.has(call.id)) continue
+      if (onlyReads(call.input?.command)) found.set(call.id, null)
+      else candidates.add(call.id)
     }
   }
-  if (!candidates.size) return messages
+  if (!candidates.size && !found.size) return messages
 
-  const key = sessionKey(sessionId)
-  const found = known.get(key) ?? new Map<string, ShellFileChanges | null>()
   const wanted = new Set<string>()
   let inSubagent = false
   for (const message of messages) {
     for (const block of blocksOf(message)) {
       if (block.type !== 'tool_result') continue
       const id = (block as ToolResultBlock).tool_use_id
-      if (!candidates.has(id) || found.has(id)) continue
+      if (!candidates.has(id)) continue
       wanted.add(id)
       inSubagent ||= message.origin?.kind.startsWith('subagent:') === true
     }
@@ -123,13 +120,8 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
       if (live) paces.set(key, { notBefore: performance.now() + Math.min(MAX_WAIT_MS, (performance.now() - started) * IDLE_PER_PASS), owed: false })
     } catch { /* The transcript still reads without its diffs; the next read asks again. */ }
   }
-  known.delete(key)
-  known.set(key, found)
-  while (known.size > MAX_SESSIONS) {
-    const oldest = known.keys().next().value!
-    known.delete(oldest)
-    paces.delete(oldest)
-  }
+  keepShellEdits(key, found)
+  for (const old of paces.keys()) if (!knownShellEdits(old)) paces.delete(old)
 
   return messages.map(message => {
     let changed = false
@@ -143,4 +135,4 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
   })
 }
 
-registerProviderDiagnostics('claude:shellEdits', () => ({ sessions: known.size }))
+registerProviderDiagnostics('claude:shellEdits', () => ({ sessions: shellEditSessions() }))
