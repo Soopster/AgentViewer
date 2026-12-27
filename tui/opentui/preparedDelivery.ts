@@ -25,6 +25,8 @@ export const preparedDeliveries = PREPARED_TRANSCRIPTS && Boolean(bun?.zstdCompr
 
 export type PreparedDelivery = {
   revision: string
+  /** Its shell diffs are still to be looked up. */
+  provisional?: boolean
   /** The model the transcript names, for a session record that has none. */
   currentModel: string | null
   fingerprint: string
@@ -36,7 +38,9 @@ export type PreparedDelivery = {
 function preparedKey(session: Session, cardsVariant: string): PreparedKey {
   // Plugins and mods decide how some blocks are drawn.
   const plugins = createHash('sha256').update(JSON.stringify([readPluginSettings(), localPluginDiscovery()])).digest('hex')
-  return { sessionId: session.sessionId, variant: JSON.stringify([TUI_BUILD, bun!.version, session.provider ?? 'claude', session.providerInstanceId, cardsVariant, plugins]) }
+  const provider = session.provider ?? 'claude'
+  // A row that names no instance is the default one, which others name after the provider.
+  return { sessionId: session.sessionId, variant: JSON.stringify([TUI_BUILD, bun!.version, provider, session.providerInstanceId ?? provider, cardsVariant, plugins]) }
 }
 
 function jsc(): { serialize(data: unknown): ArrayBuffer; deserialize(data: Uint8Array): unknown } { return require('bun:jsc') }
@@ -63,7 +67,7 @@ export async function loadPrepared(session: Session, cardsVariant: string, revis
 }
 
 /** The last `limit` messages, decoding only the pages they are on. */
-export function preparedTail({ source }: PreparedDelivery, limit: number): SessionMessageWindow {
+export function preparedTail({ source, provisional }: PreparedDelivery, limit: number): SessionMessageWindow {
   const total = source.rawMessages.length
   const offset = Math.max(0, total - limit)
   installImages(source)
@@ -73,5 +77,5 @@ export function preparedTail({ source }: PreparedDelivery, limit: number): Sessi
     const rows = readDeliveryPage<SessionMessage>(page)
     for (let i = Math.max(0, offset - page.start); i < page.count; i++) messages[page.start + i - offset] = rows[i]!
   }
-  return { offset, total, messages }
+  return { offset, total, messages, ...provisional && { provisional } }
 }

@@ -4,7 +4,7 @@
 // SDK reads it: a finished agent's last message says its turn ended, and a working one's last tool call says
 // what it is doing.
 import { getSessionMessages, getSubagentMessages, listSubagents } from '@anthropic-ai/claude-agent-sdk'
-import { claudeSessionStoreOptions } from './claudeSessionStore'
+import { claudeSessionOptions } from './claudeSessionFolder'
 import { mapConcurrent } from './adapters/shared'
 import { subagentActivityOfTool, type StoredSubagent } from './subagentActivity'
 
@@ -56,7 +56,7 @@ export function readWorkingSubagent(rows: readonly unknown[], now: number): { la
  * answer yet, so it is matched on the prompt the agent starts with, which a compaction of the agent removes.
  */
 async function readTasks(sessionId: string, prompts: ReadonlyMap<string, string>, tasks: Map<string, Task>) {
-  const blocks = (await getSessionMessages(sessionId, claudeSessionStoreOptions()) as Row[]).flatMap(blocksOf)
+  const blocks = (await getSessionMessages(sessionId, claudeSessionOptions(sessionId)) as Row[]).flatMap(blocksOf)
   const calls = blocks.filter(block => block.type === 'tool_use' && (block.name === 'Agent' || block.name === 'Task'))
   const callIds = new Set(calls.map(call => call.id))
   const launches = new Map<string, string>()
@@ -74,11 +74,11 @@ async function readTasks(sessionId: string, prompts: ReadonlyMap<string, string>
 
 async function read(sessionId: string, entry: Known): Promise<StoredSubagent[]> {
   const now = Date.now()
-  const ids = await listSubagents(sessionId, claudeSessionStoreOptions()).catch(() => [] as string[])
+  const ids = await listSubagents(sessionId, claudeSessionOptions(sessionId)).catch(() => [] as string[])
   const candidates = ids.filter(id => !(now - (entry.finishedAt.get(id) ?? 0) < FINISHED_RECHECK_MS))
   const prompts = new Map<string, string>()
   const working = (await mapConcurrent(candidates, 4, async id => {
-    const rows = await getSubagentMessages(sessionId, id, claudeSessionStoreOptions()).catch(() => null)
+    const rows = await getSubagentMessages(sessionId, id, claudeSessionOptions(sessionId)).catch(() => null)
     const state = rows && readWorkingSubagent(rows, now)
     if (!state) { if (rows?.length) entry.finishedAt.set(id, now); return null }
     entry.finishedAt.delete(id)

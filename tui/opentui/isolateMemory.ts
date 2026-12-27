@@ -29,20 +29,27 @@ const GROWTH_BYTES = 4 * 1024 * 1024
 /**
  * Collects garbage once work has stopped for `settleMs`, if enough has built up. The engine only
  * collects when it allocates, so what a burst leaves behind otherwise stays until the next one.
+ *
+ * A collection walks everything that is live, however little there is to free. With `later`, less than
+ * `soonBytes` waits for a longer quiet, so walking down a list costs one at the end and not one a session.
  */
-export function createIdleCollector(settleMs: number, collect = () => runtime?.gc(true), read = heapBytes) {
+export function createIdleCollector(settleMs: number, later?: { laterMs: number; soonBytes: number }, collect = () => runtime?.gc(true), read = heapBytes) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let settled = 0
+  const wait = (ms: number, atLeast: number, next?: () => void) => {
+    timer = setTimeout(() => {
+      if (read() - settled < atLeast) return next?.()
+      collect()
+      settled = read()
+    }, ms)
+    timer.unref?.()
+  }
   return {
     /** Something was just read, formatted or drawn. */
     worked() {
       clearTimeout(timer)
-      timer = setTimeout(() => {
-        if (read() - settled < GROWTH_BYTES) return
-        collect()
-        settled = read()
-      }, settleMs)
-      timer.unref?.()
+      if (later) wait(settleMs, later.soonBytes, () => wait(later.laterMs - settleMs, GROWTH_BYTES))
+      else wait(settleMs, GROWTH_BYTES)
     },
   }
 }

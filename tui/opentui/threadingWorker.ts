@@ -241,6 +241,8 @@ const leases = new TranscriptWorkerLeases(sessionBudget, trimSessionBudget)
 // counts in WorkerResponse. These hold references into threadingCacheByKey /
 // cardCacheByKey content, so the marginal memory is three array spines.
 type LastSentDetail = {
+  /** Sent without the diffs of its shell commands, which are still to be looked up. */
+  provisional?: boolean
   /** What the provider called the transcript this was made from, and what it said of the model. */
   revision?: string | null
   currentModel?: string | null
@@ -372,7 +374,7 @@ function cacheKey(session: Session): string {
 // An open pane still owns the delivered arrays after a worker eviction.
 // Keep just enough to validate that delivery on a subsequent idle poll.
 // Never keep raw messages, cards or per-message fingerprints here.
-type ColdDelivery = Pick<LastSentDetail, 'revision' | 'currentModel' | 'parserVersion' | 'validation' | 'deliveryToken' | 'requestId' | 'cardsVariant' | 'estimatedRetainedBytes'> & {
+type ColdDelivery = Pick<LastSentDetail, 'provisional' | 'revision' | 'currentModel' | 'parserVersion' | 'validation' | 'deliveryToken' | 'requestId' | 'cardsVariant' | 'estimatedRetainedBytes'> & {
   count: number
   fingerprint: string
 }
@@ -397,6 +399,13 @@ async function readPreparedWindow({ sessionId, params, provider, providerInstanc
   const revision = await readTuiTranscriptRevision(opened.session)
   const prepared = revision && await loadPrepared(opened.session, opened.cardsVariant, revision)
   return prepared ? preparedTail(prepared, params.limit) : null
+}
+
+/** Its shell diffs were looked up and there were none: the kept copy is complete after all. */
+async function completePrepared(session: Session, cardsVariant: string, revision: string | null) {
+  const prepared = preparedDeliveries && revision ? await loadPrepared(session, cardsVariant, revision) : null
+  const bytes = prepared?.provisional && encodePrepared({ ...prepared, provisional: undefined })
+  if (bytes) await storePrepared(session, cardsVariant, bytes)
 }
 
 /** The revision each kept copy was last seen at, so passing a session again does not open its file. */
@@ -425,12 +434,12 @@ async function prepareAhead({ session, density, showToolCalls, separateTurnDurat
     return true
   }
   const { info, rawMessages, externalWriter, provisional } = await readTuiSessionDetailSource(session, { diffsMayFollow: true })
-  if (externalWriter || provisional) return false
+  if (externalWriter) return false
   localPluginDiscovery()
   const threaded = buildThreadedMessages(rawMessages)
   const cards = await formatCards(key, threaded, density, showToolCalls, true, separateTurnDurations)
   const bytes = encodePrepared({
-    revision, currentModel: info?.currentModel ?? null, fingerprint: coldTranscriptFingerprint(rawMessages),
+    revision, provisional, currentModel: info?.currentModel ?? null, fingerprint: coldTranscriptFingerprint(rawMessages),
     turnDurationLabels: separateTurnDurations ? turnDurationLabelsFor(threaded, showToolCalls) : undefined,
     estimatedRetainedBytes: workerTranscriptBytes(info, rawMessages, threaded, cards),
     source: packTranscriptSource(rawMessages, threaded, cards, threaded, rawMessages),
@@ -693,16 +702,21 @@ function settlePageBuilds() {
 
 const pages = new TranscriptPages()
 // Soon after the last answer: a read leaves the parsed transcript behind, which is most of this heap.
-const collector = createIdleCollector(400)
+const collector = createIdleCollector(400, { laterMs: 3_000, soonBytes: 32 * 1024 * 1024 })
 const earlierRequested = new Set<string>()
 // A long session is first shown without the diffs of its shell commands, which take a second pass
-// over it, and the next poll brings them: one that is only passed on the way to another needs none.
-const lookedAt = new Set<string>()
+// over it, and a poll brings them once it has been on screen a moment: one that is only passed on
+// the way to another needs none, however often it is asked for meanwhile.
+const DIFFS_FOLLOW_MS = 1_200
+const lookedAt = new Map<string, number>()
+function noteLook(key: string) {
+  lookedAt.delete(key)
+  lookedAt.set(key, performance.now())
+  if (lookedAt.size > 100) lookedAt.delete(lookedAt.keys().next().value!)
+}
 function firstLook(key: string): boolean {
-  if (lookedAt.has(key)) return false
-  lookedAt.add(key)
-  if (lookedAt.size > 100) lookedAt.delete(lookedAt.values().next().value!)
-  return true
+  if (!lookedAt.has(key)) noteLook(key)
+  return performance.now() - lookedAt.get(key)! < DIFFS_FOLLOW_MS
 }
 const pageJobs = new Map<number, AbortController>()
 
@@ -985,26 +999,30 @@ self.onmessage = async (event) => {
     // Asked before the read, so a write landing in between makes the next poll read again.
     const revision = await readTuiTranscriptRevision(data.session)
     if (revision && baseline?.revision === revision && baseline.deliveryToken === data.previousDeliveryToken
-      && baseline.cardsVariant === cardsVariant && baseline.parserVersion === blockParsersVersion()) {
+      && baseline.cardsVariant === cardsVariant && baseline.parserVersion === blockParsersVersion()
+      && (!baseline.provisional || firstLook(sessionCacheKey))) {
       baseline.requestId = Math.max(baseline.requestId, data.id)
       self.postMessage({ id: data.id, ok: true, info: await readTuiSessionInfo(data.session, baseline.currentModel), unchanged: true,
-        deliveryToken: baseline.deliveryToken, estimatedRetainedBytes: baseline.estimatedRetainedBytes })
+        deliveryToken: baseline.deliveryToken, estimatedRetainedBytes: baseline.estimatedRetainedBytes, provisional: baseline.provisional })
       return
     }
-    if (preparedDeliveries && revision && !lastSentByKey.has(sessionCacheKey) && !threadingCacheByKey.has(sessionCacheKey)) {
+    // Still on screen without its diffs: read it for them, or the kept copy would answer for ever.
+    const stayed = baseline?.provisional === true && !firstLook(sessionCacheKey)
+    if (!stayed && preparedDeliveries && revision && !lastSentByKey.has(sessionCacheKey) && !threadingCacheByKey.has(sessionCacheKey)) {
       const prepared = await loadPrepared(data.session, cardsVariant, revision)
       if (prepared) {
-        const { source, turnDurationLabels, estimatedRetainedBytes, currentModel } = prepared
+        const { source, turnDurationLabels, estimatedRetainedBytes, currentModel, provisional } = prepared
+        if (provisional && !baseline?.provisional) noteLook(sessionCacheKey)
         const info = await readTuiSessionInfo(data.session, currentModel)
         openedPrepared.delete(preparedWindowKey(data.session.sessionId, data.session.provider))
         openedPrepared.set(preparedWindowKey(data.session.sessionId, data.session.provider), { session: data.session, cardsVariant })
         if (openedPrepared.size > THREADING_CACHE_LIMIT) openedPrepared.delete(openedPrepared.keys().next().value!)
         rememberColdDelivery(sessionCacheKey, {
-          revision, currentModel, requestId: data.id, deliveryToken: data.id, cardsVariant, estimatedRetainedBytes,
+          provisional, revision, currentModel, requestId: data.id, deliveryToken: data.id, cardsVariant, estimatedRetainedBytes,
           parserVersion: blockParsersVersion(), count: source.rawMessages.length, fingerprint: prepared.fingerprint,
         })
         self.postMessage({ id: data.id, ok: true, info, ...source, deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0,
-          turnDurationLabels, estimatedRetainedBytes })
+          turnDurationLabels, estimatedRetainedBytes, provisional })
         return
       }
     }
@@ -1054,7 +1072,9 @@ self.onmessage = async (event) => {
       && matchesColdTranscript(rawMessages, cold.fingerprint)) {
       cold.validation = validation
       cold.requestId = data.id
-      cold.revision = provisional ? null : revision
+      cold.revision = revision
+      if (cold.provisional && !provisional) void completePrepared(data.session, cardsVariant, revision)
+      cold.provisional = provisional
       // Only the freshly read source is temporary. Ask Bun to collect it
       // asynchronously in this worker before more large polls pile up.
       if ((cold.estimatedRetainedBytes ?? 0) >= TRANSCRIPT_CACHE_BYTES) {
@@ -1083,7 +1103,8 @@ self.onmessage = async (event) => {
       && alignedMessages === prev.raw
       && threadedMessages === prev.threaded
     ) {
-      if (prev.requestId <= data.id) lastSentByKey.set(sessionCacheKey, { ...prev, requestId: data.id, validation, revision: provisional ? null : revision })
+      if (prev.provisional && !provisional) void completePrepared(data.session, cardsVariant, revision)
+      if (prev.requestId <= data.id) lastSentByKey.set(sessionCacheKey, { ...prev, provisional, requestId: data.id, validation, revision })
       self.postMessage({
         id: data.id,
         ok: true,
@@ -1128,7 +1149,8 @@ self.onmessage = async (event) => {
     if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? cold?.requestId ?? -1) <= data.id) {
       coldDeliveries.delete(sessionCacheKey)
       lastSentByKey.set(sessionCacheKey, {
-        revision: provisional ? null : revision,
+        revision,
+        provisional,
         currentModel: info?.currentModel,
         parserVersion,
         validation,
@@ -1145,6 +1167,7 @@ self.onmessage = async (event) => {
     sessionBudget.touch(sessionCacheKey, estimatedRetainedBytes)
     trimSessionBudget()
     if (canReusePreviousDelivery) {
+      if (prev?.provisional && !provisional) void completePrepared(data.session, cardsVariant, revision)
       self.postMessage({ id: data.id, ok: true, info, unchanged: true, deliveryToken, externalWriter, provisional, estimatedRetainedBytes })
       return
     }
@@ -1163,8 +1186,9 @@ self.onmessage = async (event) => {
       suffixOnly ? transcriptCards.slice(cardsPrefix) : transcriptCards,
       threadedMessages, alignedMessages,
     )
-    // The first read of a session nobody has read since it last changed: keep it for the next.
-    const prepare = preparedDeliveries && revision && !prev && !externalWriter && !provisional
+    // The first read of a session nobody has read since it last changed: keep it for the next. One
+    // kept without its diffs is replaced once they are known.
+    const prepare = preparedDeliveries && revision && !externalWriter && (!prev || (prev.provisional && !provisional))
     sendSource({
       id: data.id,
       ok: true,
@@ -1184,10 +1208,11 @@ self.onmessage = async (event) => {
       // labels can be a patch against prev's; anything else carries them whole.
       turnDurationLabels: suffixOnly ? undefined : turnDurationLabels,
       turnDurationPatch: suffixOnly && turnDurationLabels ? turnDurationPatch(turnDurationLabels, prev?.turnDurationLabels) : undefined,
-    }, Boolean(prepare))
+    }, Boolean(prepare) && !suffixOnly)
     if (prepare) {
-      const bytes = encodePrepared({ revision, currentModel: info?.currentModel ?? null, fingerprint: coldTranscriptFingerprint(alignedMessages),
-        turnDurationLabels, estimatedRetainedBytes, source: packed })
+      const bytes = encodePrepared({ revision, provisional, currentModel: info?.currentModel ?? null, fingerprint: coldTranscriptFingerprint(alignedMessages),
+        turnDurationLabels, estimatedRetainedBytes,
+        source: suffixOnly ? packTranscriptSource(alignedMessages, threadedMessages, transcriptCards) : packed })
       if (bytes) void storePrepared(data.session, cardsVariant, bytes)
     }
   } catch (err) {

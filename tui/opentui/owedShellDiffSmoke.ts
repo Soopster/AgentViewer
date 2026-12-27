@@ -30,8 +30,11 @@ const { readTuiSessionDetailAsync, warmTranscriptAsync } = await import('./sessi
 const session = { sessionId, provider: 'claude', cwd: home, summary: '', lastModified: 1 } as Session
 const diffs = (detail: { transcriptCards?: { category: string }[] }) => detail.transcriptCards!.filter(card => card.category === 'diff').length
 try {
-  // Long enough that one lookup takes a while, so the next has to wait.
-  writeFileSync(file, entry('user', 'start') + Array.from({ length: 6000 }, (_, i) => entry(i % 2 ? 'user' : 'assistant', [{ type: 'text', text: `line ${i} `.repeat(40) }])).join('') + call('one'))
+  // Long enough to be passed over apart from the read, and that one lookup takes a while, so the next has to wait.
+  writeFileSync(file, entry('user', 'start') + Array.from({ length: 6000 }, (_, i) => entry(i % 2 ? 'user' : 'assistant', [{ type: 'text', text: `line ${i} `.repeat(40) }])).join('')
+    + `${JSON.stringify({ type: 'file-history-snapshot', messageId: 'pad', snapshot: { pad: 'x'.repeat(17_000_000) } })}\n` + call('one'))
+  await readTuiSessionDetailAsync(session, 'balanced', true)
+  await new Promise(resolve => setTimeout(resolve, 1_300))
   assert.equal(diffs(await readTuiSessionDetailAsync(session, 'balanced', true)), 1)
   const loader = new TranscriptSessionLoader(readTuiSessionDetailAsync)
   // The first read also fills the search index, which can outlast the wait.
@@ -60,6 +63,9 @@ try {
   await warmTranscriptAsync(long, 'balanced', true)
   const first = await loader.read(long, 'balanced', true, 1)
   assert.deepEqual([diffs(first), first.provisional], [0, true], 'a long session is shown before its diffs')
+  const passing = await loader.read(long, 'balanced', true, 1)
+  assert.deepEqual([diffs(passing), passing.provisional], [0, true], 'a session that was only passed cost a second pass')
+  await new Promise(resolve => setTimeout(resolve, 1_300))
   const second = await loader.read(long, 'balanced', true, 1)
   assert.deepEqual([diffs(second), second.provisional ?? false], [1, false], 'the next poll brings them')
   console.log('owed shell diff smoke passed')

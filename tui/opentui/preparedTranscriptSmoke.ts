@@ -2,6 +2,7 @@
 // Each open is a process of its own, over a real Claude store, so nothing is answered from memory.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -11,7 +12,7 @@ const sessionId = '11111111-2222-4333-8444-555555555555'
 const [step] = process.argv.slice(2)
 if (step) {
   const { readAndBuildTranscriptAsync, retainTranscriptSession } = await import('./threadingWorkerClient')
-  const session = { provider: 'claude' as const, sessionId, cwd: process.cwd() }
+  const session = { provider: 'claude' as const, sessionId, cwd: process.cwd(), ...process.env.SMOKE_INSTANCE && { providerInstanceId: process.env.SMOKE_INSTANCE } }
   if (step === 'ahead') {
     const { warmTranscriptAsync } = await import('./threadingWorkerClient')
     await warmTranscriptAsync(session as never, 'balanced', true, undefined, true)
@@ -21,6 +22,21 @@ if (step) {
     const { deleteViewSession } = await import('../../lib/sessionReads')
     await deleteViewSession(sessionId, 'claude')
     await new Promise(resolve => setTimeout(resolve, 300))
+    process.exit(0)
+  }
+  if (step === 'look' || step === 'stay') {
+    retainTranscriptSession(session as never)
+    const seen = async () => {
+      const { provisional, transcriptCards } = await readAndBuildTranscriptAsync(session as never, 'balanced', true)
+      return [provisional ?? false, transcriptCards!.filter(card => card.category === 'diff').length]
+    }
+    const looks = [await seen()]
+    if (step === 'stay') {
+      await new Promise(resolve => setTimeout(resolve, 1_300))
+      looks.push(await seen())
+    }
+    await new Promise(resolve => setTimeout(resolve, 400))
+    console.log(JSON.stringify(looks))
     process.exit(0)
   }
   retainTranscriptSession(session as never)
@@ -94,6 +110,9 @@ try {
 
   assert.deepEqual(open('read'), uncached, 'a session opened from disk differs from the one read')
   assert.deepEqual(stored(), first, 'an unchanged session was read and stored again')
+  // The first session after a launch names no instance; its row in the list names the default one.
+  open('read', { SMOKE_INSTANCE: 'claude' })
+  assert.deepEqual(stored(), first, 'the default instance was kept under two names')
 
   // Everything that changes how cards are drawn is part of the question.
   assert.notDeepEqual(open('dense').cards, undefined)
@@ -113,5 +132,32 @@ try {
 
   open('delete')
   assert.deepEqual(stored(), [], "a deleted session's conversation stayed on disk")
+
+  // A long session is kept as it was first shown, without its shell diffs, and still gets them.
+  for (const diffs of [1, 0]) {
+    parent = null
+    const row = (type: string, content: unknown, extra = {}) => {
+      const entry = JSON.parse(line(0)) as { message: { content: unknown } }
+      const uuid = randomUUID()
+      const text = `${JSON.stringify({ ...entry, type, uuid, parentUuid: long, message: { ...entry.message, role: type, content }, ...extra })}\n`
+      long = uuid
+      return text
+    }
+    let long: string | null = null
+    writeFileSync(transcript, row('user', 'Fix it') + row('assistant', [{ type: 'tool_use', id: 'fix', name: 'Bash', input: { command: 'python3 fix.py' } }])
+      + row('user', [{ type: 'tool_result', tool_use_id: 'fix', content: 'ok' }], { toolUseResult: { stdout: 'ok', stderr: '', ...diffs && { bashEditDiff: { files: [{ filePath: `${cwd}/a.ts`, hunks: [{ oldStart: 1, newStart: 1, lines: ['-a', '+b'] }] }] } } } })
+      + `${JSON.stringify({ type: 'file-history-snapshot', messageId: 'pad', snapshot: { pad: 'x'.repeat(17_000_000) } })}\n`)
+    open('ahead')
+    const kept = stored()
+    assert.equal(kept.length, 1, 'read-ahead did not keep a long session')
+    assert.deepEqual(open('look'), [[true, 0]])
+    assert.deepEqual(stored(), kept, 'a long session that was only passed was read again')
+    assert.deepEqual(open('stay'), [[true, 0], [false, diffs]], 'the diffs never came')
+    const complete = stored()
+    assert.notDeepEqual(complete, kept, 'the kept copy still lacks its diffs')
+    assert.deepEqual(open('look'), [[false, diffs]], 'the diffs were looked up again')
+    assert.deepEqual(stored(), complete)
+    open('delete')
+  }
 } finally { rmSync(dir, { recursive: true, force: true }) }
 console.log('prepared transcript smoke passed')

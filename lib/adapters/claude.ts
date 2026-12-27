@@ -21,7 +21,6 @@ import { createStaleWhileRevalidate } from '../staleWhileRevalidate'
 import { limitPercent } from '../sessionStripStats'
 import {
   deleteSession as deleteClaudeSession,
-  getSessionInfo,
   getSessionMessages,
   getSubagentMessages,
   listSessions,
@@ -31,6 +30,7 @@ import {
   tagSession,
   type SDKControlGetUsageResponse,
 } from '@anthropic-ai/claude-agent-sdk'
+import { claudeSessionOptions, noteClaudeSessionFolder, readClaudeSessionInfo } from '../claudeSessionFolder'
 import { claudeSessionStoreOptions, configuredClaudeSessionStore } from '../claudeSessionStore'
 import { normalizeClaudeHistoryMessages } from '../claudeMapper'
 import { clearClaudeDynamicMcpServers, claudeDynamicMcpServerNames } from '../claudeDynamicMcp'
@@ -171,11 +171,11 @@ function isCompleteClaudeListEntry(session: { cwd?: unknown; createdAt?: unknown
 }
 
 async function readClaudeSubagentSummaries(sessionId: string): Promise<SubagentSummary[]> {
-  const subagentIds = await listSubagents(sessionId, claudeSessionStoreOptions()).catch(() => [] as string[])
+  const subagentIds = await listSubagents(sessionId, claudeSessionOptions(sessionId)).catch(() => [] as string[])
   if (subagentIds.length === 0) return []
 
   const summaries = await mapConcurrent(subagentIds, 4, async (agentId): Promise<SubagentSummary | null> => {
-    const raw = await getSubagentMessages(sessionId, agentId, claudeSessionStoreOptions())
+    const raw = await getSubagentMessages(sessionId, agentId, claudeSessionOptions(sessionId))
       .catch(() => [] as SessionMessage[])
     if (raw.length === 0) return null
     const messages = normalizeClaudeHistoryMessages(raw as unknown[])
@@ -285,7 +285,7 @@ async function liveSlashCommands(sessionId: string) {
 }
 
 async function slashCommandProject(sessionId: string) {
-  const info = await withProviderProcessEnvironment(() => getSessionInfo(sessionId, claudeSessionStoreOptions())).catch(() => undefined)
+  const info = await withProviderProcessEnvironment(() => readClaudeSessionInfo(sessionId)).catch(() => undefined)
   return { key: `${currentProviderInstanceId('claude')}\n${info?.cwd ?? ''}`, cwd: info?.cwd }
 }
 
@@ -304,6 +304,7 @@ export const claudeAdapter: SessionAdapter = {
         freshness,
         read: (count) => deriveClaudeListPage({ limit: count, offset, dir, includeWorktrees }),
       })
+      for (const session of entries) noteClaudeSessionFolder(session)
       return entries.map((session) => ({
         ...withoutClaudeResumeTouch(session),
         provider: 'claude' as const,
@@ -316,7 +317,7 @@ export const claudeAdapter: SessionAdapter = {
   // does: with only the listing scoped, a second account's sessions were
   // listed and then read from the first account's store, where none exist.
   async readSessionInfo(sessionId) {
-    const info = await withProviderProcessEnvironment(() => getSessionInfo(sessionId, claudeSessionStoreOptions()))
+    const info = await withProviderProcessEnvironment(() => readClaudeSessionInfo(sessionId))
     if (!info) return null
     return {
       ...withoutClaudeResumeTouch(info),
@@ -359,7 +360,7 @@ export const claudeAdapter: SessionAdapter = {
   },
 
   async readSubagentMessages(sessionId, agentId) {
-    const raw = await withProviderProcessEnvironment(() => getSubagentMessages(sessionId, agentId, claudeSessionStoreOptions()))
+    const raw = await withProviderProcessEnvironment(() => getSubagentMessages(sessionId, agentId, claudeSessionOptions(sessionId)))
       .catch(() => [] as SessionMessage[])
     return withOriginKind(normalizeClaudeHistoryMessages(raw as unknown[]), `subagent:${agentId}`)
   },
@@ -432,12 +433,12 @@ export const claudeAdapter: SessionAdapter = {
         // and local estimates instead of running a token-count API call per
         // category. This read already fans out eight other control RPCs.
         q.getContextUsage({ detail: 'summary' }).catch(() => null),
-        listSubagents(sessionId, claudeSessionStoreOptions()).catch(() => [] as string[]),
+        listSubagents(sessionId, claudeSessionOptions(sessionId)).catch(() => [] as string[]),
         getSessionMessages(sessionId, {
           includeSystemMessages: true,
           ...claudeSessionStoreOptions(),
         }).catch(() => [] as unknown[]),
-        getSessionInfo(sessionId, claudeSessionStoreOptions())
+        readClaudeSessionInfo(sessionId)
           .then((info) => resolveSettings({ cwd: info?.cwd }))
           .catch(() => null),
         listClaudeHookEvents(sessionId, { limit: 20 }).catch(() => []),
@@ -455,7 +456,7 @@ export const claudeAdapter: SessionAdapter = {
       const subagentParents = new Map<string, string | null>()
       if (subagents.length > 0) {
         await Promise.all(subagents.map(async (agentId) => {
-          const messages = await getSubagentMessages(sessionId, agentId, claudeSessionStoreOptions())
+          const messages = await getSubagentMessages(sessionId, agentId, claudeSessionOptions(sessionId))
             .catch(() => [] as SessionMessage[])
           subagentParents.set(agentId, claudeSubagentParentId(messages as unknown[]))
         }))

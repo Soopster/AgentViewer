@@ -16,8 +16,7 @@
 // one of them and the override drops itself on the next read. It can only ever
 // hide a timestamp we caused.
 
-import { getSessionInfo } from '@anthropic-ai/claude-agent-sdk'
-import { claudeSessionStoreOptions } from './claudeSessionStore'
+import { readClaudeSessionInfo } from './claudeSessionFolder'
 import { currentProviderInstanceId } from './providerInstances'
 
 type ResumeTouch = {
@@ -38,7 +37,7 @@ function touchKey(sessionId: string): string {
 }
 
 function readInfo(sessionId: string) {
-  return getSessionInfo(sessionId, claudeSessionStoreOptions()).catch(() => null)
+  return readClaudeSessionInfo(sessionId).catch(() => null)
 }
 
 /**

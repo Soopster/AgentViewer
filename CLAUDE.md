@@ -473,6 +473,12 @@ carries its owner. Values given to every plugin view keep their identity (`useSt
 open panel. A view transition photographs the whole page, so do not use one for a small element.
 `WEB_COMPOSER_ORIGIN=<server> npm run composer:web:smoke`.
 
+**A view that follows the end draws the rows at the end of the current layout, never those at the last committed position** (`TimelineBody`).
+A diff settling from 1,813 to 1,684px recalibrated every unmeasured row and moved the page 7,500px, past the overscan: the rows on screen were
+dropped, rebuilt at 1,813 and settled again, for as long as the session was open (84,000 elements and 74 diff workers after one click, now 1,600
+and none). Diffs share one worker pair that outlives the last diff by 15s (`DiffWorkerPool`); never use the library's
+`WorkerPoolContextProvider` beside it. `webSettledTimelineSmoke.mjs`. Measure the browser too: no server number showed this.
+
 **The web wire is slimmer than the transcript, and a revisit is shown from memory.** The messages
 routes drop thinking signatures (`lib/web/wireMessages.ts`; nothing in a browser reads them), and the
 event stream sends only the changed suffix after verifying its overlap. Keep SSE frames as
@@ -490,6 +496,11 @@ so showing a kept one bumps `tailRequest`.
 diffs, which follow on the same stream (`diffsMayFollow`); a caller that does not ask again must not pass it. A transcript that changes above
 the reader keeps the row being read in place (`heldTimelineScrollAnchor` and `scrollTopBeforeClamp` in `lib/timelineVirtualizer.ts`).
 `diffsFollowSmoke.ts`, `webLateDiffsSmoke.mjs`. Every window on a session polls at the same moments (`sharedPollDelay`), so they share one read.
+
+**A Claude session is read from the folder it is known to be in** (`lib/claudeSessionFolder.ts`). Asked without `dir`, the SDK searches every project
+folder: ~2ms of CPU a question with 1,150 of them, several questions per open and per poll. Ask `readClaudeSessionInfo` first and pass
+`claudeSessionOptions(sessionId)` to any other SDK read. A folder is used only once the SDK has found the session there. Under 16MB the
+messages and the shell diffs come from one pass (`lib/claudeTranscriptPass.ts`). `claudeSessionFolderSmoke.ts`.
 
 **That stream is opened by the press, not by the effect that reads it** (`openMessageStreamEarly` in `messageStream.ts`). An effect runs only after
 the page has been drawn for the new selection, which put 21-48ms before the request on every open. The reader takes the connection over
@@ -3206,6 +3217,10 @@ output, and allocator arenas.
   (`lib/preparedWindows.ts`) and answers windows from them (`windowFromTail` must equal `windowForParams`). An unknown revision is always a
   full read. **Written only after the search index has the transcript**, since a kept one skips the sync. Off in dev and from source, and with
   `AGENT_VIEWER_PREPARED_TRANSCRIPTS=0`. `preparedTranscriptSmoke.ts`, `preparedWindowsSmoke.ts`, `tuiBundleSmoke.ts`.
+- **A long session (16MB or more) is kept as first shown, without its shell diffs** (`provisional`), and the kept copy is replaced once it has been on
+  screen 1.2s and they are known. Until then a repeat request is answered `unchanged`. A kept copy's key names the default instance: the first session
+  after a launch carries none, and was read from scratch for ever.
+- **The worker collects at the end of browsing, not after each session** (`createIdleCollector`'s `later`): a collection walks all that is live, ~17ms each time.
 - **Whole-app measurements for the above** (120 real sessions, frozen store): TUI settled 167-170 → 92-99MB, launch 139-144 → 89-91MB, peak
   212 → 137MB, CPU to reopen 20 sessions 3.2 → 1.9s, first visits level. Production web, whole process tree after opening 15 sessions:
   382-392 → 157-167MB on a first run and 110-114MB on later ones; server CPU 4.0 → 4.6s and 3.9 → 2.6s. An empty OpenTUI app is 30MB.

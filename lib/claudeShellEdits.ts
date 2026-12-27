@@ -4,7 +4,7 @@
 // Bash call is looked up once, and only when it could have written something and
 // no turn running here has said what it did.
 import { getSessionMessages, importSessionToStore } from '@anthropic-ai/claude-agent-sdk'
-import { claudeSessionStoreOptions } from './claudeSessionStore'
+import { claudeSessionOptions } from './claudeSessionFolder'
 import { keepShellEdits, knownShellEdits, shellEditKey as sessionKey, shellEditSessions } from './claudeShellEditNotes'
 import { registerProviderDiagnostics } from './providerDiagnostics'
 import { readShellFileChanges, type ShellFileChanges } from './shellFileChanges'
@@ -42,8 +42,8 @@ export function claudeShellEditsDue(sessionId: string, now = performance.now()):
   return pace?.owed === true && now >= pace.due
 }
 
-const readEntries: ReadEntries = async (sessionId, includeSubagents, visit) => {
-  const { sessionStore } = claudeSessionStoreOptions()
+export const readClaudeEntries: ReadEntries = async (sessionId, includeSubagents, visit) => {
+  const { sessionStore, dir } = claudeSessionOptions(sessionId)
   if (sessionStore) {
     // The store is the transcript here; the SDK names the key when it loads.
     await getSessionMessages(sessionId, {
@@ -61,7 +61,7 @@ const readEntries: ReadEntries = async (sessionId, includeSubagents, visit) => {
   await importSessionToStore(sessionId, {
     append: async (_key, batch) => { for (const entry of batch) visit(entry as unknown as Entry) },
     load: async () => null,
-  }, { includeSubagents })
+  }, { includeSubagents, dir })
 }
 
 function blocksOf(message: SessionMessage): ContentBlock[] {
@@ -86,7 +86,7 @@ function onlyReads(command: unknown): boolean {
  * `live`: the messages are the session's current end, read again whenever it grows.
  * `postpone`: leave out what has not been looked up yet, because the caller asks again without it.
  */
-export async function hydrateClaudeShellEdits(sessionId: string, messages: SessionMessage[], read: ReadEntries = readEntries, live = false, postpone = false): Promise<SessionMessage[]> {
+export async function hydrateClaudeShellEdits(sessionId: string, messages: SessionMessage[], read: ReadEntries = readClaudeEntries, live = false, postpone = false): Promise<SessionMessage[]> {
   const key = sessionKey(sessionId)
   const found = knownShellEdits(key) ?? new Map<string, ShellFileChanges | null>()
   const candidates = new Set<string>()

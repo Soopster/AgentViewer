@@ -11,13 +11,14 @@ import { registerProviderDiagnostics } from './providerDiagnostics'
 
 import {
   getSessionInfo,
-  getSessionMessages,
   getSubagentMessages,
   listSubagents,
 } from '@anthropic-ai/claude-agent-sdk'
 import { claudeSessionStoreOptions } from './claudeSessionStore'
+import { claudeSessionOptions, readClaudeSessionInfo } from './claudeSessionFolder'
 import { claudeArtifactStore } from './claudeArtifactStore'
 import { LONG_TRANSCRIPT_BYTES, claudeShellEditsDue, claudeShellEditsPostponed, hydrateClaudeShellEdits } from './claudeShellEdits'
+import { readClaudeTranscript } from './claudeTranscriptPass'
 import { currentProviderInstanceId } from './providerInstances'
 import { normalizeClaudeHistoryMessages } from './claudeMapper'
 import { readMappedMessagesCache, writeMappedMessagesCache } from './mappedMessagesCache'
@@ -129,11 +130,7 @@ export function formatClaudeSubagentTree(agentIds: string[], parentByAgent: Map<
  * store-backed one that reports no size or mtime — so the caller falls back to
  * the authoritative read rather than trusting a token that cannot change.
  */
-async function readClaudeTranscriptToken(
-  sessionId: string,
-  subagentIds: string[],
-): Promise<string | null> {
-  const info = await getSessionInfo(sessionId, claudeSessionStoreOptions()).catch(() => null)
+function claudeTranscriptToken(info: SessionInfoCacheEntry['result'] | null, subagentIds: string[]): string | null {
   if (!info) return null
   const { fileSize, lastModified } = info as { fileSize?: number; lastModified?: number }
   if (typeof fileSize !== 'number' || fileSize <= 0) return null
@@ -143,8 +140,9 @@ async function readClaudeTranscriptToken(
 
 /** The revision readClaudeSessionMessages itself trusts to skip a parse. */
 export async function readClaudeTranscriptRevision(sessionId: string): Promise<string | null> {
-  const subagentIds = await listSubagents(sessionId, claudeSessionStoreOptions()).catch(() => null)
-  const token = subagentIds && await readClaudeTranscriptToken(sessionId, subagentIds)
+  const info = await readClaudeSessionInfo(sessionId).catch(() => null)
+  const subagentIds = info && await listSubagents(sessionId, claudeSessionOptions(sessionId)).catch(() => null)
+  const token = subagentIds && claudeTranscriptToken(info, subagentIds)
   return token ? `${token}:artifacts:${await claudeArtifactStore.token(sessionId)}` : null
 }
 
@@ -153,7 +151,8 @@ const transcriptReads = new Map<string, Promise<SessionMessage[]>>()
 /** `diffsMayFollow`: a long transcript may come without the diffs of its shell commands (claudeShellEditsPostponed). */
 export async function readClaudeSessionMessages(sessionId: string, diffsMayFollow = false): Promise<SessionMessage[]> {
   const cacheKey = `claude:${currentProviderInstanceId('claude')}:${sessionId}`
-  const subagentIds = await listSubagents(sessionId, claudeSessionStoreOptions()).catch(() => [] as string[])
+  const info = await readClaudeSessionInfo(sessionId).catch(() => null)
+  const subagentIds = await listSubagents(sessionId, claudeSessionOptions(sessionId)).catch(() => [] as string[])
 
   // Idle polls dominate this path: the reader re-reads the open session every
   // 2s, and parsing a large transcript to discover it is unchanged costs about
@@ -161,7 +160,7 @@ export async function readClaudeSessionMessages(sessionId: string, diffsMayFollo
   // the allocator's high-water mark, since a JS engine keeps its arenas mapped
   // long after the garbage in them is collected. Ask what the file *is* before
   // reading what it says, and an unchanged transcript costs a stat.
-  const transcriptToken = await readClaudeTranscriptToken(sessionId, subagentIds)
+  const transcriptToken = claudeTranscriptToken(info, subagentIds)
   const artifactToken = await claudeArtifactStore.token(sessionId)
   const token = transcriptToken ? `${transcriptToken}:artifacts:${artifactToken}` : null
   if (token) {
@@ -194,10 +193,8 @@ async function loadClaudeSessionMessages(
   artifactToken: string,
   postpone = false,
 ): Promise<SessionMessage[]> {
-  const mainRaw = await getSessionMessages(sessionId, {
-    includeSystemMessages: true,
-    ...claudeSessionStoreOptions(),
-  })
+  // The token starts with the file's size.
+  const { messages: mainRaw, readReports } = await readClaudeTranscript(sessionId, token !== null && Number.parseInt(token) < LONG_TRANSCRIPT_BYTES)
 
   // Content signature for the case where no token could be derived: the same
   // guarantee the cache had before the token existed.
@@ -210,7 +207,7 @@ async function loadClaudeSessionMessages(
   const subagentRaw = await Promise.all(
     subagentIds.map(async (agentId) => ({
       agentId,
-      messages: await getSubagentMessages(sessionId, agentId, claudeSessionStoreOptions())
+      messages: await getSubagentMessages(sessionId, agentId, claudeSessionOptions(sessionId))
         .catch(() => [] as SessionMessage[]),
     })),
   )
@@ -237,7 +234,7 @@ async function loadClaudeSessionMessages(
     deduped.set(`${message.provider ?? 'claude'}:${message.uuid}`, message)
   }
 
-  const messages = await hydrateClaudeShellEdits(sessionId, sortMessagesChronologically([...deduped.values()]), undefined, true, postpone)
+  const messages = await hydrateClaudeShellEdits(sessionId, sortMessagesChronologically([...deduped.values()]), readReports, true, postpone)
   return writeMappedMessagesCache(cacheKey, signature, messages)
 }
 
