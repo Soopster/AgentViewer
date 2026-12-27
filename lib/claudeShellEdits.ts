@@ -17,6 +17,26 @@ const MAX_SESSIONS = 8
 // null: looked up, and nothing was recorded for the call.
 const known = new Map<string, Map<string, ShellFileChanges | null>>()
 
+// A pass reads the transcript from its start, so in a long session one per finished command is most of
+// what following a running turn costs. While the turn runs, passes wait in proportion to the last one.
+// Another read always follows then; the end of the turn is looked up at once.
+const IDLE_PER_PASS = 20
+const MAX_WAIT_MS = 15_000
+/** The web resends only the last 20 messages, and a call is two of them. */
+const MAX_OWED = 8
+type Pace = { notBefore: number; owed: boolean }
+const paces = new Map<string, Pace>()
+
+const sessionKey = (sessionId: string) => `${currentProviderInstanceId('claude')}:${sessionId}`
+
+/** The last read left out diffs, so it must not be kept as the finished transcript. */
+export const claudeShellEditsOwed = (sessionId: string) => paces.get(sessionKey(sessionId))?.owed === true
+/** ...and they may be looked up now, though the transcript has not changed. */
+export function claudeShellEditsDue(sessionId: string, now = performance.now()): boolean {
+  const pace = paces.get(sessionKey(sessionId))
+  return pace?.owed === true && now >= pace.notBefore
+}
+
 const readEntries: ReadEntries = async (sessionId, includeSubagents, visit) => {
   const { sessionStore } = claudeSessionStoreOptions()
   if (sessionStore) {
@@ -44,6 +64,12 @@ function blocksOf(message: SessionMessage): ContentBlock[] {
   return Array.isArray(content) ? content : []
 }
 
+/** Whether a turn is in the middle of its tool calls. */
+function betweenTools(messages: SessionMessage[]): boolean {
+  const last = messages.findLast(message => message.type !== 'system' && !message.origin?.kind.startsWith('subagent:'))
+  return last !== undefined && blocksOf(last).some(block => block.type === 'tool_use' || block.type === 'tool_result')
+}
+
 /** Only a command made entirely of lookups is skipped; anything unclear is looked up. */
 function onlyReads(command: unknown): boolean {
   if (typeof command !== 'string' || /\b(?:find|tee|xargs|awk|sort)\b/.test(command)) return false
@@ -51,7 +77,8 @@ function onlyReads(command: unknown): boolean {
   return summary !== null && summary.verb !== 'Edited'
 }
 
-export async function hydrateClaudeShellEdits(sessionId: string, messages: SessionMessage[], read: ReadEntries = readEntries): Promise<SessionMessage[]> {
+/** `live`: the messages are the session's current end, read again whenever it grows. */
+export async function hydrateClaudeShellEdits(sessionId: string, messages: SessionMessage[], read: ReadEntries = readEntries, live = false): Promise<SessionMessage[]> {
   const candidates = new Set<string>()
   for (const message of messages) {
     for (const block of blocksOf(message)) {
@@ -62,7 +89,7 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
   }
   if (!candidates.size) return messages
 
-  const key = `${currentProviderInstanceId('claude')}:${sessionId}`
+  const key = sessionKey(sessionId)
   const found = known.get(key) ?? new Map<string, ShellFileChanges | null>()
   const wanted = new Set<string>()
   let inSubagent = false
@@ -75,7 +102,11 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
       inSubagent ||= message.origin?.kind.startsWith('subagent:') === true
     }
   }
-  if (wanted.size) {
+  const pace = live ? paces.get(key) : undefined
+  const started = performance.now()
+  const wait = pace !== undefined && started < pace.notBefore && wanted.size < MAX_OWED && betweenTools(messages)
+  if (pace) pace.owed = wait && wanted.size > 0
+  if (wanted.size && !wait) {
     const changes = new Map<string, ShellFileChanges>()
     try {
       await read(sessionId, inSubagent, entry => {
@@ -89,11 +120,16 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
         if (value) changes.set(id, value)
       })
       for (const id of wanted) found.set(id, changes.get(id) ?? null)
+      if (live) paces.set(key, { notBefore: performance.now() + Math.min(MAX_WAIT_MS, (performance.now() - started) * IDLE_PER_PASS), owed: false })
     } catch { /* The transcript still reads without its diffs; the next read asks again. */ }
   }
   known.delete(key)
   known.set(key, found)
-  while (known.size > MAX_SESSIONS) known.delete(known.keys().next().value!)
+  while (known.size > MAX_SESSIONS) {
+    const oldest = known.keys().next().value!
+    known.delete(oldest)
+    paces.delete(oldest)
+  }
 
   return messages.map(message => {
     let changed = false

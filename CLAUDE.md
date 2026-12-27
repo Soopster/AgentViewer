@@ -548,6 +548,9 @@ a Bash call that has it is a diff card in both UIs, and its line counts are exac
 
 - **`getSessionMessages` drops the sidecar**, so saved sessions get it from `lib/claudeShellEdits.ts`, a second pass over
   the SDK's store import. Each call is looked up once, and never when its command only reads (`lib/shellSummary.ts`).
+- **That pass reads the transcript from its start, so while a turn runs passes are spaced by what the last one cost** (one per finished
+  command was 23% of a core on a 121MB session). A turn's end, or 8 waiting calls, is looked up at once, and a read still owed diffs is
+  `provisional`: it is never kept on disk.
 - **The report is what changed in the checkout while the command ran**, not proof the command did it: another
   agent's edits in the same checkout land in it. Do not feed it to provenance as authorship.
 - Claude Code keeps at most five files' diffs per call; the rest are counted (`more`) and said so.

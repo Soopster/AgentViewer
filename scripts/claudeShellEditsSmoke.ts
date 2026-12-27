@@ -3,7 +3,7 @@
 import { DARK_THEME } from '../tui/theme'
 import assert from 'node:assert/strict'
 import { applyClaudeLiveToolResults, extractClaudeStreamToolResults, normalizeClaudeHistoryMessages } from '../lib/claudeMapper'
-import { hydrateClaudeShellEdits, type ReadEntries } from '../lib/claudeShellEdits'
+import { claudeShellEditsDue, claudeShellEditsOwed, hydrateClaudeShellEdits, type ReadEntries } from '../lib/claudeShellEdits'
 import { attachShellFileChanges, readShellFileChanges } from '../lib/shellFileChanges'
 import { buildThreadedMessages } from '../lib/threading'
 import type { ApiMessage, ToolResultBlock } from '../lib/types'
@@ -62,6 +62,30 @@ let failures = 0
 const broken: ReadEntries = async () => { failures += 1; throw new Error('gone') }
 for (let i = 0; i < 2; i++) assert.equal((await hydrateClaudeShellEdits('s3', normalizeClaudeHistoryMessages(raw), broken)).length, 6)
 assert.equal(failures, 2, 'a failed lookup is tried again')
+
+// A running turn: passes are spaced out, and none is missed.
+let passes = 0
+const slow: ReadEntries = async (_id, _sub, visit) => {
+  passes += 1
+  await new Promise(resolve => setTimeout(resolve, 60))
+  for (let i = 0; i < 40; i++) visit({ ...result(`c${i}`), toolUseResult: report })
+}
+const turn = (calls: number, done = false) => normalizeClaudeHistoryMessages([
+  ...Array.from({ length: calls }, (_, i) => [use(`c${i}`, 'python3 fix.py'), result(`c${i}`)]).flat(),
+  ...done ? [{ type: 'assistant', uuid: 'end', session_id: 's', message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } }] : [],
+])
+const shown = async (calls: number, done = false, session = 'live') => (await hydrateClaudeShellEdits(session, turn(calls, done), slow, true))
+  .filter(message => ((message.message as ApiMessage).content as ToolResultBlock[]).some(part => part.fileChanges)).length
+assert.equal(await shown(1), 1, 'opening a session looks everything up')
+assert.equal(await shown(2), 1)
+assert.equal(passes, 1, 'the next command waits')
+assert.ok(claudeShellEditsOwed('live') && !claudeShellEditsDue('live') && claudeShellEditsDue('live', performance.now() + 60_000))
+assert.equal((await hydrateClaudeShellEdits('live', turn(3), slow)).length, 6)
+assert.equal(passes, 2, 'a read that is not repeated never waits')
+assert.equal(await shown(4), 3)
+assert.equal(await shown(4, true), 4, 'the end of the turn is looked up at once')
+assert.equal(claudeShellEditsOwed('live'), false)
+assert.equal(await shown(12), 12, 'calls are never owed past what the web sends again')
 
 const threaded = buildThreadedMessages(history)
 const card = formatTranscriptCards(threaded).find(entry => entry.category === 'diff')!

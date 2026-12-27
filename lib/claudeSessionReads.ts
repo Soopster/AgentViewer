@@ -17,7 +17,7 @@ import {
 } from '@anthropic-ai/claude-agent-sdk'
 import { claudeSessionStoreOptions } from './claudeSessionStore'
 import { claudeArtifactStore } from './claudeArtifactStore'
-import { hydrateClaudeShellEdits } from './claudeShellEdits'
+import { claudeShellEditsDue, hydrateClaudeShellEdits } from './claudeShellEdits'
 import { currentProviderInstanceId } from './providerInstances'
 import { normalizeClaudeHistoryMessages } from './claudeMapper'
 import { readMappedMessagesCache, writeMappedMessagesCache } from './mappedMessagesCache'
@@ -165,13 +165,14 @@ export async function readClaudeSessionMessages(sessionId: string): Promise<Sess
   const token = transcriptToken ? `${transcriptToken}:artifacts:${artifactToken}` : null
   if (token) {
     const fresh = readMappedMessagesCache(cacheKey, token)
-    if (fresh) return fresh
+    const due = claudeShellEditsDue(sessionId)
+    if (fresh && !due) return fresh
     // A file update can wake multiple readers before any of them has filled the
     // cache. Share the SDK parse for this exact revision, even across routes.
     const readKey = JSON.stringify([cacheKey, token])
     const pending = transcriptReads.get(readKey)
     if (pending) return pending
-    const read = loadClaudeSessionMessages(sessionId, cacheKey, subagentIds, token, artifactToken)
+    const read = loadClaudeSessionMessages(sessionId, cacheKey, subagentIds, token, artifactToken, due)
       .finally(() => transcriptReads.delete(readKey))
     transcriptReads.set(readKey, read)
     return read
@@ -185,6 +186,7 @@ async function loadClaudeSessionMessages(
   subagentIds: string[],
   token: string | null,
   artifactToken: string,
+  reload = false,
 ): Promise<SessionMessage[]> {
   const mainRaw = await getSessionMessages(sessionId, {
     includeSystemMessages: true,
@@ -196,7 +198,7 @@ async function loadClaudeSessionMessages(
   const lastMain = mainRaw.at(-1) as { uuid?: string } | undefined
   const signature = token
     ?? `${mainRaw.length}:${lastMain?.uuid ?? ''}:${subagentIds.length}:${subagentIds.at(-1) ?? ''}:artifacts:${artifactToken}`
-  const cached = readMappedMessagesCache(cacheKey, signature)
+  const cached = reload ? null : readMappedMessagesCache(cacheKey, signature)
   if (cached) return cached
 
   const subagentRaw = await Promise.all(
@@ -229,7 +231,7 @@ async function loadClaudeSessionMessages(
     deduped.set(`${message.provider ?? 'claude'}:${message.uuid}`, message)
   }
 
-  const messages = await hydrateClaudeShellEdits(sessionId, sortMessagesChronologically([...deduped.values()]))
+  const messages = await hydrateClaudeShellEdits(sessionId, sortMessagesChronologically([...deduped.values()]), undefined, true)
   return writeMappedMessagesCache(cacheKey, signature, messages)
 }
 
