@@ -26,7 +26,7 @@ const call = (id: string) => entry('assistant', [{ type: 'tool_use', id, name: '
   + entry('user', [{ type: 'tool_result', tool_use_id: id, content: 'ok' }], { toolUseResult: { stdout: 'ok', stderr: '', bashEditDiff: { files: [{ filePath: join(home, `${id}.ts`), hunks: [{ oldStart: 1, newStart: 1, lines: ['-a', '+b'] }] }] } } })
 
 const { TranscriptSessionLoader } = await import('./transcriptSessionLoader')
-const { readTuiSessionDetailAsync } = await import('./sessionDetailWorkerClient')
+const { readTuiSessionDetailAsync, warmTranscriptAsync } = await import('./sessionDetailWorkerClient')
 const session = { sessionId, provider: 'claude', cwd: home, summary: '', lastModified: 1 } as Session
 const diffs = (detail: { transcriptCards?: { category: string }[] }) => detail.transcriptCards!.filter(card => card.category === 'diff').length
 try {
@@ -40,7 +40,7 @@ try {
   do {
     appendFileSync(file, call(`call${++calls}`))
     owed = await loader.read(session, 'balanced', true, calls)
-  } while (diffs(owed) === calls && calls < 8)
+  } while (diffs(owed) === calls && calls < 30)
   assert.deepEqual([diffs(owed), owed.provisional], [calls - 1, true], 'the newest diff waits, and says so')
   assert.equal(loader.peek(session, 'balanced', true)?.revision, undefined, 'a window asks again for a session that has not changed')
   const deadline = Date.now() + 20_000
@@ -51,6 +51,17 @@ try {
   }
   assert.equal(diffs(detail), calls, 'the diff arrives without another write')
   assert.equal(loader.peek(session, 'balanced', true)?.revision, calls, 'and then the session is left alone')
+
+  // Past 16MB the first look comes without them, and so does the prefetch before it.
+  const long = { ...session, sessionId: '00000000-0000-4000-8000-000000000002' }
+  parent = null
+  writeFileSync(file.replace(sessionId, long.sessionId), (entry('user', 'start') + call('long')).replaceAll(sessionId, long.sessionId)
+    + `${JSON.stringify({ type: 'file-history-snapshot', messageId: 'pad', snapshot: { pad: 'x'.repeat(17_000_000) } })}\n`)
+  await warmTranscriptAsync(long, 'balanced', true)
+  const first = await loader.read(long, 'balanced', true, 1)
+  assert.deepEqual([diffs(first), first.provisional], [0, true], 'a long session is shown before its diffs')
+  const second = await loader.read(long, 'balanced', true, 1)
+  assert.deepEqual([diffs(second), second.provisional ?? false], [1, false], 'the next poll brings them')
   console.log('owed shell diff smoke passed')
 } finally {
   process.chdir(tmpdir())

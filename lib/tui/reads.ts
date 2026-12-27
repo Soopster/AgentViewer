@@ -144,7 +144,7 @@ export type HistoryValidation = {
   externalWriter?: boolean
 }
 
-type HistoryPoll = { validation?: HistoryValidation; raw?: SessionMessage[] }
+type HistoryPoll = { validation?: HistoryValidation; raw?: SessionMessage[]; diffsMayFollow?: boolean }
 
 // Use provider order, including repeated prompts. Overlap one message so a
 // daemon can reject a cursor invalidated by a rewind or compaction. Never
@@ -251,7 +251,7 @@ export async function readTuiSessionInfo(session: Session, currentModel: string 
 }
 
 type UnchangedSource = { rawMessages: null; info: SessionInfo | null; externalWriter?: boolean }
-export function readTuiSessionDetailSource(session: Session, tailLimit?: number): Promise<DetailSource>
+export function readTuiSessionDetailSource(session: Session, tailLimit?: number | { diffsMayFollow: true }): Promise<DetailSource>
 export function readTuiSessionDetailSource(session: Session, poll: HistoryPoll): Promise<DetailSource | UnchangedSource>
 export async function readTuiSessionDetailSource(session: Session, mode?: number | HistoryPoll): Promise<DetailSource | UnchangedSource> {
   const tailLimit = typeof mode === 'number' ? mode : undefined
@@ -278,7 +278,7 @@ export async function readTuiSessionDetailSource(session: Session, mode?: number
       session.sessionId,
       // The local adapter already reads all messages. Take one consistent
       // snapshot instead of re-reading the provider for every page.
-      { limit: tailLimit ?? Number.MAX_SAFE_INTEGER, offset: 0, tail: !!tailLimit },
+      { limit: tailLimit ?? Number.MAX_SAFE_INTEGER, offset: 0, tail: !!tailLimit, diffsMayFollow: typeof mode === 'object' && mode.diffsMayFollow },
       session.provider, session.providerInstanceId,
     ),
   ])

@@ -652,6 +652,15 @@ const pages = new TranscriptPages()
 // Soon after the last answer: a read leaves the parsed transcript behind, which is most of this heap.
 const collector = createIdleCollector(400)
 const earlierRequested = new Set<string>()
+// A long session is first shown without the diffs of its shell commands, which take a second pass
+// over it, and the next poll brings them: one that is only passed on the way to another needs none.
+const lookedAt = new Set<string>()
+function firstLook(key: string): boolean {
+  if (lookedAt.has(key)) return false
+  lookedAt.add(key)
+  if (lookedAt.size > 100) lookedAt.delete(lookedAt.values().next().value!)
+  return true
+}
 const pageJobs = new Map<number, AbortController>()
 
 self.onmessage = async (event) => {
@@ -788,7 +797,7 @@ self.onmessage = async (event) => {
       return
     }
     if (data.kind === 'warm') {
-      const { info: _info, rawMessages } = await readTuiSessionDetailSource(data.session)
+      const { info: _info, rawMessages } = await readTuiSessionDetailSource(data.session, { diffsMayFollow: true })
       const { threaded, messages: aligned } = threadMessages(data.session, rawMessages)
       // Populates this worker's per-message card cache for the variant the
       // reader will ask for; the cards themselves stay here.
@@ -956,7 +965,7 @@ self.onmessage = async (event) => {
       && baseline.cardsVariant === cardsVariant && baseline.validation?.parserVersion === blockParsersVersion()
       ? baseline.validation : undefined
     let source = await readTuiSessionDetailSource(data.session, {
-      validation: validator, raw: lastSentByKey.get(sessionCacheKey)?.raw,
+      validation: validator, raw: lastSentByKey.get(sessionCacheKey)?.raw, diffsMayFollow: firstLook(sessionCacheKey),
     })
     localPluginDiscovery()
     if (source.rawMessages === null) {
