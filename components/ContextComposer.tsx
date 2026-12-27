@@ -18,7 +18,7 @@ function nodeText(node: Node): string {
   if (node.nodeType === 3) return node.textContent || ''
   if (node instanceof HTMLElement) {
     if (node.dataset.contextToken) return node.dataset.contextToken
-    if (node.tagName === 'BR') return '\n'
+    if (node.tagName === 'BR') return node.hasAttribute('data-caret-end') ? '' : '\n'
   }
   return Array.from(node.childNodes, nodeText).join('')
 }
@@ -132,6 +132,13 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
       cursor = token.end
     }
     fragment.append(document.createTextNode(text.slice(cursor)))
+    // A final newline needs a rendered line for the caret. Exclude the extra
+    // break from draft text, selection offsets and clipboard content.
+    if (text.endsWith('\n')) {
+      const end = document.createElement('br')
+      end.setAttribute('data-caret-end', '')
+      fragment.append(end)
+    }
     element.replaceChildren(fragment)
     if (active) select(Math.min(saved.start, text.length), Math.min(saved.end, text.length))
   }

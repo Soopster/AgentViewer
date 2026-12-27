@@ -105,7 +105,34 @@ async function run() {
     const globalTheme = await page.evaluate(() => localStorage.getItem('theme'))
     await choose(/^Codex/)
     await page.mouse.move(700, 650)
+    const checkPrompt = async name => {
+      const editor = page.locator('.av-web-composer-textarea').first()
+      const goal = page.getByRole('button', { name: 'Make this a goal' })
+      const aligned = async () => {
+        const prompt = await page.locator('.av-terminal-prompt').boundingBox()
+        const text = await editor.boundingBox()
+        assert.ok(prompt && text && Math.abs(prompt.y - text.y) < 2 && prompt.x + prompt.width <= text.x,
+          name + ' prompt should align with the first line of the draft')
+      }
+      await aligned()
+      await editor.fill('First line')
+      await goal.waitFor()
+      await shot(name + '-draft')
+      await aligned()
+      await editor.press('Shift+Enter')
+      await page.keyboard.insertText('Second line')
+      assert.equal(await editor.innerText(), 'First line\nSecond line')
+      await page.waitForFunction(() => Object.keys(localStorage).some(key =>
+        key.startsWith('agentViewer:composerDraft:') && JSON.parse(localStorage.getItem(key)).text === 'First line\nSecond line'
+      ))
+      await aligned()
+      await editor.fill('')
+      await goal.waitFor({ state: 'hidden' })
+      await aligned()
+      await editor.blur()
+    }
     await shot('codex')
+    await checkPrompt('codex')
     const timing = page.locator('.av-stream-turn-rule').filter({hasText:'Worked for 18s'})
     await timing.waitFor({timeout: 5000})
     const reply = page.getByText('The layout is in', { exact: false }).last()
@@ -182,6 +209,7 @@ async function run() {
     await close.click()
     await choose(/^Claude\s*CLI/)
     await shot('claude')
+    await checkPrompt('claude')
     assert.equal(await page.locator('.av-stream-history').count(), 0)
     assert.equal(await page.locator('.av-web-composer-shell').first().evaluate(el => getComputedStyle(el).borderTopWidth), '0px')
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'canvas-graphite')
@@ -203,6 +231,7 @@ async function run() {
     assert.match(await reader.evaluate(el => getComputedStyle(el).boxShadow), /2px 0px/)
     assert.equal(await page.locator('html').getAttribute('data-view-terminal-code'), 'true')
     await shot('antigravity')
+    await checkPrompt('antigravity')
     assert.equal(await page.locator('.av-web-composer-textarea').first().getAttribute('data-placeholder'), '')
     assert.equal(await page.locator('.av-stream-history').count(), 0)
     await page.locator('.av-web-composer-textarea').first().focus()

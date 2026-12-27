@@ -473,9 +473,17 @@
   & .av-web-composer-shell { padding: 0 1ch !important; background: var(--bg); }
   & .av-web-composer-card { box-shadow: none !important; border: none !important; border-radius: 0 !important; background: var(--bg) !important; }
   & .av-web-composer-content { padding: 0 !important; }
-  & .av-web-composer-input-row { background: var(--surface); padding: 19px 2ch; }
-  & .av-terminal-prompt { color: var(--text-3); position: absolute; left: 0; top: 19px; font: 14px/19px monospace; }
-  & .av-web-composer-textarea { background: transparent !important; min-height: 19px !important; padding: 0 !important; border: none !important; }
+  /* Input accessories can appear on the first keystroke. Keep the prompt beside the editor. */
+  & .av-web-composer-input-row {
+    display: grid;
+    grid-template-columns: 2ch minmax(0, 1fr);
+    background: var(--surface);
+    padding: 19px 2ch 19px 0;
+  }
+  & .av-web-composer-input-row > [data-plugin-composer-slot="input"] { grid-area: 1 / 2; }
+  & .av-context-details { grid-column: 2; }
+  & .av-terminal-prompt { grid-area: 2 / 1; align-self: start; color: var(--text-3); font: 14px/19px monospace; }
+  & .av-web-composer-textarea { grid-area: 2 / 2; min-width: 0; background: transparent !important; min-height: 19px !important; padding: 0 !important; border: none !important; }
   & .av-web-composer-status { margin: 0 !important; padding-left: 2ch; gap: 0 !important; flex-direction: column; align-items: start !important; }
   & .av-terminal-strip { display: flex; width: 100%; color: var(--cyan); white-space: pre; }
   & .av-terminal-strip span { overflow: hidden; text-overflow: ellipsis; }
@@ -580,7 +588,7 @@
 :root[data-view-terminal-composer="true"][data-view-composer-border="rules"] {
   & .av-web-composer-shell { border-top: none !important; }
   & .av-web-composer-input-row { background: var(--bg); border-block: 1px solid var(--text-2); padding-block: 9px; }
-  & .av-terminal-prompt { color: var(--text); top: 9px; }
+  & .av-terminal-prompt { color: var(--text); }
   & .av-web-composer-status { margin-top: 5px !important; }
 }
 :root[data-view-terminal-composer="true"][data-view-detailed-strip="true"] {
