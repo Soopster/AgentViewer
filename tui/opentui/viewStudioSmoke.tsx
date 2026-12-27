@@ -240,6 +240,28 @@ try {
   }
 
   const cliCase = process.env.VIEW_STUDIO_CASE
+  if (cliCase === 'antigravity') {
+    await act(async () => { setup.resize(150, 52) })
+    await settle()
+    await press('v')
+    await highlightView('builtin:antigravity')
+    await press('n')
+    const sample = () => {
+      const box = setup.renderer.root.findDescendantById('view-studio-specimen')!
+      return frame().split('\n').slice(box.y, box.y + box.height).map(line => line.slice(box.x, box.x + box.width)).join('\n')
+    }
+    if (process.env.STUDIO_DEBUG) console.log('Idle preview\n' + sample())
+    assert.match(sample(), /─{12,}[\s\S]*> Why is the build slow/)
+    assert.ok(sample().includes('● Ran (npm run build)'))
+    assert.ok(sample().includes('● Explored 1 file (README.md)'))
+    assert.match(sample(), /\? for shortcuts +auto · Gemini Helium · high/)
+    assert.doesNotMatch(sample(), /Working|Follow-up|Thought for/)
+    await selectField('workingAnimation')
+    assert.ok(sample().includes('Working'))
+    console.log('View Studio Antigravity preview passed')
+    await act(async () => setup.renderer.destroy())
+    process.exit(0)
+  }
   if (cliCase === 'claude' || cliCase === 'codex') {
     const isCodex = cliCase === 'codex'
     const label = cliCase.toUpperCase()

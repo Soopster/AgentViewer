@@ -23,6 +23,7 @@ import { runToggleSelectedSessionSettled } from '../actions/sessionData'
 import { runFooterSegments } from '../derived/footer'
 
 export type UseFooterSegmentsGroupContext = {
+  hintsLeft: boolean
   briefHints: boolean
   composerActive: boolean
   composerKeysTargetTurn: boolean
@@ -91,11 +92,11 @@ export function useFooterSegmentsGroup(ctx: UseFooterSegmentsGroupContext) {
   // A plugin turned on or off changes which hints the bar may show.
   const pluginHintsEpoch = useDisabledPlugins()
   const footerSegmentsCell = useDerivedCell([commandChordPendingCell, scrollbackExpandedCell, splitChordPendingCell], () => runFooterSegments({
-    briefHints: ctx.briefHints,
+    briefHints: ctx.briefHints, hintsLeft: ctx.hintsLeft,
     composerActive, composerKeysTargetTurn, effectiveFocus, sidebarView, isScrollbackView,
     scrollbackExpanded: scrollbackExpandedCell.get(), commandChordPending: commandChordPendingCell.get(), theme, splitChordPending: splitChordPendingCell.get(), attentionNeedsInputCount,
     width, statusBarInDock, composerDockTextareaWidth,
-  }), [ctx.briefHints, width, attentionNeedsInputCount, composerActive, composerDockTextareaWidth, composerKeysTargetTurn, isScrollbackView, splitFocusIndex, statusBarInDock, effectiveFocus, sidebarView, theme, pluginHintsEpoch])
+  }), [ctx.hintsLeft, ctx.briefHints, width, attentionNeedsInputCount, composerActive, composerDockTextareaWidth, composerKeysTargetTurn, isScrollbackView, splitFocusIndex, statusBarInDock, effectiveFocus, sidebarView, theme, pluginHintsEpoch])
 
   const composerStatusMessageCell = useDerivedCell([visibleComposerErrorCell, steeredSendNoticeCell, composerQueueDurableCell], () => visibleComposerErrorCell.get()
     ? visibleComposerErrorCell.get()

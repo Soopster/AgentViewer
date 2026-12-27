@@ -459,22 +459,28 @@ function Rule({ theme, width, label }: { theme: TuiThemePalette; width: number; 
 
 // ── specimen ───────────────────────────────────────────────────────────────
 
-let specimenCards: ReturnType<typeof formatTranscriptCards> | null = null
-function specimenSource() {
-  if (specimenCards) return specimenCards
+const specimens = new Map<boolean, ReturnType<typeof formatTranscriptCards>>()
+function specimenSource(activity = false) {
+  const cached = specimens.get(activity)
+  if (cached) return cached
   const at = (minute: number) => `2026-01-01T09:${String(minute).padStart(2, '0')}:00.000Z`
   let n = 0
   const message = (type: 'user' | 'assistant', content: unknown, minute: number): SessionMessage => ({
     type, uuid: `view-specimen-${n += 1}`, session_id: 'view-specimen', parent_tool_use_id: null, timestamp: at(minute),
     message: { role: type, content } as SessionMessage['message'],
   })
-  specimenCards = formatTranscriptCards(buildThreadedMessages([
+  const specimenCards = formatTranscriptCards(buildThreadedMessages([
     message('user', 'Why is the build slow?', 0),
-    message('assistant', [{ type: 'thinking', thinking: 'Check the bundler cache first.' }], 1),
+    ...activity ? [] : [message('assistant', [{ type: 'thinking', thinking: 'Check the bundler cache first.' }], 1)],
     message('assistant', [{ type: 'tool_use', id: 'specimen-tool', name: 'Bash', input: { command: 'npm run build' } }], 1),
     message('user', [{ type: 'tool_result', tool_use_id: 'specimen-tool', content: 'built in 41s' }], 2),
-    message('assistant', 'The cache is **cold** after every install.', 2),
+    ...activity ? [
+      message('assistant', [{ type: 'tool_use', id: 'specimen-read', name: 'Read', input: { file_path: '/app/README.md' } }], 1),
+      message('user', [{ type: 'tool_result', tool_use_id: 'specimen-read', content: 'Cache resets on install.' }], 2),
+      message('assistant', 'The **build cache** resets on install.\n\n- Keep `dist` between runs.\n- Check [README.md](README.md).', 2),
+    ] : [message('assistant', 'The cache is **cold** after every install.', 2)],
   ]))
+  specimens.set(activity, specimenCards)
   return specimenCards
 }
 
@@ -491,7 +497,7 @@ const visibilitySample = formatTranscriptCards(buildThreadedMessages([
 ]))
 
 function ViewSpecimen({ spec, theme, width, density, cursor, visibility }: { visibility: boolean; spec: ViewSpec; theme: TuiThemePalette; width: number; density: TuiDensity; cursor: boolean }) {
-  const cards = useMemo(() => visibleCardsForTranscriptView(visibility ? visibilitySample : specimenSource(), spec), [spec, visibility])
+  const cards = useMemo(() => visibleCardsForTranscriptView(visibility ? visibilitySample : specimenSource(spec.toolRows === 'activity-log'), spec), [spec, visibility])
   const landmarks = useMemo(() => computeAllLandmarks(
     cards, -1, -1, 0, null, spec.flow === 'stream', viewQuietTurns(spec), spec.timeMarkers, undefined,
     viewPlainTurnSummary(spec) ? historicalTurnSummaries(cards, spec.turnBoundaries === 'varied-line' ? 'varied' : spec.turnBoundaries === 'timed-line', spec.timeFormat) : undefined,
@@ -544,7 +550,7 @@ const FIELD_REGION: Partial<Record<ViewSpecKey, MockRegion>> = {
   appTabs: 'tabs', readerHeader: 'header', completedTurnHint: 'hint', liveReasoning: 'reasoning', idleTicker: 'ticker',
   composer: 'composer', contextSidebar: 'sidebar', scrollbar: 'scrollbar', scrollMarkerJump: 'scrollbar',
   scrollbarStyle: 'scrollbar', scrollbarIconSet: 'scrollbar',
-  liveText: 'livetext', composerStatusMarker: 'status', composerStatus: 'status', railTitle: 'rail', composerPlaceholder: 'composer', terminalSessionTitle: 'strip', workingAnimation: 'status',
+  liveText: 'livetext', hideIdleStatus: 'status', composerStatusMarker: 'status', composerStatus: 'status', railTitle: 'rail', composerPlaceholder: 'composer', terminalSessionTitle: 'strip', workingAnimation: 'status',
   stripBadge: 'strip', stripSeparator: 'strip', stripColor: 'strip', stripLabels: 'strip', stripContextStyle: 'strip', stripOrder: 'strip', stripFolderStyle: 'strip', stripLimits: 'strip', stripPr: 'strip', stripTokens: 'strip', stripCache: 'strip', stripLines: 'strip', stripDuration: 'strip', stripPlugins: 'strip', stripRows: 'strip', stripModel: 'strip', stripEffort: 'strip', stripContext: 'strip',
   stripCost: 'strip', stripFolder: 'strip', stripGit: 'strip', stripHints: 'strip', stripLayout: 'strip', composerTitle: 'composer', composerBorder: 'composer', composerSize: 'composer', composerWidth: 'composer', composerFill: 'composer', cursor: 'keys', stickyHeaders: 'header',
   sessionRail: 'rail', sidebarView: 'rail', railStyle: 'rail', railSections: 'rail', railFill: 'rail', transcriptFill: 'cards', tabs: 'tabstrip', tabOrientation: 'tabstrip',
@@ -555,7 +561,7 @@ const FIELD_REGION: Partial<Record<ViewSpecKey, MockRegion>> = {
 function regionOf(key: ViewSpecKey | null): MockRegion | null {
   if (!key) return null
   const field = viewSpecField(key)
-  if (field?.webOnly || field?.section === 'Behaviour') return null
+  if (key === 'viewTheme' || field?.webOnly || field?.section === 'Behaviour') return null
   if (FIELD_REGION[key]) return FIELD_REGION[key]
   switch (field?.section) {
     case 'Tabs': return 'tabstrip'
@@ -609,7 +615,7 @@ function ViewMockup({ base, height, spec, theme, width, name, focus, density }: 
   const scrollbarWidth = scrollbarOn ? (scrollbarMarkersOn ? 2 : 1) : 0
   const columnWidth = Math.max(width - railWidth - verticalTabsWidth - rightWidth - 3 - scrollbarWidth, 16)
   const hint = useMemo(() => spec.completedTurnHint
-    ? streamCompletedTurnHint(visibleCardsForTranscriptView(specimenSource(), spec), viewPlainTurnSummary(spec), spec.timeFormat)
+    ? streamCompletedTurnHint(visibleCardsForTranscriptView(specimenSource(spec.toolRows === 'activity-log'), spec), viewPlainTurnSummary(spec), spec.timeFormat)
     : null, [spec])
   const sideLabel = sidePanel ? (viewSpecField('sidePanel')?.options.find((option) => option.value === sidePanel)?.label ?? sidePanel) : ''
   const toolbarIcons = spec.toolbarIconSet ?? spec.iconSet
@@ -617,7 +623,8 @@ function ViewMockup({ base, height, spec, theme, width, name, focus, density }: 
   const railIcons = spec.railIconSet ?? spec.iconSet
   const composerIcons = spec.composerIconSet ?? spec.iconSet
   const prompt = spec.composerPrompt === 'auto' ? tuiIcon(composerIcons, 'prompt', '') : tuiGlyph(composerIcons, spec.composerPrompt)
-  const placeholder = composerPlaceholderText(focus === 'composerPlaceholder' ? 'Ask about this session…' : 'Follow-up…', spec.composerPlaceholder)
+  const showStatus = !spec.hideIdleStatus || (marked('status') && focus !== 'hideIdleStatus')
+  const placeholder = composerPlaceholderText(focus === 'composerPlaceholder' ? 'Ask about this session…' : showStatus ? 'Follow-up…' : '', spec.composerPlaceholder)
   const composerRow = <SpanText id="view-studio-prompt" fg={theme.cyan} wrapMode="none">{prompt && prompt + ' '}<span fg={theme.muted}>{placeholder}</span></SpanText>
   const tabWidth = width - railWidth
   const compareTabs = focus && marked('tabstrip') && spec[focus] !== base[focus] && height >= 17 && tabsOn && !sideTabs
@@ -664,7 +671,7 @@ function ViewMockup({ base, height, spec, theme, width, name, focus, density }: 
         : marked('tabstrip') && !sideTabs ? <Placeholder theme={theme} text="session tabs off" /> : null}
       <box flexDirection="row" maxHeight={readerLimit} overflow="hidden">
         {showRail
-          ? <box flexDirection="column" width={railWidth} border borderStyle="single" borderColor={borders ? (marked('rail') ? theme.amber : theme.border2) : spec.insetPanels ? theme.bg : railFill} backgroundColor={railFill}>
+          ? <box flexDirection="column" width={railWidth} border={borders ? true : []} paddingX={borders ? 0 : 1} borderStyle="single" borderColor={borders ? (marked('rail') ? theme.amber : theme.border2) : spec.insetPanels ? theme.bg : railFill} backgroundColor={railFill}>
               <text fg={theme.cyan} wrapMode="none">{spec.sidebarView === 'coordinator' ? 'TEAM' : railTitleText(spec.railTitle)}</text>
               {spec.railSections === 'top' ? <text fg={theme.muted} wrapMode="none">▤ ⌕ ▣ ●</text> : null}
               {focus === 'railIconSet' ? <text fg={theme.muted} wrapMode="none">{`${tuiIcon(railIcons, 'index-search', '⌕')}  ${tuiIcon(railIcons, 'new-session', '+')} New`}</text> : null}
@@ -687,7 +694,7 @@ function ViewMockup({ base, height, spec, theme, width, name, focus, density }: 
             </box>
           : null}
         <box flexDirection="column" flexGrow={1}>
-          <box border borderStyle="single" backgroundColor={transcriptFill} borderColor={borders ? (region === 'cards' || marked('frame') ? theme.amber : theme.border2) : spec.insetPanels ? theme.bg : transcriptFill}
+          <box border={borders ? true : []} paddingX={borders ? 0 : 1} borderStyle="single" backgroundColor={transcriptFill} borderColor={borders ? (region === 'cards' || marked('frame') ? theme.amber : theme.border2) : spec.insetPanels ? theme.bg : transcriptFill}
             title={borders && !focusMode ? ` ${name} ` : undefined} titleColor={theme.cyan} flexDirection="row">
             {!borders && spec.focusStripe && <box position="absolute" left={-1} top={0} bottom={0} width={1} border={['left']} borderColor={mixHexColor(theme.cyan, theme.surface, 0.52) ?? theme.dim} />}
             <box flexDirection="column" width={columnWidth + 1} backgroundColor={transcriptFill}>
@@ -754,14 +761,14 @@ function ViewMockup({ base, height, spec, theme, width, name, focus, density }: 
       {spec.liveText
         ? <MockRow theme={theme} marked={marked('livetext')}><SpanText fg={theme.text} wrapMode="none">The cache is cold after… <span fg={theme.dim}>(streaming)</span></SpanText></MockRow>
         : marked('livetext') ? <Placeholder theme={theme} text="live reply drawn in the transcript" /> : null}
-      <MockRow theme={theme} marked={marked('status')}>
+      {showStatus && <MockRow theme={theme} marked={marked('status')}>
         <box backgroundColor={spec.composerStatus === 'rail' ? theme.surface2 : undefined}>
           <ComposerWaitingStatus
             startedAt={null} seed="view-studio" suffix={null} theme={theme} width={Math.max(1, width - 3)}
             animation={spec.workingAnimation} marker={spec.composerStatusMarker !== 'auto' ? tuiGlyph(composerIcons, spec.composerStatusMarker) : spec.composerStatus === 'dot' ? '●' : '▌'} preview
           />
         </box>
-      </MockRow>
+      </MockRow>}
       {spec.composer === 'docked'
         ? <box backgroundColor={railFillColor(theme, spec.composerFill)} paddingY={spec.terminalComposer && spec.composerBorder !== 'rules' ? 1 : 0} border={spec.terminalComposer && spec.composerBorder !== 'rules' ? [] : spec.composerBorder === 'rules' ? ['top', 'bottom'] : true} borderStyle={spec.composerBorder === 'square' || spec.composerBorder === 'rules' ? 'single' : spec.composerBorder} borderColor={marked('composer') ? theme.amber : theme.border2}
             title={spec.composerTitle ? ' To: build · CLAUDE ' : undefined} titleColor={theme.dim}
@@ -770,7 +777,7 @@ function ViewMockup({ base, height, spec, theme, width, name, focus, density }: 
       {focus === 'composerIconSet' ? <text fg={theme.dim} wrapMode="none">
         {`${tuiIcon(composerIcons, 'model', '')} model:auto  ${tuiIcon(composerIcons, 'effort', '')} effort:auto  ${tuiIcon(composerIcons, 'repository', '')} main`}
       </text> : null}
-      {height >= 20 && !marked('strip') && !marked('keys') && <MockRow theme={theme} marked={false}>
+      {height >= 16 && !marked('strip') && !marked('keys') && <MockRow theme={theme} marked={false}>
         <MockStrip spec={spec} theme={theme} width={width - 1} compact />
       </MockRow>}
       {marked('keys') && <MockRow theme={theme} marked>
@@ -787,11 +794,11 @@ type MockSegment = { text: string; fg: string; bg?: string; attributes?: number;
 /** The composer's bottom strip on sample values, shaped as the dock shapes it. Drawn first so it is never clipped. */
 function MockStrip({ spec, theme, width, compact = false }: { spec: ViewSpec; theme: TuiThemePalette; width: number; compact?: boolean }) {
   const entries = shapeStripSegments<MockSegment>([
-    { text: '▶▶ auto', fg: theme.amber },
-    { text: 'model:auto', fg: theme.cyan, part: 'model' },
+    { text: spec.permissionGlyphs === 'none' ? 'auto' : spec.permissionGlyphs === 'arrows' ? '» auto' : '▶▶ auto', fg: theme.amber },
+    { text: spec.terminalComposer ? 'model:Gemini Helium' : 'model:auto', fg: theme.cyan, part: 'model' },
     { text: 'ctx:42%', fg: theme.green, part: 'context', percent: 42 },
     { text: 'cost:~$1.20', fg: theme.dim, part: 'cost' },
-    { text: 'effort:auto', fg: theme.dim, part: 'effort' },
+    { text: spec.terminalComposer ? 'effort:high' : 'effort:auto', fg: theme.dim, part: 'effort' },
     { text: 'limit:5h 40%', fg: theme.dim, part: 'limit', tightest: true },
     { text: 'limit:7d 12%', fg: theme.dim, part: 'limit' },
     { text: 'PR #12 Approved', fg: theme.green, part: 'pr' },
@@ -820,8 +827,8 @@ function MockStrip({ spec, theme, width, compact = false }: { spec: ViewSpec; th
   }
   if (spec.terminalComposer && spec.stripHost) segments.unshift({ text: 'dev@host' + separator, fg: theme.cyan })
   if (spec.terminalComposer && spec.stripClock && (!compact || width >= 64)) segments.unshift({ text: '20:02:00' + separator, fg: theme.amber })
-  const hints = spec.stripHints ? '⏎ send · ⌃R search' : ''
   const hintsLeft = spec.stripLayout === 'hints-left'
+  const hints = !spec.stripHints ? '' : hintsLeft && spec.briefHints ? '? for shortcuts' : '⏎ send · ⌃R search'
   const statWidth = Math.max(1, width - (hintsLeft && hints ? hints.length + 1 : 0))
   const pad = hintsLeft ? Math.max(0, statWidth - segments.reduce((sum, segment) => sum + segment.text.length, 0)) : 0
   return (

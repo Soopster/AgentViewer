@@ -11,6 +11,7 @@ import { pluginFooterHints } from '../../../../lib/plugins/footerHints'
 import { parseKeyHints } from '../../mouseKeys'
 
 export type FooterSegmentsContext = {
+  hintsLeft?: boolean
   briefHints?: boolean
   composerActive: boolean
   composerKeysTargetTurn: boolean
@@ -43,7 +44,9 @@ export function runFooterSegments(ctx: FooterSegmentsContext) {
         // Only what changes with the focused pane and view; the fixed keys
         // (v, f, h, ⇧W, tabs, y, z) are in `?` and the ⌃K palette. Discovery
         // comes first so it survives even the narrowest terminal.
-        [['⌃K', 'commands'], ['?', 'help']],
+        ctx.briefHints && ctx.hintsLeft && effectiveFocus !== 'sessions'
+          ? [['?', 'for shortcuts']]
+          : [['⌃K', 'commands'], ['?', 'help']],
         // The rail's own keys, in groups the bar drops whole from the end
         // when narrow — the least-reached last.
         ...(effectiveFocus === 'sessions'

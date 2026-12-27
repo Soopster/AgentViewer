@@ -477,7 +477,7 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewSpec])
   const footerSegmentsGroup = useFooterSegmentsGroup({
-    briefHints: viewSpec.briefHints,
+    briefHints: viewSpec.briefHints, hintsLeft: viewSpec.stripLayout === 'hints-left',
     composerActive, composerKeysTargetTurn, effectiveFocus, sidebarView, isScrollbackView,
     scrollbackExpandedCell, commandChordPendingCell, theme, splitChordPendingCell, attentionNeedsInputCount,
     width, statusBarInDock, composerDockTextareaWidth, splitFocusIndex, visibleComposerErrorCell,

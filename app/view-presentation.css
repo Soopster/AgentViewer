@@ -452,6 +452,10 @@
 }
 :root[data-view-terminal-text="true"] {
   & .av-stream-timeline-scroll { padding-inline: 1ch !important; }
+  /* Match the history rail's 10px offset and 74px hit area on desktop. */
+  @media (width > 820px) {
+    & .av-stream-history ~ .av-stream-timeline-scroll { padding-left: 94px !important; }
+  }
   & :is(.av-stream-message, .av-message-prose, .av-web-composer-textarea, .av-web-composer-status, .av-stream-tool-row) {
     font: 14px/1.35 'IBM Plex Mono', monospace !important;
   }
@@ -574,14 +578,15 @@
   &::after, &:empty { display: none; }
 }
 :root[data-view-terminal-composer="true"][data-view-composer-border="rules"] {
+  & .av-web-composer-shell { border-top: none !important; }
   & .av-web-composer-input-row { background: var(--bg); border-block: 1px solid var(--text-2); padding-block: 9px; }
   & .av-terminal-prompt { color: var(--text); top: 9px; }
   & .av-web-composer-status { margin-top: 5px !important; }
 }
 :root[data-view-terminal-composer="true"][data-view-detailed-strip="true"] {
   & .av-web-composer-status { flex-direction: row; flex-wrap: wrap; justify-content: flex-start !important; align-items: center !important; column-gap: 1ch !important; }
-  & .av-web-composer-hint { order: 2; width: 100%; }
-  & .av-web-composer-strip { color: var(--text); }
+  & .av-web-composer-hint { order: 2; flex: 1 1 auto; width: auto; }
+  & .av-web-composer-strip { color: var(--text); margin-left: 0; justify-content: flex-start; }
 }
 :root[data-view-working-animation="steady"] .av-running-turn-marker { animation: none; }
 @media (prefers-reduced-motion: no-preference) {

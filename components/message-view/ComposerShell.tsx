@@ -1052,7 +1052,8 @@ export function ComposerShell(props: ComposerShellProps) {
                   handleKeyDown(event)
                 }}
                 onPaste={handleComposerPaste}
-                placeholder={composerPlaceholder}
+                placeholder={sendBusy || (canUseChannelBridge && channelBridge.routeComposer) ? composerPlaceholder
+                  : style.composerPlaceholder === 'none' ? '' : style.composerPlaceholder === 'minimal' ? 'Message…' : composerPlaceholder}
                 style={{
                   width: '100%',
                   minHeight: 44,

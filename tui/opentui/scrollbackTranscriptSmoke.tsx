@@ -192,6 +192,7 @@ try {
     const root = setup.renderer.root
     if (!rowWith('SESSIONS') || !root.findDescendantById('session-tab-strip')) fail(`${viewLabel} lost navigation`)
     if (!root.findDescendantById('omni-bar') || rowWith('▌ PROMPT')) fail(`${viewLabel} must retain the Omni Bar without a sticky prompt`)
+    if (view === 'antigravity' && !rowWith('? for shortcuts')?.includes('auto · auto ·')) fail('Missing left shortcuts and right settings')
     const dock = root.findDescendantById('composer-dock')
     if (!dock || dock.x < 1 || !rowWith(view === 'antigravity' ? 'auto · auto ·' : '▶▶ auto')) fail(`${viewLabel} must keep the prompt and permission status beside the rail`)
   } else {

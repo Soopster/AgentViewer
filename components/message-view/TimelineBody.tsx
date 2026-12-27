@@ -330,7 +330,7 @@ export function TimelineBody(props: TimelineBodyProps) {
               </div>
             )}
             <div style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-              {!maximized && scrollbar !== 'hidden' && viewMode === 'stream' && renderedTimelineRows.length > 1 ? (
+              {!maximized && scrollbar !== 'hidden' && scrollbar !== 'plain' && viewMode === 'stream' && renderedTimelineRows.length > 1 ? (
                 <StreamHistoryRail
                   rows={renderedTimelineRows}
                   layout={rowLayout}
