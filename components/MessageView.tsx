@@ -298,7 +298,8 @@ function MessageViewInner({
     setRowMeasurementVersion((version) => version + 1)
     setPersistedMeasurementVersion((version) => version + 1)
   }, [preferencesHydrated, viewMode])
-  const showTools = viewMode !== 'continue'
+  const cardFilter = viewStyle.cardFilter ?? (viewMode === 'stream' ? 'no-system' : viewMode === 'continue' ? 'prose' : 'all')
+  const showTools = cardFilter !== 'prose' && cardFilter !== 'prompts' && viewStyle.showToolCalls !== false
   const [density, setDensity] = useState<MessageDensity>('balanced')
   useEffect(() => {
     if (!preferencesHydrated) return
@@ -1165,7 +1166,7 @@ function MessageViewInner({
     setForkingMessageId, setResumeFromMessageId, setComposerCollapsed, setHistoryIndex,
     draftBeforeHistoryRef,
     prevThreadingRef,
-    messages, threadedCacheRef, showTools, bridgeTranscriptEntries, taskActiveFormsRef,
+    messages, threadedCacheRef, showTools, cardFilter, bridgeTranscriptEntries, taskActiveFormsRef,
     projectView,
   })
 
@@ -1392,9 +1393,9 @@ function MessageViewInner({
     })().catch((error: unknown) => setSessionActionError(error instanceof Error ? error.message : 'Could not cancel the queued message'))
   }, [session, setSteeredUserTexts, setSessionActionNotice, setSessionActionError])
   const liveThreadedVisible = useMemo(
-    () => visibleTranscriptMessages(showTools ? liveThreadedMessages : stripToolCallBlocks(liveThreadedMessages), viewStyle).filter(message =>
+    () => visibleTranscriptMessages(showTools ? liveThreadedMessages : stripToolCallBlocks(liveThreadedMessages), { ...viewStyle, cardFilter }).filter(message =>
       (showLiveReasoning || !message.uuid.startsWith(LIVE_THINKING_UUID_PREFIX)) && message.blocks.some(block => block.type !== 'thinking' || hasReasoningContent(block))),
-    [liveThreadedMessages, showLiveReasoning, showTools, viewStyle],
+    [liveThreadedMessages, showLiveReasoning, showTools, viewStyle, cardFilter],
   )
   const lastLiveRow = liveThreadedVisible.at(-1)
   const writingReply = lastLiveRow?.role === 'assistant' && lastLiveRow.blocks.at(-1)?.type === 'text'

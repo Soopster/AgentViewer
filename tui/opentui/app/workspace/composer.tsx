@@ -564,6 +564,7 @@ export function useComposerModel({ props, shell, selection, interaction, lifecyc
   const toolsRowActivitiesCell = useDerivedCell([visibleLiveToolActivitiesCell], () => {
     const visibleLiveToolActivities = visibleLiveToolActivitiesCell.get()
     if (viewSpec.toolsRow === 'off') return []
+    if (viewSpec.toolsRow === 'count') return visibleLiveToolActivities
     const keep = viewSpec.toolsLatest === 'all' ? Infinity : Number(viewSpec.toolsLatest)
     const only = viewSpec.toolsRow === 'running' ? visibleLiveToolActivities.filter(a => a.status === 'running') : visibleLiveToolActivities
     return only.length > keep ? only.slice(-keep) : only

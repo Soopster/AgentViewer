@@ -665,7 +665,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'cardFilter', section: 'Content', label: 'Show', help: 'Every card, prose only, or everything but system rows.',
     options: [{ value: 'all', label: 'everything' }, { value: 'no-system', label: 'no system rows' }, { value: 'prose', label: 'prose only' }, { value: 'prompts', label: 'my prompts only' }] },
   { key: 'showThinking', section: 'Content', label: 'Thinking', help: 'Show or hide the model\'s reasoning blocks.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
-  { key: 'thinking', section: 'Content', label: 'Thinking', help: 'How reasoning lines are drawn.',
+  { key: 'thinking', section: 'Content', label: 'Thinking style', help: 'How reasoning lines are drawn.',
     options: [{ value: 'tone', label: 'tone colour' }, { value: 'muted-italic', label: 'muted italic' }, { value: 'amber-italic', label: 'amber italic' }, { value: 'compact', label: 'one-line preview' }, { value: 'duration', label: 'duration (Thought for Ns)' }, { value: 'details-only', label: 'expanded only', terminalOnly: true }] },
   { key: 'thinkingFold', section: 'Content', label: 'Thinking fold glyphs', help: 'Open and folded glyphs of a one-line thinking preview.',
     options: [{ value: 'chevron', label: '▾ ○' }, { value: 'triangle', label: '▾ ▸' }, { value: 'sign', label: '- +' }, { value: 'circle', label: '● ○' }] },
@@ -1075,6 +1075,153 @@ export function registerViewSidePanelSurfaces(surfaces: readonly { kind: string;
 const FIELD_BY_KEY = new Map(VIEW_SPEC_FIELDS.map((field) => [field.key, field]))
 export function viewSpecField(key: ViewSpecKey): ViewSpecField | undefined { return FIELD_BY_KEY.get(key) }
 
+// Evaluate the resolved draft, never the overrides. A temporarily inactive
+// preference survives a base change, save, reload and re-enabling its parent.
+export function viewSpecDisabledReason(spec: ViewSpec, key: ViewSpecKey): string | null {
+  if (spec.sessionRail === false && key !== 'sessionRail' && viewSpecField(key)?.section === 'Rail') {
+    return 'Set Session rail to shown.'
+  }
+  const stream = spec.flow === 'stream'
+  const markers = spec.messageLayout !== 'continuous'
+  const markerReason = !stream ? 'Choose stream in Message flow.'
+    : !markers ? 'Choose markers in Message layout.'
+    : spec.replyMarker !== 'tone' ? 'Set Reply marker to by tone.' : null
+  const activityReason = spec.railStyle === 'explorer' ? 'Set Rail style to sessions.'
+    : spec.railSections !== 'off' ? 'Turn off Rail sections.' : null
+  const toolsHidden = spec.cardFilter === 'prompts' || spec.cardFilter === 'prose'
+  switch (key) {
+    case 'centeredWidth':
+      return (spec.transcriptWidth ?? spec.textWidth) === 'full' ? 'Choose centred in Transcript width.' : null
+    case 'showThinking':
+    case 'showClaudeSummaries':
+    case 'replyTimestamps':
+      return spec.cardFilter === 'prompts' ? 'Show more than just prompts.' : null
+    case 'thinking':
+    case 'thinkingFold':
+      if (spec.cardFilter === 'prompts') return 'Show more than just prompts.'
+      if (!spec.showThinking) return 'Set Thinking to shown.'
+      if (key === 'thinkingFold') return markerReason ?? (spec.thinking !== 'compact' ? 'Set Thinking style to one-line preview.' : null)
+      return null
+    case 'noticeMarkers':
+      return !spec.showBackgroundNotifications ? 'Show Background notices.' : null
+    case 'promptRuleStyle':
+      return !stream ? 'Choose stream in Message flow.' : !spec.promptRule ? 'Turn on Prompt rule.' : null
+    case 'promptShape':
+    case 'limitBubbles':
+      if (spec.messageLayout !== 'bubbles') return 'Choose right-aligned prompts in Message layout.'
+      return key === 'limitBubbles' && spec.promptShape === 'band' ? 'Choose bubble or compact in Prompt shape.' : null
+    case 'agentToolMarker':
+    case 'agentRunningMarker':
+    case 'agentFailedMarker':
+      if (stream) return 'Choose cards in Message flow.'
+      if (spec.agentCards === 'none') return 'Turn on Agent cards.'
+      return toolsHidden || spec.showToolCalls === false ? 'Show tool calls in the transcript.' : null
+    case 'agentUserMarker':
+    case 'agentReplyMarker':
+      return stream ? 'Choose cards in Message flow.' : null
+    case 'cardBorder':
+    case 'cardSelectedMarker':
+    case 'cardCursorMarker':
+      if (stream) return 'Choose cards in Message flow.'
+      return key === 'cardCursorMarker' && spec.cursor === 'none' ? 'Set Cursor to card.' : null
+    case 'cursorMarker':
+      return markerReason ?? (spec.cursor === 'none' ? 'Set Cursor to card.' : null)
+    case 'cardGap':
+      return !stream ? 'Choose stream in Message flow.' : null
+    case 'proseColumns':
+      return stream || (spec.composerWidth === 'reader' && spec.transcriptWidth !== 'full') ? null : 'Choose stream or reader-column dock width.'
+    case 'showToolCalls':
+    case 'toolWidth':
+    case 'toolGrouping':
+    case 'toolRows':
+    case 'toolLabels':
+    case 'toolHints':
+    case 'toolColors':
+    case 'compactTools':
+    case 'tightTools':
+    case 'mutedTools':
+    case 'commandDigest':
+    case 'groupActivity':
+    case 'diffPreview':
+    case 'detailedEdits':
+    case 'diffMarkers':
+    case 'diffLayout':
+      if (key === 'toolWidth' && !stream) return 'Choose stream in Message flow.'
+      if (toolsHidden) return 'Set Show to everything or no system rows.'
+      return key !== 'showToolCalls' && spec.showToolCalls === false ? 'Show Tool calls.' : null
+    case 'composerTitle':
+      return spec.compactComposer ? 'Turn off Compact composer.' : null
+    case 'terminalSessionTitle':
+    case 'stripClock':
+    case 'stripHost':
+    case 'detailedStrip':
+      return !spec.terminalComposer ? 'Turn on Terminal input.' : null
+    case 'stripFolderStyle':
+      return !spec.stripFolder ? 'Turn on Strip folder.' : null
+    case 'tabStyle':
+      if (spec.workspaceSwitcher && spec.workspaceTabStyle === null) return null
+      return spec.tabs === false ? 'Turn on Session tabs.' : null
+    case 'tabOrientation':
+    case 'tabWidth':
+    case 'tabClose':
+    case 'tabNumbers':
+    case 'tabIcons':
+    case 'tabSeparators':
+    case 'tabTitle':
+    case 'tabTruncate':
+    case 'selectedTab':
+    case 'tabStripFill':
+    case 'tabHover':
+    case 'tabAccent':
+    case 'tabActivity':
+    case 'tabIconSet':
+    case 'tabOverflow':
+      if (spec.tabs === false) return 'Turn on Session tabs.'
+      return key === 'tabOverflow' && spec.tabOrientation === 'vertical' ? 'Set Tab layout to top.' : null
+    case 'workspaceTabStyle':
+      return !spec.workspaceSwitcher ? 'Turn on Show workspace switcher.' : null
+    case 'activitySidebar':
+      return activityReason
+    case 'historyBottom':
+    case 'sidebarFooter':
+    case 'recentExpanded':
+    case 'settledExpanded':
+      return activityReason ?? (!spec.activitySidebar ? 'Turn on Activity sidebar.' : null)
+    case 'sessionCards':
+    case 'cardMetadata':
+      if (spec.railStyle === 'explorer') return 'Set Rail style to sessions.'
+      return key === 'cardMetadata' && !spec.sessionCards ? 'Turn on Session cards.' : null
+    case 'fleetLabel':
+      return spec.fleetStrip === false ? 'Turn on Fleet strip.' : null
+    case 'focusStripe':
+    case 'insetPanels':
+      return spec.borders === true && spec.borderTheme !== 'none' ? 'Turn off Borders.' : null
+    case 'scrollbarStyle':
+      return spec.scrollbar === 'hidden' ? 'Choose a visible Scrollbar.' : null
+    case 'scrollMarkerJump':
+    case 'scrollbarIconSet':
+      return spec.scrollbar !== 'markers' ? 'Set Scrollbar to with markers.' : null
+    case 'stickyHeaders':
+      return spec.promptNavigation ? 'Turn off Prompt navigation. It pins the prompt.' : null
+    case 'stickyPromptLabel':
+      return spec.promptNavigation ? 'Turn off Prompt navigation.' : spec.stickyHeaders === false ? 'Turn on Sticky prompt.' : null
+    case 'toolsLabel':
+    case 'toolsLatest':
+    case 'toolsSeparator':
+    case 'toolsMarks':
+      if (spec.toolsRow === 'off') return 'Turn on Live tools row.'
+      if (key === 'toolsLabel') return null
+      if (spec.toolsRow === 'count') return 'Choose a list in Live tools row.'
+      if (key === 'toolsSeparator' && spec.toolsLatest === '1') return 'Show more than one live tool.'
+      return null
+    case 'idleTickerSpeed':
+      return !spec.idleTicker ? 'Turn on Idle ticker.' : null
+    default:
+      return null
+  }
+}
+
+
 /** The next (or previous) value of a field, wrapping. */
 export function cycleViewSpecValue(spec: ViewSpec, key: ViewSpecKey, step: 1 | -1 = 1): ViewSpec[ViewSpecKey] {
   const options = FIELD_BY_KEY.get(key)?.options ?? []
@@ -1249,21 +1396,17 @@ export function viewQuietTurns(spec: ViewSpec): boolean {
 
 const nestedStyleCache = new WeakMap<ViewCardStyle, ViewCardStyle>()
 /**
- * A tool card drawn inside an agent group keeps the parent's message layout
- * and Activity Log headers. Other provider styling belongs to top-level rows.
+ * Keep the parent’s display settings inside tool groups. Only the outer
+ * row owns the provider summary and turn framing.
  */
 export function nestedViewCardStyle(parent: ViewCardStyle): ViewCardStyle {
   let style = nestedStyleCache.get(parent)
   if (!style) {
     const continuous = parent.messageLayout === 'continuous'
     style = {
-      ...viewCardStyle(BUILTIN_VIEW_SPECS.stream), iconSet: parent.iconSet, messageLayout: parent.messageLayout,
+      ...parent,
       promptBand: continuous ? 'continuous' : 'stream', userBold: !continuous, turnRules: !continuous,
       toolRows: parent.toolRows === 'activity-log' ? parent.toolRows : 'default',
-      activityMarker: parent.activityMarker, turnRuleGlyph: parent.turnRuleGlyph, diffMarkers: parent.diffMarkers, toolHints: parent.toolHints,
-      timeFormat: parent.timeFormat, toolColors: parent.toolColors, toolLabels: parent.toolLabels, cardBorder: parent.cardBorder, promptRuleStyle: parent.promptRuleStyle, taskMarkers: parent.taskMarkers, tableBorder: parent.tableBorder, hangIndent: parent.hangIndent, cardGap: parent.cardGap, markerAccent: parent.markerAccent, proseColumns: parent.proseColumns, toolWidth: parent.toolWidth, cursorMarker: parent.cursorMarker, cardCursorMarker: parent.cardCursorMarker, cardSelectedMarker: parent.cardSelectedMarker,
-      thinkingFold: parent.thinkingFold, truncationMarker: parent.truncationMarker, treeConnector: parent.treeConnector,
-      statusOkMarker: parent.statusOkMarker, statusFailedMarker: parent.statusFailedMarker, statusWarnMarker: parent.statusWarnMarker,
     }
     nestedStyleCache.set(parent, style)
   }

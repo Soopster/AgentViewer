@@ -1,6 +1,7 @@
 import type { ThreadedMessage } from './threading'
 
 export type TranscriptVisibility = {
+  cardFilter?: import('../tui/viewSpec').ViewCardFilter
   showClaudeSummaries?: boolean
   showBackgroundNotifications?: boolean
 }
@@ -62,11 +63,20 @@ export function visibleTranscriptMessages(messages: ThreadedMessage[], view: Tra
   let rows: ThreadedMessage[] | undefined
   for (let i = 0; i < messages.length; i++) {
     const message = messages[i]
+    if ((view.cardFilter === 'no-system' && message.role === 'system')
+      || (view.cardFilter === 'prompts' && (message.role !== 'user' || transcriptContentKind(message) === 'notification'))) {
+      rows ??= messages.slice(0, i)
+      continue
+    }
     const kind = transcriptContentKind(message)
     if (kind === 'summary' || (kind === 'notification' && view.showBackgroundNotifications === false)
       || (kind === 'thinking' && view.showThinking === false)) {
       rows ??= messages.slice(0, i)
       if (kind === 'summary' && view.showClaudeSummaries !== false) rows.push(summaryForDisplay(message))
+    } else if (view.showThinking === false && message.blocks.some(block => block.type === 'thinking')) {
+      rows ??= messages.slice(0, i)
+      const blocks = message.blocks.filter(block => block.type !== 'thinking')
+      if (blocks.length) rows.push({ ...message, blocks })
     } else {
       rows?.push(message)
     }

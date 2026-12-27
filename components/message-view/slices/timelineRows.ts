@@ -48,9 +48,9 @@ export function useTimelineRowsGroup(ctx: UseTimelineRowsGroupContext) {
       return timelineRowSearchText(row).includes(normalizedTranscriptSearch)
     })
   }, [normalizedTranscriptSearch, timelineRows, transcriptFilters, bookmarksOnly, bookmarkIds, maximized])
-  const { thinking, toolRows, noticeMarkers, commandDigest, timingBeforeReply } = useWebViewStyle()
+  const { thinking, toolGrouping, toolRows, noticeMarkers, commandDigest, timingBeforeReply } = useWebViewStyle()
   const renderedTimelineRows = useMemo<TimelineRow[]>(() => {
-    if (viewMode === 'agents') return groupAgentsToolRows(transcriptTimelineRows)
+    if (viewMode === 'agents') return toolGrouping === 'none' ? transcriptTimelineRows : groupAgentsToolRows(transcriptTimelineRows)
     if (viewMode === 'stream') {
       // Rows whose message renders nothing in Stream view (no prose, no tool
       // calls) must be dropped, not just render null: the row wrapper's stream
@@ -62,15 +62,16 @@ export function useTimelineRowsGroup(ctx: UseTimelineRowsGroupContext) {
       const streamRows = timingBeforeReply ? rows : decorateStreamTurnLandmarks(rows, !showLiveTimelineOverlay)
       const grouping = commandDigest || toolRows === 'activity-log' ? 'successfulOnly'
         : toolRows === 'compact-counts' ? 'counts' : 'agents'
-      const visible = groupAgentsToolRows(streamRows, grouping).filter(row =>
+      const grouped = toolGrouping === 'none' && !ctx.groupActivity && !commandDigest ? streamRows : groupAgentsToolRows(streamRows, grouping)
+      const visible = grouped.filter(row =>
         streamMessageHasContent(row.message) || (thinking === 'duration' && row.message.blocks.some(block => block.type === 'thinking')) || (noticeMarkers && transcriptContentKind(row.message) === 'notification'))
       return timingBeforeReply ? decorateStreamTurnLandmarks(visible, !showLiveTimelineOverlay, true) : visible
     }
-    if (ctx.groupActivity && !targetMessageId && !bookmarksOnly && !normalizedTranscriptSearch && !transcriptFilters.length) {
-      return groupAgentsToolRows(transcriptTimelineRows, 'successfulOnly')
+    if ((ctx.groupActivity || toolGrouping === 'stream') && !targetMessageId && !bookmarksOnly && !normalizedTranscriptSearch && !transcriptFilters.length) {
+      return groupAgentsToolRows(transcriptTimelineRows, ctx.groupActivity ? 'successfulOnly' : 'agents')
     }
     return transcriptTimelineRows
-  }, [thinking, toolRows, noticeMarkers, commandDigest, timingBeforeReply, showLiveTimelineOverlay, transcriptTimelineRows, viewMode, ctx.groupActivity, targetMessageId, bookmarksOnly, normalizedTranscriptSearch, transcriptFilters.length])
+  }, [thinking, toolGrouping, toolRows, noticeMarkers, commandDigest, timingBeforeReply, showLiveTimelineOverlay, transcriptTimelineRows, viewMode, ctx.groupActivity, targetMessageId, bookmarksOnly, normalizedTranscriptSearch, transcriptFilters.length])
   const hasTranscriptFocus = transcriptFilters.length > 0 || transcriptSearch.trim().length > 0 || bookmarksOnly
   const visualizerRows = useMemo<MessageVisualizerRow[]>(
     () => showVisualizer

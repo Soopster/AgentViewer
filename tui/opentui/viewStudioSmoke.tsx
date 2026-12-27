@@ -591,6 +591,13 @@ try {
   {
     const sb = setup.renderer.root.findDescendantById('transcript-scroll') as ScrollBoxRenderable
     if (sb.verticalScrollBar.visible) fail('a hidden scrollbar is still shown')
+    await selectField('scrollbarStyle')
+    await press('l')
+    const locked = setup.renderer.root.findDescendantById('view-studio-field:scrollbarStyle')!
+    await act(async () => { await setup.mockMouse.click(locked.x + 2, locked.y) })
+    await settle()
+    if (!frame().includes('Choose a visible Scrollbar.') || !/Scrollbar style\s+× Solid/.test(frame())) fail('disabled scrollbar style changed or lacked a reason')
+    await selectField('scrollbar')
     await press('h')
     if (!/Scrollbar\s+‹ plain ›/.test(frame())) fail('Scrollbar did not cycle back to plain')
     assert.equal(sb.verticalScrollBar.visible, sb.scrollHeight > sb.viewport.height, 'the scrollbar follows overflow again')

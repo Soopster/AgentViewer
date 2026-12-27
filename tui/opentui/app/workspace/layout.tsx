@@ -629,7 +629,7 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
           composerTargetSession={composerTargetSession}
           externalWriter={sessionDetail?.externalWriter}
           visibleLiveToolActivities={toolsRowActivities}
-          runningToolsOnly={viewSpec.toolsRow === 'running' || viewSpec.toolRows === 'activity-log' || viewSpec.toolRows === 'compact-counts'}
+          runningToolsOnly={viewSpec.toolsRow === 'running'}
           toolsCount={viewSpec.toolsRow === 'count'}
           toolsLabel={viewSpec.toolsLabel}
           toolsMarks={viewSpec.toolsMarks}

@@ -549,7 +549,8 @@ export function diffRowBackground(row: TuiPierreDiffRow, theme: TuiThemePalette)
       return undefined
   }
 }
-const DIFF_MARKER_GLYPHS: Record<Exclude<ViewDiffMarkers, 'plain'>, { added: string; removed: string }> = {
+const DIFF_MARKER_GLYPHS: Record<ViewDiffMarkers, { added: string; removed: string }> = {
+  plain: { added: '+', removed: '-' },
   bars: { added: '▌', removed: '▌' },
   arrows: { added: '▸', removed: '◂' },
   dots: { added: '●', removed: '○' },
@@ -605,12 +606,13 @@ function splitDiffSideBackground(side: TuiSplitRowSide, theme: TuiThemePalette):
   if (side.kind === 'empty') return theme.surface2
   return undefined
 }
-function splitDiffSideIndicator(side: TuiSplitRowSide): string {
-  if (side.kind === 'deletion') return '-'
-  if (side.kind === 'addition') return '+'
+function splitDiffSideIndicator(side: TuiSplitRowSide, markers: ViewDiffMarkers = 'plain'): string {
+  if (side.kind === 'deletion') return DIFF_MARKER_GLYPHS[markers].removed
+  if (side.kind === 'addition') return DIFF_MARKER_GLYPHS[markers].added
   return ' '
 }
 type SplitDiffSideProps = {
+  diffMarkers?: ViewDiffMarkers
   stream?: boolean
   renderCode?: (text: string, width: number) => React.ReactNode
   side?: TuiSplitRowSide
@@ -625,7 +627,7 @@ export function diffHoverBackground(base: string, theme: TuiThemePalette): strin
   return mixHexColor(theme.text, base, 0.13) ?? base
 }
 export function SplitDiffSide({
-  stream, renderCode, side, width, gutterWidth, showLineNumbers, theme, selectionColors, hoverBase,
+  stream, diffMarkers, renderCode, side, width, gutterWidth, showLineNumbers, theme, selectionColors, hoverBase,
 }: SplitDiffSideProps) {
   const resolved = side ?? { kind: 'empty' as const, text: '' }
   const sideColor = splitDiffSideColor(resolved, theme)
@@ -641,7 +643,7 @@ export function SplitDiffSide({
         </text>
       ) : null}
       <SpanText fg={stream && !changed ? theme.muted : sideColor} wrapMode="none" selectable {...selectionColors}>
-        {` ${splitDiffSideIndicator(resolved)} `}{renderCode && resolved.text ? renderCode(resolved.text, textWidth - 3) : fitText(resolved.text, textWidth - 3)}
+        {` ${splitDiffSideIndicator(resolved, diffMarkers)} `}{renderCode && resolved.text ? renderCode(resolved.text, textWidth - 3) : fitText(resolved.text, textWidth - 3)}
       </SpanText>
     </box>
   )

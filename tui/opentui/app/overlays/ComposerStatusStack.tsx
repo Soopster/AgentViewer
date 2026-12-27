@@ -167,7 +167,7 @@ export function ComposerStatusStack(props: ComposerStatusStackProps) {
                 : (runningToolsOnly ? visibleLiveToolActivities.filter(a => a.status === 'running') : visibleLiveToolActivities).flatMap((a, i): InlineTextSegment[] => [
                     ...(i > 0 ? [{ text: toolsSeparator === 'dots' ? ' · ' : toolsSeparator === 'bars' ? ' │ ' : '  ', fg: theme.dim }] : []),
                     { text: a.label, fg: a.status === 'running' ? theme.text : theme.muted },
-                    ...(runningToolsOnly || toolsMarks === 'none' ? [] : [{ text: toolsMarks === 'ascii' ? (a.status === 'running' ? ' *' : ' +') : (a.status === 'running' ? ' ●' : ' ✓'), fg: a.status === 'running' ? theme.green : theme.dim }]),
+                    ...(toolsMarks === 'none' ? [] : [{ text: toolsMarks === 'ascii' ? (a.status === 'running' ? ' *' : ' +') : (a.status === 'running' ? ' ●' : ' ✓'), fg: a.status === 'running' ? theme.green : theme.dim }]),
                   ])),
             ], Math.max(width - 6, 16), theme.dim)}
           </SpanText>

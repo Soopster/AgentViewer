@@ -17,7 +17,7 @@ import {
   formatTranscriptCards, railFillColor, registerTabPaintOccluder, renderedBodyLines, streamCompletedTurnHint, streamLandmarkText, transcriptAccent,
   composerPlaceholderText, railTitleText, tuiGlyph, transcriptThemeFor, viewTabDisplay, tabSlotWidth, tabStripPalette, tabClosable,
   tabStripName, tabPaintWidth, TAB_STRIP_BUTTON_WIDTH, horizontalTabBarHeight, getProviderAccent,
-  mixHexColor, scrollMarkerGlyph, tabSegmentCaps, tuiIcon, iconSetSegmentCaps, usesAgentCardPresentation, viewCardStyle, viewPlainTurnSummary, viewQuietTurns, viewSpecField, viewSpecValueLabel, visibleCardsForTranscriptView,
+  mixHexColor, scrollMarkerGlyph, tabSegmentCaps, tuiIcon, iconSetSegmentCaps, usesAgentCardPresentation, viewCardStyle, viewPlainTurnSummary, viewQuietTurns, viewSpecField, viewSpecDisabledReason, viewSpecValueLabel, visibleCardsForTranscriptView,
   type CustomView, type ScrollMarkerKind, type SessionMessage, type TabPaintOccluder, type TranscriptCardProps, type TuiDensity, type TuiThemePalette,
   type ViewSpec, type ViewSpecField, type ViewSpecKey,
 } from '../../../tui/opentui/shell/sdkViews'
@@ -93,6 +93,7 @@ export function ViewStudioOverlay(props: Props) {
     : FIELDS_BY_SECTION.get(VIEW_SPEC_SECTIONS[activeSection]!) ?? []
   const row = Math.max(0, Math.min(rowIndex, fields.length - 1))
   const focused = fields[row]
+  const reason = focused && viewSpecDisabledReason(spec, focused.key)
   // A new view with nothing changed has nothing to lose.
   const dirty = saved ? !sameView(saved, draft) : Object.keys(draft.overrides).length > 0
   const changedCount = changes.length
@@ -111,7 +112,9 @@ export function ViewStudioOverlay(props: Props) {
     setConfirm(null)
   }
 
-  const cycle = (field: ViewSpecField, step: 1 | -1) => props.onChange(setField(draft, field.key, cycleViewSpecValue(spec, field.key, step)))
+  const cycle = (field: ViewSpecField, step: 1 | -1) => {
+    if (!viewSpecDisabledReason(spec, field.key)) props.onChange(setField(draft, field.key, cycleViewSpecValue(spec, field.key, step)))
+  }
   const cycleBase = (step: 1 | -1) => {
     const index = VIEW_SPEC_BASES.indexOf(draft.base)
     props.onChange({ ...draft, base: VIEW_SPEC_BASES[(index + step + VIEW_SPEC_BASES.length) % VIEW_SPEC_BASES.length]! })
@@ -125,7 +128,7 @@ export function ViewStudioOverlay(props: Props) {
     setRowIndex(0)
     setConfirm(null)
   }
-  const resetField = () => { if (focused) props.onChange(setField(draft, focused.key, base[focused.key])) }
+  const resetField = () => { if (focused && !reason) props.onChange(setField(draft, focused.key, base[focused.key])) }
   const resetAll = () => props.onChange({ ...draft, overrides: {} })
   const requestDiscard = () => { if (dirty && confirm !== 'discard') setConfirm('discard'); else props.onDiscard() }
   const requestDelete = () => { if (!saved) return; if (confirm === 'delete') props.onDelete(); else setConfirm('delete') }
@@ -214,7 +217,7 @@ export function ViewStudioOverlay(props: Props) {
   // Use spare list space for nearby choices without displacing any settings.
   const options = focused?.options ?? []
   const choiceRows = beside ? Math.max(1, Math.min(6, Math.ceil(options.length / 2), bodyRows - fields.length - 6)) : 0
-  const helpRows = beside ? 4 + choiceRows : bodyRows >= 15 ? 3 : 1
+  const helpRows = beside ? 4 + choiceRows : bodyRows >= 15 ? 3 : reason && bodyRows >= 6 ? 2 : 1
   const available = bodyRows - helpRows - 2
   const previewTarget = spec.paddedPrompts ? 19 : spec.terminalComposer ? 17 : SPECIMEN_MIN_ROWS
   const listRows = Math.max(1, beside || available < 12 ? available
@@ -376,6 +379,7 @@ export function ViewStudioOverlay(props: Props) {
               {!fields.length && <text fg={theme.muted}>{query ? ' No matches · Esc clears search' : ' No changes · c shows all'}</text>}
               {visibleFields.map((field, offset) => {
                 const index = listStart + offset
+                const disabled = !!viewSpecDisabledReason(spec, field.key)
                 const active = index === row
                 const changed = spec[field.key] !== base[field.key]
                 const value = viewSpecValueLabel(spec, field.key)
@@ -389,10 +393,10 @@ export function ViewStudioOverlay(props: Props) {
                       if (event.button === 0 || event.button === 2) cycle(field, event.button === 2 ? -1 : 1)
                     }}>
                     <text fg={active ? theme.cyan : theme.dim} width={2}>{active ? '▸' : ' '}</text>
-                    <text fg={active ? theme.text : theme.muted} width={labelWidth} wrapMode="none">{fitText(field.label, labelWidth - 1)}</text>
-                    <text fg={active ? theme.cyan : theme.dim}>‹ </text>
-                    <text fg={changed ? theme.cyan : theme.text} wrapMode="none">{fitText(value, valueWidth).trimEnd()}</text>
-                    <text fg={active ? theme.cyan : theme.dim}> ›</text>
+                    <text fg={disabled ? theme.dim : active ? theme.text : theme.muted} width={labelWidth} wrapMode="none">{fitText(field.label, labelWidth - 1)}</text>
+                    <text fg={active ? theme.cyan : theme.dim}>{disabled ? '× ' : '‹ '}</text>
+                    <text fg={disabled ? theme.dim : changed ? theme.cyan : theme.text} wrapMode="none">{fitText(value, valueWidth).trimEnd()}</text>
+                    <text fg={active ? theme.cyan : theme.dim}>{disabled ? '  ' : ' ›'}</text>
                     <text fg={theme.amber}>{changed ? ' •' : ''}</text>
                     {editorWidth >= 48 && value.length + 4 <= valueWidth && (field.webOnly || !WEB_VIEW_FIELDS.has(field.key)) && <>
                       <box flexGrow={1} />
@@ -405,11 +409,12 @@ export function ViewStudioOverlay(props: Props) {
             <Rule theme={theme} width={editorWidth} />
             <box height={helpRows} paddingX={1} overflow="hidden">
               {focused && beside && <text fg={theme.text} wrapMode="none" height={1}>{fitText(focused.label + ' · ' + viewSpecValueLabel(spec, focused.key), editorWidth - 2)}</text>}
-              {focused && <SpanText fg={theme.muted} wrapMode="none">
+              {reason && <text fg={theme.amber} wrapMode="word">{reason}</text>}
+              {focused && !reason && <SpanText fg={theme.muted} wrapMode="none">
                 <span fg={theme.cyan}>{scope}</span>{` · ${draft.builtin ? 'Default' : 'Base'} ${viewSpecValueLabel(base, focused.key)} · ${focused.options.length} ${focused.options.length === 1 ? 'choice' : 'choices'}`}
               </SpanText>}
-              {focused && helpRows > 1 && <text fg={theme.text} height={2} wrapMode="word">{focused.help}</text>}
-              {focused && beside && options.length > 1 && (
+              {focused && !reason && helpRows > 1 && <text fg={theme.text} height={2} wrapMode="word">{focused.help}</text>}
+              {focused && !reason && beside && options.length > 1 && (
                 <box height={choiceRows} flexDirection="row" flexWrap="wrap" overflow="hidden">
                   {options.slice(choiceStart, choiceStart + 2 * choiceRows).map(option => {
                     const selected = spec[focused.key] === option.value
@@ -441,7 +446,7 @@ export function ViewStudioOverlay(props: Props) {
           <>
             <WindowButton id="view-studio-save" label={dirty || !saved ? ' s save ' : ' s saved '} theme={theme} background={theme.surface} foreground={dirty || !saved ? theme.cyan : theme.muted} onPress={() => props.onSave(false)} />
             {saved ? <WindowButton id="view-studio-save-as" label=" S copy " theme={theme} background={theme.surface} foreground={theme.muted} onPress={() => props.onSave(true)} /> : null}
-            <WindowButton id="view-studio-reset" label=" u reset " theme={theme} background={theme.surface} foreground={theme.muted} onPress={resetField} />
+            <WindowButton id="view-studio-reset" label=" u reset " theme={theme} background={theme.surface} foreground={reason ? theme.dim : theme.muted} onPress={resetField} />
             <WindowButton id="view-studio-reset-all" label=" R all " theme={theme} background={theme.surface} foreground={theme.muted} onPress={resetAll} />
             {saved ? <WindowButton id="view-studio-delete" label={draft.builtin ? ' x defaults ' : ' x delete '} theme={theme} tone="danger" background={theme.surface} foreground={theme.muted} onPress={requestDelete} /> : null}
             <WindowButton id="view-studio-close" label=" esc " theme={theme} background={theme.surface} foreground={theme.muted} onPress={requestDiscard} />

@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { orderStripGroups, shapeStripSegments, stripContextBar, stripFolderLabel, stripSeparatorText } from '../lib/composerStrip'
 import { WEB_STYLE_FIELDS, webViewStyleOf } from '../components/message-view/webViewStyle'
-import { viewSpecDiff, webSettingsFromSpec, customViewSpec, normalizeViewSpecOverrides, PRESENTATION_KEYS, BUILTIN_VIEW_SPECS, VIEW_SPEC_FIELDS, WEB_VIEW_FIELDS } from '../tui/viewSpec'
+import { visibleTranscriptMessages } from '../lib/transcriptVisibility'
+import { cycleViewSpecValue, nestedViewCardStyle, viewCardStyle, viewSpecDisabledReason, VIEW_SPEC_BASES, viewSpecDiff, webSettingsFromSpec, customViewSpec, normalizeViewSpecOverrides, PRESENTATION_KEYS, BUILTIN_VIEW_SPECS, VIEW_SPEC_FIELDS, WEB_VIEW_FIELDS } from '../tui/viewSpec'
 
 const fields = new Map(VIEW_SPEC_FIELDS.map((field) => [field.key as string, field]))
 for (const key of WEB_STYLE_FIELDS) {
@@ -16,6 +17,53 @@ for (const key of WEB_STYLE_FIELDS) {
 }
 
 const { quiet, full, codex } = BUILTIN_VIEW_SPECS
+// Exercise every registered value on each editable base, including values
+// whose parent setting is temporarily inactive. Studio must retain those.
+assert.equal(fields.size, VIEW_SPEC_FIELDS.length)
+let combinations = 0
+for (const { key, options } of VIEW_SPEC_FIELDS) {
+  assert.ok(options.length, key)
+  for (const base of VIEW_SPEC_BASES) {
+    for (const [index, { value }] of options.entries()) {
+      const overrides = normalizeViewSpecOverrides(JSON.parse(JSON.stringify({ [key]: value })))
+      const spec = customViewSpec({ base, overrides, id: 'audit', name: 'Audit' })
+      assert.equal(spec[key], value, base + ' ' + key)
+      assert.equal(cycleViewSpecValue(spec, key), options[(index + 1) % options.length].value, key)
+      const reason = viewSpecDisabledReason(spec, key)
+      if (reason) assert.match(reason, /^(Set|Turn|Choose|Show) /, key)
+      webViewStyleOf(spec)
+      viewCardStyle(spec)
+      combinations++
+    }
+  }
+}
+console.log(`Checked ${combinations} combinations across ${fields.size} settings and ${VIEW_SPEC_BASES.length} bases`)
+const hidden = { ...full, scrollbar: 'hidden' as const, scrollbarStyle: 'pill' as const }
+assert.match(viewSpecDisabledReason(hidden, 'scrollbarStyle')!, /Scrollbar/)
+assert.equal(viewSpecDisabledReason({ ...hidden, scrollbar: 'plain' }, 'scrollbarStyle'), null)
+assert.ok(viewSpecDisabledReason({ ...hidden, scrollbar: 'plain' }, 'scrollMarkerJump'))
+assert.equal(viewSpecDisabledReason({ ...hidden, scrollbar: 'markers' }, 'scrollMarkerJump'), null)
+assert.ok(viewSpecDisabledReason({ ...full, toolsRow: 'count' }, 'toolsLatest'))
+assert.equal(viewSpecDisabledReason({ ...full, toolsRow: 'running' }, 'toolsMarks'), null)
+assert.equal(viewSpecDisabledReason({ ...full, showThinking: false }, 'showClaudeSummaries'), null)
+assert.equal(viewSpecDisabledReason({ ...full, stripContext: false }, 'stripContextStyle'), null)
+assert.equal(viewSpecDisabledReason({ ...full, tabs: false, workspaceSwitcher: true, workspaceTabStyle: null }, 'tabStyle'), null)
+assert.ok(viewSpecDisabledReason({ ...full, messageLayout: 'bubbles', promptShape: 'band' }, 'limitBubbles'))
+assert.equal(viewSpecDisabledReason({ ...full, messageLayout: 'bubbles', promptShape: 'compact' }, 'limitBubbles'), null)
+assert.ok(viewSpecDisabledReason({ ...full, sessionRail: false }, 'railStyle'))
+assert.ok(viewSpecDisabledReason({ ...full, railStyle: 'explorer' }, 'sessionCards'))
+assert.equal(viewSpecDisabledReason({ ...full, sessionRail: null, railStyle: 'standard', sessionCards: true }, 'cardMetadata'), null)
+assert.equal(viewSpecDisabledReason({ ...full, agentCards: 'operational' }, 'agentToolMarker'), null)
+const nested = nestedViewCardStyle(viewCardStyle({ ...full, diffMarkers: 'bars', diffPreview: false, mutedTools: true, terminalText: true }))
+assert.deepEqual([nested.diffMarkers, nested.diffPreview, nested.mutedTools, nested.terminalText], ['bars', false, true, true])
+const mixed = { uuid: 'a', role: 'assistant', sessionId: 's', blocks: [
+  { type: 'thinking', thinking: 'hidden' }, { type: 'text', text: 'reply' },
+] } satisfies Parameters<typeof visibleTranscriptMessages>[0][number]
+const system = { ...mixed, role: 'system' as const }
+const shown = visibleTranscriptMessages([system, mixed], { cardFilter: 'no-system', showThinking: false })
+assert.deepEqual(shown, [{ ...mixed, blocks: [mixed.blocks[1]] }])
+assert.equal(mixed.blocks.length, 2)
+assert.equal(webViewStyleOf({ ...BUILTIN_VIEW_SPECS.stream, cardFilter: 'prose' }).cardFilter, 'prose')
 for (const preset of [codex, BUILTIN_VIEW_SPECS['claude-code'], BUILTIN_VIEW_SPECS.antigravity]) {
   const overrides = normalizeViewSpecOverrides(viewSpecDiff('full', preset))
   const rebuilt = customViewSpec({ id: 'rebuilt', name: 'Rebuilt', base: 'full', overrides })

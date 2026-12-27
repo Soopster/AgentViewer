@@ -68,6 +68,7 @@ export type UseIngestFileAttachmentsGroupContext = {
   messages: SessionMessage[]
   threadedCacheRef: { current: Map<string, ThreadedMessage>; }
   showTools: boolean
+  cardFilter: import('@/tui/viewSpec').ViewCardFilter
   bridgeTranscriptEntries: { kind: 'sent' | 'reply'; text: string; timestamp: string; }[]
   taskActiveFormsRef: { current: Map<string, string>; }
   projectView: { key: string; sessionCount: number; providerMode: 'current' | 'all'; } | undefined
@@ -106,7 +107,7 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
     commitClaudePermissionSelection, forking, setForking, onFork, forkingMessageId,
     setForkingMessageId, setResumeFromMessageId, setComposerCollapsed, setHistoryIndex,
     draftBeforeHistoryRef, prevThreadingRef,
-    messages, threadedCacheRef, showTools, bridgeTranscriptEntries, taskActiveFormsRef,
+    messages, threadedCacheRef, showTools, cardFilter, bridgeTranscriptEntries, taskActiveFormsRef,
     projectView,
   } = ctx
 
@@ -326,8 +327,8 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
   const { showThinking, showClaudeSummaries, showBackgroundNotifications, groupImportedTools } = useWebViewStyle()
   const threaded = useMemo(
     () => visibleTranscriptMessages(showTools ? threadedFull : stripToolCallBlocks(threadedFull),
-      { showThinking, showClaudeSummaries, showBackgroundNotifications, groupImportedTools }),
-    [threadedFull, showTools, showThinking, showClaudeSummaries, showBackgroundNotifications, groupImportedTools],
+      { cardFilter, showThinking, showClaudeSummaries, showBackgroundNotifications, groupImportedTools }),
+    [threadedFull, showTools, cardFilter, showThinking, showClaudeSummaries, showBackgroundNotifications, groupImportedTools],
   )
   const turnDurations = useMemo(() => computeTurnDurationsMs(threadedFull), [threadedFull])
 

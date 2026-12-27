@@ -1638,6 +1638,7 @@ export function TranscriptCardInner({
                       }}
                     >
                       <SplitDiffSide
+                        diffMarkers={viewStyle.diffMarkers}
                         stream={expandedStreamDiff} side={row.left}
                         renderCode={renderCode}
                         width={splitLeftWidth}
@@ -1664,6 +1665,7 @@ export function TranscriptCardInner({
                         <text fg={isSelectedDiffRow ? theme.cyan : theme.border} wrapMode="none">{isSelectedDiffRow ? '▶' : '│'}</text>
                       )}
                       <SplitDiffSide
+                        diffMarkers={viewStyle.diffMarkers}
                         stream={expandedStreamDiff} side={row.right}
                         renderCode={renderCode}
                         width={splitRightWidth}

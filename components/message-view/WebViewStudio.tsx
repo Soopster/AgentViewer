@@ -7,7 +7,7 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import {
   BUILTIN_VIEW_SPECS, CUSTOM_VIEW_NAME_MAX, TRANSCRIPT_VIEW_DISPLAY_NAMES, VIEW_SPEC_BASES, VIEW_SPEC_FIELDS, VIEW_SPEC_SECTIONS, WEB_VIEW_FIELDS,
-  builtinDraftId, customViewSpec, newCustomViewId, viewSpecValueLabel,
+  builtinDraftId, customViewSpec, newCustomViewId, viewSpecDisabledReason, viewSpecValueLabel,
   type CustomView, type CustomViewOverrides, type ViewSpec, type ViewSpecField, type ViewSpecSection,
 } from '@/tui/viewSpec'
 import type { TuiTranscriptView } from '@/tui/theme'
@@ -205,17 +205,19 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
           <div key={activeSection} style={{ overflowY: 'auto', flex: 1, padding: '6px 0' }}>
             {fields.map((field) => {
               const changed = spec![field.key] !== base![field.key]
+              const reason = viewSpecDisabledReason(spec!, field.key)
               const here = WEB_VIEW_FIELDS.has(field.key)
               const options = webOnly ? field.options.filter(option => !option.terminalOnly) : field.options
               const current = field.options.find(option => option.value === spec![field.key])
               return (
-                <label key={field.key} title={field.help} style={{ display: 'grid', gridTemplateColumns: '1fr 150px', gap: 8, alignItems: 'center', padding: '4px 14px' }}>
+                <label key={field.key} title={reason ?? field.help} style={{ display: 'grid', gridTemplateColumns: '1fr 150px', gap: 8, alignItems: 'center', padding: '4px 14px' }}>
                   <span style={{ fontSize: 12, color: here ? 'var(--text-1)' : 'var(--text-2)' }}>
                     {field.label}{changed ? <span style={{ color: 'var(--amber)' }}> •</span> : null}
                     <span style={{ marginLeft: 6, fontSize: 10, color: here ? 'var(--cyan)' : 'var(--text-3)' }}>{field.webOnly ? 'web' : here ? 'web + terminal' : 'terminal'}</span>
                     <span style={{ display: 'block', fontSize: 11, color: 'var(--text-3)' }}>{field.help}</span>
+                    {reason && <span id={`reason-${field.key}`} style={{ display: 'block', fontSize: 11, color: 'var(--amber)' }}>{reason}</span>}
                   </span>
-                  <select aria-label={field.label} value={JSON.stringify(spec![field.key])}
+                  <select disabled={!!reason} aria-describedby={reason ? `reason-${field.key}` : undefined} aria-label={field.label} value={JSON.stringify(spec![field.key])}
                     onChange={(event) => change(setField(draft, field, JSON.parse(event.target.value)))}
                     style={{ fontSize: 12, padding: '3px 4px', background: 'var(--surface-1)', border: `1px solid ${changed ? 'var(--amber)' : 'var(--border)'}`, borderRadius: 4, color: 'var(--text-1)' }}>
                     {options.map((option) => <option key={JSON.stringify(option.value)} value={JSON.stringify(option.value)}>

@@ -804,7 +804,7 @@ function EditToolCard({ thread }: { thread: ToolThread }) {
   const oldStr   = input.old_string ?? ''
   const newStr   = input.new_string ?? ''
   const largeDiff = isLargeTextPayload(oldStr, newStr)
-  const [open, setOpen] = useState(() => !largeDiff)
+  const [open, setOpen] = useViewFold(true, !largeDiff)
   const [presentation, diffStyle, toggleDiffStyleOverride] = useDiffPresentation()
   const diffContext = useMemo(() => buildEditDiffContext(oldStr, newStr), [oldStr, newStr])
   const sendDiffCommentToComposer = useSendDiffCommentToComposer(filePath, diffContext, 'Edit tool diff')
@@ -884,7 +884,7 @@ function EditToolCard({ thread }: { thread: ToolThread }) {
 // ── Write tool card ───────────────────────────────────────────────────────────
 
 function WriteToolCard({ thread }: { thread: ToolThread }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useViewFold(true)
   const [hovered, setHovered] = useState(false)
   const { toolUse, result } = thread
   const input    = toolUse.input as { file_path?: string; content?: string }
@@ -944,7 +944,7 @@ function FileChangeCard({ thread }: { thread: ToolThread }) {
   }
   const changes = input.changes ?? []
   const largeDiff = isLargeTextList(changes.map((change) => change.diff ?? ''))
-  const [open, setOpen] = useState(() => !largeDiff)
+  const [open, setOpen] = useViewFold(true, !largeDiff)
   const [presentation, diffStyle, toggleDiffStyleOverride] = useDiffPresentation()
   const [hovered, setHovered] = useState(false)
   const c = toolColor('FileChange')
@@ -1105,7 +1105,7 @@ function FileChangeDiffRegion({
 // ── Generic tool card ─────────────────────────────────────────────────────────
 
 function GenericToolCard({ thread }: { thread: ToolThread }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useViewFold(false)
   const sessionTarget = use(ArtifactSessionContext)
   const [hovered, setHovered] = useState(false)
   const { toolUse, result } = thread
@@ -1205,7 +1205,7 @@ function mcpPreviewText(input: Record<string, unknown>): string | null {
 }
 
 function McpToolCard({ thread }: { thread: ToolThread }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useViewFold(false)
   const [hovered, setHovered] = useState(false)
   const { toolUse, result } = thread
   const id = toolUse.mcp ?? parseMcpToolName(toolUse.name)!
@@ -1720,7 +1720,7 @@ function ToolRefChips({ names }: { names: string[] }) {
 }
 
 function ToolSearchCard({ thread }: { thread: ToolThread }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useViewFold(false)
   const [hovered, setHovered] = useState(false)
   const input    = thread.toolUse.input as { query?: string; max_results?: number }
   const query    = input.query ?? ''
@@ -2085,7 +2085,7 @@ function AgentCard({ thread }: { thread: ToolThread }) {
   const hydrated = use(HydrationContext)
   // Changes with every flush, so it stays out of the parse memo below.
   const liveText = useLiveSubagentText(thread.toolUse.id)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useViewFold(false)
   const [hovered, setHovered] = useState(false)
   const [transcriptOpen, setTranscriptOpen] = useState(false)
   const [transcriptMessages, setTranscriptMessages] = useState<SubagentMessage[] | null>(null)
@@ -2446,7 +2446,7 @@ function OpenCodeTaskCard({ thread }: { thread: ToolThread }) {
   const sessionId = use(SessionContext)
   const hydrated = use(HydrationContext)
   const onOpenSession = use(NavigateSessionContext)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useViewFold(false)
   const [hovered, setHovered] = useState(false)
   const [transcriptOpen, setTranscriptOpen] = useState(false)
   const [transcriptMessages, setTranscriptMessages] = useState<SubagentMessage[] | null>(null)
@@ -2740,7 +2740,7 @@ function MultiEditCard({ thread }: { thread: ToolThread }) {
   const filePath = input.file_path ?? ''
   const edits = input.edits ?? []
   const largeDiff = isLargeTextList(edits.flatMap((edit) => [edit.old_string ?? '', edit.new_string ?? '']))
-  const [open, setOpen] = useState(() => !largeDiff)
+  const [open, setOpen] = useViewFold(true, !largeDiff)
   const [presentation, diffStyle, toggleDiffStyleOverride] = useDiffPresentation()
   const [hovered, setHovered] = useState(false)
   const c = toolColor('MultiEdit')
@@ -2905,7 +2905,7 @@ function parseWebSearchResults(raw: string): WebSearchResult[] | null {
 }
 
 function WebSearchCard({ thread }: { thread: ToolThread }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useViewFold(false)
   const [hovered, setHovered] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const input = thread.toolUse.input as { query?: string; max_uses?: number }
@@ -3043,7 +3043,7 @@ function WebFetchCard({ thread }: { thread: ToolThread }) {
 // ── NotebookEdit card ─────────────────────────────────────────────────────────
 
 function NotebookEditCard({ thread }: { thread: ToolThread }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useViewFold(true)
   const [hovered, setHovered] = useState(false)
   const { toolUse, result } = thread
   const input = toolUse.input as {
@@ -4917,8 +4917,23 @@ function agentsDensitySpacing(dc: DensityConfig) {
   }
 }
 
+// A changed folding preference updates mounted rows in live preview.
+// Subsequent streaming updates leave manual opens and closes alone.
+function useViewFold(diff: boolean, nativeOpen = false) {
+  const mode = use(ViewModeContext)
+  const { foldDefault = mode === 'full' ? 'expand-all' : 'default' } = useWebViewStyle()
+  const initial = nativeOpen || foldDefault === 'expand-all' || foldDefault === 'tools-open' || (diff && foldDefault === 'diffs-open')
+  const [policy, setPolicy] = useState(foldDefault)
+  const [open, setOpen] = useState(initial)
+  if (policy !== foldDefault) {
+    setPolicy(foldDefault)
+    setOpen(initial)
+  }
+  return [open, setOpen] as const
+}
+
 function AgentsToolRow({ thread }: { thread: ToolThread }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useViewFold(isStreamFileUpdateThread(thread))
   const dc = use(MessageDensityContext)
   const spacing = agentsDensitySpacing(dc)
   const name = thread.toolUse.name
@@ -5020,7 +5035,7 @@ function StreamToolRow({
   treePosition?: StreamTreePosition
   compactActivity?: boolean
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useViewFold(isStreamFileUpdateThread(thread))
   const viewStyle = useWebViewStyle()
   const spacing = streamDensitySpacing(use(MessageDensityContext))
   const name = canonicalToolName(thread.toolUse.name)
@@ -5160,7 +5175,7 @@ function usePreviewTokens(path: string, source: string) {
 }
 
 function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useViewFold(true)
   const { detailedEdits } = useWebViewStyle()
   const data = streamFileUpdateData(thread, detailedEdits)
   const tokens = usePreviewTokens(data?.path ?? '', detailedEdits && data && !open ? data.preview.map(line => line.text).join('\n') : '')
@@ -5223,7 +5238,7 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
   const countCompleted = viewStyle.toolRows === 'compact-counts' && !viewStyle.commandDigest
   const activityThreads = toolThreads.filter(thread => isStreamActivityThread(thread) || (countCompleted && isCountableActivity(thread)))
   const failures = countCompleted ? activityThreads.filter(thread => thread.result?.is_error).length : 0
-  const [showCommands, setShowCommands] = useState(false)
+  const [showCommands, setShowCommands] = useViewFold(false)
   const conciseCommands = viewStyle.toolRows === 'command-previews' && viewStyle.mutedTools
   const counts = viewStyle.toolRows === 'compact-counts'
   const activityLog = viewStyle.toolRows === 'activity-log'
@@ -5580,7 +5595,7 @@ function useDiffPresentation(): [PierreDiffPresentation, PierreDiffStyle, () => 
   return [presentation, diffStyle, toggleDiffStyleOverride]
 }
 
-function activityBlocks(blocks: ThreadedBlock[], group: boolean) {
+function activityBlocks(blocks: ThreadedBlock[], group: boolean, toolsOpen: boolean) {
   const nodes: React.ReactNode[] = []
   for (let i = 0; i < blocks.length;) {
     const block = blocks[i]
@@ -5600,7 +5615,7 @@ function activityBlocks(blocks: ThreadedBlock[], group: boolean) {
     if (threads.length === 1) nodes.push(rows[0])
     else {
       const commands = threads.every(thread => canonicalToolName(thread.toolUse.name) === 'Bash')
-      nodes.push(<details className="av-activity-summary" key={block.toolUse.id}>
+      nodes.push(<details className="av-activity-summary" open={toolsOpen} key={block.toolUse.id}>
         <summary>{commands ? `Ran ${threads.length} commands` : `Completed ${threads.length} tool calls`}</summary>
         {rows}
       </details>)
@@ -5615,7 +5630,8 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
   const turnDurationMs = turnDurations?.get(message.uuid)
   const dc = use(MessageDensityContext)
   const viewMode = use(ViewModeContext)
-  const { groupActivity = false, compactTools, attachmentLabels } = useWebViewStyle()
+  const { groupActivity = false, compactTools, attachmentLabels, foldDefault } = useWebViewStyle()
+  const toolsOpen = foldDefault === 'tools-open' || foldDefault === 'expand-all' || viewMode === 'full'
   const displayBlocks = attachmentLabels && message.role === 'user'
     ? message.blocks.map(block => block.type === 'text' ? { ...block, text: labelPromptImages(block.text) } : block)
     : message.blocks
@@ -5878,7 +5894,7 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
 
         {/* Content blocks */}
         <div className="msg-blocks" style={{ display: 'flex', flexDirection: 'column', gap: dc.blockGap }}>
-          {compactTools || groupActivity ? activityBlocks(displayBlocks, groupActivity) : displayBlocks.map(renderBlock)}
+          {compactTools || groupActivity ? activityBlocks(displayBlocks, groupActivity, toolsOpen) : displayBlocks.map(renderBlock)}
         </div>
       </div>
     </div>
