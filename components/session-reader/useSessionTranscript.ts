@@ -32,6 +32,8 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
   const windowRef = useRef(window)
   const messageCountRef = useRef(0)
   const needsTailRef = useRef(false)
+  // Opened by the reader, who is told when it cannot be read; a restored selection keeps trying.
+  const openedRef = useRef(false)
   const needsInitialTail = useCallback(() => needsTailRef.current, [])
   const ownerRef = useRef<string | null>(null)
   const loadAbortRef = useRef<AbortController | null>(null)
@@ -64,6 +66,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     loadAbortRef.current = null
     ownerRef.current = null
     needsTailRef.current = false
+    openedRef.current = false
     publish(emptySessionTranscript())
     setLoading(false)
     setFailedLoad(null)
@@ -78,7 +81,12 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     clear()
     const key = sessionIdentityKey(target)
     if (target.isPending && !target.conversationId) return
-    if (!targetMessageId && recentRef.current.has(key)) return showRecent(key)
+    // The stream begins with the tail, so asking for it here as well would read and send it twice.
+    if (!targetMessageId && !target.isPending) {
+      showRecent(key)
+      openedRef.current = true
+      return
+    }
     ownerRef.current = key
     publish(emptySessionTranscript())
     const abort = new AbortController()
@@ -134,7 +142,16 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
   const poll = useCallback(async (target: Session, signal: AbortSignal) => {
     if (ownerRef.current !== sessionIdentityKey(target)) return
     if (needsTailRef.current) {
-      const result = await fetchSessionTranscript(target, undefined, signal)
+      let result
+      try {
+        result = await fetchSessionTranscript(target, undefined, signal)
+      } catch (error) {
+        if (!signal.aborted && openedRef.current && needsTailRef.current && !windowRef.current.messages.length) {
+          setFailedLoad({ message: error instanceof Error ? error.message : String(error) })
+          setLoading(false)
+        }
+        throw error
+      }
       if (!signal.aborted && needsTailRef.current) return apply({ ...result, replace: true, initialTail: true }, target)
       return
     }

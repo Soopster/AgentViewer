@@ -56,9 +56,10 @@ function Fixture() {
     <button onClick={() => loadSession('pending', undefined, true)}>Pending</button>
     <button onClick={() => { void loadProject('/alpha') }}>Project alpha</button>
     <button onClick={() => { void loadProject('/beta') }}>Project beta</button>
+    <button onClick={() => session.retry()}>Retry</button>
     <button onClick={() => { session.clear(); project.clear(); setTarget(null) }}>Clear</button>
     <output>{JSON.stringify({ target, loading: resource.loading, messages: resource.messages.map(message => message.uuid),
-      externalWriter: session.externalWriter, metadata })}</output>
+      externalWriter: session.externalWriter, error: session.error, metadata })}</output>
   </>
 }
 const root = createRoot(document.getElementById('root')!)
