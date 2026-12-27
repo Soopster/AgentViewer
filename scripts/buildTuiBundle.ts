@@ -14,7 +14,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { SERVER_STYLED_THEME_CSS } from '../lib/themes'
-import { bunIdentity, pruneBundles, TUI_BUNDLES } from '../bin/tui-bundle.mjs'
+import { bunIdentity, packageRoot, pruneBundles, TUI_BUNDLES } from '../bin/tui-bundle.mjs'
 import { TUI_ENGINE_ENV } from '../lib/tuiAllocatorEnv.mjs'
 
 type LoadResult = { contents: string; loader: 'js' | 'ts' | 'tsx' } | undefined
@@ -217,7 +217,7 @@ export async function buildTuiBundle(outdir: string): Promise<void> {
       if (mtimeMs >= started) throw new Error(`${file} changed during the build`)
       return [file, size, mtimeMs]
     })))
-    writeFileSync(path.join(partial, 'engine.json'), JSON.stringify({ bun: bunIdentity(process.execPath), settings, ...(compiled ? { executable } : {}) }))
+    writeFileSync(path.join(partial, 'engine.json'), JSON.stringify({ root: packageRoot, bun: bunIdentity(process.execPath), settings, ...(compiled ? { executable } : {}) }))
     rmSync(outdir, { recursive: true, force: true })
     renameSync(partial, outdir)
   } finally {

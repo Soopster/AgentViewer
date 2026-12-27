@@ -10,7 +10,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TUI_ENGINE_ENV } from '../lib/tuiAllocatorEnv.mjs'
 
-const packageRoot = fileURLToPath(new URL('..', import.meta.url))
+export const packageRoot = fileURLToPath(new URL('..', import.meta.url))
 // tui/opentui/workerUrl.ts tells a bundle from the source by this folder's name.
 export const TUI_BUNDLES = path.join(packageRoot, 'node_modules', '.cache', 'agent-viewer-tui')
 const SOURCE = path.join(packageRoot, 'tui', 'opentui', 'main.tsx')
@@ -93,7 +93,11 @@ export function tuiEntrypoint(bunLauncher, env = process.env, root = TUI_BUNDLES
   const newest = bundles(root)[0]
   if (newest && isCurrentBundle(path.join(root, newest))) {
     const bundle = path.join(root, newest)
-    try { return path.join(bundle, engineOf(bundle).executable ?? path.join('tui', 'opentui', 'main.js')) } catch { /* Built again. */ }
+    try {
+      const { root: builtIn, executable } = engineOf(bundle)
+      // Its paths are absolute: in a copied checkout they are still the original's, whose app it would run.
+      if (builtIn === packageRoot) return path.join(bundle, executable ?? path.join('tui', 'opentui', 'main.js'))
+    } catch { /* Built again. */ }
   }
   try {
     const build = spawn(bunLauncher.command, [...bunLauncher.args, 'run', path.join(packageRoot, 'scripts', 'buildTuiBundle.ts'), root], {
