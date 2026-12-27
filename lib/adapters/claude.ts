@@ -260,6 +260,35 @@ const coldSlashCommands = createStaleWhileRevalidate<Awaited<ReturnType<Query['s
   freshMs: 30_000, maxStaleMs: 10 * 60_000, isEmpty: commands => commands.length === 0,
 })
 
+const mapSlashCommands = (commands: Awaited<ReturnType<Query['supportedCommands']>>) => commands.map((command) => ({
+  command: command.name.startsWith('/') ? command.name : `/${command.name}`,
+  description: command.description ?? '',
+  argumentHint: command.argumentHint && command.argumentHint.trim() ? command.argumentHint : undefined,
+  ...(command.builtin ? { builtin: true } : {}),
+}))
+
+/** From this session's own running CLI, or undefined when it has none. */
+async function liveSlashCommands(sessionId: string) {
+  // A commands_changed push supersedes any RPC fetch: supportedCommands()
+  // returns the init-captured list and never reflects mid-session changes.
+  const pushed = getClaudeCommandsOverride(sessionId)
+  if (pushed) return pushed
+  // Prefer the warm pool entry's persistent Query (composer prewarm or a
+  // recent send) — supportedCommands is then a control RPC on the existing
+  // subprocess instead of a fresh ~1-3s CLI spawn.
+  // Via the handle, so this read path does not drag the ~30MB send-path pool
+  // into every isolate that reads a session. Undefined when the pool has
+  // never loaded, which is the same answer as "no warm entry" — nothing can
+  // have created one.
+  const warm = peekClaudeSessionIfLoaded(sessionId)
+  return warm?.query.supportedCommands().catch(() => [])
+}
+
+async function slashCommandProject(sessionId: string) {
+  const info = await withProviderProcessEnvironment(() => getSessionInfo(sessionId, claudeSessionStoreOptions())).catch(() => undefined)
+  return { key: `${currentProviderInstanceId('claude')}\n${info?.cwd ?? ''}`, cwd: info?.cwd }
+}
+
 export const claudeAdapter: SessionAdapter = {
   provider: 'claude',
 
@@ -366,33 +395,15 @@ export const claudeAdapter: SessionAdapter = {
   },
 
   async readSlashCommands(sessionId) {
-    const mapCommands = (commands: Awaited<ReturnType<Query['supportedCommands']>>) => commands.map((command) => ({
-      command: command.name.startsWith('/') ? command.name : `/${command.name}`,
-      description: command.description ?? '',
-      argumentHint: command.argumentHint && command.argumentHint.trim() ? command.argumentHint : undefined,
-      ...(command.builtin ? { builtin: true } : {}),
-    }))
-    // A commands_changed push supersedes any RPC fetch: supportedCommands()
-    // returns the init-captured list and never reflects mid-session changes.
-    const pushed = getClaudeCommandsOverride(sessionId)
-    if (pushed) return mapCommands(pushed)
-    // Prefer the warm pool entry's persistent Query (composer prewarm or a
-    // recent send) — supportedCommands is then a control RPC on the existing
-    // subprocess instead of a fresh ~1-3s CLI spawn.
-    // Via the handle, so this read path does not drag the ~30MB send-path pool
-    // into every isolate that reads a session. Undefined when the pool has
-    // never loaded, which is the same answer as "no warm entry" — nothing can
-    // have created one — and falls through to the cold control query below.
-    const warm = peekClaudeSessionIfLoaded(sessionId)
-    if (warm) {
-      const commands = await warm.query.supportedCommands().catch(() => [])
-      return mapCommands(commands)
+    // A cold read costs a CLI spawn (~600ms), so the answer is kept per account
+    // and project: sessions there share one command set.
+    const live = await liveSlashCommands(sessionId)
+    const { key, cwd } = await slashCommandProject(sessionId)
+    if (live) {
+      if (live.length) coldSlashCommands.keep(key, live)
+      return mapSlashCommands(live)
     }
-    // A cold read costs a CLI spawn (~600ms) and every opened session asks, so the
-    // answer is kept per account and project: sessions there share one command set.
-    const info = await withProviderProcessEnvironment(() => getSessionInfo(sessionId, claudeSessionStoreOptions())).catch(() => undefined)
-    const cwd = info?.cwd
-    return mapCommands(await coldSlashCommands(`${currentProviderInstanceId('claude')}\n${cwd ?? ''}`, async () => {
+    return mapSlashCommands(await coldSlashCommands(key, async () => {
       const q = createSessionControlQuery(sessionId, undefined, cwd)
       try {
         return await q.supportedCommands().catch(() => [])
@@ -400,6 +411,11 @@ export const claudeAdapter: SessionAdapter = {
         q.close()
       }
     }))
+  },
+
+  async readKnownSlashCommands(sessionId) {
+    const commands = await liveSlashCommands(sessionId) ?? coldSlashCommands.held((await slashCommandProject(sessionId)).key)
+    return commands ? mapSlashCommands(commands) : null
   },
 
   async readDiagnostics(sessionId) {

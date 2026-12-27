@@ -681,6 +681,14 @@ export async function readViewSessionSlashCommands(sessionId: string, providerOv
   return withSessionInstance(provider, sessionId, () => adapter.readSlashCommands!(sessionId))
 }
 
+/** For a session that is only looked at. `known`: a provider would have to be started to tell the rest. */
+export async function readViewSessionKnownSlashCommands(sessionId: string, providerOverride?: AgentProvider): Promise<{ commands: Awaited<ReturnType<typeof readViewSessionSlashCommands>>; known?: true }> {
+  const provider = await resolveProvider(providerOverride)
+  const adapter = await getSessionAdapter(provider)
+  if (!adapter.readKnownSlashCommands) return { commands: await readViewSessionSlashCommands(sessionId, provider) }
+  return withSessionInstance(provider, sessionId, async () => ({ commands: await adapter.readKnownSlashCommands!(sessionId) ?? [], known: true }))
+}
+
 export async function readViewSessionDiagnostics(sessionId: string, providerOverride?: AgentProvider): Promise<{ sections: SessionDiagnosticSection[]; currentModel: string | null }> {
   const provider = await resolveProvider(providerOverride)
   const adapter = await getSessionAdapter(provider)

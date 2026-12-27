@@ -193,7 +193,7 @@ export {
   deleteViewSession, getClaudeSubagentSummaries, getViewSubagentMessages,
   listViewEarlierMessages, listViewSessionMessageWindow, listViewSessionMessages, listViewSessions,
   patchViewSession, readViewSessionComposerOptions, readViewSessionDiagnostics,
-  readViewSessionInfo, readViewSessionModels, readViewSessionSlashCommands, windowForParams,
+  readViewSessionInfo, readViewSessionKnownSlashCommands, readViewSessionModels, readViewSessionSlashCommands, windowForParams,
 } from './sessionReads'
 export type { MessageListParams, SessionMessageWindow } from './adapters/types'
 export { listViewRunningSessions, readViewRuntimeActivity } from './sessionActivity'

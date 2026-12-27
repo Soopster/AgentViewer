@@ -176,6 +176,9 @@ export interface SessionAdapter {
   readComposerOptions?(sessionId: string): Promise<SessionComposerOptions>
   /** Omitted → empty list. */
   readSlashCommands?(sessionId: string): Promise<SlashCommand[]>
+  /** The commands as far as they are known without starting a process; `null` when nothing is.
+   *  Omitted → readSlashCommands never starts one just for this. */
+  readKnownSlashCommands?(sessionId: string): Promise<SlashCommand[] | null>
   readDiagnostics?(sessionId: string): Promise<SessionDiagnostics>
 }
 

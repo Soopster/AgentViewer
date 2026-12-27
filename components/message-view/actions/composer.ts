@@ -410,7 +410,7 @@ export type PrewarmComposerContext = {
   composerPrewarmInFlightRef: RefObject<Set<string>>
 }
 
-export function runPrewarmComposer(ctx: PrewarmComposerContext) {
+export function runPrewarmComposer(ctx: PrewarmComposerContext): Promise<void> | undefined {
   const {
     session, selectedEffort, selectedModel, composerPrewarmInFlightRef,
   } = ctx
@@ -441,7 +441,7 @@ export function runPrewarmComposer(ctx: PrewarmComposerContext) {
   if (composerPrewarmInFlightRef.current.has(key)) return
   composerPrewarmInFlightRef.current.add(key)
   const finishLoading = beginProviderLoading(provider)
-  void fetch(`/api/sessions/${sessionId}/composer`, {
+  return fetch(`/api/sessions/${sessionId}/composer`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -452,7 +452,7 @@ export function runPrewarmComposer(ctx: PrewarmComposerContext) {
       isPending,
     }),
   })
-    .catch(() => { /* best-effort: send pays the usual cold cost */ })
+    .then(() => {}, () => { /* best-effort: send pays the usual cold cost */ })
     .finally(() => { composerPrewarmInFlightRef.current.delete(key); finishLoading() })
 }
 

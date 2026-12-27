@@ -85,35 +85,6 @@ export function runMentionSearchEffect(ctx: MentionSearchEffectContext) {
   }
 }
 
-export type SlashCommandsEffectContext = {
-  session: Session | null
-  setLiveSlashCommands: Dispatch<SetStateAction<SlashCommandSuggestion[]>>
-}
-
-export function runSlashCommandsEffect(ctx: SlashCommandsEffectContext) {
-  const {
-    session, setLiveSlashCommands,
-  } = ctx
-  if (!session) {
-    setLiveSlashCommands([])
-    return
-  }
-  const controller = new AbortController()
-  void readWebReaderSection(session, 'commands')
-    .then(response => {
-      const data = response.body as { commands?: SlashCommandSuggestion[] } | null
-      if (controller.signal.aborted || !response.ok || !Array.isArray(data?.commands)) return
-      setLiveSlashCommands(data.commands.map((entry: { command: string; description: string; argumentHint?: string; builtin?: boolean }) => ({
-        command: entry.command,
-        description: entry.description ?? '',
-        argumentHint: entry.argumentHint && entry.argumentHint.trim() ? entry.argumentHint.trim() : undefined,
-        ...(entry.builtin ? { builtin: true } : {}),
-      })))
-    })
-    .catch(() => { /* ignore */ })
-  return () => controller.abort()
-}
-
 export type QueuedSendsEffectContext = {
   activeQueuedSends: QueuedWebSend[]
   composerQueueStorageReady: boolean

@@ -149,7 +149,8 @@ import { runRespondToPermission, runRespondToQuestion } from './message-view/act
 import { runHandleExport, runHandleRewind, runHandleRollbackPreview, runHandleApplyRewind, runHandleApplyRollback, runHandleForkFromMessage, runRunSessionAction, runToggleBookmark, runHandleJumpToMessage, runHandleVisualizerSelectMessage } from './message-view/actions/sessionActions'
 import { runBackgroundClaudeTasks } from './message-view/actions/claude'
 import { runBridgePersistEffect, runBridgeLoadEffect, runBridgePermissionsEffect, runBridgeEntriesEffect } from './message-view/effects/bridge'
-import { runMentionSearchEffect, runSlashCommandsEffect, runQueuedSendsEffect, runDraftFlushEffect, runComposerOptionsEffect, runQueueHydrateEffect } from './message-view/effects/composer'
+import { useLiveSlashCommands } from './message-view/useLiveSlashCommands'
+import { runMentionSearchEffect, runQueuedSendsEffect, runDraftFlushEffect, runComposerOptionsEffect, runQueueHydrateEffect } from './message-view/effects/composer'
 import { runReattachRunningEffect, runOptimisticTextTimeoutEffect, runOptimisticTextEffect, runSessionResetEffect, runGitSummaryEffect, runPanelPreferencesEffect } from './message-view/effects/session'
 import { useTimelineRowsGroup } from './message-view/slices/timelineRows'
 import { useActiveToolCountGroup } from './message-view/slices/activeToolCount'
@@ -606,9 +607,14 @@ function MessageViewInner({
     composerWorkingDirectory, setComposerGitSummary,
   }), [composerWorkingDirectory])
 
-  const prewarmComposer = useCallback(() => runPrewarmComposer({
+  const loadSlashCommands = useLiveSlashCommands(session, setLiveSlashCommands)
+  // A warm session answers for its commands itself, so they are asked for after it.
+  const prewarmComposer = useCallback(() => loadSlashCommands(runPrewarmComposer({
     session, selectedEffort, selectedModel, composerPrewarmInFlightRef,
-  }), [selectedEffort, selectedModel, session?.cwd, session?.isPending, session?.provider, session?.sessionId])
+  })), [loadSlashCommands, selectedEffort, selectedModel, session?.cwd, session?.isPending, session?.provider, session?.sessionId])
+
+  // A session switched to from the keyboard keeps the focus, so nothing was focused to ask for them.
+  useEffect(() => { if (slashOpen) loadSlashCommands() }, [slashOpen, loadSlashCommands, session?.sessionId])
 
   useEffect(() => {
     // Resuming an existing provider session can advance its activity timestamp
@@ -1038,10 +1044,6 @@ function MessageViewInner({
     mentionQuery, setMentionActiveIndex, setMentionQuery, slashOpen,
     setSlashActiveIndex, setSlashOpen, session, liveSlashCommands, inputText,
   })
-
-  useEffect(() => runSlashCommandsEffect({
-    session, setLiveSlashCommands,
-  }), [session?.provider, session?.providerInstanceId, session?.sessionId, session?.isPending])
 
   useEffect(() => runMentionSearchEffect({
     mentionQuery, mentionAbortRef, setMentionResults, activeProvider, composerMentionAgentOptions,
@@ -1808,7 +1810,7 @@ function MessageViewInner({
   const sessionPluginServices = useMemo<WebPluginServices>(() => ({
     session: { session },
     ...(onNavigateSession ? { 'session-navigation': { open: onNavigateSession } } : {}),
-    composer: { insertText: insertPromptText, readDraft: () => inputTextRef.current, liveCommands: () => liveSlashCommands, attachContext: attachment => insertContextAttachments([attachment]) },
+    composer: { insertText: insertPromptText, readDraft: () => inputTextRef.current, liveCommands: () => { loadSlashCommands(); return liveSlashCommands }, attachContext: attachment => insertContextAttachments([attachment]) },
     ...(canUseChannelBridge ? { 'channel-bridge': { ...channelBridge, acquireView: acquireChannelBridgeView, accent: { cssVar: composerConfig.cssAccentVar, cssRgb: composerConfig.cssAccentRgb, label: composerConfig.label } } } : {}),
     ...(canUseIdeBridge ? { 'ide-bridge': { ...ideBridge, acquireView: acquireIdeBridgeView, accent: { cssVar: composerConfig.cssAccentVar, cssRgb: composerConfig.cssAccentRgb, label: composerConfig.label } } } : {}),
     'session-transcript': { info: sessionInfo, threadedMessages: threadedFull, rawMessages: messages },
@@ -1816,7 +1818,7 @@ function MessageViewInner({
     'task-control': session && !session.isPending
       ? createWebTaskControls(session, readerPlugins.isCurrent, handleJumpToMessage)
       : { jumpTo: handleJumpToMessage },
-  }), [session, onNavigateSession, sessionInfo, threadedFull, messages, liveThreadedMessages, openCodeTodos, codexPlan, readerPlugins.isCurrent, handleJumpToMessage, insertPromptText, insertContextAttachments, canUseChannelBridge, canUseIdeBridge, channelBridge, ideBridge, acquireChannelBridgeView, acquireIdeBridgeView, composerConfig, liveSlashCommands])
+  }), [session, onNavigateSession, sessionInfo, threadedFull, messages, liveThreadedMessages, openCodeTodos, codexPlan, readerPlugins.isCurrent, handleJumpToMessage, insertPromptText, insertContextAttachments, canUseChannelBridge, canUseIdeBridge, channelBridge, ideBridge, acquireChannelBridgeView, acquireIdeBridgeView, composerConfig, liveSlashCommands, loadSlashCommands])
 
   const handleReviewJumpToMessage = useCallback((messageId: string) => {
     setShowReviewMode(false)
