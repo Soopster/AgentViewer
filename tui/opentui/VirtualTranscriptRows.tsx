@@ -74,6 +74,13 @@ export function VirtualTranscriptRows<Row>({ pushDownAt = -1, rows, rowKey, esti
         try { sb.scrollTo(top) } finally { syncing.current = false }
       }
     }
+    // A block measured shorter than its estimate is laid out before the view follows it up. Until then the
+    // view is past the end of the transcript, not below this block: dropping its rows there would bring
+    // the estimate back, and the two would alternate for good.
+    if (relativeTop > model.index.total) {
+      const last = sb.content.getChildren().at(-1) as BoxRenderable | undefined
+      if (last) relativeTop = Math.min(relativeTop, last.y + last.height - block.y - block.height + model.index.total - sb.viewport.height)
+    }
     // A far-offscreen block needs one placeholder, not a window at either end.
     const next = relativeTop + sb.viewport.height < -sb.viewport.height || relativeTop > model.index.total + sb.viewport.height
       ? { start: 0, end: 0, before: 0, after: model.index.total }
