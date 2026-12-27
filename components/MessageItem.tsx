@@ -88,7 +88,7 @@ type CodeViewerProps = {
 }
 
 const LazyFencedCodeBlock = lazy(() => import('./CodeRenderers').then((mod) => ({ default: mod.FencedCodeBlock })))
-const LazyMermaidDiagram = lazy(() => import('./CodeRenderers').then((mod) => ({ default: mod.MermaidDiagram })))
+const LazyMermaidDiagram = lazy(() => import('./MermaidDiagram').then((mod) => ({ default: mod.MermaidDiagram })))
 const LazyCodeViewer = lazy(() => import('./CodeRenderers').then((mod) => ({ default: mod.CodeViewer })))
 const LazyDiffView = lazy(() => import('./CodeRenderers').then((mod) => ({ default: mod.DiffView })))
 const LazyPierrePatchDiffView = lazy(() => import('./PierreDiffView').then((mod) => ({ default: mod.PierrePatchDiffView })))
