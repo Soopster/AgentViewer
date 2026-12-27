@@ -19,7 +19,7 @@ function sample() {
   const pi = getPiActivitySnapshot()
   if (lastPi?.piRevision !== pi.revision) lastPi = { pi: encode('activity', pi), piRevision: pi.revision }
   return {
-    active: runtime.running.length > 0,
+    active: runtime.running.length > 0 || Boolean(runtime.subagents?.length),
     frame: { runtime: encode('runtime', runtime), ...lastPi },
   }
 }

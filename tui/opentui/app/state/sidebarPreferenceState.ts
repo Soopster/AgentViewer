@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { useCell } from '../../cell'
+import { useCell, useDerivedCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import { useRef,  } from 'react'
 import { type TuiPluginCapture } from '../../shell/pluginTypes'
@@ -8,6 +8,7 @@ import { useEngineeringWorkspaceState, useEngineeringAppState } from '../../engi
 import { EMPTY_SURFACE_PANEL } from '../../surfacePanelState'
 import { readTuiRuntimeActivity, type TuiSidebarSort } from '../../../../lib/tui/service'
 import { type RunningSessionRef, type Session } from '../../../../lib/types'
+import type { LiveSubagentSession } from '../../../../lib/subagentActivity'
 import { type PendingInboxEdit } from '../types'
 import { DEFAULT_SIDEBAR_WIDTH, TASK_PANEL_DEFAULT_WIDTH, SURFACE_PANEL_DEFAULT_WIDTH, SURFACE_PANEL_DEFAULT_ROWS } from '../layoutConstants'
 
@@ -56,7 +57,14 @@ export function useSidebarPreferenceState() {
   const waitingSessionsCell = useWorkspaceCell<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['waiting']>('runtimeWaiting', [], false), setWaitingSessions = waitingSessionsCell.set
   const viewerAttentionNotesCell = useWorkspaceCell<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['attention']>('runtimeAttention', [], false), setViewerAttentionNotes = viewerAttentionNotesCell.set
 
+  // The sub-agents each session has at work: reported live, from the same poll, or read off the transcripts of the
+  // chat on screen when another program runs it. Drawn by the roster and the windows; the root reads only counts.
+  const runtimeSubagentsCell = useWorkspaceCell<LiveSubagentSession[]>('runtimeSubagents', [], false), setLiveSubagents = runtimeSubagentsCell.set
+  const externalSubagentsCell = useCell<LiveSubagentSession[]>([]), setExternalSubagents = externalSubagentsCell.set
+  const liveSubagentsCell = useDerivedCell([runtimeSubagentsCell, externalSubagentsCell], () => [...runtimeSubagentsCell.get(), ...externalSubagentsCell.get()], [])
+
   return {
+    liveSubagentsCell, setLiveSubagents, setExternalSubagents,
     showToolCalls, setShowToolCalls, velocityScrollEnabled, setVelocityScrollEnabled, sidebarSort,
     setSidebarSort, hideScratch, setHideScratch, showSettled, setShowSettled, pendingInboxEditsRef,
     sidebarView, setSidebarView, sidebarWidthPreference, setSidebarWidthPreference, taskPanelWidth,

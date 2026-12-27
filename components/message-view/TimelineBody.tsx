@@ -1,3 +1,4 @@
+import { WaitingForAgents } from './SubagentRoster'
 import { GithubRepoProvider } from '../github/repoContext'
 import type { Session } from '../../lib/types'
 import { findStickyPromptIndex, getVirtualTimelineWindow, resolveTimelineRenderedHeight, type TimelineRowLayout } from '@/lib/timelineVirtualizer'
@@ -566,7 +567,7 @@ export function TimelineBody(props: TimelineBodyProps) {
             {workingAnimation !== 'status-text' && <span className="av-running-turn-marker" aria-hidden="true">✦</span>}
             {runningTurnLabel}
           </div>
-        ) : null}
+        ) : !runningTurnLabel && !isProject ? <WaitingForAgents session={session} messages={messages} /> : null}
       </div>
       {readerAccessories}
       </div>

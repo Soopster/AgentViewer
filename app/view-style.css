@@ -48,6 +48,16 @@
   color: var(--text-2);
   font: 12px 'IBM Plex Mono', monospace;
 }
+.av-waiting-for-agents { flex: 0 0 auto; padding: 4px clamp(16px, 4vw, 48px) 8px; color: var(--text-2); font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.av-waiting-for-agents strong { color: var(--text); }
+.av-subagent-roster { order: 4; margin-top: 10px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; line-height: 1.5; color: var(--text-3); display: grid; grid-template-columns: max-content fit-content(24ch) minmax(0, 1fr); column-gap: 1ch; }
+.av-subagent-roster > * { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; text-align: left; white-space: nowrap; }
+.av-subagent-roster > * > span { overflow: hidden; text-overflow: ellipsis; }
+.av-subagent-roster > button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.av-subagent-roster > button:disabled { cursor: default; }
+.av-subagent-roster > button:not(:disabled):hover { color: var(--text); }
+.av-subagent-roster-main { color: var(--text); font-weight: 600; }
+.av-subagent-roster-activity { padding-left: 1ch; }
 .av-running-turn-marker { color: var(--amber); }
 @media (prefers-reduced-motion: no-preference) {
   .av-running-turn-marker { animation: av-running-turn-flash 1300ms steps(1, end) infinite; }

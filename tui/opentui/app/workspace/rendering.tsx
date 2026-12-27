@@ -91,6 +91,7 @@ export function useWindowRendering({ props, shell, selection, interaction, lifec
     setSurfacePanelWidth, surfacePanelRows, setSurfacePanelRows, setSurfacePanelResizing, surfacePanelResizeFromRef,
     surfacePanelExpanded, setSurfacePanelExpanded, surfacePanel, setSurfacePanel, surfacePanelKeyHandlerRef,
     surfacePluginKeyRef, surfacePluginKeyCaptureRef, showToolCalls, surfacePanelPlacement, sessionDetail,
+    liveSubagentsCell,
   } = selection
   const {
     setError, setFocusedPane, providerMenuOpenCell, themeMenuOpen, transcriptViewMenuOpenCell,
@@ -222,7 +223,7 @@ export function useWindowRendering({ props, shell, selection, interaction, lifec
   }, [renderer, visibleSplitPaneCount])
   const renderSurfaceLayerGroup = useRenderSurfaceLayerGroup({
     showTabs: reader.showTabs,
-    readerAreaWidth, windowAreaHeight, treeGeometry, visibleSplitPaneCount, fittedWindows,
+    liveSubagentsCell, readerAreaWidth, windowAreaHeight, treeGeometry, visibleSplitPaneCount, fittedWindows,
     splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, windowSurfaces,
     liveWindowStacks, floatingKey, windowSurfacePeek, renderSurfaceWindow, floatingWindow,
     fullscreenMode, windowStackFor, zooming, selectedSessionKey, chromeWindowIndex,

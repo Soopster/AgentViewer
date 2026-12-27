@@ -20,6 +20,7 @@
 // process materializes only the providers it actually talks to. sessionBackend
 // re-exports everything below, so its own callers are unaffected.
 
+import type { StoredSubagent } from './subagentActivity'
 import { type Part, foldedSessionCount, conversationList, conversationSession, latest, partFor, segments } from './conversations/store'
 import { transcriptPrefix, withoutHistory } from './conversations/history'
 
@@ -615,6 +616,14 @@ export async function getClaudeSubagentSummaries(sessionId: string, providerOver
   const adapter = await getSessionAdapter(provider)
   if (!adapter.readSubagentSummaries) return []
   const read = () => adapter.readSubagentSummaries!(sessionId)
+  return providerInstanceId ? withProviderInstance(providerInstanceId, provider, read) : withSessionInstance(provider, sessionId, read)
+}
+
+/** Sub-agents at work in a session, from what they have saved. The caller decides whether a live registry knows better. */
+export async function getViewWorkingSubagents(sessionId: string, provider: AgentProvider, providerInstanceId?: string): Promise<StoredSubagent[]> {
+  const adapter = await getSessionAdapter(provider)
+  if (!adapter.readWorkingSubagents) return []
+  const read = () => adapter.readWorkingSubagents!(sessionId)
   return providerInstanceId ? withProviderInstance(providerInstanceId, provider, read) : withSessionInstance(provider, sessionId, read)
 }
 

@@ -7,6 +7,7 @@
 import { fitText, SpanText } from '../../../tui/opentui/shell/sdk'
 import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import { isStripStat, orderStripGroups, shapeStripSegments, stripBadgeSegment, stripFolderLabel, stripSeparatorText, type ComposerStripPart } from '../../../tui/opentui/shell/sdkViews'
+import { SubagentRosterList, SubagentStrip, WaitingForAgents } from '../../../tui/opentui/shell/sdkViews'
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BoxRenderable, MouseEvent } from '@opentui/core'
 import { TextAttributes } from '@opentui/core'
@@ -546,10 +547,11 @@ function ViewSpecimen({ spec, theme, width, density, cursor, visibility }: { vis
 // turned off, so a value with nothing on screen to change still says where it
 // would be.
 
-type MockRegion = 'icons' | 'popup' | 'window' | 'workspace' | 'tabs' | 'header' | 'cards' | 'hint' | 'reasoning' | 'ticker' | 'composer' | 'sidebar' | 'keys'
+type MockRegion = 'agents' | 'icons' | 'popup' | 'window' | 'workspace' | 'tabs' | 'header' | 'cards' | 'hint' | 'reasoning' | 'ticker' | 'composer' | 'sidebar' | 'keys'
   | 'rail' | 'tabstrip' | 'frame' | 'fleet' | 'taskpanel' | 'sidepanel' | 'scrollbar' | 'status' | 'livetext' | 'strip'
 const FIELD_REGION: Partial<Record<ViewSpecKey, MockRegion>> = {
   iconSet: 'icons',
+  agentList: 'agents', agentWaiting: 'agents', subagentGlyphs: 'agents',
   toolbarIconSet: 'icons', railIconSet: 'rail', composerIconSet: 'composer', tabIconSet: 'tabstrip',
   popupIconSet: 'popup', windowIconSet: 'window', workspaceIconSet: 'workspace', workspaceTabStyle: 'workspace', workspaceSwitcher: 'workspace',
   appTabs: 'tabs', readerHeader: 'header', completedTurnHint: 'hint', liveReasoning: 'reasoning', idleTicker: 'ticker',
@@ -634,7 +636,7 @@ function ViewMockup({ base, height, spec, theme, width, name, focus, density }: 
   const tabWidth = width - railWidth
   const compareTabs = focus && marked('tabstrip') && spec[focus] !== base[focus] && height >= 17 && tabsOn && !sideTabs
     && focus !== 'tabs' && focus !== 'tabOrientation'
-  const dockFocus = marked('composer') || marked('status') || marked('keys')
+  const dockFocus = marked('composer') || marked('status') || marked('keys') || marked('agents')
   const readerLimit = dockFocus && spec.composer === 'docked' ? Math.max(3, height - (spec.composerSize === 'tall' ? 11 : 9)) : undefined
   const column = (title: string, lines: string[], r: MockRegion, w: number) => (
     <box flexDirection="column" width={w} border={['left']} borderColor={marked(r) ? theme.amber : theme.border2} paddingLeft={1}>
@@ -763,6 +765,12 @@ function ViewMockup({ base, height, spec, theme, width, name, focus, density }: 
       {!scrollbarOn && marked('scrollbar') ? <Placeholder theme={theme} text="scrollbar hidden" /> : null}
       {marked('sidepanel') && !sidePanel ? <Placeholder theme={theme} text={spec.sidePanel === 'closed' ? 'side panel closed on entering' : 'side panel left as is'} /> : null}
       {marked('taskpanel') && !taskPanel ? <Placeholder theme={theme} text={spec.taskPanel === 'closed' ? 'task panel closed on entering' : 'task panel left as is'} /> : null}
+      {marked('agents') ? <MockRow theme={theme} marked>
+        {spec.agentWaiting ? <WaitingForAgents count={MOCK_AGENTS.length} theme={theme} /> : null}
+        {spec.agentList === 'strip' ? <SubagentStrip entries={MOCK_AGENTS.map(agent => ({ id: agent.id, name: agent.type, state: 'running', durationMs: null, threadId: null }))}
+          width={width - 1} theme={theme} onOpen={() => {}} glyphs={spec.subagentGlyphs} iconSet={spec.iconSet} />
+          : spec.agentList === 'none' && !spec.agentWaiting ? <text fg={theme.dim} wrapMode="none">┄ subagents at work hidden</text> : null}
+      </MockRow> : null}
       {spec.liveText
         ? <MockRow theme={theme} marked={marked('livetext')}><SpanText fg={theme.text} wrapMode="none">The cache is cold after… <span fg={theme.dim}>(streaming)</span></SpanText></MockRow>
         : marked('livetext') ? <Placeholder theme={theme} text="live reply drawn in the transcript" /> : null}
@@ -779,6 +787,9 @@ function ViewMockup({ base, height, spec, theme, width, name, focus, density }: 
             title={spec.composerTitle ? ' To: build · CLAUDE ' : undefined} titleColor={theme.dim}
             height={spec.composerSize === 'tall' ? 5 : 3} marginLeft={spec.composerWidth === 'reader' ? railWidth : 0} paddingX={1}>{composerRow}</box>
         : null}
+      {marked('agents') && spec.agentList === 'list' ? <MockRow theme={theme} marked>
+        <SubagentRosterList agents={MOCK_AGENTS} width={width - 1} height={height} theme={theme} glyphs={spec.subagentGlyphs} iconSet={composerIcons} />
+      </MockRow> : null}
       {focus === 'composerIconSet' ? <text fg={theme.dim} wrapMode="none">
         {`${tuiIcon(composerIcons, 'model', '')} model:auto  ${tuiIcon(composerIcons, 'effort', '')} effort:auto  ${tuiIcon(composerIcons, 'repository', '')} main`}
       </text> : null}
@@ -793,6 +804,11 @@ function ViewMockup({ base, height, spec, theme, width, name, focus, density }: 
     </box>
   )
 }
+
+const MOCK_AGENTS = [
+  { id: 'a', type: 'general-purpose', activity: 'Reading the lockfile' },
+  { id: 'b', type: 'Explore', activity: 'Searching for cache keys' },
+]
 
 type MockSegment = { text: string; fg: string; bg?: string; attributes?: number; part?: ComposerStripPart; percent?: number; tightest?: boolean }
 

@@ -58,6 +58,7 @@ import { withProviderProcessEnvironment } from '../providerInstances'
 import { timeAsync } from '../perfLog'
 import { CLAUDE_PERMISSION_MODE_OPTIONS, mapConcurrent, withOriginKind } from './shared'
 import type { Query } from '@anthropic-ai/claude-agent-sdk'
+import { readClaudeWorkingSubagents } from '../claudeWorkingSubagents'
 import type { SessionMessage, SessionModelInfo, SubagentSummary } from '../types'
 import type { SessionAdapter } from './types'
 
@@ -331,6 +332,10 @@ export const claudeAdapter: SessionAdapter = {
     const raw = await withProviderProcessEnvironment(() => getSubagentMessages(sessionId, agentId, claudeSessionStoreOptions()))
       .catch(() => [] as SessionMessage[])
     return withOriginKind(normalizeClaudeHistoryMessages(raw as unknown[]), `subagent:${agentId}`)
+  },
+
+  async readWorkingSubagents(sessionId) {
+    return withProviderProcessEnvironment(() => readClaudeWorkingSubagents(sessionId, currentProviderInstanceId('claude')))
   },
 
   async readSubagentSummaries(sessionId) {

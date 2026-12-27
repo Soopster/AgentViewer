@@ -2096,6 +2096,19 @@ second renderer; TRANSCRIPT is the opencode-styled sibling and keeps its cursor.
   reserved banner. The recenter guard needs more than `READER_CARD_WINDOW` cards
   and is not pinned.
 
+#### Sub-agents at work (load-bearing)
+
+The Claude view lists running sub-agents under the composer and counts the ones a finished turn still waits for, as Claude Code does. Both are view
+fields (`agentList`, `agentWaiting`, with `subagentGlyphs` for the marks), drawn by the TUI and the Web; nothing reads the view's id.
+
+- **A chat run here is heard live** (`lib/liveSubagents.ts`): both Claude read loops (the pool's pump and the cold first turn) feed it the SDK's
+  task events, and it travels in `readViewRuntimeActivity`. `background_tasks_changed` is the whole background set, so it repairs a missed start or end.
+- **A chat another program runs is read off its agents' saved transcripts** (`lib/claudeWorkingSubagents.ts`, through the SDK): the last message's
+  `stop_reason` says whether an agent is done, its last tool call what it is doing. Silent for 12 minutes counts as gone. The transcript worker does
+  the reading, only for the chat on screen, and a read waits 25 times what the last one cost.
+- **The saved reading is never used for a session this process runs** (`subagentsOfExternalSession`), nor for agents older than the end of that process.
+- The root reads only the count of agents (its rows); a new summary redraws the roster alone. `subagentRosterSmoke.tsx`.
+
 #### Tool noise and turn overview (load-bearing)
 
 - **Codex commands are unwrapped in the mapper** (`unwrapCodexShellCommand`, a one-shell-word unquoter: Codex joins quoted

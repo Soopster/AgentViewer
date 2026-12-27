@@ -31,6 +31,14 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'subagent-roster', added: '2026-12-27', title: 'Subagents at work, listed under the composer',
+    area: 'Agents', command: 'view-studio-edit',
+    summary: 'See each running Claude subagent with its type and what it is doing now, and how many the chat is still waiting for after its turn ends.',
+    tui: ['Pick the Claude view (v). Agents appear under the composer while they work; click one to read its transcript.', 'For any other view, open View Studio and set “Subagents at work” and “Waiting for subagents” in the Agents section.'],
+    web: ['Pick the Claude view, or turn the same two settings on in View Studio. Clicking an agent opens Subagent transcripts.'],
+    notes: ['It also follows a Claude chat running in another terminal. There the activity is each agent\'s latest tool call, read every few seconds, and an agent whose terminal was killed stays listed for up to 12 minutes.'],
+  },
+  {
     id: 'fast-mode', added: '2026-12-23', title: 'Fast mode for Claude and Codex',
     area: 'Composer', command: 'fast-mode',
     summary: 'Run the same model faster for one chat, on the Claude and Codex models that offer it.',

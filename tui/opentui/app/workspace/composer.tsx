@@ -13,7 +13,7 @@ import { useCell, useDerivedCell, useDerived, useCellEffect } from '../../cell'
 import type { StripItemEntry } from '../../../../lib/plugins/stripItems'
 import type { InlineTextSegment } from '../inlineText'
 import { shapeStripSegments, joinStripSegments, isStripStat } from '../../composerStrip'
-import { runComposerGitSummaryEffect, runComposerAffordancesClearEffect, runComposerPrewarmEffect, runComposerMentionSearchEffect, runPlanLimitsEffect } from '../effects/composer'
+import { runComposerGitSummaryEffect, runComposerAffordancesClearEffect, runComposerPrewarmEffect, runComposerMentionSearchEffect, runPlanLimitsEffect, runExternalSubagentsEffect } from '../effects/composer'
 import { runBuildComposerStatsSegments, runFetchComposerAffordances, runRestoreComposerPromptPartExtmarks, runActiveComposerPromptPartRanges, composerAttachmentsForDisplay, runPrepareComposerSubmission, runInsertMentionAtCursor, runMoveComposerHistory } from '../actions/composer'
 import { formatLiveOutputTokens } from '../contextMeter'
 import { liveHookStatus } from '../derived/composerStatus'
@@ -35,6 +35,9 @@ import { buildDiffCommentComposerPrompt } from '../../../../lib/diffCommentCompo
 import { filePathFromDiffText } from '../transcriptRows'
 import { cardClipboardText } from '../clipboard'
 import { clamp } from '../util'
+import { subagentRosterRows } from '../SubagentRoster'
+import { transcriptSubagents } from '../subagentCards'
+import { subagentsOfSession, type LiveSubagent } from '../../../../lib/subagentActivity'
 import { editTextInEditor } from '../../transcriptPager'
 import { type ComposerHistoryScope, writeComposerHistoryScope } from '../../../../lib/tuiComposerState'
 import { rewindCandidates } from '../../rewindTargets'
@@ -50,6 +53,7 @@ import type { TranscriptModel } from './transcript'
 import type { RailModel } from './rail'
 import type { Later } from './later'
 
+const NO_ROSTER: LiveSubagent[] = []
 const NO_TOOL_ACTIVITIES: TuiLiveToolActivity[] = []
 
 export type ComposerModel = ReturnType<typeof useComposerModel>
@@ -76,7 +80,7 @@ export function useComposerModel({ props, shell, selection, interaction, lifecyc
   } = shell
   const {
     sidebarWidthPreference, taskPanelWidth, taskPanelExpanded, surfacePanelOpen, surfacePanelWidth, surfacePanelRows,
-    surfacePanelExpanded, sessions, TAB_BAR_HEIGHT, surfacePanelPlacement, sessionDetail,
+    surfacePanelExpanded, sessions, liveSubagentsCell, setExternalSubagents, TAB_BAR_HEIGHT, surfacePanelPlacement, sessionDetail,
   } = selection
   const {
     selectedWorktreeTaskCell, taskPanelOpen, awaitingPersistedTurn, searchMode, sessionSearchMode, contextUsageCell,
@@ -108,7 +112,7 @@ export function useComposerModel({ props, shell, selection, interaction, lifecyc
     composerCopilotContextTierCell, composerConfig, composerAccentColor,
   } = attention
   const {
-    liveAssistantTextCardVisible,
+    liveAssistantTextCardVisible, transcriptCards,
   } = transcript
   const {
     gitRepoCwd,
@@ -129,7 +133,17 @@ export function useComposerModel({ props, shell, selection, interaction, lifecyc
     presentationHidesComposer, composerDockHeight, composerTargetSessionInfo, composerCurrentModelCell,
     composerModelLookupSettledCell,
   } = composerHeightGroup
-  const composerAccessoryRows = composerWindowOpen || composerHidden || presentationHidesComposer ? 0 : accessoryRows
+  // The agents at work under the composer. Their count is all the root needs; the roster reads the rest.
+  const rosterShown = viewSpec.agentList === 'list' && !presentationHidesComposer && composerTargetSession !== null
+  const turnRunning = reattachedRunning || composerSendState === 'sending'
+  const rosterFallback = useMemo(() => rosterShown && composerTargetSessionIdentity === selectedSessionKey ? transcriptSubagents(transcriptCards, turnRunning, composerTargetSession) : NO_ROSTER,
+    [rosterShown, composerTargetSessionIdentity, selectedSessionKey, transcriptCards, turnRunning, composerTargetSession])
+  const rosterCount = useDerived([liveSubagentsCell], () => rosterShown ? subagentsOfSession(liveSubagentsCell.get(), composerTargetSession).length : 0) || rosterFallback.length
+  const rosterRows = subagentRosterRows(rosterCount, height)
+  const followsSubagents = rosterShown || viewSpec.agentWaiting
+  useEffect(() => runExternalSubagentsEffect({ session: followsSubagents ? composerTargetSession : null, setExternalSubagents }),
+    [followsSubagents, composerTargetSession?.provider, composerTargetSession?.providerInstanceId, composerTargetSession?.sessionId])
+  const composerAccessoryRows = (composerWindowOpen || composerHidden || presentationHidesComposer ? 0 : accessoryRows) + rosterRows
   const {
     setComposerPlanLimits, baseComposerKnobSegmentsCell,
     composerWorkingDirectory, composerGitBranch, composerGitSummaryCell, setComposerGitSummary,
@@ -613,7 +627,7 @@ export function useComposerModel({ props, shell, selection, interaction, lifecyc
 
   return {
     ...composerHeightGroup, ...composerKeysTargetTurnGroup,
-    composerDraftShapeRef, composerDraftLines, composerAccessoryRows, composerWorkingDirectory,
+    composerDraftShapeRef, composerDraftLines, composerAccessoryRows, rosterRows, rosterFallback, composerWorkingDirectory,
     composerContextUsageCell, composerPlanLimitsCell, sessionCostUsdCell, composerIconSet, composerPromptIcon,
     pluginStripItemsCell, composerKnobSegmentsCell, composerLocationSegmentsCell, stripStatRowCell,
     buildComposerStatsSegments, composerWaitingSuffixCell, composerWaitingStatusSeedCell, composerSlashOpen,

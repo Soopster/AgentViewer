@@ -1,4 +1,7 @@
 import { searchMentionProviders } from '../../../../lib/plugins/mentionProviders'
+import type { LiveSubagentSession } from '../../../../lib/subagentActivity'
+import { sameJson } from '../perf'
+import { readTuiWorkingSubagentsAsync } from '../../sessionDetailWorkerClient'
 import type { AgentProvider } from '../../../../lib/types'
 import { listComposerTerminals, terminalHandle } from '../../terminalPrompt'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
@@ -221,6 +224,33 @@ export function runPlanLimitsEffect(ctx: PlanLimitsEffectContext) {
     .then((limits) => { if (!cancelled && limits) setComposerPlanLimits(limits) })
     .catch(() => {})
   return () => { cancelled = true }
+}
+
+const EXTERNAL_SUBAGENTS_POLL_MS = 4_000
+const EXTERNAL_SUBAGENTS_IDLE_POLL_MS = 15_000
+
+/** Follows the agents of a chat another program runs, while a view shows them. */
+export function runExternalSubagentsEffect({ session, setExternalSubagents }: {
+  session: Session | null
+  setExternalSubagents: React.Dispatch<React.SetStateAction<LiveSubagentSession[]>>
+}) {
+  if (!session || (session.provider ?? 'claude') !== 'claude') return
+  const { sessionId, providerInstanceId } = session
+  let stopped = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const read = async () => {
+    const agents = await readTuiWorkingSubagentsAsync(session).catch(() => [])
+    if (stopped) return
+    const next: LiveSubagentSession[] = agents.length ? [{ sessionId, provider: 'claude', ...(providerInstanceId ? { providerInstanceId } : {}), agents, external: true }] : []
+    setExternalSubagents(previous => sameJson(previous, next) ? previous : next)
+    timer = setTimeout(() => { void read() }, agents.length ? EXTERNAL_SUBAGENTS_POLL_MS : EXTERNAL_SUBAGENTS_IDLE_POLL_MS)
+  }
+  void read()
+  return () => {
+    stopped = true
+    clearTimeout(timer)
+    setExternalSubagents(previous => previous.length ? [] : previous)
+  }
 }
 
 export type ComposerMentionSearchEffectContext = {

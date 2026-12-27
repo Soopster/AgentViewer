@@ -11,7 +11,10 @@ import { deferTranscriptCardSearchText, withTranscriptCardPreview, type TuiTrans
 import type { TuiDensity } from '../theme'
 import type { MessageListParams, SessionMessageWindow } from '../../lib/adapters/types'
 import type { AgentProvider, ContextUsage, Session, SessionInfo, SessionMessage, SubagentSummary } from '../../lib/types'
-import { readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory } from '../../lib/tui/reads'
+import { isRemoteAttached } from '../../lib/tui/remote'
+import { subagentsOfExternalSession } from '../../lib/liveSubagents'
+import type { LiveSubagent, StoredSubagent } from '../../lib/subagentActivity'
+import { readRemoteWorkingSubagents, readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory } from '../../lib/tui/reads'
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
 import { sameThreadedMessage } from './messageFingerprint'
 import { takeTranscriptWorker } from './transcriptWorkerProcess'
@@ -95,6 +98,7 @@ type Pending =
       reject: (error: Error) => void
     }
   | { kind: 'subagent-transcript'; resolve: (cards: TuiTranscriptCard[]) => void; reject: (error: Error) => void }
+  | { kind: 'working-subagents'; resolve: (agents: StoredSubagent[]) => void; reject: (error: Error) => void }
   | {
       kind: 'subagents'
       resolve: (subagents: SubagentSummary[]) => void
@@ -152,6 +156,7 @@ type WorkerResponse = (
   | { id: number; ok: true; warmed: true }
   | { id: number; ok: true; metadata: TuiSessionMetadataResult }
   | { id: number; ok: true; affordances: TuiComposerAffordances }
+  | { id: number; ok: true; workingSubagents: StoredSubagent[] }
   | { id: number; ok: true; subagents: SubagentSummary[] }
   | { id: number; ok: true; earlierCount: number }
   | { id: number; ok: false; error: string }
@@ -559,6 +564,8 @@ function ensureWorker(): Worker {
       entry.resolve(data.affordances)
     } else if (entry.kind === 'subagent-transcript' && 'subagentCards' in data) {
       entry.resolve(data.subagentCards)
+    } else if (entry.kind === 'working-subagents' && 'workingSubagents' in data) {
+      entry.resolve(data.workingSubagents)
     } else if (entry.kind === 'subagents' && 'subagents' in data) {
       entry.resolve(data.subagents)
     } else if (entry.kind === 'earlier' && 'earlierCount' in data) {
@@ -665,6 +672,19 @@ export function readSessionInfoInWorker(sessionId: string, provider: AgentProvid
 }
 
 /** A session's provider-recorded subagents, read where the provider graph already lives. */
+/** Sub-agents at work in a chat another program runs. A daemon answers for the chats it runs itself. */
+export async function readTuiWorkingSubagentsAsync(session: Session): Promise<LiveSubagent[]> {
+  if (isRemoteAttached()) return readRemoteWorkingSubagents(session)
+  return subagentsOfExternalSession(session.sessionId, session.providerInstanceId ?? session.provider ?? 'claude', () => {
+    const id = ++requestCounter
+    const w = ensureWorker()
+    return new Promise<StoredSubagent[]>((resolve, reject) => {
+      pending.set(id, { kind: 'working-subagents', resolve, reject })
+      w.postMessage({ kind: 'working-subagents', id, session })
+    })
+  })
+}
+
 export function readTuiSubagentSummariesAsync(session: Session): Promise<SubagentSummary[]> {
   const id = ++requestCounter
   const w = ensureWorker()

@@ -124,6 +124,7 @@ import {
   broadcastClaudeTurnStart,
 } from './claudeHarness'
 import { claudeArtifactStore } from './claudeArtifactStore'
+import { clearClaudeSubagents, noteClaudeSubagentMessage } from './liveSubagents'
 import { noteClaudeCommandsChanged } from './claudeCommandsStore'
 import { createClaudeViewerQueryExtensions, reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeViewerIntegration'
 import {
@@ -553,6 +554,8 @@ type NativeClaudeSetup = ReturnType<typeof createInputStream> & {
   exited: Promise<void>
 }
 
+const poolInstance = (entry: Pick<InternalEntry, 'poolKey' | 'sessionId'>) => entry.poolKey.slice(0, -entry.sessionId.length - 1)
+
 class ClaudePool {
   private entries = new Map<string, InternalEntry>()
   private pendingReadSeeds = new Map<string, Map<string, number>>()
@@ -933,6 +936,7 @@ class ClaudePool {
         // Completed assistant/user/result/system messages are what move the log.
         if (message.type !== 'stream_event') {
           try { broadcastClaudeMessage(entry.sessionId, message.type) } catch { /* never let a subscriber stall the pump */ }
+          try { noteClaudeSubagentMessage(entry.sessionId, poolInstance(entry), message) } catch { /* the roster must never stop the pump */ }
           try { noteClaudeCommandsChanged(entry.sessionId, message) } catch { /* commands-cache bookkeeping must never kill a healthy live turn */ }
         }
         // The CLI announces its own worker teardown (host exit, remote control
@@ -1123,6 +1127,7 @@ class ClaudePool {
     }
     // Nudge harness observers to do a final refetch so any tail messages
     // persisted right before the entry died still surface.
+    clearClaudeSubagents(entry.sessionId, poolInstance(entry))
     try { broadcastClaudeRecycled(entry.sessionId) } catch { /* swallow */ }
   }
 

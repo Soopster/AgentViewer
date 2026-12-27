@@ -2043,7 +2043,7 @@ body {
   flex-direction: column;
 }
 
-.av-web-composer-content > :not(.av-web-composer-input-row):not(.av-web-composer-toolbar):not(.av-web-composer-status) {
+.av-web-composer-content > :not(.av-web-composer-input-row):not(.av-web-composer-toolbar):not(.av-web-composer-status):not(.av-subagent-roster) {
   order: 1;
 }
 

@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import type { TranscriptDiffSource } from '../transcriptDiffState'
 import { type Cell, drawn, type ReadableCell } from '../../cell'
+import type { LiveSubagentSession } from '../../../../lib/subagentActivity'
 import { tabHasClose } from '../../tabStrip'
 import type { ViewSpec } from '../../../viewSpec'
 import type { WindowLayout } from '../../windowLayout'
@@ -68,6 +69,7 @@ export type UseRenderSurfaceLayerGroupContext = {
   shouldEnableSyntaxHighlighting: boolean
   transcriptDiffControls: TranscriptDiffSource
   agentToolCursorByGroupKeyCell: Cell<Record<string, string>>
+  liveSubagentsCell: ReadableCell<LiveSubagentSession[]>
   selectAgentTool: (groupKey: string, toolKey: string) => void
   thinkingModeCell: Cell<boolean>
   diffLayout: TuiDiffLayout
@@ -126,7 +128,7 @@ export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContex
     reportSelectedWindowCursor, setFollowTail, normalizedSearchQueryCell,
     visibleTranscriptCards, activeSearchKeyCell, registerSplitPaneHandle, theme, densityState,
     density, showToolCalls, syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls,
-    agentToolCursorByGroupKeyCell, selectAgentTool, thinkingModeCell, diffLayout, imessageStyle,
+    agentToolCursorByGroupKeyCell, liveSubagentsCell, selectAgentTool, thinkingModeCell, diffLayout, imessageStyle,
     transcriptWidth, transcriptView, viewSpec, splitPaneLiveMessages, liveTranscriptBaselineRef,
     splitPaneRunningKeys, badgeForWindow, watchedCoordinator, reportWindowActivity,
     composerSendState, hasLiveText, composerActivitySessionKey, focusSplitPane,
@@ -153,7 +155,7 @@ export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContex
     floatingKey, effectiveFocus, splitFocusIndex, composerActive, reportSelectedWindowCursor,
     setFollowTail, fullscreenMode, normalizedSearchQueryCell, visibleTranscriptCards,
     activeSearchKeyCell, registerSplitPaneHandle, theme, densityState, density, showToolCalls,
-    syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls, agentToolCursorByGroupKeyCell,
+    syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls, agentToolCursorByGroupKeyCell, liveSubagentsCell,
     selectAgentTool, thinkingModeCell, diffLayout, imessageStyle, transcriptWidth, transcriptView, viewSpec,
     splitPaneLiveMessages, liveTranscriptBaselineRef, splitPaneRunningKeys, badgeForWindow,
     watchedCoordinator, reportWindowActivity, composerSendState, hasLiveText,

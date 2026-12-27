@@ -25,6 +25,8 @@ import { WindowButton } from '../WindowButton'
 import { PromptNavigation, promptNavigationPreview, promptNavigationRows, promptNavigationState, FULLSCREEN_EXIT_WIDTH } from './PromptNavigation'
 import { latestTurnSubagents, type SubagentStripEntry } from './subagentCards'
 import { SubagentStrip } from './SubagentStrip'
+import { WaitingForAgents } from './SubagentRoster'
+import { subagentSessionOf, type LiveSubagentSession } from '../../../lib/subagentActivity'
 import { closeTurnOutline, openTurnOutline, turnOutlineRows } from './turnOutline'
 import { TurnOutlinePanel } from './TurnOutlinePanel'
 import { useSinceYouLeft } from './useSinceYouLeft'
@@ -331,6 +333,7 @@ export type SplitTranscriptPaneProps = {
   agentToolCursors: Cell<Record<string, string>>
   onSelectAgentTool: (groupKey: string, toolKey: string) => void
   onActivity: (key: string, version: string, errorVersion: string | null) => void
+  liveSubagentsCell: ReadableCell<LiveSubagentSession[]>
   /** The composer's running turn answers here and its text has no live card yet. */
   hasLiveText: boolean
   registerHandle: (paneIndex: number, handle: SplitPaneHandle | null, expected?: SplitPaneHandle) => void
@@ -409,6 +412,7 @@ export function SplitTranscriptPaneInner({
   diffControls: diffSource,
   agentToolCursors,
   onSelectAgentTool,
+  liveSubagentsCell,
   hasLiveText,
   registerHandle,
   onActivate,
@@ -1175,7 +1179,13 @@ export function SplitTranscriptPaneInner({
   const frameExtent = frameless ? 0 : 2
   const innerWidth = Math.max(width - 2 - frameExtent, 12)
   const showRunningRow = running && allPaneCards.length > 0 && !(selected && viewSpec.workingAnimation === 'status-text')
-  const statusRowCount = hasLiveText || showRunningRow ? 1 : 0
+  const waitingAgents = useDerived([liveSubagentsCell], () => {
+    if (!viewSpec.agentWaiting || running || hasLiveText) return 0
+    const entry = subagentSessionOf(liveSubagentsCell.get(), session)
+    // A turn another program runs is over once its transcript ends in a reply.
+    return !entry || (entry.external && !isFinalReply(allPaneCards.findLast(card => !card.subagentDepth))) ? 0 : entry.agents.length
+  })
+  const statusRowCount = hasLiveText || showRunningRow || waitingAgents ? 1 : 0
   // Exact row budget, or the frame shrinks: border (2) + meta row (1) + the
   // body box's own paddingBottom (1) + the optional live row + one action row.
   // The action row is reserved in every pane so focus never changes viewport
@@ -1194,7 +1204,7 @@ export function SplitTranscriptPaneInner({
   const [taskStripOpen, setTaskStripOpen] = useState(false)
   const stripRows = taskStripRows(taskStrip, taskStripOpen)
   const navigationRows = viewSpec.promptNavigation && allPaneCards.length ? promptNavigationRows(Math.max(20, innerWidth - (frameless ? FULLSCREEN_EXIT_WIDTH : 0))) : 0
-  const subagents = useMemo(() => latestTurnSubagents(allPaneCards, running), [allPaneCards, running])
+  const subagents = useMemo(() => viewSpec.agentList === 'strip' ? latestTurnSubagents(allPaneCards, running) : [], [allPaneCards, running, viewSpec.agentList])
   const subagentRows = subagents.length ? 1 : 0
   const [earlierLoading, setEarlierLoading] = useState(false)
   const earlierSource = persistedPaneDetail && rawDocument(persistedPaneDetail)
@@ -1472,7 +1482,7 @@ export function SplitTranscriptPaneInner({
               message={attentionBadge?.includes('? input') ? 'Waiting for your input' : null}
             />}
         </box>
-      ) : null}
+      ) : waitingAgents ? <WaitingForAgents count={waitingAgents} theme={theme} /> : null}
       {footer ? <WindowChromeOutlet store={footer} width={width} /> : null}
       {frameless ? null : <SessionPrStrip session={session} theme={theme} windowId={selected ? 'reader' : `split-pane-${paneIndex}`}
         width={focused ? width - 4 : width - 38} />}

@@ -1,6 +1,7 @@
 import { useComposerTurnContext } from '../../lib/plugins/useComposerTurnContext'
 import type { SessionStripStats } from '@/lib/sessionStripStats'
 import { stripSeparatorText } from '@/lib/composerStrip'
+import { SubagentRoster } from './SubagentRoster'
 import { ComposerStrip, useComposerStripSpec } from './ComposerStrip'
 import { mergeComposerRewrite } from '../../lib/plugins/composer'
 import type { AgentProvider } from '../../lib/types'
@@ -1364,6 +1365,7 @@ export function ComposerShell(props: ComposerShellProps) {
               </span>
               {(!teammatesTab || composerTab === 'chat') && <div ref={setComposerStatusSlot} className="av-web-composer-widget-slot" />}
             </div>
+            <SubagentRoster session={session} />
             <ComposerAccessoryHost key={`footer:${composerDraftKey}`} placement="footer" visible={!teammatesTab || composerTab === 'chat'} turn={accessoryTurn} session={session} draft={inputText} disabled={sendBusy || !canSubmitMessage}
               controller={composerAccessories.controller} isCurrent={composerAccessories.isCurrent} services={accessoryServices} />
           </CardContent>

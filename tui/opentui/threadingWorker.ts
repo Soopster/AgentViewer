@@ -31,7 +31,8 @@ import {
 } from '../format'
 import type { TuiDensity } from '../theme'
 import type { MessageListParams, SessionMessageWindow } from '../../lib/adapters/types'
-import { listViewSessionMessageWindow, readViewSessionInfo } from '../../lib/sessionReads'
+import type { StoredSubagent } from '../../lib/subagentActivity'
+import { getViewWorkingSubagents, listViewSessionMessageWindow, readViewSessionInfo } from '../../lib/sessionReads'
 import type { AgentProvider, ContextUsage, ProviderSelection, Session, SessionInfo, SessionMessage } from '../../lib/types'
 // lib/tui/reads.ts, not lib/tui/service.ts: this Worker is a separate JS VM
 // that only ever reads, and service.ts's graph reaches the whole send path —
@@ -129,6 +130,7 @@ type AffordancesRequest = {
   session: Session
 }
 // A session's provider-recorded subagents, for the sidebar's nesting.
+type WorkingSubagentsRequest = { kind: 'working-subagents'; id: number; session: Session }
 type SubagentsRequest = {
   kind: 'subagents'
   id: number
@@ -139,7 +141,7 @@ type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; sess
 type EarlierRequest = { kind: 'earlier'; id: number; session: Session }
 type SessionWindowRequest = { kind: 'session-window'; id: number; sessionId: string; params: MessageListParams; provider: AgentProvider; providerInstanceId?: string }
 type SessionInfoRequest = { kind: 'session-info'; id: number; sessionId: string; provider: AgentProvider; providerInstanceId?: string }
-type WorkerRequest = { kind: 'release-code' } | { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
+type WorkerRequest = { kind: 'release-code' } | { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | WorkingSubagentsRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
 
 type WorkerResponse = (
   | { id: number; ok: true; page: PageRange }
@@ -191,6 +193,7 @@ type WorkerResponse = (
   | { id: number; ok: true; warmed: true }
   | { id: number; ok: true; metadata: { currentModel: string | null; contextUsage: ContextUsage | null } }
   | { id: number; ok: true; subagentCards: TuiTranscriptCard[] }
+  | { id: number; ok: true; workingSubagents: StoredSubagent[] }
   | { id: number; ok: true; subagents: Awaited<ReturnType<typeof readTuiSubagentSummaries>> }
   | { id: number; ok: true; earlierCount: number }
   | { id: number; ok: true; sessionWindow: SessionMessageWindow }
@@ -759,6 +762,11 @@ self.onmessage = async (event) => {
         throw error
       })
       self.postMessage({ id: data.id, ok: true, earlierCount: earlierCount ?? 0 })
+      return
+    }
+    if (data.kind === 'working-subagents') {
+      const { sessionId, provider, providerInstanceId } = data.session
+      self.postMessage({ id: data.id, ok: true, workingSubagents: await getViewWorkingSubagents(sessionId, provider ?? 'claude', providerInstanceId) })
       return
     }
     if (data.kind === 'subagents') {

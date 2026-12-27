@@ -15,6 +15,7 @@
 // state. Keep adapter modules stateless for that reason — any warm resource
 // belongs in the existing per-instance pools (claudePool, acpClientPool, …).
 
+import type { StoredSubagent } from '../subagentActivity'
 import type { ContextTier as CopilotContextTier } from '@microsoft/copilot-sdk'
 import type {
   AgentProvider,
@@ -154,6 +155,8 @@ export interface SessionAdapter {
   /** Transcript of one spawned subagent. Omitted → empty list: a provider
    *  without subagents has none, which is a real answer. */
   readSubagentMessages?(sessionId: string, agentId: string): Promise<SessionMessage[]>
+  /** Sub-agents at work, read off what they have saved. Omitted → empty list, likewise. */
+  readWorkingSubagents?(sessionId: string): Promise<StoredSubagent[]>
   /** Omitted → empty list, same reasoning as readSubagentMessages. */
   readSubagentSummaries?(sessionId: string): Promise<SubagentSummary[]>
 

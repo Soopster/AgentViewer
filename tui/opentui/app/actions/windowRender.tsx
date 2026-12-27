@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import type { TranscriptDiffSource } from '../transcriptDiffState'
 import { type Cell, drawn, type ReadableCell } from '../../cell'
+import type { LiveSubagentSession } from '../../../../lib/subagentActivity'
 import type { ViewSpec } from '../../../viewSpec'
 import { transcriptThemeFor } from '../derived/tabs'
 import type { RefObject } from 'react'
@@ -192,6 +193,7 @@ export function runRenderSurfaceBodyInner(ctx: RenderSurfaceBodyInnerContext, ki
 }
 
 export type RenderSplitPaneContext = {
+  liveSubagentsCell: ReadableCell<LiveSubagentSession[]>
   selectedSessionKey: string | null
   chromeWindowIndex: number
   visibleSplitPaneCount: number
@@ -248,7 +250,7 @@ export type RenderSplitPaneContext = {
 
 export function runRenderSplitPane(ctx: RenderSplitPaneContext, splitSession: Session, splitIndex: number, size: { width: number; height: number; boxHeight: number | undefined }, hidden?: boolean) {
   const {
-    selectedSessionKey, chromeWindowIndex, visibleSplitPaneCount, windowNumberOffset, primaryLeaf,
+    liveSubagentsCell, selectedSessionKey, chromeWindowIndex, visibleSplitPaneCount, windowNumberOffset, primaryLeaf,
     floatingKey, effectiveFocus, splitFocusIndex, composerActive, reportSelectedWindowCursor,
     setFollowTail, fullscreenMode, normalizedSearchQueryCell, visibleTranscriptCards,
     activeSearchKeyCell, registerSplitPaneHandle, theme, densityState, density, showToolCalls,
@@ -299,6 +301,7 @@ return (
       diffControls={transcriptDiffControls}
       agentToolCursors={agentToolCursorByGroupKeyCell}
       onSelectAgentTool={selectAgentTool}
+      liveSubagentsCell={liveSubagentsCell}
       thinkingMode={thinkingModeCell}
       diffLayout={diffLayout}
       imessageStyle={imessageStyle}

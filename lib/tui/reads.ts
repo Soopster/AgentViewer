@@ -16,6 +16,7 @@
 // So: **nothing here may import lib/sessionBackend.ts or lib/tui/service.ts.**
 // service.ts re-exports these three, so its callers are unaffected.
 
+import type { LiveSubagent } from '../subagentActivity'
 import type { SessionMessageWindow } from '../adapters/types'
 import { compactionSummary, withEarlierHistory } from '../earlierHistory'
 import {
@@ -328,6 +329,13 @@ export async function readTuiRunningSessions(): Promise<ReturnType<typeof listVi
 export async function readTuiRuntimeActivityState(): Promise<TuiRuntimeActivity> {
   if (isRemoteAttached()) return remoteJson<TuiRuntimeActivity>('/api/sessions/running')
   return readViewRuntimeActivity()
+}
+
+/** Sub-agents at work, as an attached daemon reads them. One from before this reading answers without them. */
+export async function readRemoteWorkingSubagents(session: Session): Promise<LiveSubagent[]> {
+  const query = new URLSearchParams({ working: '1', provider: session.provider ?? 'claude' })
+  if (session.providerInstanceId) query.set('providerInstanceId', session.providerInstanceId)
+  return (await remoteJson<{ working?: LiveSubagent[] }>(encodeSessionPath(session.sessionId, `/subagents?${query}`))).working ?? []
 }
 
 /** Subagents a provider records inside a session rather than as sessions of their own. */

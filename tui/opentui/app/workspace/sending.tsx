@@ -58,7 +58,7 @@ export function useComposerSending({ props, shell, selection, interaction, lifec
   } = shell
   const {
     setShowToolCalls, setVelocityScrollEnabled, setSidebarSort, setHideScratch, setSidebarWidthPreference,
-    setSessions, setWaitingSessions, setViewerAttentionNotes, setSelectedSessionKey, sessionDetail, setSessionDetail,
+    setSessions, setWaitingSessions, setViewerAttentionNotes, setLiveSubagents, setSelectedSessionKey, sessionDetail, setSessionDetail,
   } = selection
   const {
     loadingSessions, setLoadingSessions, errorCell, setError, setFocusedPane, routeComposerToBridgeRef,
@@ -252,7 +252,7 @@ export function useComposerSending({ props, shell, selection, interaction, lifec
     setReattachedRunning, setPendingPermissions, sessionsByKeyRef,
   }, runningByKey, ownedKey), [])
   useEffect(() => runRunningRegistryEffect({
-    registryPollInFlightRef, setRunningRegistryReady, setWaitingSessions, setViewerAttentionNotes,
+    registryPollInFlightRef, setRunningRegistryReady, setWaitingSessions, setViewerAttentionNotes, setLiveSubagents,
     runningRegistryByKeyRef, composerAbortRef, ownedTurnKeyRef, ownsComposerStream,
     reattachMarksRef, markSessionRunning, clearSessionRunning, selectedSessionKeyRef,
     recordAttentionTurnDone, setBackgroundPrompts, attentionNotifiedRef, notifyAttention,

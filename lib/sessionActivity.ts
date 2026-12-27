@@ -16,6 +16,7 @@
 // "not registered" and "nothing pending" are the same answer.
 
 import { listRunningSessionRefs, listWaitingSessions } from './sessionRuntime'
+import { listLiveSubagents } from './liveSubagents'
 import { listViewerAttention } from './viewerAttention'
 import type { AgentProvider } from './types'
 
@@ -62,10 +63,19 @@ export function listViewRunningSessions(): Array<{
   }))
 }
 
-export function readViewRuntimeActivity() {
+export type ViewRuntimeActivity = {
+  running: ReturnType<typeof listViewRunningSessions>
+  waiting: ReturnType<typeof listWaitingSessions>
+  attention: ReturnType<typeof listViewerAttention>
+  /** Missing in an answer from a daemon older than this reading. */
+  subagents?: ReturnType<typeof listLiveSubagents>
+}
+
+export function readViewRuntimeActivity(): ViewRuntimeActivity {
   return {
     running: listViewRunningSessions(),
     waiting: listWaitingSessions(),
     attention: listViewerAttention(),
+    subagents: listLiveSubagents(),
   }
 }

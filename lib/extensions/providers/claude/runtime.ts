@@ -18,6 +18,8 @@ import { claudePoolIfLoaded, claudePoolModule, ensureClaudePool } from "../../..
 import { claudeDynamicMcpServerNames, getClaudeDynamicMcpServers, parseClaudeDynamicMcpServers, setClaudeDynamicMcpServers } from "../../../claudeDynamicMcp";
 import { listClaudeHookEvents } from "../../../claudeHookEvents";
 import { broadcastClaudeMessage, broadcastClaudeRecycled, broadcastClaudeTurnEnd, broadcastClaudeTurnStart } from "../../../claudeHarness";
+import { currentProviderInstanceId } from "../../../providerInstances";
+import { clearClaudeSubagents, noteClaudeSubagentMessage } from "../../../liveSubagents";
 import { noteClaudeCommandsChanged } from "../../../claudeCommandsStore";
 import { claudeAgentPolicyOptions, claudeQueryBudgetOptions, claudeTurnSettings, parseClaudeAgentPolicy, type ClaudeAgentPolicy } from "../../../claudeRuntimePolicy";
 import { claudeSessionPersistenceQueryOptions, claudeSessionStoreOptions } from "../../../claudeSessionStore";
@@ -1530,6 +1532,7 @@ export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promis
                     }
                     if (msg.type === 'user')
                         await claudeArtifactStore.capture(messageSessionId ?? sessionId, msg).catch(() => { });
+                    noteClaudeSubagentMessage(messageSessionId ?? sessionId, currentProviderInstanceId('claude'), msg);
                     noteClaudeCommandsChanged(messageSessionId ?? sessionId, msg);
                     const resultError = msg.type === 'result'
                         ? claudeResultErrorMessage(msg as unknown as Record<string, unknown>)
@@ -1597,6 +1600,7 @@ export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promis
                     catch { /* observer-only signal */ }
                 }
                 if (broadcastSessionId && !adopted) {
+                    clearClaudeSubagents(broadcastSessionId, currentProviderInstanceId('claude'));
                     try {
                         broadcastClaudeRecycled(broadcastSessionId);
                     }

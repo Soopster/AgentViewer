@@ -6,16 +6,11 @@ import { WindowButton } from '../WindowButton'
 import type { SubagentStripEntry } from './subagentCards'
 import type { ViewIconSet, ViewSubagentGlyphs } from '../../viewSpec'
 import { tuiGlyph } from '../icons'
-
-const GLYPHS = {
-  default: { running: '●', completed: '✓', failed: '×', unknown: '·' },
-  plain: { running: '*', completed: '+', failed: 'x', unknown: '.' },
-  letters: { running: 'R', completed: 'D', failed: 'F', unknown: '?' },
-} as const
+import { SUBAGENT_GLYPHS } from '../../../lib/subagentActivity'
 
 function entryLabel(entry: SubagentStripEntry, glyphs: ViewSubagentGlyphs, iconSet?: ViewIconSet): string {
   const duration = entry.durationMs != null && entry.durationMs >= 1000 ? ` ${formatElapsedClock(entry.durationMs)}` : ''
-  return ` ${glyphs === 'default' ? GLYPHS.default[entry.state] : tuiGlyph(iconSet, GLYPHS[glyphs][entry.state])} ${fitText(entry.name, Math.min(entry.name.length, 28))}${duration} `
+  return ` ${glyphs === 'default' ? SUBAGENT_GLYPHS.default[entry.state] : tuiGlyph(iconSet, SUBAGENT_GLYPHS[glyphs][entry.state])} ${fitText(entry.name, Math.min(entry.name.length, 28))}${duration} `
 }
 
 /** One row naming the latest turn's sub-agents; what does not fit is counted. */

@@ -6,6 +6,7 @@
 // preset that improves carries its views along).
 //
 // No React and no Node imports: lib/tuiState.ts validates stored views with it.
+import type { SubagentGlyphSet } from '../lib/subagentActivity'
 import type { TuiDensity, TuiTranscriptView } from './theme'
 
 export type ViewFlow = 'cards' | 'stream'
@@ -85,7 +86,9 @@ export type ViewTaskFold = 'triangles' | 'chevrons' | 'signs'
 export type ViewRailTitle = 'sessions' | 'chats' | 'threads' | 'work'
 export type ViewRailSortLabels = 'words' | 'short' | 'icon'
 export type ViewDateLabels = 'words' | 'upper' | 'short'
-export type ViewSubagentGlyphs = 'default' | 'plain' | 'letters'
+export type ViewSubagentGlyphs = SubagentGlyphSet
+/** Where a session's sub-agents are named: a row over the transcript, or a list under the composer. */
+export type ViewAgentList = 'strip' | 'list' | 'none'
 export type ViewStickyPromptLabel = 'prompt' | 'bar' | 'none'
 /** How far one wheel tick moves a transcript. */
 /** Whether a transcript sticks to the newest output, or stays where it is until you scroll. */
@@ -292,6 +295,9 @@ export type ViewSpec = {
   railSortLabels: ViewRailSortLabels
   dateLabels: ViewDateLabels
   subagentGlyphs: ViewSubagentGlyphs
+  agentList: ViewAgentList
+  /** Says how many background agents are still at work once the turn has ended. */
+  agentWaiting: boolean
   stickyPromptLabel: ViewStickyPromptLabel
   wheelScroll: ViewWheelScroll
   followOutput: ViewFollowOutput
@@ -478,7 +484,7 @@ const CARDS: ViewSpec = {
   density: null, transcriptWidth: null, showToolCalls: null, diffLayout: null, lightweight: null, stickyHeaders: null,
   toolbarIconSet: null, transcriptIconSet: null, scrollbarIconSet: 'standard', windowIconSet: null, popupIconSet: null, workspaceIconSet: null,
   composerIconSet: null, tabIconSet: null, railIconSet: null,
-  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow', toolsRow: 'all', toolsLatest: 'all', toolsLabel: 'default', toolsMarks: 'default', toolsSeparator: 'spaces', fleetLabel: 'fleet', composerPlaceholder: 'default', wording: 'default', prefetch: 'off', openDelay: 'default', idleTickerSpeed: 'default', workingSpeed: 'default', doubleClick: 'default', notifyAfter: 'default', gitPoll: 'default', livePoll: 'default', streamRefresh: 'auto', streamReveal: 'live',
+  railTitle: 'sessions', railSnoozeMarker: 'z', composerStatusMarker: 'auto', queueMarker: 'numbers', taskFold: 'triangles', railSortLabels: 'words', dateLabels: 'words', subagentGlyphs: 'default', agentList: 'strip', agentWaiting: false, stickyPromptLabel: 'prompt', wheelScroll: 'accelerated', followOutput: 'follow', toolsRow: 'all', toolsLatest: 'all', toolsLabel: 'default', toolsMarks: 'default', toolsSeparator: 'spaces', fleetLabel: 'fleet', composerPlaceholder: 'default', wording: 'default', prefetch: 'off', openDelay: 'default', idleTickerSpeed: 'default', workingSpeed: 'default', doubleClick: 'default', notifyAfter: 'default', gitPoll: 'default', livePoll: 'default', streamRefresh: 'auto', streamReveal: 'live',
   composerPrompt: 'auto', permissionGlyphs: 'default', railSelectedMarker: '▎', railActivityGlyphs: 'default', railPinGlyphs: 'stars', railSettledMarker: '✓', railFoldMarkers: 'triangles',
 }
 const STREAM: ViewSpec = {
@@ -566,6 +572,7 @@ const BUILTIN_VIEWS: readonly { readonly id: TuiTranscriptView; readonly label: 
       composerPrompt: '❯', composerBorder: 'rules', composerFill: 'bg', detailedStrip: true,
       stripOrder: 'location', stripSeparator: '/', stripBadge: 'off', stripLabels: 'none',
       stripDuration: true, stripLines: true, stripGit: 'branch',
+      agentList: 'list', agentWaiting: true, subagentGlyphs: 'circles',
       groupActivity: true, toolRows: 'compact-counts', turnBoundaries: 'varied-line', thinking: 'compact', timeMarkers: false,
       density: 'dense', textWidth: 'full', transcriptWidth: 'full', showToolCalls: true, workingAnimation: 'pulse',
     } },
@@ -756,8 +763,11 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'showSubagents', section: 'Agents', label: 'Subagent messages', help: 'Show or hide what spawned subagents said.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
   { key: 'agentCards', section: 'Agents', label: 'Agent cards', help: 'Draw tool activity (or every card) in the agent card language.',
     options: [{ value: 'none', label: 'none' }, { value: 'operational', label: 'tools only' }, { value: 'all', label: 'every card' }] },
-  { key: 'subagentGlyphs', section: 'Agents', label: 'Subagent strip glyphs', help: 'The marks on the strip naming a turn\'s sub-agents.',
-    options: [{ value: 'default', label: '● ✓ × ·' }, { value: 'plain', label: '* + x .' }, { value: 'letters', label: 'R D F ?' }] },
+  { key: 'agentList', section: 'Agents', label: 'Subagents at work', help: 'Name them in a row over the transcript, or list each with what it is doing under the composer.',
+    options: [{ value: 'strip', label: 'row over transcript', terminalOnly: true }, { value: 'list', label: 'list under composer' }, { value: 'none', label: 'hidden' }] },
+  { key: 'agentWaiting', section: 'Agents', label: 'Waiting for subagents', help: 'After a turn ends, say how many background agents are still working.', options: ON_OFF },
+  { key: 'subagentGlyphs', section: 'Agents', label: 'Subagent glyphs', help: 'The marks beside sub-agents at work, in the row or the list.',
+    options: [{ value: 'default', label: '● ✓ × ·' }, { value: 'circles', label: '○ ✓ × ·' }, { value: 'plain', label: '* + x .' }, { value: 'letters', label: 'R D F ?' }] },
   { key: 'agentToolMarker', section: 'Agents', label: 'Agents tool glyph', help: 'The title glyph of a finished tool card in the agents view.',
     options: [{ value: '⚙', label: '⚙' }, { value: '●', label: '●' }, { value: '•', label: '•' }, { value: '▸', label: '▸' }, { value: '◆', label: '◆' }] },
   { key: 'agentRunningMarker', section: 'Agents', label: 'Agents running glyph', help: 'The title glyph of a running tool card in the agents view.',
@@ -1110,6 +1120,8 @@ export function viewSpecDisabledReason(spec: ViewSpec, key: ViewSpecKey): string
     case 'limitBubbles':
       if (spec.messageLayout !== 'bubbles') return 'Choose right-aligned prompts in Message layout.'
       return key === 'limitBubbles' && spec.promptShape === 'band' ? 'Choose bubble or compact in Prompt shape.' : null
+    case 'subagentGlyphs':
+      return spec.agentList === 'none' ? 'Show Subagents at work.' : null
     case 'agentToolMarker':
     case 'agentRunningMarker':
     case 'agentFailedMarker':
@@ -1444,7 +1456,7 @@ export const WEB_VIEW_FIELDS: ReadonlySet<ViewSpecKey> = new Set<ViewSpecKey>([
   'diffLayout', 'stickyHeaders', 'promptNavigation', 'sessionRail', 'contextSidebar', 'composerWidth',
   'composer', 'composerStatus', 'composerBorder', 'composerSize', 'workingAnimation',
   'composerPrompt', 'composerPlaceholder', 'stripModel', 'stripEffort', 'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripPlugins', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
-  'showThinking', 'showClaudeSummaries', 'showBackgroundNotifications', 'showSubagents', 'turnBoundaries', 'thinking',
+  'showThinking', 'showClaudeSummaries', 'showBackgroundNotifications', 'showSubagents', 'agentList', 'agentWaiting', 'subagentGlyphs', 'turnBoundaries', 'thinking',
   'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
   'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
   'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',

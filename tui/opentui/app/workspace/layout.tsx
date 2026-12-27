@@ -86,6 +86,7 @@ import type { SidebarRows } from './sidebarRows'
 import type { ComposerSending } from './sending'
 import type { ReaderPosition } from './position'
 import type { Presentation } from './presentation'
+import { SubagentRoster } from '../SubagentRoster'
 import type { WindowLayouts } from './layouts'
 import type { SurfaceWindows } from './surfaces'
 import type { PluginHost } from './pluginCommands'
@@ -157,7 +158,7 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
   } = shell
   const {
     sidebarSort, sidebarView, setSidebarView, surfacePanelFocused, setSurfacePanelFocused, surfacePanelResizingCell,
-    setSurfacePanelResizing, surfacePanelResizeFromRef, sessions, runningSessionsCell, showToolCalls, tabDisplay,
+    setSurfacePanelResizing, surfacePanelResizeFromRef, sessions, runningSessionsCell, liveSubagentsCell, showToolCalls, tabDisplay,
     TAB_BAR_HEIGHT, sidebarTags, setSelectedSessionKey, sessionDetail,
   } = selection
   const {
@@ -199,7 +200,7 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
     gitSessionId, handoffBriefSyntaxStyle, filteredSessionsForSidebarCell, sidebarFilterNoteCell, sidebarEntriesCell,
   } = rail
   const {
-    presentationHidesComposer, composerDockHeight, composerDockTextareaHeight, composerAccessoryRows,
+    presentationHidesComposer, composerDockHeight, composerDockTextareaHeight, composerAccessoryRows, rosterRows, rosterFallback,
     composerWorkingDirectory, composerIconSet, pluginStripItemsCell, stripStatRowCell, composerWaitingSuffixCell,
     composerWaitingStatusSeedCell, composerSlashHint, appendDiffCommentPromptToComposer, composerActivityVisible,
     visibleComposerSending, composerTurnStatusInBorder, visibleAwaitingPersistedTurn, visibleLiveText,
@@ -732,6 +733,9 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
       />
       }}</Drawn>
       }}</Drawn>
+
+      {rosterRows > 0 && composerTargetSession ? <SubagentRoster cell={liveSubagentsCell} session={composerTargetSession} fallback={rosterFallback} rows={rosterRows}
+        background={composerDockBackground} marginLeft={composerAreaOffset} width={composerAreaWidth} height={height} theme={theme} glyphs={viewSpec.subagentGlyphs} iconSet={composerIconSet} /> : null}
 
       <ComposerAccessoryHost key={`footer:${composerOwnerKey}`} placement="footer" turn={accessoryTurn} session={composerTargetSession ?? selectedSession}
         draft={composerDraft} disabled={composerSendState === 'sending'} visible={!composerWindowOpen && !composerHidden && !presentationHidesComposer}

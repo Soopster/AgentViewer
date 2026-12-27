@@ -1,5 +1,6 @@
 import type { TuiTranscriptCard, TuiTranscriptCardLine } from '../../format'
-import { subagentName } from '../../../lib/subagentActivity'
+import { subagentName, type LiveSubagent } from '../../../lib/subagentActivity'
+import type { Session } from '../../../lib/types'
 
 type Merged = { sources: readonly TuiTranscriptCard[]; card: TuiTranscriptCard }
 const mergedByFirst = new WeakMap<TuiTranscriptCard, Merged>()
@@ -73,4 +74,11 @@ export function latestTurnSubagents(cards: readonly TuiTranscriptCard[], running
     })
   }
   return [...entries.values()].map(({ startedAt: _startedAt, ...entry }) => entry)
+}
+
+/** The latest turn's working agents where the provider reports none live. Claude does, and says more. */
+export function transcriptSubagents(cards: readonly TuiTranscriptCard[], running: boolean, session: Session | null): LiveSubagent[] {
+  if (!running || !session || (session.provider ?? 'claude') === 'claude') return []
+  return latestTurnSubagents(cards, running).filter(entry => entry.state === 'running')
+    .map(entry => ({ id: entry.threadId ?? entry.id, type: entry.name, activity: '' }))
 }

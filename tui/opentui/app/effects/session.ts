@@ -7,6 +7,7 @@ import { TAB_SPINNER_FRAMES } from '../chrome'
 import { startTabSpinner, TAB_SPINNER_MARK } from '../tabSpinner'
 import { type Dispatch, type SetStateAction } from 'react'
 import { createLazyTranscriptIndexLookup, type TranscriptIndexLookup } from '../transcriptIndex'
+import type { LiveSubagentSession } from '../../../../lib/subagentActivity'
 import { type OpenCodeTodo } from '../../../../lib/taskRegistry'
 import { type TuiTranscriptCard } from '../../../format'
 import { type TuiSessionReaderState } from '../../../../lib/tuiState'
@@ -439,6 +440,7 @@ export type RunningRegistryEffectContext = {
   setRunningRegistryReady: React.Dispatch<React.SetStateAction<boolean>>
   setWaitingSessions: React.Dispatch<React.SetStateAction<WaitingSession[]>>
   setViewerAttentionNotes: React.Dispatch<React.SetStateAction<ViewerAttentionNote[]>>
+  setLiveSubagents: React.Dispatch<React.SetStateAction<LiveSubagentSession[]>>
   runningRegistryByKeyRef: React.RefObject<Map<string, { sessionId: string; provider: AgentProvider; providerInstanceId?: string; pendingPrompts: Record<string, unknown>[]; pendingPermissions: Record<string, unknown>[]; }>>
   composerAbortRef: React.MutableRefObject<AbortController | null>
   ownedTurnKeyRef: React.MutableRefObject<string | null>
@@ -456,7 +458,7 @@ export type RunningRegistryEffectContext = {
 
 export function runRunningRegistryEffect(ctx: RunningRegistryEffectContext) {
   const {
-    registryPollInFlightRef, setRunningRegistryReady, setWaitingSessions, setViewerAttentionNotes,
+    registryPollInFlightRef, setRunningRegistryReady, setWaitingSessions, setViewerAttentionNotes, setLiveSubagents,
     runningRegistryByKeyRef, composerAbortRef, ownedTurnKeyRef, ownsComposerStream,
     reattachMarksRef, markSessionRunning, clearSessionRunning, selectedSessionKeyRef,
     recordAttentionTurnDone, setBackgroundPrompts, attentionNotifiedRef, notifyAttention,
@@ -480,6 +482,9 @@ export function runRunningRegistryEffect(ctx: RunningRegistryEffectContext) {
     // anything changed. They are small; keep the previous array when equal.
     setWaitingSessions((prev) => (sameJson(prev, activity.waiting) ? prev : activity.waiting))
     setViewerAttentionNotes((prev) => (sameJson(prev, activity.attention) ? prev : activity.attention))
+    // An attached daemon from before this field sends none.
+    const subagents = activity.subagents ?? []
+    setLiveSubagents((prev) => (sameJson(prev, subagents) ? prev : subagents))
     const runningByKey = new Map(entries.map((entry) => [
       sessionKey(entry),
       entry,
