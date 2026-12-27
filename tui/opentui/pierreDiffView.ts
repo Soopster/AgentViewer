@@ -402,6 +402,7 @@ export function buildPierreDiffView(
         const treeRow: TuiPierreDiffRow = {
           key: `${cacheKey}:tree:${index}`,
           tone: 'tree',
+          filePath: path,
           text: treePathLabel(path, index, orderedFiles.length),
         }
         rows.push(treeRow)

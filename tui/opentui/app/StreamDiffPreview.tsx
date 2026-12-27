@@ -7,7 +7,7 @@ import { detectTuiCodeFiletypeFromPath } from '../../codeFiletypes'
 import type { TuiTranscriptCard } from '../../format'
 import type { TuiThemePalette } from '../../theme'
 import { cardDiffView, cardDiffText, filePathFromDiffText, diffMetaFilePath } from './transcriptRows'
-import { diffRowColor, formatDiffLineNumber, diffIndicatorFor } from './transcriptStyle'
+import { streamToolCardMarker, diffRowColor, formatDiffLineNumber, diffIndicatorFor } from './transcriptStyle'
 import type { ViewDiffMarkers } from '../../viewSpec'
 import type { TuiPierreDiffRow } from '../pierreDiffView'
 import type { SelectionColors } from '../selectionTree'
@@ -81,7 +81,7 @@ export function StreamDiffPreview({
   ].filter(Boolean)
   return (
     <box flexDirection="column" paddingLeft={2} marginTop={0}>
-      {changeParts.length > 0 ? (
+      {changeParts.length > 0 && !(detailed && streamToolCardMarker(card) === '●') ? (
         <SpanText fg={theme.text} wrapMode="none" selectable {...selectionColors}>
           <span fg={theme.dim}>{'└  '}</span>
           {changeParts.join(', ')}
@@ -127,7 +127,7 @@ export function StreamDiffPreview({
       </box>
       {preview.hiddenRows > 0 ? (
         <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
-          {fitText(`   … ${preview.hiddenRows} more lines`, width)}
+          {fitText(detailed ? `   … +${preview.hiddenRows} lines` : `   … ${preview.hiddenRows} more lines`, width)}
         </text>
       ) : null}
     </box>

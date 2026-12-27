@@ -576,7 +576,36 @@
 }
 :root[data-view-neutral-emphasis="true"] {
   & .av-stream-message :is(strong, b, .av-stream-marker) { color: var(--text) !important; }
-  & .av-stream-message :not(pre) > code { color: var(--cyan); }
+  & .av-message-prose :not(pre) > code {
+    color: var(--cyan) !important;
+    background: none !important;
+    padding: 0 !important;
+    font-size: inherit !important;
+  }
+}
+:root[data-view-terminal-text="true"][data-view-neutral-emphasis="true"] .av-message-prose {
+  & :is(h1,h2,h3,h4) {
+    font: inherit !important;
+    font-weight: bold !important;
+    color: var(--text) !important;
+    border: none !important;
+    letter-spacing: normal !important;
+    padding: 0 !important;
+    margin: 1lh 0 0 !important;
+  }
+  & h3::before { content: none; }
+  & :is(p, li) { line-height: inherit !important; }
+  & :is(p:last-child, p:has(+ ul, + ol), li) { margin-bottom: 0 !important; }
+  & :is(ul, ol) { margin: 0 0 1lh !important; padding-left: 2ch !important; }
+  & :is(ul, ol):last-child { margin-bottom: 0 !important; }
+  & ul { list-style-type: '- '; }
+  & ol { list-style-type: decimal; padding-left: 4ch !important; }
+  & :is(a, button[title^="Open "]) { color: var(--cyan) !important; text-decoration: underline; }
+}
+:root[data-view-terminal-text="true"][data-view-neutral-emphasis="true"]:not([data-view-inner-tables="true"]) .av-message-prose {
+  & table { width: auto !important; font: inherit !important; }
+  & :is(th, td) { border: 1px solid var(--text-2) !important; padding: .5lh 1.5ch !important; }
+  & th { color: var(--text) !important; text-align: center !important; font-size: inherit !important; }
 }
 :root[data-view-tool-rows="compact-counts"] .av-command-summary { padding-left: 2ch; }
 :root:is([data-view-turn-boundaries="summary-line"], [data-view-turn-boundaries="varied-line"]) :is(.av-stream-turn-rule, .av-stream-turn-footer) {

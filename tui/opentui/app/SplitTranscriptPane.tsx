@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { DiffFooterContext } from './DiffFooter'
 import { useTranscriptDiffControls, type TranscriptDiffSource } from './transcriptDiffState'
 import { useCellValue, type Cell, drawn, type ReadableCell, useDerived } from '../cell'
 import { useLiveContent } from '../liveTurn'
@@ -155,6 +156,7 @@ export type SplitPaneHandle = {
   search: (query: string, direction: 1 | -1) => 'found' | 'loading' | 'none'
   /** What the window has mounted: the root's diff keys act on the cursor card's display. */
   mountedOutput: () => ReaderWindowOutput
+  visibleDiff?: () => { card: TuiTranscriptCard; display: ReaderWindowOutput['cardDisplayData'][number] } | null
   /** A jump made elsewhere (search, bookmarks, markers) lands on this card. */
   jumpToKey: (cardKey: string, follow: boolean) => void
   /** SCROLLBACK: the text scrolls by rows and has no visible cursor. */
@@ -277,6 +279,7 @@ export type TranscriptDiffControls = Pick<TranscriptWindowInputs,
   | 'diffHiddenLineNumberCardKeys' | 'diffHiddenHunkHeaderCardKeys' | 'diffRowCursorByCardKey'
   | 'diffSelectionAnchorByCardKey' | 'setDiffRowCursor' | 'setDiffSelectionAnchor'
 > & {
+  footer?: React.ContextType<typeof DiffFooterContext>
   activateDiffHover: (anchor: string, position?: { namespace: string; scrollTop: number | null }, active?: boolean) => void
   openDiffNote: (namespace: string, selection: SelectedLineRange, cardKey?: string) => void
   sendDiffNoteToComposer: (namespace: string, ...args: Parameters<TranscriptWindowInputs['sendDiffNoteToComposer']>) => void
@@ -474,6 +477,7 @@ export function SplitTranscriptPaneInner({
       : streamGrouping && followTail && loadedCount === SPLIT_PANE_CARD_WINDOW ? loadedCount : 'all',
   })
   const scrollRef = useRef<ScrollBoxRenderable>(null)
+  const pointedDiffKey = useRef<string | null>(null)
   const [initialScrollTop] = useState(() => initialPosition?.scrollTop ?? (legacy?.get(`ref:pane:${key}:scroll`) as { current: number | null } | undefined)?.current ?? null)
   const capturePanePositionRef = useRef(() => {})
   useLayoutEffect(() => {
@@ -800,6 +804,32 @@ export function SplitTranscriptPaneInner({
       },
       isScrollback: () => scrollbackRef.current,
       mountedOutput: () => windowOutputRef.current,
+      // Scrollback parks its hidden cursor on prose. Resolve review shortcuts
+      // against the actual expanded cards in this pane, only on a diff key.
+      visibleDiff: () => {
+        const sb = scrollRef.current
+        if (!sb) return null
+        const { start, cardDisplayData } = windowOutputRef.current
+        let best = null
+        let bestHeight = 0
+        for (const row of sb.content.getChildren()) {
+          const node = readerRowCard(row as Renderable)
+          if (!node) continue
+          const height = Math.min(node.y + node.height, sb.viewport.y + sb.viewport.height) - Math.max(node.y, sb.viewport.y)
+          if (height <= 0) continue
+          const key = node.id.slice('card:'.length)
+          const index = firstCardIndex(cardsRef.current, key)
+          const card = cardsRef.current[index]
+          const display = cardDisplayData[index - start]
+          if (card?.category !== 'diff' || !display?.diffView || !node.findDescendantById(`expanded-diff-header:${key}`)) continue
+          if (key === pointedDiffKey.current) return { card, display }
+          if (key === cursorKeyRef.current || height > bestHeight) {
+            best = { card, display }
+            bestHeight = key === cursorKeyRef.current ? Infinity : height
+          }
+        }
+        return best
+      },
       jumpToKey: (cardKey, follow) => {
         jumpCursor(cardKey)
         setFollowTail(follow)
@@ -1010,6 +1040,7 @@ export function SplitTranscriptPaneInner({
   const pressTranscript = (event: MouseEvent) => {
     clearTranscriptHover()
     transcriptPressRef.current = event.button === 0 ? { x: event.x, y: event.y, card: transcriptCardAtMouse(event) } : null
+    if (transcriptPressRef.current?.card) pointedDiffKey.current = transcriptPressRef.current.card.id.slice('card:'.length)
     onTranscriptPress(event)
   }
   // Hover marks what a click would fold or open. It paints the renderable
@@ -1031,6 +1062,7 @@ export function SplitTranscriptPaneInner({
   const hoverTranscript = (event: MouseEvent) => {
     if ((!paneScrollbackLike && !paneStreamLike) || event.isDragging) return clearTranscriptHover()
     const expandedHeader = expandedDiffHeaderAt(event)
+    if (expandedHeader) pointedDiffKey.current = expandedHeader.id.slice('expanded-diff-header:'.length)
     if (!paneScrollbackLike && !expandedHeader) return clearTranscriptHover()
     const hit = transcriptCardAtMouse(event)
     let target: Renderable | undefined
@@ -1412,7 +1444,9 @@ export function SplitTranscriptPaneInner({
                   </text>
                 </box>
               ) : null}
-              <TranscriptWindowBody inputs={windowInputs} />
+              <DiffFooterContext.Provider value={diffControls.footer ?? null}>
+                <TranscriptWindowBody inputs={windowInputs} />
+              </DiffFooterContext.Provider>
               {turnFooter ? <StreamTurnFooter landmark={turnFooter} theme={theme} densityState={densityState} transcriptWidth={transcriptWidth} width={width} ruleGlyph={viewSpec.turnRuleGlyph} plainTurnSummary={viewPlainTurnSummary(viewSpec)} /> : null}
             </TuiErrorBoundary>
           </scrollbox>

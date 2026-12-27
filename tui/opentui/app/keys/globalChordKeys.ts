@@ -27,7 +27,7 @@ export function handleGlobalChordKeys({
   showNotice, sequence, executeCommandPalette, setChordHelp, setSplitChordPending, isShifted,
   toggleFullscreenMode, focusedWindowSurface, popoverTabFocused, focusReaderFromSplit,
   windowSurfaceKeysRef, focusedWindowItem, composeToSplitPaneSession, openComposerWindow, toggleTranscriptDetails,
-  selectedSessionKey, selectedInteractiveTranscriptCard, selectedInteractiveTranscriptCardDisplay,
+  selectedSessionKey, reviewKey, selectedInteractiveTranscriptCard, selectedInteractiveTranscriptCardDisplay,
   splitFocusIndex, effectiveFocus, splitPaneHandlesRef, searchMatches, fleetStripVisible,
   fleetPageCount, transcriptViewportRows, hasPrimaryFrame, velocityScrollStep, jumpToSearchMatch,
   jumpToMatchingCard, jumpToBookmark, visibleTabSessions, selectStripIndex, activeStripIndex,
@@ -66,6 +66,7 @@ export function handleGlobalChordKeys({
   openComposerWindow: () => void
   toggleTranscriptDetails?: () => void
   selectedSessionKey: string | null
+  reviewKey?: boolean
   selectedInteractiveTranscriptCard: TuiTranscriptCard | null
   selectedInteractiveTranscriptCardDisplay: CardDisplayData | null
   splitFocusIndex: number | null
@@ -204,11 +205,9 @@ export function handleGlobalChordKeys({
     // reader's cursor behind it.
     // On the selected transcript's interactive diff card its keys come first, as
     // from the reader: they skip the window's own keys for the root's diff handling.
-    const diffCardKey = focusedWindowItem?.kind === 'session' && sessionKey(focusedWindowItem.session) === selectedSessionKey
-      && selectedInteractiveTranscriptCard?.category === 'diff' && Boolean(selectedInteractiveTranscriptCardDisplay?.diffView)
-      && (['v', 'n', 'm', '{', '}', 'a', 'x', 'A'].includes(sequence)
-        || (key.shift && (key.name === 'j' || key.name === 'k' || key.name === 'up' || key.name === 'down')))
-    if (splitFocusIndex !== null && effectiveFocus === 'messages' && !diffCardKey) {
+    if (reviewKey && (splitFocusIndex === null || (focusedWindowItem?.kind === 'session' && sessionKey(focusedWindowItem.session) === selectedSessionKey))
+      && selectedInteractiveTranscriptCard?.category === 'diff' && selectedInteractiveTranscriptCardDisplay?.diffView) return false
+    if (splitFocusIndex !== null && effectiveFocus === 'messages') {
       const paneHandle = splitPaneHandlesRef.current.get(splitFocusIndex)
       const paneSession = paneHandle?.getSession() ?? null
       const command = transcriptWindowCommand(key, {

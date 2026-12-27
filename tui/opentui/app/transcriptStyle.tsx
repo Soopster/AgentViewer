@@ -13,6 +13,7 @@ import { formatElapsedClock } from './format'
 import type { CardLandmark, AgentToolGroupCard } from './types'
 import type { TuiPierreDiffRow, TuiSplitRowSide } from '../pierreDiffView'
 import type { SelectionColors } from '../selectionTree'
+import { SpanText } from '../SpanText'
 import { fitText } from '../textLayout'
 import { tuiGlyph, tuiIcon } from '../icons'
 import { completionVerb } from '../../viewSpec'
@@ -610,6 +611,8 @@ function splitDiffSideIndicator(side: TuiSplitRowSide): string {
   return ' '
 }
 type SplitDiffSideProps = {
+  stream?: boolean
+  renderCode?: (text: string, width: number) => React.ReactNode
   side?: TuiSplitRowSide
   width: number
   gutterWidth: number
@@ -622,22 +625,24 @@ export function diffHoverBackground(base: string, theme: TuiThemePalette): strin
   return mixHexColor(theme.text, base, 0.13) ?? base
 }
 export function SplitDiffSide({
-  side, width, gutterWidth, showLineNumbers, theme, selectionColors, hoverBase,
+  stream, renderCode, side, width, gutterWidth, showLineNumbers, theme, selectionColors, hoverBase,
 }: SplitDiffSideProps) {
   const resolved = side ?? { kind: 'empty' as const, text: '' }
   const sideColor = splitDiffSideColor(resolved, theme)
   const textWidth = Math.max(width - gutterWidth - 1, 4)
-  const background = splitDiffSideBackground(resolved, theme)
+  const patch = splitDiffSideBackground(resolved, theme)
+  const background = stream && patch ? mixHexColor(patch, theme.bg, resolved.kind === 'empty' ? 0.08 : 0.45) ?? patch : patch
+  const changed = resolved.kind === 'addition' || resolved.kind === 'deletion'
   return (
     <box width={width} flexDirection="row" backgroundColor={hoverBase ? diffHoverBackground(background ?? hoverBase, theme) : background}>
       {showLineNumbers ? (
-        <text fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
+        <text fg={stream && changed ? sideColor : theme.dim} wrapMode="none" selectable {...selectionColors}>
           {formatDiffLineNumber(resolved.lineNum, gutterWidth)}{' '}
         </text>
       ) : null}
-      <text fg={sideColor} wrapMode="none" selectable {...selectionColors}>
-        {fitText(` ${splitDiffSideIndicator(resolved)} ${resolved.text}`, textWidth)}
-      </text>
+      <SpanText fg={stream && !changed ? theme.muted : sideColor} wrapMode="none" selectable {...selectionColors}>
+        {` ${splitDiffSideIndicator(resolved)} `}{renderCode && resolved.text ? renderCode(resolved.text, textWidth - 3) : fitText(resolved.text, textWidth - 3)}
+      </SpanText>
     </box>
   )
 }

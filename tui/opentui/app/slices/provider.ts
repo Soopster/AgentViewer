@@ -5,7 +5,7 @@ import { useAppState, useWorkspaceCell } from '../../workspaceContext'
 import { getPluginViews, resolveViewSpec, subscribePluginViews, viewCardStyle, type BuiltinViewOverrides, type CustomView } from '../../../viewSpec'
 import { coordinatorWindowBadges } from '../../coordinatorWorkspace'
 import { useCoordinatorWorkspace } from '../../useCoordinatorWorkspace'
-import { type TuiTranscriptWidth } from '../../../../lib/tui/service'
+import { type TuiDiffLayout, type TuiTranscriptWidth } from '../../../../lib/tui/service'
 import { useEngineeringAppState, useEngineeringWorkspaceState } from '../../engineering/state'
 import { useStableEvent } from '../../useStableEvent'
 import { useWindowOverlayState } from '../state/windowOverlayState'
@@ -63,7 +63,11 @@ export function useProviderGroup() {
   const isContinuousView = viewSpec.messageLayout === 'continuous'
   // A view may pin a global setting; the setters still change the global one.
   const density = viewSpec.density ?? globalDensity
-  const diffLayout = viewSpec.diffLayout ?? globalDiffLayout
+  // Reviewing a patch can temporarily override a pinned layout. Leaving the
+  // view restores its saved pin and never changes another view's preference.
+  const [reviewLayout, setReviewLayout] = React.useState<TuiDiffLayout | null>(null)
+  React.useEffect(() => { setReviewLayout(null) }, [transcriptView, activeCustomView?.id, viewSpec.diffLayout])
+  const diffLayout = viewSpec.diffLayout == null ? globalDiffLayout : reviewLayout ?? viewSpec.diffLayout
   const [globalTranscriptWidth, setTranscriptWidth] = useEngineeringAppState<TuiTranscriptWidth>('transcriptWidth', 'readable')
   const [globalFocusMode, setFocusMode] = useEngineeringAppState('focusMode', false)
   const focusMode = viewSpec.focusMode ?? globalFocusMode
@@ -117,7 +121,7 @@ export function useProviderGroup() {
     provider, setProvider, providerInstanceId, setProviderInstanceId, providerInstanceIdRef,
     providerInstances, setProviderInstances, themeMode, setThemeMode, themeFollowsTerminal,
     setThemeFollowsTerminal, showBorders, setShowBorders, terminalPaletteEpoch, setTerminalPaletteEpoch,
-    themeFollowsTerminalRef, themeSlotsRef, density, setDensity, diffLayout, setDiffLayout,
+    themeFollowsTerminalRef, themeSlotsRef, density, setDensity, diffLayout, setDiffLayout, setReviewLayout,
     transcriptDiffNotesCell, setTranscriptDiffNotes, transcriptDiffDraftCell, setTranscriptDiffDraft,
     pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt, hoveredTranscriptDiffAnchorCell,
     setHoveredTranscriptDiffAnchor, transcriptDiffPlainCardKeysCell, setTranscriptDiffPlainCardKeys,

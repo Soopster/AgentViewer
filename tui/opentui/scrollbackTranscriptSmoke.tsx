@@ -80,6 +80,12 @@ const TOOL: TuiTranscriptCard = {
   expandedLines: [{ text: 'tool Bash: pwd', tone: 'tool' }, { text: '/srv/pool-checkout', tone: 'result_ok' }, ...PREVIEW_LINES.map(text => ({ text, tone: 'muted' as const })), { text: 'second-output-row', tone: 'result_ok' }],
 }
 
+const FAILED: TuiTranscriptCard = {
+  ...TOOL, key: 'failed-command',
+  lines: [{ text: 'tool Bash: false', tone: 'tool' }, { text: 'exit code 1', tone: 'result_error' }],
+  expandedLines: [{ text: 'tool Bash: false', tone: 'tool' }, { text: 'exit code 1', tone: 'result_error' }],
+}
+
 const REASONING: TuiTranscriptCard = {
   ...card('scrollback-reasoning', 'assistant', ['Reasoning fixture']),
   category: 'technical',
@@ -101,7 +107,7 @@ const DETAIL = {
   info: null,
   rawMessages: [],
   threadedMessages: [],
-  transcriptCards: [USER, ...(view === 'claude-code' ? [EDIT] : []), ...REPLIES, ...(view === 'codex' || view === 'antigravity' ? [REASONING] : []), TOOL, LAST],
+  transcriptCards: [USER, ...(view === 'claude-code' ? [EDIT] : []), ...REPLIES, ...(view === 'codex' || view === 'antigravity' ? [REASONING] : []), TOOL, ...(view === 'claude-code' ? [FAILED] : []), LAST],
   transcriptCardsDensity: view !== 'scrollback' ? 'dense' as const : 'balanced' as const,
   transcriptCardsShowToolCalls: true,
   contextUsage: null,
@@ -312,12 +318,17 @@ try {
   // ── j/k move the text by rows ────────────────────────────────────────────
   // A card cursor moving up from the tail would reveal a whole seven-row
   // reply; three rows is only reachable by scrolling the text.
-  const bottom = limit()
+  // The first manual scroll measures grouped commands and can adjust scrollHeight.
+  // Check the actual painted row as well as its distance from the settled tail.
+  const tailRow = () => setup.captureCharFrame().split('\n').findIndex(row => row.includes('That is the whole pool.'))
+  const initialTailRow = tailRow()
   const paneTop = (scroll() as unknown as { y: number }).y
   await press('k', 3)
   // Leaving the tail must not shift the pane: the text would jump by more
   // than the rows that were asked for.
   if ((scroll() as unknown as { y: number }).y !== paneTop) fail('SCROLLBACK shifted the transcript pane on leaving the tail')
+  const bottom = limit()
+  if (tailRow() !== initialTailRow + 3) fail('Three k presses did not move the visible reply by three rows')
   if (scroll().scrollTop !== bottom - 3) {
     fail(`SCROLLBACK k×3 moved ${bottom - scroll().scrollTop} rows; expected 3`)
   }
@@ -416,14 +427,14 @@ try {
     if (rowWith('second-output-row') || rowWith('Reasoning fixture')) fail('Ctrl+O did not restore the Codex command preview')
   }
   if (view === 'claude-code') {
-    if (!rowWith('Ran 1 shell command') || rowWith('✓ Ran 1 shell command')) fail('Claude did not summarize a folded shell call')
+    if (!rowWith('Ran 2 shell commands · 1 failed') || rowWith('✓ Ran 2 shell commands · 1 failed')) fail('Claude did not summarize a folded shell call')
     const checkRuledInput = () => {
       const dock = setup.renderer.root.findDescendantById('composer-dock')!
       const rows = setup.captureCharFrame().split('\n')
       for (const y of [dock.y, dock.y + dock.height - 1]) {
         if (rows[y]?.slice(dock.x, dock.x + dock.width) !== '─'.repeat(dock.width)) fail('Incomplete composer rule')
       }
-      if (dock.height < 3 || !rows[dock.y + 1]?.slice(dock.x).trimStart().startsWith('❯')) fail('Prompt must sit between the rules')
+      if (dock.height < 3 || !/^[ │]❯/.test(rows[dock.y + 1]?.slice(dock.x) ?? '')) fail('Prompt must sit between the rules')
       if (!/\d\d:\d\d:\d\d/.test(rows[dock.y + dock.height] ?? '')) fail('Missing terminal clock')
     }
     checkRuledInput()
@@ -440,7 +451,7 @@ try {
     if (!rowWith('for 18s · done')?.includes('✻')) fail('Claude did not show the settled turn summary')
     act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
     await settle(600)
-    if (!rowWith('second-output-row')) fail('Ctrl+O did not expand the Claude transcript')
+    if (!rowWith('second-output-row') || !rowWith('exit code 1')) fail('Ctrl+O did not expand the Claude transcript')
     act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
     await settle(600)
     if (rowWith('second-output-row')) fail('Ctrl+O did not refold the Claude transcript')
@@ -457,7 +468,7 @@ try {
   const rowIndex = (needle: string) => setup.captureCharFrame().split('\n').findIndex((row) => row.includes(needle))
   const column = (needle: string) => setup.captureCharFrame().split('\n')[rowIndex(needle)]!.indexOf(needle)
   {
-    const foldedToolLabel = view === 'antigravity' ? 'Ran (pwd)' : view === 'claude-code' ? 'Ran 1 shell command' : 'Ran pwd'
+    const foldedToolLabel = view === 'antigravity' ? 'Ran (pwd)' : view === 'claude-code' ? 'Ran 2 shell commands · 1 failed' : 'Ran pwd'
     // A drag that starts on the row is a text selection.
     const dragRow = rowIndex(foldedToolLabel)
     if (dragRow < 0) fail('No folded tool row on screen to click')
@@ -473,7 +484,7 @@ try {
     await settle(600)
     if (!rowWith('second-output-row')) fail('A click on a folded tool row did not expand it')
     // Sticking to the bottom would push the clicked item up by what it grew.
-    const expandedLabel = view === 'antigravity' ? '● Bash' : '1 tool call'
+    const expandedLabel = view === 'antigravity' ? '● Bash' : view === 'claude-code' ? '2 tool calls' : '1 tool call'
     if (rowIndex(expandedLabel) !== y) fail('The clicked item moved when it expanded')
     if (!rowWith('reply 19 row 6')) fail('Expanding one item disturbed its neighbours')
 
@@ -505,8 +516,21 @@ try {
   if (view !== 'scrollback') {
     act(() => { scroll().scrollTop = 0 })
     await settle(400)
-    if (view === 'claude-code' && (!rowWith('Update(pool.ts)') || !rowWith('Added 5 lines, removed 1 line')
+    if (view === 'claude-code' && (!rowWith('Updated pool.ts +5 -1')
       || !rowWith('before1')?.includes('62') || !rowWith('after2')?.includes('71'))) fail('Incomplete detailed edit preview')
+    if (view === 'claude-code') {
+      const clickRow = async (text: string) => {
+        await act(async () => { await setup.mockMouse.click(column(text), rowIndex(text)) })
+        await settle(400)
+      }
+      await clickRow('Updated pool.ts')
+      if (!rowWith('▾ pool.ts')) fail('Claude edit did not expand')
+      await press('n')
+      if (!rowWith('n no#') || rowWith('before1')?.includes('62')) fail('Claude diff shortcut did not hide the gutter')
+      await press('n')
+      await clickRow('▾ pool.ts')
+      if (!rowWith('Updated pool.ts')) fail('Claude diff did not refold')
+    }
     const expectedMarker = view === 'antigravity' ? '>' : view === 'claude-code' ? '❯' : '›'
     const prompt = rowWith(`${expectedMarker} Explain the pool.`)
     if (!prompt?.includes(`${expectedMarker} Explain the pool.`)) fail(`${viewLabel} lost its CLI prompt marker`)

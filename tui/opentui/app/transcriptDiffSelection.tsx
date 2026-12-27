@@ -148,20 +148,22 @@ export function nextTranscriptDiffRowIndex(
   showHunkHeaders: boolean,
 ): number | null {
   if (rows.length === 0) return null
-  const hunkIndexes = rows
-    .map((row, index) => row.tone === 'hunk' ? index : -1)
-    .filter((index) => index >= 0)
-  if (hunkIndexes.length === 0) return null
-
-  const next = direction > 0
-    ? hunkIndexes.find((index) => index > currentIndex) ?? hunkIndexes[0]
-    : [...hunkIndexes].reverse().find((index) => index < currentIndex) ?? hunkIndexes[hunkIndexes.length - 1]
-  if (showHunkHeaders) return next
-
-  for (let index = next + 1; index < rows.length; index += 1) {
-    if (rows[index]?.tone !== 'hunk') return index
+  // The cursor indexes rendered rows. A hidden header and the first line
+  // after it share the same index in that coordinate system.
+  const targets: number[] = []
+  let visible = 0
+  for (const row of rows) {
+    if (row.tone === 'hunk') {
+      targets.push(visible)
+      if (!showHunkHeaders) continue
+    }
+    visible++
   }
-  return next
+  if (!targets.length || !visible) return null
+  const next = direction > 0
+    ? targets.find(index => index > currentIndex) ?? targets[0]
+    : targets.findLast(index => index < currentIndex) ?? targets[targets.length - 1]
+  return Math.min(next, visible - 1)
 }
 
 export function renderTranscriptDiffNoteDraft(draft: TranscriptDiffNoteDraft, width: number, theme: TuiThemePalette) {
@@ -198,11 +200,11 @@ export function renderTranscriptDiffNoteCard(
     <box width={width} flexDirection="column" border borderStyle="single" borderColor={theme.violet} paddingX={1}>
       <box flexDirection="row">
         <text fg={theme.violet} wrapMode="none">
-          {fitText(`Note — ${label}`, Math.max(width - 6, 8))}
+          {fitText(`Note — ${label}`, Math.max(width - (onSendToComposer ? 22 : 11), 8))}
         </text>
         <box flexGrow={1} />
         {onSendToComposer ? (
-          <text fg={theme.green} wrapMode="none"> C:composer</text>
+          <text fg={theme.green} wrapMode="none"> A:composer</text>
         ) : null}
         <text fg={theme.dim} wrapMode="none"> x:del</text>
       </box>

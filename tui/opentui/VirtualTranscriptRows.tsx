@@ -7,7 +7,7 @@ import { RowHeightIndex } from './rowHeightIndex'
 import { useWindowVisible } from './windowActivity'
 import { useStableEvent } from './useStableEvent'
 
-export type RevealRow = (position: number, includePrevious: boolean) => void
+export type RevealRow = (position: number, includePrevious: boolean, align?: 'start') => void
 export type TranscriptBlockRestore = { id: string; offset: number }
 export const TranscriptBlockRestoreContext = createContext<RefObject<TranscriptBlockRestore | null> | null>(null)
 export const TranscriptViewportContext = createContext<RefObject<ScrollBoxRenderable | null> | null>(null)
@@ -109,14 +109,14 @@ export function VirtualTranscriptRows<Row>({ pushDownAt = -1, rows, rowKey, esti
     return () => { bar?.off('change', sync); unsubscribe() }
   }, [viewport, renderer, virtual, visible, model, sync])
   // A keyboard jump can target a row that has no native child yet.
-  React.useImperativeHandle(revealRef, () => (position, includePrevious) => {
+  React.useImperativeHandle(revealRef, () => (position, includePrevious, align) => {
     const sb = viewport?.current
     const block = root.current
     if (!sb || !block || position < 0 || position >= rows.length) return
     const origin = block.y - sb.content.y
     const bottom = origin + model.index.offset(position + 1)
     const top = origin + model.index.offset(includePrevious ? Math.max(0, position - 1) : position)
-    if (top < sb.scrollTop) sb.scrollTo(top)
+    if (align === 'start' || top < sb.scrollTop) sb.scrollTo(top)
     else if (bottom > sb.scrollTop + sb.viewport.height) sb.scrollTo(bottom - sb.viewport.height)
     sync()
   }, [model, viewport, rows.length, sync])

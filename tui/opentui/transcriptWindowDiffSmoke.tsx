@@ -37,6 +37,14 @@ const cardsFor = (session: Session): TuiTranscriptCard[] => {
 }
   const cards: TuiTranscriptCard[] = [first, { ...first, key: `${first.key}-second`, label: 'other.ts', compactSummary: 'OTHER_FILE_SUMMARY', lines: [{ text: 'OTHER_FILE_SUMMARY', tone: 'default' }], expandedLines: [{ text: 'OTHER_FILE_SUMMARY', tone: 'default' }], editDiff: first.editDiff!.replaceAll('fixture.ts', 'other.ts').replace(marker(session), 'SECOND_FILE_ONLY') }]
   if (process.env.AV_DIFF_HOVER_SCROLLBACK === '1' && session.sessionId === SESSIONS[0]!.sessionId) {
+    const second = cards[1]!
+    const patch = second.editDiff!
+    second.editDiff = ['lib/other.ts', 'lib/config.ts'].map(name =>
+      patch.replaceAll('other.ts', CWD + '/' + name).replace('SECOND_FILE_ONLY', name === 'lib/config.ts' ? 'CONFIG_ONLY' : 'SECOND_FILE_ONLY')).join('')
+    if (process.env.AV_DIFF_LONG) {
+      second.editDiff = second.editDiff.replace(/(@@ -1,2 [+]1,2 @@[^@]+CONFIG_ONLY\n unchanged\n)/, section =>
+        section.replace('-1,2 +1,2', '-1,92 +1,92') + ' extra context\n'.repeat(90))
+    }
     const tools = ['alpha', 'beta'].map((key): TuiTranscriptCard => {
       const lines = [{ text: 'tool Bash: $ cat ' + key, tone: 'tool' as const }, { text: key, tone: 'result_ok' as const }]
       return { ...card(session), key, label: 'Bash', category: 'technical', autoFold: true, lines, expandedLines: [...lines, { text: 'extra output', tone: 'result_ok' }] }
@@ -62,6 +70,7 @@ const service = await import('../../lib/tui/service')
 mock.module('../../lib/tui/service', () => ({
   ...service,
   readTuiTranscriptView: async () => process.env.AV_DIFF_HOVER_SCROLLBACK === '1' ? 'scrollback' : 'conversation',
+  writeTuiDiffLayout: async () => {},
   readTuiDiffLayout: async () => process.env.AV_DIFF_LAYOUT === 'split' ? 'split' : 'stack',
   readTuiStickyHeaders: async () => true,
   readTuiSessions: async () => SESSIONS.map((session) => ({ ...session })),
@@ -76,7 +85,7 @@ const store = await import('./spacesStore')
 let controller: InstanceType<typeof store.SpacesController> | null = null
 mock.module('./spacesStore', () => ({ ...store, SpacesController: class extends store.SpacesController { constructor() { super(); controller = this } } }))
 const { default: OpenTuiApp } = await import('./App')
-const setup = await testRender(<OpenTuiApp />, { width: 220, height: 46, kittyKeyboard: process.env.AV_WINDOW_CONTROLS_LEGACY !== '1' })
+const setup = await testRender(<OpenTuiApp />, { width: 260, height: 46, kittyKeyboard: process.env.AV_WINDOW_CONTROLS_LEGACY !== '1' })
 const settle = async (ms = 150) => {
   await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, ms)) })
 }
@@ -140,6 +149,7 @@ try {
   const runtime = controller!.runtime(controller!.activeWorkspace()!)
   const keys = SESSIONS.slice(0, 2).map(sessionKey)
   await act(async () => {
+    if (process.env.AV_DIFF_PIN) controller!.preferences.set('builtinViewEdits', { scrollback: { diffLayout: process.env.AV_DIFF_LAYOUT || 'stack' } })
     runtime.set('openTabSessions', SESSIONS.slice(0, 2))
     runtime.set('selectedSessionKey', keys[0])
     runtime.set('workspaceHasSession', true)
@@ -189,7 +199,42 @@ try {
     await press('e')
     const expandedHeaderId = `expanded-diff-header:${SESSIONS[0]!.sessionId}-card`
     await waitFor('expanded filename header', () => !!frame(expandedHeaderId))
+    const top = async () => {
+      const scroll = setup.renderer.root.findDescendantById('transcript-scroll') as unknown as { scrollTo(y: number): void }
+      await act(async () => { scroll.scrollTo(0) })
+      await settle(350)
+    }
+    if (process.env.AV_DIFF_LONG) await top()
     const expandedHeader = frame(expandedHeaderId)!
+    check(paneHas(0, 'lib/config.ts  +1  -1') && !paneHas(0, CWD + '/lib/'), 'expanded diff did not shorten and count the files')
+    if (process.env.DUMP_FRAME) console.log(setup.captureCharFrame())
+    const clickFile = async (label: string) => {
+      const pane = panes()[0]!
+      const lines = setup.captureCharFrame().split('\n')
+      const y = lines.findIndex(line => line.slice(pane.x, pane.x + pane.width).includes(label))
+      check(y >= 0, 'missing diff file target ' + label)
+      const x = lines[y]!.indexOf(label, pane.x) + 5
+      await act(async () => { await setup.mockMouse.click(x, y) })
+      await settle()
+    }
+    if (process.env.AV_DIFF_LONG) {
+      check(!paneHas(0, 'SECOND_FILE_ONLY'), 'target should start offscreen')
+      await clickFile('└─ lib/other.ts')
+      check(paneHas(0, '▾ lib/other.ts') && paneHas(0, 'SECOND_FILE_ONLY'), 'tree missed offscreen file')
+      await top()
+    }
+    await clickFile('▾ lib/config.ts  +1')
+    check(paneHas(0, '▸ lib/config.ts') && !paneHas(0, 'CONFIG_ONLY') && paneHas(0, 'SECOND_FILE_ONLY'), 'fold affected the wrong file')
+    await clickFile('▾ lib/other.ts')
+    check(!paneHas(0, 'SECOND_FILE_ONLY') && paneHas(0, '▸ lib/config.ts'), 'folds did not coexist')
+    await clickFile('└─ lib/other.ts')
+    check(paneHas(0, 'SECOND_FILE_ONLY') && paneHas(0, '▸ lib/config.ts'), 'tree did not reopen just the target')
+    await clickFile('▸ lib/config.ts')
+    check(paneHas(0, 'CONFIG_ONLY'), 'header did not reopen file')
+    if (process.env.AV_DIFF_LONG) {
+      await top()
+      await clickFile('▾ lib/config.ts  +1')
+    }
     const expandedHeaderX = expandedHeader.x + 6
     check(setup.captureCharFrame().split('\n')[expandedHeader.y]?.slice(expandedHeader.x, expandedHeader.x + expandedHeader.width).includes('▾ fixture.ts'), 'expanded header omitted the filename')
     await act(async () => { await setup.mockMouse.moveTo(1, 0) }); await settle(100)
@@ -201,6 +246,74 @@ try {
     const foldedHeader = frame(headerId)!
     await act(async () => { await setup.mockMouse.click(foldedHeader.x + 6, foldedHeader.y) }); await settle()
     check(frame(expandedHeaderId), 'clicking the collapsed filename header did not reopen its diff')
+    const firstDiff = () => {
+      const first = frame(expandedHeaderId)!
+      const second = frame(expandedHeaderId + '-second')!
+      return setup.captureCharFrame().split('\n').slice(first.y, second.y)
+        .map(row => row.slice(first.x, first.x + first.width)).join('\n')
+    }
+    const footerClick = async (label: string, offset = 0) => {
+      const first = frame(expandedHeaderId)!
+      const rows = firstDiff().split('\n')
+      const index = rows.findIndex(line => line.includes('v ') && line.includes(label))
+      check(index >= 0, 'missing footer target ' + label)
+      await act(async () => { await setup.mockMouse.click(first.x + rows[index]!.indexOf(label) + offset, first.y + index) })
+      await settle(250)
+    }
+    for (const [label, changed] of [['n #', 'n no#'], ['m @@', 'm no@@'], ['v plain', 'v parsed'],
+      ['s ' + (process.env.AV_DIFF_LAYOUT || 'stack'), process.env.AV_DIFF_LAYOUT === 'split' ? 's stack' : 's split'],
+      ['● syntax', '○ syntax']]) {
+      await footerClick(label, 2)
+      check(firstDiff().includes(changed), 'click missed ' + label)
+      if (label.startsWith('s ')) check(firstDiff().includes(changed === 's stack' ? 'OLD   NEW' : 'SIDE BY SIDE'), 'layout label changed without changing the patch')
+      await footerClick(changed)
+      check(firstDiff().includes(label), 'click failed to restore ' + label)
+    }
+    await footerClick('}', 0)
+    check(firstDiff().includes('▶'), 'next hunk click missed diff')
+    await footerClick('{')
+    await footerClick('⇧j', 1)
+    await footerClick('/k', 1)
+    await footerClick('range')
+    await footerClick('a note', 3)
+    check(paneHas(0, 'Draft note'), 'footer did not open note')
+    await act(async () => { await setup.mockInput.typeText('CLICK_NOTE') })
+    await act(async () => { setup.mockInput.pressEnter() })
+    await settle()
+    check(firstDiff().includes('CLICK_NOTE'), 'mouse note did not save')
+    await footerClick('composer')
+    check(String(runtime.values.get('composerDraft')).includes('CLICK_NOTE'), 'mouse note missed composer')
+    await escape()
+    await footerClick('x del', 3)
+    check(!firstDiff().includes('CLICK_NOTE'), 'mouse note not deleted')
+    await act(async () => { await setup.mockMouse.moveTo(1, 0) })
+    await settle(200)
+    for (const [key, label] of [['n', 'n no#'], ['m', 'm no@@'], ['v', 'v parsed'], ['s', process.env.AV_DIFF_LAYOUT === 'split' ? 's stack' : 's split']]) {
+      await press(key)
+      check(firstDiff().includes(label), `hotkey ${key} missed reopened diff`)
+      await press(key)
+      check(!firstDiff().includes(label), `hotkey ${key} did not restore diff`)
+    }
+    await press('m')
+    await press('}')
+    check(firstDiff().includes('▶'), 'hotkey } missed hidden hunk')
+    await press('m')
+    await press('{')
+    check(firstDiff().includes('▶') && firstDiff().includes(process.env.AV_DIFF_LAYOUT === 'split' ? 'Before  1' : '@@ -1'), 'hotkey { missed hunk header')
+    await act(async () => { setup.mockInput.pressKey('j', { shift: true }) })
+    await settle()
+    check(firstDiff().includes('▶'), 'hotkey shift+j missed diff')
+    await press('a')
+    check(paneHas(0, 'Draft note'), 'hotkey a did not open note editor')
+    await act(async () => { await setup.mockInput.typeText('KEYBOARD_NOTE') })
+    await act(async () => { setup.mockInput.pressEnter() })
+    await settle()
+    check(firstDiff().includes('KEYBOARD_NOTE'), 'hotkey note did not save')
+    await press('A')
+    check(String(runtime.values.get('composerDraft')).includes('KEYBOARD_NOTE'), 'hotkey A did not add note to composer')
+    await escape()
+    await press('x')
+    check(!firstDiff().includes('KEYBOARD_NOTE'), 'hotkey x did not delete note')
     await chordKey('2')
     await press('e')
     await chordKey('1')
@@ -248,18 +361,21 @@ try {
   const sendY = lines.findIndex((line, y) => y >= pane.y && y < pane.y + pane.height && line.slice(pane.x, pane.x + pane.width).includes('Send to composer'))
   check(sendY >= 0, 'background note had no composer action')
   const sendX = lines[sendY]!.indexOf('Send to composer', pane.x)
-  await press('c')
-  await act(async () => { await setup.mockInput.typeText('ALPHA_DRAFT') }); await settle(150)
-  await escape()
-  check(runtime.values.get('composerDraft') === 'ALPHA_DRAFT', 'fixture did not create the first session draft')
+  if (process.env.AV_DIFF_HOVER_SCROLLBACK !== '1') {
+    await press('c')
+    await act(async () => { await setup.mockInput.typeText('ALPHA_DRAFT') }); await settle(150)
+    await escape()
+  }
+  const alphaDraft = String(runtime.values.get('composerDraft') ?? '')
+  check(alphaDraft.includes(process.env.AV_DIFF_HOVER_SCROLLBACK === '1' ? 'KEYBOARD_NOTE' : 'ALPHA_DRAFT'), 'fixture did not create the first session draft')
   await act(async () => { runtime.set(`draft:${keys[1]}`, 'BRAVO_DRAFT') }); await settle(100)
   await click(sendX + 2, sendY); await settle(200)
   check(runtime.values.get('composerPaneTargetKey') === keys[1], 'background note targeted another transcript composer')
   check(setup.captureCharFrame().includes('EDITED_BACKGROUND_NOTE'), 'background diff note was not inserted into composer')
   check(String(runtime.values.get('composerDraft') ?? '').includes('EDITED_BACKGROUND_NOTE'), 'composer draft did not receive background note')
   const targetDraft = String(runtime.values.get('composerDraft') ?? '')
-  check(targetDraft.startsWith('BRAVO_DRAFT') && !targetDraft.includes('ALPHA_DRAFT'), 'sending a background note mixed the two session drafts')
-  check(runtime.values.get(`draft:${keys[0]}`) === 'ALPHA_DRAFT', `sending a background note overwrote the other session draft: ${JSON.stringify(runtime.values.get(`draft:${keys[0]}`))}`)
+  check(targetDraft.startsWith('BRAVO_DRAFT') && !targetDraft.includes('ALPHA_DRAFT') && !targetDraft.includes('KEYBOARD_NOTE'), 'sending a background note mixed the two session drafts')
+  check(runtime.values.get(`draft:${keys[0]}`) === alphaDraft, `sending a background note overwrote the other session draft: ${JSON.stringify(runtime.values.get(`draft:${keys[0]}`))}`)
   console.log('Transcript diff window smoke passed (background mouse editing, legacy note migration, session and file isolation, composer targeting)')
 } finally { setup.renderer.destroy() }
 process.exit(0)

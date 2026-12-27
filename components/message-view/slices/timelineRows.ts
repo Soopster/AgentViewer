@@ -60,12 +60,14 @@ export function useTimelineRowsGroup(ctx: UseTimelineRowsGroupContext) {
       const rows = noticeMarkers ? transcriptTimelineRows.map(row => transcriptContentKind(row.message) === 'notification'
         ? { ...row, message: { ...row.message, role: 'assistant' as const } } : row) : transcriptTimelineRows
       const streamRows = timingBeforeReply ? rows : decorateStreamTurnLandmarks(rows, !showLiveTimelineOverlay)
-      const visible = groupAgentsToolRows(streamRows, commandDigest || toolRows === 'activity-log').filter(row =>
+      const grouping = commandDigest || toolRows === 'activity-log' ? 'successfulOnly'
+        : toolRows === 'compact-counts' ? 'counts' : 'agents'
+      const visible = groupAgentsToolRows(streamRows, grouping).filter(row =>
         streamMessageHasContent(row.message) || (thinking === 'duration' && row.message.blocks.some(block => block.type === 'thinking')) || (noticeMarkers && transcriptContentKind(row.message) === 'notification'))
       return timingBeforeReply ? decorateStreamTurnLandmarks(visible, !showLiveTimelineOverlay, true) : visible
     }
     if (ctx.groupActivity && !targetMessageId && !bookmarksOnly && !normalizedTranscriptSearch && !transcriptFilters.length) {
-      return groupAgentsToolRows(transcriptTimelineRows, true)
+      return groupAgentsToolRows(transcriptTimelineRows, 'successfulOnly')
     }
     return transcriptTimelineRows
   }, [thinking, toolRows, noticeMarkers, commandDigest, timingBeforeReply, showLiveTimelineOverlay, transcriptTimelineRows, viewMode, ctx.groupActivity, targetMessageId, bookmarksOnly, normalizedTranscriptSearch, transcriptFilters.length])

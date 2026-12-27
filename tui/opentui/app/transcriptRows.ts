@@ -448,7 +448,7 @@ function projectTranscriptCards(cards: TuiTranscriptCard[], spec: ViewSpec): Tui
   }
   if (spec.groupActivity || (spec.flow === 'stream' && spec.toolRows === 'compact-counts')) {
     if (!spec.groupActivity) return merged.filter(card => !isStreamGhostCard(card))
-    return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => compactActivityKind(card) !== null)
+    return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => compactActivityKind(card, spec.toolRows === 'compact-counts') !== null)
   }
   if (spec.flow === 'stream' && spec.toolRows === 'tree-previews') {
     return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => card.category === 'technical' && !isThinkingOnlyCard(card))
@@ -477,8 +477,11 @@ function canSummarizeActivity(card: TuiTranscriptCard): boolean {
   return !card.pending && hasActivityLogHeader(card) && streamToolCardMarker(card) === '●'
 }
 
-function compactActivityKind(card: TuiTranscriptCard): CompactActivityKind | null {
-  if (!canSummarizeActivity(card) || card.fileEdits?.length || hasCardPatch(card) || (card.toolNames?.length ?? 0) > 1) return null
+function compactActivityKind(card: TuiTranscriptCard, includeFailures = false): CompactActivityKind | null {
+  if (card.pending || !hasActivityLogHeader(card)) return null
+  const marker = streamToolCardMarker(card)
+  if (marker !== '●' && !(includeFailures && marker === '×')) return null
+  if (card.fileEdits?.length || hasCardPatch(card) || (card.toolNames?.length ?? 0) > 1) return null
   const name = card.toolNames?.[0] ?? streamToolSummaryName(card)
   const key = normalizedToolKey(name)
   if (['ls', 'list_dir', 'list_directory', 'listdirectory'].includes(key)) return 'directory'
@@ -498,7 +501,7 @@ function compactActivityKind(card: TuiTranscriptCard): CompactActivityKind | nul
 export function compactActivitySummary(cards: TuiTranscriptCard[]): string | null {
   const counts = new Map<CompactActivityKind, number>()
   for (const card of cards) {
-    const kind = compactActivityKind(card)
+    const kind = compactActivityKind(card, true)
     if (!kind) return null
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
@@ -849,7 +852,7 @@ export function transcriptToolLineSegments(
     ...(detail ? [{ text: ` ${detail}`, fg: theme.dim }] : []),
   ]
 }
-function streamDiffOperationLabel(card: TuiTranscriptCard): string | null {
+function streamDiffOperation(card: TuiTranscriptCard) {
   if (card.category !== 'diff') return null
   const diffText = cardDiffText(card, false)
   // The rows under this label start with the view's first file, which is not always the patch's.
@@ -862,19 +865,28 @@ function streamDiffOperationLabel(card: TuiTranscriptCard): string | null {
   if (every('new', '--- /dev/null') || streamToolSummaryName(card) === 'write') operation = 'Create'
   else if (every('deleted', '+++ /dev/null')) operation = 'Delete'
   const more = files.length - 1
-  return `${operation}(${path})${more > 0 ? ` +${more} ${more === 1 ? 'file' : 'files'}` : ''}`
+  return { operation, path, suffix: more > 0 ? ` +${more} ${more === 1 ? 'file' : 'files'}` : '' }
 }
-export function streamToolSummarySegments(card: TuiTranscriptCard, theme: TuiThemePalette, detailed = false): InlineTextSegment[] {
+export function streamToolSummarySegments(card: TuiTranscriptCard, theme: TuiThemePalette, detailed = false, stats?: { additions: number; deletions: number }): InlineTextSegment[] {
   const summary = agentsToolSummaryLine(card)
   const marker = streamToolCardMarker(card)
   const markerColor = streamStatusColor(marker, theme)
-  const diffLabel = streamDiffOperationLabel(card)
-  if (diffLabel) {
-    const split = detailed ? diffLabel.indexOf('(') : -1
+  const diff = streamDiffOperation(card)
+  if (diff) {
+    const { operation, path, suffix } = diff
+    if (detailed && stats && marker === '●') {
+      return [
+        { text: '  └  ', fg: theme.dim },
+        { text: operation + 'd ', fg: theme.text },
+        { text: path + suffix, fg: theme.text, attributes: TextAttributes.BOLD },
+        ...(stats.additions ? [{ text: ' +' + stats.additions, fg: theme.green }] : []),
+        ...(stats.deletions ? [{ text: ' -' + stats.deletions, fg: theme.red }] : []),
+      ]
+    }
     return [
       { text: `${marker} `, fg: markerColor },
-      { text: split < 0 ? diffLabel : diffLabel.slice(0, split), fg: theme.text, attributes: TextAttributes.BOLD },
-      ...(split < 0 ? [] : [{ text: diffLabel.slice(split), fg: theme.text }]),
+      { text: detailed ? operation : `${operation}(${path})${suffix}`, fg: theme.text, attributes: TextAttributes.BOLD },
+      ...(detailed ? [{ text: `(${path})${suffix}`, fg: theme.text }] : []),
     ]
   }
   if (summary.tone === 'tool') {

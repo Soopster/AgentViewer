@@ -18,7 +18,8 @@ import { SyntaxStyle, TextAttributes, type MouseEvent } from '@opentui/core'
 import { type TuiTranscriptCard, type TuiTranscriptCardLine } from '../../format'
 import { type TuiThemePalette } from '../../theme'
 import { type TuiDiffLayout, type TuiTranscriptWidth } from '../../../lib/tui/service'
-import { VirtualTranscriptRows } from '../VirtualTranscriptRows'
+import { useDiffFileFolds, setDiffFileFold, unfoldedRows } from './diffFileFolds'
+import { type RevealRow, VirtualTranscriptRows } from '../VirtualTranscriptRows'
 import { NATIVE_MARKDOWN_LIMIT, SelectableMarkdown } from '../SelectableMarkdown'
 import { type SelectionColors } from '../selectionTree'
 import { fitText, joinMeta } from '../textLayout'
@@ -35,9 +36,11 @@ import { extractDiffText } from './diffCache'
 import { cardDiffText, diffMetaFilePath, filePathFromDiffText, shouldCenterTranscriptCard, showsFullProse, canRenderMarkdownWithSyntax, agentToolCardsFor, streamToolSummaryName, agentToolCardIsExpanded, nestedAgentToolDisplay, transcriptToolLineSegments, streamToolSummarySegments, countCodeBlockLines, codeBlockHeight, sliceCodeBlockLines, codeBlockLabel, isCompactSystemCard, codeBlockHiddenLineCount, hidesOkRow, activityLogToolHeader } from './transcriptRows'
 import { formatDurationMs } from '../../format'
 import { subagentMouseProps } from './subagentMouse'
+import { DiffFooter, DiffFooterContext, type DiffAction } from './DiffFooter'
+import { DiffSection, DiffTotals, diffCode, diffOverview } from './ExpandedDiff'
 import { streamDiffPreviewData, StreamDiffPreview } from './StreamDiffPreview'
 import { activityLogDiffSummary, isActivityLogCompaction } from './transcriptRows'
-import { type TranscriptDiffNoteDraft, type TranscriptDiffNote, type TranscriptDiffSelectionSpan, transcriptDiffStackRowAnchor, transcriptDiffSplitRowAnchor, transcriptDiffSelectionPointForStackRow, transcriptDiffSelectionPointForSplitRow, transcriptDiffCardNamespace, transcriptDiffSelectionKey, transcriptDiffSelectionSpanFromRowRange, transcriptDiffSelectionSpanFromSelection, renderTranscriptDiffNoteDraft, renderTranscriptDiffNoteCard } from './transcriptDiffSelection'
+import { nextTranscriptDiffRowIndex, type TranscriptDiffNoteDraft, type TranscriptDiffNote, type TranscriptDiffSelectionSpan, transcriptDiffStackRowAnchor, transcriptDiffSplitRowAnchor, transcriptDiffSelectionPointForStackRow, transcriptDiffSelectionPointForSplitRow, transcriptDiffCardNamespace, transcriptDiffSelectionKey, transcriptDiffSelectionSpanFromRowRange, transcriptDiffSelectionSpanFromSelection, renderTranscriptDiffNoteDraft, renderTranscriptDiffNoteCard } from './transcriptDiffSelection'
 import { toolOutputContext } from './codeHighlight'
 import { ansiRunSegments } from './ansiSegments'
 import { subscribeToolOutputSyntax, toolOutputSyntaxVersion } from './toolOutputSyntax'
@@ -362,7 +365,21 @@ export function TranscriptCardInner({
   const activeDiffRows = !diffPlain && diffView
     ? effectiveDiffLayout === 'split' ? diffView.splitRows : diffView.rows
     : EMPTY_DIFF_ROWS
-  const renderedDiffRows = useMemo(() => diffShowHunkHeaders ? activeDiffRows : activeDiffRows.filter(row => row.tone !== 'hunk'), [activeDiffRows, diffShowHunkHeaders])
+  const fileFolds = useDiffFileFolds(noteNamespace)
+  const revealFile = React.useRef<RevealRow | null>(null)
+  const multiFile = streamMode && isExpanded && (diffView?.files?.length ?? 0) > 1
+  const renderedDiffRows = useMemo(() => {
+    const rows = unfoldedRows(activeDiffRows, multiFile ? fileFolds : undefined)
+    return diffShowHunkHeaders ? rows : rows.filter(row => row.tone !== 'hunk')
+  }, [activeDiffRows, multiFile, fileFolds, diffShowHunkHeaders])
+  const activateFile = (path: string, fromTree: boolean) => {
+    const index = renderedDiffRows.findIndex(row => row.tone === 'file' && row.filePath === path)
+    if (index < 0) return
+    const folded = !!fileFolds?.has(path)
+    if (!fromTree || folded) setDiffFileFold(noteNamespace, path, !fromTree && !folded)
+    setDiffRowCursor(card.key, index)
+    if (fromTree) revealFile.current?.(index, false, 'start')
+  }
   const diffRows = useMemo(() => isExpanded ? renderedDiffRows : renderedDiffRows.slice(0, densityState.bodyLines), [renderedDiffRows, isExpanded, densityState.bodyLines])
   const hiddenDiffRows = renderedDiffRows.length - diffRows.length
   const stackedDiffRows = !diffPlain && effectiveDiffLayout === 'stack' ? diffRows as TuiPierreDiffRow[] : EMPTY_STACK_DIFF_ROWS
@@ -385,9 +402,9 @@ export function TranscriptCardInner({
   const splitContentWidth = Math.max(bodyInnerWidth - splitBadgeWidth, 2)
   const splitLeftWidth = Math.floor((splitContentWidth - splitDividerWidth) / 2)
   const splitRightWidth = splitContentWidth - splitDividerWidth - splitLeftWidth
-  const diffSelectionRows = !diffPlain && diffView
-    ? effectiveDiffLayout === 'split' ? diffView.splitRows : diffView.rows
-    : []
+  const diffSelectionRows = renderedDiffRows
+  const overview = useMemo(() => streamMode && isExpanded && diffView && !diffPlain
+    ? diffOverview(diffView, linkCwd) : null, [streamMode, isExpanded, diffView, diffPlain, linkCwd])
   const diffSelectionCurrentIndex = diffSelectionRows.length > 0
     ? clamp(diffRowCursor, 0, diffSelectionRows.length - 1)
     : 0
@@ -418,7 +435,7 @@ export function TranscriptCardInner({
   const diffSelectionNotesByEndIndex = useMemo(() => {
     const notesByEndIndex = new Map<number, Array<{ key: string; note: TranscriptDiffNote; label: string; span: TranscriptDiffSelectionSpan }>>()
     if (diffPlain || !diffView) return notesByEndIndex
-    const rows = effectiveDiffLayout === 'split' ? diffView.splitRows : diffView.rows
+    const rows = diffSelectionRows
     for (const [key, note] of diffNotes) {
       const span = transcriptDiffSelectionSpanFromSelection(noteNamespace, rows, note.range)
       if (!span) continue
@@ -429,13 +446,13 @@ export function TranscriptCardInner({
       notesByEndIndex.set(span.endIndex, list)
     }
     return notesByEndIndex
-  }, [diffNotes, diffPlain, diffView, effectiveDiffLayout, noteNamespace, sessionNoteNamespace])
+  }, [diffNotes, diffPlain, diffView, diffSelectionRows, noteNamespace, sessionNoteNamespace])
   const diffDraftSpan = useMemo(() => {
     if (diffPlain || !diffView || !diffDraft) return null
-    const rows = effectiveDiffLayout === 'split' ? diffView.splitRows : diffView.rows
+    const rows = diffSelectionRows
     const span = transcriptDiffSelectionSpanFromSelection(noteNamespace, rows, diffDraft.range)
     return span?.key === diffDraft.anchor ? span : null
-  }, [diffDraft, diffPlain, diffView, effectiveDiffLayout, noteNamespace])
+  }, [diffDraft, diffPlain, diffView, diffSelectionRows, noteNamespace])
   const shouldRenderSyntaxMarkdown = Boolean(
     (isExpanded || showsFullProse(card, streamMode))
     && card.markdownContent
@@ -443,36 +460,37 @@ export function TranscriptCardInner({
     && syntaxStyle
     && canRenderMarkdownWithSyntax(card.markdownContent),
   )
-  // Keys pop in cyan, labels stay muted — same scan-at-a-glance convention as
-  // the main status bar (see footerSegments). The `syntax` status is rendered
-  // as a real status chip (green dot = active), not disguised as a keybinding,
-  // and only when parsed mode is actually highlighting.
-  const diffFooterSegments = card.category === 'diff'
-    ? (() => {
-        const controls: Array<[string, string]> = [
-          ['v', diffPlain ? 'parsed' : 'plain'],
-          ['s', diffLayout],
-          ['n', diffShowLineNumbers ? '#' : 'no#'],
-          ['m', diffShowHunkHeaders ? '@@' : 'no@@'],
-          ['{}', 'hunk'],
-          ['⇧j/k', 'range'],
-          ['a', 'note'],
-          ['A', 'composer'],
-          ['x', 'del'],
-        ]
-        const segs: InlineTextSegment[] = []
-        controls.forEach(([keyGlyph, label], i) => {
-          if (i > 0) segs.push({ text: '  ', fg: theme.dim })
-          segs.push({ text: keyGlyph, fg: theme.cyan })
-          segs.push({ text: ` ${label}`, fg: theme.muted })
-        })
-        if (!diffPlain) {
-          segs.push({ text: '   ● ', fg: theme.green })
-          segs.push({ text: 'syntax', fg: theme.muted })
-        }
-        return segs
-      })()
-    : null
+  const review = React.useContext(DiffFooterContext)
+  const [syntaxOff, setSyntaxOff] = React.useState(false)
+  const onDiffAction = (action: DiffAction) => {
+    if (action === 'syntax') return setSyntaxOff(value => !value)
+    if (!review) return
+    if (action === 'v' || action === 's' || action === 'n' || action === 'm') return review.toggle(action, card.key)
+    if (action === '{' || action === '}') {
+      const rows = unfoldedRows(activeDiffRows, multiFile ? fileFolds : undefined)
+      const next = nextTranscriptDiffRowIndex(rows, diffSelectionCurrentIndex, action === '{' ? -1 : 1, diffShowHunkHeaders)
+      if (next != null) setDiffRowCursor(card.key, next)
+      return
+    }
+    if (action === 'J' || action === 'K') {
+      if (!diffSelectionRows.length) return
+      if (selectionAnchorIndex == null) setDiffSelectionAnchor(card.key, diffSelectionCurrentIndex)
+      setDiffRowCursor(card.key, clamp(diffSelectionCurrentIndex + (action === 'J' ? 1 : -1), 0, diffSelectionRows.length - 1), true)
+      return
+    }
+    if (!diffSelectionSpan) return review.notice('No diff row selected')
+    if (action === 'a') return openDiffNote(diffSelectionSpan.selection, card.key)
+    const key = diffNotes.has(diffSelectionSpan.key) ? diffSelectionSpan.key
+      : transcriptDiffSelectionKey(sessionNoteNamespace, diffSelectionSpan.selection)
+    const note = diffNotes.get(key)
+    if (!note) return review.notice('No note on the selected diff row')
+    if (action === 'x') return review.remove(key)
+    sendDiffNoteToComposer(card, note, diffSelectionSpan.label, diffTextForComposer)
+  }
+  const diffFooter = card.category === 'diff' ? (
+    <DiffFooter width={bodyInnerWidth} theme={theme} plain={diffPlain} layout={diffLayout}
+      numbers={diffShowLineNumbers} headers={diffShowHunkHeaders} syntax={!syntaxOff} onAction={onDiffAction} />
+  ) : null
   const beginDiffMouseSelection = (event: MouseEvent, rowIndex: number) => {
     if (event.button !== 0) return
     event.stopPropagation()
@@ -895,7 +913,7 @@ export function TranscriptCardInner({
     const compactionLeft = Math.max(Math.floor((streamLandmarkWidth - compactionLabel.length) / 2), 0)
     const streamDiffHeaderSegments = activityDiff || streamDiffPreview
       ? (() => {
-          const segments = relabelToolSegments(restyleStatusSegments(activityDiff ? activityLogDiffSummary(card, theme) : streamToolSummarySegments(card, theme, viewStyle.detailedEdits), viewStyle), viewStyle)
+          const segments = relabelToolSegments(restyleStatusSegments(activityDiff ? activityLogDiffSummary(card, theme) : streamToolSummarySegments(card, theme, viewStyle.detailedEdits, streamDiffPreview ?? undefined), viewStyle), viewStyle)
           if (hasCursor && segments[0]) segments[0] = { text: `${styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')} `, fg: theme.text }
           if (viewStyle.toolHints && hasCursor) segments.push({ text: '  ·  e details', fg: theme.dim })
           return segments
@@ -1229,20 +1247,32 @@ export function TranscriptCardInner({
   }
 
   const expandedStreamDiff = streamMode && card.category === 'diff' && isExpanded
+  const showDiffCursor = hasCursor || (expandedStreamDiff && diffRowCursorByCardKey[card.key] != null)
   const firstDiffFile = expandedStreamDiff ? diffView?.files?.[0] : undefined
+  const syntaxPath = isExpanded && !syntaxOff
+    ? (row: TuiPierreDiffRow | TuiPierreSplitRow) => row.filePath || firstDiffFile?.name
+    : null
   const expandedDiffPath = expandedStreamDiff
     ? firstDiffFile?.name || firstDiffFile?.prevName || filePathFromDiffText(diffTextForComposer, diffMetaFilePath(card) ?? card.label)
     : null
   const remainingDiffFiles = (diffView?.files?.length ?? 0) - 1
-  const expandedDiffSuffix = remainingDiffFiles > 0 ? ` +${remainingDiffFiles} ${remainingDiffFiles === 1 ? 'file' : 'files'}` : ''
-  const expandedPathWidth = Math.max(bodyInnerWidth - 2 - expandedDiffSuffix.length, 1)
-  const expandedDiffLabel = expandedDiffPath && expandedDiffPath.length > expandedPathWidth
-    ? expandedDiffPath.split(/[/\\]/).at(-1) || expandedDiffPath
-    : expandedDiffPath
+  const expandedDiffSuffix = remainingDiffFiles > 0 ? `  ·  ${remainingDiffFiles + 1} files` : ''
+  const statsWidth = overview ? String(overview.added).length + String(overview.removed).length + 6 : 0
+  const expandedPathWidth = Math.max(bodyInnerWidth - 2 - expandedDiffSuffix.length - statsWidth, 1)
+  const displayPath = expandedDiffPath && overview ? overview.relative(expandedDiffPath) : expandedDiffPath
+  const expandedDiffLabel = displayPath && displayPath.length > expandedPathWidth
+    ? displayPath.split(/[/\\]/).at(-1) || displayPath
+    : displayPath
   const visibleBodyLines = expandedStreamDiff && bodyLines[0]?.tone === 'tool' ? bodyLines.slice(1) : bodyLines
   // What a command printed goes under the diff of what it changed, or it buries the diff.
   const outputBelowDiff = card.category === 'diff' ? visibleBodyLines.filter(line => line.belowDiff) : []
   const shownBodyLines = outputBelowDiff.length > 0 ? visibleBodyLines.filter(line => !line.belowDiff) : visibleBodyLines
+  const commandPrefix = linkCwd ? `$ cd ${linkCwd}; ` : null
+  const summaryLines = overview ? shownBodyLines.map(line => {
+    if (!line.text.startsWith('$ ')) return line
+    const command = commandPrefix && line.text.startsWith(commandPrefix) ? '$ ' + line.text.slice(commandPrefix.length) : line.text
+    return { ...line, text: fitText(command, Math.min(96, bodyInnerWidth)).trimEnd(), runs: undefined }
+  }) : shownBodyLines
   // A line group on the card's own background needs no box of its own: padding is all it would add.
   const renderBodyLines = (lines: TuiTranscriptCardLine[], part: string) => groupLinesByBackground(lines, (line) => transcriptBackground(line, theme) ?? cardBg).map((group) => {
     const key = `${card.key}:${part}:${group.start}`
@@ -1304,6 +1334,7 @@ export function TranscriptCardInner({
                 <span fg={theme.cyan}>{'▾ '}</span>
                 {fitText(expandedDiffLabel, expandedPathWidth).trimEnd()}
                 {expandedDiffSuffix ? <span fg={theme.muted}>{expandedDiffSuffix}</span> : null}
+                {overview ? <DiffTotals added={overview.added} removed={overview.removed} theme={theme} /> : null}
               </SpanText>
             </box>
           ) : null}
@@ -1342,7 +1373,7 @@ export function TranscriptCardInner({
             </box>
           ) : (
             <>
-              {renderBodyLines(shownBodyLines, 'line')}
+              {renderBodyLines(summaryLines, 'line')}
 
               {isExpanded && card.codeBlocks && card.codeBlocks.length > 0 ? (
                 card.codeBlocks.map((cb, cbIndex) => {
@@ -1436,20 +1467,17 @@ export function TranscriptCardInner({
                   )
                 })}
               </SpanText>
-              {diffFooterSegments ? (
-                <box marginTop={1}>
-                  <SpanText fg={theme.cyan} selectable {...selectionColors}>
-                    {renderInlineTextSegments(diffFooterSegments, bodyInnerWidth, theme.dim)}
-                  </SpanText>
-                </box>
-              ) : null}
+              {diffFooter}
             </box>
           ) : diffView && effectiveDiffLayout === 'stack' ? (
             <box paddingX={1} marginTop={1}>
-              <VirtualTranscriptRows documentKey={card.key} rows={stackedDiffRows} rowKey={row => row.key} estimateHeight={() => 1}
-                geometryKey={`${card.key}:${effectiveDiffLayout}:${bodyInnerWidth}`} jumpKey={hasCursor ? diffSelectionRows[diffSelectionCurrentIndex]?.key : undefined}
+              <VirtualTranscriptRows revealRef={multiFile ? revealFile : undefined} threshold={multiFile ? 0 : expandedStreamDiff ? 24 : undefined} documentKey={card.key} rows={stackedDiffRows} rowKey={row => row.key} estimateHeight={() => 1}
+                geometryKey={`${card.key}:${effectiveDiffLayout}:${bodyInnerWidth}`} jumpKey={showDiffCursor ? diffSelectionRows[diffSelectionCurrentIndex]?.key : undefined}
                 renderRow={(row, rowIndex) => (
                 (() => {
+                  if (overview && row.oldLine == null && row.newLine == null && row.tone !== 'addition' && row.tone !== 'deletion' && row.tone !== 'context') {
+                    return <DiffSection row={row} width={bodyInnerWidth} overview={overview} onFile={multiFile ? activateFile : undefined} folded={!!row.filePath && fileFolds?.has(row.filePath)} theme={theme} selected={showDiffCursor && rowIndex === diffSelectionCurrentIndex} />
+                  }
                   const anchor = transcriptDiffStackRowAnchor(noteNamespace, row)
                   const point = transcriptDiffSelectionPointForStackRow(row)
                   const singleRowSelection = point
@@ -1464,8 +1492,9 @@ export function TranscriptCardInner({
                   const hasDraft = diffDraftSpan?.endIndex === rowIndex
                   const noteCards = (diffSelectionNotesByEndIndex.get(rowIndex) ?? []).filter(({ key }) => diffDraft?.anchor !== key && diffDraft?.legacyAnchor !== key)
                   const isHovered = anchor !== null && hoveredDiffAnchor === anchor
-                  const isSelectedDiffRow = hasCursor && card.category === 'diff' && rowIndex >= diffSelectionStartIndex && rowIndex <= diffSelectionEndIndex
-                  const patchBackground = diffRowBackground(row, theme)
+                  const isSelectedDiffRow = showDiffCursor && card.category === 'diff' && rowIndex >= diffSelectionStartIndex && rowIndex <= diffSelectionEndIndex
+                  const patch = diffRowBackground(row, theme)
+                  const patchBackground = expandedStreamDiff && patch ? mixHexColor(patch, theme.bg, 0.45) ?? patch : patch
                   const rowBackground = isHovered ? diffHoverBackground(patchBackground ?? (isSelectedDiffRow ? theme.surface3 : cardBg), theme)
                     : isSelectedDiffRow ? theme.surface3 : patchBackground
                   const rowLabelSelection = currentSelectionRange ?? singleRowSelection
@@ -1502,8 +1531,8 @@ export function TranscriptCardInner({
                               {`${fitText(formatDiffLineNumber(row.oldLine, diffGutterWidth), diffGutterWidth)} ${fitText(formatDiffLineNumber(row.newLine, diffGutterWidth), diffGutterWidth)}`}
                             </span>
                           ) : null}
-                          {fitText(`${isSelectedDiffRow ? '▶' : ' '} ${diffIndicatorFor(row, viewStyle.diffMarkers)} `, 3)}
-                          {fitText(row.text, Math.max(diffTextWidth, 12))}
+                          {`${isSelectedDiffRow ? '▶' : ' '}${diffIndicatorFor(row, viewStyle.diffMarkers)} `}
+                          {syntaxPath ? diffCode(row.text, diffTextWidth, syntaxPath(row), theme) : fitText(row.text, diffTextWidth)}
                         </SpanText>
                         {isHovered ? (
                           <box
@@ -1543,20 +1572,15 @@ export function TranscriptCardInner({
                   {fitText(`... ${hiddenDiffRows} more diff lines`, bodyInnerWidth)}
                 </text>
               ) : null}
-              {diffFooterSegments ? (
-                <box marginTop={1}>
-                  <SpanText fg={theme.cyan} selectable {...selectionColors}>
-                    {renderInlineTextSegments(diffFooterSegments, bodyInnerWidth, theme.dim)}
-                  </SpanText>
-                </box>
-              ) : null}
+              {diffFooter}
             </box>
           ) : diffView ? (
             <box paddingX={1} marginTop={1}>
-              <VirtualTranscriptRows documentKey={card.key} rows={splitDiffRows} rowKey={row => row.key} estimateHeight={() => 1}
-                geometryKey={`${card.key}:${effectiveDiffLayout}:${bodyInnerWidth}`} jumpKey={hasCursor ? diffSelectionRows[diffSelectionCurrentIndex]?.key : undefined}
+              <VirtualTranscriptRows revealRef={multiFile ? revealFile : undefined} threshold={multiFile ? 0 : expandedStreamDiff ? 24 : undefined} documentKey={card.key} rows={splitDiffRows} rowKey={row => row.key} estimateHeight={() => 1}
+                geometryKey={`${card.key}:${effectiveDiffLayout}:${bodyInnerWidth}`} jumpKey={showDiffCursor ? diffSelectionRows[diffSelectionCurrentIndex]?.key : undefined}
                 renderRow={(row, rowIndex) => {
                 if (row.tone !== 'split-change' && row.tone !== 'split-context') {
+                  if (overview) return <DiffSection split row={row} width={bodyInnerWidth} overview={overview} onFile={multiFile ? activateFile : undefined} folded={!!row.filePath && fileFolds?.has(row.filePath)} theme={theme} selected={showDiffCursor && rowIndex === diffSelectionCurrentIndex} />
                   const rowColor = row.tone === 'file' || row.tone === 'hunk' ? theme.cyan : theme.dim
                   const rowBackground = row.tone === 'hunk'
                     ? theme.diffMetaBg
@@ -1572,6 +1596,7 @@ export function TranscriptCardInner({
                   )
                 }
 
+                const renderCode = syntaxPath ? (text: string, width: number) => diffCode(text, width, syntaxPath(row), theme) : undefined
                 const anchor = transcriptDiffSplitRowAnchor(noteNamespace, row)
                 const point = transcriptDiffSelectionPointForSplitRow(row)
                 const singleRowSelection = point
@@ -1586,7 +1611,7 @@ export function TranscriptCardInner({
                 const hasDraft = diffDraftSpan?.endIndex === rowIndex
                 const noteCards = (diffSelectionNotesByEndIndex.get(rowIndex) ?? []).filter(({ key }) => diffDraft?.anchor !== key && diffDraft?.legacyAnchor !== key)
                 const isHovered = anchor !== null && hoveredDiffAnchor === anchor
-                const isSelectedDiffRow = hasCursor && card.category === 'diff' && rowIndex >= diffSelectionStartIndex && rowIndex <= diffSelectionEndIndex
+                const isSelectedDiffRow = showDiffCursor && card.category === 'diff' && rowIndex >= diffSelectionStartIndex && rowIndex <= diffSelectionEndIndex
                 return (
                   <React.Fragment key={row.key}>
                     <box
@@ -1613,7 +1638,8 @@ export function TranscriptCardInner({
                       }}
                     >
                       <SplitDiffSide
-                        side={row.left}
+                        stream={expandedStreamDiff} side={row.left}
+                        renderCode={renderCode}
                         width={splitLeftWidth}
                         gutterWidth={splitGutterWidth}
                         showLineNumbers={diffShowLineNumbers}
@@ -1638,7 +1664,8 @@ export function TranscriptCardInner({
                         <text fg={isSelectedDiffRow ? theme.cyan : theme.border} wrapMode="none">{isSelectedDiffRow ? '▶' : '│'}</text>
                       )}
                       <SplitDiffSide
-                        side={row.right}
+                        stream={expandedStreamDiff} side={row.right}
+                        renderCode={renderCode}
                         width={splitRightWidth}
                         gutterWidth={splitGutterWidth}
                         showLineNumbers={diffShowLineNumbers}
@@ -1667,13 +1694,7 @@ export function TranscriptCardInner({
                   {fitText(`... ${hiddenDiffRows} more diff lines`, bodyInnerWidth)}
                 </text>
               ) : null}
-              {diffFooterSegments ? (
-                <box marginTop={1}>
-                  <SpanText fg={theme.cyan} selectable {...selectionColors}>
-                    {renderInlineTextSegments(diffFooterSegments, bodyInnerWidth, theme.dim)}
-                  </SpanText>
-                </box>
-              ) : null}
+              {diffFooter}
             </box>
           ) : null}
           {outputBelowDiff.length > 0 ? (

@@ -1,5 +1,9 @@
 /** @jsxImportSource @opentui/react */
 // The rows left for the transcript once the composer, tabs and banners have theirs.
+import { useMemo } from 'react'
+import { useStableEvent } from '../../useStableEvent'
+import { writeTuiDiffLayout } from '../../../../lib/tui/service'
+import type { DiffToggle } from '../DiffFooter'
 import { useVisibleTabsGroup } from '../slices/visibleTabs'
 import { useDerived, useCellEffect } from '../../cell'
 import { useTranscriptViewportRowsGroup } from '../slices/transcriptViewportRows'
@@ -219,8 +223,30 @@ export function useReaderGeometry({ props, shell, selection, interaction, lifecy
   })
   later.refreshSelectedSessionDetail = refreshSelectedSessionDetailGroup.refreshSelectedSessionDetail
 
+  const toggleDiff = useStableEvent((key: DiffToggle, cardKey: string) => {
+    if (key === 's') {
+      const next = shell.diffLayout === 'stack' ? 'split' : 'stack'
+      if (shell.viewSpec.diffLayout != null) shell.setReviewLayout(next)
+      else {
+        shell.setDiffLayout(next)
+        void writeTuiDiffLayout(next).catch(err => setError(err instanceof Error ? err.message : 'Failed to store diff layout'))
+      }
+      later.showToggleOutcome('Diff layout:', next)
+      return
+    }
+    const setter = key === 'v' ? shell.setTranscriptDiffPlainCardKeys
+      : key === 'n' ? shell.setTranscriptDiffHiddenLineNumberCardKeys : shell.setTranscriptDiffHiddenHunkHeaderCardKeys
+    attention.toggleTranscriptDiffCardSet(setter, cardKey)
+    attention.clearTranscriptDiffSelectionForCard(cardKey)
+  })
+  const notice = useStableEvent((text: string) => later.showNotice('info', text))
+  const transcriptDiffControls = useMemo(() => ({
+    ...activeStripIndexGroup.transcriptDiffControls,
+    footer: { toggle: toggleDiff, remove: attention.deleteTranscriptDiffNote, notice },
+  }), [activeStripIndexGroup.transcriptDiffControls, toggleDiff, attention.deleteTranscriptDiffNote, notice])
+
   return {
-    ...activeStripIndexGroup, ...refreshSelectedSessionDetailGroup,
+    ...activeStripIndexGroup, ...refreshSelectedSessionDetailGroup, transcriptDiffControls, toggleDiff,
     composerVisualLineCount, composerWindowVisualLineCount, composerWindowHeaderHeight, composerWindowFooterHeight,
     composerWindowEditorHeight, visibleTabSessions, showTabs, showHorizontalTabs, pinnedRowCount, showPreviewBar,
     chatTurnStatusRows, transcriptViewportRows, runningTabKeys, tabWidth, tabOptions,

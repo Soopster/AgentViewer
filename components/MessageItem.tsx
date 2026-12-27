@@ -18,7 +18,7 @@ import { canonicalToolName, parseMcpToolName, isMcpToolName, resultToString, sum
 import { backgroundNotice } from '@/lib/transcriptVisibility'
 import { highlightCode, type CodeHighlight } from '@/lib/codeHighlight'
 import { foldedCommandSummary } from '@/lib/compactActivity'
-import { activityLogBatches, isSuccessfulActivity, streamToolStatus, isStreamActivityThread, compactStreamSummary, streamActivitySummary, isStreamFileUpdateThread, streamFileUpdateData, dedupeStreamToolThreads } from './message-item/streamModel'
+import { activityLogBatches, isCountableActivity, isSuccessfulActivity, streamToolStatus, isStreamActivityThread, compactStreamSummary, streamActivitySummary, isStreamFileUpdateThread, streamFileUpdateData, dedupeStreamToolThreads } from './message-item/streamModel'
 import { ClaudeSystemCard } from './message-item/ClaudeSystemCard'
 
 import { AsyncQuestionCard } from './AsyncQuestionCard'
@@ -5174,6 +5174,7 @@ function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
       </div>
     )
   }
+  const inlineStats = detailedEdits && status.marker === '✓'
   const changes = [
     data.additions > 0 ? `Added ${data.additions} ${data.additions === 1 ? 'line' : 'lines'}` : '',
     data.deletions > 0 ? `${data.additions > 0 ? 'removed' : 'Removed'} ${data.deletions} ${data.deletions === 1 ? 'line' : 'lines'}` : '',
@@ -5181,11 +5182,19 @@ function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
   return (
     <button type="button" className="av-stream-file-update av-hover-control" onClick={() => setOpen(true)} aria-expanded={false}>
       <span className="av-stream-file-heading">
-        <span aria-hidden="true" style={{ color: status.color }}>{detailedEdits ? '●' : status.marker}</span>
-        <strong>{data.operation}{detailedEdits ? <span style={{ fontWeight: 400 }}>({data.path})</span> : `(${data.path})`}</strong>
+        {inlineStats ? <>
+          <span aria-hidden="true" style={{ color: 'var(--text-3)', paddingLeft: '2ch' }}>└</span>
+          <span>{data.operation}d</span>
+          <strong>{data.path}</strong>
+          {data.additions > 0 && <span style={{ color: 'var(--green)' }}>+{data.additions}</span>}
+          {data.deletions > 0 && <span style={{ color: 'var(--red)' }}>-{data.deletions}</span>}
+        </> : <>
+          <span aria-hidden="true" style={{ color: status.color }}>{detailedEdits ? '●' : status.marker}</span>
+          <strong>{data.operation}{detailedEdits ? <span style={{ fontWeight: 400 }}>({data.path})</span> : `(${data.path})`}</strong>
+        </>}
         <span className="av-stream-details">details</span>
       </span>
-      {changes ? <span className="av-stream-change-summary"><span aria-hidden="true">└</span> {changes}</span> : null}
+      {!inlineStats && changes ? <span className="av-stream-change-summary"><span aria-hidden="true">└</span> {changes}</span> : null}
       {data.preview.length > 0 ? (
         <span className="av-stream-diff-preview">
           {data.preview.map((line, index) => (
@@ -5196,7 +5205,7 @@ function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
                 : line.text || ' '}</code>
             </span>
           ))}
-          {data.hiddenLines > 0 ? <span className="av-stream-diff-more">… {data.hiddenLines} more lines</span> : null}
+          {data.hiddenLines > 0 ? <span className="av-stream-diff-more">{detailedEdits ? `… +${data.hiddenLines} lines` : `… ${data.hiddenLines} more lines`}</span> : null}
         </span>
       ) : null}
     </button>
@@ -5211,13 +5220,15 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
   const toolThreads = dedupeStreamToolThreads(
     message.blocks.filter((block): block is ToolThread => block.type === 'tool_thread'),
   )
-  const activityThreads = toolThreads.filter(isStreamActivityThread)
+  const countCompleted = viewStyle.toolRows === 'compact-counts' && !viewStyle.commandDigest
+  const activityThreads = toolThreads.filter(thread => isStreamActivityThread(thread) || (countCompleted && isCountableActivity(thread)))
+  const failures = countCompleted ? activityThreads.filter(thread => thread.result?.is_error).length : 0
   const [showCommands, setShowCommands] = useState(false)
   const conciseCommands = viewStyle.toolRows === 'command-previews' && viewStyle.mutedTools
   const counts = viewStyle.toolRows === 'compact-counts'
   const activityLog = viewStyle.toolRows === 'activity-log'
   const collapseCommands = (activityLog || counts || viewStyle.commandDigest ? activityThreads.length > 0 : conciseCommands && activityThreads.length > 1)
-    && activityThreads.every(isSuccessfulActivity)
+    && activityThreads.every(countCompleted ? isCountableActivity : isSuccessfulActivity)
   const summary = !collapseCommands ? '' : counts ? compactStreamSummary(activityThreads) : streamActivitySummary(activityThreads)
   const lastActivity = activityThreads.at(-1)
   const digest = viewStyle.commandDigest && collapseCommands && lastActivity
@@ -5288,11 +5299,12 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
             ) : collapseCommands ? (
               <button className="av-command-summary" type="button" aria-expanded={showCommands} onClick={() => setShowCommands(open => !open)}>
                 {digest ? <>{showCommands ? '▾' : '▸'} {digest}</> : counts
-                  ? <>{summary.split(/(\d+)/).map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}</>
+                  ? <>{summary.split(/(\d+)/).map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}
+                    {failures > 0 && <> · <span style={{ color: 'var(--red)' }}>{failures} failed</span></>}</>
                   : <>{showCommands ? '▾' : '▸'} {activityThreads.length} tool calls · {summary}</>}
               </button>
             ) : activityThreads.length > 1 ? <StreamActivitySummaryRow threads={activityThreads} /> : null}
-            {toolThreads.filter(thread => !collapseCommands || showCommands || !isStreamActivityThread(thread)).map((thread, index) => (
+            {toolThreads.filter(thread => !collapseCommands || showCommands || !(countCompleted ? isCountableActivity(thread) : isStreamActivityThread(thread))).map((thread, index) => (
               isStreamFileUpdateThread(thread)
                 ? <StreamFileUpdateRow key={thread.toolUse.id ?? `${thread.toolUse.name}:${index}`} thread={thread} />
                 : <StreamToolRow

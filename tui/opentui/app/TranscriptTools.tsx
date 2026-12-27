@@ -148,12 +148,17 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
       ) : null}
     </box>
   )
-  if (compactSummary) return (
-    <SpanText fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
-      {fitText('  ' + compactSummary, width).split(/(\d+)/).map((part, i) => i % 2
-        ? <span key={i} fg={theme.text} attributes={TextAttributes.BOLD}>{part}</span> : part)}
-    </SpanText>
-  )
+  if (compactSummary) {
+    const failed = toolCards.filter(tool => streamToolCardMarker(tool) === '×').length
+    const suffix = failed ? ` · ${failed} failed` : ''
+    return (
+      <SpanText fg={theme.dim} wrapMode="none" selectable {...selectionColors}>
+        {fitText('  ' + compactSummary, Math.max(0, width - suffix.length)).trimEnd().split(/(\d+)/).map((part, i) => i % 2
+          ? <span key={i} fg={theme.text} attributes={TextAttributes.BOLD}>{part}</span> : part)}
+        {failed > 0 ? <span fg={theme.red}>{suffix}</span> : null}
+      </SpanText>
+    )
+  }
   if (runningTool) return (
     <RunningToolRow card={runningTool} theme={theme} width={width} active={pendingToolActive} marker={viewStyle.activityMarker} />
   )
@@ -189,7 +194,8 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
     <box flexDirection="column">
       {header && !hasSingleStreamActivity ? renderRows('header', undefined, [header], operationRunning) : null}
       {toolCards.map((toolCard, toolIndex) => {
-        let segments = relabelToolSegments(restyleStatusSegments(streamToolSummarySegments(toolCard, theme, viewStyle.detailedEdits), viewStyle), viewStyle)
+        const diffPreview = toolCard.category === 'diff' && viewStyle.diffPreview ? streamDiffPreviewData(toolCard, viewStyle.detailedEdits) : null
+        let segments = relabelToolSegments(restyleStatusSegments(streamToolSummarySegments(toolCard, theme, viewStyle.detailedEdits, diffPreview ?? undefined), viewStyle), viewStyle)
         if (viewStyle.mutedTools && !(viewStyle.detailedEdits && toolCard.category === 'diff') && !operationFailed && !operationRunning && streamToolCardMarker(toolCard) === '●') {
           segments = segments.map((segment, i) => ({ ...segment, text: i ? segment.text : compactCounts ? '  ' : '✓ ', fg: theme.muted, attributes: 0 }))
         }
@@ -207,7 +213,6 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
           : index === 1
             ? { ...segment, text: 'Shell', fg: theme.text, attributes: TextAttributes.BOLD }
             : { ...segment, fg: theme.dim })
-        const diffPreview = toolCard.category === 'diff' && viewStyle.diffPreview ? streamDiffPreviewData(toolCard, viewStyle.detailedEdits) : null
         const isActivityTool = Boolean(streamActivitySegments && isStreamActivityToolCard(toolCard))
         const isSingleActivityTool = hasSingleStreamActivity && isActivityTool
         const open = expanded.has(toolCard.key)

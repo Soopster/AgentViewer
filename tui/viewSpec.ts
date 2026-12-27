@@ -562,7 +562,7 @@ const BUILTIN_VIEWS: readonly { readonly id: TuiTranscriptView; readonly label: 
     } },
   { id: 'claude-code', label: 'Claude', description: 'Claude Code-style scrollback with slim prompts and muted tool activity',
     spec: {
-      ...TERMINAL_READER, viewTheme: 'canvas-graphite', stripClock: true, stripHost: true, tightTools: false, replyMarker: '●', noticeMarkers: true, detailedEdits: true, neutralEmphasis: true, promptMarker: '❯', promptBand: 'raised',
+      ...TERMINAL_READER, viewTheme: 'canvas-graphite', terminalCode: true, stripClock: true, stripHost: true, tightTools: false, replyMarker: '●', noticeMarkers: true, detailedEdits: true, neutralEmphasis: true, promptMarker: '❯', promptBand: 'raised',
       composerPrompt: '❯', composerBorder: 'rules', composerFill: 'bg', detailedStrip: true,
       stripOrder: 'location', stripSeparator: '/', stripBadge: 'off', stripLabels: 'none',
       stripDuration: true, stripLines: true, stripGit: 'branch',

@@ -31,6 +31,11 @@ messages.push(
   {...messages[1], uuid:'answer', message:{role:'assistant',content:[{type:'text',text:'The layout is in **app/layout.tsx**.'}]}},
 )
 if (process.env.WEB_CODEX_SMOKE) {
+  messages.splice(-1, 0, ...[5,6].flatMap(i => [
+    {...messages[1], uuid:'cmd'+i, message:{role:'assistant',content:[{type:'tool_use',id:'tool'+i,name:'Bash',input:{command:'check '+i}}]}},
+    {...messages[0], uuid:'result'+i, message:{role:'user',content:[{type:'tool_result',tool_use_id:'tool'+i,is_error:i === 6,content:i === 6 ? 'exit code 1' : 'ok'}]}},
+  ]))
+  messages.at(-1).message.content[0].text += '\n\n- Run `check`\n- Review output\n\n| Step | Time |\n| --- | --- |\n| Build | 3s |'
   const start = Date.now() - 18000
   messages[0].timestamp = new Date(start).toISOString()
   messages.at(-1).timestamp = new Date(start + 18000).toISOString()
@@ -221,6 +226,13 @@ async function run() {
     assert.equal(await page.locator('.av-stream-diff-line').count(), 11)
     await page.locator('.av-stream-diff-line [data-token="keyword"]').first().waitFor()
     assert.equal(await page.locator('.av-stream-message--user').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(104, 104, 104)')
+    await page.locator('.av-stream-file-heading').filter({hasText:/Updated\s*example.ts\s*\+10\s*-1/}).waitFor()
+    const failed = summary.filter({hasText:'Ran 2 shell commands · 1 failed'})
+    await failed.click()
+    await page.getByText('check 6', {exact:true}).first().waitFor()
+    await failed.click()
+    assert.equal(await page.locator('.av-message-prose li code').first().evaluate(el => getComputedStyle(el).paddingLeft), '0px')
+    assert.equal(await page.locator('.av-message-prose th').first().evaluate(el => getComputedStyle(el).textAlign), 'center')
     await summary.filter({hasText:'Listed 1 directory, ran 2 shell commands'}).click()
     await page.getByText('npm test 3', {exact:true}).first().waitFor()
     await choose(/^Antigravity/)

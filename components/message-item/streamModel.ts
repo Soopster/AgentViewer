@@ -15,8 +15,12 @@ export function streamToolStatus(thread: ToolThread): { marker: '•' | '✓' | 
 }
 
 export function isSuccessfulActivity(block: ThreadedBlock): block is ToolThread {
+  return isCountableActivity(block) && streamToolStatus(block).marker === '✓'
+}
+
+export function isCountableActivity(block: ThreadedBlock): block is ToolThread {
   return block.type === 'tool_thread' && !block.toolUse.pluginCard && !isStreamFileUpdateThread(block)
-    && streamToolStatus(block).marker === '✓'
+    && ['✓', '×'].includes(streamToolStatus(block).marker)
     && (isStreamActivityThread(block) || canonicalToolName(block.toolUse.name) === 'LS')
 }
 

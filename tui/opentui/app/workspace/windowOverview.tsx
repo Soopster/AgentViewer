@@ -101,10 +101,10 @@ export function useWindowOverview({ props, shell, selection, interaction, lifecy
   const {
     workspaceContext, workspaceId, workspaceCwd, workspacesEnabled, toggleWorkspaces, workspaceLaunched,
     setWorkspaceLaunched, setWorkspaceHasSession, spacesMenuOpenCell, spacesKeyRef, openSpaces, renderer, provider,
-    providerInstances, density, setDensity, diffLayout, setDiffLayout, transcriptDiffNotesCell,
-    setTranscriptDiffNotes, transcriptDiffDraftCell, setTranscriptDiffDraft, setTranscriptDiffPlainCardKeys,
-    setTranscriptDiffHiddenLineNumberCardKeys, transcriptDiffHiddenHunkHeaderCardKeysCell,
-    setTranscriptDiffHiddenHunkHeaderCardKeys, transcriptDiffRowCursorByCardKeyCell,
+    providerInstances, density, setDensity, diffLayout, transcriptDiffNotesCell,
+    setTranscriptDiffNotes, transcriptDiffDraftCell, setTranscriptDiffDraft,
+    transcriptDiffHiddenHunkHeaderCardKeysCell,
+    transcriptDiffRowCursorByCardKeyCell,
     transcriptDiffSelectionAnchorByCardKeyCell, setTranscriptDiffSelectionAnchorByCardKey,
     agentToolCursorByGroupKeyCell, transcriptView, viewAppTabs, isScrollbackView, isStreamView, viewDraft,
     activeCustomView, viewSpec, embeddedComposer, transcriptWidth, setTranscriptWidth, focusMode, setFocusMode,
@@ -164,8 +164,8 @@ export function useWindowOverview({ props, shell, selection, interaction, lifecy
     selectedSession, hasPrimaryFrame,
   } = lifecycle
   const {
-    openTranscriptDiffNote, deleteTranscriptDiffNote, toggleTranscriptDiffCardSet,
-    clearTranscriptDiffSelectionForCard, setTranscriptDiffRowCursorForCard, selectedSessionTarget,
+    openTranscriptDiffNote, deleteTranscriptDiffNote,
+    setTranscriptDiffRowCursorForCard, selectedSessionTarget,
     committedSessionKey, composerTargetSession, composerTargetSessionIdentity, activeQueuedComposerSends,
     sentHistoryCell, composerHistoryScopeLabelCell, canUseChannelBridge, canUseIdeBridge, attentionNeedsInputCount,
     fleetStripVisible, fleetPageCount, fleetStripSegmentsCell, composerProvider, composerConfig, composerExample,
@@ -553,8 +553,16 @@ export function useWindowOverview({ props, shell, selection, interaction, lifecy
     const selectedAgentToolExpanded = selectedAgentToolCard
       ? agentToolCardIsExpanded(selectedAgentToolCard, expandedCardKeys, collapsedCardKeys)
       : false
-    const selectedInteractiveTranscriptCard = selectedAgentToolCard ?? selectedTranscriptCard
-    const selectedInteractiveTranscriptCardDisplay = selectedAgentToolCard
+    const reviewKey = effectiveFocus === 'messages' && !composerActive && !key.ctrl && !key.meta && !key.option
+      && (['v', 's', 'n', 'm', '{', '}', 'a', 'x', 'A'].includes(sequence)
+        || isShifted('A') || (key.shift && ['j', 'k', 'up', 'down'].includes(key.name)))
+    const reviewPane = reviewKey && viewSpec.flow === 'stream'
+      ? splitFocusIndex === null ? selectedWindowHandleRef.current?.() : splitPaneHandlesRef.current.get(splitFocusIndex)
+      : null
+    const reviewDiff = reviewPane && sessionKey(reviewPane.getSession()) === selectedSessionKey
+      ? reviewPane.visibleDiff?.() : null
+    const selectedInteractiveTranscriptCard = reviewDiff?.card ?? selectedAgentToolCard ?? selectedTranscriptCard
+    const selectedInteractiveTranscriptCardDisplay = reviewDiff ? reviewDiff.display : selectedAgentToolCard
       ? nestedAgentToolDisplay(
           selectedAgentToolCard,
           selectedAgentToolCard.provider,
@@ -638,7 +646,7 @@ export function useWindowOverview({ props, shell, selection, interaction, lifecy
           ? splitPaneHandlesRef.current.get(splitFocusIndex)
           : selectedWindowHandleRef.current?.())?.toggleScrollbackAll
         : undefined,
-      selectedSessionKey, selectedInteractiveTranscriptCard,
+      selectedSessionKey, selectedInteractiveTranscriptCard, reviewKey,
       selectedInteractiveTranscriptCardDisplay, splitFocusIndex, effectiveFocus,
       splitPaneHandlesRef, searchMatches, fleetStripVisible, fleetPageCount,
       transcriptViewportRows, hasPrimaryFrame, velocityScrollStep, jumpToSearchMatch,
@@ -693,16 +701,14 @@ export function useWindowOverview({ props, shell, selection, interaction, lifecy
       moveViewport, openSelectedAsyncQuestionsOrFold, toggleExpansion, agentGroupKeys: viewSpec.toolGrouping === 'agents',
       jumpToUnreadBoundary, selectedInteractiveTranscriptCard,
       selectedInteractiveTranscriptCardDisplay, jumpToResumeMarker, toggleBookmarkForCursor,
-      replySelectedMessage, diffLayout, transcriptDiffHiddenHunkHeaderCardKeys,
+      replySelectedMessage, streamDiff: viewSpec.flow === 'stream', diffLayout, transcriptDiffHiddenHunkHeaderCardKeys,
       transcriptDiffRowCursorByCardKey, setTranscriptDiffSelectionAnchorByCardKey,
       setTranscriptDiffRowCursorForCard, committedSessionKey,
-      transcriptDiffSelectionAnchorByCardKey, transcriptDiffNotes, toggleTranscriptDiffCardSet,
-      setTranscriptDiffPlainCardKeys, clearTranscriptDiffSelectionForCard,
-      setTranscriptDiffHiddenLineNumberCardKeys, setTranscriptDiffHiddenHunkHeaderCardKeys,
+      transcriptDiffSelectionAnchorByCardKey, transcriptDiffNotes, toggleDiff: reader.toggleDiff,
       showNotice, openTranscriptDiffNote, deleteTranscriptDiffNote,
-      sendTranscriptDiffNoteToComposer, selectedAgentToolCard, selectedAgentToolExpanded,
+      sendTranscriptDiffNoteToComposer, selectedAgentToolCard: reviewDiff ? null : selectedAgentToolCard, selectedAgentToolExpanded,
       resolvedExpandedKeys, sequence, setSearchMode, setSessionSearchMode, copySelectedMessage,
-      setDiffLayout, showToggleOutcome, setError, searchMatches, jumpToSearchMatch,
+      searchMatches, jumpToSearchMatch,
       jumpToMatchingCard,
     })) return
     if (handleLetterShortcutKeys({

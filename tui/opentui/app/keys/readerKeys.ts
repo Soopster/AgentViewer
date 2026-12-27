@@ -6,8 +6,10 @@ import type { SetStateAction } from 'react'
 import React from 'react'
 import { type SelectedLineRange } from '@pierre/diffs'
 import { type TuiTranscriptCard } from '../../../format'
-import { writeTuiDiffLayout, type TuiDiffLayout } from '../../../../lib/tui/service'
+import type { DiffToggle } from '../DiffFooter'
+import type { TuiDiffLayout } from '../../../../lib/tui/service'
 import { type PaneFocus, type NoticeTone } from '../types'
+import { foldedFiles, unfoldedRows } from '../diffFileFolds'
 import { clamp } from '../util'
 import { cardDiffText } from '../transcriptRows'
 import { type TranscriptDiffNote, transcriptDiffCardNamespace, transcriptDiffSelectionKey, transcriptDiffSelectionLineLabel, transcriptDiffSelectionSpanFromRowRange, nextTranscriptDiffRowIndex } from '../transcriptDiffSelection'
@@ -19,15 +21,13 @@ export function handleReaderKeys({
   moveViewport, openSelectedAsyncQuestionsOrFold, toggleExpansion, agentGroupKeys,
   jumpToUnreadBoundary, selectedInteractiveTranscriptCard,
   selectedInteractiveTranscriptCardDisplay, jumpToResumeMarker, toggleBookmarkForCursor,
-  replySelectedMessage, diffLayout, transcriptDiffHiddenHunkHeaderCardKeys,
+  replySelectedMessage, streamDiff, diffLayout, transcriptDiffHiddenHunkHeaderCardKeys,
   transcriptDiffRowCursorByCardKey, setTranscriptDiffSelectionAnchorByCardKey,
   setTranscriptDiffRowCursorForCard, committedSessionKey, transcriptDiffSelectionAnchorByCardKey,
-  transcriptDiffNotes, toggleTranscriptDiffCardSet, setTranscriptDiffPlainCardKeys,
-  clearTranscriptDiffSelectionForCard, setTranscriptDiffHiddenLineNumberCardKeys,
-  setTranscriptDiffHiddenHunkHeaderCardKeys, showNotice, openTranscriptDiffNote,
+  transcriptDiffNotes, toggleDiff, showNotice, openTranscriptDiffNote,
   deleteTranscriptDiffNote, sendTranscriptDiffNoteToComposer, selectedAgentToolCard,
   selectedAgentToolExpanded, resolvedExpandedKeys, sequence, setSearchMode, setSessionSearchMode,
-  copySelectedMessage, setDiffLayout, showToggleOutcome, setError, searchMatches,
+  copySelectedMessage, searchMatches,
   jumpToSearchMatch, jumpToMatchingCard,
 }: {
   effectiveFocus: PaneFocus
@@ -52,6 +52,7 @@ export function handleReaderKeys({
   jumpToResumeMarker: () => void
   toggleBookmarkForCursor: () => Promise<void>
   replySelectedMessage: (cardOverride?: TuiTranscriptCard) => void
+  streamDiff?: boolean
   diffLayout: TuiDiffLayout
   transcriptDiffHiddenHunkHeaderCardKeys: Set<string>
   transcriptDiffRowCursorByCardKey: Record<string, number>
@@ -60,11 +61,7 @@ export function handleReaderKeys({
   committedSessionKey: string | null
   transcriptDiffSelectionAnchorByCardKey: Record<string, number>
   transcriptDiffNotes: Map<string, TranscriptDiffNote>
-  toggleTranscriptDiffCardSet: (setter: React.Dispatch<React.SetStateAction<Set<string>>>, cardKey: string) => void
-  setTranscriptDiffPlainCardKeys: React.Dispatch<React.SetStateAction<Set<string>>>
-  clearTranscriptDiffSelectionForCard: (cardKey: string) => void
-  setTranscriptDiffHiddenLineNumberCardKeys: React.Dispatch<React.SetStateAction<Set<string>>>
-  setTranscriptDiffHiddenHunkHeaderCardKeys: React.Dispatch<React.SetStateAction<Set<string>>>
+  toggleDiff: (key: DiffToggle, cardKey: string) => void
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   openTranscriptDiffNote: (selection: SelectedLineRange, cardKey?: string) => void
   deleteTranscriptDiffNote: (selectionKey: string) => void
@@ -76,9 +73,6 @@ export function handleReaderKeys({
   setSearchMode: React.Dispatch<React.SetStateAction<boolean>>
   setSessionSearchMode: React.Dispatch<React.SetStateAction<boolean>>
   copySelectedMessage: (cardOverride?: TuiTranscriptCard) => Promise<void>
-  setDiffLayout: React.Dispatch<React.SetStateAction<TuiDiffLayout>>
-  showToggleOutcome: (label: string, outcome: string | boolean) => void
-  setError: React.Dispatch<React.SetStateAction<string | null>>
   searchMatches: number[]
   jumpToSearchMatch: (matchOffset: number) => void
   jumpToMatchingCard: (direction: -1 | 1, predicate: (card: TuiTranscriptCard) => boolean) => void
@@ -222,9 +216,9 @@ export function handleReaderKeys({
       if (!selectedDiffView) return true
       handled(() => {
         const cardKey = selectedInteractiveTranscriptCard.key
-        const currentRows = diffLayout === 'split'
+        const currentRows = unfoldedRows(diffLayout === 'split' && selectedDiffView.splitRows.length > 0
           ? selectedDiffView.splitRows
-          : selectedDiffView.rows
+          : selectedDiffView.rows, streamDiff ? foldedFiles(transcriptDiffCardNamespace(committedSessionKey ?? 'no-session', cardKey)) : undefined)
         const visibleRows = currentRows.filter((row) => !transcriptDiffHiddenHunkHeaderCardKeys.has(cardKey) || row.tone !== 'hunk')
         if (visibleRows.length === 0) return
         const currentCursor = transcriptDiffRowCursorByCardKey[cardKey] ?? 0
@@ -243,9 +237,9 @@ export function handleReaderKeys({
       const selectedDiffView = selectedInteractiveTranscriptCardDisplay.diffView
       if (!selectedDiffView) return true
       const cardKey = selectedInteractiveTranscriptCard.key
-      const currentRows = diffLayout === 'split'
+      const currentRows = unfoldedRows(diffLayout === 'split' && selectedDiffView.splitRows.length > 0
         ? selectedDiffView.splitRows
-        : selectedDiffView.rows
+        : selectedDiffView.rows, streamDiff ? foldedFiles(transcriptDiffCardNamespace(committedSessionKey ?? 'no-session', cardKey)) : undefined)
       const visibleRows = currentRows.filter((row) => !transcriptDiffHiddenHunkHeaderCardKeys.has(cardKey) || row.tone !== 'hunk')
       const currentCursor = transcriptDiffRowCursorByCardKey[cardKey] ?? 0
       const currentIndex = visibleRows.length > 0 ? clamp(currentCursor, 0, visibleRows.length - 1) : 0
@@ -263,42 +257,26 @@ export function handleReaderKeys({
         ? currentSelectionSpan.key : legacyNoteKey && transcriptDiffNotes.has(legacyNoteKey) ? legacyNoteKey : currentSelectionSpan?.key ?? null
       const hunkHeadersVisible = !transcriptDiffHiddenHunkHeaderCardKeys.has(cardKey)
 
-      if (key.sequence === 'v') {
-        handled(() => {
-          toggleTranscriptDiffCardSet(setTranscriptDiffPlainCardKeys, cardKey)
-          clearTranscriptDiffSelectionForCard(cardKey)
-        })
-        return true
-      }
-      if (key.sequence === 'n') {
-        handled(() => {
-          toggleTranscriptDiffCardSet(setTranscriptDiffHiddenLineNumberCardKeys, cardKey)
-          clearTranscriptDiffSelectionForCard(cardKey)
-        })
-        return true
-      }
-      if (key.sequence === 'm') {
-        handled(() => {
-          toggleTranscriptDiffCardSet(setTranscriptDiffHiddenHunkHeaderCardKeys, cardKey)
-          clearTranscriptDiffSelectionForCard(cardKey)
-        })
+      const toggle = key.sequence
+      if (toggle === 'v' || toggle === 'n' || toggle === 'm') {
+        handled(() => toggleDiff(toggle, cardKey))
         return true
       }
       if (key.sequence === '{') {
         handled(() => {
-          const next = nextTranscriptDiffRowIndex(visibleRows, currentIndex, -1, hunkHeadersVisible)
+          const next = nextTranscriptDiffRowIndex(currentRows, currentIndex, -1, hunkHeadersVisible)
           if (next != null) setTranscriptDiffRowCursorForCard(cardKey, next)
         })
         return true
       }
       if (key.sequence === '}') {
         handled(() => {
-          const next = nextTranscriptDiffRowIndex(visibleRows, currentIndex, 1, hunkHeadersVisible)
+          const next = nextTranscriptDiffRowIndex(currentRows, currentIndex, 1, hunkHeadersVisible)
           if (next != null) setTranscriptDiffRowCursorForCard(cardKey, next)
         })
         return true
       }
-      if (key.sequence === 'a') {
+      if (key.sequence === 'a' && !key.shift) {
         handled(() => {
           if (!noteSelection) {
             showNotice('info', 'No diff row selected')
@@ -322,7 +300,7 @@ export function handleReaderKeys({
         })
         return true
       }
-      if (key.sequence === 'A') {
+      if (isShifted('A')) {
         handled(() => {
           if (!noteSelectionKey) {
             showNotice('info', 'No diff row selected')
@@ -373,12 +351,7 @@ export function handleReaderKeys({
       const selectedCard = selectedInteractiveTranscriptCard
       if (selectedCard?.category === 'diff') {
         handled(() => {
-          const next: TuiDiffLayout = diffLayout === 'stack' ? 'split' : 'stack'
-          setDiffLayout(next)
-          showToggleOutcome('Diff layout:', next)
-          void writeTuiDiffLayout(next).catch((err) => {
-            setError(err instanceof Error ? err.message : 'Failed to store diff layout')
-          })
+          toggleDiff('s', selectedCard.key)
         })
         return true
       }
