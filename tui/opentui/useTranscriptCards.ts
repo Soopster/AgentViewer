@@ -86,7 +86,7 @@ export function useTranscriptCards({ session, density, showToolCalls, active, fo
     if (!visible || useRange) return
     let cancelled = false
     let version = 0
-    if (!loader.peek(session, density, showToolCalls)) setState(previous => previous.owner === owner && previous.range
+    if (!loader.peek(session, density, showToolCalls)) setState(previous => previous.owner === owner && (previous.range || previous.cards.length)
       ? previous : { owner, cards: [], status: 'loading', error: null })
     const release = loader.observe({
       session, density, tools: showToolCalls,

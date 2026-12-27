@@ -38,6 +38,7 @@ import { sessionKey } from '../sessionList'
 import { type WindowSurfaceId, type SplitPaneHandle } from '../SplitTranscriptPane'
 import { TranscriptViewMenuOverlay, type ViewMenuItem } from './TranscriptViewMenuOverlay'
 import type { TabDisplay, ViewIconSet } from '../../../viewSpec'
+import { KeptWindows } from '../../KeptWindows'
 import { ProviderMenuOverlay } from './ProviderMenuOverlay'
 import { SessionRail } from './SessionRail'
 import { TaskSidePanelFrame } from './TaskSidePanelFrame'
@@ -116,6 +117,13 @@ type WorkspaceBodyProps = {
   windowItemKey: (item: WindowItem) => string
   zoomedIndex: number | null
   windowAreaHeight: number
+  /** Whatever a transcript left hidden would not be told of; a change drops them (KeptWindows). */
+  keptScope: string
+  /** A window whose transcript is changing now: built again on return rather than kept. */
+  windowBusy: (key: string) => boolean
+  transcriptBytes: (key: string) => number
+  isTab: (key: string) => boolean
+  holdTranscript: (session: Session) => () => void
   renderWindowItem: (item: WindowItem, index: number, size: { width: number; height: number; boxHeight: number | undefined; }, hidden?: boolean) => React.ReactNode
   zoomAware: (index: number, size: { width: number; height: number; boxHeight: number | undefined; }) => { width: number; height: number; boxHeight: number | undefined; }
   windowZoom: number | 'reader' | null
@@ -388,16 +396,17 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
             </box>
           ) : treeGeometry ? (
             <>
-              {windowItems.map((item, index) => {
+              <KeptWindows scope={props.keptScope} bytesOf={props.transcriptBytes} returnable={props.isTab} windows={windowItems.map((item, index) => {
                 const rect = treeGeometry!.rects.get(index)!
                 // The reader draws this window (below, under the window's id).
                 const hidden = windowHiddenByZoom(index) || index === popoverHostSlot
-                return <box key={windowItemKey(item)} position="absolute" left={zoomedIndex === index ? 0 : rect.x} top={zoomedIndex === index ? 0 : rect.y}
+                const key = windowItemKey(item)
+                return { key, keep: item.kind === 'session' && !hidden && !props.windowBusy(key), hold: () => item.kind === 'session' ? props.holdTranscript(item.session) : () => {}, element: <window-slot position="absolute" left={zoomedIndex === index ? 0 : rect.x} top={zoomedIndex === index ? 0 : rect.y}
                   width={zoomedIndex === index ? readerAreaWidth : rect.width} height={zoomedIndex === index ? windowAreaHeight : rect.height}
-                  visible={!hidden} flexDirection="column">
+                  placed={!hidden} flexDirection="column">
                   {renderWindowItem(item, index, zoomAware(index, { width: rect.width, height: rect.height, boxHeight: rect.height }), hidden)}
-                </box>
-              })}
+                </window-slot> }
+              })} />
               {/* The window the reader draws carries that window's id, so anything that
                   finds a window by id (splits, drops, control mode) finds it here. */}
               {/* The popover tab, over the window it took (or in its own slot). */}

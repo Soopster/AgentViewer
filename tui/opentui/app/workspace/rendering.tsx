@@ -2,6 +2,7 @@
 // Drawing windows and surfaces.
 import { type WindowSurfaceId, isDoubleClick } from '../SplitTranscriptPane'
 import { runRenderSurfaceWindow, runRenderSurfaceBodyInner } from '../actions/windowRender'
+import type { Session } from '../../../../lib/types'
 import type { WindowItem } from '../types'
 import { useDistinctState } from '../../useDistinctState'
 import { useRef, useLayoutEffect } from 'react'
@@ -74,7 +75,7 @@ export function useWindowRendering({ props, shell, selection, interaction, lifec
     selectedSessionKey,
   } = props
   const {
-    workspaceContext, spacesMenuOpenCell, writeWorkspaceDraft, writeWorkspaceDraftParts, renderer, terminalWidth,
+    themeMode, workspaceContext, spacesMenuOpenCell, writeWorkspaceDraft, writeWorkspaceDraftParts, renderer, terminalWidth,
     terminalHeight, density, diffLayout, agentToolCursorByGroupKeyCell, transcriptView, isChatLikeView, viewDraft,
     viewSpec, embeddedComposer, transcriptWidth, stickyHeaders, lightweightWindows, fullscreenMode, splitOrientation,
     splitReaderLast, treeDividerDragCell, watchedCoordinator, windowPickerOpen, windowSwitcherOpenCell,
@@ -103,7 +104,7 @@ export function useWindowRendering({ props, shell, selection, interaction, lifec
     composerStashOpenCell, composerHistoryOpenCell, composerSendState, composerActivitySessionKey, reattachedRunning,
     hasLiveText, liveTranscriptMessages, speakingSubagentIds, modelPickerOpenCell, thinkingModeCell, tabSelectRef,
     accessoryModal, composerTextareaRef, liveTranscriptBaselineRef, composerDraftRef, teammatesModalOpen,
-    remoteCoordinatorTargetCell,
+    remoteCoordinatorTargetCell, loader,
   } = interaction
   const {
     theme, densityState, effectiveFocus, selectedSession,
@@ -126,7 +127,7 @@ export function useWindowRendering({ props, shell, selection, interaction, lifec
   } = composer
   const {
     primaryLeaf, windowNumberOffset, treeGeometry, windowAreaHeight, fittedWindows, visibleSplitPaneCount,
-    fittedWindowKeys, floatingKey, liveWindowStacks, windowStackFor, popoverTabFocused, reportWindowActivity,
+    fittedWindowKeys, floatingKey, liveWindowStacks, windowStackFor, popoverTabFocused, reportWindowActivity, openTabByKey,
     badgeForWindow, chromeWindowIndex, splitPaneLiveMessages, splitPaneRunningKeys,
   } = geometry
   const {
@@ -198,6 +199,13 @@ export function useWindowRendering({ props, shell, selection, interaction, lifec
       <box key={`surface-slot:${item.surface}`} id={`split-pane:${index}`} visible={!hidden} width={size.width} height={size.boxHeight} flexShrink={0} />
     )
   )
+
+  // For KeptWindows: what a hidden transcript would miss, and which may not be hidden at all.
+  const keptScope = [readerAreaWidth, windowAreaHeight, themeMode, density, showToolCalls, diffLayout, transcriptView, transcriptWidth].join(' ')
+  const windowBusy = (key: string) => splitPaneRunningKeys.has(key) || Boolean(splitPaneLiveMessages.get(key)?.length)
+  const transcriptBytes = (key: string) => loader.bytesOf(key)
+  const isTab = (key: string) => openTabByKey.has(key)
+  const holdTranscript = (session: Session) => loader.retainReader(session, density, showToolCalls)
 
   // Every surface the windows own, in one parent keyed by id: laid out over its
   // slot, hidden while it is a background tab or past what fits, or floating.
@@ -393,7 +401,7 @@ export function useWindowRendering({ props, shell, selection, interaction, lifec
 
   return {
     ...renderSurfaceLayerGroup,
-    readerFrameNode, zooming, zoomedIndex, windowHiddenByZoom, zoomAware, renderWindowItem, surfacePanelElement,
+    readerFrameNode, zooming, zoomedIndex, windowHiddenByZoom, zoomAware, renderWindowItem, keptScope, windowBusy, transcriptBytes, isTab, holdTranscript, surfacePanelElement,
     paneResize, modalScrimOpen, fullScreenPopoverOpen,
   } as const
 }

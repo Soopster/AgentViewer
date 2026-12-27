@@ -295,7 +295,7 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
     renderComposerStashPanel, renderComposerQueuePanel,
   } = windowOverview
   const {
-    readerFrameNode, zooming, zoomedIndex, windowHiddenByZoom, zoomAware, renderWindowItem, renderSurfaceLayer,
+    readerFrameNode, zooming, zoomedIndex, windowHiddenByZoom, zoomAware, renderWindowItem, keptScope, windowBusy, transcriptBytes, isTab, holdTranscript, renderSurfaceLayer,
     renderSplitPane, resizeSurfacePanelBy, tabCloseHit, popoverTabAt, tabAt, surfacePanelElement, paneResize,
     modalScrimOpen, fullScreenPopoverOpen,
   } = rendering
@@ -491,6 +491,11 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
         windowItemKey={windowItemKey}
         zoomedIndex={zoomedIndex}
         windowAreaHeight={windowAreaHeight}
+        keptScope={keptScope}
+        windowBusy={windowBusy}
+        transcriptBytes={transcriptBytes}
+        isTab={isTab}
+        holdTranscript={holdTranscript}
         renderWindowItem={renderWindowItem}
         zoomAware={zoomAware}
         windowZoom={windowZoom}

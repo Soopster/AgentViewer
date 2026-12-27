@@ -152,6 +152,11 @@ export class TranscriptSessionLoader {
     for (const watch of this.watches.values()) if ([...watch.observers].some(observer => identity(observer.session) === owner)) watch.due = 0
     this.schedule()
   }
+  bytesOf(owner: string) {
+    let bytes = 0
+    for (const entry of this.entries.values()) if (entry.owner === owner) bytes += entry.bytes
+    return bytes
+  }
   /** Observable accounting for diagnostics and acceptance checks. */
   get stats() { return { entries: this.entries.size, estimatedBytes: this.retainedBytes, pinned: this.watches.size, pending: this.flights.size, timer: this.timer !== undefined } }
   private drop(key: string, displaced = false) {
