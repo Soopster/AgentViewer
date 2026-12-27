@@ -103,7 +103,7 @@ const line = (needle: string) => frame().split('\n').findIndex(text => text.incl
 
 await until('the transcript opens', () => frame().includes('LAST REPLY'))
 await until('another program\'s agent is listed', () => /○ Explore {2}Reading a file/.test(frame()))
-assert.match(frame(), /Waiting for 1 background agent to finish/, 'its transcript ends in a reply, so its turn is over')
+await until('its transcript ends in a reply, so its turn is over', () => /Waiting for 1 background agent to finish/.test(frame()))
 external = []
 await until('and leaves when it is done', () => !node('subagent-roster'))
 await settle(600)
