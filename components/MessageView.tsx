@@ -115,7 +115,10 @@ import {
   indexTimelineRows,
   buildTimelineRowLayout,
   computeTimelineScrollCompensation,
+  edgeRowScrollShift,
   findTimelineScrollAnchor,
+  heldTimelineScrollAnchor,
+  scrollTopBeforeClamp,
   type TimelineMeasurementChange,
   type TimelineRowLayout,
   type TimelineScrollAnchor,
@@ -1583,6 +1586,9 @@ function MessageViewInner({
     }
   }, [commitTimelineScrollTop, hasLiveTimeline, loading, markProgrammaticTimelineScroll, messages.length, scrollTimelineToBottom, session?.sessionId, targetMessageId])
 
+  // A row across the top edge that a transcript change is resizing, which can take several measurements.
+  const resizingAboveRef = useRef<{ key: string | undefined; until: number } | null>(null)
+  const compensatedFromRef = useRef(0)
   const flushTimelineRowMeasurements = useCallback(() => {
     measurementFrameRef.current = window.requestAnimationFrame(() => {
       measurementFrameRef.current = null
@@ -1665,10 +1671,15 @@ function MessageViewInner({
         measurementChanges.push({ index, previousHeight, nextHeight: nextMeasuredHeight })
       }
 
+      const own = anchor && measurementChanges.find(change => change.index === anchor.index)
+      const resizing = resizingAboveRef.current
       const scrollDelta = allowScrollAdjust && !isFollowing
-        ? computeTimelineScrollCompensation(measurementChanges, anchor)
+        ? computeTimelineScrollCompensation(measurementChanges, anchor) + (own && node
+          ? edgeRowScrollShift(own, anchor!.offset, node.clientHeight, resizing?.key === anchor!.key && performance.now() < resizing!.until)
+          : 0)
         : 0
-      if (scrollDelta !== 0) {
+      if (node && scrollDelta !== 0) {
+        compensatedFromRef.current = node.scrollTop
         pendingTimelineScrollCompensationRef.current += scrollDelta
       }
 
@@ -1751,6 +1762,40 @@ function MessageViewInner({
   }, [baseLayout, layoutIndex, estimateTimelineRowHeightForLayout, liveTimelineRows, renderedTimelineRows, rowMeasurementVersion])
   rowLayoutRef.current = rowLayout
 
+  // A changed transcript (the diffs of a long session arriving after its text, a tool's result) can
+  // change the height of rows far above the reader, which no measurement of a mounted row accounts for.
+  const shownTranscriptRef = useRef({ messages, rows: renderedTimelineRows, layout: rowLayout })
+  const scrollTopAtRender = timelineRef.current?.scrollTop ?? 0
+  useLayoutEffect(() => {
+    const before = shownTranscriptRef.current
+    shownTranscriptRef.current = { messages, rows: renderedTimelineRows, layout: rowLayout }
+    const node = timelineRef.current
+    if (!node || before.messages === messages || before.rows === renderedTimelineRows) return
+    if (autoFollowRef.current) {
+      scrollTimelineToBottom()
+      return
+    }
+    const top = scrollTopBeforeClamp(node, scrollTopAtRender)
+    const anchor = heldTimelineScrollAnchor(before, rowLayout, { top, height: node.clientHeight },
+      (row, index) => row.message !== renderedTimelineRows[index]?.message)
+    if (!anchor) return
+    // The row across the top edge is measured after this, and then moves what is above it.
+    resizingAboveRef.current = anchor.offset < 0 ? { key: renderedTimelineRows[anchor.index - 1]?.key, until: performance.now() + 1000 } : null
+    // The two layouts already hold whatever was measured in between.
+    pendingTimelineScrollCompensationRef.current = 0
+    if (Math.abs(rowLayout.tops[anchor.index]! + anchor.offset - node.scrollTop) < 1) return
+    activeTimelineScrollAnchorRef.current = anchor
+    if (timelineHeightOverrideRef.current === null) {
+      restoreTimelineScrollAnchor()
+      return
+    }
+    // The height held still for a scroll gesture has no room for what was added.
+    timelineHeightOverrideRef.current = null
+    pendingTimelineAnchorRestoreRef.current = true
+    setTimelineHeightOverride(null)
+  // Only a new layout can move a row.
+  }, [rowLayout])
+
   useEffect(() => {
     const activeKeys = rowLayoutRef.current.indexByKey
     let changed = false
@@ -1774,7 +1819,7 @@ function MessageViewInner({
     if (!node) return
 
     const maxScrollTop = Math.max(node.scrollHeight - node.clientHeight, 0)
-    const targetTop = Math.max(0, Math.min(node.scrollTop + scrollDelta, maxScrollTop))
+    const targetTop = Math.max(0, Math.min(scrollTopBeforeClamp(node, compensatedFromRef.current) + scrollDelta, maxScrollTop))
     if (Math.abs(node.scrollTop - targetTop) < 1) return
 
     suppressFollowEvalUntilRef.current = performance.now() + 200

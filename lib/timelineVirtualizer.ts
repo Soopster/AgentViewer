@@ -142,6 +142,39 @@ export function findTimelineScrollAnchor<Row extends TimelineLayoutRow>(
   }
 }
 
+/** The scroll position rows were laid out from. A page that got shorter has already moved the view up to its new end. */
+export function scrollTopBeforeClamp(node: { scrollTop: number; scrollHeight: number; clientHeight: number }, last: number): number {
+  return node.scrollTop >= node.scrollHeight - node.clientHeight - 1 ? Math.max(node.scrollTop, last) : node.scrollTop
+}
+
+/**
+ * The place to keep in view after the rows themselves changed: a row above it may now be another height
+ * without having been measured. That is the row at the top edge or, when `changed` says that one is
+ * about to grow or shrink itself, the next. Null when nothing from there on is left.
+ */
+export function heldTimelineScrollAnchor<Row extends TimelineLayoutRow>(
+  before: { rows: readonly Row[]; layout: TimelineRowLayout },
+  after: TimelineRowLayout,
+  { top, height }: { top: number; height: number },
+  changed: (row: Row, index: number) => boolean,
+): TimelineScrollAnchor | null {
+  const { rows, layout } = before
+  const edge = findTimelineScrollAnchor(rows, layout, top)
+  if (!edge) return null
+  const at = (from: number) => {
+    // A row can be merged into another; the next one down is still on the screen.
+    for (let old = from; old < rows.length; old++) {
+      const index = after.indexByKey.get(rows[old]!.key)
+      if (index !== undefined) return { index, key: rows[old]!.key, offset: top - layout.tops[old]! }
+    }
+    return null
+  }
+  const held = at(edge.index)
+  if (!held || edge.offset <= 0 || !changed(rows[edge.index]!, held.index)) return held
+  const next = edge.index + 1
+  return next < rows.length && layout.tops[next]! < top + height ? at(next) ?? held : held
+}
+
 export function computeTimelineScrollCompensation(
   changes: readonly TimelineMeasurementChange[],
   anchor: TimelineScrollAnchor | null,
@@ -155,6 +188,17 @@ export function computeTimelineScrollCompensation(
     }
   }
   return scrollDelta
+}
+
+/**
+ * How far to scroll when the row across the top edge is resized. Usually not at all: its top stays put.
+ * `keepBelow` keeps what follows it instead, and a row that no longer reaches the edge is kept in view.
+ */
+export function edgeRowScrollShift(change: TimelineMeasurementChange, offset: number, viewportHeight: number, keepBelow: boolean): number {
+  if (keepBelow) return change.nextHeight - change.previousHeight
+  if (change.nextHeight > offset) return 0
+  const bottom = Math.min(change.previousHeight - offset, viewportHeight)
+  return change.nextHeight - bottom - offset
 }
 
 export function getVirtualTimelineWindow({

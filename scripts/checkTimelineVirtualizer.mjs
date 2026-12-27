@@ -3,10 +3,13 @@ import assert from 'node:assert/strict'
 import {
   buildTimelineRowLayout,
   computeTimelineScrollCompensation,
+  edgeRowScrollShift,
   findStickyPromptIndex,
   findTimelineScrollAnchor,
   getVirtualTimelineWindow,
+  heldTimelineScrollAnchor,
   resolveTimelineRenderedHeight,
+  scrollTopBeforeClamp,
 } from '../lib/timelineVirtualizer.ts'
 
 const tops = Float64Array.of(0, 100, 300, 450)
@@ -97,5 +100,35 @@ assert.equal(
   2_800,
   'idle rendering should use the current measured total height',
 )
+
+// Rows above shrank near the end: the browser clamps first, and the shift is counted from before that.
+assert.equal(scrollTopBeforeClamp({ scrollTop: 900, scrollHeight: 1500, clientHeight: 600 }, 1200), 1200)
+assert.equal(scrollTopBeforeClamp({ scrollTop: 700, scrollHeight: 1500, clientHeight: 600 }, 1200), 700, 'the reader has scrolled since')
+
+// The row across the top edge is resized with 500 of it above the edge of a view 600 high.
+{
+  const resized = (previousHeight, nextHeight) => ({ index: 3, previousHeight, nextHeight })
+  assert.equal(edgeRowScrollShift(resized(900, 1400), 500, 600, false), 0, 'a row that grows keeps its top')
+  assert.equal(edgeRowScrollShift(resized(900, 1400), 500, 600, true), 500, 'what follows it was not kept')
+  assert.equal(edgeRowScrollShift(resized(900, 200), 500, 600, false), -700, 'its bottom was on screen and stays')
+  assert.equal(edgeRowScrollShift(resized(2600, 200), 500, 600, false), -900, 'its bottom lands at the end of the view')
+}
+
+// The rows changed: a, above the reader, grew without being mounted; b is at the top edge.
+{
+  const layoutOf = (...sizes) => buildTimelineRowLayout(sizes.map(([key, height]) => ({ key, height })), new Map(), row => row.height)
+  const before = [['a', 100], ['b', 300], ['c', 200], ['d', 900]]
+  const shown = { rows: before.map(([key]) => ({ key })), layout: layoutOf(...before) }
+  const view = { top: 250, height: 600 }
+  const after = layoutOf(['a', 700], ['b', 300], ['c', 200], ['d', 900])
+  const place = (layout, changed) => {
+    const anchor = heldTimelineScrollAnchor(shown, layout, view, changed)
+    return anchor && [anchor.key, layout.tops[anchor.index] + anchor.offset]
+  }
+  assert.deepEqual(place(after, () => false), ['b', 850], 'the row being read moved')
+  assert.deepEqual(place(after, row => row.key === 'b'), ['c', 850], 'a row about to grow across the edge would push the rest down')
+  assert.deepEqual(place(layoutOf(['a', 700], ['c', 200], ['d', 900]), () => false), ['c', 550], 'a merged row left nothing to hold')
+  assert.equal(place(layoutOf(['x', 100]), () => false), null, 'another transcript was scrolled to')
+}
 
 console.log('timeline virtualizer checks passed')

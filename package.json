@@ -120,7 +120,7 @@
     "ahp:smoke": "bun run ./scripts/ahpPollSmoke.ts && bun run ./scripts/ahpSmoke.ts && bun run ./scripts/ahpSidecarSmoke.ts",
     "a2a:smoke": "bun run ./scripts/a2aFacadeSmoke.ts",
     "composer:concurrency:smoke": "bun run ./scripts/composerSessionIsolationSmoke.ts && bun run ./tui/opentui/equalPanesSmoke.tsx",
-    "composer:web:smoke": "node ./scripts/webTypingCostSmoke.mjs && node ./scripts/webComposerConcurrencySmoke.mjs && node ./scripts/webLiveReaderSmoke.mjs && node ./scripts/webLiveTurnsSmoke.mjs && node ./scripts/webCornerWidgetsSmoke.mjs",
+    "composer:web:smoke": "node ./scripts/webTypingCostSmoke.mjs && tsx ./scripts/checkTimelineVirtualizer.mjs && node ./scripts/webLateDiffsSmoke.mjs && node ./scripts/webComposerConcurrencySmoke.mjs && node ./scripts/webLiveReaderSmoke.mjs && node ./scripts/webLiveTurnsSmoke.mjs && node ./scripts/webCornerWidgetsSmoke.mjs",
     "plugins:permission:live": "bun run ./scripts/pluginPermissionLive.ts",
     "plugins:web:live": "node ./scripts/webPluginsLive.mjs",
     "plugins:contributor:smoke": "node ./scripts/pluginPanelContributorSmoke.mjs",
