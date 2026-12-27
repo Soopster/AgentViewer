@@ -10,9 +10,6 @@
     "agent-viewer": "./bin/agent-viewer.mjs"
   },
   "files": [
-    ".agents/skills/coordinate-agents",
-    ".agents/skills/agent-viewer-plugins",
-    ".agents/skills/adaptive-ui",
     "README.md",
     "app",
     "bin",
@@ -32,9 +29,20 @@
     "tsconfig.opentui.json",
     "tsconfig.tui.json",
     "tui",
-    "workers"
+    "workers",
+    "!**/.*/**",
+    "!**/.*",
+    "!**/{memory,tmp,work,run-artifacts,git-drafts}/**",
+    "!**/{remote-access.json,session-instances.json,*.sqlite,*.sqlite-*,*.pem,*.key,*.p12,*.pfx,*.log}",
+    ".agents/skills/coordinate-agents",
+    ".agents/skills/agent-viewer-plugins",
+    ".agents/skills/adaptive-ui",
+    "app/.well-known/agent-card.json/route.ts",
+    "channels/.mcp.json"
   ],
   "scripts": {
+    "prepack": "node scripts/checkPackage.mjs",
+    "security:smoke": "node scripts/standaloneSecuritySmoke.mjs && bun scripts/securitySmoke.ts && bun scripts/peerGuardSmoke.ts && bun scripts/routeScopeSmoke.ts && bun scripts/pluginPermissionPolicySmoke.ts && bun scripts/pluginPermissionAcpSmoke.ts && bun scripts/coordNativePermissionGuardSmoke.ts && npm run a2a:smoke",
     "provider:replay": "bun scripts/providerReplay.ts && bun scripts/providerHistoryReplay.ts && bun scripts/codexLiveToolHandoffSmoke.ts && bun scripts/webCodexTranscriptStreamSmoke.ts && bun scripts/sessionRuntimeIsolationSmoke.ts",
     "browser:smoke": "node --import tsx scripts/browserPreviewSmoke.ts && bun scripts/browserPreviewSmoke.ts && node --import tsx scripts/webBrowserPreviewSmoke.mjs",
     "recovery:smoke": "node --import tsx scripts/turnRecoverySmoke.ts && bun scripts/turnRecoverySmoke.ts && bun scripts/pluginTurnIntegrationSmoke.ts",

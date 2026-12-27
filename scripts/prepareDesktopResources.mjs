@@ -11,7 +11,8 @@
 // Run via `npm run desktop:prepare` (also wired into `desktop:build`).
 // Idempotent: safe to re-run, always rebuilds from the current .next output.
 
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { copyTree } from './packageSafety.mjs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
@@ -59,38 +60,14 @@ function main() {
   console.log('[prepare-desktop] assembling Next.js standalone resources...')
   rmSync(resourcesDir, { recursive: true, force: true })
   mkdirSync(resourcesDir, { recursive: true })
-  cpSync(standaloneDir, resourcesDir, {
-    recursive: true,
-    // A prior production launch can recreate this runtime state after the build.
-    // The standalone trace also pulls in src-tauri/ (Cargo's target dir included)
-    // and the checkout's .git. Tauri's build script walks these resources and
-    // emits rerun-if-changed for every file, so a file Cargo or git is still
-    // writing fails the build with "Permission denied".
-    filter: (source) => {
-      const relative = path.relative(standaloneDir, source)
-      return path.basename(source) !== '.agent-viewer-data' && relative !== 'src-tauri' && relative !== '.git'
-    },
-  })
-  // Next's externals (the hashed aliases the server requires by name) are
-  // symlinks into the source checkout's standalone node_modules. Tauri drops
-  // symlinks that leave the resource tree, so the packaged server could not
-  // load its agent SDKs (HTTP 500 on /api/sessions). Copy them as real files.
-  const externalsDir = path.join(standaloneDir, '.next', 'node_modules')
-  if (existsSync(externalsDir)) {
-    rmSync(path.join(resourcesDir, '.next', 'node_modules'), { recursive: true, force: true })
-    // cpSync(dereference) still recreates directory links; cp -L copies their targets.
-    run('cp', ['-RL', externalsDir, path.join(resourcesDir, '.next', 'node_modules')])
-  }
-  // Standalone tracing intentionally excludes static/public assets — Next's
-  // own docs require copying these in manually alongside server.js.
-  cpSync(staticDir, path.join(resourcesDir, '.next', 'static'), { recursive: true })
-  if (existsSync(publicDir)) {
-    cpSync(publicDir, path.join(resourcesDir, 'public'), { recursive: true })
-  }
+  copyTree(standaloneDir, resourcesDir)
+  copyTree(staticDir, resourcesDir, '.next/static')
+  if (existsSync(publicDir)) copyTree(publicDir, resourcesDir, 'public')
   if (!existsSync(typescriptLspSourceDir)) {
     throw new Error(`TypeScript 7 LSP runtime not found at ${typescriptLspSourceDir} — run \`npm install\` first.`)
   }
-  cpSync(typescriptLspSourceDir, path.join(resourcesDir, 'typescript-lsp'), { recursive: true })
+  copyTree(typescriptLspSourceDir, resourcesDir, 'typescript-lsp')
+  run(process.execPath, ['scripts/checkPackage.mjs', 'desktop'], { cwd: repoRoot })
 
   console.log('[prepare-desktop] compiling AHP sidecar with bun build --compile...')
   mkdirSync(binariesDir, { recursive: true })
@@ -135,6 +112,8 @@ function main() {
       // Pins each embedded worker at its repository path (tui/opentui/workerUrl.ts).
       '--root',
       '.',
+      // Playwright's optional BiDi adapter isn't used by the Chromium CDP preview.
+      '--external', 'chromium-bidi',
       '--compile',
       '--outfile',
       tuiOutfile,

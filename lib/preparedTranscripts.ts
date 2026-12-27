@@ -18,12 +18,12 @@ const short = (value: string) => createHash('sha256').update(value).digest('hex'
 const sessionPrefix = (sessionId: string) => `${short(sessionId)}-`
 
 export type PreparedKey = { sessionId: string; variant: string }
-const fileFor = ({ sessionId, variant }: PreparedKey) => path.join(DIRECTORY, `${sessionPrefix(sessionId)}${short(variant)}`)
+const fileFor = ({ sessionId, variant }: PreparedKey) => path.join(/* turbopackIgnore: true */ DIRECTORY, `${sessionPrefix(sessionId)}${short(variant)}`)
 
 export async function readPreparedTranscript(key: PreparedKey): Promise<Uint8Array | null> {
   const file = fileFor(key)
   try {
-    const bytes = await readFile(file)
+    const bytes = await readFile(/* turbopackIgnore: true */ file)
     // The oldest by this date go first.
     void utimes(file, new Date(), new Date()).catch(() => {})
     return bytes

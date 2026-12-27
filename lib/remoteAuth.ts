@@ -25,7 +25,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { isLocalPeer } from './peerHeader'
+import { isLocalPeer, isSecurePeer } from './peerHeader'
 
 export function isLocalOrigin(origin: string): boolean {
   try {
@@ -452,6 +452,7 @@ export async function evaluateRequestTrust(request: TrustableRequest): Promise<T
   if (isLocalPeer(request.headers) && (!origin || isLocalOrigin(origin))) {
     return { trusted: true, scope: 'full', source: 'local', sessionId: null }
   }
+  if (!isSecurePeer(request.headers) && !isLocalPeer(request.headers)) return UNTRUSTED
   const userAgent = request.headers.get('user-agent')
   const header = request.headers.get('authorization') ?? ''
   const bearer = /^Bearer /i.test(header) ? header.slice(7) : null

@@ -58,6 +58,8 @@ try {
   // A forwarded caller omitting Origin used to read and drive everything.
   const away = { 'x-forwarded-for': '192.168.1.20' }
   assert.equal(await status('GET', away), 403)
+  assert.equal(await status('GET', { 'x-forwarded-proto': 'https' }), 403, 'a local TLS proxy must authenticate')
+  assert.equal(await status('GET', { ...away, 'x-forwarded-proto': 'https' }), 403, 'TLS alone grants no scope')
   assert.equal(await status('POST', away), 403)
   assert.equal(await status('GET', { ...away, origin: 'http://localhost:3000' }), 403, 'forged Origin')
   assert.equal(await status('GET', { ...away, ...localPeerHeaders() }), 403, 'forged peer header')

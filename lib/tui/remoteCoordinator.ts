@@ -43,7 +43,7 @@ function pairedMachine(target: RemoteCoordinatorTarget): WatchedMachine {
 
 async function jsonAt<T>(machine: WatchedMachine, route: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${machine.baseUrl}${route}`, {
-    ...init, headers: { 'Content-Type': 'application/json', ...machineHeaders(machine) },
+    ...init, redirect: 'error', headers: { 'Content-Type': 'application/json', ...machineHeaders(machine) },
     signal: AbortSignal.timeout(MACHINE_READ_TIMEOUT_MS), cache: 'no-store',
   })
   if (response.status === 401 || response.status === 403) throw new Error('Remote access denied or credential revoked · re-add the machine with the required scope')

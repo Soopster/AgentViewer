@@ -42,7 +42,7 @@ export async function discoverSkillRoots(cwd: string, context: SkillsContext): P
     const label = `${instance.displayName} (${instance.id})`
     const user = (root: string) => add(root, 'user', `${instance.displayName} user skills`, label)
     const local = (folder: string) => add(path.join(project, folder, 'skills'), 'project', `${instance.displayName} project skills`, label)
-    if (instance.provider === 'claude') { user(path.join(expand(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), home, project), 'skills')); local('.claude') }
+    if (instance.provider === 'claude') { user(path.join(expand(env.CLAUDE_CONFIG_DIR || path.join(/* turbopackIgnore: true */ home, '.claude'), home, project), 'skills')); local('.claude') }
     if (instance.provider === 'codex') { user(path.join(expand(env.CODEX_HOME || path.join(home, '.codex'), home, project), 'skills')); local('.codex') }
     if (instance.provider === 'pi') { user(path.join(expand(env.PI_CODING_AGENT_DIR || path.join(home, '.pi', 'agent'), home, project), 'skills')); local('.pi') }
     if (instance.provider === 'opencode') { user(path.join(expand(env.OPENCODE_CONFIG_DIR || path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'opencode'), home, project), 'skills')); local('.opencode') }

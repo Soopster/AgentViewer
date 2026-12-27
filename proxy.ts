@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { evaluateRequestTrust, isLocalOrigin } from '@/lib/remoteAuth'
 import { requiredScopeFor } from '@/lib/routeScopes'
-import { isLocalPeer } from '@/lib/peerHeader'
+import { isLocalPeer, isSecurePeer } from '@/lib/peerHeader'
 import { installPeerGuard } from '@/lib/peerGuard'
 
 // Also done at startup by instrumentation.ts. Repeated here because a dev server
@@ -23,7 +23,40 @@ function corsHeaders(origin: string): HeadersInit {
   }
 }
 
+function pageResponse(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
+  const policy = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' blob: 'wasm-unsafe-eval'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https: http:",
+    "font-src 'self' data:",
+    "media-src 'self' blob: data:",
+    "worker-src 'self' blob:",
+    "connect-src 'self' ws: wss: https: http://localhost:* http://127.0.0.1:*",
+    "frame-src 'self' https: http: blob:",
+    "frame-ancestors 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+  ].join('; ')
+  const headers = new Headers(request.headers)
+  headers.set('x-nonce', nonce)
+  headers.set('Content-Security-Policy', policy)
+  const response = NextResponse.next({ request: { headers } })
+  response.headers.set('Content-Security-Policy', policy)
+  return response
+}
+
 export async function proxy(request: NextRequest) {
+  if (!isLocalPeer(request.headers) && !isSecurePeer(request.headers)) {
+    return NextResponse.json({ error: 'Remote access requires HTTPS' }, { status: 403 })
+  }
+
+  if (!request.nextUrl.pathname.startsWith('/api/') && request.nextUrl.pathname !== '/api') {
+    return pageResponse(request)
+  }
+
   // A2A is an explicitly enabled, bearer-authenticated external facade. It
   // must accept non-local origins; handleA2AHttpRequest owns its auth gate.
   if (request.nextUrl.pathname === '/api/a2a' || request.nextUrl.pathname.startsWith('/api/a2a/')) {
@@ -88,5 +121,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: '/api/:path*',
+  matcher: ['/api/:path*', '/', '/agents', '/analytics', '/pair', '/terminal'],
 }

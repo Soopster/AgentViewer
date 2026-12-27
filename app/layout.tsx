@@ -1,3 +1,4 @@
+import { headers } from 'next/headers'
 import type { Metadata } from 'next'
 import { Atkinson_Hyperlegible, Inter, Lexend, Merriweather, Noto_Sans, Open_Sans, Roboto, Source_Sans_3 } from 'next/font/google'
 import './globals.css'
@@ -79,13 +80,14 @@ const THEMES_HREF = `/themes.css?v=${createHash('sha256').update(bundledThemeSty
 // Safe: this is a static literal, not user-supplied content.
 const themeScript = `(function(){try{var v=${JSON.stringify(THEME_CATEGORIES)};var t=localStorage.getItem('theme');try{var vt=JSON.parse(localStorage.getItem('agentViewer:viewStyle')||'{}').viewTheme;if(Object.prototype.hasOwnProperty.call(v,vt))t=vt;}catch{}if(t&&Object.prototype.hasOwnProperty.call(v,t)){document.documentElement.dataset.theme=t;document.documentElement.dataset.themeCategory=v[t];}var f=${JSON.stringify(RENDER_FONT_IDS)};var rf=localStorage.getItem(${JSON.stringify(RENDER_FONT_STORAGE_KEY)});if(rf&&f.indexOf(rf)>=0){document.documentElement.dataset.renderFont=rf;}var c=${JSON.stringify(COLOR_TREATMENTS)};var ct=localStorage.getItem(${JSON.stringify(COLOR_TREATMENT_STORAGE_KEY)});if(ct&&c.indexOf(ct)>=0){document.documentElement.dataset.colorTreatment=ct;}}catch(e){}})()`
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get('x-nonce') ?? undefined
   return (
     <html lang="en" className={`${atkinson.variable} ${sourceSans.variable} ${merriweather.variable} ${lexend.variable} ${inter.variable} ${notoSans.variable} ${roboto.variable} ${openSans.variable}`} suppressHydrationWarning>
       <head>
         {/* Intentional blocking inline script: must run synchronously before first paint to prevent theme FOUC. Content is a static literal, not user input. */}
         {/* eslint-disable-next-line react-doctor/no-danger, react-doctor/nextjs-no-native-script */}
-        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body><RouteTransition>{children}</RouteTransition><ProviderLoadingToasts />
         {/* React hoists this into <head> and holds paint for it. Its precedence group follows the

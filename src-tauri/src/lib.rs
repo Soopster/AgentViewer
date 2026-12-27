@@ -293,27 +293,6 @@ fn kill_backend(app: &tauri::AppHandle) {
     }
 }
 
-/// Mirrors `bin/agent-viewer.mjs`'s `resolveWebHostname()`: the bind address
-/// is fixed for the process's lifetime, so this reads the same
-/// `.agent-viewer-data/remote-access.json` (relative to `cwd`, matching
-/// `lib/remoteAuth.ts`) once at spawn time. Toggling remote access in the
-/// running app updates the *auth* check immediately; the network bind only
-/// picks it up on the next launch.
-fn resolve_web_hostname(cwd: &std::path::Path) -> &'static str {
-    let state_file = cwd.join(".agent-viewer-data").join("remote-access.json");
-    let Ok(contents) = std::fs::read_to_string(state_file) else {
-        return "127.0.0.1";
-    };
-    let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&contents) else {
-        return "127.0.0.1";
-    };
-    if parsed.get("enabled").and_then(|v| v.as_bool()) == Some(true) {
-        "0.0.0.0"
-    } else {
-        "127.0.0.1"
-    }
-}
-
 /// Spawns the backend against a bundled packaged build: the traced
 /// `next-standalone/server.js` run directly with system Node, and the AHP
 /// Coordinator as a real Tauri sidecar (`bun build --compile`'d ahead of
@@ -366,7 +345,7 @@ fn spawn_packaged_backend(
         .current_dir(resources)
         .envs(envs)
         .env("PORT", port.to_string())
-        .env("HOSTNAME", resolve_web_hostname(resources))
+        .env("HOSTNAME", "127.0.0.1")
         .spawn()
         .map_err(|err| format!("failed to spawn packaged web server: {err}"))?;
     forward_events("web", web_rx);

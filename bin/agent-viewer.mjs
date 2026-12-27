@@ -2,7 +2,7 @@
 
 import { killProcessTree } from '../lib/processTree.mjs'
 import { spawn } from 'node:child_process'
-import { accessSync, constants as fsConstants, existsSync, readFileSync, statSync } from 'node:fs'
+import { accessSync, constants as fsConstants, existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CALLER_PROVIDER_ENV, callerAgentProvider, scrubInheritedAgentIdentity } from '../lib/inheritedIdentityEnv.mjs'
@@ -167,24 +167,9 @@ function parseArgs(rawArgs) {
   return { forwarded, port, legacy, attach, identity, ahpPort, noAhp, production, host, scope }
 }
 
-// The bind address is fixed for the process's lifetime (you can't rebind a
-// listening socket), so this reads the same state file lib/remoteAuth.ts's
-// enableRemoteAccess()/disableRemoteAccess() writes, once, at startup —
-// toggling remote access in the running app's UI updates the *auth* check
-// immediately, but only takes effect on the network bind after a restart.
+// HTTPS terminators such as Tailscale Serve connect over loopback.
 function resolveWebHostname(override) {
-  // An explicit --host is the whole point of the flag: the bind address should
-  // be a stated choice, not a side effect of whether remote auth happens to be
-  // toggled on. Without it, fall back to the historical inference below.
-  if (override) return override
-  try {
-    const stateFile = fileURLToPath(new URL('../.agent-viewer-data/remote-access.json', import.meta.url))
-    const state = JSON.parse(readFileSync(stateFile, 'utf8'))
-    if (state?.enabled === true) return '0.0.0.0'
-  } catch {
-    // No state file yet, or unreadable — default to the safe loopback-only bind.
-  }
-  return '127.0.0.1'
+  return override || '127.0.0.1'
 }
 
 function normalizeAttachUrl(attach) {
@@ -249,8 +234,7 @@ Options:
   --ahp-port <port>    AHP WebSocket port in web mode (default: web port + 1)
   --no-ahp             Disable the default AHP Coordinator sidecar
   --production         Run a built Next.js app with \`next start\`
-  --host <address>     Bind address in web mode (default: 127.0.0.1, or 0.0.0.0
-                       when remote access is already enabled)
+  --host <address>     Bind address in web mode (default: 127.0.0.1)
   --scope <scope>      Pairing scope for \`pair\`: full (default) or read-only
   --daemon             Host the work in a background daemon (started if needed) and
                        attach to it, so turns and teammates outlive this window.
@@ -475,11 +459,18 @@ async function runMachinesCommand(rawArgs) {
 async function runPairCommand(rawArgs) {
   const { attach, scope, port } = parseArgs(rawArgs)
   const base = normalizeAttachUrl(attach || port || process.env.AGENT_VIEWER_ATTACH || '3000')
+  const { allowsCredentials } = await import('../lib/secureTransport.mjs')
+  if (!allowsCredentials(base)) {
+    console.error('Remote pairing requires HTTPS')
+    process.exitCode = 1
+    return
+  }
   const requestedScope = scope === 'read-only' || scope === 'full' ? scope : 'full'
 
   let state
   try {
     const response = await fetch(new URL('/api/remote-access', base), {
+      redirect: 'error',
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'pair', scope: requestedScope }),
@@ -504,15 +495,15 @@ async function runPairCommand(rawArgs) {
     return
   }
 
-  const endpoints = Array.isArray(state.endpoints) ? state.endpoints : []
+  const endpoints = Array.isArray(state.endpoints) ? state.endpoints.filter(entry => entry.https) : []
   const chosen = endpoints.find((entry) => entry.id === state.defaultId) ?? endpoints[0]
   if (!chosen) {
-    console.error('No reachable network address — connect this machine to a network and retry.')
+    console.error('Remote pairing requires HTTPS. Enable Tailscale Serve or configure AGENT_VIEWER_REMOTE_ORIGIN.')
     process.exitCode = 1
     return
   }
 
-  const origin = chosen.https ? `https://${chosen.host}` : `http://${chosen.host}:${state.port}`
+  const origin = `https://${chosen.host}`
   // The code rides in the fragment so it never reaches the server; see
   // app/pair/page.tsx.
   const url = `${origin}/pair#token=${encodeURIComponent(state.pairing.token)}`
@@ -534,7 +525,7 @@ async function runPairCommand(rawArgs) {
     console.log('Other addresses this machine answers on:')
     for (const entry of endpoints) {
       if (entry.id === chosen.id) continue
-      const other = entry.https ? `https://${entry.host}` : `http://${entry.host}:${state.port}`
+      const other = `https://${entry.host}`
       console.log(`  ${other}  (${entry.label})`)
     }
   }

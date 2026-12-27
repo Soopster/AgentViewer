@@ -8,6 +8,7 @@
 import type { ProtocolRun, ProtocolRunSnapshot } from '../agentProtocol'
 import { machineHeaders, readMachines, type StoredMachine } from '../machines.mjs'
 import { subscribeProtocolRunChangesAt } from './remote'
+import { allowsCredentials } from '../secureTransport.mjs'
 
 export type WatchedMachine = Pick<StoredMachine, 'name' | 'baseUrl' | 'credential'> & { scope?: StoredMachine['scope'] }
 export type MachineRoster = {
@@ -26,7 +27,7 @@ export function listWatchedMachines(): WatchedMachine[] {
 }
 
 async function machineJson<T>(machine: WatchedMachine, route: string, deadline: AbortSignal): Promise<T> {
-  const response = await fetch(`${machine.baseUrl}${route}`, { headers: machineHeaders(machine), signal: deadline })
+  const response = await fetch(`${machine.baseUrl}${route}`, { headers: machineHeaders(machine), redirect: 'error', signal: deadline })
   if (response.status === 401 || response.status === 403) {
     throw new Error('credential revoked or expired · re-add it with `agent-viewer machines`')
   }
@@ -57,5 +58,6 @@ export async function readMachineRoster(machine: WatchedMachine, limit: number, 
 
 /** Push refreshes for one machine; any change (or a reconnect) means re-read it. */
 export function subscribeMachineRunChanges(machine: WatchedMachine, onChange: () => void): () => void {
+  if (!allowsCredentials(machine.baseUrl)) return () => {}
   return subscribeProtocolRunChangesAt(machine.baseUrl, machineHeaders(machine), () => onChange(), onChange)
 }

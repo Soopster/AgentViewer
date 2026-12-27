@@ -114,7 +114,7 @@ try {
   machines.writeMachines([{ ...a, scope: 'read-only', credential: a.readOnly }, b])
   assert.match((await remote.readRemoteCoordinator(target(a))).writeReason!, /Read-only/)
   await assert.rejects(remote.sendRemoteCoordinatorRequest(target(a), { ...request, requestId: 'read-only-denied' }), /Read-only/)
-  const denied = await fetch(`${a.baseUrl}/api/sessions/shared-lead-session/coordination`, { method: 'POST', headers: { ...machines.machineHeaders({ credential: a.readOnly }), 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'codex', action: 'message', to: 'shared-agent', detail: 'Forbidden input', requestId: 'forged-full' }) })
+  const denied = await fetch(`${a.baseUrl}/api/sessions/shared-lead-session/coordination`, { method: 'POST', headers: { ...machines.machineHeaders({ baseUrl: a.baseUrl, credential: a.readOnly }), 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'codex', action: 'message', to: 'shared-agent', detail: 'Forbidden input', requestId: 'forged-full' }) })
   assert.equal(denied.status, 403, 'daemon proxy rejects a read-only credential despite a forged client scope')
   machines.writeMachines([a, b])
 

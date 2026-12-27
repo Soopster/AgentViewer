@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { REMOTE_ACCESS_COOKIE, consumePairing } from '@/lib/remoteAuth'
 
+import { isLocalPeer, isSecurePeer } from '@/lib/peerHeader'
+
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30 // 30 days; revoking invalidates sooner
 
 /** One-time exchange: a client presents its single-use pairing token once
@@ -12,6 +14,9 @@ const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30 // 30 days; revoking invalidate
  *  The pairing token burns here, so the QR cannot pair a second device and a
  *  copy of it lifted from history or a log is already spent. */
 export async function POST(request: NextRequest) {
+  if (!isSecurePeer(request.headers) && !isLocalPeer(request.headers)) {
+    return NextResponse.json({ error: 'Remote pairing requires HTTPS' }, { status: 403 })
+  }
   const authorization = request.headers.get('authorization') ?? ''
   const token = /^Bearer /i.test(authorization) ? authorization.slice(7) : ''
   const paired = token
@@ -27,6 +32,7 @@ export async function POST(request: NextRequest) {
 
   const response = NextResponse.json({ ok: true, scope: paired.session.scope, device: paired.session })
   response.cookies.set(REMOTE_ACCESS_COOKIE, paired.credential, {
+    secure: true,
     httpOnly: true,
     sameSite: 'lax',
     path: '/',

@@ -30,6 +30,8 @@ try {
         if (body.operation === 'render') return json({ view: { title: `Board v${revision}`, blocks: [{ type: 'button', label: 'Pending old action', action: 'late' }] } })
         if (body.action === 'late') { await new Promise(resolve => { release = resolve }); return json({ appEffects: [{ type: 'command', id: 'git' }] }) }
       }
+      // Exercise the production ban on evaluated JavaScript during reload.
+      res.setHeader('Content-Security-Policy', "script-src 'self' blob:")
       res.setHeader('content-type', req.url === '/fixture.js' ? 'text/javascript' : 'text/html'); res.end(req.url === '/fixture.js' ? script : '<!doctype html><div id="root"></div><script src="/fixture.js"></script>')
     } catch (error) { res.statusCode = 400; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ error: error.message })) }
   })

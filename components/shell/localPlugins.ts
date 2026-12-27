@@ -91,14 +91,13 @@ setModViewService({
     if (!response.ok) throw new Error(`Could not load ${view.pluginId}'s component (${response.status})`)
     const url = URL.createObjectURL(new Blob([await response.text()], { type: 'text/javascript' }))
     try {
-      const exported = await importAtRuntime(url)
+      const exported = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)
       return readModComponentViews(exported, React)[view.viewId] ?? null
     } finally {
       URL.revokeObjectURL(url)
     }
   },
 })
-const importAtRuntime = new Function('url', 'return import(url)') as (url: string) => Promise<unknown>
 
 /** Apply the daemon's `local` section of GET /api/plugins. Manifests are re-validated, never trusted. */
 export function applyWebLocalPlugins(value: unknown): void {

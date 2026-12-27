@@ -12,6 +12,7 @@
 // client-side, spends it once, and strips it from the address bar so it
 // doesn't linger in browser history either.
 
+import { allowsCredentials } from '@/lib/secureTransport.mjs'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
@@ -45,10 +46,16 @@ export default function PairPage() {
     // Spend-once: drop it from the address bar before the request resolves.
     window.history.replaceState(null, '', window.location.pathname)
 
+    if (!allowsCredentials(window.location.href)) {
+      setStatus('error')
+      setMessage('Remote pairing requires HTTPS. Generate a new code using an HTTPS address.')
+      return
+    }
+
     let cancelled = false
     let redirectTimer: number | null = null
     fetch('/api/remote/handshake', {
-      method: 'POST',
+      method: 'POST', redirect: 'error',
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(async (res) => {

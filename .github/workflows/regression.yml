@@ -25,10 +25,14 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run tui:check
+      - run: npm run prepack
+      - run: npm run security:smoke
       - name: Run regressions with the runner's Chrome
         run: |
           chrome="$(command -v google-chrome)"
-          PLAYWRIGHT_CHROMIUM_EXECUTABLE="$chrome" npm run regression
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$chrome"
+          npm run mods:reload:web:smoke
+          npm run regression
 
   macos-capture:
     runs-on: macos-15

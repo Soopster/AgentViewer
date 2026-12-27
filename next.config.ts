@@ -5,6 +5,15 @@ const nextConfig: NextConfig = {
   // desktop sidecar); keep serverExternalPackages/node:sqlite indirection
   // working under standalone tracing — see CLAUDE.md's node:sqlite note.
   output: 'standalone',
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: '/:path*', headers: [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+      { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), payment=(), usb=()' },
+    ] }]
+  },
   outputFileTracingIncludes: {
     '/api/proof': ['./lib/proof/*.mjs'],
     // Code Graph loads its grammar wasm by path at run time.

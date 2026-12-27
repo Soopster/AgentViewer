@@ -22,7 +22,7 @@ process.env.CLAUDE_CONFIG_DIR = path.join(workspace, 'claude-home')
 process.env.CODEX_HOME = path.join(workspace, 'codex-home')
 
 // ── A stand-in daemon ─────────────────────────────────────────────────────
-let state = { enabled: false, pairing: null as null | { id: string; token: string; scope: string; expiresAt: string }, sessions: [{ id: 'dev-1', label: 'Pixel phone', scope: 'full', createdAt: '2026-11-01T00:00:00Z', lastSeenAt: null, userAgent: null }], port: 3917, endpoints: [{ id: 'lan', kind: 'lan', host: '192.168.1.20', source: 'en0', https: false, label: 'LAN' }], defaultId: 'lan' }
+let state = { enabled: false, pairing: null as null | { id: string; token: string; scope: string; expiresAt: string }, sessions: [{ id: 'dev-1', label: 'Pixel phone', scope: 'full', createdAt: '2026-11-01T00:00:00Z', lastSeenAt: null, userAgent: null }], port: 3917, endpoints: [{ id: 'tls', kind: 'tunnel', host: 'av.test', source: 'proxy', https: true, label: 'HTTPS' }], defaultId: 'tls' }
 const server = createServer((request, response) => {
   let body = ''
   request.on('data', chunk => { body += chunk })
@@ -64,7 +64,7 @@ try {
   await settle(800)
   await waitFor('the remote access view opens off', () => screen().includes('Remote access is off') && screen().includes('Pixel phone'))
   await act(async () => { await setup.mockInput.typeText('e') })
-  await waitFor('e turns it on with a scannable code', () => screen().includes('TOKEN-123') && screen().includes('192.168.1.20:3917/pair#token=') && /[█▀▄]{6}/.test(screen()))
+  await waitFor('e turns it on with a scannable code', () => screen().includes('TOKEN-123') && screen().includes('https://av.test/pair#token=') && /[█▀▄]{6}/.test(screen()))
   await act(async () => { await setup.mockInput.typeText('x') })
   await waitFor('x revokes the selected device', () => screen().includes('PAIRED DEVICES · 0') && !screen().includes('Pixel phone'))
   console.log('Remote access: the TUI view turns pairing on, draws a QR code and URL, and revokes a device, against the daemon.')

@@ -52,8 +52,14 @@ function dropHeader(request: http.IncomingMessage, name: string): void {
 }
 
 function stamp(request: http.IncomingMessage, token: string): void {
-  const local = isSameMachinePeer(request)
-  const value = `${token} ${local ? 'local' : 'remote'}`
+  const peer = address(request.socket.remoteAddress ?? '')
+  // Only the local TLS terminator may attest to the outer connection.
+  // Classify before Next fills in forwarded headers. A proxy is never local.
+  const forwarded = request.headers['x-forwarded-proto']
+  const secure = ('encrypted' in request.socket && request.socket.encrypted === true)
+    || (isLoopback(peer) && forwarded === 'https')
+  const local = forwarded === undefined && isSameMachinePeer(request)
+  const value = `${token} ${local ? 'local' : secure ? 'https' : 'remote'}`
   // Whatever the client sent under this name is replaced.
   dropHeader(request, PEER_HEADER)
   // Compressing for a browser on this machine saves nothing and costs CPU on every response.
@@ -80,7 +86,7 @@ export function installPeerGuard(): void {
 }
 
 /** For smokes that call route handlers directly, with no server to stamp them. */
-export function localPeerHeaders(): Record<string, string> {
+export function localPeerHeaders(kind: 'local' | 'https' = 'local'): Record<string, string> {
   installPeerGuard()
-  return { [PEER_HEADER]: `${(globalThis as unknown as Record<symbol, string>)[PEER_TOKEN_KEY]} local` }
+  return { [PEER_HEADER]: `${(globalThis as unknown as Record<symbol, string>)[PEER_TOKEN_KEY]} ${kind}` }
 }

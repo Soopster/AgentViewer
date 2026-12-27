@@ -1,19 +1,5 @@
-// Every address this machine can plausibly be reached on, for the pairing QR.
-//
-// The previous model was a single `lanAddress()` returning the *first*
-// non-internal IPv4, which is wrong on any machine with more than one live
-// interface (Wi-Fi + Ethernet + a VPN + Docker's bridge all qualify), and
-// returns nothing at all inside a VM whose only address is on a host-only
-// network. Enumerating and *tagging* instead lets the UI offer a sensible
-// default while still exposing the others behind a "+N" expander.
-//
-// The chosen default is persisted **by kind, not by literal address**: a LAN
-// address changes every time DHCP hands out a new lease, so remembering
-// "192.168.1.47" would silently stop matching, while remembering "lan" keeps
-// resolving to the right interface across networks.
-
+// Pairing endpoints must terminate HTTPS before reaching the local listener.
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
-import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 
 export type EndpointKind = 'loopback' | 'lan' | 'private' | 'tunnel'
@@ -39,70 +25,6 @@ const KIND_PRIORITY: EndpointKind[] = ['lan', 'tunnel', 'private', 'loopback']
 
 function isKind(value: unknown): value is EndpointKind {
   return value === 'loopback' || value === 'lan' || value === 'private' || value === 'tunnel'
-}
-
-/** Interfaces whose addresses are a VPN/overlay rather than the local network.
- *  Tailscale hands out 100.64.0.0/10 (CGNAT) on a utun/tailscale device;
- *  WireGuard and friends follow the same shape. */
-function looksLikeTunnelInterface(name: string): boolean {
-  return /^(utun|tun|tap|wg|tailscale|ts)\d*/i.test(name)
-}
-
-function isCarrierGradeNat(address: string): boolean {
-  const [a, b] = address.split('.').map(Number)
-  return a === 100 && b >= 64 && b <= 127
-}
-
-function isRfc1918(address: string): boolean {
-  const [a, b] = address.split('.').map(Number)
-  if (a === 10) return true
-  if (a === 172 && b >= 16 && b <= 31) return true
-  if (a === 192 && b === 168) return true
-  return false
-}
-
-function isLinkLocal(address: string): boolean {
-  return address.startsWith('169.254.')
-}
-
-function classify(address: string, interfaceName: string, internal: boolean): EndpointKind {
-  if (internal) return 'loopback'
-  if (isCarrierGradeNat(address) || looksLikeTunnelInterface(interfaceName)) return 'tunnel'
-  if (isLinkLocal(address)) return 'private'
-  // RFC1918 is the common case; a directly-routable address on a real
-  // interface is reachable the same way, so it lands in the same bucket.
-  if (isRfc1918(address)) return 'lan'
-  return 'lan'
-}
-
-function describe(kind: EndpointKind, interfaceName: string): string {
-  if (kind === 'loopback') return 'This machine only'
-  if (kind === 'tunnel') return `VPN / tunnel (${interfaceName})`
-  if (kind === 'private') return `Link-local (${interfaceName})`
-  return `Local network (${interfaceName})`
-}
-
-/** IPv4 only, deliberately. IPv6 link-local addresses need a zone index to be
- *  usable in a URL (`http://[fe80::1%en0]`), which no phone QR scanner handles
- *  reliably; a global IPv6 address on a laptop is rare enough not to justify
- *  the extra shape here. Tunnels contribute DNS names via `extra` instead. */
-function enumerateInterfaces(): AdvertisedEndpoint[] {
-  const found: AdvertisedEndpoint[] = []
-  for (const [interfaceName, entries] of Object.entries(networkInterfaces())) {
-    for (const entry of entries ?? []) {
-      if (entry.family !== 'IPv4') continue
-      const kind = classify(entry.address, interfaceName, entry.internal)
-      found.push({
-        id: `${kind}:${entry.address}`,
-        kind,
-        host: entry.address,
-        source: interfaceName,
-        https: false,
-        label: describe(kind, interfaceName),
-      })
-    }
-  }
-  return found
 }
 
 interface EndpointPreferences {
@@ -157,15 +79,25 @@ export async function listAdvertisedEndpoints(
 ): Promise<EndpointListing> {
   const { defaultKind } = await readPreferences()
   const seen = new Set<string>()
-  const endpoints = [...extra, ...enumerateInterfaces()].filter((entry) => {
+  const configured = process.env.AGENT_VIEWER_REMOTE_ORIGIN?.trim()
+  const endpoints = [...extra]
+  if (configured) {
+    const url = new URL(configured)
+    if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+      throw new Error('AGENT_VIEWER_REMOTE_ORIGIN must be an HTTPS origin')
+    }
+    endpoints.unshift({ id: url.origin, host: url.host, https: true, kind: 'tunnel', source: 'proxy', label: 'HTTPS proxy' })
+  }
+  const secure = endpoints.filter((entry) => {
+    if (!entry.https) return false
     if (seen.has(entry.id)) return false
     seen.add(entry.id)
     return true
   })
-  endpoints.sort((left, right) => rank(left, defaultKind) - rank(right, defaultKind))
+  secure.sort((left, right) => rank(left, defaultKind) - rank(right, defaultKind))
   return {
-    endpoints,
-    defaultId: endpoints[0]?.id ?? null,
+    endpoints: secure,
+    defaultId: secure[0]?.id ?? null,
     preferredKind: defaultKind,
   }
 }

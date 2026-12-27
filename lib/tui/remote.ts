@@ -13,11 +13,13 @@
 // on filesystem paths, so remote attach assumes the daemon shares the machine
 // (or the mounts) with the TUI.
 
+import { allowsCredentials } from '../secureTransport.mjs'
 import type { DaemonStatus } from '../daemonProtocol'
 
 export function getAttachBaseUrl(): string | null {
   const raw = process.env.AGENT_VIEWER_ATTACH
   if (!raw || !raw.trim()) return null
+  if (!allowsCredentials(raw.trim())) throw new Error('Remote attach requires HTTPS')
   return raw.trim().replace(/\/+$/, '')
 }
 
@@ -54,6 +56,7 @@ export function subscribeProtocolRunChangesAt(
     while (!stopped) {
       try {
         const response = await fetch(`${baseUrl}/api/agent-protocol/runs/changes`, {
+          redirect: 'error',
           headers: { ...headers, Accept: 'text/event-stream' },
           signal: controller.signal,
         })
@@ -142,6 +145,7 @@ async function remoteResponse(path: string, init?: RequestInit, conditional = fa
   if (!base) throw new Error('Not attached to a daemon (AGENT_VIEWER_ATTACH is unset)')
   const response = await fetch(`${base}${path}`, {
     ...init,
+    redirect: 'error',
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   })
   if (!response.ok && !(conditional && response.status === 304)) {
@@ -160,6 +164,7 @@ export async function remoteStream(path: string, body: unknown, signal?: AbortSi
   if (!base) throw new Error('Not attached to a daemon (AGENT_VIEWER_ATTACH is unset)')
   return fetch(`${base}${path}`, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body ?? {}),
     signal,

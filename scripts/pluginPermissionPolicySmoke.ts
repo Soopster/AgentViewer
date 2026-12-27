@@ -20,6 +20,9 @@ try {
   ])
   assert.equal((await host.permission({ target, request }))?.decision, 'deny')
   assert.deepEqual(calls, ['policy'])
+  const denied = await host.permission({ target, request, fallbackAllow: { pluginId: 'research' } })
+  assert.equal(denied?.decision, 'deny', 'a fallback grant cannot override an explicit policy denial')
+  assert.deepEqual(calls, ['policy', 'policy'], 'automation must not run after a denial')
   const combined = hostFor([
     { id: 'policy-smoke-allow', mode: 'policy', run: () => ({ decision: 'allow' }) },
     { id: 'policy-smoke-deny-2', mode: 'policy', order: 1, run: () => ({ decision: 'deny' }) },

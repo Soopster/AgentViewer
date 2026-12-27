@@ -29,8 +29,9 @@ export type PluginRemoteAccessService = {
 /** The URL a phone scans: the code rides in the fragment, never reaching a server log. */
 export function remotePairingUrl(state: RemoteAccessView): string | null {
   if (!state.pairing) return null
-  const endpoint = state.endpoints.find(entry => entry.id === state.defaultId) ?? state.endpoints[0]
+  const secure = state.endpoints.filter(entry => entry.https)
+  const endpoint = secure.find(entry => entry.id === state.defaultId) ?? secure[0]
   if (!endpoint) return null
-  const origin = endpoint.https ? `https://${endpoint.host}` : `http://${endpoint.host}:${state.port}`
+  const origin = `https://${endpoint.host}`
   return `${origin}/pair#token=${encodeURIComponent(state.pairing.token)}`
 }

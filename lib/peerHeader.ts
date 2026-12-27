@@ -8,3 +8,9 @@ export function isLocalPeer(headers: { get(name: string): string | null }): bool
   const token = (globalThis as unknown as Record<symbol, unknown>)[PEER_TOKEN_KEY]
   return typeof token === 'string' && headers.get(PEER_HEADER) === `${token} local`
 }
+
+/** Only the socket guard can stamp a verified TLS connection. */
+export function isSecurePeer(headers: { get(name: string): string | null }): boolean {
+  const token = (globalThis as unknown as Record<symbol, unknown>)[PEER_TOKEN_KEY]
+  return typeof token === 'string' && headers.get(PEER_HEADER) === `${token} https`
+}

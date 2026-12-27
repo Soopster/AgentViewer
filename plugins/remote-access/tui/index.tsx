@@ -85,7 +85,7 @@ function RemoteAccess({ services, theme, accent, width, height, placement, regis
             <text key="scope" fg={theme.muted}>{`Scan with a phone (${state.pairing!.scope}, single use, expires in ${expires}m):`}</text>,
             ...qrLines.map((line, index) => <text key={`qr${index}`} fg={theme.text} wrapMode="none">{line}</text>),
             <text key="url" fg={theme.cyan} wrapMode="word" width={innerW}>{url}</text>,
-          ] : state?.enabled ? <text fg={theme.muted}>No live code. Press p for one (r for read-only).</text> : null}
+          ] : state?.enabled ? <text fg={theme.muted}>{state.endpoints.some(entry => entry.https) ? 'No live code. Press p for one (r for read-only).' : 'HTTPS required. Enable Tailscale Serve or set AGENT_VIEWER_REMOTE_ORIGIN.'}</text> : null}
           {state ? <text fg={theme.cyan}>{`┄ PAIRED DEVICES · ${devices.length}`}</text> : null}
           {devices.map((device, index) => (
             <box key={device.id} id={`remote-device:${device.id}`} backgroundColor={index === cursor ? theme.surface3 : theme.surface} onMouseDown={() => setCursor(index)}>

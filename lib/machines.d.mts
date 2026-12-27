@@ -17,4 +17,4 @@ export declare function addMachine(options: {
   fetchImpl?: typeof fetch
 }): Promise<{ name: string; baseUrl: string; scope: 'read-only' | 'full' }>
 export declare function removeMachine(name: string, root?: string): boolean
-export declare function machineHeaders(machine: Pick<StoredMachine, 'credential'>): Record<string, string>
+export declare function machineHeaders(machine: Pick<StoredMachine, 'credential' | 'baseUrl'>): Record<string, string>

@@ -9,11 +9,6 @@
 // (see app/pair/page.tsx), which the phone exchanges for its own device
 // session. One device's revoke therefore leaves the others paired.
 //
-// The bind address (loopback-only vs LAN-visible) is fixed for the running
-// process's lifetime — see bin/agent-viewer.mjs's resolveWebHostname() and
-// src-tauri/src/lib.rs's resolve_web_hostname(). Toggling here updates the
-// *auth* check immediately (lib/remoteAuth.ts reads its state file fresh
-// each request); the network port itself only opens/closes after a restart.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { QrCode, ShieldOff, Smartphone, Trash2, X } from 'lucide-react'
@@ -131,7 +126,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
   const countdown = state?.pairing ? formatCountdown(state.pairing.expiresAt, now) : null
   const pairingLive = countdown !== null
 
-  const endpoints = useMemo(() => state?.endpoints ?? [], [state])
+  const endpoints = useMemo(() => state?.endpoints.filter(entry => entry.https) ?? [], [state])
   // The selection is by id, but it falls back through the server's default so
   // an interface disappearing (unplugged cable, VPN down) can't strand the QR.
   const selectedEndpoint = useMemo(
@@ -242,7 +237,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
               Remote access
             </div>
             <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--text-3)' }}>
-              Pair a phone on your LAN — off by default
+              Pair a phone over HTTPS — off by default
             </div>
           </div>
           <button type="button" className="av-hover-control" onClick={onClose} title="Close" style={iconButtonStyle}>
@@ -307,7 +302,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
 
               {justChanged ? (
                 <div style={{ fontFamily: SANS, fontSize: 11.5, color: 'var(--amber)', background: 'color-mix(in srgb, var(--amber) 12%, var(--surface-2))', border: '1px solid color-mix(in srgb, var(--amber) 30%, var(--border))', borderRadius: 8, padding: '8px 10px', lineHeight: 1.4 }}>
-                  Pairing already reflects this change. The network port itself only opens or closes after you restart Agent Viewer.
+                  Access settings updated. Remote devices require HTTPS.
                 </div>
               ) : null}
 
@@ -345,7 +340,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
 
                   {endpoints.length === 0 ? (
                     <div style={{ fontFamily: SANS, fontSize: 12, color: 'var(--text-2)' }}>
-                      No reachable address detected — connect this machine to Wi-Fi/Ethernet to pair a device.
+                      Enable Tailscale Serve or configure AGENT_VIEWER_REMOTE_ORIGIN for your HTTPS proxy.
                     </div>
                   ) : pairingLive && qrDataUrl ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '4px 0' }}>

@@ -373,7 +373,11 @@ Rendering knobs: `AGENT_VIEWER_TUI_MAX_FPS` (10–240; default 120, 60 on Window
 
 ## Remote access
 
-Off by default. `agent-viewer pair` (or the Remote Access panel) mints a single-use, ~10-minute pairing code shown as a QR; the paired device receives its own session credential, stored only as a hash and revocable individually. Devices are either `full` or `read-only`, and what read-only may reach is declared per API route in `lib/routeScopes.ts` (undeclared routes are write-only). Cross-origin mutations to `/api/*` are blocked.
+Remote access starts disabled. The CLI and packaged desktop server listen on loopback by default, including after you enable pairing. Local clients can still use HTTP on localhost, 127.0.0.1 or [::1].
+
+For other devices, enable **Tailscale Serve** in Remote Access, or set `AGENT_VIEWER_REMOTE_ORIGIN=https://viewer.example.org` before starting the server. This variable advertises an existing HTTPS origin. You must configure the TLS proxy separately on the same machine, forward to the loopback listener, preserve the original host, overwrite `X-Forwarded-Proto` with `https` for TLS requests and set `X-Forwarded-For` to the client address. Keep the backend port private. Never pass client-supplied forwarding headers through unchanged.
+
+Use `agent-viewer pair --scope read-only` or the Remote Access panel to generate a single-use QR code. Each device gets a separate revocable credential. The server stores its hash. Full access permits session controls and read-only access follows `lib/routeScopes.ts`. Revoke old HTTP pairings and pair again over HTTPS. Remove and re-add stored machines that still point to LAN HTTP addresses.
 
 ## Local data
 
@@ -388,6 +392,8 @@ POST /api/session-index/rebuild
 ```
 
 ## Development
+
+Desktop builds require Rust 1.92 or later. The Security workflow runs npm and Cargo audits, CodeQL and pull request dependency review. Dependabot groups weekly updates. Check all three JavaScript lockfiles together when reviewing dependency changes.
 
 Run `npm run regression` for synthetic provider event and transcript replay, process-exit recovery, route permissions, plugin boundaries and local Chrome integration tests. The focused commands are `npm run provider:replay`, `npm run recovery:smoke` and `npm run browser:smoke`. The GitHub Actions regression workflow also checks Web and OpenTUI types and macOS capture syntax. Provider fixtures use no live accounts.
 
@@ -405,6 +411,7 @@ There is no unit-test runner; verification is type-checking plus smoke suites:
 npx tsc --noEmit            # web and shared code
 npm run tui:check           # OpenTUI
 npm run composer:smoke      # fast, no network
+npm run security:smoke      # pairing, remote scopes, plugin permissions and native guards
 npm run routes:smoke        # remote-access scope table covers every route
 npm run adapters:smoke      # every provider's read path against your local sessions
 npm run plugins:smoke       # plugin boundaries
@@ -416,6 +423,12 @@ npm run tui:smoke           # terminal app (slow)
 ```
 
 Performance and memory harnesses for the terminal app include `tui:navperf`, `tui:inputperf`, `tui:editortypingperf`, `tui:memrun` and `tui:memphases`. Contributor guidance, including the load-bearing design rules, is in [CLAUDE.md](CLAUDE.md).
+
+### Packaging checks
+
+Run `npm run prepack` to check npm's file selection and `npm run security:smoke` to test nested workspace folders, static assets and symlinks. Use `npm run build` to assemble the standalone distribution. Raw Next output can contain local files until the final packaging step runs. For desktop releases, run `npm run desktop:build` from a clean checkout. Tauri checks the staged server and frontend before building and bundling.
+
+Distribute only freshly built artifacts. Running a server or desktop app can create local data inside its working directory. Avoid repackaging a previously launched app or an old Cargo target directory.
 
 ## Troubleshooting
 

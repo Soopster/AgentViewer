@@ -61,7 +61,7 @@ export async function discoverInstructions(cwd: string, context: InstructionsCon
     const env = { ...context.environment, ...instance.environment }, home = env.HOME || env.USERPROFILE || context.home, label = `${instance.displayName} (${instance.id})`
     const root = (value: string) => expand(value, home, cwd)
     if (instance.provider === 'claude') {
-      const base = root(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'))
+      const base = root(env.CLAUDE_CONFIG_DIR || path.join(/* turbopackIgnore: true */ home, '.claude'))
       await add(path.join(base, 'CLAUDE.md'), 'user', [label], 'User instructions across projects.', true)
       ruleRoots.push({ path: path.join(base, 'rules'), scope: 'user', consumers: [label], kind: 'claude' })
     }

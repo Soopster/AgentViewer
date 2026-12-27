@@ -1,3 +1,4 @@
+import { allowsCredentials } from '../../../lib/secureTransport.mjs'
 import { getAttachBaseUrl } from '../../../lib/tui/remote'
 import type { PluginRemoteAccessService, RemoteAccessView } from '../../../lib/plugins/remoteAccess'
 
@@ -10,9 +11,10 @@ function daemonUrl(): string {
 }
 
 async function call(path: string, init: RequestInit = {}): Promise<RemoteAccessView> {
+  if (!allowsCredentials(daemonUrl())) throw new Error('Remote pairing requires HTTPS')
   let response: Response
   try {
-    response = await fetch(`${daemonUrl()}${path}`, { ...init, headers: { 'content-type': 'application/json', ...(init.headers ?? {}) } })
+    response = await fetch(`${daemonUrl()}${path}`, { ...init, redirect: 'error', headers: { 'content-type': 'application/json', ...(init.headers ?? {}) } })
   } catch {
     throw new Error(`No Agent Viewer daemon at ${daemonUrl()}: start one with \`agent-viewer --daemon\` (pairing is with the daemon a phone can reach)`)
   }

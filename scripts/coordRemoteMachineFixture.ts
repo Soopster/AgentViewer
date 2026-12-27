@@ -42,6 +42,7 @@ db.prepare("UPDATE protocol_agents SET id = 'shared-agent' WHERE id = ?").run(jo
 db.close()
 await coord.recordProtocolEvent({ version: '1.0', runId: 'shared-run', agentId: 'shared-agent', type: 'message', to: 'lead', summary: `${label} question`, payload: { replyRequired: true } })
 
+const { localPeerHeaders } = await import('../lib/peerGuard')
 const { proxy } = await import('../proxy')
 const runRoute = await import('../app/api/agent-protocol/runs/[runId]/route')
 const listRoute = await import('../app/api/agent-protocol/runs/route')
@@ -54,6 +55,8 @@ let interrupts = 0
 const { serve } = await (0, eval)('import("bun")')
 const server = serve({ port: 0, hostname: '127.0.0.1', async fetch(raw: Request) {
   const request = new NextRequest(raw)
+  // Bun.serve does not run the Node socket guard. Model a TLS-terminated peer.
+  for (const [name, value] of Object.entries(localPeerHeaders('https'))) request.headers.set(name, value)
   const gate = await proxy(request)
   if (!gate.headers.get('x-middleware-next')) return gate
   const pathname = request.nextUrl.pathname
