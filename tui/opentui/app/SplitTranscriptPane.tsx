@@ -172,7 +172,7 @@ export type SplitPaneHandle = {
 // Sticky prompt header: the last user prompt whose card has scrolled above the
 // viewport's top edge. Read after paint because scroll position is not React
 // state; it sets state only on a change, so an idle window does not re-render.
-export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderable | null>, cards: TuiTranscriptCard[], enabled: boolean, includeContainingTurn = false): string | null {
+export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderable | null>, cards: TuiTranscriptCard[], enabled: boolean, includeContainingTurn = false, preferredKey: string | null = null): string | null {
   const renderer = useRenderer()
   const [stickyKey, setStickyKey] = useDistinctState<string | null>(null)
   useEffect(() => {
@@ -216,6 +216,12 @@ export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderabl
         if (top >= viewportBottom) break
         const key = row.id?.startsWith('card:') ? row.id.slice(5) : null
         const index = key === null ? undefined : positions.get(key)
+        // A jump can select an older prompt without moving the viewport at
+        // all. Keep that turn selected until its row scrolls out of sight.
+        if (key && key === preferredKey && index !== undefined && cards[index]?.role === 'user' && top + child.height > scrollTop) {
+          next = key
+          break
+        }
         if (includeContainingTurn && next === null && index !== undefined) {
           next = prompts.prompts[promptAt(prompts.offsets, index)]?.key ?? null
         }
@@ -226,7 +232,7 @@ export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderabl
     }
     read()
     return subscribeTranscriptEvent(renderer, 'frame', read)
-  }, [renderer, enabled, cards, scrollRef, includeContainingTurn])
+  }, [renderer, enabled, cards, scrollRef, includeContainingTurn, preferredKey])
   return stickyKey
 }
 
@@ -636,6 +642,10 @@ export function SplitTranscriptPaneInner({
   }, [key, session.provider, session.sessionId])
 
   const navigationHandle = useRef<SplitPaneHandle | null>(null)
+  // A cursor reveal can land at the bottom when the next prompt has a
+  // short reply. That layout scroll must not be interpreted as a wheel
+  // gesture that resumes following and skips to the newest prompt.
+  const promptJumpRef = useRef<string | null>(null)
   const selectPaneCard = useCallback((cardKey: string) => {
     setCursorKey(cardKey)
     onActivate(paneIndex)
@@ -664,6 +674,7 @@ export function SplitTranscriptPaneInner({
     }
     // An explicit move is revealed, even onto the card scrolling parked it on.
     const jumpCursor = (cardKey: string) => {
+      promptJumpRef.current = null
       scrollbackSyncedCursorKeyRef.current = null
       // Lightweight: a card older than what is loaded pages in, with a little above it.
       const { light, start } = lightRef.current
@@ -697,6 +708,7 @@ export function SplitTranscriptPaneInner({
       },
       pageRows: () => Math.max((scrollRef.current?.viewport.height ?? 3) - 2, 1),
       scrollByRows: (rows) => {
+        promptJumpRef.current = null
         const sb = scrollRef.current
         if (!sb) return
         const limit = maxScroll(sb)
@@ -1153,7 +1165,12 @@ export function SplitTranscriptPaneInner({
       return next
     })
   }
-  const stickyKey = useStickyPromptKey(scrollRef, allPaneCards, visible && (stickyHeaders || viewSpec.promptNavigation) && !lightView, viewSpec.promptNavigation)
+  // Lightweight panes mount a suffix. Navigate the whole loaded history so
+  // jumpCursor can page older turns in, even if the suffix has no prompt.
+  const navigationCards = lightStart > 0 ? fullPaneCards : allPaneCards
+  const stickyKey = useStickyPromptKey(scrollRef, allPaneCards, visible && (viewSpec.promptNavigation || (stickyHeaders && !lightView)),
+    viewSpec.promptNavigation, viewSpec.promptNavigation && !followTail ? cursorKey : null)
+  const navigationKey = viewSpec.promptNavigation ? stickyKey ?? cursorKey : cursorKey
   const turnFooter = useMemo(
     () => (!running && viewSpec.completedTurnHint && !(viewSpec.timingBeforeReply && viewPlainTurnSummary(viewSpec) && isFinalReply(allPaneCards.at(-1))) ? streamCompletedTurnHint(allPaneCards, viewPlainTurnSummary(viewSpec), viewSpec.timeFormat) : null),
     [running, viewSpec.timingBeforeReply, viewSpec.completedTurnHint, viewSpec.turnBoundaries, viewSpec.timeFormat, viewSpec.wording, allPaneCards],
@@ -1266,7 +1283,7 @@ export function SplitTranscriptPaneInner({
       const moved = lastTop >= 0 && (followTail ? scrollTop < lastTop && scrollHeight >= lastHeight : scrollTop !== lastTop)
       lastTop = scrollTop
       lastHeight = scrollHeight
-      if (moved) settleScrollRef.current(sb, scrollTop, Math.max(scrollHeight - sb.viewport.height, 0))
+      if (moved && (!promptJumpRef.current || promptJumpRef.current !== cursorKeyRef.current)) settleScrollRef.current(sb, scrollTop, Math.max(scrollHeight - sb.viewport.height, 0))
     }
     read()
     return subscribeTranscriptEvent(paneRenderer, 'frame', read)
@@ -1282,10 +1299,17 @@ export function SplitTranscriptPaneInner({
     scrollbackSyncedKeyRef: paneScrollbackLike ? scrollbackSyncedCursorKeyRef : undefined,
   })
   const jumpToMarker = useStableEvent((cardKey: string) => { onActivate(paneIndex); navigationHandle.current?.jumpToKey(cardKey, false) })
+  const jumpToPrompt = useStableEvent((cardKey: string) => {
+    jumpToMarker(cardKey)
+    promptJumpRef.current = cardKey
+    // Re-selecting the cursor after a manual scroll won't fire its effect.
+    if (cursorKeyRef.current === cardKey) scrollRef.current?.scrollChildIntoView(`card:${cardKey}`)
+  })
   // A scrollbar press or drag: scroll straight to a mounted card's row; an unmounted one is jumped to
   // (the window slides to it), and the drag's next move lands precisely once it is mounted.
   const seekScrollbar = useStableEvent((index: number, offset: number) => {
     onActivate(paneIndex)
+    promptJumpRef.current = null
     const card = allPaneCards[index]
     const sb = scrollRef.current
     if (!card || !sb) return
@@ -1305,12 +1329,12 @@ export function SplitTranscriptPaneInner({
   })
   const sinceIndex = useMemo(() => since ? firstCardIndex(allPaneCards, since.cardKey) : -1, [allPaneCards, since])
   const openOutline = useStableEvent(() => {
-    const rows = turnOutlineRows(allPaneCards, promptNavigationPreview)
+    const rows = turnOutlineRows(navigationCards, promptNavigationPreview)
     if (!rows.length) return
-    const { current } = promptNavigationState(allPaneCards, cursorKey, followTail)
+    const { current } = promptNavigationState(navigationCards, navigationKey, followTail)
     openTurnOutline({
-      owner: key, rows, index: current, partial: hiddenCount > 0,
-      onJump: cardKey => { onActivate(paneIndex); navigationHandle.current?.jumpToKey(cardKey, false) },
+      owner: key, rows, index: current, partial: hiddenCount > lightStart,
+      onJump: jumpToPrompt,
     })
   })
   const selectedWindow = useStableEvent(() => selected)
@@ -1410,9 +1434,9 @@ export function SplitTranscriptPaneInner({
         <WindowButton id={selected ? 'reader-window-close' : `split-pane-close:${paneIndex}`} label=" × " theme={theme} tone="danger" onPress={closeThisPane} />
       </box>
       {header ? <WindowChromeOutlet store={header} width={width} /> : null}
-      {navigationRows ? <PromptNavigation cards={allPaneCards} currentKey={stickyKey ?? cursorKey} following={followTail} width={innerWidth} reserveRight={frameless ? FULLSCREEN_EXIT_WIDTH : 0} theme={theme} onOutline={openOutline}
-        onJump={cardKey => { onActivate(paneIndex); navigationHandle.current?.jumpToKey(cardKey, false) }}
-        onLatest={() => { onActivate(paneIndex); const last = allPaneCards.at(-1); if (last) navigationHandle.current?.jumpToKey(last.key, true) }} /> : null}
+      {navigationRows ? <PromptNavigation cards={navigationCards} currentKey={navigationKey} following={followTail} width={innerWidth} reserveRight={frameless ? FULLSCREEN_EXIT_WIDTH : 0} theme={theme} onOutline={openOutline}
+        onJump={jumpToPrompt}
+        onLatest={() => { onActivate(paneIndex); navigationHandle.current?.cursorToEdge('last') }} /> : null}
       {earlierRows ? <EarlierHistoryStrip width={innerWidth} theme={theme} loading={earlierLoading} onLoad={loadEarlierMessages} /> : null}
       {subagentRows ? <SubagentStrip entries={subagents} width={innerWidth} theme={theme} onOpen={openStripEntry} glyphs={viewSpec.subagentGlyphs} iconSet={viewSpec.transcriptIconSet ?? viewSpec.iconSet} /> : null}
       <box flexGrow={1} paddingX={1} overflow="hidden">
@@ -1440,6 +1464,7 @@ export function SplitTranscriptPaneInner({
             scrollAcceleration={messageScrollAccel(viewSpec.wheelScroll)}
             viewportCulling
             scrollbarOptions={scrollbarOptions}
+            onMouseScroll={() => { promptJumpRef.current = null }}
             onMouseDown={pressTranscript}
             onMouseUp={releaseTranscript}
             onMouseOver={hoverTranscript}

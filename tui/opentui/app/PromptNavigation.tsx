@@ -14,9 +14,10 @@ export const FULLSCREEN_EXIT_LABEL = ' ⇧Z exit fullscreen '
 export const FULLSCREEN_EXIT_WIDTH = [...FULLSCREEN_EXIT_LABEL].length
 export function promptNavigationRows(width: number): number {
   if (width >= 80) return 1
+  const available = width - 2 // horizontal padding
   let rows = 1, used = 0
   for (const cells of CONTROL_WIDTHS) {
-    if (used && used + cells > width) { rows++; used = 0 }
+    if (used && used + cells > available) { rows++; used = 0 }
     used += cells
   }
   return rows + 1
@@ -55,6 +56,8 @@ export function PromptNavigation({ cards, currentKey, following, width: fullWidt
   const { prompts, current } = useMemo(() => promptNavigationState(cards, currentKey, following), [cards, currentKey, following])
   const rows = promptNavigationRows(width)
   const stacked = rows > 1
+  const contentWidth = width - 2
+  const labelWidth = stacked ? contentWidth : contentWidth - 41
   const prompt = prompts[current]
   const label = prompt ? `Turn ${current + 1}/${prompts.length} · ${promptNavigationPreview(prompt)}` : isBriefWording() ? 'none' : 'No prompts'
   const controls = [
@@ -63,9 +66,9 @@ export function PromptNavigation({ cards, currentKey, following, width: fullWidt
     { id: 'latest', label: ' Latest ', enabled: true, action: onLatest },
   ]
   return <box id="prompt-navigation" height={rows} flexShrink={0} paddingX={1} marginRight={fullWidth - width} flexDirection={stacked ? 'column' : 'row'} backgroundColor={theme.surface2}>
-    <text id="prompt-navigation:outline" selectable={false} onMouseUp={onOutline} fg={theme.text} width={Math.max(1, stacked ? width : width - 41)} height={1} wrapMode="none">{fitText(label, Math.max(1, stacked ? width : width - 41))}</text>
+    <text id="prompt-navigation:outline" selectable={false} onMouseUp={onOutline} fg={theme.text} width={labelWidth} height={1} wrapMode="none">{fitText(label, labelWidth)}</text>
     {!stacked ? <text fg={theme.dim} width={3} height={1} wrapMode="none">{' │ '}</text> : null}
-    <box height={stacked ? rows - 1 : 1} width={stacked ? width : 38} flexDirection="row" flexWrap="wrap" flexShrink={0}>
+    <box height={stacked ? rows - 1 : 1} width={stacked ? contentWidth : 38} flexDirection="row" flexWrap="wrap" flexShrink={0}>
       {controls.map(control => control.enabled
         ? <WindowButton key={control.id} id={`prompt-navigation:${control.id}`} label={control.label} theme={theme} foreground={theme.cyan} background={theme.surface2} onPress={control.action} />
         : <text key={control.id} fg={theme.dim} wrapMode="none">{control.label}</text>)}

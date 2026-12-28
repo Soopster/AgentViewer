@@ -54,6 +54,10 @@ const DETAIL = {
     card('first-prompt', 'user', ['Do', '5. Summarise the groups']),
     ...replies('long', engineering ? 160 : 16),
     card('second-prompt', 'user', ['Roll that back']),
+    ...(engineering ? [
+      card('short-reply', 'assistant', ['Done.']),
+      card('third-prompt', 'user', ['Roll that back']),
+    ] : []),
     card('tail', 'assistant', ['Rolled back.']),
   ],
   transcriptCardsDensity: 'balanced' as const,
@@ -76,6 +80,8 @@ const service = await import('../../lib/tui/service')
 mock.module('../../lib/tui/service', () => ({
   ...service,
   readTuiTranscriptView: async () => engineering ? 'engineering' : 'scrollback',
+  readTuiLightweightWindows: async () => process.env.NAV_LIGHT === '1',
+  readTuiCustomViews: async () => ({ views: [], activeId: null, builtins: process.env.NAV_SCROLLBACK === '1' ? { engineering: { cursor: 'none' } } : {} }),
   readTuiStickyHeaders: async () => !engineering,
   writeTuiTranscriptView: async () => {},
   readTuiSessions: async () => [SESSION],
@@ -118,15 +124,22 @@ try {
       await act(async () => { await setup.mockMouse.click(node!.x + 1, node!.y) })
       await settle(700)
     }
+    if (!headerRow()?.includes('Turn 3/3')) fail('Expected the latest turn at startup')
     await click('prompt-navigation:previous-prompt')
-    if (!headerRow()?.includes('Turn 1/2')) fail('Previous prompt did not reveal an unmounted older turn')
-    if (!headerRow()?.includes('Do 5. Summarise the groups')) fail('Header lost the older prompt text')
+    if (!headerRow()?.includes('Turn 2/3')) fail('Previous skipped a prompt already on screen')
+    await click('prompt-navigation:previous-prompt')
+    if (!headerRow()?.includes('Turn 1/3 · Do')) fail('Previous did not select the unmounted prompt')
+    if (!setup.captureCharFrame().includes('5. Summarise the groups')) fail('The older prompt is not visible')
     await click('prompt-navigation:next-prompt')
-    if (!headerRow()?.includes('Turn 2/2')) fail('Next prompt did not select the newer turn')
+    if (!headerRow()?.includes('Turn 2/3')) fail('Next skipped a repeated prompt')
+    await click('prompt-navigation:next-prompt')
+    if (!headerRow()?.includes('Turn 3/3')) fail('Next did not select the last prompt')
+    await click('prompt-navigation:previous-prompt')
+    await click('prompt-navigation:previous-prompt')
     await click('prompt-navigation:latest')
     const sb = scroll()
     if (Math.abs(sb.scrollTop - Math.max(sb.scrollHeight - sb.viewport.height, 0)) > 1) fail('Latest did not align with the transcript bottom')
-    if (!headerRow()?.includes('Turn 2/2')) fail('Latest lost current turn')
+    if (!headerRow()?.includes('Turn 3/3')) fail('Latest lost current turn')
   } else {
   // Scroll the newer prompt out of view; the older turn owns the top again.
   act(() => { scroll().scrollTop = Math.max(scroll().scrollHeight - scroll().viewport.height - 40, 10) })

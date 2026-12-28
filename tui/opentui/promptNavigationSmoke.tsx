@@ -35,14 +35,14 @@ assert.equal(promptNavigationPreview({ ...cards[0]!, lines: [{ text: '[local ima
 assert.equal(promptNavigationPreview({ ...cards[0]!, lines: [{ text: 'Whats here?', tone: 'default' }, { text: 'Project memory recalled', tone: 'default' }, { text: '… 13 more', tone: 'dim' }] }), 'Whats here?', 'Attached context and the fold marker are not the request')
 assert.equal(promptNavigationPreview({ ...cards[0]!, lines: [{ text: 'Fix these:', tone: 'default' }, { text: 'the sidebar', tone: 'default' }, { text: '… 4 more', tone: 'dim' }] }), 'Fix these: the sidebar', 'A lead-in line keeps what it introduces')
 
-for (const width of [24, 48, 80, 120]) {
+for (const width of [20, 24, 30, 32, 38, 40, 48, 79, 80, 120]) {
   let jumped: string | null = null
   let latest = false
   const rows = promptNavigationRows(width)
-  const setup = await testRender(<box width={width + 2} height={rows}>
+  const setup = await testRender(<box width={width} height={rows}>
     <PromptNavigation cards={cards} currentKey="card-3" following={false} width={width} theme={DARK_THEME}
       onJump={key => { jumped = key }} onLatest={() => { latest = true }} />
-  </box>, { width: width + 2, height: rows })
+  </box>, { width, height: rows })
   try {
     await act(async () => { await setup.flush() })
     const frame = setup.captureCharFrame()
@@ -52,9 +52,43 @@ for (const width of [24, 48, 80, 120]) {
     assert.ok(previous.y < rows && tail.y < rows, 'Controls fit the reserved header rows')
     await act(async () => { await setup.mockMouse.click(previous.x + 1, previous.y) })
     assert.equal(jumped, 'card-0')
-    await act(async () => { await setup.mockMouse.click(tail.x + 1, tail.y) })
+    assert.ok(tail.x + tail.width <= width, 'Latest fits inside the pane')
+    await act(async () => { await setup.mockMouse.click(tail.x + tail.width - 2, tail.y) })
     assert.ok(latest)
   } finally { await act(async () => { setup.renderer.destroy() }) }
 }
+// Keep the same bar mounted as the live transcript grows. While paused,
+// both adjacent jumps must use the selected key, even with identical text.
+let appendTurn: () => void
+function GrowingTranscript() {
+  const [history, setHistory] = React.useState(cards)
+  const [selection, select] = React.useState<string | null>(null)
+  appendTurn = () => setHistory(old => [...old, { ...cards[0]!, key: 'card-' + old.length }])
+  return <PromptNavigation cards={history} currentKey={selection} following={selection === null}
+    width={100} theme={DARK_THEME} onJump={select} onLatest={() => select(null)} />
+}
+const live = await testRender(<GrowingTranscript />, { width: 100, height: 1 })
+try {
+  const check = async (turn: string) => {
+    await act(async () => { await live.flush() })
+    assert.ok(live.captureCharFrame().includes('Turn ' + turn), live.captureCharFrame())
+  }
+  const click = async (id: string) => {
+    const control = live.renderer.root.findDescendantById('prompt-navigation:' + id)!
+    await act(async () => { await live.mockMouse.click(control.x + Math.floor(control.width / 2), control.y) })
+  }
+  await check('2/2')
+  await click('previous-prompt')
+  await check('1/2')
+  await act(async () => { appendTurn() })
+  await check('1/3')
+  await click('next-prompt')
+  await check('2/3')
+  await click('latest')
+  await check('3/3')
+  await act(async () => { appendTurn() })
+  await check('4/4')
+  assert.ok(!live.renderer.root.findDescendantById('prompt-navigation:next-prompt'))
+} finally { await act(async () => { live.renderer.destroy() }) }
 console.log('Prompt navigation boundaries, repeated identities, responsive controls and click smoke passed')
 process.exit(0)
