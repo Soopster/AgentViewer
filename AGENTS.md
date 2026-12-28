@@ -37,6 +37,10 @@ There is no test runner and no lint script. Type-checking is the verification st
 
 ## Architecture
 
+Design notes per area, with the traps already hit and the smokes that pin them, are in
+`docs/notes/`; the table in `CLAUDE.md` says which to read. Read the one for your area
+before changing it, and write new findings there.
+
 ### Base shell and feature plugins (Web and OpenTUI)
 
 New app functionality should be implemented through the plugin system. Read

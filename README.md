@@ -422,7 +422,7 @@ npm run mods:smoke          # mod app services, inspection routes and OpenTUI re
 npm run tui:smoke           # terminal app (slow)
 ```
 
-Performance and memory harnesses for the terminal app include `tui:navperf`, `tui:inputperf`, `tui:editortypingperf`, `tui:memrun` and `tui:memphases`. Contributor guidance, including the load-bearing design rules, is in [CLAUDE.md](CLAUDE.md).
+Performance and memory harnesses for the terminal app include `tui:navperf`, `tui:inputperf`, `tui:editortypingperf`, `tui:memrun` and `tui:memphases`. Contributor guidance, including the load-bearing design rules, is in [CLAUDE.md](CLAUDE.md), with a design note per area in [docs/notes](docs/notes).
 
 ### Packaging checks
 

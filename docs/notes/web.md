@@ -1,0 +1,209 @@
+# Web app
+
+## Web app (Next.js 16, React 19)
+
+Routes live under `app/api/`:
+
+- `provider/route.ts` — GET/POST active provider
+- `sessions/route.ts` — list for active provider; `sessions/project/messages/route.ts` for cross-session project feed
+- `sessions/[sessionId]/{route,messages,diagnostics,fork,interrupt,models,rewind,actions}/route.ts` — per-session reads + control actions
+- `sessions/[sessionId]/subagents/[agentId]/messages/route.ts` — nested transcript for spawned subagents
+- `session-index/{search,rebuild,stats}/route.ts` — full-text search over the persistent SQLite index (see Persistent search index below)
+- `git/route.ts`
+
+`proxy.ts` (Next 16's middleware replacement, lives at project root) blocks cross-origin mutation requests against `/api/*` to prevent drive-by CSRF — keep it.
+
+**The build is Turbopack, and a dynamic fs path needs `/* turbopackIgnore: true */`** (`join(/* turbopackIgnore: true */ process.cwd(), …)`), or output tracing pulls in the whole repository.
+
+`next.config.ts` marks Claude/Pi SDKs as `serverExternalPackages` because they rely on Node APIs and cannot be bundled. Do not import them from client components.
+
+The page (`app/page.tsx`) drives polling: sessions list every 5s, active-session messages every 2s with an `offset` param for incremental delta.
+
+**`offset` is a positional index, not a stable cursor** (load-bearing). Every window is sliced from
+a transcript re-derived from the provider on that read, so a compaction or rollback can leave an
+offset pointing at a different message than it did last time. Two guards exist and both matter:
+callers pass `expectUuid` (the uuid they believe sits at `offset`) and get a `replace` tail back on
+a mismatch instead of a window they would splice into the wrong place; and the SSE pumps stop
+walking a cursor forward once it falls more than `MESSAGE_CATCHUP_MAX_MESSAGES` behind, because
+each catch-up step re-reads the *whole* transcript and paginating a large gap costs O(gap/limit)
+full reads. Both live in `lib/sessionBackend.ts`'s `windowForParams` and the shared
+`createWindowPump` in `app/api/sessions/[sessionId]/messages/events/route.ts`.
+
+That route's four provider pumps share `createWindowPump` for the fetch/diff/emit/cursor half and
+differ only in which harness they subscribe to. **Each pump must keep subscribing to its harness
+before its first `refetch()`** — an event arriving during that first read sets `pending` and is
+picked up afterwards, so nothing published during catch-up is lost. It reads like incidental
+ordering; it is the thing that closes the reconnect gap. `MessageView.tsx` uses a custom absolute-positioning virtual scroll (`ResizeObserver` per-row + RAF batching), not `react-window`.
+
+**A streaming reply is a row's own content, not `MessageView` state** (`components/message-view/liveContent.ts`). The root
+holds the turn's rows, and a copy of the one being written that catches up once a second; that row and sub-agent cards read the
+text themselves (`useLiveRow`, `useLiveSubagentText`), at most every 30ms, and Markdown reads only the end of a growing text
+(`createMarkdownProjector`). `MessageItem`'s memo compares the message (`threadedMessageEqual`): it once compared the uuid and
+block count, so a reply stayed at its first words and a tool card never got its result. A new field on `ThreadedMessage` goes in
+that comparison. A view's Reply reveal (`streamReveal`) holds text back in the row, never in the stream (`lib/liveReveal.ts`, shared with the TUI).
+
+**Anyone can follow a running turn as it is written, not only the window that sent it** (`lib/turnRelay.ts`). The web server reads each
+turn itself, so a client leaving does not reach the provider, and keeps its frames while it runs (8MB). `GET /api/sessions/[id]/turn` replays
+them, then goes on live. A reloaded page, a second window, a phone, and a send stream that broke or went silent all join
+through `readTurnFrames` and the sender's own `followTurn`. A joined turn's saved rows are left out of its baseline (`buildJoinedTurnBaseline`), or they
+are drawn twice. A prompt the server took is never sent again after a lost connection. Joined streams are let go when the session is left and
+limited to one per browser (`lib/web/liveTurnSlot.ts`): two windows have six connections between them. Not joined: turns a terminal
+runs in its own process, and an attached TUI, which still polls. `turnRelaySmoke.ts` (in `routes:smoke`), `webLiveTurnsSmoke.mjs`.
+
+**Following the end changes only when the reader moves the view** (`handleTimelineScroll`): up under content that did not shrink
+leaves it, down to the end resumes. What listens to the timeline is keyed on its node (`attachTimeline`), which mounts after the
+session is known. **A switch is one commit**: selection and transcript change in the same transition, and the transcript
+carries its owner. Values given to every plugin view keep their identity (`useSteadyValue`), or each scroll step renders the
+open panel. A view transition photographs the whole page, so do not use one for a small element.
+`WEB_COMPOSER_ORIGIN=<server> npm run composer:web:smoke`.
+
+**A view that follows the end draws the rows at the end of the current layout, never those at the last committed position** (`TimelineBody`).
+A diff settling from 1,813 to 1,684px recalibrated every unmeasured row and moved the page 7,500px, past the overscan: the rows on screen were
+dropped, rebuilt at 1,813 and settled again, for as long as the session was open (84,000 elements and 74 diff workers after one click, now 1,600
+and none). Diffs share one worker pair that outlives the last diff by 15s (`DiffWorkerPool`); never use the library's
+`WorkerPoolContextProvider` beside it. `webSettledTimelineSmoke.mjs`. Measure the browser too: no server number showed this.
+
+**The web wire is slimmer than the transcript, and a revisit is shown from memory.** The messages
+routes drop thinking signatures (`lib/web/wireMessages.ts`; nothing in a browser reads them), and the
+event stream sends only the changed suffix after verifying its overlap. Keep SSE frames as
+plain UTF-8 with `no-transform`. Next can strip `Content-Encoding` while leaving compressed bytes
+on the wire, so EventSource connects but never delivers messages. For Codex, writes from other
+clients can arrive without notifications. Check the SDK-provided file metadata for changes and
+read the transcript through the SDK. With `media=ref` (the browser's reads) an image is sent as a URL,
+`messages/[uuid]/image`, keyed on a fingerprint of its bytes; anything that needs the bytes, such as
+HTML export, puts them back (`lib/web/inlineImageRefs.ts`). Only png, jpeg, gif and webp are ever
+served that way. `useSessionTranscript` keeps the last few transcripts left behind and shows
+one at once on return while the stream fetches a fresh tail. A tail only arrives on a new connection,
+so showing a kept one bumps `tailRequest`.
+
+**Opening a session reads its transcript only through the event stream**, once. A Claude transcript of 16MB or more is sent without its shell
+diffs, which follow on the same stream (`diffsMayFollow`); a caller that does not ask again must not pass it. A transcript that changes above
+the reader keeps the row being read in place (`heldTimelineScrollAnchor` and `scrollTopBeforeClamp` in `lib/timelineVirtualizer.ts`).
+`diffsFollowSmoke.ts`, `webLateDiffsSmoke.mjs`. Every window on a session polls at the same moments (`sharedPollDelay`), so they share one read.
+
+**A Claude session is read from the folder it is known to be in** (`lib/claudeSessionFolder.ts`). Asked without `dir`, the SDK searches every project
+folder: ~2ms of CPU a question with 1,150 of them, several questions per open and per poll. Ask `readClaudeSessionInfo` first and pass
+`claudeSessionOptions(sessionId)` to any other SDK read. A folder is used only once the SDK has found the session there. Under 16MB the
+messages and the shell diffs come from one pass (`lib/claudeTranscriptPass.ts`). `claudeSessionFolderSmoke.ts`.
+
+**That stream is opened by the press, not by the effect that reads it** (`openMessageStreamEarly` in `messageStream.ts`). An effect runs only after
+the page has been drawn for the new selection, which put 21-48ms before the request on every open. The reader takes the connection over
+with what it already said; one nobody takes is closed. Click to content on a first visit: 85ms originally, 72 without this, 43 with it.
+`webSessionMessageStreamSmoke.ts`. `npm run build` copies `static` and `public` beside the standalone server (`scripts/finishStandaloneBuild.mjs`);
+without them `--production` and the daemon serve a page with no scripts.
+
+**Looking at a session must not start a provider CLI.** `readKnownSlashCommands` answers from what is known, and the whole list is read when the
+composer is used (`useLiveSlashCommands.ts`).
+
+**Never write a `:has()` rule on `:root`, `html` or `body`**: any element added anywhere then restyles the whole page. Use `<PageMark>` or an
+attribute. The composer does not rewrite a draft the DOM already shows, and rows start no transitions while the timeline scrolls
+(`data-scrolling`). `webTypingCostSmoke.mjs`. In a browser leak test use Playwright locators: a `waitForSelector` handle keeps a closed panel alive.
+
+**A transcript read indexes at once the first time, then at most every 5s per session**
+(`lib/trailingPace.ts` in `lib/sessionReads.ts`): a running turn changes the transcript on every poll.
+Removing a session cancels its waiting run, or it would be indexed again after deletion.
+
+**A reader of live events is forgotten however it finishes.** Every harness subscribes through `createHarnessSubscription`
+(`lib/harnessSubscription.ts`): a reader that broke out of its loop ended the generator without `close`, and three of the four harnesses
+kept it for good, one per Codex turn. A stream that pushes takes `byteBacklog()` and asks `readerStalled` before each frame
+(`lib/streamBacklog.ts`), or a sleeping phone has a whole turn queued for it here. `harnessSubscriptionSmoke.ts` (in `routes:smoke`).
+
+**Work over every session is not done in the web server** (`lib/ownProcess.ts`). Opening Analytics (the archive scan) and rebuilding the search index read
+every transcript of every provider: ~14s of CPU on the thread that answers every request, up to 1.5GB, and four provider processes left behind.
+Both now run as `agent-viewer report scan|index` and end with what they started; sessions open in 120-260ms meanwhile and the server stays at 115-160MB.
+Where the process cannot run, the server does the work itself. The server clears the index, never the child: clearing deletes the file, and the
+other process would go on writing to the deleted one. `archiveSmoke.ts`.
+
+**CPU above elapsed time in a read is V8 collecting, not the SDK reading.** Half of a first visit's CPU was whole-heap collections on helper
+threads. The production server collects on one thread (`--single-threaded-gc`), starts with a 128MB old generation (`WEB_NODE_ARGS`) and collects once when it goes quiet
+(`lib/web/idleCollect.ts`), so the room is not kept. Change neither alone. `idleCollectSmoke.ts`.
+
+**A browser on this machine is sent uncompressed responses** (`lib/peerGuard.ts` drops its `Accept-Encoding`): gzip there costs CPU and saves nothing.
+Remote and forwarded callers still get it; a plain SSH port forward looks local, so use `ssh -C`.
+
+**The Web's minifier inlines hooks and helpers into the component that calls them, so a closure ladder can exist only in the built app**
+(see `tui-memory.md`). The top bar's items held the render that made them, and with it the items before: ~20KB per session passed,
+never freed. `BarItemHost` (`lib/plugins/useBarItems.ts`) is a class because a method is not inlined. Look for these with heap snapshots of a
+production build after 40 and 180 switches, never in the source or `next dev`.
+
+**The project view reads the newest messages, not every session from its start** (`lib/projectFeed.ts`). It keeps 2,500 messages, 200 per session, so sessions are
+read newest first until older ones could add nothing, and a poll reads only sessions that moved or are running. 83 sessions: 45MB → 1.6MB
+in the first 20s, server CPU 19 → 4.5s, and an idle poll reads no transcript. `projectFeedSmoke.ts`, `webTranscriptDataBrowserSmoke.mjs` (in `routes:smoke`).
+
+**The dev server's memory is Turbopack's compile graph, not the app** (~2GB against ~180MB of JS heap; `vmmap` files it under
+"IOAccelerator"). `next.config.ts` keeps the disk cache on with `turbopackMemoryEviction: 'full'`, since eviction needs that cache:
+2.0-2.2GB → 0.8-1.0GB settled, and a restart opens the page in ~3s instead of ~26s. `'auto'` was seen to stay at 1.6GB. Read
+it after ~30s of idling; it still peaks near 1.9GB while a page compiles.
+
+**Small reads asked for at the same moment travel as one request** (`lib/web/batch.ts`, `/api/web/batch`). Chrome opens six
+connections to a host and two are event streams, so opening a session's ~11 reads queued behind each other. Read with
+`fetchJson`, `readJson` or `sharedJson`, never a bare `fetch`, and a GET listed in `lib/web/batchRoutes.ts` joins in; answers stream back
+one by one, and whatever a batch leaves out is asked for alone. List only small JSON GETs declared `read` in `routeScopes.ts`, never a
+transcript. `webReaderBootstrapSmoke.ts` (in `routes:smoke`).
+
+**A live re-read waits in proportion to what the last one cost** (`lib/web/refetchDelay.ts`, applied
+in the events route's window pump). A busy turn finishes several messages a second, and on a long
+session each re-read is about 100ms of parsing, so back-to-back reads held half a core.
+
+**Claude's transcript starts at the newest compaction** (`getSessionMessages` follows parent links, and a
+compact boundary has none). "Load earlier history" on the web reads the rest through `lib/claudeEarlierHistory.ts`:
+the same entries, handed back to the SDK through a session store with each boundary joined to its
+`logicalParentUuid` and renamed (the SDK cuts on the subtype). It is kept apart from the live window, whose
+offsets count from the compaction. A resync replaces the web's transcript with a whole tail, never one page.
+The TUI has the same through a strip above a compacted transcript ("↑ Load earlier messages", `EarlierHistoryStrip.tsx`) and the palette
+("Load earlier history"), both running `app/actions/earlierHistory.ts` (`tui/opentui/earlierHistorySmoke.tsx`). It is opt-in on purpose.
+An unfocused window reads pages rather than the transcript, so `PageRange.earlierHidden` tells it to draw the strip.
+`loadTuiEarlierHistoryAsync` tells the worker and the main isolate (`wantTuiEarlierHistory` in `lib/tui/reads.ts`),
+which then put the history in front of the tail for that session, read once per compaction. The command must
+`loader.invalidate` before it refreshes, or the cached detail is shown again and nothing changes.
+
+## Streaming markdown renders a block at a time
+
+`lib/markdownStream.ts` splits a document into top-level blocks so a streaming
+answer re-renders only its tail: `MarkdownBlockView` in `components/MessageItem.tsx`
+is memoized per block, and react-markdown re-parses whatever it is handed, so
+handing it the whole document per delta makes the cost of one token grow with
+everything already written. Measured over 120 deltas: **191ms → 36ms at 1.5KB,
+374ms → 54ms at 4.7KB, 837ms → 104ms at 11.9KB** (5.3x / 6.9x / 8.0x). The
+saving growing with the document is the point.
+
+- **Splitting is only safe where a block means the same thing alone as it does
+  in the document**, and two constructs are document-scoped: a link reference
+  definition (`[1]: https://…`) and a GFM footnote definition both resolve
+  references anywhere in the document. Split apart, the paragraph loses its
+  definition and renders literal bracket text — a silent downgrade from a link,
+  with no error and a result that still looks like markdown. Both bail out to
+  whole-document rendering. Merely *mentioning* `[^` in prose (a regex, say)
+  must not: that would disable the optimization for the whole answer.
+- **The blocks must reassemble into exactly the input.** A `space` token is
+  attached to the preceding block rather than dropped, and the projection
+  verifies the total length before splitting — a lexer that rewrote a `raw`
+  would lose content from the middle of an answer and nothing else would notice.
+- **A finished block's `raw` must be byte-identical across deltas** or nothing
+  memoizes, and keys are positional for the same reason: keying by content would
+  remount the tail on every delta, which is the work this exists to avoid.
+- **The tail block is never marked complete**, even when it currently parses as
+  a finished construct — the next delta may extend it.
+- `scripts/markdownStreamSmoke.ts` compares per-block rendering against
+  whole-document rendering across a corpus, because both outputs look like
+  plausible markdown and only a differential test can tell them apart. Dropping
+  the reference-definition bail-out and dropping the `space` tokens were both
+  verified to fail it.
+
+## Stack notes
+
+- Tailwind v4 + shadcn UI (`components/ui/`); `components.json` is the registry config — use `npx shadcn add <component>` rather than hand-writing.
+- React 19 with View Transitions (stable `ViewTransition` from `'react'`, used directly in `components/RouteTransition.tsx`/`TabBar.tsx`/`app/page.tsx` — no `next.config.ts` flag needed as of Next 16.3, which dropped `experimental.viewTransition`).
+- Fonts: Oxanium (display), IBM Plex Sans (body), IBM Plex Mono (code), self-hosted from `app/fonts/`
+  under their own family names (`@font-face` at the top of `globals.css`, Google's subsets and
+  unicode ranges). They were a render-blocking `@import` from fonts.googleapis.com, which held the
+  app's scripts and first API calls behind a third-party stylesheet (~0.5s here; a timeout with no
+  network). The optional render fonts are `next/font` with `preload: false`, since they apply only
+  once picked. `lib/export.ts` keeps the remote import on purpose: an exported HTML file has no
+  `app/fonts` to point at.
+- TypeScript path alias: `@/*` → repo root.
+
+## Browser preview (`lib/browser/preview.ts`, `plugins/browser`)
+
+A shared preview's agent endpoint also offers `tools` and `call`: the tools the page registers through WebMCP (`page.webmcp`,
+Playwright 1.64+, `--enable-features=WebMCP`). Answers are cut at 16,000 characters and say so. `npm run browser:smoke`.
