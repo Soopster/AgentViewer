@@ -3,7 +3,7 @@
 import { memo, useEffect, useState } from 'react'
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { plainCodeHighlight, renderCodeHighlight } from './renderCodeHighlight'
-import { pathBasename as basename } from '@/lib/projectPaths'
+import { codeLanguageFromPath } from '@/lib/codeLanguages'
 import { getCodeThemeStyle } from '@/lib/codeThemeStyles'
 import { useCodeTheme } from './CodeThemeContext'
 import type { SelectedLineRange } from '@pierre/diffs'
@@ -88,70 +88,6 @@ function CachedSyntaxElement({
   const element = useCachedCodeElement(cachedKey, code, eligible, build)
   if (element === null) return <>{fallback}</>
   return element
-}
-
-const LANGUAGE_BY_BASENAME: Record<string, string> = {
-  dockerfile: 'docker',
-  makefile: 'bash',
-}
-
-const LANGUAGE_BY_EXTENSION: Record<string, string> = {
-  bash: 'bash',
-  c: 'c',
-  cjs: 'javascript',
-  cc: 'cpp',
-  cs: 'csharp',
-  csx: 'csharp',
-  css: 'css',
-  cpp: 'cpp',
-  cxx: 'cpp',
-  dart: 'dart',
-  diff: 'diff',
-  go: 'go',
-  h: 'c',
-  hpp: 'cpp',
-  htm: 'html',
-  html: 'html',
-  java: 'java',
-  js: 'javascript',
-  json: 'json',
-  jsx: 'jsx',
-  kt: 'kotlin',
-  kts: 'kotlin',
-  md: 'markdown',
-  markdown: 'markdown',
-  mjs: 'javascript',
-  php: 'php',
-  ps1: 'powershell',
-  py: 'python',
-  rb: 'ruby',
-  rs: 'rust',
-  scss: 'scss',
-  sh: 'bash',
-  sql: 'sql',
-  svg: 'svg',
-  swift: 'swift',
-  toml: 'toml',
-  ts: 'typescript',
-  tsx: 'tsx',
-  txt: '',
-  xml: 'xml',
-  yaml: 'yaml',
-  yml: 'yaml',
-  zsh: 'bash',
-}
-
-function detectLanguageFromPath(filePath?: string): string {
-  if (!filePath) return ''
-
-  const name = basename(filePath)
-  const lowerName = name.toLowerCase()
-  if (LANGUAGE_BY_BASENAME[lowerName]) return LANGUAGE_BY_BASENAME[lowerName]
-
-  const dot = name.lastIndexOf('.')
-  if (dot === -1) return ''
-
-  return LANGUAGE_BY_EXTENSION[name.slice(dot + 1).toLowerCase()] ?? ''
 }
 
 function normalizeCode(code: string): string {
@@ -258,7 +194,7 @@ export const CodeViewer = memo(function CodeViewer({
 }) {
   const codeStyle = useCodeHighlighterStyle()
   const { themeId } = useCodeTheme()
-  const resolvedLanguage = language ?? detectLanguageFromPath(filePath)
+  const resolvedLanguage = language ?? codeLanguageFromPath(filePath)
   const normalized = normalizeCode(code)
   // Include every prop that changes the produced <pre> tree in the cache key.
   const inlineOpts = [

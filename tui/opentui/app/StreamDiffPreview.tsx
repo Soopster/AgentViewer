@@ -3,7 +3,7 @@ import { SpanText } from '../SpanText'
 import { displayHighlightClient } from '../displayHighlightClient'
 import { SyntaxStyle } from '@opentui/core'
 import React from 'react'
-import { detectTuiCodeFiletypeFromPath } from '../../codeFiletypes'
+import { detectCodeFiletypeFromPath } from '../../../lib/codeLanguages'
 import type { TuiTranscriptCard } from '../../format'
 import type { TuiThemePalette } from '../../theme'
 import { cardDiffView, cardDiffText, filePathFromDiffText, diffMetaFilePath } from './transcriptRows'
@@ -48,7 +48,7 @@ export function streamDiffPreviewData(card: TuiTranscriptCard, detailed = false)
     rows,
     hiddenRows: contentRows.length - rows.length,
     gutterWidth: Math.max(String(largestLineNumber).length, 2),
-    filetype: detectTuiCodeFiletypeFromPath(filePath),
+    filetype: detectCodeFiletypeFromPath(filePath),
     additions: contentRows.filter((row) => row.tone === 'addition').length,
     deletions: contentRows.filter((row) => row.tone === 'deletion').length,
   }

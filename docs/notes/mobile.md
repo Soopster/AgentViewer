@@ -32,7 +32,7 @@ It imports `lib/` by relative path. Import only modules that reach no Node API, 
 - A multiline `TextInput` does not size itself to its text; `Composer.tsx` estimates its lines.
 - There is no drag event on a `List`, and `onScroll` also fires while heights settle. A pan gesture that never begins tells a finger from a layout change.
 - A Debug build opens a server picker. `simctl launch <udid> com.soopster.brumby -NitroUIDevServerURL http://127.0.0.1:8081` goes straight to `bun run start`.
-- `Text` takes strings only and cannot style part of itself, so inline Markdown marks are dropped (`plainInline`).
+- `Text` takes strings only and cannot style part of itself, so inline Markdown marks are dropped (`plainInline`). Code is the exception: see Code colours.
 - `useKeyboardInset` counts from the safe area up: add `insets.bottom`, or the keyboard covers 34 points of what sits on it.
 - Never close one modal while opening another in the same change: the native stack loses count, shows an empty sheet, and stops the app when that is closed (`HybridNavigationStack.didDismissModal`). `Sheet` therefore hands the open sheet to the one replacing it.
 - A row of chips is a `ScrollView` with `flex: 0`, a height and `contentInsetAdjustmentBehavior="never"`; without them it takes half the screen.
@@ -46,6 +46,13 @@ It imports `lib/` by relative path. Import only modules that reach no Node API, 
 - **A list redraws a row whenever its object is new**, and every transcript update makes all rows again. `useRows(…, true)` compares by content (`src/api/same.ts`), which took an update of a 560-message session from 235 redrawn rows to about 1. Two functions count as equal there, so a row's callbacks may use only the row's own fields, state setters and stable events; leave it off where the machine can change under a screen.
 - `Entry.running` is true only for rows still without a result. Passing the session's own running state to every row redraws them all at each start and stop.
 - The server repeats an unchanged runtime frame every 5 seconds. `src/state/activity.ts` drops it.
+
+## Code colours
+
+Hermes has no WebAssembly, so the phone asks its computer: `POST /api/highlight` (`lib/codeRuns.ts`) says which parts of a block are what, and `src/ui/codeInk.ts` picks colours from the phone's theme. `PhoneServices.colorText` paints them on the label Nitro UI already measured, so nothing moves. The label drops them when its text, size or colour changes; `CodeText.tsx` paints again after each.
+
+- Blocks wanted at the same moment go in one request; a block still being written keeps the colours of its beginning and is asked about once it rests; an older computer (404) is asked once.
+- **The React compiler remembers a plain call with the same arguments.** `knownRuns(...)` in a component never showed the answer that came later. Read anything that changes outside React with `useSyncExternalStore`. A `console.log` in the component hides the fault, because the compiler then skips it.
 
 ## TestFlight
 

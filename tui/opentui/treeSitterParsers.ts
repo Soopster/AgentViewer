@@ -2,7 +2,7 @@ import { addDefaultParsers } from '@opentui/core'
 import type { FiletypeParserOptions } from '@opentui/core'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { TUI_CODE_LANGUAGES } from '../codeFiletypes'
+import { CODE_LANGUAGES } from '../../lib/codeLanguages'
 
 let registered = false
 
@@ -24,7 +24,7 @@ const EMBEDDED: Record<string, Record<string, string>> = {
 }
 
 /** What the word after a Markdown code fence means. */
-const INFO_STRINGS = Object.fromEntries(Object.entries(TUI_CODE_LANGUAGES).flatMap(([filetype, words]) =>
+const INFO_STRINGS = Object.fromEntries(Object.entries(CODE_LANGUAGES).flatMap(([filetype, words]) =>
   [filetype, ...words.split(' ').filter(Boolean)].map(word => [word, filetype])))
 
 function assetPath(dir: string, filename: string): string {
@@ -51,5 +51,5 @@ function parser(filetype: string, words: string): FiletypeParserOptions {
 export function registerExtraTreeSitterParsers(): void {
   if (registered) return
   registered = true
-  addDefaultParsers([...Object.entries(TUI_CODE_LANGUAGES), ['markdown_inline', ''] as const].map(([filetype, words]) => parser(filetype, words)))
+  addDefaultParsers([...Object.entries(CODE_LANGUAGES), ['markdown_inline', ''] as const].map(([filetype, words]) => parser(filetype, words)))
 }

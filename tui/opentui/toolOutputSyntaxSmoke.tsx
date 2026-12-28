@@ -7,6 +7,7 @@ import { testRenderWithSyntaxStyle, act } from './testRender'
 import { TranscriptCard, type TranscriptCardProps } from './app/TranscriptCard'
 import { densityConfig } from './app/transcriptStyle'
 import { DARK_THEME } from '../theme'
+import { buildPierreDiffView } from './pierreDiffView'
 import { highlightDisplayCodeAsync } from './markdownBlocksWorkerClient'
 import type { TuiTranscriptCard } from '../format'
 
@@ -47,6 +48,23 @@ try {
   // Highlights sees the whole template string; the regex fallback cannot.
   assert.equal(fgOf('const b'), RGBA.fromHex(STRING).toString(), 'a row inside a multi-line string is coloured as string')
   assert.equal(fgOf('return'), RGBA.fromHex(KEYWORD).toString(), 'code after it is a keyword again')
-  console.log('Tool output syntax smoke passed: Highlights worker replaces the regex fallback and preserves multiline strings and scene colors.')
 } finally { await act(async () => { setup.renderer.destroy() }) }
+
+// An expanded diff on screen, in both layouts, in a language the regex tokenizer does not know.
+const patch = 'diff --git a/a.yaml b/a.yaml\n--- a/a.yaml\n+++ b/a.yaml\n@@ -1,2 +1,2 @@\n keep: "same"\n-old: "before"\n+new: "after"\n'
+const diffView = buildPierreDiffView(patch, 'smoke')
+const diffLines = patch.split('\n').map(text => ({ text, tone: 'default' as const }))
+const diffCard: TuiTranscriptCard = { ...card, key: 'diff', label: 'Edit a.yaml', category: 'diff', lines: diffLines, expandedLines: diffLines }
+for (const diffLayout of ['stack', 'split'] as const) {
+  const drawn = await testRenderWithSyntaxStyle(definitions, style => <TranscriptCard {...propsFor(style)} card={{ ...diffCard }} agentsMode={false} diffLayout={diffLayout}
+    display={{ ...propsFor(style).display, bodyLines: [], diffView }} />, { width: 120, height: 30 })
+  const colourOf = (word: string) => drawn.captureSpans().lines.flatMap(line => line.spans).find(span => span.text.includes(word))?.fg?.toString()
+  try {
+    for (let i = 0; i < 40 && colourOf('"after"') !== RGBA.fromHex(STRING).toString(); i += 1) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); await drawn.flush() })
+    }
+    for (const word of ['"same"', '"before"', '"after"']) assert.equal(colourOf(word), RGBA.fromHex(STRING).toString(), `${diffLayout}: ${word}\n${drawn.captureCharFrame()}`)
+  } finally { await act(async () => { drawn.renderer.destroy() }) }
+}
+console.log('Tool output syntax smoke passed: Highlights worker replaces the regex fallback and preserves multiline strings and scene colors, in expanded diffs too.')
 process.exit(0)

@@ -68,6 +68,20 @@ final class HybridPhoneServices: HybridPhoneServicesSpec {
     TextOffer.attach(to: view.view, text: text, speech: speech, onUse: canUse ? { onUse.callAndForget($0) } : nil)
   }
 
+  func colorText(view: any HybridViewSpec, text: String, runs: [Double]) throws {
+    let shown: UIView = view.view
+    guard let label = shown as? UILabel, let held = label.attributedText, held.string == text else { return }
+    let colored = NSMutableAttributedString(attributedString: held)
+    for at in stride(from: 0, to: runs.count - 2, by: 3) {
+      guard let start = Int(exactly: runs[at]), let end = Int(exactly: runs[at + 1]), let rgba = UInt32(exactly: runs[at + 2]),
+            start >= 0, end > start, end <= colored.length else { continue }
+      colored.addAttribute(.foregroundColor, value: UIColor(
+        red: CGFloat(rgba >> 24) / 255, green: CGFloat(rgba >> 16 & 255) / 255, blue: CGFloat(rgba >> 8 & 255) / 255,
+        alpha: CGFloat(rgba & 255) / 255), range: NSRange(location: start, length: end - start))
+    }
+    label.attributedText = colored
+  }
+
   func readAloud(text: String) throws { speech.say(text) }
 
   func isReadingAloud() throws -> Bool { speech.isSpeaking }

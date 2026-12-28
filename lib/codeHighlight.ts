@@ -1,18 +1,10 @@
 import type { Theme, ThemedToken } from '@pierre/highlights'
+import { highlightsLexer } from './codeLanguages'
 
 export type CodeToken = Pick<ThemedToken, 'content' | 'offset' | 'color' | 'fontStyle'> & { scope?: string }
 export type CodeHighlight = { lines: CodeToken[][]; foreground?: string; background?: string }
 
 const SCOPE_THEME: Theme = { name: 'Brumby scopes', appearance: 'dark', cssVariables: true, style: {} }
-const ALIASES: Record<string, string> = {
-  typescriptreact: 'tsx', javascriptreact: 'jsx', shell: 'bash', shellscript: 'bash', zsh: 'bash',
-  docker: 'dockerfile', cs: 'csharp', ps1: 'powershell', text: 'text', txt: 'text',
-}
-export function normalizeHighlightLanguage(language: string): string {
-  const name = language.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
-  return ALIASES[name] ?? name
-}
-
 let runtime: Promise<typeof import('@pierre/highlights')> | undefined
 export function highlightScope(color: string | undefined): string | undefined {
   return color?.match(/^var\(--hls-([\w-]+)\)$/)?.[1]?.replaceAll('-', '.')
@@ -23,8 +15,8 @@ export function highlightScope(color: string | undefined): string | undefined {
 export async function tokenizeCode(source: string, language: string, theme: Theme = SCOPE_THEME) {
   try {
     const api = await (runtime ??= import('@pierre/highlights'))
-    const lang = normalizeHighlightLanguage(language)
-    if (!api.isSupportedLanguage(lang)) return null
+    const lang = highlightsLexer(language, api.isSupportedLanguage)
+    if (!lang) return null
     return api.codeToTokens(source, { lang, theme })
   } catch { return null }
 }

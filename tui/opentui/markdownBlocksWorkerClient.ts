@@ -3,12 +3,15 @@ import type { MarkdownCodeChunk } from './markdownStructure'
 import type { SimpleHighlight } from '@opentui/core'
 import { createIdleStop } from './idleWorker'
 import { tuiWorkerUrl } from './workerUrl'
-type PackedCaptures = { offsets: Uint32Array; scopes: string[] }
-type Result = { blocks?: MarkdownBlock[]; chunks?: MarkdownCodeChunk[]; captures?: PackedCaptures | null }
+/** Triples of start, end and index into `scopes`, in the order of the text. */
+export type PackedCaptures = { offsets: Uint32Array; scopes: string[] }
+type Result = { blocks?: MarkdownBlock[]; chunks?: MarkdownCodeChunk[]; captures?: PackedCaptures | null; unsupported?: number[] }
+export type HighlightPart = { text: string; language: string }
 type Consumer = { resolve: (result: Result) => void; reject: (error: Error) => void; cleanup: () => void }
 type Operation =
   | { kind: 'code'; highlights: SimpleHighlight[] }
   | { kind: 'highlight' | 'highlightChunks'; language: string }
+  | { kind: 'highlightParts'; parts: readonly HighlightPart[] }
 type Job = { id: number; key: string; content: string; operation?: Operation; consumers: Set<Consumer> }
 let worker: Worker | undefined
 let counter = 0
@@ -112,6 +115,13 @@ function unpack({ offsets, scopes }: PackedCaptures): SimpleHighlight[] {
 export function highlightDisplayCodeAsync(content: string, language: string, signal?: AbortSignal): Promise<SimpleHighlight[] | null> {
   return enqueue(content, JSON.stringify(['highlight', language, content]), signal, { kind: 'highlight', language })
     .then(({ captures }) => captures ? unpack(captures) : null)
+}
+
+/** Colours several texts in one trip. Offsets count through all of them joined by line breaks; `unsupported`
+ * lists the ones Highlights has no lexer for. */
+export async function highlightCodePartsAsync(parts: readonly HighlightPart[]): Promise<{ captures: PackedCaptures; unsupported: number[] }> {
+  const { captures, unsupported } = await enqueue('', `parts:${++counter}`, undefined, { kind: 'highlightParts', parts })
+  return { captures: captures ?? { offsets: new Uint32Array(0), scopes: [] }, unsupported: unsupported ?? [] }
 }
 
 // The virtual reader only needs native tuples while rendering a mounted chunk.

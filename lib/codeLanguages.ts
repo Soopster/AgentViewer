@@ -1,9 +1,11 @@
-// Which grammar a file or a code block is coloured with. `tui/opentui/treeSitterParsers.ts` registers one
+// Which language a file or a code block is coloured as, in the browser, the terminal and the phone.
+// Two colourers read it: Highlights (lib/codeHighlight.ts) first, and the terminal's tree-sitter for what
+// Highlights has no lexer for. `tui/opentui/treeSitterParsers.ts` registers one
 // parser for each language here, so a new language is one line, its folder in `tui/tree-sitter-assets`
 // (scripts/updateTreeSitterGrammars.mjs) and a sample in scripts/treeSitterGrammarsSmoke.ts.
 
 /** Each grammar with the file extensions and other names it goes by. */
-export const TUI_CODE_LANGUAGES: Record<string, string> = {
+export const CODE_LANGUAGES: Record<string, string> = {
   ada: 'adb ads',
   asm: 's',
   astro: '',
@@ -217,18 +219,51 @@ const FILETYPE_BY_BASENAME: Record<string, string> = {
 /** JSX is the JavaScript grammar under the name editors and language servers use. */
 const REPORTED_AS: Record<string, string> = { jsx: 'javascriptreact', javascriptreact: 'javascriptreact' }
 
-const FILETYPE_BY_WORD = new Map(Object.entries(TUI_CODE_LANGUAGES).flatMap(([filetype, words]) =>
+const FILETYPE_BY_WORD = new Map(Object.entries(CODE_LANGUAGES).flatMap(([filetype, words]) =>
   [filetype, ...words.split(' ').filter(Boolean)].map(word => [word, REPORTED_AS[word] ?? filetype] as const)))
 
-export function normalizeTuiCodeFiletype(language: string): string | undefined {
+export function normalizeCodeFiletype(language: string): string | undefined {
   return FILETYPE_BY_WORD.get(language.trim().replace(/^\./, '').toLowerCase())
 }
 
-export function detectTuiCodeFiletypeFromPath(filePath?: string): string | undefined {
-  if (!filePath) return undefined
+function wordsOfPath(filePath: string): { known?: string; extension: string } {
   const slash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'))
   const name = filePath.slice(slash + 1).toLowerCase()
   // `Dockerfile.dev` and `.env.local` go by what comes first.
   const known = FILETYPE_BY_BASENAME[name] ?? (/^(?:docker|container)file\./.test(name) ? 'dockerfile' : /^\.env\./.test(name) ? 'bash' : undefined)
-  return known ?? normalizeTuiCodeFiletype(name.slice(name.lastIndexOf('.') + 1))
+  return { known, extension: name.slice(name.lastIndexOf('.') + 1) }
+}
+
+export function detectCodeFiletypeFromPath(filePath?: string): string | undefined {
+  if (!filePath) return undefined
+  const { known, extension } = wordsOfPath(filePath)
+  return known ?? normalizeCodeFiletype(extension)
+}
+
+/** Highlights' own names for languages the table lists under another. */
+const LEXER_BY_FILETYPE: Record<string, string> = {
+  commonlisp: 'lisp', glimmer: 'hbs', javascriptreact: 'jsx', typescriptreact: 'tsx',
+}
+/** Words that share a grammar above but have a lexer of their own, so they must not be widened to it. */
+const OWN_LEXER = new Set('edn gjs gts jsonc less mdx sass svg'.split(' '))
+
+/** The language a file is shown as and coloured with, such as `tsx`, or undefined for one that is not code. */
+export function codeLanguageFromPath(filePath?: string): string | undefined {
+  if (!filePath) return undefined
+  const { known, extension } = wordsOfPath(filePath)
+  if (!known && OWN_LEXER.has(extension)) return extension
+  const filetype = known ?? normalizeCodeFiletype(extension)
+  return filetype && (LEXER_BY_FILETYPE[filetype] ?? filetype)
+}
+
+/** The name Highlights has for a language, or null when it has no lexer for it. */
+export function highlightsLexer(language: string, supports: (name: string) => boolean): string | null {
+  const name = language.trim().split(/\s+/)[0]?.replace(/^\./, '').toLowerCase() ?? ''
+  if (!name) return null
+  if (supports(name)) return name
+  const filetype = normalizeCodeFiletype(name)
+  // EJS holds JavaScript where the ERB lexer expects Ruby.
+  if (!filetype || filetype === 'embedded_template') return null
+  const lexer = LEXER_BY_FILETYPE[filetype] ?? filetype
+  return supports(lexer) ? lexer : null
 }

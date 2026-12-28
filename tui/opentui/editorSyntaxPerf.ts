@@ -15,7 +15,7 @@
 //
 //   bun run ./tui/opentui/editorSyntaxPerf.ts
 //   EDITOR_SYNTAX_PERF_SIZES=200,20000 bun run ./tui/opentui/editorSyntaxPerf.ts
-import { advanceLineStarts, editorLineStarts, editorSyntaxEdit } from '../../plugins/editor/tui/editorSyntaxBuffer'
+import { advanceLineStarts, editorLineStarts, editorSyntaxEdit } from '../../plugins/editor/tui/editorTextEdit'
 import { classifyEditorOffset, matchingBracketAt } from '../../plugins/editor/tui/editorSyntaxContext'
 
 const SIZES = (process.env.EDITOR_SYNTAX_PERF_SIZES ?? '200,2000,6000,20000')

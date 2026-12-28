@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { getTreeSitterClient } from '@opentui/core'
-import { TUI_CODE_LANGUAGES, detectTuiCodeFiletypeFromPath } from '../tui/codeFiletypes'
+import { CODE_LANGUAGES, detectCodeFiletypeFromPath } from '../lib/codeLanguages'
 import { registerExtraTreeSitterParsers } from '../tui/opentui/treeSitterParsers'
 import { luaPattern, patterns, translateQuery } from './updateTreeSitterGrammars.mjs'
 
@@ -174,11 +174,11 @@ assert.deepEqual(patterns('; (a) @b\n(c "(;") @d ; e\n"f" @g'), ['(c "(;") @d', 
 assert.equal(translateQuery('((a) @b (#has-ancestor? @b c))\n((a) @b @spell (#set! conceal "") (#set! @b url @b))').trim(), '((a) @b  )')
 
 const folders = readdirSync(fileURLToPath(new URL('../tui/tree-sitter-assets', import.meta.url)), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name)
-const languages = [...Object.keys(TUI_CODE_LANGUAGES), 'markdown_inline']
+const languages = [...Object.keys(CODE_LANGUAGES), 'markdown_inline']
 assert.deepEqual(folders.sort(), languages.sort(), 'the languages listed and the grammars shipped differ')
-const words = Object.entries(TUI_CODE_LANGUAGES).flatMap(([name, others]) => [name, ...others.split(' ').filter(Boolean)])
+const words = Object.entries(CODE_LANGUAGES).flatMap(([name, others]) => [name, ...others.split(' ').filter(Boolean)])
 assert.equal(new Set(words).size, words.length, 'two languages go by the same name')
-assert.deepEqual(['a/Dockerfile.dev', 'b.kts', 'Makefile', '.env.local', 'c.jsx', 'README'].map(detectTuiCodeFiletypeFromPath), ['dockerfile', 'kotlin', 'make', 'bash', 'javascriptreact', undefined])
+assert.deepEqual(['a/Dockerfile.dev', 'b.kts', 'Makefile', '.env.local', 'c.jsx', 'README'].map(detectCodeFiletypeFromPath), ['dockerfile', 'kotlin', 'make', 'bash', 'javascriptreact', undefined])
 
 registerExtraTreeSitterParsers()
 const client = getTreeSitterClient()

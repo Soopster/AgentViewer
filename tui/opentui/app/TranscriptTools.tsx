@@ -51,11 +51,11 @@ function RunningToolRow({ card, theme, width, active, marker }: {
   </CellHost>
 }
 
-/** Code a tool printed, coloured by tree-sitter once parsed (the regex tokenizer until then); null for any line that is not plainly code or a search hit. */
+/** Code a tool printed, in its language's colours once parsed (the regex tokenizer until then); null for any line that is not plainly code or a search hit. */
 export function highlightedToolOutput(card: TuiTranscriptCard, line: TuiTranscriptCardLine, theme: TuiThemePalette, syntaxStyle: SyntaxStyle | null): InlineTextSegment[] | null {
   if (line.tone !== 'result_ok' && line.tone !== 'default' && line.tone !== 'muted') return null
   if (line.runs) return ansiRunSegments(line.runs, theme)
-  return highlightToolOutput(card, line.text, theme, syntaxStyle)
+  return highlightToolOutput(card, line, theme, syntaxStyle)
 }
 
 /** Lines of a tool's own output shown when one row is opened on its own. */

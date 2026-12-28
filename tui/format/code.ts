@@ -1,7 +1,7 @@
 import type { ThreadedBlock, ToolThread } from '../../lib/threading'
 import { readableContextText } from '../../lib/composerContext'
 import { pathBasename } from '../../lib/projectPaths'
-import { detectTuiCodeFiletypeFromPath, normalizeTuiCodeFiletype } from '../codeFiletypes'
+import { detectCodeFiletypeFromPath, normalizeCodeFiletype } from '../../lib/codeLanguages'
 import type { TuiTranscriptCardLine, TuiTranscriptCodeBlock } from './types'
 import { line, sanitizeLine, ANSI_ESCAPE_PATTERN, CODE_FENCE_RE } from './text'
 import { normalizeToolThreadForTui, mcpToolIdForThread, readSummaryOf, resultRawTextOf } from './tools'
@@ -65,7 +65,7 @@ function readCodeBlockFromTool(thread: ToolThread, key: string): TuiTranscriptCo
   return {
     key,
     lang: displayLanguageFromPath(filePath),
-    filetype: detectTuiCodeFiletypeFromPath(filePath),
+    filetype: detectCodeFiletypeFromPath(filePath),
     content,
     filePath,
     lineNumbers: structuredLineNumbers ?? (hasLineNumbers ? lineNumbers : undefined),
@@ -116,7 +116,7 @@ export function extractCodeBlocksFromBlocks(blocks: ThreadedBlock[], formatExpan
           }
           if (j < rawLines.length) {
             const content = contentLines.join('\n')
-            all.push({ key: `mcp${n++}`, lang, filetype: normalizeTuiCodeFiletype(lang), content })
+            all.push({ key: `mcp${n++}`, lang, filetype: normalizeCodeFiletype(lang), content })
             lifted.push(line(`[code: ${lang}]`, 'dim'))
             i = j + 1
             continue
@@ -151,7 +151,7 @@ export function extractCodeBlocksFromBlocks(blocks: ThreadedBlock[], formatExpan
         hasMermaidDiagrams = true
         parts.push(renderMermaidForTui(content))
       } else {
-        all.push({ key: `cb${n++}`, lang, filetype: normalizeTuiCodeFiletype(lang), content })
+        all.push({ key: `cb${n++}`, lang, filetype: normalizeCodeFiletype(lang), content })
         parts.push(`[code: ${lang}]`)
       }
     }

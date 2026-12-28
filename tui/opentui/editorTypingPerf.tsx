@@ -21,7 +21,7 @@ import { join } from 'node:path'
 import { RGBA, SyntaxStyle, type TextareaRenderable } from '@opentui/core'
 import { testRender, testRenderWithSyntaxStyle, act } from './testRender'
 import { DARK_THEME } from '../theme'
-import { detectTuiCodeFiletypeFromPath } from '../codeFiletypes'
+import { detectCodeFiletypeFromPath } from '../../lib/codeLanguages'
 import { formatTuiFrameBudgetMs, TUI_FRAME_BUDGET_MS, TUI_TARGET_FPS } from './performanceBudget'
 import { EditorPopover, type EditorKeyEvent } from '../../plugins/editor/tui/EditorPopover'
 
@@ -84,7 +84,7 @@ async function runSize(lines: number): Promise<void> {
   const sourcePath = join(workspace, `main.${process.env.EDITOR_TYPING_EXT ?? 'ts'}`)
   const longLines = process.env.EDITOR_TYPING_LONG_LINES === '1'
   const source = longLines ? sourceOfLongLines(lines) : sourceOfLines(lines)
-  const expectsHighlight = Boolean(detectTuiCodeFiletypeFromPath(sourcePath))
+  const expectsHighlight = Boolean(detectCodeFiletypeFromPath(sourcePath))
     && !source.split('\n').some((line) => line.length > 10_000)
   await writeFile(sourcePath, source, 'utf8')
   const syntaxStyleDefinitions = {

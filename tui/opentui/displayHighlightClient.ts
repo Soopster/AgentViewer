@@ -1,5 +1,6 @@
 import { getTreeSitterClient, TreeSitterClient } from '@opentui/core'
 import { highlightDisplayCodeAsync } from './markdownBlocksWorkerClient'
+import { normalizeCodeFiletype } from '../../lib/codeLanguages'
 
 /** Keep OpenTUI's native code layout, selection and stale-request handling.
  * Only display tokenization changes; editor buffers still use the real client. */
@@ -14,7 +15,7 @@ class DisplayHighlightClient extends TreeSitterClient {
         if (highlights !== null) return { highlights }
       } catch { /* Missing lexer/worker/Wasm uses the existing parser. */ }
     }
-    return getTreeSitterClient().highlightOnce(content, filetype)
+    return getTreeSitterClient().highlightOnce(content, normalizeCodeFiletype(filetype) ?? filetype)
   }
 }
 

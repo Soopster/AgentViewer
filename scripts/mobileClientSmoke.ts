@@ -4,6 +4,9 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { alertId, newAlerts, readAlertId } from '../mobile/src/api/alerts'
 import { arrange, chosenView, lookOf, PHONE_VIEW, readViews, spent, viewChoices } from '../mobile/src/api/look'
+import { askForRuns, knownRuns } from '../mobile/src/api/codeColors'
+import { codeInk, inkedRuns } from '../mobile/src/ui/codeInk'
+import { CODE_KINDS, MAX_CODE_BLOCKS, MAX_CODE_CHARS } from '../lib/codeRuns'
 import { DEFAULT_SETTINGS, readSettings } from '../mobile/src/api/settings'
 import { BUILTIN_VIEW_SPECS } from '../tui/viewSpec'
 import { contrastRatio, parseHexColor } from '../lib/themeReadability'
@@ -117,7 +120,52 @@ for (const [name, theme] of palettes) {
     for (const ink of ['text', 'muted', 'accent', 'good', 'warn', 'bad'] as const) assert.ok(contrast(theme[ink], theme[ground]) >= 4.5, `${name}: ${ink} on ${ground} is ${contrast(theme[ink], theme[ground]).toFixed(2)}`)
     assert.ok(contrast(theme.faint, theme[ground]) >= 3, `${name}: faint on ${ground} is ${contrast(theme.faint, theme[ground]).toFixed(2)}`)
   }
+  for (const [kind, ink] of Object.entries(codeInk(theme))) assert.ok(contrast(ink, theme.card) >= 4.5, `${name}: ${kind} in code is ${contrast(ink, theme.card).toFixed(2)}`)
   assert.ok(contrast(theme.text, theme.user) >= 4.5 && contrast(theme.onPrimary, theme.primary) >= 4.5, name)
+}
+
+// Code colours: the computer's own route answers, blocks are asked for together, and an older computer once
+{
+  const { POST } = await import('../app/api/highlight/route')
+  const requests: Array<{ blocks: Array<{ language: string; text: string }> }> = []
+  const post = (body: unknown) => POST(new Request('http://x/api/highlight', { method: 'POST', body: JSON.stringify(body) }) as never)
+  let fails: number | null = null
+  const client = () => createClient({ origin: 'http://x', credential: '' } as never, (async (_url: string, init: { body: string }) => {
+    requests.push(JSON.parse(init.body))
+    return fails ? new Response('{}', { status: fails }) : post(JSON.parse(init.body))
+  }) as unknown as Fetch)
+  const mac = client()
+  const wanted = async (from: typeof mac, language: string, text: string) => new Promise<void>(done => { askForRuns(from, language, text, done) })
+  const source = 'const café = "😀" // why\r\nconst n = 1'
+  await Promise.all([wanted(mac, 'ts', source), wanted(mac, 'ts', source), wanted(mac, 'pyi', 'x = 1'), wanted(mac, 'nonsense', 'x')])
+  assert.equal(requests.length, 1, 'one request for a screen of code')
+  assert.equal(requests[0]!.blocks.length, 3)
+  const { runs, settled } = knownRuns(mac, 'ts', source)
+  assert.ok(settled && runs)
+  const pieces = Array.from({ length: runs.length / 3 }, (_, at) => [source.slice(runs[at * 3], runs[at * 3 + 1]).trim(), CODE_KINDS[runs[at * 3 + 2]!]])
+  assert.deepEqual(pieces, [['const', 'keyword'], ['"😀"', 'string'], ['// why', 'comment'], ['const', 'keyword'], ['1', 'number']])
+  assert.equal(inkedRuns(runs, dark)[2], parseInt(`${dark.accent.slice(1)}ff`, 16))
+  assert.ok(knownRuns(mac, 'pyi', 'x = 1').runs, 'every spelling of a language')
+  assert.deepEqual(knownRuns(mac, 'nonsense', 'x'), { runs: null, settled: true }, 'asked once, left plain')
+  assert.deepEqual(knownRuns(mac, 'ts', `${source}\nconst m`), { runs, settled: false }, 'a block being written keeps the colours it has')
+  askForRuns(mac, 'ts', 'const gone = 1', () => assert.fail('no longer wanted'))()
+  askForRuns(mac, 'ts', 'x'.repeat(MAX_CODE_CHARS + 1), () => assert.fail('too long'))
+  await sleep(60)
+  assert.equal(requests.length, 1, 'a row that left the screen asks for nothing')
+  fails = 500
+  await wanted(mac, 'ts', 'let again')
+  assert.equal(knownRuns(mac, 'ts', 'let again').settled, false)
+  fails = null
+  await wanted(mac, 'ts', 'let again')
+  assert.ok(knownRuns(mac, 'ts', 'let again').runs, 'a failure is tried again')
+  fails = 404
+  const old = client()
+  await wanted(old, 'ts', 'let a')
+  const before = requests.length
+  askForRuns(old, 'ts', 'let b', () => assert.fail('an older computer is not asked again'))
+  await sleep(60)
+  assert.equal(requests.length, before)
+  for (const bad of [null, {}, { blocks: [{}] }, { blocks: [{ language: 'ts', text: 'x'.repeat(MAX_CODE_CHARS + 1) }] }, { blocks: Array(MAX_CODE_BLOCKS + 1).fill({ language: 'ts', text: '' }) }]) assert.equal((await post(bad)).status, 400)
 }
 
 // Against a server

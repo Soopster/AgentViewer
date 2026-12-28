@@ -54,6 +54,8 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/sessions/[sessionId]/composer': { GET: 'read', POST: 'write' },
   // The bug this table exists for: a POST that only reads.
   '/api/sessions/project/messages': { POST: 'read' },
+  // Colours code the phone already holds; nothing is read or kept.
+  '/api/highlight': { POST: 'read' },
   '/api/sessions/running': { GET: 'read', POST: 'write', DELETE: 'write' },
   '/api/daily-summary': { GET: 'read' },
   '/api/whats-new': { GET: 'read' },

@@ -40,6 +40,11 @@ export declare class PhoneServices extends HybridObject {
    * dragged into another app.
    */
   offerText(view: View, text: string, canUse: boolean, onUse: (text: string) => void): void
+  /**
+   * Colours parts of a label that shows exactly `text`: triples of start, end and 0xRRGGBBAA. Its size stays as it was.
+   * Nitro UI's text has one colour, and goes back to it when its text, size or colour changes.
+   */
+  colorText(view: View, text: string, runs: number[]): void
   /** Reads aloud with the phone's own voices, in place of anything being read. */
   readAloud(text: string): void
   isReadingAloud(): boolean

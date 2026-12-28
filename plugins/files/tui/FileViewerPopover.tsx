@@ -8,7 +8,7 @@ import type { ScrollBoxRenderable, SyntaxStyle } from '@opentui/core'
 import { open, readdir, stat } from 'node:fs/promises'
 import { dirname, extname, join, resolve } from 'node:path'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
-import { detectTuiCodeFiletypeFromPath } from '../../../tui/opentui/shell/sdk'
+import { detectCodeFiletypeFromPath } from '../../../tui/opentui/shell/sdk'
 
 export type FileViewerKeyEvent = {
   name: string
@@ -522,7 +522,7 @@ export function FileViewerPopover({
   // `[directory]` it rendered `///`).
   const parentSegments = directory.split('/').filter(Boolean)
   const lineNumberWidth = preview.kind === 'text' ? String(preview.lines.length).length : 1
-  const previewFiletype = preview.kind === 'text' ? detectTuiCodeFiletypeFromPath(selectedEntry?.path) : undefined
+  const previewFiletype = preview.kind === 'text' ? detectCodeFiletypeFromPath(selectedEntry?.path) : undefined
   const previewContent = preview.kind === 'text' ? preview.lines.join('\n') : ''
 
   return (

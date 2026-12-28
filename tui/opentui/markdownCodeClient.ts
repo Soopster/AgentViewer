@@ -4,13 +4,14 @@ import { MarkdownCodeQueue } from './markdownCodeQueue'
 
 const queue = new MarkdownCodeQueue(async (content, language) => {
   const filetype = infoStringToFiletype(language)
-  if (!filetype) return []
   if (filetype !== 'markdown' && filetype !== 'markdown_inline') {
     try {
-      const result = await highlightMarkdownChunksAsync(content, filetype)
+      // By its own name first: Highlights tells Less from SCSS, and knows words no grammar here answers to.
+      const result = await highlightMarkdownChunksAsync(content, language)
       if (result) return result
     } catch { /* Fall back to the structural parser. */ }
   }
+  if (!filetype) return []
   try { return (await getTreeSitterClient().highlightOnce(content, filetype)).highlights ?? [] }
   catch { return [] }
 }, partitionMarkdownCodeAsync)

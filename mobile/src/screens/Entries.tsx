@@ -5,6 +5,7 @@ import { isShell, type Drawn, type Look } from '../api/look'
 import type { Settings } from '../api/settings'
 import { phone } from '../state/phone'
 import { Pressable } from '../ui/Button'
+import { CodeText } from '../ui/CodeText'
 import { Icon } from '../ui/Icon'
 import { Picture } from '../ui/Picture'
 import { Text } from '../ui/Text'
@@ -110,7 +111,7 @@ function Row({ entry }: { entry: Entry }) {
       return (
         <View layout={{ marginLeft: inset ? 38 : 18, marginRight: 18, marginVertical: 6, padding: look.dense ? 12 : 16, gap: 6 }} style={{ background: theme.card, cornerRadius: look.prompt === 'bubble' ? 18 : 10 }}>
           {row.language ? <Text fontSize={12} color={theme.muted}>{row.language}</Text> : null}
-          <Text fontSize={13 * scale} color={theme.text}>{row.text}</Text>
+          <CodeText client={client} language={row.language} text={row.text} fontSize={13 * scale} />
         </View>
       )
     case 'note': return <Marked mark="" color={theme.muted} inset={inset} pad={pad}><Text fontSize={13} color={theme.muted}>{row.text}</Text></Marked>

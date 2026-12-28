@@ -6,7 +6,7 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { EditorLspClient, getEditorLspServerSpecs, resolveLspWorkspaceRoot, type EditorCodeAction, type EditorCompletion, type EditorDiagnostic, type EditorLocation, type EditorLspStatus, type EditorPosition, type EditorTextEdit, type EditorWorkspaceEdit } from '../tui/editorLsp'
-import { detectTuiCodeFiletypeFromPath } from '../../../tui/codeFiletypes'
+import { detectCodeFiletypeFromPath } from '../../../lib/codeLanguages'
 
 type Entry = {
   client: EditorLspClient; status: EditorLspStatus | null; diagnostics: EditorDiagnostic[]; usedAt: number; started: Promise<boolean>
@@ -46,7 +46,7 @@ export async function openLspDocument(cwd: string, path: string, text: string): 
   const key = keyOf(cwd, path)
   const existing = documents.get(key)
   if (existing) { existing.usedAt = Date.now(); existing.client.change(text); return { status: existing.status } }
-  const filetype = detectTuiCodeFiletypeFromPath(path) ?? 'plaintext'
+  const filetype = detectCodeFiletypeFromPath(path) ?? 'plaintext'
   const client = new EditorLspClient(resolveLspWorkspaceRoot(filetype, file, root), filetype, file, getEditorLspServerSpecs(filetype, root))
   const entry: Entry = { client, status: null, diagnostics: [], usedAt: Date.now(), started: Promise.resolve(false), actions: [], capturing: null }
   client.onStatus(status => { entry.status = status })

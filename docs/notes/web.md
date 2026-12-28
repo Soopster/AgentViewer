@@ -211,3 +211,7 @@ Playwright 1.64+, `--enable-features=WebMCP`). Answers are cut at 16,000 charact
 ## Startup size budget
 
 `npm run startup:budget` (after `npx next build`; CI job `startup-size`) fails when a page's startup JavaScript, script count or CSS passes its budget in `scripts/startupBudget.mjs`. It reads each page's client reference manifest, so it counts what the HTML names and not what a `dynamic()` import fetches later. The home page was 630 KB gzipped in 26 files on 2026-12-28. When it fails, look for a static import that only one view needs before raising the number.
+
+## Colours in the web editor
+
+`plugins/editor/web/liveHighlight.ts` keeps one `LiveTokenizer` for each open buffer and gives it the edit between the text it holds and the text being drawn (`editorTextEdit.ts`, shared with the terminal's editor). The visible lines are coloured in the same render as the keystroke; the rest follow in the background. Before, the whole file was coloured 120 ms after the last key and the text was plain until then: 0 of 44 typed frames had colour, now all have, at 17 ms of main thread a key instead of 19. `read` works from its own text, so a render React throws away does no harm. `scripts/webEditorHighlightSmoke.mjs` compares 200 random edits with colouring the whole text, and `EDITOR_MODULE=<path>` measures another copy of the editor.

@@ -1,20 +1,21 @@
 /** @jsxImportSource @opentui/react */
 import { useState } from 'react'
-import { TextAttributes } from '@opentui/core'
+import { TextAttributes, type SyntaxStyle } from '@opentui/core'
 import type { TuiThemePalette } from '../../theme'
 import type { TuiPierreDiffView, TuiPierreSplitRow } from '../pierreDiffView'
 import { SpanText } from '../SpanText'
 import { fitText } from '../textLayout'
-import { highlightCodeLine, languageForPath } from './codeHighlight'
+import type { TuiTranscriptCard } from '../../format'
+import { highlightDiffCode, type DiffCodePlace } from './codeHighlight'
+import { renderInlineTextSegments } from './inlineText'
 import { terminalSelectionColors } from './transcriptStyle'
 
-// Only tokenize the visible columns of mounted rows, using each file's own language.
-export function diffCode(text: string, width: number, path: string | undefined, theme: TuiThemePalette) {
-  const visible = fitText(text, width)
-  const lang = path && languageForPath(path)
-  if (!lang || !text) return visible
-  return highlightCodeLine(visible, lang, theme).map(({ text, fg }, index) =>
-    <span key={index} fg={fg}>{text}</span>)
+/** Colours a diff's lines of code, each clipped to its column. */
+export function diffCode(card: TuiTranscriptCard, view: TuiPierreDiffView, theme: TuiThemePalette, syntaxStyle: SyntaxStyle | null) {
+  return (text: string, width: number, place: DiffCodePlace) => {
+    const segments = highlightDiffCode(card, view, text, place, theme, syntaxStyle)
+    return segments ? renderInlineTextSegments(segments, width, theme.dim) : fitText(text, width)
+  }
 }
 
 // Preserve the original paths on the patch, selection anchors and note keys.

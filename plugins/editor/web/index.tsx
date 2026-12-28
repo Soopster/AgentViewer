@@ -8,28 +8,19 @@
 // on disk since it was read (the route's sha256 guard) rather than overwriting
 // someone else's edit.
 import { startPoll } from '@/lib/web/poll'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '@/lib/plugins/types'
 import { subscribeEditorRequests, takeEditorRequest } from '@/lib/editorOpenRequests'
 import type { WebPluginView, WebPluginViewProps } from '@/components/shell/pluginTypes'
 import { editorTextFromDisk, editorTextToDisk, type EditorFileEncodingMarks } from '../tui/editorLineEndings'
-import { highlightCode, type CodeHighlight } from '@/lib/codeHighlight'
+import { codeLanguageFromPath } from '@/lib/codeLanguages'
+import { LiveHighlight, sameTokens, type EditorToken } from './liveHighlight'
 import { codeStyleToHighlightsTheme, getCodeThemeStyle, useCodeTheme } from '@/components/shell/sdk'
 
 // Highlighting is a layer under a transparent textarea. Past these sizes it is
 // skipped (a minified file is one enormous line), as the terminal editor does.
 const MAX_HIGHLIGHT_CHARS = 400_000
 const MAX_HIGHLIGHT_LINE = 4_000
-const LANGUAGE_BY_EXTENSION: Record<string, string> = {
-  ts: 'typescript', tsx: 'tsx', js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'jsx', json: 'json', md: 'markdown',
-  py: 'python', rb: 'ruby', go: 'go', rs: 'rust', java: 'java', kt: 'kotlin', swift: 'swift', c: 'c', h: 'c', cc: 'cpp', cpp: 'cpp',
-  hpp: 'cpp', cs: 'csharp', css: 'css', scss: 'scss', html: 'html', xml: 'xml', yaml: 'yaml', yml: 'yaml', toml: 'toml', sh: 'bash',
-  zsh: 'bash', sql: 'sql', php: 'php', lua: 'lua', vue: 'vue', svelte: 'svelte', dockerfile: 'dockerfile',
-}
-const languageOf = (path: string) => {
-  const name = path.split('/').pop()?.toLowerCase() ?? ''
-  return LANGUAGE_BY_EXTENSION[name === 'dockerfile' ? 'dockerfile' : name.split('.').pop() ?? ''] ?? 'text'
-}
 const CODE_TEXT: CSSProperties = { margin: 0, padding: '10px 14px', fontFamily: 'var(--font-mono, monospace)', fontSize: 13, lineHeight: '20px', whiteSpace: 'pre', tabSize: 2, border: 'none' }
 
 // ── Language server ──────────────────────────────────────────────────────────
@@ -130,6 +121,11 @@ export function findMatches(text: string, needle: string): number[] {
   return out
 }
 
+/** A keystroke changes one line; the others keep their elements. */
+const CodeLine = memo(function CodeLine({ tokens }: { tokens: readonly EditorToken[] }) {
+  return <div>{tokens.length ? tokens.map((token, index) => <span key={index} style={{ color: token.color, fontStyle: token.fontStyle === 1 ? 'italic' : undefined }}>{token.content}</span>) : ' '}</div>
+}, (before, after) => sameTokens(before.tokens, after.tokens))
+
 /** The buffer: a line gutter, highlighted text, and the textarea that edits it, scrolled together. */
 function CodeArea({ path, value, lines, area, onChange, onKeyDown, onCaret, diagnostics = [], popup }: {
   path: string; value: string; lines: ReturnType<typeof indexLines>; area: React.RefObject<HTMLTextAreaElement | null>
@@ -157,20 +153,32 @@ function CodeArea({ path, value, lines, area, onChange, onKeyDown, onCaret, diag
     for (const diagnostic of diagnostics) { const seen = out.get(diagnostic.line); if (!seen || diagnostic.severity < seen.severity) out.set(diagnostic.line, diagnostic) }
     return out
   }, [diagnostics])
-  const [highlight, setHighlight] = useState<{ source: string; result: CodeHighlight } | null>(null)
+  const [highlight, setHighlight] = useState<LiveHighlight | null>(null)
+  const [, colouredLater] = useState(0)
   // The reader's code theme: concrete colours, matching the transcript's code blocks.
   const { themeId } = useCodeTheme()
   const theme = useMemo(() => codeStyleToHighlightsTheme(getCodeThemeStyle(themeId)), [themeId])
-  const highlightable = value.length <= MAX_HIGHLIGHT_CHARS && lines.longest <= MAX_HIGHLIGHT_LINE
+  // Highlights also ends a line at a lone CR, which the textarea and the gutter do not.
+  const highlightable = value.length <= MAX_HIGHLIGHT_CHARS && lines.longest <= MAX_HIGHLIGHT_LINE && !value.includes('\r')
+  const shown = useRef({ value, starts: lines.starts, first, end })
+  useLayoutEffect(() => { shown.current = { value, starts: lines.starts, first, end } })
   useEffect(() => {
-    if (!highlightable) { setHighlight(null); return undefined }
+    const language = codeLanguageFromPath(path)
+    if (!highlightable || !language) return undefined
     let live = true
-    // Debounced: a keystroke costs a re-tokenize only once typing pauses.
-    const timer = window.setTimeout(() => {
-      void highlightCode(value, languageOf(path), theme).then(result => { if (live && result) setHighlight({ source: value, result }) })
-    }, 120)
-    return () => { live = false; window.clearTimeout(timer) }
-  }, [value, path, highlightable, theme])
+    let opened: LiveHighlight | null = null
+    const now = shown.current
+    void LiveHighlight.open({
+      content: now.value, starts: now.starts, language, theme, range: [Math.min(now.first, now.starts.length), now.end],
+      // The lines on screen are coloured with the edit; the rest follow, and only matter if they can be seen.
+      onLater: (from, to) => { if (live && from < shown.current.end && to >= shown.current.first) colouredLater(count => count + 1) },
+    }).then(next => {
+      if (!live) { next?.dispose(); return }
+      opened = next
+      setHighlight(next)
+    })
+    return () => { live = false; setHighlight(null); opened?.dispose() }
+  }, [path, highlightable, theme])
   const sync = useCallback(() => {
     const target = area.current
     if (!target) return
@@ -187,7 +195,7 @@ function CodeArea({ path, value, lines, area, onChange, onKeyDown, onCaret, diag
   }, [area, sync])
   useLayoutEffect(sync, [sync, value])
   const caret = popup && area.current ? indexedPosition(lines.starts, area.current.selectionStart) : null
-  const tokens = highlight?.source === value ? highlight.result.lines : null
+  const tokens = highlightable && highlight ? highlight.read(value, lines.starts, first, end) : null
   return (
     <div ref={container} style={{ flex: 1, minHeight: 0, display: 'flex', background: 'var(--surface)' }}>
       <div aria-hidden data-editor-gutter style={{ ...CODE_TEXT, padding: '10px 8px 10px 12px', color: 'var(--text-3)', textAlign: 'right', overflow: 'hidden', userSelect: 'none', borderRight: '1px solid var(--border)', minWidth: 44, flexShrink: 0 }}>
@@ -201,9 +209,9 @@ function CodeArea({ path, value, lines, area, onChange, onKeyDown, onCaret, diag
         </div>
       </div>
       <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
-        <pre aria-hidden data-editor-highlight={tokens ? 'on' : 'off'} style={{ ...CODE_TEXT, position: 'absolute', inset: 0, overflow: 'hidden', color: (tokens && highlight?.result.foreground) || 'var(--text)', pointerEvents: 'none' }}>
+        <pre aria-hidden data-editor-highlight={tokens ? 'on' : 'off'} style={{ ...CODE_TEXT, position: 'absolute', inset: 0, overflow: 'hidden', color: (tokens && theme.style['editor.foreground']) || 'var(--text)', pointerEvents: 'none' }}>
           <div style={{ transform: `translate(var(--editor-x, 0px), calc(${first * 20}px + var(--editor-y, 0px)))` }}>
-            {tokens?.slice(first, end).map((line, row) => <div key={first + row}>{line.length ? line.map((token, index) => <span key={index} style={{ color: token.color, fontStyle: token.fontStyle === 1 ? 'italic' : undefined }}>{token.content}</span>) : ' '}</div>)}
+            {tokens?.map((line, row) => <CodeLine key={first + row} tokens={line} />)}
           </div>
         </pre>
         <textarea ref={area} aria-label={`Editing ${path}`} data-editor-buffer={path} spellCheck={false} value={value} wrap="off"

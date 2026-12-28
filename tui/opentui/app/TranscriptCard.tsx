@@ -43,7 +43,7 @@ import { activityLogDiffSummary, isActivityLogCompaction } from './transcriptRow
 import { nextTranscriptDiffRowIndex, type TranscriptDiffNoteDraft, type TranscriptDiffNote, type TranscriptDiffSelectionSpan, transcriptDiffStackRowAnchor, transcriptDiffSplitRowAnchor, transcriptDiffSelectionPointForStackRow, transcriptDiffSelectionPointForSplitRow, transcriptDiffCardNamespace, transcriptDiffSelectionKey, transcriptDiffSelectionSpanFromRowRange, transcriptDiffSelectionSpanFromSelection, renderTranscriptDiffNoteDraft, renderTranscriptDiffNoteCard } from './transcriptDiffSelection'
 import { toolOutputContext } from './codeHighlight'
 import { ansiRunSegments } from './ansiSegments'
-import { subscribeToolOutputSyntax, toolOutputSyntaxVersion } from './toolOutputSyntax'
+import { codeSyntaxVersion, subscribeCodeSyntax } from './codeSyntax'
 
 const THINKING_FOLD_GLYPHS: Record<ViewCardStyle['thinkingFold'], { open: string; folded: string }> = {
   chevron: { open: '▾', folded: '○' },
@@ -53,7 +53,6 @@ const THINKING_FOLD_GLYPHS: Record<ViewCardStyle['thinkingFold'], { open: string
 }
 
 const noopSubscribe = () => () => {}
-const zeroVersion = () => 0
 
 // Conversation prose becomes difficult to scan when cards stretch across an
 // ultrawide terminal. Keep normal cards at a readable measure while allowing
@@ -283,9 +282,9 @@ export function TranscriptCardInner({
   const bodyLines = labelImages ? originalLines.map(line => line.text.includes('[local image] ')
     ? { ...line, text: labelPromptImages(line.text) } : line) : originalLines
 
-  // A card that prints code redraws when its tree-sitter parse lands; every other card never subscribes.
-  const wantsToolSyntax = Boolean(syntaxStyle) && agentToolCardsFor(card).some(toolCard => toolOutputContext(toolCard) !== null)
-  useSyncExternalStore(wantsToolSyntax ? subscribeToolOutputSyntax : noopSubscribe, wantsToolSyntax ? toolOutputSyntaxVersion : zeroVersion)
+  // A card that shows code redraws when its own parse lands; every other card never subscribes.
+  const codeCards = !syntaxStyle ? [] : card.category === 'diff' ? [card] : agentToolCardsFor(card).filter(toolCard => toolOutputContext(toolCard) !== null)
+  useSyncExternalStore(codeCards.length ? subscribeCodeSyntax : noopSubscribe, () => codeCards.reduce((sum, toolCard) => sum + codeSyntaxVersion(toolCard), 0))
 
   const tree = treeConnectors(viewStyle)
   const diffTextForComposer = card.category === 'diff' ? cardDiffText(card, isExpanded) : null
@@ -758,6 +757,7 @@ export function TranscriptCardInner({
             ) : bodyLines.map((line, lineIndex) => {
               const toolLine = operationalCard && line.tone === 'tool'
               const wrapProse = !operationalCard && isExpanded
+              const colored = operationalCard && !toolLine ? highlightedToolOutput(card, line, theme, syntaxStyle) : null
               return (
                 <box
                   key={`${card.key}:agent-line:${lineIndex}`}
@@ -766,8 +766,8 @@ export function TranscriptCardInner({
                   <SpanText fg={transcriptColor(line, theme)} width={agentBodyWidth} wrapMode={wrapProse ? 'word' : 'none'} selectable {...selectionColors}>
                     {toolLine
                       ? renderInlineTextSegments(transcriptToolLineSegments(line.text, theme, streamMode ? tree.last : '› ', theme.dim, streamMode), agentBodyWidth, theme.dim)
-                      : operationalCard && highlightedToolOutput(card, line, theme, syntaxStyle)
-                        ? renderInlineTextSegments(highlightedToolOutput(card, line, theme, syntaxStyle)!, agentBodyWidth, theme.dim)
+                      : colored
+                        ? renderInlineTextSegments(colored, agentBodyWidth, theme.dim)
                       : wrapProse
                         ? renderInlineMarkdownSpans(line.text, theme, transcriptColor(line, theme), `${card.key}:agent-md:${lineIndex}`, linkCwd)
                         : hasInlineSpans(line.text)
@@ -1252,6 +1252,7 @@ export function TranscriptCardInner({
   const syntaxPath = isExpanded && !syntaxOff
     ? (row: TuiPierreDiffRow | TuiPierreSplitRow) => row.filePath || firstDiffFile?.name
     : null
+  const renderDiffCode = syntaxPath && diffView ? diffCode(card, diffView, theme, syntaxStyle) : null
   const expandedDiffPath = expandedStreamDiff
     ? firstDiffFile?.name || firstDiffFile?.prevName || filePathFromDiffText(diffTextForComposer, diffMetaFilePath(card) ?? card.label)
     : null
@@ -1532,7 +1533,9 @@ export function TranscriptCardInner({
                             </span>
                           ) : null}
                           {`${isSelectedDiffRow ? '▶' : ' '}${diffIndicatorFor(row, viewStyle.diffMarkers)} `}
-                          {syntaxPath ? diffCode(row.text, diffTextWidth, syntaxPath(row), theme) : fitText(row.text, diffTextWidth)}
+                          {syntaxPath && renderDiffCode
+                            ? renderDiffCode(row.text, diffTextWidth, row.tone === 'deletion' ? { path: syntaxPath(row), side: 'old', line: row.oldLine } : { path: syntaxPath(row), side: 'new', line: row.newLine })
+                            : fitText(row.text, diffTextWidth)}
                         </SpanText>
                         {isHovered ? (
                           <box
@@ -1596,7 +1599,8 @@ export function TranscriptCardInner({
                   )
                 }
 
-                const renderCode = syntaxPath ? (text: string, width: number) => diffCode(text, width, syntaxPath(row), theme) : undefined
+                const renderSide = (side: 'old' | 'new', line?: number) => syntaxPath && renderDiffCode
+                  ? (text: string, width: number) => renderDiffCode(text, width, { path: syntaxPath(row), side, line }) : undefined
                 const anchor = transcriptDiffSplitRowAnchor(noteNamespace, row)
                 const point = transcriptDiffSelectionPointForSplitRow(row)
                 const singleRowSelection = point
@@ -1640,7 +1644,7 @@ export function TranscriptCardInner({
                       <SplitDiffSide
                         diffMarkers={viewStyle.diffMarkers}
                         stream={expandedStreamDiff} side={row.left}
-                        renderCode={renderCode}
+                        renderCode={renderSide('old', row.left?.lineNum)}
                         width={splitLeftWidth}
                         gutterWidth={splitGutterWidth}
                         showLineNumbers={diffShowLineNumbers}
@@ -1667,7 +1671,7 @@ export function TranscriptCardInner({
                       <SplitDiffSide
                         diffMarkers={viewStyle.diffMarkers}
                         stream={expandedStreamDiff} side={row.right}
-                        renderCode={renderCode}
+                        renderCode={renderSide('new', row.right?.lineNum)}
                         width={splitRightWidth}
                         gutterWidth={splitGutterWidth}
                         showLineNumbers={diffShowLineNumbers}

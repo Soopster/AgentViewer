@@ -18,7 +18,7 @@ import {
 import type { MouseEvent } from '@opentui/core'
 import { extend } from '@opentui/react'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
-import { detectTuiCodeFiletypeFromPath } from '../../../tui/opentui/shell/sdk'
+import { detectCodeFiletypeFromPath } from '../../../tui/opentui/shell/sdk'
 import { listProjectFiles } from '../../../lib/projectFiles'
 import { frecencyKey, readFrecencyScores, recordFrecencyUse } from '../../../lib/tuiFrecency'
 import { runGitCommand } from '../../../lib/gitNodeProvider'
@@ -796,7 +796,7 @@ function selectedLineBounds(editor: TextareaRenderable): { start: number; end: n
 }
 
 function lineCommentToken(path: string): string {
-  const filetype = detectTuiCodeFiletypeFromPath(path)
+  const filetype = detectCodeFiletypeFromPath(path)
   if (filetype === 'python' || filetype === 'ruby' || filetype === 'bash' || filetype === 'yaml') return '#'
   if (filetype === 'lua') return '--'
   return '//'
@@ -2732,7 +2732,7 @@ export function EditorPopover({
       setLspStatus({ state: 'unavailable', name: 'large file' })
       return
     }
-    const filetype = detectTuiCodeFiletypeFromPath(activeTab.path) ?? 'plaintext'
+    const filetype = detectCodeFiletypeFromPath(activeTab.path) ?? 'plaintext'
     const filePath = join(root, activeTab.path)
     // A server indexes its own workspace, not whatever directory the TUI was
     // launched from: gopls wants the module, rust-analyzer the Cargo workspace.
@@ -2975,7 +2975,7 @@ export function EditorPopover({
   useEffect(() => {
     const editor = editorRef.current
     if (!activePath || !editor) return
-    const filetype = detectTuiCodeFiletypeFromPath(activePath)
+    const filetype = detectCodeFiletypeFromPath(activePath)
     const initialContent = editor.plainText
     const machineGenerated = longestLineLength(initialContent) > MAX_HIGHLIGHTED_LINE_CHARS
     setSyntaxSuspended(machineGenerated)
@@ -3918,7 +3918,7 @@ export function EditorPopover({
       startLine,
       endLine,
       code: content.slice(start, end),
-      language: detectTuiCodeFiletypeFromPath(tab.path) ?? undefined,
+      language: detectCodeFiletypeFromPath(tab.path) ?? undefined,
       unsaved: content !== tab.savedContent,
     })
     if (!close) return
@@ -5197,7 +5197,7 @@ export function EditorPopover({
                 const indent = '  '.repeat(row.depth)
                 const glyph = !icons.nerd ? row.kind === 'directory' ? (treeExpanded.has(row.path) ? '▾' : '▸') : '◇'
                   : row.kind === 'directory' ? `${icons.tree(treeExpanded.has(row.path))} ${icons.file(row.name, 'dir', treeExpanded.has(row.path)).trimEnd()}` : icons.file(row.name).trimEnd()
-                const fg = row.kind === 'directory' ? theme.cyan : detectTuiCodeFiletypeFromPath(row.path) ? theme.text : theme.muted
+                const fg = row.kind === 'directory' ? theme.cyan : detectCodeFiletypeFromPath(row.path) ? theme.text : theme.muted
                 return (
                   <box
                     key={row.path}
@@ -5314,7 +5314,7 @@ export function EditorPopover({
           {` ${fitText(lspStatusText(lspStatus), Math.max(18, Math.floor(editorWidth * 0.42)))}`}
         </text>
         <box flexGrow={1} />
-        <text fg={theme.dim}>{`${detectTuiCodeFiletypeFromPath(activeTab?.path) ?? 'text'}  ${indentSummary}${enabledToggles ? `  ${enabledToggles}` : ''}  Ln ${cursor.line + 1}, Col ${cursorCharacter + 1}${selectionSummary ? ` (${selectionSummary.characters} sel${selectionSummary.lines > 1 ? `, ${selectionSummary.lines} lines` : ''})` : ''}  ${formatClock(clock)} `}</text>
+        <text fg={theme.dim}>{`${detectCodeFiletypeFromPath(activeTab?.path) ?? 'text'}  ${indentSummary}${enabledToggles ? `  ${enabledToggles}` : ''}  Ln ${cursor.line + 1}, Col ${cursorCharacter + 1}${selectionSummary ? ` (${selectionSummary.characters} sel${selectionSummary.lines > 1 ? `, ${selectionSummary.lines} lines` : ''})` : ''}  ${formatClock(clock)} `}</text>
       </box>
       {zenMode ? null : (
       <box height={footerHeight} paddingX={1} backgroundColor={theme.surface2} flexDirection="column">

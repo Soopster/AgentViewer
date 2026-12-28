@@ -6,6 +6,7 @@
 // on screen; the tokenizer delivers the rest through `onDeferTokenize`.
 import { LiveTokenizer, isSupportedLanguage, tokenNames } from '@pierre/highlights'
 import type { HighlightedToken } from '@pierre/highlights'
+import { highlightsLexer } from '../../../lib/codeLanguages'
 import {
   editorHighlightGroup,
   type EditorHighlightLine,
@@ -98,9 +99,10 @@ function resendTail(id: number, state: State, tokenizer: LiveTokenizer, from: nu
 }
 
 function open(request: Extract<EditorHighlightRequest, { type: 'open' }>) {
-  const { id, generation, language, code } = request
+  const { id, generation, code } = request
   disposeState(id)
-  if (!isSupportedLanguage(language)) {
+  const language = highlightsLexer(request.language, isSupportedLanguage)
+  if (!language) {
     states.delete(id)
     scope.postMessage({ type: 'unsupported', id, generation })
     return
